@@ -66,6 +66,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - run: node scripts/backend-remediation-db-test.mjs --legacy-room-ids
       - run: node scripts/backend-remediation-db-test.mjs
       - name: Verify protected Hotel and partner workflows
         run: |

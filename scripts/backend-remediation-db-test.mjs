@@ -30,6 +30,27 @@ try {
     create schema supabase_migrations;
     create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[]);
   `);
+  const legacyRoomIds = process.argv.includes("--legacy-room-ids");
+  const legacyRoomId = randomUUID();
+  if (legacyRoomIds) {
+    const initialSchema = fs.readFileSync("supabase/migrations/20260826125341_initial_hotel_schema.sql", "utf8");
+    // Preview reaches maintenance_orders after skipping these existing tables.
+    const legacySchema = initialSchema.split("create table if not exists maintenance_orders (", 1)[0]
+      .replace("id text primary key default ('RM-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))),",
+        "id uuid primary key default gen_random_uuid(),")
+      .replaceAll("room_id text references rooms(id)", "room_id uuid references rooms(id)");
+    assert.match(legacySchema, /create table if not exists rooms \(\s+id uuid primary key/);
+    await db.query(legacySchema);
+    await db.query("insert into rooms(id,number,floor,type,rate) values($1, '9901', 9, 'Deluxe King', 100)", [legacyRoomId]);
+    await db.query(`insert into reservations(id,guest_name,room_id,room_number,room_type,check_in,check_out)
+      values('RSV-LEGACY-ROOM-QA', 'Offline fixture', $1, '9901', 'Deluxe King', current_date+60, current_date+62)`, [legacyRoomId]);
+    await db.query(`insert into housekeeping_tasks(id,room_id,room_number,task)
+      values('HKT-LEGACY-ROOM-QA', $1, '9901', 'Offline fixture')`, [legacyRoomId]);
+    await db.query(`create table legacy_room_links (
+      linked_room uuid constraint legacy_room_link_fk references rooms(id) on update cascade deferrable initially deferred
+    )`);
+    await db.query("insert into legacy_room_links(linked_room) values ($1)", [legacyRoomId]);
+  }
   const remediation = "20261102010000_backend_audit_remediation.sql";
   const files = fs.readdirSync("supabase/migrations").filter((f) => f.endsWith(".sql") && !(process.argv.includes("--baseline") && f === remediation)).sort();
   // The hosted project already applied the recovered remote history. Test that
@@ -51,6 +72,30 @@ try {
     try { await run(); console.log(`PASS ${name}`); }
     catch (error) { failed++; console.error(`FAIL ${name}: ${error.message}`); }
   };
+  if (legacyRoomIds) {
+    await test("legacy room IDs and relationships survive a full migration replay", async () => {
+      const { rows: [row] } = await db.query(`select
+        (select id from rooms where number='9901') as room,
+        (select room_id from reservations where id='RSV-LEGACY-ROOM-QA') as reservation,
+        (select room_id from housekeeping_tasks where id='HKT-LEGACY-ROOM-QA') as housekeeping,
+        (select linked_room from legacy_room_links) as other_link`);
+      assert.deepEqual(row, { room: legacyRoomId, reservation: legacyRoomId, housekeeping: legacyRoomId, other_link: legacyRoomId });
+      const { rows: constraints } = await db.query(`select conname, confupdtype, confdeltype, condeferrable, condeferred
+        from pg_constraint where confrelid='public.rooms'::regclass and conname in
+        ('reservations_room_id_fkey','housekeeping_tasks_room_id_fkey','maintenance_orders_room_id_fkey','legacy_room_link_fk')`);
+      assert.equal(constraints.length, 4);
+      assert.ok(constraints.filter(c => c.conname !== "legacy_room_link_fk").every(c => c.confdeltype === "n"));
+      assert.deepEqual(constraints.find(c => c.conname === "legacy_room_link_fk"), {
+        conname: "legacy_room_link_fk", confupdtype: "c", confdeltype: "a", condeferrable: true, condeferred: true,
+      });
+      const { rows: [maintenance] } = await db.query(`insert into maintenance_orders(room_id,room_number,issue)
+        values($1, '9901', 'Offline fixture') returning room_id`, [legacyRoomId]);
+      assert.equal(maintenance.room_id, legacyRoomId);
+      const { rows: [created] } = await db.query(`insert into rooms(number,floor,type,rate)
+        values('9902', 9, 'Deluxe King', 100) returning id`);
+      assert.match(created.id, /^RM-[0-9A-F]{8}$/);
+    });
+  }
   const call = async (name, args) => {
     const keys = Object.keys(args);
     assert.match(name, /^[a-z_]+$/);
