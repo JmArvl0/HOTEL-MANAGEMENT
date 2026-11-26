@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Supabase Preview room IDs (2026-11-26)
+
+The local Preview fixture reproduced SQLSTATE `42804` when the initial schema
+tried to reference UUID room IDs from a text column. An additive migration now
+converts legacy room IDs and their references before the initial schema runs.
+All 169 migrations passed on both local fixtures under PostgreSQL 18. The fix
+is local and hosted Preview verification is pending. See
+[[2026-11-26 - Supabase Preview Room ID Compatibility]].
+
 ## Staff redesign and AI reconciliation (2026-11-26)
 
 PR #1 reconciles the 17 feature commits with the current main branch. The

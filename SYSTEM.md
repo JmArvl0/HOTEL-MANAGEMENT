@@ -2868,6 +2868,14 @@ bearer (§7.13, §11); mid-day prediction refresh happens through the Manager's
 dependencies, generates Next.js route types, and runs typecheck, lint, tests, and
 build on push and pull request.
 
+The database CI job replays migrations on an empty database and on a legacy
+Preview fixture with UUID room IDs. `20260826125340_normalize_legacy_room_ids.sql`
+runs before the initial hotel schema so its foreign keys can target text room
+IDs. It keeps existing IDs and relationships and skips databases that already
+use text room IDs. For a future manual CLI rollout to a database with newer
+versions in its ledger, review the dry-run output with `--include-all` because
+this migration predates the initial schema.
+
 ## 15. Current gaps & deferred configuration
 
 Honest inventory of what is **not** wired up yet (not prescriptions). Full split notes:
