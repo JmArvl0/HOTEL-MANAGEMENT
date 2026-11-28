@@ -1,5 +1,21 @@
 # Current Status
 
+## Housekeeping design system (2026-11-27, local)
+
+Housekeeping has a shared ivory light theme and charcoal dark theme across
+the workspace, with a five-destination phone navigation and a compact Rooms
+view. Local verification covered work from Home through passed inspection
+and a guest-request fulfillment with one stock deduction. Physical-device
+and property acceptance are pending. See [[2026-11-27 - Housekeeping Design System]].
+
+## Housekeeping post-audit implementation (2026-11-27, local)
+
+Housekeeping now has a work-first mobile Home and direct Tasks and Requests
+navigation. The capped API test preserved all 1,038 eligible records across
+pages. A phone-width Edge run verified the blocked room dossier, deliberate
+inspection and the safe maintenance retry. Staging, physical devices and
+property inspection policy remain open. See [[2026-11-27 - Housekeeping Post-Audit Implementation]].
+
 ## Staff redesign and AI reconciliation (2026-11-26)
 
 PR #1 reconciles the 17 feature commits with the current main branch. The

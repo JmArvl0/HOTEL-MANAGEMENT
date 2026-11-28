@@ -835,9 +835,16 @@ room-mix donut — only composition differs:
 - **Accounting:** financial card set (pending verifications with oldest-age
   hint, past-SLA, pending refunds, collections, outstanding, refunds today)
   + `Pending financial actions` panel; no occupancy chart.
-- **Housekeeping / Maintenance:** task-first queue panels replace the chart
-  and the duplicate room-activity panel; their `Needs attention` panels hide
-  items duplicated by the queue panel (cross-department approvals remain).
+- **Housekeeping:** the shift home leads with current tasks and Manila-day
+  progress. On phones the bottom navigation provides Home, Tasks, Rooms,
+  Requests, and More. `app/housekeeping-theme.css` scopes warm ivory and ink
+  in light mode, and charcoal, slate, and champagne in dark mode, to the role
+  shell and its dialog portals. Green marks completed work. Amber, blue,
+  and rose mark pending, in-progress, and urgent work. The hotel image appears on Home. Room cards
+  use a bed icon when the operational data does not include a photo.
+- **Maintenance:** the task-first queue replaces the chart and room-activity
+  panel. The `Needs attention` panel avoids duplicating queue items and still
+  lists cross-department approvals.
 - Overview action items link to existing module sections only (never to a
   filter the target module does not support); counts are the same
   predicates the modules use. `overview-role-<role>` scopes composition

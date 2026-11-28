@@ -1,5 +1,25 @@
 # AI Session Handoff
 
+## Housekeeping design system (2026-11-27)
+
+Housekeeping uses role-scoped ivory and ink in light mode and charcoal,
+slate, and champagne in dark mode. Home starts assigned work through the
+existing task handler. Rooms uses the shared matrix with a compact filter,
+pagination, and read-only operational history. Edge verified real task
+start, completion, inspection, and a single stock deduction for fulfillment.
+Physical phones, staging, and property acceptance remain open. See
+[[2026-11-27 - Housekeeping Design System]].
+
+## Housekeeping post-audit implementation (2026-11-27)
+
+The Housekeeping queue pages current work by task ID, keeping older assigned
+tasks and pending inspections visible at the API row cap. Local Edge verified
+mobile navigation, room-search restoration, blocked-room details, explicit
+inspection, a lost Maintenance acknowledgement with one saved order, and
+guest-request fulfillment. No role or migration changed. Property inspection
+policy, devices and staging remain open. See
+[[2026-11-27 - Housekeeping Post-Audit Implementation]].
+
 ## Supabase Preview room IDs (2026-11-26)
 
 The local Preview fixture reproduced SQLSTATE `42804` when the initial schema

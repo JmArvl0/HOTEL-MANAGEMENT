@@ -1340,8 +1340,8 @@ separation-of-duties trade-off, kept after review.
 
 **Operational queue.** All roles see the Housekeeping section as a grouped card queue
 (`components/manager/housekeeping-queue-panel.tsx`). For Housekeeping, room search and **My Tasks**
-come first, with active assigned work ahead of assignments waiting to start. On phones, **Open My
-Tasks** on the dashboard goes straight to this queue. The remaining groups are Needs attention
+come first, with active assigned work ahead of assignments waiting to start. On phones, **Tasks**
+in the bottom navigation goes straight to this queue. The remaining groups are Needs attention
 (unassigned or urgent/high), Cleaning in progress, Waiting for inspection, Blocked by Maintenance,
 Scheduled open work, and Completed today (collapsed). The Housekeeping view places the queue overview
 and assignment suggestions in expandable sections after the room cards. The overview's In progress
@@ -1350,6 +1350,18 @@ maintenance hold. Within each stage, cards sort by stored priority, next arrival
 the room's recorded state. Actions
 reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
 front desk views. Readiness is decided by the audited workflow, not by the view.
+
+Housekeeping Home shows the signed-in worker’s active workload and Manila-day
+completions as task counts. The priority cards open active tasks in the room
+queue or start an eligible assigned task through the existing action handler.
+The mobile navigation provides Home, Tasks, Rooms, Requests, and More. Rooms
+uses the shared room view with operational states, search, type filters, and
+pagination. More links to the existing ancillary modules. Authorized views
+persist in the URL, with task room search kept in browser history. The task
+queue API pages by task ID and returns current work, outstanding inspections, and the Manila calendar
+day's completions. Earlier completed work remains in the room dossier. A
+blocked room opens the dossier's read-only Maintenance tab. The inspection
+form requires an explicit result while the inspection role stays unchanged.
 
 **Suggested assignments** (roadmap Phase 6 — advisory only). `GET /api/housekeeping/
 assignment-suggestions` (housekeeping/manager/owner/admin) returns a suggested plan for the queue's
