@@ -160,7 +160,7 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
   // region starts below it so the inventory rail aligns with the request
   // content, not the page heading.
   return <div>
-    <PageHeader variant="band" eyebrow="Hotel operations" title="Guest requests" subtitle={role === "housekeeping" ? "Approved guest requests routed to Housekeeping. Start and complete each item as the work is done; escalate unresolved work when coordination is needed." : "Customer submissions grouped as they were filed. Front Desk approves or declines each submission as one decision; approved items route to their department queue."} />
+    <PageHeader variant="band" eyebrow="Hotel operations" title="Guest requests" subtitle={role === "housekeeping" ? undefined : "Customer submissions grouped as they were filed. Front Desk approves or declines each submission as one decision; approved items route to their department queue."} />
     {error && <div className="empty"><Bell /><h3>Guest requests unavailable</h3><p>{error}</p></div>}
     {!error && (<>
       <ModuleSummaryCards cards={[
@@ -170,7 +170,7 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
         { label: "Declined", value: counts.rejected, hint: "Refused submissions", icon: Bell, queue: "rejected" },
       ]} activeQueue={queue} onSelect={setQueue} ariaLabel="Guest requests summary"/>
       <HavenDataToolbar
-        search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search guest requests" placeholder="Search guest, reservation, request..." />}
+        search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search guest requests" placeholder={role === "housekeeping" ? "Search room or request" : "Search guest, reservation, request..."} />}
         quickFilters={<HavenFilterBadges value={queue} onChange={setQueue} label="Filter guest requests" options={QUEUES.map(([value, text]) => ({ value, label: text, count: counts[value as keyof typeof counts] }))} />}
         resultCount={visible.length}
         resultNoun="submissions"
@@ -185,16 +185,16 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
             <article key={batch.key} className={`grp-batch${overdue ? " grp-urgent" : ""}${isFulfilled ? " grp-done" : ""}`}>
               <header>
                 <div className="grp-batch-title">
-                  <h3>{first.reservation?.guest_name ?? first.guest_id ?? "Guest"}</h3>
+                  <h3>{role === "housekeeping" ? roomNumber ? `Room ${roomNumber}` : "Room not assigned" : first.reservation?.guest_name ?? first.guest_id ?? "Guest"}</h3>
                   <strong>Request #{requestCode(batch)} · {batch.items.length} item{batch.items.length !== 1 ? "s" : ""} · {ageLabel(first.created_at)}</strong>
-                  <small>{first.reservation?.confirmation_number ?? first.reservation_id}{first.reservation?.room_type ? ` · ${first.reservation.room_type}` : ""} · submitted {new Date(first.created_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</small>
+                  <small>{role !== "housekeeping" && <>{first.reservation?.confirmation_number ?? first.reservation_id}{first.reservation?.room_type ? ` · ${first.reservation.room_type}` : ""} · </>}Submitted {new Date(first.created_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</small>
                 </div>
                 <div className="grp-batch-meta">
                   <div className="grp-batch-badges">
-                    <span className={`grp-room ${roomNumber ? "assigned" : "unassigned"}`} title={roomNumber ? `Deliver to room ${roomNumber}` : "A physical room has not been assigned"}>
+                    {role !== "housekeeping" && <span className={`grp-room ${roomNumber ? "assigned" : "unassigned"}`} title={roomNumber ? `Deliver to room ${roomNumber}` : "A physical room has not been assigned"}>
                       <BedDouble size={13} aria-hidden="true" />
                       {roomNumber ? `Room ${roomNumber}` : "Room not assigned"}
-                    </span>
+                    </span>}
                     <span className={`badge grp-approval ${batch.approval}`}>{APPROVAL_LABELS[batch.approval]}</span>
                     {overdue && <span className="badge grp-overdue">Needs decision · {ageLabel(first.created_at)}</span>}
                     {batch.approval === "approved" && (isFulfilled

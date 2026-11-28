@@ -813,7 +813,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .hk-flow li:last-child{color:var(--cp-accent)}
 .hk-group-primary .hk-queue-card{border-color:var(--cp-accent);box-shadow:0 0 0 1px var(--cp-accent)}
 .grp-fulfillment{color:var(--cp-muted);font-size:9px;font-weight:700}
-.app-shell .hk-dashboard-shortcut{display:none}
 .hk-worker-queue{
   --cp-text:var(--st-text-primary);--cp-muted:var(--st-text-secondary);
   --cp-panel-2:var(--st-bg-surface-subtle);--cp-line:var(--st-border-color);
@@ -843,8 +842,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 @media(prefers-reduced-motion:reduce){.hk-queue-toggle h3 svg{transition:none}}
 @media(max-width:680px){
   .app-shell .hk-dashboard-header .page-header-content{flex-basis:auto}
-  .app-shell .hk-dashboard-shortcut{display:flex;width:100%;margin:0 0 12px}
-  .app-shell .workspace-body .btn.hk-dashboard-shortcut{min-height:44px}
   .hk-queue-card{flex-direction:column;align-items:stretch;gap:10px;min-width:0}
   .hk-queue-main{overflow-wrap:anywhere}
   .hk-queue-main header b{font-size:16px}

@@ -1,4 +1,4 @@
-import { toCentavos, fromCentavos } from "@/lib/booking";
+import { toCentavos, fromCentavos, hotelToday } from "@/lib/booking";
 import { demoStore } from "@/lib/demo-store";
 import { canAccess, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
 import { supabase } from "@/lib/supabase";
@@ -63,27 +63,78 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     if (role === "housekeeping" || role === "maintenance") query = query.eq("department", role);
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
-    return (data ?? []).map(({ reservations, ...item }) => ({ ...item, reservation: ((reservations ?? null) as unknown as RecordItem | null) })) as RecordItem[];
+    return (data ?? []).map(({ reservations, ...item }) => {
+      if (role === "housekeeping") {
+        const roomContext = Array.isArray(reservations) ? reservations[0] : reservations;
+        return { ...item, guest_id: undefined, reservation: roomContext ? {
+          room_number: roomContext.room_number, room_type: roomContext.room_type,
+        } : null };
+      }
+      return { ...item, reservation: (reservations ?? null) as unknown as RecordItem | null };
+    }) as RecordItem[];
   }
   if (resource === "housekeeping_tasks") {
-    const { data, error } = await supabase.from("housekeeping_tasks").select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,due,notes,reservation_id,guest_request_id,source_type,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspection_reason,service_outcome,service_outcome_note,service_outcome_at,service_due_at,version,created_at,updated_at").order("created_at", { ascending: false });
-    if (error) throw error;
-    const roomIds=Array.from(new Set((data??[]).map(item=>item.room_id).filter(Boolean))) as string[];
-    const userIds=Array.from(new Set((data??[]).map(item=>item.assigned_user_id).filter(Boolean))) as string[];
-    const [roomsResult,maintenanceResult,arrivalsResult,usersResult,inHouseResult]=await Promise.all([
-      roomIds.length?supabase.from("rooms").select("id,type,status,housekeeping").in("id",roomIds):Promise.resolve({data:[]}),
-      roomIds.length?supabase.from("maintenance_orders").select("room_id,id,priority,status,serviceability_impact").in("room_id",roomIds).in("status",["open","assigned","in_progress","waiting_parts","deferred"]).in("serviceability_impact",["blocked","out_of_service"]):Promise.resolve({data:[]}),
-      roomIds.length?supabase.from("reservations").select("room_id,check_in").in("room_id",roomIds).in("status",["pending","confirmed"]).gte("check_in",new Date().toISOString().slice(0,10)).order("check_in",{ascending:true}):Promise.resolve({data:[]}),
-      userIds.length?supabase.from("user_accounts").select("id,name").in("id",userIds):Promise.resolve({data:[]}),
-      roomIds.length?supabase.from("reservations").select("id,room_id").in("room_id",roomIds).eq("status","checked_in"):Promise.resolve({data:[]})
-    ]);
-    const inHouseByRoom=new Map((inHouseResult.data??[]).map(stay=>[stay.room_id,stay.id]));
-    const inHouseIds=new Set((inHouseResult.data??[]).map(stay=>stay.id));
-    const currentStayIds=Array.from(new Set((data??[]).map(item=>item.reservation_id&&inHouseIds.has(item.reservation_id)?item.reservation_id:item.room_id?inHouseByRoom.get(item.room_id):null).filter(Boolean))) as string[];
-    const serviceConditionsResult=currentStayIds.length?await supabase.from("reservation_service_conditions").select("reservation_id").in("reservation_id",currentStayIds).eq("condition_type","dnd").eq("status","active"):null;
-    if(serviceConditionsResult?.error)throw serviceConditionsResult.error;
-    const activeDndReservations=new Set((serviceConditionsResult?.data??[]).map(condition=>condition.reservation_id));
-    return (data??[]).map(item=>{const room=roomsResult.data?.find(value=>value.id===item.room_id);const blocks=maintenanceResult.data?.filter(value=>value.room_id===item.room_id)??[];const nextArrival=arrivalsResult.data?.find(value=>value.room_id===item.room_id);const assigned=usersResult.data?.find(value=>value.id===item.assigned_user_id);const activeReservationId=item.reservation_id&&inHouseIds.has(item.reservation_id)?item.reservation_id:item.room_id?inHouseByRoom.get(item.room_id)??null:null;return{...item,assigned_to:assigned?.name??item.assignee??"Unassigned",room_type:room?.type??null,room_status:room?.status??null,room_housekeeping:room?.housekeeping??null,maintenance_blocked:blocks.length>0,maintenance_priority:blocks[0]?.priority??null,next_arrival:nextArrival?.check_in??null,active_reservation_id:activeReservationId,dnd_active:Boolean(activeReservationId&&activeDndReservations.has(activeReservationId))}}) as RecordItem[];
+    const db = supabase;
+    const today = hotelToday();
+    // Queue work includes outstanding inspections, even when cleaning was finished on an earlier day.
+    const buildQueuePage = (cursor: string | null) => {
+      const query = db.from("housekeeping_tasks")
+        .select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,due,notes,reservation_id,guest_request_id,source_type,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspection_reason,service_outcome,service_outcome_note,service_outcome_at,service_due_at,version,created_at,updated_at")
+        .or(`status.is.null,status.not.in.(completed,cancelled),and(status.eq.completed,inspection_status.eq.pending),and(status.eq.completed,completed_at.gte.${today}T00:00:00+08:00)`)
+        .order("id").limit(500);
+      return cursor === null ? query : query.gt("id", cursor);
+    };
+    const tasks: NonNullable<Awaited<ReturnType<typeof buildQueuePage>>["data"]> = [];
+    let afterId: string | null = null;
+    for (;;) {
+      const { data, error } = await buildQueuePage(afterId);
+      if (error) throw error;
+      if (!data?.length) break;
+      tasks.push(...data);
+      // Changes to tasks on earlier pages do not shift the next page.
+      afterId = data[data.length - 1].id;
+    }
+    const batches = (ids: (string | null)[]) => {
+      const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+      const groups: string[][] = [];
+      for (let start = 0; start < unique.length; start += 75) groups.push(unique.slice(start, start + 75));
+      return groups;
+    };
+    const roomGroups = batches(tasks.map(item => item.room_id));
+    const userGroups = batches(tasks.map(item => item.assigned_user_id));
+    const [rooms, blocks, arrivals, users, inHouse] = (await Promise.all([
+      Promise.all(roomGroups.map(ids => readAllRows(() => db.from("rooms").select("id,type,floor,status,housekeeping").in("id", ids)))).then(rows => rows.flat()),
+      Promise.all(roomGroups.map(ids => readAllRows(() => db.from("maintenance_orders").select("id,room_id,priority").in("room_id", ids).in("status", ["open", "assigned", "in_progress", "waiting_parts", "deferred"]).in("serviceability_impact", ["blocked", "out_of_service"])))).then(rows => rows.flat()),
+      Promise.all(roomGroups.map(ids => readAllRows(() => db.from("reservations").select("id,room_id,check_in,expected_arrival").in("room_id", ids).in("status", ["pending", "confirmed"]).gte("check_in", today).order("check_in").order("expected_arrival", { nullsFirst: false })))).then(rows => rows.flat()),
+      Promise.all(userGroups.map(ids => readAllRows(() => db.from("user_accounts").select("id,name").in("id", ids)))).then(rows => rows.flat()),
+      Promise.all(roomGroups.map(ids => readAllRows(() => db.from("reservations").select("id,room_id").in("room_id", ids).eq("status", "checked_in")))).then(rows => rows.flat()),
+    ]));
+    const roomsById = new Map(rooms.map(room => [room.id, room]));
+    const namesById = new Map(users.map(user => [user.id, user.name]));
+    const blocksByRoom = new Map(blocks.map(order => [order.room_id, order]));
+    const arrivalByRoom = new Map<string, typeof arrivals[number]>();
+    for (const arrival of arrivals) if (arrival.room_id && !arrivalByRoom.has(arrival.room_id)) arrivalByRoom.set(arrival.room_id, arrival);
+    const stayByRoom = new Map(inHouse.map(stay => [stay.room_id, stay.id]));
+    const activeStays = new Set(inHouse.map(stay => stay.id));
+    const conditions = (await Promise.all(batches(inHouse.map(stay => stay.id)).map(ids => readAllRows(() => db.from("reservation_service_conditions").select("id,reservation_id").in("reservation_id", ids).eq("condition_type", "dnd").eq("status", "active"))))).flat();
+    const dnd = new Set(conditions.map(condition => condition.reservation_id));
+    return tasks.sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))).map(item => {
+      const room = roomsById.get(item.room_id ?? "");
+      const block = blocksByRoom.get(item.room_id);
+      const arrival = arrivalByRoom.get(item.room_id ?? "");
+      const activeReservationId = item.reservation_id && activeStays.has(item.reservation_id)
+        ? item.reservation_id : stayByRoom.get(item.room_id) ?? null;
+      return {
+        ...item,
+        reservation_id: role === "housekeeping" ? undefined : item.reservation_id,
+        assigned_to: namesById.get(item.assigned_user_id ?? "") ?? item.assignee ?? "Unassigned",
+        room_type: room?.type ?? null, room_floor: room?.floor ?? null, room_status: room?.status ?? null,
+        room_housekeeping: room?.housekeeping ?? null, maintenance_blocked: Boolean(block),
+        maintenance_priority: block?.priority ?? null, next_arrival: arrival?.check_in ?? null,
+        next_arrival_time: arrival?.expected_arrival ?? null,
+        active_reservation_id: activeReservationId, dnd_active: activeReservationId ? dnd.has(activeReservationId) : false,
+      };
+    }) as RecordItem[];
   }
   if (resource === "payments") {
     const { data, error } = await supabase.from("payments").select("id,reservation_id,invoice_id,purpose,method,reference,amount,currency,status,submitted_at,verified_at,reviewed_at,decision_reason,proof_original_name,proof_size_bytes,proof_uploaded_at,created_at,reservations(guest_name,confirmation_number,room_type,check_in,check_out,deposit_required,deposit,total,status,user_id)").order("created_at", { ascending: false });

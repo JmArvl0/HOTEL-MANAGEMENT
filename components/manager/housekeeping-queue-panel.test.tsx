@@ -110,6 +110,29 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(screen.queryByRole("button", { name: "Complete Task" })).toBeNull();
   });
 
+  it("opens the work order for the blocked room selected by the worker", () => {
+    const openWorkOrder = vi.fn();
+    const item = task({ maintenance_blocked: true });
+    render(<HousekeepingQueuePanel role="housekeeping" userId="u1" items={[item]} search="" setSearch={noop}
+      housekeepingAction={noop} coordinate={noop} onViewMaintenance={openWorkOrder} onViewRoom={noop} />);
+    fireEvent.click(screen.getByRole("button", { name: "View work order" }));
+    expect(openWorkOrder).toHaveBeenCalledWith(item);
+  });
+
+  it("filters rooms by recorded floor without changing the shift totals", () => {
+    renderPanel([
+      task({ id: "first", room_floor: 1, room_number: "101" }),
+      task({ id: "third", room_floor: 3, room_number: "301" }),
+    ]);
+    fireEvent.click(screen.getByText("Filters", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filter by floor" }));
+    fireEvent.click(screen.getByRole("option", { name: "Floor 3" }));
+    const queue = screen.getByRole("region", { name: "Room care queue" });
+    expect(within(queue).getByText("Room 301")).toBeTruthy();
+    expect(within(queue).queryByText("Room 101")).toBeNull();
+    expect(openQueueOverview().querySelector("article b")?.textContent).toBe("2");
+  });
+
   it("keeps the current worker's cleaning controls connected to the selected task", () => {
     const action = vi.fn();
     const item = task({ status: "assigned", assigned_user_id: "u1" });
@@ -121,7 +144,7 @@ describe("HousekeepingQueuePanel workspace", () => {
 
   it("renders the hero, the typical-path legend, and prominent active work", () => {
     renderPanel([task({ status: "in_progress", assigned_user_id: "u1" })]);
-    expect(screen.getByRole("heading", { name: "Housekeeping" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
     const flow = screen.getByRole("list", { name: "Typical room-care path" });
     expect(flow.textContent).toContain("Pending");
     expect(flow.textContent).toContain("Ready");

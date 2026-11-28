@@ -1,0 +1,655 @@
+/* Housekeeping palette. The existing document-level theme preference also
+   governs the .housekeeping-shell class carried by staff dialog portals. */
+.app-shell.housekeeping-shell {
+  --hk-bg: #14161b;
+  --hk-surface: #1e2128;
+  --hk-surface-soft: #282c34;
+  --hk-text: #f2f0ec;
+  --hk-muted: #b9bcc5;
+  --hk-border: #383d48;
+  --hk-primary: #e4c599;
+  --hk-action-bg: #e4c599;
+  --hk-action-text: #26201a;
+  --hk-focus: #a9c9fb;
+  --hk-shadow: none;
+  --hk-pending-bg: #32291f;
+  --hk-pending-text: #f0c58c;
+  --hk-active-bg: #232e40;
+  --hk-active-text: #b0cdf7;
+  --hk-done-bg: #24322e;
+  --hk-done-text: #aacebb;
+  --hk-urgent-bg: #3a282d;
+  --hk-urgent-text: #f7b9bd;
+  --hk-neutral-bg: #2a2d35;
+  --hk-neutral-text: #c4c6cf;
+}
+.theme-light .app-shell.housekeeping-shell {
+  --hk-bg: #f6f3ee;
+  --hk-surface: #fffdf9;
+  --hk-surface-soft: #eeeae3;
+  --hk-text: #23262d;
+  --hk-muted: #575d68;
+  --hk-border: #e1dcd4;
+  --hk-primary: #75532d;
+  --hk-action-bg: #303946;
+  --hk-action-text: #fff;
+  --hk-focus: #345e9b;
+  --hk-shadow: 0 4px 16px rgb(44 35 23 / .06);
+  --hk-pending-bg: #fff1dd;
+  --hk-pending-text: #85500b;
+  --hk-active-bg: #eaf2ff;
+  --hk-active-text: #24539b;
+  --hk-done-bg: #e7f2e9;
+  --hk-done-text: #245c3b;
+  --hk-urgent-bg: #fdebe8;
+  --hk-urgent-text: #a52c24;
+  --hk-neutral-bg: #eceaf0;
+  --hk-neutral-text: #575d68;
+}
+.app-shell.housekeeping-shell,
+.theme-light .app-shell.housekeeping-shell {
+  --hk-round: 16px;
+  --hk-control: 10px;
+  --hk-gap: 12px;
+  --hk-hero-shade: #21232a;
+  --hk-hero-text: #fbf6ed;
+  --hk-hero-muted: #e9dfd2;
+  --hk-boundary: color-mix(in srgb, var(--hk-muted) 70%, var(--hk-surface));
+  --db: var(--hk-bg);
+  --ds: var(--hk-surface);
+  --ds2: var(--hk-surface-soft);
+  --dt: var(--hk-text);
+  --dm: var(--hk-muted);
+  --dl: var(--hk-border);
+  --dg: var(--hk-primary);
+  --ops-paper: var(--hk-bg);
+  --ops-surface: var(--hk-surface);
+  --ops-ink: var(--hk-text);
+  --ops-text-2: var(--hk-muted);
+  --ops-text-3: var(--hk-muted);
+  --ops-border: var(--hk-border);
+  --ops-success-tint: var(--hk-done-bg);
+  --ops-success-ink: var(--hk-done-text);
+  --ops-warning-tint: var(--hk-pending-bg);
+  --ops-warning-ink: var(--hk-pending-text);
+  --ops-info-tint: var(--hk-active-bg);
+  --ops-info-ink: var(--hk-active-text);
+  --ops-danger-tint: var(--hk-urgent-bg);
+  --ops-danger-ink: var(--hk-urgent-text);
+  --cp-bg: var(--hk-bg);
+  --cp-panel: var(--hk-surface);
+  --cp-panel-2: var(--hk-surface-soft);
+  --cp-text: var(--hk-text);
+  --cp-muted: var(--hk-muted);
+  --cp-line: var(--hk-border);
+  --cp-accent: var(--hk-primary);
+  --st-bg-page: var(--hk-bg);
+  --st-bg-surface: var(--hk-surface);
+  --st-bg-surface-subtle: var(--hk-surface-soft);
+  --st-bg-surface-hover: var(--hk-surface-soft);
+  --st-text-primary: var(--hk-text);
+  --st-text-secondary: var(--hk-muted);
+  --st-text-muted: var(--hk-muted);
+  --st-border-color: var(--hk-border);
+  --st-shadow-xs: var(--hk-shadow);
+  --color-bg: var(--hk-bg);
+  --color-bg-muted: var(--hk-surface-soft);
+  --color-bg-hover: var(--hk-surface-soft);
+  --color-fg: var(--hk-text);
+  --color-fg-muted: var(--hk-muted);
+  --color-fg-subtle: var(--hk-muted);
+  --color-border: var(--hk-border);
+  --color-border-focus: var(--hk-focus);
+  --color-primary: var(--hk-action-bg);
+  --color-primary-fg: var(--hk-action-text);
+  --color-accent: var(--hk-primary);
+  --color-accent-light: var(--hk-surface-soft);
+  --color-success-bg: var(--hk-done-bg);
+  --color-success-fg: var(--hk-done-text);
+  --color-warning-bg: var(--hk-pending-bg);
+  --color-warning-fg: var(--hk-pending-text);
+  --color-info-bg: var(--hk-active-bg);
+  --color-info-fg: var(--hk-active-text);
+  --color-danger-bg: var(--hk-urgent-bg);
+  --color-danger-fg: var(--hk-urgent-text);
+  --btn-primary-bg: var(--hk-action-bg);
+  --btn-primary-fg: var(--hk-action-text);
+  --btn-primary-hover: color-mix(in srgb, var(--hk-action-bg) 88%, var(--hk-surface));
+  --btn-secondary-bg: var(--hk-surface);
+  --btn-secondary-fg: var(--hk-text);
+  --btn-secondary-border: var(--hk-boundary);
+  --btn-secondary-hover-bg: var(--hk-surface-soft);
+  --btn-secondary-hover-fg: var(--hk-text);
+  --btn-secondary-hover-border: var(--hk-primary);
+  --surface-card: var(--hk-surface);
+  --surface-panel: var(--hk-surface);
+  --surface-overlay: var(--hk-surface);
+  --surface-input: var(--hk-surface);
+  --surface-input-focus: var(--hk-surface);
+}
+
+.app-shell.housekeeping-shell:not(.haven-modal-portal),
+.app-shell.housekeeping-shell .workspace {
+  background: var(--hk-bg);
+  color: var(--hk-text);
+}
+.app-shell.housekeeping-shell .workspace-body { padding-inline: clamp(16px, 3vw, 32px); }
+.app-shell.housekeeping-shell :is(.app-header, .sidebar) {
+  background: var(--hk-surface);
+  color: var(--hk-text);
+  border-color: var(--hk-border);
+}
+.app-shell.housekeeping-shell .app-header :is(.notification-center .icon-button, .profile-menu-btn, .theme-toggle) {
+  color: var(--hk-text);
+  background: var(--hk-surface);
+  border-color: var(--hk-border);
+}
+.app-shell.housekeeping-shell .app-header .profile-menu-btn b {
+  color: var(--hk-action-text);
+  background: var(--hk-action-bg);
+}
+html .app-shell.housekeeping-shell .sidebar nav button.active {
+  background: var(--hk-surface-soft);
+  border-color: var(--hk-border);
+  color: var(--hk-text);
+}
+html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(--hk-primary); }
+.app-shell.housekeeping-shell .workspace :is(.grp-batch-title h3, .grp-item-main b) { color: var(--hk-text); }
+.app-shell.housekeeping-shell .workspace .grp-item-main small { color: var(--hk-muted); }
+.app-shell.housekeeping-shell .workspace .grp-bar span { background: var(--hk-done-text); }
+.app-shell.housekeeping-shell .workspace :is(.page-header, .page-header.band) {
+  min-height: 0;
+  height: auto;
+  margin-block-end: 16px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--hk-text);
+  text-align: start;
+  gap: 8px;
+}
+.app-shell.housekeeping-shell .page-header-actions:empty { display: none; }
+.app-shell.housekeeping-shell .page-header::before,
+.app-shell.housekeeping-shell .page-header::after,
+.app-shell.housekeeping-shell .page-header-eyebrow { display: none; }
+.app-shell.housekeeping-shell .workspace :is(.page-header .page-header-title, .hk-hero h1, .ops-heading h1, .ops-heading h2) {
+  color: var(--hk-text);
+  font: 700 clamp(1.5rem, 4vw, 1.75rem)/1.2 var(--font-sans);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.app-shell.housekeeping-shell :is(.page-header-subtitle, .hk-room-card p, .nh-empty p, .lf-muted, .hms-note) {
+  color: var(--hk-muted);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+.app-shell.housekeeping-shell .workspace :is(.data-panel, .panel, .hk-queue-card, .grp-batch, .grp-inventory, .lf-panel, .lf-metric, .ops-card, .metric-card, .mod-kpi) {
+  background: var(--hk-surface);
+  color: var(--hk-text);
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-round);
+  box-shadow: var(--hk-shadow);
+}
+.app-shell.housekeeping-shell :is(.pane, .hk-disclosure, .ops-week, .workforce-own, .lf-facts, .room-detail-grid section, .room-operational-facts, .room-detail-row) {
+  background: var(--hk-surface-soft);
+  color: var(--hk-text);
+  border-color: var(--hk-border);
+  border-radius: var(--hk-control);
+}
+.app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger, .table-action, .btn-secondary, .btn-soft, .room-detail-tabs button, .lf-action, .nh-filter-btn) {
+  background: var(--hk-surface);
+  border-color: var(--hk-boundary);
+  color: var(--hk-text);
+  border-radius: var(--hk-control);
+}
+.app-shell.housekeeping-shell :is(.haven-filter-badge, .room-detail-tabs button)[aria-selected="true"],
+.app-shell.housekeeping-shell :is(.haven-filter-badge, .nh-filter-btn)[aria-pressed="true"] {
+  background: var(--hk-surface-soft);
+  color: var(--hk-primary);
+  border-color: var(--hk-primary);
+}
+.app-shell.housekeeping-shell .approval-pills button {
+  min-height: 44px;
+  background: var(--hk-surface);
+  color: var(--hk-text);
+  border-color: var(--hk-boundary);
+}
+.app-shell.housekeeping-shell .approval-pills button[aria-pressed="true"] {
+  background: var(--hk-action-bg);
+  color: var(--hk-action-text);
+  border-color: var(--hk-action-bg);
+}
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .hk-shift-primary, .lf-action.primary) {
+  background: var(--hk-action-bg);
+  color: var(--hk-action-text);
+  border-color: transparent;
+  border-radius: var(--hk-control);
+}
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .hk-shift-primary, .lf-action.primary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--hk-action-bg) 88%, var(--hk-surface));
+  color: var(--hk-action-text);
+}
+.app-shell.housekeeping-shell :is(.btn-danger, .action-danger, .lf-action.danger, .profile-popover-item--danger) {
+  background: var(--hk-urgent-bg);
+  color: var(--hk-urgent-text);
+  border-color: var(--hk-urgent-text);
+}
+.app-shell.housekeeping-shell :is(.btn, .table-action, .hk-shift-primary, .lf-action):disabled {
+  opacity: 1;
+  background: var(--hk-surface-soft);
+  color: var(--hk-muted);
+  cursor: not-allowed;
+}
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .btn-secondary, .btn-soft, .form-actions button, .lf-action) { min-height: 44px; }
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .haven-button--primary):disabled {
+  --btn-primary-bg: var(--hk-surface-soft);
+  --btn-primary-fg: var(--hk-muted);
+}
+.app-shell.housekeeping-shell :is(input:not([type="radio"]):not([type="checkbox"]), select, textarea, .haven-search-control, .haven-search-input, .haven-select-trigger) {
+  background-color: var(--hk-surface);
+  color: var(--hk-text);
+  border-color: var(--hk-boundary);
+  border-radius: var(--hk-control);
+}
+.app-shell.housekeeping-shell :is(input, textarea)::placeholder { color: var(--hk-muted); }
+.app-shell.housekeeping-shell :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--hk-action-bg); }
+.app-shell.housekeeping-shell :is(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--hk-focus);
+  outline-offset: 3px;
+}
+
+.app-shell.housekeeping-shell :is(.haven-status, .badge) {
+  --hk-status-bg: var(--hk-neutral-bg);
+  --hk-status-ink: var(--hk-neutral-text);
+  background: var(--hk-status-bg);
+  color: var(--hk-status-ink);
+  border-color: color-mix(in srgb, var(--hk-status-ink) 25%, var(--hk-status-bg));
+  font-size: .75rem;
+  white-space: normal;
+}
+.app-shell.housekeeping-shell :is(.haven-status--warning, .badge.attention, [data-status="pending"], [data-tone="pending"]) { --hk-status-bg: var(--hk-pending-bg); --hk-status-ink: var(--hk-pending-text); }
+.app-shell.housekeeping-shell :is(.haven-status--info, [data-tone="active"]),
+.app-shell.housekeeping-shell .haven-status:is([data-status="in_progress"], [data-status="cleaning"]) { --hk-status-bg: var(--hk-active-bg); --hk-status-ink: var(--hk-active-text); }
+.app-shell.housekeeping-shell :is(.haven-status--success, .badge.confirmed, [data-status="completed"], [data-tone="done"]) { --hk-status-bg: var(--hk-done-bg); --hk-status-ink: var(--hk-done-text); }
+.app-shell.housekeeping-shell :is(.haven-status--danger, .badge.maintenance),
+.app-shell.housekeeping-shell .haven-status:is([data-status="urgent"], [data-status="critical"]) { --hk-status-bg: var(--hk-urgent-bg); --hk-status-ink: var(--hk-urgent-text); }
+.app-shell.housekeeping-shell :is(th, .table-footer, .haven-toolbar-footer, .lf-queue-meta, .pagination) {
+  background: var(--hk-surface-soft);
+  border-color: var(--hk-border);
+  color: var(--hk-muted);
+}
+.app-shell.housekeeping-shell :is(td, .grp-batch li, .lf-section, .nh-row, .haven-notification-popover-head) { border-color: var(--hk-border); }
+.app-shell.housekeeping-shell :is(.empty, .lf-empty, .ops-empty, .nh-empty-state) { color: var(--hk-muted); background: var(--hk-surface); border-radius: var(--hk-round); }
+.app-shell.housekeeping-shell :is(.rack-error, .hms-alert, .lf-feedback.is-error, .form-error, .field-error, .prompt-error) { color: var(--hk-urgent-text); }
+
+.app-shell.housekeeping-shell :is(.modal-content, .modal-body, .modal-footer, .haven-notification-popover, .profile-popover, .saas-cmd, .haven-ai-placement-panel) {
+  color: var(--hk-text);
+  background: var(--hk-surface);
+  border-color: var(--hk-border);
+}
+.app-shell.housekeeping-shell :is(.modal-content, .haven-notification-popover, .profile-popover, .saas-cmd) { border-radius: var(--hk-round); }
+.app-shell.housekeeping-shell .modal-content {
+  --cp-panel: var(--hk-surface);
+  --cp-panel-2: var(--hk-surface-soft);
+  --cp-line: var(--hk-border);
+  --cp-text: var(--hk-text);
+  --cp-muted: var(--hk-muted);
+  --cp-green: var(--hk-focus);
+  --cp-accent: var(--hk-primary);
+}
+.app-shell.housekeeping-shell :is(.modal-content, .modal-branded) .modal-header {
+  background: var(--hk-surface-soft);
+  color: var(--hk-text);
+  border-color: var(--hk-border);
+}
+.app-shell.housekeeping-shell :is(.modal-header, .modal-branded .modal-header) :is(.modal-title, .modal-close) { color: var(--hk-text); }
+.app-shell.housekeeping-shell .modal-content .modal-title { font: 700 1.25rem/1.25 var(--font-sans); }
+.app-shell.housekeeping-shell .modal-content .modal-description { color: var(--hk-muted); font-size: .875rem; }
+.app-shell.housekeeping-shell :is(.form-label, .prompt-label, .nh-title, .profile-popover-name, .profile-popover-item-label, .cnr-title) { color: var(--hk-text); }
+.app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item, .settings-theme-row) {
+  color: var(--hk-text);
+  background: var(--hk-surface-soft);
+  border-color: var(--hk-border);
+  border-radius: var(--hk-control);
+  min-height: 44px;
+}
+.app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item) span { color: var(--hk-text); }
+.app-shell.housekeeping-shell :is(.haven-notification-row, .profile-popover-item, .saas-cmd-item):hover { background: var(--hk-surface-soft); }
+.app-shell.housekeeping-shell .modal-close { min-width: 44px; min-height: 44px; border-radius: var(--hk-control); }
+.app-shell.housekeeping-shell :is(.hk-mobile-more, .hk-bottom-nav, .hk-mobile-wordmark, .hk-readiness-toggle) { display: none; }
+.app-shell .hk-mobile-timing { display: none; }
+body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .haven-ai-placement-preview { display: none; }
+.app-shell.housekeeping-shell .room-photo-fallback {
+  display: grid;
+  place-items: center;
+  min-height: 64px;
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-control);
+  color: var(--hk-primary);
+  background: var(--hk-surface-soft);
+}
+
+.app-shell.housekeeping-shell .hk-shift {
+  display: grid;
+  gap: 12px;
+  max-width: 760px;
+  margin: 0 0 16px;
+}
+.app-shell.housekeeping-shell .hk-shift-header {
+  display: grid;
+  align-content: end;
+  min-height: 124px;
+  padding: 16px;
+  overflow: hidden;
+  border-radius: var(--hk-round);
+  color: var(--hk-hero-text);
+  background-color: var(--hk-hero-shade);
+  background-image:
+    linear-gradient(90deg, var(--hk-hero-shade) 18%, color-mix(in srgb, var(--hk-hero-shade) 91%, transparent) 59%, rgb(22 22 26 / .35)),
+    url("/room-samples/deluxe-king-room-angle.webp");
+  background-position: center, center 54%;
+  background-size: cover;
+}
+.app-shell.housekeeping-shell .hk-shift-header h1 {
+  margin: 0;
+  max-width: 27ch;
+  font-size: clamp(1.375rem, 3.2vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.app-shell.housekeeping-shell :is(.hk-shift-header, .hk-shift-room) p {
+  margin: 4px 0 0;
+  color: var(--hk-muted);
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+.app-shell.housekeeping-shell .hk-shift-header p {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--hk-hero-muted);
+}
+.app-shell.housekeeping-shell .hk-shift-header p svg { flex: none; color: #e4c599; }
+.app-shell.housekeeping-shell .hk-shift-progress {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  border-radius: var(--hk-round);
+}
+.app-shell.housekeeping-shell :is(.hk-shift-progress > div, .hk-shift-section-heading) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.app-shell.housekeeping-shell .hk-shift-progress h2 { margin: 0; font-size: .875rem; font-weight: 650; }
+.app-shell.housekeeping-shell .hk-shift-progress p { margin: 0; font-size: .8125rem; }
+.app-shell.housekeeping-shell .hk-shift-progress > div:first-child svg { color: var(--hk-primary); }
+.app-shell.housekeeping-shell .hk-progress-value strong { font-size: 1.5rem; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.app-shell.housekeeping-shell .hk-progress-value strong span { font-weight: 550; }
+.app-shell.housekeeping-shell .hk-progress-value > span { color: var(--hk-primary); font-size: .8125rem; font-weight: 650; }
+.app-shell.housekeeping-shell .hk-progress-value small { font-size: .8125rem; font-weight: 500; letter-spacing: normal; }
+.app-shell.housekeeping-shell .hk-shift-progress progress {
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--hk-surface-soft);
+  overflow: hidden;
+}
+.app-shell.housekeeping-shell .hk-shift-progress progress::-webkit-progress-bar { background: var(--hk-surface-soft); }
+.app-shell.housekeeping-shell .hk-shift-progress progress::-webkit-progress-value { background: var(--hk-primary); border-radius: 99px; }
+.app-shell.housekeeping-shell .hk-shift-progress progress::-moz-progress-bar { background: var(--hk-primary); border-radius: 99px; }
+.app-shell.housekeeping-shell .hk-shift-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.app-shell.housekeeping-shell :is(.hk-shift-progress, .hk-shift-counts > div, .hk-shift-next, .hk-shift-status) {
+  border: 1px solid var(--hk-border);
+  border-radius: 14px;
+  background: var(--hk-surface);
+}
+.app-shell.housekeeping-shell .hk-shift-counts > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+}
+.app-shell.housekeeping-shell .hk-shift-counts dt { color: var(--hk-muted); font-size: .75rem; text-align: center; }
+.app-shell.housekeeping-shell .hk-shift-counts dd { display: flex; align-items: center; order: -1; gap: 8px; margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.app-shell.housekeeping-shell .hk-shift-counts dd svg { color: var(--hk-status-ink); }
+.app-shell.housekeeping-shell .hk-shift-priority { display: grid; gap: 8px; }
+.app-shell.housekeeping-shell .hk-shift-section-heading h2 { margin: 0; font-size: 1rem; }
+.app-shell.housekeeping-shell .hk-shift-next { display: grid; gap: 10px; padding: 12px; }
+.app-shell.housekeeping-shell .hk-shift-room { display: flex; align-items: center; gap: 10px; }
+.app-shell.housekeeping-shell .hk-shift-room-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: var(--hk-control);
+  color: var(--hk-muted);
+  background: var(--hk-surface-soft);
+  width: 42px;
+  height: 42px;
+}
+.app-shell.housekeeping-shell .hk-shift-room div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.app-shell.housekeeping-shell .hk-shift-room h3 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.app-shell.housekeeping-shell .hk-shift-room p { margin-block-start: 2px; }
+.app-shell.housekeeping-shell .hk-shift-arrival { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .8125rem; color: var(--hk-muted); }
+.app-shell.housekeeping-shell .hk-shift-primary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 0;
+  font: 700 .875rem var(--font-sans);
+  cursor: pointer;
+}
+.app-shell.housekeeping-shell .hk-shift-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  font-size: .8125rem;
+  cursor: pointer;
+}
+.app-shell.housekeeping-shell .hk-shift-secondary { justify-self: end; }
+.app-shell.housekeeping-shell .hk-shift-status { margin: 0; padding: 12px; }
+.app-shell.housekeeping-shell .hk-shift-status button { min-height: 44px; color: inherit; }
+.app-shell.housekeeping-shell :is(.hk-shift-link, .hk-room-open) { color: var(--hk-primary); font-weight: 650; }
+.app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .action-primary {
+  color: var(--hk-action-text);
+  background: var(--hk-action-bg);
+  border-color: transparent;
+}
+
+.app-shell.housekeeping-shell .hk-room-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  align-items: start;
+  gap: var(--hk-gap);
+  list-style: none;
+  margin: 0;
+  padding: 12px;
+}
+.app-shell.housekeeping-shell .hk-room-card {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--hk-border);
+  border-radius: var(--hk-round);
+  background: var(--hk-surface);
+}
+.app-shell.housekeeping-shell .hk-room-card-heading { display: flex; gap: 10px; align-items: center; }
+.app-shell.housekeeping-shell .hk-room-card h2 { margin: 0; font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+.app-shell.housekeeping-shell .hk-room-card p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.app-shell.housekeeping-shell .hk-room-states { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0; }
+.app-shell.housekeeping-shell .hk-room-states > div { min-width: 0; display: grid; justify-items: start; gap: 4px; }
+.app-shell.housekeeping-shell .hk-room-states dt { color: var(--hk-muted); font-size: .75rem; }
+.app-shell.housekeeping-shell .hk-room-states dd { margin: 0; }
+.app-shell.housekeeping-shell .hk-room-open {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--hk-control);
+  background: var(--hk-surface-soft);
+  font-size: .875rem;
+  cursor: pointer;
+}
+.app-shell.housekeeping-shell .hk-room-open:hover { background: color-mix(in srgb, var(--hk-primary) 14%, var(--hk-surface)); }
+
+@media (max-width: 767px) {
+  .app-shell.housekeeping-shell .workspace-body { padding-inline: 14px; }
+  .app-shell.housekeeping-shell .workspace :is(.page-header, .page-header.band) { align-items: flex-start; }
+  .app-shell.housekeeping-shell .workspace .page-header-content { flex: 0 1 auto; }
+  .app-shell.housekeeping-shell .app-header { height: 64px; padding-inline: 12px; gap: 7px; box-shadow: none; }
+  .app-shell.housekeeping-shell .app-header .brand-menu-btn { flex: 0 0 44px; width: 44px; height: 44px; background: transparent; border-color: transparent; }
+  .app-shell.housekeeping-shell .app-header > div:nth-child(2) { flex: 1; min-width: 0; }
+  .app-shell.housekeeping-shell .app-header > div:nth-child(2) > :is(p, small),
+  .app-shell.housekeeping-shell .app-header .saas-header-search-btn { display: none; }
+  .app-shell.housekeeping-shell .hk-mobile-wordmark { display: grid; gap: 2px; }
+  .app-shell.housekeeping-shell .hk-mobile-wordmark strong { font-size: 1rem; letter-spacing: .04em; line-height: 1.15; }
+  .app-shell.housekeeping-shell .hk-mobile-wordmark span { font-size: .6875rem; line-height: 1.2; color: var(--hk-muted); }
+  .app-shell.housekeeping-shell .header-actions { gap: 4px; }
+  .app-shell.housekeeping-shell .hk-shift { gap: 9px; }
+  .app-shell.housekeeping-shell .hk-shift-header { min-height: 108px; padding: 12px; }
+  .app-shell.housekeeping-shell .hk-shift-next { gap: 7px; padding: 10px; }
+  .app-shell.housekeeping-shell .app-header .hk-header-theme { display: none !important; }
+  .app-shell.housekeeping-shell .notification-center .icon-button { width: 44px !important; height: 44px !important; }
+  .app-shell.housekeeping-shell .app-header .profile-menu-btn { min-width: 44px; min-height: 44px; }
+  .app-shell.housekeeping-shell .sidebar > nav:not(.hk-mobile-more),
+  .app-shell.housekeeping-shell .haven-ai-placement-peek,
+  .app-shell.housekeeping-shell .haven-ai-placement-preview[data-open="false"] { display: none; }
+  .app-shell.housekeeping-shell .hk-bottom-nav {
+    position: fixed;
+    inset-inline: 8px;
+    inset-block-end: max(7px, env(safe-area-inset-bottom));
+    z-index: var(--z-index-dropdown, 100);
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 4px;
+    border: 1px solid var(--hk-border);
+    border-radius: var(--hk-round);
+    background: var(--hk-surface);
+    box-shadow: 0 2px 18px rgb(13 14 18 / .14);
+  }
+  .app-shell.housekeeping-shell .workspace { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .app-shell.housekeeping-shell .hk-bottom-nav :is(a, button) {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 3px;
+    min-height: 48px;
+    min-width: 0;
+    padding: 3px;
+    border: 0;
+    border-radius: var(--hk-control);
+    background: transparent;
+    color: var(--hk-muted);
+    font: 650 .6875rem var(--font-sans);
+    text-decoration: none;
+  }
+  .app-shell.housekeeping-shell .hk-bottom-nav a[aria-current="page"] { background: var(--hk-surface-soft); color: var(--hk-primary); }
+  .app-shell.housekeeping-shell .hk-bottom-nav :is(a, button) span { white-space: nowrap; overflow-wrap: normal; }
+  .app-shell.housekeeping-shell .hk-bottom-nav :is(a, button):focus-visible { outline-offset: -2px; }
+  .app-shell.housekeeping-shell:has(#staff-navigation.open, input[type="search"]:focus) .hk-bottom-nav,
+  body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .hk-bottom-nav { visibility: hidden; }
+  .app-shell.housekeeping-shell .hk-shift-readiness [data-expanded="false"] { display: none; }
+  .app-shell.housekeeping-shell .hk-readiness-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    margin-bottom: 8px;
+    padding: 0 12px;
+    border: 1px solid var(--hk-border);
+    border-radius: var(--hk-control);
+    background: var(--hk-surface);
+    color: var(--hk-text);
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .app-shell.housekeeping-shell .hk-readiness-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-hero, .hk-queue) {
+    padding-inline: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-hero { padding-block: 4px; }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-hero h1 { margin: 0; }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue { padding-block: 10px; gap: 12px; }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-card { padding: 12px; gap: 8px; box-shadow: none; }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions { gap: 6px; }
+  .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-queue-group > header p, .hk-queue-main small) { font-size: .75rem; }
+  .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-routine-priority, .hk-task-timing) { display: none; }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-mobile-timing { display: block; }
+  .app-shell.housekeeping-shell .sidebar.open .hk-mobile-more {
+    display: grid;
+    gap: 6px;
+    align-content: start;
+    padding: 12px;
+  }
+  .app-shell.housekeeping-shell .hk-mobile-more h2 { margin: 4px 4px 8px; font-size: 1.375rem; }
+  .app-shell.housekeeping-shell .hk-mobile-more > :is(a, button, .hk-more-appearance) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 10px;
+    width: 100%;
+    border: 1px solid var(--hk-border);
+    border-radius: var(--hk-control);
+    color: var(--hk-text);
+    background: var(--hk-surface);
+    font: 600 .875rem var(--font-sans);
+    text-align: start;
+    text-decoration: none;
+  }
+  .app-shell.housekeeping-shell .hk-mobile-more > :is(a, button):hover,
+  .app-shell.housekeeping-shell .hk-mobile-more a[aria-current="page"] { color: var(--hk-primary); background: var(--hk-surface-soft); }
+  .app-shell.housekeeping-shell .hk-mobile-more a svg:last-child,
+  .app-shell.housekeeping-shell .hk-more-appearance button { margin-inline-start: auto; }
+  .app-shell.housekeeping-shell .hk-mobile-more svg { flex: none; }
+  .app-shell.housekeeping-shell .hk-more-appearance button { width: 44px; min-height: 44px; }
+  .app-shell.housekeeping-shell .hk-room-index { padding: 8px; }
+  .app-shell.housekeeping-shell .mod-kpis {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-block: 0 12px;
+  }
+  .app-shell.housekeeping-shell .mod-kpis > :last-child:nth-child(odd) { grid-column: auto; }
+  .app-shell.housekeeping-shell .mod-kpis .mod-kpi { padding: 9px 10px; min-height: 0; }
+  .app-shell.housekeeping-shell .mod-kpi b { font-size: 1.375rem; margin: 2px 0; }
+  .app-shell.housekeeping-shell .mod-kpi > i { display: none; }
+  .app-shell.housekeeping-shell .haven-filter-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger) { min-height: 44px; }
+  .app-shell.housekeeping-shell :is(.hms-table-wrap, .lf-table-wrap) { max-width: 100%; overflow-x: auto; }
+  .app-shell.housekeeping-shell :is(.hms-table-wrap, .lf-table-wrap) :is(.badge, .haven-status) { white-space: nowrap; }
+}
+
+@media (max-width: 359px) {
+  .app-shell.housekeeping-shell .hk-shift-header { min-height: 96px; }
+  .app-shell.housekeeping-shell .hk-shift-counts > div { padding-block: 6px; }
+  .app-shell.housekeeping-shell .hk-bottom-nav { gap: 2px; }
+}

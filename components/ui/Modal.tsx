@@ -97,13 +97,13 @@ export function Modal({
 
   useEffect(() => {
     const host = hostRef.current;
-    const isApp = host
-      ? Boolean(host.closest(".app-shell"))
-      : typeof document !== "undefined" && Boolean(document.querySelector(".app-shell"));
+    const app = host
+      ? host.closest(".app-shell")
+      : typeof document !== "undefined" ? document.querySelector(".app-shell") : null;
     const isCustomer = host
       ? Boolean(host.closest(".customer-shell"))
       : typeof document !== "undefined" && Boolean(document.querySelector(".customer-shell"));
-    const classes = [isApp ? "app-shell" : "", isCustomer ? "customer-shell" : ""].filter(Boolean).join(" ");
+    const classes = [app ? "app-shell" : "", app?.classList.contains("housekeeping-shell") ? "housekeeping-shell" : "", isCustomer ? "customer-shell" : ""].filter(Boolean).join(" ");
     if (classes !== shellClass) {
       setShellClass(classes);
     }
@@ -168,7 +168,7 @@ export function Modal({
         firstElement.focus();
       }
     }
-  }, [disableFocusTrap]);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;

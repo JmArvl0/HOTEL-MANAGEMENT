@@ -1,6 +1,7 @@
 "use client";
 
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import Image from "next/image";
 
 import { userMessage } from "@/lib/errors";
 import { useEffect, useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucid
 import { Modal } from "@/components/ui/Modal";
 import { HavenSkeleton } from "@/components/ui/haven-skeleton";
 import { formatPeso } from "@/lib/format";
-import { roomPrimary } from "@/lib/room-images";
+import { roomPhotoNeedsDirectUrl, roomPrimary } from "@/lib/room-images";
 import type { RecordItem, Role } from "@/lib/types";
 import {RoomDiscrepancyReporter} from "./room-discrepancy-panel";
 
@@ -37,7 +38,9 @@ const when = (value: unknown) => {
 function readiness(room: RecordItem, blocked: boolean): string[] {
   const notes: string[] = [];
   switch (String(room.status)) {
-    case "available": notes.push("Clean and serviceable — ready to be assigned to an arriving guest."); break;
+    case "available": notes.push(blocked
+      ? "An open work order prevents assignment."
+      : "No current occupancy is recorded. Front Desk checks room eligibility before assigning a guest."); break;
     case "reserved": notes.push("Held for a confirmed upcoming arrival; it cannot be assigned to another reservation."); break;
     case "occupied": notes.push("A guest is in house. Checkout moves it to dirty for turnover cleaning."); break;
     case "dirty": notes.push("Awaiting housekeeping turnover. It returns to available once cleaned and inspected."); break;
@@ -51,10 +54,10 @@ function readiness(room: RecordItem, blocked: boolean): string[] {
 
 export type RoomDetailAction = { label: string; hint?: string; onSelect: () => void };
 
-export default function RoomDetailModal({ room, role, onClose, onViewReservation, actions = [] }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; actions?: RoomDetailAction[] }) {
+export default function RoomDetailModal({ room, role, onClose, onViewReservation, initialTab = "overview", actions = [] }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; initialTab?: "overview" | "maintenance"; actions?: RoomDetailAction[] }) {
   const [detail, setDetail] = useState<RoomDetail | null>(null);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState<string>(initialTab);
   const [expanded, setExpanded] = useState<Record<string, number>>({});
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -63,7 +66,12 @@ export default function RoomDetailModal({ room, role, onClose, onViewReservation
   useEffect(() => {
     let active = true;
     fetchPublic(`/api/staff/rooms/${room.id}`, { cache: "no-store" })
-      .then(async (response) => { const body = await readResponse(response); if (!active) return; response.ok ? setDetail(body.data) : setError(userMessage(body.error, "Unable to load room details.")); })
+      .then(async (response) => {
+        const body = await readResponse(response);
+        if (!active) return;
+        if (response.ok) setDetail(body.data);
+        else setError(userMessage(body.error, "Unable to load room details."));
+      })
       .catch(() => { if (active) setError("Unable to load room details."); });
     return () => { active = false; };
   }, [room.id]);
@@ -117,7 +125,7 @@ export default function RoomDetailModal({ room, role, onClose, onViewReservation
               ))}
             </div>
 
-            {tab === "overview" && <OverviewPanel detail={detail} onViewReservation={onViewReservation} onReview={(section) => { setTab(section); requestAnimationFrame(() => tabRefs.current[section]?.focus()); }} />}
+            {tab === "overview" && <OverviewPanel detail={detail} housekeeping={role === "housekeeping"} onViewReservation={onViewReservation} onReview={(section) => { setTab(section); requestAnimationFrame(() => tabRefs.current[section]?.focus()); }} />}
             {tab === "booking" && <BookingPanel detail={detail} onViewReservation={onViewReservation} shown={shown("booking")} onShowMore={() => setExpanded((state) => ({ ...state, booking: (state.booking ?? 6) + 9 }))} />}
             {tab === "housekeeping" && <HousekeepingPanel detail={detail} shown={shown("housekeeping")} onShowMore={() => setExpanded((state) => ({ ...state, housekeeping: (state.housekeeping ?? 6) + 9 }))} />}
             {tab === "maintenance" && <MaintenancePanel detail={detail} shown={shown("maintenance")} onShowMore={() => setExpanded((state) => ({ ...state, maintenance: (state.maintenance ?? 6) + 9 }))} />}
@@ -129,9 +137,11 @@ export default function RoomDetailModal({ room, role, onClose, onViewReservation
   );
 }
 
-function OverviewPanel({ detail, onViewReservation, onReview }: { detail: RoomDetail; onViewReservation: (reservationId: string) => void; onReview: (section: "housekeeping" | "maintenance") => void }) {
+function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { detail: RoomDetail; housekeeping: boolean; onViewReservation: (reservationId: string) => void; onReview: (section: "housekeeping" | "maintenance") => void }) {
   const { room, roomType, currentStay, nextReservation, blocked } = detail;
-  const photo = roomPrimary(roomType?.photo_urls as string[] | undefined, String(room.type));
+  const [failedPhoto, setFailedPhoto] = useState<string>();
+  const photos = roomType?.photo_urls as string[] | undefined;
+  const photo = housekeeping ? photos?.find(url => url.trim()) : roomPrimary(photos, String(room.type));
   const amenities = (roomType?.amenities ?? room.amenities) as unknown as string[] | null;
   return (
     <div id="room-panel-overview" role="tabpanel" aria-labelledby="room-tab-overview">
@@ -174,12 +184,16 @@ function OverviewPanel({ detail, onViewReservation, onReview }: { detail: RoomDe
         </section>
       </div>}
       <div className="room-detail-grid">
-        {photo && <img className="room-detail-photo" src={photo} alt={`${label(room.type)} room type`} />}
+        {photo && photo !== failedPhoto
+          ? <Image className="room-detail-photo" src={photo} alt={`${label(room.type)} room type`}
+            width={900} height={450} sizes="(max-width: 640px) 90vw, 780px" style={{ height: "auto" }}
+            unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={housekeeping ? () => setFailedPhoto(photo) : undefined} />
+          : housekeeping && <div className="room-photo-fallback" aria-hidden="true"><BedDouble size={25} /></div>}
         <section>
           <h3>Room facts</h3>
           <dl>
             <div><dt>Floor</dt><dd>{label(room.floor)}</dd></div>
-            <div><dt>Nightly rate</dt><dd>{room.rate == null ? "—" : formatPeso(Number(room.rate))}</dd></div>
+            {!housekeeping && <div><dt>Nightly rate</dt><dd>{room.rate == null ? "—" : formatPeso(Number(room.rate))}</dd></div>}
             {room.wing ? <div><dt>Wing</dt><dd>{label(room.wing)}</dd></div> : null}
           </dl>
         </section>

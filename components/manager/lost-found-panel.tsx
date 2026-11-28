@@ -302,7 +302,7 @@ export default function LostFoundPanel({ role }: { role: Role }) {
     <PageHeader
       eyebrow="Guest belongings"
       title="Lost & Found"
-      subtitle="Secure custody, documented claims and an accountable release."
+      subtitle={role === "housekeeping" ? undefined : "Secure custody, documented claims and an accountable release."}
       actions={pageActions}
     />
 

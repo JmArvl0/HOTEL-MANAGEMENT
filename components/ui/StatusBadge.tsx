@@ -395,7 +395,7 @@ export function StatusBadge({
           : "haven-status--neutral";
 
   return (
-    <span className={`${baseClasses} ${sizeClass} ${variantClass} ${colorClass} ${className}`} title={title}>
+    <span className={`${baseClasses} ${sizeClass} ${variantClass} ${colorClass} ${className}`} title={title} data-status={normalizedStatus}>
       {showIcon && Icon && <span aria-hidden="true">{Icon}</span>}
       <span>{label}</span>
     </span>

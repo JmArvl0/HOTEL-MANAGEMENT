@@ -79,3 +79,6 @@ export const staffSections = (role: Role): Section[] => {
   ).map(item => item.section);
   return sections.filter(section => canOpenSection(sections, section));
 };
+
+export const housekeepingSection = (value: unknown): Section =>
+  staffSections("housekeeping").find(section => section === value) ?? "overview";
