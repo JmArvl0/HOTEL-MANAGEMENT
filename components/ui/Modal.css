@@ -1896,6 +1896,291 @@ body:has(.dialog-backdrop) {
   }
 }
 
+/* Shared modal refinement. The staff theme is imported after this sheet and has
+   older unscoped .modal-content/.modal-header/.modal-footer rules. Anchor the
+   light dialog surface to the portal so those shell rules cannot repaint it.
+   Receipt and account dialogs retain their own documented treatments. */
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
+  --modal-fact-bg: #f3f3f3;
+  --modal-fact-shadow: 0 3px 10px rgb(17 24 39 / 14%);
+  /* Role-specific modal forms also read shell tokens. Pin those tokens to the
+     same light panel values in either staff theme and in the guest portal. */
+  --surface: #fff;
+  --surface-hover: #f3f3f3;
+  --floor: #f3f3f3;
+  --text: #111827;
+  --ink: #111827;
+  --muted: #5b6472;
+  --line: #d1d5db;
+  --line-strong: #9ca3af;
+  --st-bg-surface: #fff;
+  --st-bg-surface-subtle: #f3f3f3;
+  --st-text-primary: #111827;
+  --st-text-secondary: #5b6472;
+  --st-border-color: #d1d5db;
+  --success-fg: #047857;
+  --warning-fg: #b45309;
+  --danger-fg: #b91c1c;
+  --info-fg: #1d4ed8;
+  --btn-primary-bg: #111827;
+  --btn-primary-fg: #fff;
+  --btn-primary-hover: #1f2937;
+  --btn-secondary-bg: #fff;
+  --btn-secondary-fg: #111827;
+  --btn-secondary-border: #d1d5db;
+  --btn-secondary-hover-bg: #f3f3f3;
+  --btn-secondary-hover-border: #9ca3af;
+  --btn-secondary-hover-fg: #111827;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 16px;
+  color: #111827;
+  color-scheme: light;
+  box-shadow: 0 24px 60px rgb(17 24 39 / 25%);
+}
+
+.theme-light .haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
+  box-shadow: 0 24px 60px rgb(17 24 39 / 16%);
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-header {
+  align-items: flex-start;
+  border-color: #d1d5db;
+  background: #fff;
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-header {
+  background: var(--modal-header-branded-bg, #111827);
+  border-color: var(--modal-header-branded-border, #111827);
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-title {
+  color: var(--modal-header-branded-fg, #fff);
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-description {
+  color: var(--modal-header-branded-muted, #93a0b4);
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-body {
+  background: #fff;
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-footer {
+  border-color: #d1d5db;
+  background: #f3f3f3;
+}
+
+.haven-modal-portal .modal-footer > :is(
+  .confirm-actions,
+  .prompt-actions,
+  .form-actions,
+  .btn-row,
+  .cgr-modal-actions,
+  .ctr-modal-actions,
+  .room-select-actions,
+  .checklist-actions
+) {
+  display: flex;
+  width: 100%;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+}
+
+.haven-modal-portal .modal-footer > .btn-row {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .haven-modal-portal .modal-footer > :is(.btn-row, .cgr-modal-actions, .ctr-modal-actions) {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
+
+.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-title {
+  font: 600 18px/1.3 var(--font-sans, Inter, system-ui, sans-serif);
+}
+
+.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-title {
+  font-size: 22px;
+}
+
+.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded.modal-sm .modal-title {
+  font-size: 19px;
+}
+
+.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded.modal-xl .modal-title {
+  font-size: 24px;
+}
+
+/* The reservation fact blocks have a visible, neutral inset surface. Color is
+   reserved for status chips and decision states, following the staff palette. */
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-body :is(
+  .reservation-detail-grid section:not(.rd-readiness-review),
+  .reservation-payment-history,
+  .room-detail-grid section,
+  .arrival-facts > div,
+  .cancel-consequence-panel,
+  .change-stay-summary,
+  .crd-refund-summary-box,
+  .crd-refund-policy-section,
+  .settings-theme-row,
+  .owner-audit-detail > div,
+  .sd-detail-stats > div,
+  .cash-detail-list > div,
+  .rate-plan-row,
+  .customer-request-options,
+  .ctr-stay-window,
+  .qr-detail,
+  .board-action,
+  .sd-detail-hero
+) {
+  background: var(--modal-fact-bg);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: var(--modal-fact-shadow);
+}
+
+.haven-modal-portal .modal-body .cash-detail-list > div,
+.haven-modal-portal .modal-body .sd-detail-hero {
+  padding: 12px 14px;
+}
+
+.haven-modal-portal .modal-content :is(
+  .room-option:not(:has(input:checked)),
+  .checklist-item:not(:has(input:checked))
+) {
+  background: var(--modal-fact-bg);
+  box-shadow: var(--modal-fact-shadow);
+}
+
+.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-body .hms-cash-count dl {
+  padding: 4px 14px;
+  background: var(--modal-fact-bg);
+  border-radius: 12px;
+  box-shadow: var(--modal-fact-shadow);
+}
+
+.haven-modal-portal .modal-content :is(.form-grid, .walk-in-fields, .arrival-facts, .room-detail-grid) {
+  align-items: start;
+}
+
+.haven-modal-portal .modal-content :is(.prompt-field, .form-field) {
+  min-width: 0;
+}
+
+.haven-modal-portal .modal-content :is(.prompt-input, .form-input):not(textarea) {
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.haven-modal-portal .modal-content :is(input.prompt-input, select.prompt-input, input.form-input, select.form-input) {
+  height: 44px;
+  padding-block: 0;
+}
+
+.haven-modal-portal .modal-content :is(.prompt-input, .form-input):focus {
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 3px rgb(29 78 216 / 15%);
+}
+
+.haven-modal-portal .modal-content :is(.prompt-input, .form-input).error:focus {
+  border-color: #b91c1c;
+  box-shadow: 0 0 0 3px rgb(185 28 28 / 15%);
+}
+
+.haven-modal-portal .modal-content :is(.room-option, .checklist-item):has(input:checked) {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.haven-modal-portal .modal-content .room-option:has(input:checked) {
+  box-shadow: 0 0 0 2px rgb(29 78 216 / 15%);
+}
+
+/* Arrival and settings content previously inherited dark-shell status ink on
+   the light modal body. Restore the light semantic colors for both themes. */
+.haven-modal-portal.app-shell .modal-content :is(
+  .settings-theme-row b,
+  .settings-body h3,
+  .arrival-summary b,
+  .arrival-section h3,
+  .arrival-facts dd,
+  .arrival-option-name b,
+  .walk-in-price b
+) { color: #111827; }
+
+.haven-modal-portal.app-shell .modal-content :is(
+  .settings-theme-row small,
+  .arrival-section-copy,
+  .arrival-empty p,
+  .arrival-option-name small,
+  .arrival-exception-hint,
+  .walk-in-search-hint,
+  .walk-in-price small
+) { color: #5b6472; }
+
+.haven-modal-portal.app-shell .modal-content :is(.arrival-step.done, .arrival-step.done .arrival-step-badge, .arrival-option-ready, .arrival-approval-title, .arrival-approval-detail, .arrival-approval-detail b, .arrival-approval-title svg, .account-success) {
+  color: #047857;
+}
+
+.haven-modal-portal.app-shell .modal-content :is(.arrival-notice, .arrival-notice .table-action) {
+  color: #1d4ed8;
+}
+
+.haven-modal-portal.app-shell .modal-content .arrival-notice {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.haven-modal-portal.app-shell .modal-content :is(.arrival-notice.warn, .arrival-exception-hint.warn) {
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #b45309;
+}
+
+.haven-modal-portal.app-shell .modal-content :is(.arrival-approval, .arrival-step.done .arrival-step-badge) {
+  background: #ecfdf3;
+  border-color: #a7f3d0;
+}
+
+.haven-modal-portal.app-shell .modal-content :is(.arrival-error, .booking-error) {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.haven-modal-portal.app-shell .modal-content .arrival-option.selected {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+  box-shadow: none;
+}
+
+.haven-modal-portal.app-shell .modal-content .arrival-empty {
+  border-color: #d1d5db;
+  background: #f3f3f3;
+}
+
+.haven-modal-portal.app-shell .modal-content .arrival-notice.approved {
+  border-color: #a7f3d0;
+  background: #ecfdf3;
+  color: #047857;
+}
+
+.haven-modal-portal.app-shell .modal-content .arrival-notice.approved svg {
+  color: #047857;
+}
+
+@media (max-width: 480px) {
+  .haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
+    border-radius: 18px 18px 0 0;
+  }
+}
+
 /* Phones & small tablets — dialogs become a near-fullscreen sheet with
    dynamic-viewport height, safe-area gutters, and 16px form text so iOS
    never auto-zooms into an input. Follows the bottom-sheet pattern already
@@ -1938,5 +2223,1227 @@ body:has(.dialog-backdrop) {
     .modal-content textarea {
       font-size: 16px;
     }
+  }
+}
+
+/* The assistant's fixed peek sits above the page chrome. A modal is the active
+   focus surface, so hide the peek and its toggle while any shared dialog is open. */
+body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-preview {
+  visibility: hidden;
+}
+
+/* Approved Bookings review: one at-a-glance strip, four record tabs, and a
+   fixed action bar. Keep these colors on the shared modal ink/white palette. */
+.haven-modal-portal .reservation-detail-modal .modal-content {
+  width: min(1040px, 100%);
+  max-height: calc(100dvh - 32px);
+}
+
+.haven-modal-portal .reservation-detail-modal .modal-header {
+  align-items: center;
+  padding: 21px 28px;
+}
+
+.haven-modal-portal .reservation-detail-modal .modal-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font: 700 23px/1.25 var(--font-sans, system-ui, sans-serif);
+  letter-spacing: -.025em;
+}
+
+.haven-modal-portal .reservation-detail-modal .modal-description {
+  margin-top: 3px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status {
+  --status-bg: rgb(16 185 129 / 13%);
+  --status-fg: #a7f3d0;
+  --status-border: rgb(167 243 208 / 38%);
+  font: 600 11px/1.2 var(--font-sans, system-ui, sans-serif);
+  letter-spacing: 0;
+  text-transform: capitalize;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status--warning {
+  --status-bg: rgb(245 158 11 / 13%);
+  --status-fg: #fcd34d;
+  --status-border: rgb(252 211 77 / 42%);
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status--danger {
+  --status-bg: rgb(239 68 68 / 14%);
+  --status-fg: #fca5a5;
+  --status-border: rgb(252 165 165 / 42%);
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status--info {
+  --status-bg: rgb(147 197 253 / 13%);
+  --status-fg: #bfdbfe;
+  --status-border: rgb(191 219 254 / 38%);
+}
+
+.haven-modal-portal .reservation-detail-modal .modal-body {
+  padding: 0;
+  background: #fff;
+  color: #111827;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-stay-strip {
+  display: grid;
+  grid-template-columns: 1.05fr 1.3fr 1.45fr .55fr;
+  gap: 0;
+  padding: 17px 28px;
+  border-bottom: 1px solid #d1d5db;
+  background: #f6f7f8;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-stay-strip > div:not(.rd-stay-alerts) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 18px;
+  border-left: 1px solid #d1d5db;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-stay-strip > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-stay-strip span:not(.arrival-chip) {
+  color: #5b6472;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-stay-strip strong {
+  color: #111827;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-stay-alerts {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tabs {
+  display: flex;
+  gap: 25px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0 28px;
+  border-bottom: 1px solid #d1d5db;
+  background: #fff;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tabs button {
+  flex: none;
+  padding: 14px 2px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #5b6472;
+  font: 600 13px/1.3 var(--font-sans, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tabs button[aria-selected="true"] {
+  border-bottom-color: #111827;
+  color: #111827;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tabs button:hover {
+  color: #111827;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tabs button:focus-visible,
+.haven-modal-portal .reservation-detail-modal .rd-tools-toggle:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tab-panel {
+  padding: 22px 28px 28px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tab-panel[hidden] {
+  display: none !important;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-grid {
+  align-items: stretch;
+  gap: 16px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-grid > * {
+  min-width: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-card { order: 1; }
+.haven-modal-portal .reservation-detail-modal .rd-contact-card { order: 2; }
+.haven-modal-portal .reservation-detail-modal .rd-payment-card { order: 3; }
+.haven-modal-portal .reservation-detail-modal .rd-requests-card { order: 4; }
+.haven-modal-portal .reservation-detail-modal .rd-stay-card { order: 5; }
+.haven-modal-portal .reservation-detail-modal .rd-room-card { order: 6; }
+
+.haven-modal-portal .reservation-detail-modal .rd-card,
+.haven-modal-portal .reservation-detail-modal .rd-readiness-card {
+  border: 1px solid #e0e3e8;
+  border-radius: 12px;
+  background: #f8f9fa;
+  box-shadow: 0 3px 11px rgb(17 24 39 / 13%);
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-review {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e0e3e8;
+  background: #f8f9fa;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-review.has-blockers {
+  border-color: #f6ba66;
+  background: #fffaf2;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px;
+  background: #f1f3f5;
+}
+
+.haven-modal-portal .reservation-detail-modal .has-blockers .rd-readiness-heading {
+  background: #fff5e7;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-heading h3 svg {
+  flex: none;
+  color: #047857;
+}
+
+.haven-modal-portal .reservation-detail-modal .has-blockers .rd-readiness-heading h3 svg {
+  color: #b45309;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-count {
+  flex: none;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.haven-modal-portal .reservation-detail-modal .has-blockers .rd-readiness-count {
+  background: #ffebcc;
+  color: #92400e;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-body {
+  flex: 1;
+  padding: 0 18px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-body ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-body li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 8px;
+  border-bottom: 1px solid #e5e1d9;
+  color: #111827;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-body li::before {
+  content: "";
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border: 1.5px solid #64748b;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-body p {
+  margin: 16px 0 0;
+  color: #111827;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding: 16px 18px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-foot small {
+  color: #475569;
+  font-size: 12px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: #1d4ed8;
+  font: 600 12px/1.3 var(--font-sans, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-foot button:hover {
+  text-decoration: underline;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-foot button:focus-visible {
+  outline: 2px solid #1d4ed8;
+  outline-offset: 2px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-readiness-foot button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-top: 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #e0e3e8;
+  border-radius: 12px;
+  background: #f8f9fa;
+  box-shadow: 0 3px 11px rgb(17 24 39 / 13%);
+  color: #111827;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-head {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px 22px;
+  border-bottom: 1px solid #dce1e7;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-head h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 6px;
+  color: #111827;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-head h3 svg {
+  flex: none;
+  color: #0f4c55;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-head p {
+  max-width: 60ch;
+  color: #526174;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-tally {
+  display: grid;
+  justify-items: end;
+  flex: none;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-tally strong {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #ffebcc;
+  color: #92400e;
+  font-size: 12px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-tally.is-complete strong {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-tally small {
+  color: #526174;
+  font-size: 11px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-warning {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  max-width: none;
+  margin: 18px 22px 4px;
+  padding: 12px 14px;
+  border: 1px solid #f5d9ad;
+  border-radius: 8px;
+  background: #fff5e7;
+  color: #7c3f0b;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-warning svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list {
+  margin: 0 22px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li {
+  gap: 12px;
+  padding: 18px 0;
+  border-color: #dce1e7;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > span:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list strong {
+  color: #111827;
+  font-size: 14px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list small {
+  color: #526174;
+  font-size: 12px;
+  opacity: 1;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  flex: 1 0 100%;
+  width: 100%;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields > label {
+  min-width: 0;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields input,
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields select {
+  min-height: 40px;
+  border-color: #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > form.hotel-ops-fields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > form.hotel-ops-fields > small,
+.haven-modal-portal .reservation-detail-modal .rd-party-list > li > form.hotel-ops-fields > button {
+  grid-column: 1 / -1;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-verified {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border: 1px solid #b6decf;
+  border-radius: 8px;
+  background: #e6f5ef;
+  color: #166534;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-empty {
+  margin: 0 22px;
+  padding: 20px 0;
+  color: #526174;
+  font-size: 13px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-add {
+  padding: 18px 22px 20px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-add h4 {
+  margin: 0 0 12px;
+  color: #111827;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-add-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-add-fields > label {
+  min-width: 0;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-add-fields input,
+.haven-modal-portal .reservation-detail-modal .rd-party-add-fields select {
+  min-height: 40px;
+  border-color: #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-add-fields .btn {
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-confirm {
+  margin: 16px 22px;
+  color: #374151;
+  font-size: 13px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 22px;
+  border-top: 1px solid #dce1e7;
+  background: #f3f5f7;
+}
+
+@media (max-width: 760px) {
+  .haven-modal-portal .reservation-detail-modal .rd-party-add-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-add-fields .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 540px) {
+  .haven-modal-portal .reservation-detail-modal .rd-party-head {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-tally {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-warning {
+    margin: 16px 16px 2px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-list,
+  .haven-modal-portal .reservation-detail-modal .rd-party-empty {
+    margin-inline: 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-add {
+    padding: 18px 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-add-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-list > li > form.hotel-ops-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields .btn {
+    grid-column: auto;
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-add-fields .btn {
+    grid-column: auto;
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-actions {
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-actions .btn {
+    flex: 1 1 150px;
+  }
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register {
+  border-color: #cbd5e1;
+  background: #f8f9fa;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-head {
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px 0;
+  border: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-head h3 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-tally {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-tally strong {
+  font-size: 13px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-tally small {
+  padding-left: 14px;
+  border-left: 1px solid #a8b0bc;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-warning {
+  align-items: center;
+  min-height: 46px;
+  margin: 22px 24px 18px;
+  padding: 11px 15px;
+  border-color: #f6ba66;
+  color: #7c3f0b;
+  font-size: 14px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-warning svg {
+  margin: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-warning.is-complete {
+  border-color: #b6decf;
+  background: #e6f5ef;
+  color: #166534;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-rows {
+  margin: 0 24px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  list-style: none;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1.1fr) minmax(110px, .8fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 13px 20px;
+  border-bottom: 1px solid #dce1e7;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row:last-child {
+  border-bottom: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-step {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #edf0f3;
+  color: #374151;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row-title,
+.haven-modal-portal .reservation-detail-modal .rd-party-person strong {
+  color: #111827;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-person {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-person small,
+.haven-modal-portal .reservation-detail-modal .rd-party-row-note {
+  color: #526174;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row-status {
+  justify-self: start;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #edf0f3;
+  color: #4b5563;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row-status.is-verified {
+  background: #e6f5ef;
+  color: #166534;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row .rd-party-primary-action {
+  min-width: 168px;
+  border: 1px solid #111827;
+  background: #111827;
+  color: #fff;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row .rd-party-primary-action:hover:not(:disabled) {
+  border-color: #263750;
+  background: #263750;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row .rd-party-companion-action {
+  min-width: 168px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #111827;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-row .rd-party-companion-action:disabled {
+  border-color: #d7dce2;
+  background: #e5e7eb;
+  color: #6b7280;
+  cursor: not-allowed;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-inline-form {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  width: 100%;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e7eb;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-inline-form > label {
+  min-width: 0;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-inline-form input,
+.haven-modal-portal .reservation-detail-modal .rd-party-inline-form select {
+  min-height: 40px;
+  border-color: #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-verify-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-verify-form > small,
+.haven-modal-portal .reservation-detail-modal .rd-party-verify-form > button {
+  grid-column: 1 / -1;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-edit-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 18px 24px 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-edit-actions .rd-party-confirm {
+  margin: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-edit-actions .btn-row {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-message {
+  margin: 12px 24px;
+  font-size: 13px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 24px 20px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-bottom p {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: none;
+  color: #526174;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-bottom p svg {
+  flex: none;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-bottom-actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-party-bottom-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .haven-modal-portal .reservation-detail-modal .rd-party-row {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-status,
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-note {
+    grid-column: 2;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-row > .btn,
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-actions {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-inline-form {
+    grid-column: 2 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-inline-form > .btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 540px) {
+  .haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-head {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 18px 16px 0;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-tally {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-warning {
+    margin: 16px 16px 14px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-rows {
+    margin-inline: 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-row {
+    grid-template-columns: 36px minmax(0, 1fr);
+    gap: 8px 12px;
+    padding: 14px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-status,
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-note {
+    grid-column: 2;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-row > .btn,
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-actions {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-row-actions .btn {
+    flex: 1 1 140px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-inline-form,
+  .haven-modal-portal .reservation-detail-modal .rd-party-verify-form {
+    grid-column: 1 / -1;
+    grid-template-columns: 1fr;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-inline-form > .btn {
+    grid-column: auto;
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-edit-actions {
+    padding: 16px 16px 0;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-edit-actions .btn-row,
+  .haven-modal-portal .reservation-detail-modal .rd-party-edit-actions .btn {
+    width: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-bottom {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-party-bottom-actions,
+  .haven-modal-portal .reservation-detail-modal .rd-party-bottom-actions .btn {
+    width: 100%;
+  }
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-card {
+  padding: 18px 21px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(110px, .45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 8px 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tab-list > .rd-list:first-of-type {
+  margin-top: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-empty {
+  margin: 0;
+  padding: 24px;
+  border: 1px dashed #d1d5db;
+  border-radius: 12px;
+  color: #5b6472;
+  font-size: 13px;
+}
+
+.haven-modal-portal .reservation-detail-modal .modal-footer {
+  position: relative;
+  z-index: 2;
+  padding: 13px 28px;
+  background: #f6f7f8;
+}
+
+.haven-modal-portal .reservation-detail-modal .reservation-detail-actions {
+  align-items: center;
+  flex-wrap: nowrap;
+  width: 100%;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-footer-tools {
+  position: relative;
+  margin-right: auto;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tools-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tools-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tools-actions {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 12px);
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  width: min(400px, calc(100vw - 72px));
+  max-height: min(340px, 48dvh);
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgb(17 24 39 / 22%);
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-tools-actions .btn {
+  min-height: 36px;
+  text-align: left;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-action-close {
+  margin-right: 0;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-action-danger {
+  border-color: #b91c1c !important;
+  background: #b91c1c !important;
+  color: #fff !important;
+}
+
+.haven-modal-portal .reservation-detail-modal .rd-action-danger:hover {
+  border-color: #991b1b !important;
+  background: #991b1b !important;
+}
+
+@media (max-width: 760px) {
+  .haven-modal-portal .reservation-detail-modal .modal-content {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-stay-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 12px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-stay-strip > div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-tools-actions .btn {
+    flex: none;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .reservation-detail-actions .btn {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 540px) {
+  .reservation-detail-modal.dialog { padding: 10px; }
+
+  .haven-modal-portal .reservation-detail-modal .rd-readiness-heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-readiness-heading h3 {
+    flex-basis: 100%;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-readiness-count {
+    margin-left: auto;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .modal-header,
+  .haven-modal-portal .reservation-detail-modal .rd-tab-panel {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-stay-strip {
+    padding: 14px 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-tabs {
+    gap: 18px;
+    padding: 0 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .modal-title {
+    font-size: 18px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .modal-footer {
+    padding: 12px 16px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .reservation-detail-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-footer-tools {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    margin-right: 0;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .reservation-detail-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    width: 100%;
+    min-width: 0;
+    font-size: 12px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-tools-toggle {
+    justify-content: center;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-action-close {
+    order: 1;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-action-danger {
+    order: 2;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-action-primary {
+    order: 3;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-tools-actions {
+    grid-template-columns: 1fr;
+    width: min(340px, calc(100vw - 52px));
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-card dd {
+    text-align: left;
+  }
+}
+
+@media (max-width: 360px) {
+  .haven-modal-portal .reservation-detail-modal .rd-tabs {
+    gap: 8px;
+    padding-inline: 8px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .rd-tabs button {
+    font-size: 12px;
+  }
+
+  .haven-modal-portal .reservation-detail-modal .reservation-detail-actions .rd-footer-tools,
+  .haven-modal-portal .reservation-detail-modal .reservation-detail-actions .rd-action-primary {
+    flex-basis: 100%;
   }
 }

@@ -154,7 +154,8 @@ export default function RoomRosterPanel({ onClose }: { onClose: () => void }) {
           title={editing ? `Edit Room ${editing.number}` : "Add physical room"}
           description={editing
             ? "Floor, wing, designation, room type, and the administrative switch. Room number is fixed."
-            : "A new room joins inventory ready for housekeeping — its operational state is set by the workflows, not here."}>
+            : "A new room joins inventory ready for housekeeping — its operational state is set by the workflows, not here."}
+          footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={closeEditor}>Cancel</button><button type="button" className="btn btn-accent" onClick={save} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} {editing ? "Save changes" : "Add room"}</button></div>}>
           <div className="form-dialog">
             <div className="form-row">
               <div className="form-field-wrapper">
@@ -207,10 +208,6 @@ export default function RoomRosterPanel({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             )}
-            <div className="form-actions">
-              <button type="button" className="btn btn-soft" onClick={closeEditor}>Cancel</button>
-              <button type="button" className="btn btn-accent" onClick={save} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} {editing ? "Save changes" : "Add room"}</button>
-            </div>
           </div>
         </Modal>
       )}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, ClipboardList, Link2, Plus } from "lucide-react";
 import { HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
@@ -66,6 +66,7 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   onSave: (changes: Record<string,unknown>) => void;
 }) {
   const [department,setDepartment] = useState(item?.assigned_role ?? (departments[role] ? role : "front_desk"));
+  const formId = useId();
   const [invalid,setInvalid] = useState("");
   const firstField = useRef<HTMLTextAreaElement>(null);
   const due = item && Number.isFinite(dueTime(item)) ? inputDateTime.format(dueTime(item)).replace(" ","T") : "";
@@ -94,8 +95,9 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   }
 
   return <Modal isOpen title={item?"Edit handover":"New handover"} description="Record the follow-up and assign it to the responsible department."
-    onClose={onClose} initialFocusRef={firstField} closeOnOverlayClick={!busy} closeOnEscape={!busy} showCloseButton={!busy}>
-    <form className="hotel-ops hotel-handover-editor" onSubmit={submit}>
+    onClose={onClose} initialFocusRef={firstField} closeOnOverlayClick={!busy} closeOnEscape={!busy} showCloseButton={!busy}
+    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save handover":"Add handover"}</button></div>}>
+    <form id={formId} className="hotel-ops hotel-handover-editor" onSubmit={submit}>
       <label>Handover note<textarea ref={firstField} name="text" defaultValue={item?.text} required minLength={3} maxLength={2000} rows={4}
         placeholder="Start with the follow-up, then add any details." /></label>
       <div className="hotel-ops-fields">
@@ -115,10 +117,6 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
       </div></details>}
       {!item && referenceError && <p role="alert">{referenceError}</p>}
       {(invalid||error)&&<p role="alert">{invalid||error}</p>}
-      <div className="btn-row">
-        <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button>
-        <button className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save handover":"Add handover"}</button>
-      </div>
     </form>
   </Modal>;
 }

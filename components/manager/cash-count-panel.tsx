@@ -208,7 +208,7 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
       expanded: entryOpen, editor: entryOpen && mayClose ? form : null,
       triggerRef, review: () => setEntryOpen(true),
     })}
-    <Modal isOpen={confirmOpen && mayClose} onClose={() => { if (!busy) setConfirmOpen(false); }} title="Review count & close" description="Confirm the physical count before closing the shared drawer." className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}>
+    <Modal isOpen={confirmOpen && mayClose} onClose={() => { if (!busy) setConfirmOpen(false); }} title="Review count & close" description="Confirm the physical count before closing the shared drawer." className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmOpen(false)}>Back to count</button><button type="button" className="btn btn-primary" disabled={!canSubmit && (!uncertain || busy)} onClick={() => void closeDrawer()}>{busy ? "Recording count…" : uncertain ? "Retry closing drawer" : "Close shared drawer"}</button></div>}>
       <div className="hms-cash-count">
         <dl>
           <div><dt>Expected cash</dt><dd>{cashMoney(expected)}</dd></div>
@@ -218,10 +218,6 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
         {note.trim() && <p>{note.trim()}</p>}
         <p>Closing ends cash collection in this drawer. Accounting reviews the recorded result.</p>
         {error && <p role="alert">{error}</p>}
-        <div className="btn-row">
-          <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setConfirmOpen(false)}>Back to count</button>
-          <button type="button" className="btn btn-primary" disabled={!canSubmit && (!uncertain || busy)} onClick={() => void closeDrawer()}>{busy ? "Recording count…" : uncertain ? "Retry closing drawer" : "Close shared drawer"}</button>
-        </div>
       </div>
     </Modal>
   </>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import { Fragment, ReactNode } from "react";
 import { X, ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ModalProps } from "./Modal";
@@ -78,6 +78,7 @@ export function FormDialog({
   className = "",
   portal = true,
 }: FormDialogProps) {
+  const formId = `form-dialog-${useId()}`;
   const formRef = useRef<HTMLFormElement>(null);
   const [values, setValues] = useState<Record<string, string | number | boolean>>(() =>
     getInitialFormValues(fields, initialData)
@@ -183,8 +184,16 @@ export function FormDialog({
       closeOnEscape={closeOnEscape}
       className={className}
       initialFocusRef={formRef as unknown as React.RefObject<HTMLElement>}
+      footer={
+        <div className="form-actions">
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>
+          <button type="submit" form={formId} className="btn btn-accent" disabled={loading}>
+            {loading ? "Submitting…" : submitText}
+          </button>
+        </div>
+      }
     >
-      <form ref={formRef} onSubmit={handleSubmit} className="form-dialog" noValidate>
+      <form id={formId} ref={formRef} onSubmit={handleSubmit} className="form-dialog" noValidate>
         {visibleFields.map((field) => (
           <div key={field.key} className="form-field">
             {field.type === "radio" && field.options ? (
@@ -322,14 +331,6 @@ export function FormDialog({
             )}
           </div>
         ))}
-        <div className="form-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>
-            {cancelText}
-          </button>
-          <button type="submit" className="btn btn-accent" disabled={loading}>
-            {loading ? "Submitting…" : submitText}
-          </button>
-        </div>
       </form>
     </Modal>
   );
@@ -371,6 +372,7 @@ export function MultiStepFormDialog({
   className = "",
   portal = true,
 }: MultiStepFormDialogProps) {
+  const formId = `multistep-form-${useId()}`;
   const [currentStep, setCurrentStep] = useState(0);
   const [values, setValues] = useState<Record<string, string | number | boolean>>(() =>
     getInitialFormValues(steps.flatMap((s) => s.fields), initialData)
@@ -464,8 +466,27 @@ export function MultiStepFormDialog({
       closeOnOverlayClick={closeOnOverlayClick}
       closeOnEscape={closeOnEscape}
       className={className}
+      footer={
+        <div className="form-actions multistep-actions">
+          {currentStep > 0 && (
+            <button type="button" className="btn btn-soft" onClick={handleBack} disabled={loading}>
+              <ChevronLeft size={16} aria-hidden="true" /> {backText}
+            </button>
+          )}
+          {!isLastStep && <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>}
+          {isLastStep ? (
+            <button type="submit" form={formId} className="btn btn-accent" disabled={loading}>
+              {loading ? "Submitting…" : submitText}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-accent" onClick={handleNext} disabled={loading}>
+              {nextText} <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="form-dialog multistep-form" noValidate>
+      <form id={formId} onSubmit={handleSubmit} className="form-dialog multistep-form" noValidate>
         <div className="multistep-progress" role="progressbar" aria-valuenow={currentStep + 1} aria-valuemin={1} aria-valuemax={steps.length} aria-label="Form progress">
           {steps.map((_, index) => (
             <div key={index} className={`multistep-step ${index <= currentStep ? "completed" : ""} ${index === currentStep ? "active" : ""}`}>
@@ -612,23 +633,6 @@ export function MultiStepFormDialog({
           </div>
         ))}
 
-        <div className="form-actions multistep-actions">
-          {currentStep > 0 && (
-            <button type="button" className="btn btn-soft" onClick={handleBack} disabled={loading}>
-              <ChevronLeft size={16} aria-hidden="true" /> {backText}
-            </button>
-          )}
-          {!isLastStep && <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>}
-          {isLastStep ? (
-            <button type="submit" className="btn btn-accent" disabled={loading}>
-              {loading ? "Submitting…" : submitText}
-            </button>
-          ) : (
-            <button type="button" className="btn btn-accent" onClick={handleNext} disabled={loading}>
-              {nextText} <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
       </form>
     </Modal>
   );
@@ -689,6 +693,14 @@ export function RoomSelectDialog({
       size="md"
       headerVariant="branded"
       portal={portal}
+      footer={
+        <div className="room-select-actions">
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>Cancel</button>
+          <button type="button" className="btn btn-accent" onClick={handleSubmit} disabled={loading}>
+            {loading ? "Selecting…" : "Select Room"}
+          </button>
+        </div>
+      }
     >
       <div className="room-select-dialog">
         <p className="room-select-message">{message}</p>
@@ -710,14 +722,6 @@ export function RoomSelectDialog({
               </div>
             </label>
           ))}
-        </div>
-        <div className="room-select-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn-accent" onClick={handleSubmit} disabled={loading}>
-            {loading ? "Selecting…" : "Select Room"}
-          </button>
         </div>
       </div>
     </Modal>
@@ -778,6 +782,14 @@ export function ChecklistDialog({
       size="md"
       headerVariant="branded"
       portal={portal}
+      footer={
+        <div className="checklist-actions">
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>
+          <button type="button" className="btn btn-accent" onClick={handleSubmit} disabled={loading}>
+            {loading ? "Completing…" : submitText}
+          </button>
+        </div>
+      }
     >
       <div className="checklist-dialog">
         {message && <p className="checklist-message">{message}</p>}
@@ -793,14 +805,6 @@ export function ChecklistDialog({
               <span>{item.label}</span>
             </label>
           ))}
-        </div>
-        <div className="checklist-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>
-            {cancelText}
-          </button>
-          <button type="button" className="btn btn-accent" onClick={handleSubmit} disabled={loading}>
-            {loading ? "Completing…" : submitText}
-          </button>
         </div>
       </div>
     </Modal>

@@ -1761,25 +1761,49 @@ collapses the left navigation and gives the drawer its own layout column, so
 the module reflows into the remaining workspace. Expanding the navigation closes
 the drawer; closing either panel leaves the other in its current state. At
 1000px and below, both panels use the existing overlay pattern, with only one
-open at a time. The toggle and dismissible summary label stay below the app
-header when the drawer is closed. Opening the drawer does not call Gemini.
+open at a time. The toggle and dismissible summary card stay below the app
+header when the drawer is closed. The card has a deep-teal header and action
+bar with a matching small tail pointing toward the unchanged toggle; its
+light or theme-aware body carries the status and detail. It identifies the
+current role and module, displays
+the real guidance state, scoped fact count, and analysis time when supplied,
+and opens the existing drawer without calling Gemini. When the placement GET
+has no stored recommendation, the card states that absence rather than using
+illustrative next-step text. Opening the drawer does not call Gemini.
 The edge toggle can be dragged only vertically (or moved with arrow, Home, and
 End keys); its per-device position is saved and clamped between the visible app
 header and the viewport bottom or a visible shell footer. A drag does not open
 or close the drawer.
 `GET /api/ai/placement` validates the
-signed-in role and module, then returns the module purpose and any supported
-role-scoped aggregate HAVEN facts. `POST /api/ai/placement` handles deliberate
+signed-in role and module, then returns the module purpose, supported
+role-scoped aggregate HAVEN facts, and any saved recommendation. It compares a
+stable fact fingerprint, prompt version, and expiry before labeling guidance
+current; changed guidance is stale, and a missing safe source or failed read is
+unavailable. The GET makes no Gemini call. `POST /api/ai/placement` handles deliberate
 Ask submissions through Gemini with scope checks, an existing Ask rate limit
 and audit path, and server validation of cited fact IDs and numbers. It cannot
 change a hotel record. Some placements have no aggregate fact source yet and
-show that absence explicitly. `/prototypes/haven-ai-system-preview.html`
+show unavailability explicitly. `/prototypes/haven-ai-system-preview.html`
 offers the live workspace and the original fictional sample for comparison.
+The live staff drawer keeps the existing shell width, palette, and responsive
+behavior. Its top tabs are Recommendation (default), Why this?, and Ask AI.
+Recommendation leads with the stored guidance state, any actual stored action,
+and a compact path from available HAVEN facts through staff review. Why this?
+shows the scoped facts and their sources; Ask sends a Gemini request only on
+explicit submission. The small disclosure stays at the bottom. The local
+placement code reads only saved results and shows an honest absent, stale, or
+unavailable state; no priority scale or next step is invented when there is no
+result. It refreshes the read-only GET every 60 seconds while visible and on
+window focus.
 The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
 keeps its dedicated workspace without a nested drawer. The existing general
 Ask route still permits only Manager/Owner/Admin; the placement route has its
-own seven-role allowlist. Stored event-driven recommendations, record-specific
-analysis, and automatic approvals are not implemented. The remote database
+own seven-role allowlist. A local background recommendation worker and
+service-role-only result/queue SQL draft are staged, but not active in the
+hosted system: the SQL is unnumbered pending a live migration-ledger check,
+and the worker has no production scheduler. The worker selects only approved
+fact/action IDs and rechecks the source before saving. Record-specific
+analysis and automatic approvals are not implemented. The remote database
 ledger is ahead of this checkout and lacks the pending module migration, so
 that migration must be reconciled before its separate RPC-backed module route
 can be used in Supabase mode.

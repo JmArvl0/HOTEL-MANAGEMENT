@@ -4,6 +4,20 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-047 — Show AI status and reasons in the panel prototype
+
+Date: 2026-11-28. Status: User-approved; live staff drawer layout integrated locally.
+Keep Recommendation as the first tab with its approved brief action and facts.
+Name the supporting tab **Why this?** rather than Evidence. Use the existing
+priority and HAVEN case facts to visualize importance and the situation that
+needs staff follow-up; do not invent a numeric confidence or severity score.
+Keep Ask AI separate and the disclosure minimal. The current live placement
+API has no stored recommendation or priority field, so the live drawer uses
+only its actual state and scoped facts; the prototype attention scale remains
+sample-only. Preserve staff shell geometry and existing color tokens. See
+[[2026-11-28 - Informative AI Panel Prototype]] and
+[[2026-11-28 - Live Tabbed AI Placement Drawer]].
+
 ## D-046 — Review AI placement on existing module layouts
 
 Date: 2026-11-22. Status: User direction; visual prototype only. Staff AI

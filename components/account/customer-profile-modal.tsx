@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useId, useState, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import {
   UserRound,
@@ -40,6 +40,7 @@ export function CustomerProfileModal({
   onProfileUpdated,
 }: CustomerProfileModalProps) {
   const router = useRouter();
+  const formId = `customer-profile-form-${useId()}`;
   const [name, setName] = useState(user.name ?? "");
   const [email, setEmail] = useState(user.email ?? "");
   const [mobile, setMobile] = useState("");
@@ -138,6 +139,21 @@ export function CustomerProfileModal({
       portal={true}
       returnFocusRef={returnFocusRef as RefObject<HTMLElement>}
       className="customer-profile-dialog"
+      footer={<div className="cpm-footer">
+        <div>
+          {onOpenSecurity && (
+            <button type="button" className="cpm-btn cpm-btn-security" onClick={() => { onClose(); onOpenSecurity(); }} title="Open password & sound settings">
+              <Shield size={14} aria-hidden="true" /> Account Security
+            </button>
+          )}
+        </div>
+        <div className="cpm-footer-right">
+          <button type="button" className="cpm-btn cpm-btn-secondary" onClick={onClose} disabled={loading}>Close</button>
+          <button type="submit" form={formId} className="cpm-btn cpm-btn-primary" disabled={loading || fetching}>
+            {loading ? <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Saving…</> : <><Save size={14} aria-hidden="true" /> Save Changes</>}
+          </button>
+        </div>
+      </div>}
     >
       <div className="cpm-body">
         {/* Hero Identity Banner */}
@@ -170,7 +186,7 @@ export function CustomerProfileModal({
         )}
 
         {/* Profile Edit Form */}
-        <form className="cpm-form" onSubmit={handleSubmit}>
+        <form id={formId} className="cpm-form" onSubmit={handleSubmit}>
           <div className="cpm-grid">
             <div className="cpm-field">
               <label htmlFor="cpm-name">
@@ -270,53 +286,6 @@ export function CustomerProfileModal({
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="cpm-footer">
-            <div>
-              {onOpenSecurity && (
-                <button
-                  type="button"
-                  className="cpm-btn cpm-btn-security"
-                  onClick={() => {
-                    onClose();
-                    onOpenSecurity();
-                  }}
-                  title="Open password & sound settings"
-                >
-                  <Shield size={14} aria-hidden="true" />
-                  Account Security
-                </button>
-              )}
-            </div>
-
-            <div className="cpm-footer-right">
-              <button
-                type="button"
-                className="cpm-btn cpm-btn-secondary"
-                onClick={onClose}
-                disabled={loading}
-              >
-                Close
-              </button>
-              <button
-                type="submit"
-                className="cpm-btn cpm-btn-primary"
-                disabled={loading || fetching}
-              >
-                {loading ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                    Saving…
-                  </>
-                ) : (
-                  <>
-                    <Save size={14} aria-hidden="true" />
-                    Save Changes
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
         </form>
       </div>
     </Modal>

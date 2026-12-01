@@ -64,6 +64,34 @@ describe("hotel operation screens",()=>{
   expect(payload.completeRegister).toBe(true);expect(payload.expectedVersion).toBe(3);
   expect(payload.members).toHaveLength(1);expect(payload.members[0]).toMatchObject({occupantId:member.occupantId,guestId:"g",occupantType:"adult"});
  });
+ it("guides an empty Bookings review register to the primary guest first",async()=>{
+  const party={version:0,status:"confirmed",capacity:2,declaredCount:2,complete:false,primaryGuestId:"g",primaryGuestName:"Primary Guest",members:[]};
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,json:async()=>({data:party})}));
+  render(<ReservationPartyPanel reservationId="r" editable variant="review"/>);
+  const addPrimary=await screen.findByRole("button",{name:"Add primary guest"});
+  expect(screen.getByText("Register incomplete")).toBeTruthy();
+  expect(screen.getByText("0 of 2 registered")).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Add companion"})).toHaveProperty("disabled",true);
+  expect(screen.queryByLabelText("Companion name")).toBeNull();
+  fireEvent.click(addPrimary);
+  expect(screen.getByLabelText("Occupant name")).toHaveProperty("value","Primary Guest");
+  expect(screen.getByRole("button",{name:"Save staying guests"})).toBeTruthy();
+ });
+ it("reveals the Bookings review companion editor only when requested",async()=>{
+  const primary={occupantId:"11111111-1111-4111-8111-111111111111",guestId:"g",name:"Primary Guest",role:"primary",occupantType:"adult",dateOfBirth:null,nationality:null,idVerified:true,ageVerified:false,attendanceStatus:"expected"};
+  const party={version:1,status:"confirmed",capacity:2,declaredCount:2,complete:false,primaryGuestId:"g",primaryGuestName:"Primary Guest",members:[primary]};
+  const request=vi.fn().mockResolvedValue({ok:true,json:async()=>({data:party})});
+  vi.stubGlobal("fetch",request);render(<ReservationPartyPanel reservationId="r" editable variant="review"/>);
+  const addCompanion=await screen.findByRole("button",{name:"Add companion"});
+  expect(addCompanion).toHaveProperty("disabled",false);
+  expect(screen.queryByLabelText("Companion name")).toBeNull();
+  fireEvent.click(addCompanion);
+  fireEvent.change(screen.getByLabelText("Companion name"),{target:{value:"Ana"}});
+  fireEvent.click(screen.getByRole("button",{name:"Add to register"}));
+  expect(screen.getByText(/Ana ·/)).toBeTruthy();
+  expect(screen.getByRole("button",{name:"Save staying guests"})).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+ });
  it("never gives Front Desk a financial close button or financial totals",async()=>{
   vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,json:async()=>({data:{active:true,businessDate:"2026-11-03",version:1,blockers:[],warnings:[],metrics:null,recentCloses:[]}})}));
   render(<NightAuditPanel role="front_desk" />);await waitFor(()=>expect(screen.getByText(/2026-11-03/)).toBeTruthy());

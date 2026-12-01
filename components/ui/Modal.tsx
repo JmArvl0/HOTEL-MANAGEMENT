@@ -46,10 +46,12 @@ export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title: string;
+  /** Optional status or context beside the title. */
+  titleSuffix?: ReactNode;
   description?: string;
   children: ReactNode;
   size?: "sm" | "md" | "lg" | "xl" | "full";
-  /** "branded" = the Haven forest header (title/description/close only); "plain" = compact light header for utility dialogs. */
+  /** "branded" = the system ink header (default); "plain" = light utility header. */
   headerVariant?: "branded" | "plain";
   /** Optional brand artwork kept in the non-scrolling header. */
   headerBrand?: ReactNode;
@@ -73,10 +75,11 @@ export function Modal({
   isOpen,
   onClose,
   title,
+  titleSuffix,
   description,
   children,
   size = "md",
-  headerVariant = "plain",
+  headerVariant = "branded",
   headerBrand,
   showCloseButton = true,
   closeOnOverlayClick = true,
@@ -146,7 +149,7 @@ export function Modal({
       modal.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
-    ).filter((el) => el.getAttribute("aria-hidden") !== "true" && el.style.display !== "none" && el.style.visibility !== "hidden");
+    ).filter((el) => !el.closest("[hidden], details:not([open])") && el.getAttribute("aria-hidden") !== "true" && el.style.display !== "none" && el.style.visibility !== "hidden");
 
     if (focusableElements.length === 0) {
       event.preventDefault();
@@ -234,7 +237,7 @@ export function Modal({
           <div className="modal-header">
             {headerBrand}
             <div className="modal-header-text">
-              <h2 id={titleId} className="modal-title">{title}</h2>
+              <h2 id={titleId} className="modal-title">{title}{titleSuffix}</h2>
               {description && (
                 <p id={descriptionId} className="modal-description">
                   {description}
@@ -300,7 +303,7 @@ export function ConfirmDialog({
   loading = false,
   disabled = false,
   portal = true,
-  headerVariant = "plain",
+  headerVariant = "branded",
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const handleConfirm = async () => {
@@ -324,29 +327,19 @@ export function ConfirmDialog({
       portal={portal}
       headerVariant={headerVariant}
       initialFocusRef={cancelRef as unknown as React.RefObject<HTMLElement>}
-    >
-      <div className="confirm-dialog">
-        <p className="confirm-message">{message}</p>
+      footer={
         <div className="confirm-actions">
-          <button
-            type="button"
-            ref={cancelRef}
-            className="btn btn-soft"
-            data-action="cancel"
-            onClick={onClose}
-            disabled={loading}
-          >
+          <button type="button" ref={cancelRef} className="btn btn-soft" data-action="cancel" onClick={onClose} disabled={loading}>
             {cancelText}
           </button>
-          <button
-            type="button"
-            className={`btn ${confirmVariants[variant]}`}
-            onClick={handleConfirm}
-            disabled={loading || disabled}
-          >
+          <button type="button" className={`btn ${confirmVariants[variant]}`} onClick={handleConfirm} disabled={loading || disabled}>
             {loading ? "Processing…" : confirmText}
           </button>
         </div>
+      }
+    >
+      <div className="confirm-dialog">
+        <p className="confirm-message">{message}</p>
       </div>
     </Modal>
   );
@@ -397,8 +390,9 @@ export function PromptDialog({
   multiline = false,
   rows = 4,
   portal = true,
-  headerVariant = "plain",
+  headerVariant = "branded",
 }: PromptDialogProps) {
+  const formId = `prompt-form-${useId()}`;
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState("");
@@ -438,8 +432,16 @@ export function PromptDialog({
       portal={portal}
       headerVariant={headerVariant}
       initialFocusRef={inputRef}
+      footer={
+        <div className="prompt-actions">
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>
+          <button type="submit" form={formId} className="btn btn-accent" disabled={loading}>
+            {loading ? "Submitting…" : submitText}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="prompt-dialog">
+      <form id={formId} onSubmit={handleSubmit} className="prompt-dialog">
         {message && <p className="prompt-message">{message}</p>}
         <div className="prompt-field">
           {label && <label htmlFor="prompt-input" className="prompt-label">{label}</label>}
@@ -480,14 +482,6 @@ export function PromptDialog({
             <p id="prompt-error" className="prompt-error" role="alert">{error}</p>
           )}
         </div>
-        <div className="prompt-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>
-            {cancelText}
-          </button>
-          <button type="submit" className="btn btn-accent" disabled={loading}>
-            {loading ? "Submitting…" : submitText}
-          </button>
-        </div>
       </form>
     </Modal>
   );
@@ -526,8 +520,9 @@ export function SelectDialog({
   loading = false,
   multiple = false,
   portal = true,
-  headerVariant = "plain",
+  headerVariant = "branded",
 }: SelectDialogProps) {
+  const formId = `select-form-${useId()}`;
   const selectRef = useRef<HTMLSelectElement>(null);
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState("");
@@ -560,8 +555,16 @@ export function SelectDialog({
       portal={portal}
       headerVariant={headerVariant}
       initialFocusRef={selectRef}
+      footer={
+        <div className="prompt-actions">
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>
+          <button type="submit" form={formId} className="btn btn-accent" disabled={loading}>
+            {loading ? "Submitting…" : submitText}
+          </button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="prompt-dialog">
+      <form id={formId} onSubmit={handleSubmit} className="prompt-dialog">
         {message && <p className="prompt-message">{message}</p>}
         <div className="prompt-field">
           {label && <label htmlFor="prompt-select" className="prompt-label">{label}</label>}
@@ -585,14 +588,6 @@ export function SelectDialog({
             ))}
           </select>
           {error && <p id="prompt-error" className="prompt-error" role="alert">{error}</p>}
-        </div>
-        <div className="prompt-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>
-            {cancelText}
-          </button>
-          <button type="submit" className="btn btn-accent" disabled={loading}>
-            {loading ? "Submitting…" : submitText}
-          </button>
         </div>
       </form>
     </Modal>

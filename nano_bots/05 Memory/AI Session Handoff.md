@@ -1,5 +1,283 @@
 # AI Session Handoff
 
+## Teal HAVEN AI peek (2026-12-01, implemented locally)
+
+The approved image's deep-teal header, matching tail, amber unavailable badge,
+light message body, and full-width teal action are live in `HavenAiDrawer`.
+Role/module moved into the header; real recommendation, fact count, and
+analysis time remain data-driven. Long content scrolls within the card while
+the drawer action stays visible. The toggle, drawer, GET and Gemini boundary
+are unchanged. Targeted Vitest (14), full Vitest (256 files / 2,589 tests),
+typecheck, touched ESLint, CSS parse, detector, and elevated webpack build
+(117 static pages) passed. Default Turbopack still hits the Windows `sharp`
+junction denial. The browser reached `/login`, so authenticated visual QA is
+unverified. See [[2026-12-01 - Teal HAVEN AI Peek]].
+
+## Bookings Staying guests panel (2026-11-30, implemented locally)
+
+The user approved a compact register image for only the Bookings review
+Staying guests section. It now has a saved-member tally, concise register
+status, numbered primary and companion rows, and an on-demand companion form.
+The primary guest must be saved before a companion can be added; draft members
+show Pending save and do not change the registered tally. The shared arrival
+dialog and guest/save rules remain. Authenticated empty and populated states
+were checked on desktop and at 390px without saving. Typecheck, touched ESLint,
+CSS parse, targeted Vitest (14), full Vitest (256 files / 2,588 tests), and
+elevated webpack build (117 static pages) passed. Default Turbopack still hits
+the Windows `sharp` junction denial. See
+[[2026-11-30 - Bookings Staying Guests Panel]].
+
+## Bookings readiness card alignment (2026-11-30, implemented locally)
+
+The Bookings review readiness panel now matches the approved image's single
+amber card, blocker count, checklist rows, and bottom assessment/Refresh line.
+Removing its nested inset fixed the blank lower half next to Guest contact.
+The same live readiness API and action routing remain. Authenticated desktop
+and 390px browser checks passed, as did typecheck, touched ESLint, CSS parse,
+targeted Vitest (18), and full Vitest (256 files / 2,586 tests).
+The elevated webpack production build passed (117 static pages); standard
+Turbopack still hits the Windows `sharp` junction access denial. See
+[[2026-11-30 - Bookings Readiness Card Alignment]].
+
+## Approved Bookings review design (2026-11-30, implemented locally)
+
+The user approved the new Bookings review image. The live shared review modal
+now has an ink/status header, real-data stay strip, Overview/Payments/Requests/
+History tabs, paired fact cards, and a fixed footer with Reservation tools.
+Existing role gates and actions are retained; no API or database change.
+Focused tests (12), full Vitest (256 files / 2,586 tests), typecheck, touched
+ESLint, CSS parse and elevated webpack build (117 static pages) passed. Default
+Turbopack still hits the Windows sharp-junction denial. The authenticated
+Bookings review was visually checked at desktop, 390px and 320px, including
+all tabs, the tools menu and the compact footer. See
+[[2026-11-30 - Bookings Review Modal Approved Design]].
+
+## Bookings review modal refinement (2026-11-30, implemented locally)
+
+The Bookings review dialog now puts readiness first, moves secondary tools
+into a body disclosure, and limits its fixed footer to close, end-reservation,
+and check-in/checkout actions. The record grid aligns at desktop and stacks on
+phones. The AI peek/toggle hides while a shared modal owns focus, fixing the
+overlap in the user's screenshot. Focused tests, typecheck, touched ESLint,
+CSS parse, Impeccable detector, full Vitest (256 files / 2,585 tests), and
+webpack build (117 static pages) passed. Browser visual QA remains unverified
+under the local URL restriction. See
+[[2026-11-30 - Bookings Review Modal Refinement]].
+
+## All-account modal live integration (2026-11-29, implemented locally)
+
+The user approved the 22-example Guest and seven-staff-role prototype for the
+whole system. Shared `Modal` now anchors light panel/body tokens across themes,
+and neutral shadows make reservation and other fact groups visible. Role-specific
+guest, account, admin, catalog, front desk, manager, and accounting dialogs use
+the stable footer for terminal actions, including external form submit buttons.
+QR results and read-only previews also have reachable footer actions. Payment
+receipt, account, photo lightbox, and session-expiry treatments remain scoped.
+
+Typecheck, touched ESLint (no errors), CSS parse, focused tests, full Vitest
+(256 files / 2,585 tests), and elevated webpack production build (117 static
+pages) passed. Default Turbopack still hits the Windows junction permission
+error. Browser visual QA remains unverified under the local URL restriction.
+See [[2026-11-29 - All-Account Modal Live Integration]] and
+[[2026-11-29 - All-Account Modal Prototype]].
+
+## Shared modal kit rollout (2026-11-29, implemented locally)
+
+The approved prototype's shared frame now reaches direct `Modal` callers by
+default. Confirm, prompt, select, form, multi-step, room-select and checklist
+helpers have stable footer actions; native form association preserves submit
+behavior. Light modal panels scope ink/white buttons across staff themes,
+system focus/selection colors, and visible neutral fact insets. A nested room
+dispatch footer was removed. Receipt and account skins remain scoped.
+
+New modal tests failed first and then passed. Typecheck, touched ESLint (no
+errors), CSS parse, focused tests (21), full Vitest (255 files / 2,583 tests),
+and elevated webpack production build (117 static pages) passed. Standard
+Turbopack remains blocked by Windows junction permissions; browser visual QA
+remains unverified under the local URL restriction. See
+[[2026-11-29 - Live Modal System Rollout]].
+
+## Modal alignment and palette refinement (2026-11-29, implemented locally)
+
+The user approved the modal prototype and requested alignment, canonical
+colors, clearer reservation fact boxes, and live integration. The prototype's
+paired fields and fact grids are aligned; guest colors now use the documented
+ink palette, while account dark/light and receipt exceptions remain. Shared
+`Modal.css` now protects the white/ink panel from late staff-theme rules,
+restores light semantic colors in arrival/settings content, and gives grouped
+facts a visible neutral inset shadow across shared modal callers. The live
+receipt/account skins, workflows, APIs, and database are unchanged.
+
+Prototype interaction smoke, JS/CSS checks, touched ESLint, focused Modal tests
+(8), typecheck, full Vitest (255 files / 2,580 tests), and an elevated webpack
+build passed. Standard Turbopack still fails on Windows junction permissions;
+ordinary webpack cannot write `.next` without elevated filesystem access.
+Browser visual QA remains unverified because browser control could not open
+local content under its URL policy. See
+[[2026-11-29 - Modal Alignment and Palette Refinement]].
+
+## Current-status HAVEN AI recommendations (2026-11-29, staging only)
+
+The approved current-status plan now has local code for a read-only placement
+GET, source fingerprints and stale detection, scoped fact/action ID selection,
+a bounded background worker, source-family target mapping, and drawer polling
+with supporting source evidence. The unnumbered SQL draft at
+`supabase/pending/ai_placement_recommendations.sql` contains service-role-only
+result/work tables, claims, a daily call budget, and source triggers. It is
+**not applied**; no production scheduler is configured. The signed-in Supabase
+account received HTTP 403 on the linked migration ledger, and Docker was not
+running for local SQL replay. Do not number or push this draft until an
+authorized project member verifies the ledger and live objects, including the
+pending module-assistant migration. Then replay SQL, configure a supported
+worker interval, run staging Gemini and authenticated browser QA.
+
+Targeted tests, full Vitest (255 files / 2,579 tests), typecheck, and touched
+ESLint passed. Default build remains blocked by the Windows Turbopack `sharp`
+junction denial; webpack hit `.next/server/app/api/accounting/cash-shifts`
+`EPERM`. See [[2026-11-29 - Current-Status AI Recommendations]] and
+`docs/qa/current-status-ai-recommendations.md`.
+
+## Modal system prototype (2026-11-29, original preview)
+
+The standalone `public/prototypes/haven-modal-system.html` previews nine modal
+patterns across staff and guest flows, using the current HAVEN shell, shared
+ink-header frame, and scoped receipt/guest styling. It is sample-only: no live
+modal or hotel workflow changed. Local interaction smoke, JS syntax, CSS parse,
+touched ESLint, and shared Modal tests (8) passed. Full Vitest had one failure
+in the pre-existing dirty AI drawer test (2,552 passed). Ordinary typecheck
+fails in malformed `.next/dev/types`; default build hits the known Windows
+Turbopack junction denial. Browser visual QA could not open localhost or a
+file URL. Review the prototype before live integration. See
+[[2026-11-29 - Modal System Prototype]].
+
+## Live HAVEN AI peek card (2026-11-29, implemented locally)
+
+The user approved the prototype and requested direct system integration.
+`HavenAiDrawer` now renders a larger white `haven-ai-placement-peek` card with
+an integrated white triangular tail that points toward the unchanged AI
+toggle. It shows role/module, real guidance state, recommendation only when
+the placement GET supplies one, actual fact count, analysis time when known,
+and an action that opens the existing Recommendation drawer without a Gemini
+POST. The current GET supplies no stored recommendation, so the default live
+card states that absence. No API, database, or hotel record changed.
+
+Focused drawer tests (15), full Vitest (248 files / 2,553 tests), touched ESLint,
+PostCSS parse, and isolated component typecheck passed. Ordinary typecheck
+is blocked by malformed `.next/dev/types`; default Turbopack build is blocked
+by Windows junction access denial, and isolated webpack hit output-directory
+`EPERM`. Browser reached `/login` from the staff
+route, so authenticated visual QA remains. See
+[[2026-11-29 - Live HAVEN AI Peek]].
+
+## Expanded HAVEN AI peek prototype (2026-11-29, approved)
+
+`public/prototypes/haven-ai-peek-prototype.html` implements the approved image
+concept as a standalone fictional Front Desk Bookings screen. The closed peek
+now shows module context, guidance state, a short next step, fact count,
+freshness, and an Open recommendation action. Dismiss/reopen, drawer tabs,
+four guidance states, theme, sample search/filter, and narrow layout are coded.
+It reads no hotel data and makes no AI request. After two visual corrections,
+the user supplied a sketch of a rounded card with a small integrated tail and
+explicitly limited changes to the peek. A revised image was generated; the
+prototype now gives its white card a same-surface tail aimed at the unchanged
+AI tab. The mistaken shared live/sample peek and toggle styling was restored
+to its prior state. Both focused drawer test files passed (14 tests).
+JS syntax, touched ESLint, CSS parsing, HTML structure, and full Vitest
+(248 files / 2,552 tests) passed. Ordinary typecheck still fails on malformed
+`.next/dev/types`; standard build still fails on the Windows Turbopack junction
+permission error. Browser visual QA could not open local content in that
+session. The user approved the prototype and requested live integration,
+completed above.
+See [[2026-11-29 - Expanded HAVEN AI Peek Prototype]].
+
+## Live tabbed AI placement drawer (2026-11-28, current)
+
+The user approved integrating the tabbed panel while retaining the existing
+staff shell colors and layout. `HavenAiDrawer` now has Recommendation, Why
+this?, and Ask AI tabs; the first leads with the actual stored guidance state,
+an action only when supplied, a facts-to-review path, and two real scoped fact
+previews. Why this? shows all returned facts with source/time. Ask retains the
+manual POST boundary; tab navigation and prompt chips make no request. The
+disclosure is a small pinned footer. No API, DB, or workflow change. The live
+GET currently supplies no stored recommendation/priority, so the panel shows
+the honest empty state and no sample-only severity graphic. The staff shell
+width, overlay breakpoint, toggle, and theme tokens remain in use.
+
+Focused tests (14), full Vitest (248 files / 2,552 tests), touched ESLint,
+isolated application typecheck, and isolated webpack production build passed.
+Ordinary typecheck is blocked by malformed `.next/dev/types` output. Browser
+opened `/manager_dashboard` but redirected to sign-in; authenticated visual QA
+remains. Isolated build output and generated config edits were removed. See
+[[2026-11-28 - Live Tabbed AI Placement Drawer]] and D-047.
+
+## Informative AI panel prototype (2026-11-28, current)
+
+The user approved renaming Evidence to **Why this?** and requested a more
+informative, visual panel while keeping the recommendation content. The
+standalone `public/prototypes/haven-ai-placement-interactive.html` now places
+the approved action in a dark recommendation brief with an ordinal attention
+scale based only on its existing priority category. The two HAVEN facts appear
+as a current-situation signal path directly before the suggested next step.
+Why this? shows facts, reason, and two checks; Ask AI now shows the active
+case/guidance above its sample form. Non-current results hide the scale and
+next step, and label stale copy as an older recommendation. No fabricated
+numeric confidence or live hotel data was added. The live drawer and API
+remain unchanged. The 94-entry smoke, forced JS ESLint, CSS parse, and 390/
+320px light/dark browser review passed; desktop panel geometry had no overflow.
+The Impeccable detector reported no findings using its regex fallback because
+HTML parser modules are unavailable. Typecheck still fails on malformed
+generated `.next/dev/types` files. Its approved layout is now reflected in
+the live staff drawer where the live API supports it.
+See [[2026-11-28 - Informative AI Panel Prototype]] and D-047.
+
+## Recommendation-first AI placement prototype (2026-11-26, current)
+
+The approved UI-only preview at
+`public/prototypes/haven-ai-placement-interactive.html` is navigable without
+sign-in across seven staff accounts and all 94 mapped entries. Its 48
+module-label cases, role-specific variants, state/context controls, event
+simulation, source explanation, sample Ask, search, and light/dark mobile
+drawer are fictional. Recommendation and next step lead; source/facts follow;
+the compact disclosure sits at the bottom. The embedded sample drawer now
+uses the same priority order. Live AI/API behavior remains unchanged and
+currently has no stored recommendations. Standalone smoke, five focused
+tests, full Vitest (248 files / 2,551 tests), typecheck, touched ESLint, and
+isolated webpack build passed. Browser review covered desktop, phone, and
+dark phone. Default Turbopack hit the known Windows junction permission
+error. No deployment or operational write. Await user review before live
+integration. See [[2026-11-26 - Recommendation-First AI Placement Prototype]].
+
+Follow-up on the same prototype: the user clarified that recommendations
+should be brief and visually show importance. The default card now leads with
+an illustrated priority label, short action, affected case, and next step;
+two HAVEN facts follow. View details reveals the case-specific reason, two
+checks, and source note only for current results. Stale/absent/unavailable
+states hide actionable priority. Smoke covers all 94 entries; desktop and
+390px phone layouts, including expanded details, were visually checked.
+No live API or operational behavior changed.
+
+The user then approved the recommendation content and requested a whole-panel
+layout prototype. The standalone panel now has a compact dark identity header,
+full-width recommendation brief, paired facts, and fixed Ask dock with the
+minimal disclosure. Recommendation copy and facts are unchanged. Desktop,
+390px phone, 320px phone, and dark expanded Ask were visually reviewed; 320px
+has no horizontal overflow. The 94-placement smoke still passes. Live/sample
+React drawers and the API were not changed in this layout pass.
+
+2026-11-27 tabbed-panel follow-up: the user chose the top navigation concept.
+The same standalone prototype now gives Recommendation, Evidence, and Ask AI
+their own scrollable views below a fixed tab bar. The recommendation remains
+the default, shows the approved action/priority/next step and two fact previews,
+and links into Evidence; Ask has its own full-height form. The short disclosure
+stays at the bottom. Tab selection supports arrow/Home/End keys and resets the
+view to the top. The approved recommendation copy and facts did not change.
+The 94-entry smoke, JS/CSS parse, forced ESLint, and 390/320px visual checks
+passed; browser testing confirmed no horizontal overflow and tab scroll reset.
+Three full-suite tests timed out while a build ran concurrently, then all 42
+tests in those files passed alone. Default Turbopack build remains blocked by
+Windows junction access; typecheck currently reads malformed generated
+`.next/dev/types` files. Live drawers/API were not changed in this follow-up.
+
 ## Vertically movable staff AI toggle (2026-11-26, current)
 
 The live and sample AI toggles can be dragged vertically with touch or mouse,

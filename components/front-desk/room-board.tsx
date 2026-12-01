@@ -113,6 +113,7 @@ export function RoomActionSheet({
       size="md"
       headerVariant="branded"
       portal
+      footer={<button type="button" className="btn btn-soft" onClick={onClose}>Close</button>}
     >
       <div className="board-actions">
         {actions.map((action) => (

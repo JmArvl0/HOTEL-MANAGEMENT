@@ -14,7 +14,7 @@ export function PendingMigrationsModal({ open, onClose, pending, onCopied }: {
     onCopied();
   };
   return (
-    <Modal isOpen={open} onClose={onClose} title="Pending migrations" description={pending.length ? `${pending.length} local migration${pending.length === 1 ? " is" : "s are"} not applied to the live database.` : "Deployment is in sync."}>
+    <Modal isOpen={open} onClose={onClose} title="Pending migrations" description={pending.length ? `${pending.length} local migration${pending.length === 1 ? " is" : "s are"} not applied to the live database.` : "Deployment is in sync."} footer={<button type="button" className="btn btn-soft" onClick={onClose}>Close</button>}>
       {pending.length === 0 ? (
         <p>No pending migrations. The live database matches the local migration files.</p>
       ) : (

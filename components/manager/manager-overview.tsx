@@ -159,7 +159,7 @@ export default function ManagerOverview({ data, setSection, allowed, onScan, onO
       <DailyDashboardFinances totals={snapshot?.finances} />
     </div>
 
-    {overdueOpen && <Modal isOpen onClose={() => setOverdueOpen(false)} title="Overdue service tasks" size="sm">
+    {overdueOpen && <Modal isOpen onClose={() => setOverdueOpen(false)} title="Overdue service tasks" size="sm" footer={<button type="button" className="btn btn-soft" onClick={() => setOverdueOpen(false)}>Close</button>}>
       <div className="haven-action-list">
         {overdueHousekeeping > 0 && <HavenActionItem icon={ClipboardCheck} tone="amber" title={`${overdueHousekeeping} overdue housekeeping tasks`} onAction={housekeeping} />}
         {overdueRequests > 0 && <HavenActionItem icon={Bell} tone="amber" title={`${overdueRequests} overdue guest requests`} onAction={guestRequests} />}

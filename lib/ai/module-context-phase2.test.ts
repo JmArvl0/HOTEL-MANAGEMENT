@@ -4,6 +4,7 @@ import type { FakeDb } from "@/lib/fake-supabase";
 const fake = vi.hoisted(() => ({
   db: {} as FakeDb,
   metrics: {} as Record<string, number>,
+  failTables: [] as string[],
   inventory: [] as { id: string; name: string; category: string; quantity: number; reorder_point: number; unit: string }[]
 }));
 
@@ -11,7 +12,7 @@ vi.mock("@/lib/data", () => ({ getDashboard: vi.fn(async () => ({ metrics: fake.
 vi.mock("@/lib/analytics/data", () => ({ getAnalyticsInputs: vi.fn(async () => ({ inventoryItems: fake.inventory })) }));
 vi.mock("@/lib/supabase", async () => {
   const { fakeSupabase } = await import("@/lib/fake-supabase");
-  return { get supabase() { return fakeSupabase(fake.db); } };
+  return { supabase: { from: (table: string) => fakeSupabase(fake.db, { failTables: fake.failTables }).from(table) } };
 });
 
 const { buildPhase2Context } = await import("./module-context-phase2");
@@ -20,6 +21,7 @@ const byId = (facts: { id: string; display: string }[]) => new Map(facts.map((fa
 
 beforeEach(() => {
   fake.db = {};
+  fake.failTables = [];
   fake.metrics = {
     openTasks: 4, roomsCleaning: 2, roomsAwaitingInspection: 1, overdueHousekeeping: 1,
     openMaintenance: 3, criticalMaintenance: 1, outOfServiceRooms: 2,
@@ -31,6 +33,13 @@ beforeEach(() => {
     { id: "i2", name: "Soap", category: "amenity", quantity: 2, reorder_point: 5, unit: "pcs" },
     { id: "i3", name: "Water", category: "amenity", quantity: 10, reorder_point: 5, unit: "bottles" }
   ];
+  fake.db.payments = [
+    { id: "p1", status: "pending_verification", amount: 300, purpose: "reservation_deposit" },
+    { id: "p2", status: "pending_verification", amount: 300, purpose: "reservation_deposit" },
+    { id: "p3", status: "paid", amount: 500, purpose: "room", verified_at: "2026-11-21T01:00:00Z" },
+  ];
+  fake.db.invoices = [{ id: "i1", balance: 1250 }];
+  fake.db.refund_requests = [{ id: "r1", status: "pending" }];
 });
 
 describe("Phase 2 module contexts", () => {
@@ -48,6 +57,11 @@ describe("Phase 2 module contexts", () => {
     expect(byId(context.facts).get("accounting.pending_verifications")).toBe("2");
     expect(byId(context.facts).get("accounting.outstanding_balances")).toContain("1,250");
     expect(JSON.stringify(context)).not.toMatch(/guest|invoice_id|payment_id/i);
+  });
+
+  it("fails closed when an accounting source cannot be read", async () => {
+    fake.failTables = ["refund_requests"];
+    await expect(buildPhase2Context("accounting", "accounting", at)).rejects.toThrow("storage unavailable");
   });
 
   it("counts inventory shortages without sending item names", async () => {
