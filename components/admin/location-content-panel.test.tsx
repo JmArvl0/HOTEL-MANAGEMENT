@@ -22,6 +22,8 @@ async function categories() { render(<LocationContentPanel />); await screen.fin
 describe("admin location content editor", () => {
   it("creates and publishes a category with explicit ordering", async () => {
     await categories(); fireEvent.click(screen.getByRole("button", { name: /Add category/ })); const dialog = screen.getByRole("dialog", { name: "Add category" });
+    expect(dialog.querySelector(".modal-footer .le-form-actions")).toBeTruthy();
+    expect(dialog.querySelector(".modal-body .le-form-actions")).toBeNull();
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Shopping" } }); fireEvent.change(within(dialog).getByLabelText(/Category slug/), { target: { value: "shopping" } }); fireEvent.change(within(dialog).getByLabelText("Publication status"), { target: { value: "published" } }); fireEvent.change(within(dialog).getByLabelText(/Display order/), { target: { value: "3" } }); fireEvent.click(within(dialog).getByRole("button", { name: "Save and publish" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add category" })).toBeNull()); expect(screen.getByRole("heading", { name: "Shopping" })).toBeTruthy(); expect(writes[0]).toEqual(expect.objectContaining({ kind: "category", id: null, version: 0, body: expect.objectContaining({ slug: "shopping", status: "published", sort_order: 3 }) }));
   });

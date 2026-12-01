@@ -544,6 +544,7 @@ export default function FrontOfficeRack({
           description={`Only ${arrivalPick.type} arrivals fit this room. Assignment re-validates on the server.`}
           size="md"
           portal
+          footer={<button type="button" className="btn btn-soft" onClick={() => setArrivalPick(null)}>Close</button>}
         >
           <div className="board-actions" role="listbox" aria-label="Compatible arrivals">
             {queue.filter((r) => r.room_type === arrivalPick.type).map((r) => (
@@ -579,14 +580,14 @@ export default function FrontOfficeRack({
           size="sm"
           portal
           footer={
-            <div className="modal-footer">
+            <>
               <button type="button" className="btn btn-soft" onClick={() => setDispatchRoom(null)} disabled={busy}>
                 Cancel
               </button>
               <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void dispatch(dispatchRoom)}>
                 {busy ? "Dispatching..." : "Dispatch reclean"}
               </button>
-            </div>
+            </>
           }
         >
           <p className="modal-note">The turnover queue owns completion.</p>

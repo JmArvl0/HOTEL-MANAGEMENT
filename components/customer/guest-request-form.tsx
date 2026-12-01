@@ -3,7 +3,7 @@ import { FormFieldError, formFieldProps, focusFirstFormError, type FormFieldErro
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useId, useRef, useState } from "react";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import { CircleCheckBig, ConciergeBell, Send } from "lucide-react";
@@ -16,6 +16,7 @@ import type { RequestOption } from "@/lib/request-options";
 // from the manager-configured catalog (fetched server-side by the page).
 export function GuestRequestForm({ reservations, options }: { reservations: { id: string; confirmation_number: string | null; room_type: string }[]; options: RequestOption[] }) {
   const router = useRouter();
+  const formId = useId();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [submitted, setSubmitted] = useState(0);
@@ -68,16 +69,12 @@ export function GuestRequestForm({ reservations, options }: { reservations: { id
       </div>
       <button type="button" className="btn btn-accent" onClick={() => { setSelected([]); setSubmitted(0); setOpen(true); }}><ConciergeBell size={15} aria-hidden="true" />Make a request</button>
     </section>
-    <Modal isOpen={open} onClose={close} title={submitted ? "Request submitted" : "Make a request"} description={submitted ? "Front Desk has been notified." : "Everything you pick is submitted together as one request."} size="xl" headerVariant="branded" className="customer-guest-request-dialog">
+    <Modal isOpen={open} onClose={close} title={submitted ? "Request submitted" : "Make a request"} description={submitted ? "Front Desk has been notified." : "Everything you pick is submitted together as one request."} size="xl" headerVariant="branded" className="customer-guest-request-dialog" footer={<div className="cgr-modal-actions">{submitted ? <><button type="button" className="btn btn-soft" onClick={() => setSubmitted(0)}>Submit another request</button><button type="button" className="btn btn-accent" onClick={close}>Done</button></> : <><button type="button" className="btn btn-soft" onClick={close}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={loading || selected.length === 0}><Send size={15} />{loading ? "Submitting…" : "Submit request"}</button></>}</div>}>
       {submitted ? <div className="cgr-submit-success">
         <CircleCheckBig size={34} aria-hidden="true" />
         <h3>Submitted — Front Desk will review</h3>
         <p>{submitted > 1 ? `${submitted} submissions sent. ` : ""}Watch the badge on each request below turn from <b>Pending review</b> to <b>Approved</b> or <b>Declined</b>.</p>
-        <div>
-          <button type="button" className="btn btn-soft" onClick={() => setSubmitted(0)}>Submit another request</button>
-          <button type="button" className="btn btn-accent" onClick={close}>Done</button>
-        </div>
-      </div> : <form className="customer-request-form wide cgr-form" key={formKey} onSubmit={submit}>
+      </div> : <form id={formId} className="customer-request-form wide cgr-form" key={formKey} onSubmit={submit}>
         <label>Reservation<select name="reservationId" required>{reservations.map((reservation) => <option value={reservation.id} key={reservation.id}>{reservation.confirmation_number ?? reservation.id} · {reservation.room_type}</option>)}</select></label>
         <fieldset className="customer-request-options"><legend>What can we help with? <small className="customer-data-note">Choose as many as you need.</small></legend><FormFieldError errors={fields} field="requestTypes" prefix="request" />
           <div className="request-options-list">{options.map((option) => (
@@ -87,7 +84,6 @@ export function GuestRequestForm({ reservations, options }: { reservations: { id
         {selected.includes("stay_extension") && <label>Requested new check-out<input name="requestedCheckOut" type="date" required {...formFieldProps(fields, "requestedCheckOut", "request")} /><FormFieldError errors={fields} field="requestedCheckOut" prefix="request" /></label>}
         <label>Details <small className="customer-data-note">Optional — one note applies to everything you chose above.</small><textarea name="description" rows={4} maxLength={500} placeholder="Any useful details, e.g. room floor, preferred time, how many." {...formFieldProps(fields, "description", "request")} /><FormFieldError errors={fields} field="description" prefix="request" /></label>
         {error && <HavenErrorAlert title="Request needs attention" body={error} variant="customer" />}
-        <div><button type="button" className="btn btn-soft" onClick={close}>Cancel</button><button className="btn btn-accent" disabled={loading || selected.length === 0}><Send size={15} />{loading ? "Submitting…" : "Submit request"}</button></div>
       </form>}
     </Modal>
   </>;

@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Modal and AI placement rollout (2026-12-01)
+
+The approved all-account modal refinement, Bookings review layout and staying-guest register, and deep-teal HAVEN AI peek were merged with current `main` booking and validation behavior. Local typecheck, the full 2,879-test Vitest run, and an isolated webpack production build passed. The recommendation worker and SQL remain local-only pending deployment setup. See [[2026-12-01 - Modal and AI Merge to Main]] and `DESIGN.md`.
+
 ## Staff redesign and AI reconciliation (2026-11-26)
 
 PR #1 reconciles the 17 feature commits with the current main branch. The

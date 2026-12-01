@@ -30,6 +30,7 @@ const STATE_NAMES: Record<ResultState, string> = {
 };
 
 function sampleGuidance(module: string, role: Role, description: string) {
+  if (module === "Bookings" && role === "accounting") return "Check the payment and refund status attached to this booking; leave check-in steps with Front Desk.";
   if (module === "Bookings" && role === "front_desk") return "Review the reservation, room readiness, deposit, and QR context before choosing the next booking step.";
   if (module === "Guest Requests") return "Check the submitted request batch against the active catalog and eligibility rules. Any charged or uncertain item stays with staff.";
   if (module === "Approvals & Escalations" || module === "Owner Exceptions") return "Compare the stated reason, room status, policy, and exact eligible alternatives before the authorized decision.";
@@ -40,7 +41,7 @@ function sampleGuidance(module: string, role: Role, description: string) {
   return description;
 }
 
-function DismissiblePeek({ open, resultState, purpose }: { open: boolean; resultState: ResultState; purpose: string }) {
+function DismissiblePeek({ open, resultState, purpose, guidance }: { open: boolean; resultState: ResultState; purpose: string; guidance: string }) {
   const [dismissed, setDismissed] = useState(false);
   if (open || dismissed) return null;
   return <div className="haven-ai-placement-peek" role="status">
@@ -48,7 +49,7 @@ function DismissiblePeek({ open, resultState, purpose }: { open: boolean; result
       <strong>HAVEN AI</strong>
       <button type="button" className="haven-ai-placement-peek-close" aria-label="Dismiss HAVEN AI summary for this module" onClick={() => setDismissed(true)}><X size={14} aria-hidden="true" /></button>
     </div>
-    <span>{STATE_NAMES[resultState]} · {purpose}</span>
+    <span>{resultState === "current" ? guidance : `${STATE_NAMES[resultState]} · ${purpose}`}</span>
   </div>;
 }
 
@@ -141,7 +142,7 @@ export default function PlacementPreviewDrawer({ role, module, onExit, open: con
 
   return (
     <div className="haven-ai-placement-preview" data-open={open} style={{ "--haven-ai-header-bottom": `${headerBottom}px`, ...(toggleTop === null ? {} : { "--haven-ai-toggle-top": `${toggleTop}px` }) } as CSSProperties}>
-      <DismissiblePeek key={`${role}:${module}`} open={open} resultState={resultState} purpose={purpose} />
+      <DismissiblePeek key={`${role}:${module}`} open={open} resultState={resultState} purpose={purpose} guidance={guidance} />
       <span id={`${panelId}-drag-help`} className="haven-ai-placement-drag-help">Drag vertically to move this button. Arrow keys also reposition it.</span>
       <button
         ref={toggleRef}
@@ -160,15 +161,9 @@ export default function PlacementPreviewDrawer({ role, module, onExit, open: con
           <button ref={closeRef} type="button" className="haven-ai-placement-icon-button" aria-label="Close AI preview" onClick={closePanel}><X size={18} aria-hidden="true" /></button>
         </header>
         <div className="haven-ai-placement-scroll">
-          <p className="haven-ai-placement-disclosure">Sample AI content only. This drawer reads no hotel records, makes no Gemini call, and cannot approve or change anything.</p>
-          <section className="haven-ai-placement-block" aria-label="Module purpose">
-            <span className="haven-ai-placement-eyebrow">In this module</span>
-            <h3>{purpose}</h3>
-            <p>{description}</p>
-          </section>
-          <section className="haven-ai-placement-block" aria-label="Sample stored guidance">
-            <div className="haven-ai-placement-block-head"><span className="haven-ai-placement-eyebrow">Stored guidance example</span><span className={`haven-ai-placement-state haven-ai-placement-state-${resultState}`}>{STATE_NAMES[resultState]}</span></div>
-            {hasResult ? <><p className="haven-ai-placement-guidance">{guidance}</p><p className="haven-ai-placement-source">Illustrative only · placement report · sample revision {revision}</p>{resultState === "stale" && <p className="haven-ai-placement-caution">New facts would require an event-driven refresh before this guidance could be trusted.</p>}</> : <p className="haven-ai-placement-empty">{resultState === "unavailable" ? "The assistant would show authorized HAVEN facts while AI guidance is unavailable." : "No stored guidance is available for this example. Opening the module does not start generation."}</p>}
+          <section className="haven-ai-placement-block" aria-label="AI recommendation">
+            <div className="haven-ai-placement-block-head"><span className="haven-ai-placement-eyebrow">AI recommendation</span><span className={`haven-ai-placement-state haven-ai-placement-state-${resultState}`}>{STATE_NAMES[resultState]}</span></div>
+            {hasResult ? <><p className="haven-ai-placement-guidance">{guidance}</p><p className="haven-ai-placement-source">Fictional example · sample revision {revision}</p>{resultState === "stale" && <p className="haven-ai-placement-caution">A source changed. Review current HAVEN facts before relying on this older guidance.</p>}</> : <p className="haven-ai-placement-empty">{resultState === "unavailable" ? "AI guidance is unavailable. Check the module record." : "No stored recommendation is available. Opening this module does not generate one."}</p>}
           </section>
           <section className="haven-ai-placement-block haven-ai-placement-scenario" aria-label="Preview scenarios">
             <span className="haven-ai-placement-eyebrow">Prototype controls</span>
@@ -183,6 +178,9 @@ export default function PlacementPreviewDrawer({ role, module, onExit, open: con
             <button type="button" className="haven-ai-placement-ask-toggle" aria-expanded={askOpen} onClick={() => setAskOpen((value) => !value)}><MessageCircle size={17} aria-hidden="true" /> Ask HAVEN AI</button>
             {askOpen && <div className="haven-ai-placement-ask"><label htmlFor={`${panelId}-question`}>Question about this module</label><textarea id={`${panelId}-question`} value={question} onChange={(event) => setQuestion(event.target.value)} rows={3} placeholder="What should I check for this case?" /><button type="button" className="haven-ai-placement-submit" onClick={ask} disabled={!question.trim()}>Show sample answer</button>{answer && <p className="haven-ai-placement-answer" role="status">{answer}</p>}</div>}
           </section>
+          <details className="haven-ai-placement-purpose"><summary>About this module’s AI help</summary><h3>{purpose}</h3><p>{description}</p></details>
+          <p className="haven-ai-placement-disclosure haven-ai-placement-disclosure--compact">AI guidance · Verify against the current HAVEN record. This sample cannot approve or change records.</p>
+          <a className="haven-ai-placement-exit" href="/prototypes/haven-ai-placement-interactive.html">Explore all module examples</a>
           <button type="button" className="haven-ai-placement-exit" onClick={() => { window.sessionStorage.removeItem(AI_PLACEMENT_PREVIEW_KEY); setEnabled(false); changeOpen(false); onExit?.(); }}>Exit AI placement preview</button>
         </div>
       </aside>}

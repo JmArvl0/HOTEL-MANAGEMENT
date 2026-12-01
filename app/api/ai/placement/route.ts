@@ -7,7 +7,10 @@ import { aiConfigured, generateJson } from "@/lib/ai/gemini-client";
 import { getModuleAssistant } from "@/lib/ai/modules.server";
 import { AI_MODULE_METADATA, type ModuleFact } from "@/lib/ai/module-metadata";
 import { liveModuleNames, contextIdForPlacement, placementForRole, validateHotelQuestion } from "@/lib/ai/placement-policy";
+import { buildPlacementFacts } from "@/lib/ai/placement-context.server";
+import { classifyPlacementResult, readPlacementResult } from "@/lib/ai/placement-results.server";
 import type { Role } from "@/lib/types";
+import { supabase } from "@/lib/supabase";
 
 const AskSchema = z.object({ module: z.string().min(1).max(80), question: z.string().min(3).max(600) });
 const AnswerSchema = z.object({ answer: z.string().trim().min(1).max(1600), fact_ids: z.array(z.string()).max(5) });
@@ -45,11 +48,28 @@ export async function GET(request: NextRequest) {
   const moduleName = request.nextUrl.searchParams.get("module") ?? "";
   const auth = await authorizedPlacement(moduleName);
   if (auth.error) return auth.error;
-  const facts = await scopedContext(auth.role!, moduleName);
+  const context = await buildPlacementFacts(auth.role!, moduleName);
+  const result = context.kind === "supported" ? await readPlacementResult(auth.role!, moduleName) : null;
+  const state = context.kind === "supported" && result ? classifyPlacementResult(result, context.sourceVersion) : "unavailable";
+  const action = result?.kind === "found" && context.kind === "supported" && result.actionId && context.actionIds.includes(result.actionId) ? context.definition.actions[result.actionId] : null;
+  const validFactIds = result?.kind === "found" && context.kind === "supported"
+    ? result.factIds.filter((id) => context.facts.some((fact) => fact.id === id)) : [];
+  const safeState = result?.kind === "found" && result.actionId && (!action || (state === "current" && (!validFactIds.length || validFactIds.length !== result.factIds.length))) ? "unavailable"
+    : state === "current" && result?.kind === "found" && !result.actionId ? "absent" : state;
+  const evidence = safeState === "current" && context.kind === "supported" ? context.facts.find((fact) => fact.id === validFactIds[0]) : null;
+  const recommendation = action && (safeState === "current" || safeState === "stale")
+    ? `${action.action}. ${evidence ? `${evidence.label}: ${evidence.display}. ` : ""}${action.rationale}` : null;
+  const factIds = safeState === "current" ? validFactIds : [];
   return NextResponse.json({ data: {
     module: moduleName, purpose: auth.placement!.purpose, description: auth.placement!.description,
-    facts: facts.slice(0, 6), state: "absent", recommendation: null,
+    facts: context.kind === "supported" ? context.facts : [], state: safeState, recommendation,
+    factIds, analyzedAt: result?.kind === "found" ? result.analyzedAt : null,
+    persistence: supabaseMode(),
   } }, { headers: { "Cache-Control": "private, no-store" } });
+}
+
+function supabaseMode(): "database" | "demo-process" {
+  return supabase ? "database" : "demo-process";
 }
 
 export async function POST(request: NextRequest) {

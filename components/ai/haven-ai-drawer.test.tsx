@@ -34,6 +34,53 @@ it("shows the right-edge drawer in a normal staff module and only reads on open"
   expect(fetch.mock.calls.every(([, options]) => options?.method !== "POST")).toBe(true);
 });
 
+it("shows a truthful module peek and opens the drawer without asking Gemini", async () => {
+  const fetch = vi.fn(async (url: string, options?: RequestInit) => {
+    if (!url.startsWith("/api/ai/placement?") || options?.method === "POST") throw new Error("Unexpected request");
+    return Response.json({ data: {
+      module: "Bookings", purpose: "Booking process guide", description: "Review the booking workflow.",
+      facts: [
+        { id: "room", label: "Room", display: "Assignment pending", basis: "FACT", source: "Bookings", asOf: "2026-11-28T09:00:00Z" },
+        { id: "deposit", label: "Deposit", display: "Review pending", basis: "FACT", source: "Payments", asOf: "2026-11-28T09:00:00Z" },
+      ], state: "absent", recommendation: null,
+    } });
+  });
+  vi.stubGlobal("fetch", fetch);
+  render(<HavenAiDrawer role="front_desk" module="Bookings" />);
+  const peek = screen.getByRole("region", { name: "HAVEN AI summary" });
+  await waitFor(() => expect(peek).toHaveTextContent("2 HAVEN facts available"));
+  expect(peek).toHaveTextContent("Front Desk · Bookings");
+  expect(peek).toHaveTextContent("No recommendation yet");
+  expect(peek).toHaveTextContent("Open HAVEN AI to review facts or ask a question.");
+  expect(peek).not.toHaveTextContent("No stored result");
+  expect(peek).not.toHaveTextContent("Review room readiness and deposit before confirming this arrival.");
+  fireEvent.click(within(peek).getByRole("button", { name: "Open guidance details" }));
+  const drawer = screen.getByRole("dialog", { name: "HAVEN AI" });
+  expect(drawer).toHaveTextContent("No recommendation yet");
+  expect(drawer).not.toHaveTextContent("No stored result");
+  fireEvent.click(within(drawer).getByRole("tab", { name: "Ask AI" }));
+  expect(screen.getByRole("tab", { name: "Ask AI" })).toHaveAttribute("aria-selected", "true");
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+});
+
+it("separates unavailable guidance from available facts in the peek", async () => {
+  const fetch = vi.fn(async (_url: string, _options?: RequestInit) => Response.json({ data: {
+    module: "Dashboard", purpose: "Front Desk overview", description: "Current hotel activity.",
+    facts: [{ id: "arrivals", label: "Arrivals", display: "0 today", basis: "FACT", source: "Bookings", asOf: "2026-12-01T09:00:00Z" }],
+    state: "unavailable", recommendation: null,
+  } }));
+  vi.stubGlobal("fetch", fetch);
+  render(<HavenAiDrawer role="front_desk" module="Dashboard" />);
+  const peek = screen.getByRole("region", { name: "HAVEN AI summary" });
+  await waitFor(() => expect(peek).toHaveTextContent("1 HAVEN fact available"));
+  expect(within(peek).getByText("Guidance is unavailable", { exact: true })).toBeInTheDocument();
+  expect(peek).toHaveTextContent("Open the module record to review current facts.");
+  expect(peek).toHaveTextContent("No analysis yet");
+  fireEvent.click(within(peek).getByRole("button", { name: "Open guidance details" }));
+  expect(screen.getByRole("dialog", { name: "HAVEN AI" })).toBeInTheDocument();
+  expect(fetch.mock.calls.every(([, options]) => options?.method !== "POST")).toBe(true);
+});
+
 it("keeps manual Gemini Ask behind a deliberate click", async () => {
   const fetch = vi.fn(async (_url: string, options?: RequestInit) => options?.method === "POST"
     ? Response.json({ data: { answer: "Review the reservation and room readiness in HAVEN.", facts: [], model: "gemini-test" } })
@@ -41,11 +88,92 @@ it("keeps manual Gemini Ask behind a deliberate click", async () => {
   vi.stubGlobal("fetch", fetch);
   render(<HavenAiDrawer role="front_desk" module="Bookings" />);
   fireEvent.click(await screen.findByRole("button", { name: "Open HAVEN AI" }));
-  fireEvent.click(screen.getByRole("button", { name: "Ask HAVEN AI" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Ask AI" }));
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
   fireEvent.change(screen.getByRole("textbox", { name: "Question about this module" }), { target: { value: "How should I prepare this arrival?" } });
   fireEvent.click(screen.getByRole("button", { name: "Send question" }));
   await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review the reservation"));
   expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1);
+});
+
+it("shows source-grounded guidance across tabs without asking Gemini on navigation", async () => {
+  const fetch = vi.fn(async (_url: string, options?: RequestInit) => options?.method === "POST"
+    ? Response.json({ data: { answer: "Check the room assignment in HAVEN.", facts: [], model: "gemini-test" } })
+    : Response.json({ data: {
+      module: "Bookings", purpose: "Booking process guide", description: "Review the booking workflow.",
+      facts: [
+        { id: "room", label: "Room", display: "Assignment pending", basis: "FACT", source: "Bookings", asOf: "2026-11-28T09:00:00Z" },
+        { id: "deposit", label: "Deposit", display: "Review pending", basis: "FACT", source: "Payments", asOf: "2026-11-28T09:00:00Z" },
+      ], state: "current", recommendation: "Check the room and deposit before check-in.", analyzedAt: "2026-11-28T09:00:00Z",
+    } }));
+  vi.stubGlobal("fetch", fetch);
+  render(<HavenAiDrawer role="front_desk" module="Bookings" />);
+  const peek = screen.getByRole("region", { name: "HAVEN AI summary" });
+  await waitFor(() => expect(peek).toHaveTextContent("Check the room and deposit before check-in."));
+  expect(peek).toHaveTextContent("Guidance ready");
+  expect(peek).toHaveTextContent("2 HAVEN facts available");
+  expect(peek).toHaveTextContent("Analyzed");
+  fireEvent.click(within(peek).getByRole("button", { name: "Open recommendation" }));
+  const recommendation = screen.getByRole("tab", { name: "Recommendation" });
+  expect(recommendation).toHaveAttribute("aria-selected", "true");
+  expect(screen.getByRole("tabpanel", { name: "Recommendation" })).toHaveTextContent("Assignment pending");
+  expect(screen.queryByText(/confidence score|severity score/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("tab", { name: "Why this?" }));
+  expect(screen.getByRole("tabpanel", { name: "Why this?" })).toHaveTextContent("Payments");
+  fireEvent.keyDown(screen.getByRole("tab", { name: "Why this?" }), { key: "ArrowRight" });
+  expect(screen.getByRole("tab", { name: "Ask AI" })).toHaveAttribute("aria-selected", "true");
+  expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
+  fireEvent.change(screen.getByRole("textbox", { name: "Question about this module" }), { target: { value: "What should I check next?" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send question" }));
+  await waitFor(() => expect(fetch.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(1));
+});
+
+it("refreshes saved guidance on focus and explains the selected source fact", async () => {
+  let call = 0;
+  const fetch = vi.fn(async () => Response.json({ data: {
+    module: "Bookings", purpose: "Booking process guide", description: "Review bookings.",
+    facts: [{ id: "arrivals", label: "Arrivals today", display: "3", basis: "FACT", source: "HAVEN reservations", asOf: "2026-11-29T00:00:00Z" }],
+    factIds: ["arrivals"], state: ++call === 1 ? "absent" : "current",
+    recommendation: call === 1 ? null : "Review arrivals. Check the booking queue.", analyzedAt: "2026-11-29T00:00:00Z",
+  } }));
+  vi.stubGlobal("fetch", fetch);
+  render(<HavenAiDrawer role="front_desk" module="Bookings" />);
+  await waitFor(() => expect(screen.getByRole("region", { name: "HAVEN AI summary" })).toHaveTextContent("No recommendation yet"));
+  fireEvent.focus(window);
+  await waitFor(() => expect(screen.getByRole("region", { name: "HAVEN AI summary" })).toHaveTextContent("Review arrivals"));
+  fireEvent.click(screen.getByRole("button", { name: "Open recommendation" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Why this?" }));
+  expect(screen.getByRole("region", { name: "Facts supporting this recommendation" })).toHaveTextContent("HAVEN reservations");
+  expect((fetch.mock.calls as unknown as [string, RequestInit?][]).every(([, options]) => options?.method !== "POST")).toBe(true);
+});
+
+it("discards an older role's late response for the same module", async () => {
+  let resolveFirst!: (value: Response) => void;
+  let calls = 0;
+  vi.stubGlobal("fetch", vi.fn(async () => {
+    calls += 1;
+    if (calls === 1) return new Promise<Response>((resolve) => { resolveFirst = resolve; });
+    return Response.json({ data: { module: "Dashboard", purpose: "Room care", description: "Housekeeping view", facts: [], state: "current", recommendation: "Review room-care tasks." } });
+  }));
+  const { rerender } = render(<HavenAiDrawer role="front_desk" module="Dashboard" />);
+  rerender(<HavenAiDrawer role="housekeeping" module="Dashboard" />);
+  await waitFor(() => expect(screen.getByRole("region", { name: "HAVEN AI summary" })).toHaveTextContent("Review room-care tasks."));
+  resolveFirst(Response.json({ data: { module: "Dashboard", purpose: "Front Desk", description: "Front Desk view", facts: [], state: "current", recommendation: "Review arrivals." } }));
+  await Promise.resolve();
+  expect(screen.getByRole("region", { name: "HAVEN AI summary" })).not.toHaveTextContent("Review arrivals.");
+});
+
+it("labels an outdated no-action analysis as stale", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: {
+    module: "Bookings", purpose: "Booking process guide", description: "Review bookings.", facts: [],
+    state: "stale", recommendation: null, analyzedAt: "2026-11-29T00:00:00Z",
+  } })));
+  render(<HavenAiDrawer role="front_desk" module="Bookings" />);
+  const peek = screen.getByRole("region", { name: "HAVEN AI summary" });
+  await waitFor(() => expect(peek).toHaveTextContent("Needs review"));
+  expect(peek).toHaveTextContent("Analyzed");
+  fireEvent.click(within(peek).getByRole("button", { name: "Open guidance details" }));
+  expect(screen.getByRole("tabpanel", { name: "Recommendation" })).toHaveTextContent("Earlier analysis is outdated");
 });
 
 it("uses the staff shell as its layout column and reports controlled open changes", async () => {

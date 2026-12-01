@@ -481,7 +481,64 @@ Canonical base (in `ui-primitives.css`, overrides the three legacy `.btn` blocks
 
 ## 6. Forms & modals
 
-Staff deposit/stay-payment details and pending reviews share `PaymentDetailsDialog`, matching the
+**Shared modal refinement (2026-11-29, local).** The shared `Modal` portal keeps
+a light white panel, ink branded header, cool-paper footer and 16px radius in
+both staff themes and guest flows. Staff modal titles use Inter; the guest
+display and the payment receipt's documented green/paper treatment remain
+scoped exceptions. Paired form controls start at the same top edge and use
+matching 44px field heights. Grouped reservation, room, arrival, change and
+settings facts use neutral cool-paper insets with a visible structural shadow;
+status colors remain on labels and decision states. The account modal keeps
+its own dark/light identity. The standalone 22-pattern, all-account preview is at
+`public/prototypes/haven-modal-system.html` and remains sample-only.
+
+The branded header is now the default for the shared `Modal`, `ConfirmDialog`,
+`PromptDialog` and `SelectDialog`; callers can still request a plain header.
+All shared dialog helpers place their actions in the non-scrolling footer,
+including form submit buttons associated with forms in the body. The light
+panel scopes ink primary and white secondary buttons in both staff themes.
+
+The live all-account rollout also places final actions from guest requests,
+transportation, account profile, admin location editing, catalog editors,
+room roster, cash reconciliation, refund payout, payment collection, handover,
+and QR results in the shared footer. Native form association keeps validation
+and submission working while the body scrolls. Local light-panel tokens protect
+role-specific forms from dark shell colors; neutral inset shadows now cover
+guest, owner, staff duty, cash, rate-plan, QR, and room-choice facts. Receipt,
+account, photo-lightbox, and session-expiry surfaces keep their purpose-specific
+skins and interaction patterns.
+
+In Bookings review, the approved layout uses the shared ink header with a
+status chip, a compact stay strip, and Overview, Payments, Requests and History
+tabs. Overview aligns the readiness assessment with guest contact, then
+payment, booking notes, stay and room facts in paired neutral insets. The
+readiness assessment is one continuous card: a pale amber heading and count
+for blockers, checklist rows, and an assessment date with Refresh at its base.
+Its clear state uses the system success color. The card fills its grid cell
+without a second inset panel or an empty lower half. Staying guests uses a
+compact register inside one cool-paper panel: saved-member tally and room
+capacity, an amber incomplete notice, numbered primary and companion rows,
+and a quiet information and Refresh line. The primary row starts the prefilled
+edit draft; companion entry opens only after a saved primary exists. Drafts
+show Pending save and do not increase the registered tally. Its edit fields
+expand within the register and stack on phones. The scrolling body retains
+the recorded financial, request and room history in
+their respective tabs. The fixed footer keeps Close, cancel and the main
+check-in or checkout decision visible; Reservation tools opens the other
+role-permitted actions above it. Tabs support arrow-key navigation and stack
+the cards on narrow screens. The HAVEN AI peek and toggle hide while a shared
+modal owns focus, so they cannot cover the review.
+
+The Deposit Verification section uses a two-pane review workspace: queue on
+the left, selected payment and proof on the right. Compact metric cards and
+queue filters surface manual reviews, past-SLA items, provider waits, and
+history. On phones the queue and detail become separate views with an explicit
+Back control; decisions stay in a reachable footer. Accounting's verify/reject
+actions open a confirmation dialog, while Front Desk has a read-only view and
+no private proof preview. All status colors use staff theme tokens in light and
+dark mode.
+
+Billing's deposit/stay-payment detail entry point uses `PaymentDetailsDialog`, matching the
 user-supplied green-header receipt reference (2026-11-04), with the actual
 HAVEN Hotel & Residences name and shared `HavenLogo` mark (white on the green
 header in both themes). Garden Twin is a room type, never the hotel brand. This
@@ -945,11 +1002,30 @@ Manual browser checks required: staff dark + light, guest payments + loyalty,
 HAVEN AI skeleton, report print.
 
 ## 22. Staff AI drawer and movable toggle
+UPDATE 2026-11-25 - HAVEN AI staff panel behavior. A right-edge toggle sits
+beside a dismissible summary label below the app header and the module's top
+action row when closed. Above 1000px, opening AI collapses the left navigation
+and adds a right layout column, letting module content reflow. Expanding the
+left navigation closes AI. Closing either one leaves the other as it is; an
+already collapsed navigation does not move when AI opens. At 1000px and below,
+both panels use the existing fixed overlay pattern and opening one closes the
+other. The AI panel fills the viewport height on desktop and scrolls its own
+content. The edge toggle moves only vertically by drag or keyboard arrows;
+Home and End reach the allowed limits. It stays below the visible app header
+and above the viewport bottom or visible shell footer, and its per-device
+position returns when space permits after a resize. A drag does not activate
+the button. A deliberate Ask button opens the Gemini question form. The Guest
+concierge and dedicated Manager HAVEN AI page retain their separate
+presentations. Component styles live in
+`components/ai/placement-preview-drawer.css` and are shared by the sample and
+live drawer.
 
-The right edge toggle opens the staff AI drawer. Above 1000px the drawer uses a
-layout column and opening it collapses the left navigation. Opening navigation
-closes AI. Closing either panel leaves the other in its current state. At 1000px
-and below, each panel uses its existing overlay behavior and opening either
-closes the other. The toggle moves vertically by dragging or with Arrow, Home,
-and End keys. Its preferred height is saved for the device and clamped between
-the visible header and footer or viewport edge.
+**HAVEN AI peek (2026-12-01).** The live `haven-ai-placement-peek` uses the
+approved deep-teal header and full-width action bar, a light or theme-aware
+message area, an amber unavailable badge, and a matching integrated tail aimed
+at the existing AI toggle. Role and module sit under the HAVEN AI title;
+guidance status, actual recommendation or honest empty state, scoped fact
+count, and analysis time remain visible. Long guidance scrolls inside the
+card while the action stays reachable. The tab itself is unchanged. The live
+card uses only placement GET data; the earlier white-card prototype's sample
+next step is never shown as live guidance.

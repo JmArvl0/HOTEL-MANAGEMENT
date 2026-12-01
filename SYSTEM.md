@@ -2184,6 +2184,91 @@ two-column Daily Operations Brief / Ask HAVEN decision surface and ends with the
 data → HAVEN predictive analytics → Gemini explanation → human decision boundary. Missing KPI data
 is labeled `Unavailable`, never replaced with a fabricated zero.
 
+**Role-aware module AI (local, migration pending):** `POST /api/ai/module/[module]`
+is a provisional implementation of seven read-only module summaries. The user
+clarified on 2026-11-22 that the capstone direction is **one Gemini assistant
+available across all authorized hotel-management modules**. It supports both
+general questions and module-context help: for example, a Bookings process
+guide for Front Desk and a custody/claim checklist in Lost & Found. Neither
+example defines the AI's overall scope. Each module needs a named purpose,
+source-linked facts, and a next step that leaves decisions and operations with
+authorized staff. The seven-staff-account analysis is
+`docs/ai-placement-by-account.md`. Its 94 mapped staff account/module examples
+inform one right-edge drawer in authorized live modules. On desktop, opening it
+collapses the left navigation and gives the drawer its own layout column, so
+the module reflows into the remaining workspace. Expanding the navigation closes
+the drawer; closing either panel leaves the other in its current state. At
+1000px and below, both panels use the existing overlay pattern, with only one
+open at a time. The toggle and dismissible summary card stay below the app
+header when the drawer is closed. The card has a deep-teal header and action
+bar with a matching small tail pointing toward the unchanged toggle; its
+light or theme-aware body carries the status and detail. It identifies the
+current role and module, displays
+the real guidance state, scoped fact count, and analysis time when supplied,
+and opens the existing drawer without calling Gemini. When the placement GET
+has no stored recommendation, the card states that absence rather than using
+illustrative next-step text. Opening the drawer does not call Gemini.
+The edge toggle can be dragged only vertically (or moved with arrow, Home, and
+End keys); its per-device position is saved and clamped between the visible app
+header and the viewport bottom or a visible shell footer. A drag does not open
+or close the drawer.
+`GET /api/ai/placement` validates the
+signed-in role and module, then returns the module purpose, supported
+role-scoped aggregate HAVEN facts, and any saved recommendation. It compares a
+stable fact fingerprint, prompt version, and expiry before labeling guidance
+current; changed guidance is stale, and a missing safe source or failed read is
+unavailable. The GET makes no Gemini call. `POST /api/ai/placement` handles deliberate
+Ask submissions through Gemini with scope checks, an existing Ask rate limit
+and audit path, and server validation of cited fact IDs and numbers. It cannot
+change a hotel record. Some placements have no aggregate fact source yet and
+show unavailability explicitly. `/prototypes/haven-ai-system-preview.html`
+offers the live workspace and the original fictional sample for comparison.
+The live staff drawer keeps the existing shell width, palette, and responsive
+behavior. Its top tabs are Recommendation (default), Why this?, and Ask AI.
+Recommendation leads with the stored guidance state, any actual stored action,
+and a compact path from available HAVEN facts through staff review. Why this?
+shows the scoped facts and their sources; Ask sends a Gemini request only on
+explicit submission. The small disclosure stays at the bottom. The local
+placement code reads only saved results and shows an honest absent, stale, or
+unavailable state; no priority scale or next step is invented when there is no
+result. It refreshes the read-only GET every 60 seconds while visible and on
+window focus.
+The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
+keeps its dedicated workspace without a nested drawer. The existing general
+Ask route still permits only Manager/Owner/Admin; the placement route has its
+own seven-role allowlist. A local background recommendation worker and
+service-role-only result/queue SQL draft are staged, but not active in the
+hosted system: the SQL is unnumbered pending a live migration-ledger check,
+and the worker has no production scheduler. The worker selects only approved
+fact/action IDs and rechecks the source before saving. Record-specific
+analysis and automatic approvals are not implemented. The remote database
+ledger is ahead of this checkout and lacks the pending module migration, so
+that migration must be reconciled before its separate RPC-backed module route
+can be used in Supabase mode.
+
+The provisional local route currently
+adds seven read-only operational summaries: Front Desk (`front_desk`, `manager`),
+Housekeeping (`housekeeping`, `manager`), Maintenance (`maintenance`, `manager`),
+Accounting (`accounting` only), Inventory (`front_desk`, `housekeeping`,
+`maintenance`, `manager`), Guest Requests and Lost & Found (`front_desk`,
+`housekeeping`, `manager`). Owner/Admin and guests cannot call these modules;
+the existing general AI authority above remains separate. The route checks the
+module role before reading data, accepts only a server-defined focus topic,
+and sends aggregate facts without guest names, item descriptions, claimant
+notes, or payment identifiers. Housekeeping's Guest Requests facts are scoped
+to its department. Gemini selects fact and advisory action IDs; the server
+resolves every ID and composes the displayed text and values. Unknown IDs fail
+the response. Those provisional cards are no longer mounted in the staff
+workspace; the shared placement drawer is the visible staff entry point.
+The pending `20261118010000_ai_module_assistants.sql` migration extends the
+audit schema and installs an atomic per-user/module reservation RPC for ten
+calls per ten minutes. Denied requests create no row; reserved calls are
+finalized with the provider outcome. Interaction metadata is retained, but
+topic and response bodies are not. Supabase mode fails closed until the
+migration is applied. This separate route has not undergone hosted migration
+or browser acceptance testing; the placement route has had a Front Desk live
+Gemini browser check.
+
 **QR-based operations** (`lib/qr/tokens.ts`, `app/api/qr/**`, dashboard scan modal, `/qr-placard/[roomId]`).
 Tokens are opaque 32-byte crypto-random strings; only their **SHA-256 hash** is stored (`qr_tokens`,
 with expiry + revocation). QR codes never contain guest data — resolution re-checks session, role

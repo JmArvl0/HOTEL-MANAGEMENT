@@ -1085,12 +1085,13 @@
 .customer-transportation-dialog .ctr-date-hint{display:block;margin-top:5px;color:var(--cp-muted);font-size:9px;font-weight:500;text-transform:none;letter-spacing:0}
 .customer-transportation-dialog .ctr-grid{display:grid;grid-template-columns:1.15fr 1fr .7fr;align-items:end;justify-content:stretch;gap:12px}
 .customer-transportation-dialog .ctr-grid label{min-width:0;margin:0}
-.customer-transportation-dialog .ctr-modal-actions{position:sticky;bottom:-24px;z-index:2;display:flex;justify-content:flex-end;gap:10px;margin:22px -28px -24px;padding:16px 28px;border-top:1px solid var(--cp-line);background:color-mix(in srgb,var(--cp-panel) 96%,transparent);backdrop-filter:blur(10px)}
+.customer-transportation-dialog .ctr-modal-actions,.customer-guest-request-dialog .cgr-modal-actions{display:flex;justify-content:flex-end;gap:10px;width:100%}
 @media(max-width:680px){
   .customer-transportation-dialog .ctr-grid{grid-template-columns:1fr 1fr}
   .customer-transportation-dialog .ctr-grid label:last-child{grid-column:1 / -1}
-  .customer-transportation-dialog .ctr-modal-actions{bottom:-16px;margin:20px -20px -16px;padding:14px 20px;flex-direction:column-reverse}
+  .customer-transportation-dialog .ctr-modal-actions,.customer-guest-request-dialog .cgr-modal-actions{flex-direction:column-reverse}
   .customer-transportation-dialog .ctr-modal-actions .btn{width:100%}
+  .customer-guest-request-dialog .cgr-modal-actions .btn{width:100%}
 }
 @media(max-width:480px){
   .customer-transportation-dialog .ctr-grid{grid-template-columns:minmax(0,1fr)}

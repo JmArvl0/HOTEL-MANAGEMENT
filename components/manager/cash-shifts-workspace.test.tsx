@@ -98,11 +98,11 @@ describe("Cash & Shifts workspace", () => {
     render(<CashShiftsWorkspace {...props()} />); await screen.findByText(/No unresolved cash follow-up appears/);
     review(); fireEvent.change(screen.getByLabelText("Physical cash counted (PHP)"), { target: { value: "34850" } });
     fireEvent.change(screen.getByLabelText("Count note / variance explanation"), { target: { value: "Physical count verified" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Close shared drawer" }).closest("form")!);
+    fireEvent.submit((screen.getByRole("button", { name: "Close shared drawer" }) as HTMLButtonElement).form!);
     await screen.findByText("Close result unavailable. Retry the same saved count.");
     expect(screen.queryByText("Temporary close failure")).toBeNull();
     expect((screen.getByLabelText("Physical cash counted (PHP)") as HTMLInputElement).value).toBe("34850");
-    fireEvent.submit(screen.getByRole("button", { name: "Retry closing drawer" }).closest("form")!);
+    fireEvent.submit((screen.getByRole("button", { name: "Retry closing drawer" }) as HTMLButtonElement).form!);
     await screen.findByText(/Drawer closed. Expected ₱35,000.00; counted ₱34,850.00; variance -₱150.00/);
     expect(writes).toHaveLength(2); expect(writes[0].idempotencyKey).toBe(writes[1].idempotencyKey);
     expect(writes[0].draftVersion).toBe(1);
@@ -115,7 +115,7 @@ describe("Cash & Shifts workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" })); expect(writes).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
-    fireEvent.submit(screen.getByRole("button", { name: "Record reconciliation" }).closest("form")!);
+    fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toEqual({ url: "/api/accounting/cash-shifts/previous-drawer", body: { action: "reconcile" } });
   });
@@ -124,10 +124,10 @@ describe("Cash & Shifts workspace", () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (init?.method) writes.push(url); return reply(init?.method ? { data: {} } : emptyHandovers); }));
     render(<CashShiftsWorkspace {...props()} role="accounting" />); await screen.findByText(/No unresolved cash follow-up appears/);
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
-    fireEvent.submit(screen.getByRole("button", { name: "Record reconciliation" }).closest("form")!);
+    fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);
     expect(screen.getByText(/Explain the recorded variance/)).toBeTruthy(); expect(writes).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Reconciliation notes (required)"), { target: { value: "Review confirms shortage" } });
-    fireEvent.submit(screen.getByRole("button", { name: "Record reconciliation" }).closest("form")!);
+    fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);
     await screen.findByText(/Its recorded variance remains -₱70.00/);
     expect(writes).toEqual(["/api/accounting/cash-shifts/previous-drawer"]);
   });

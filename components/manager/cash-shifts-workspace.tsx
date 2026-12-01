@@ -3,8 +3,8 @@
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Check, Circle, Clock3, RefreshCw, ShieldCheck, TriangleAlert } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Banknote, Check, Circle, ChevronRight, Clock3, Filter, RefreshCw, Search, ShieldCheck, TriangleAlert, X } from "lucide-react";
 import CashCountPanel, { type CashCountPresentation } from "./cash-count-panel";
 import CashCloseNextSteps from "./cash-close-next-steps";
 import { Modal } from "@/components/ui/Modal";
@@ -64,6 +64,7 @@ function CashMovements({ shift, ledger, onCurrent }: { shift: CashRecord; ledger
 }
 
 function ReconciliationDialog({ shift, onClose, onRefresh, onSaved }: { shift: CashRecord; onClose: () => void; onRefresh: () => void; onSaved: (message: string) => void }) {
+  const formId = useId();
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -82,9 +83,9 @@ function ReconciliationDialog({ shift, onClose, onRefresh, onSaved }: { shift: C
     } catch (cause) { setError(userMessage(cause, "Unable to reconcile. Retry.")); }
     finally { setBusy(false); }
   }
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Reconcile cash shift" description={`Shift #${shortId(shift)} · Accounting review`} initialFocusRef={input} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}>
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Reconcile cash shift" description={`Shift #${shortId(shift)} · Accounting review`} initialFocusRef={input} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{busy ? "Recording reconciliation…" : "Record reconciliation"}</button></div>}>
     <Comparison expected={shift.expected_cash} counted={shift.actual_cash} variance={shift.variance} draft={false} />
-    <form className="hms-cash-count" onSubmit={submit}><p>Review records the difference without changing guest payments or the original count.</p><label>Reconciliation notes{hasVariance ? " (required)" : " (optional)"}<textarea ref={input} rows={3} maxLength={400} required={hasVariance} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} /></label>{error && <p role="alert">{error}</p>}<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy}>{busy ? "Recording reconciliation…" : "Record reconciliation"}</button></div></form>
+    <form id={formId} className="hms-cash-count" onSubmit={submit}><p>Review records the difference without changing guest payments or the original count.</p><label>Reconciliation notes{hasVariance ? " (required)" : " (optional)"}<textarea ref={input} rows={3} maxLength={400} required={hasVariance} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} /></label>{error && <p role="alert">{error}</p>}</form>
   </Modal>;
 }
 

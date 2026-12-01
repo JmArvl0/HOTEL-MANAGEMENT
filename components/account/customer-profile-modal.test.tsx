@@ -75,6 +75,8 @@ describe("CustomerProfileModal", () => {
     const dialog = screen.getByRole("dialog", { name: "My Profile" });
     expect(dialog).toBeTruthy();
     expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(dialog.querySelector(".modal-footer .cpm-btn-primary")).toBeTruthy();
+    expect(dialog.querySelector(".modal-body .cpm-footer")).toBeNull();
 
     // Backdrop exists for background dimming
     const backdrop = document.querySelector(".dialog-backdrop");

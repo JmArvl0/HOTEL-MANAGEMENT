@@ -1,5 +1,9 @@
 # Current Status
 
+## Modal and AI placement rollout (2026-12-01)
+
+Approved modal styles, the Bookings review and staying-guests layout, and the teal HAVEN AI peek are integrated into `main` locally. Typecheck, all 2,879 Vitest tests, and an isolated webpack production build passed. The AI recommendation worker remains local-only until its SQL and scheduler are deployed. See `DESIGN.md` and [[2026-12-01 - Modal and AI Merge to Main]].
+
 ## Staff redesign and AI reconciliation (2026-11-26)
 
 PR #1 reconciles the 17 feature commits with the current main branch. The
