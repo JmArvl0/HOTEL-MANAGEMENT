@@ -1056,6 +1056,10 @@ the guest, and the guest-name button supports keyboard access. Existing profile
 edits, flags, booking links, and Front Desk Book again remain available. The
 separate prototype still uses synthetic data for design comparison.
 
+UPDATE 2026-12-04 - Guest profile views no longer offer Book again. Customers
+choose new stays through the guest booking flow; staff still have the separate
+Reservations workflow.
+
 UPDATE 2026-12-04 - The approved Transportation prototype now drives the live
 staff workspace. Its dated dispatch queue, selected itinerary, six-stage
 progress, planning count, and next-step guidance use current ride records and

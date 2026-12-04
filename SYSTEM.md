@@ -1597,8 +1597,9 @@ searchable, paginated list with stay and loyalty
 filters. Selecting any part of a guest row opens that guest's inline profile;
 the guest button also supports keyboard selection. The profile shows current
 and historical stays, saved preferences, identity/contact details, financial
-summary where permitted, and operational flags. Profile editing and booking
-shortcuts use the existing protected staff actions.
+summary where permitted, and operational flags. Profile editing uses the
+existing protected staff actions. Guest profiles do not offer staff rebooking;
+customers choose new stays through the guest booking flow.
 The Front Office workflow
 migration adds scoped phone, address and confirmed-preference edits for Front Desk,
 Manager and Owner. The edit compares the saved values before writing and audits the

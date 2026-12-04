@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Guest profile rebooking removed (2026-12-04)
+
+Removed Book again from the Guest Management inline profile and the legacy
+guest profile modal. Customers choose new stays through the guest booking flow;
+the separate staff Reservations workflow remains. Typecheck, 2,886 tests, and
+an isolated production build passed. Scoped lint had zero errors and three
+existing dashboard warnings. No signed-in browser QA was run.
+
 ## Transportation integrated locally (2026-12-04)
 
 The user approved the pre-merge Transportation prototype, and its queue/detail

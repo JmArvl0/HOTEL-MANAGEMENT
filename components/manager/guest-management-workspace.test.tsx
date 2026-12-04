@@ -5,7 +5,7 @@ import GuestManagementWorkspace from "./guest-management-workspace";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("opens the selected guest when a non-name cell in the directory row is clicked", async () => {
+it("opens the selected guest without a rebooking action in the directory profile", async () => {
   const rows = [
     { guest: { id: "g1", name: "Ana Reyes", email: "ana@example.test", phone: null, loyalty_tier: "Gold" }, inHouse: true, currentRoom: "201", arrivingToday: false, nextArrival: null, nextRoom: null, lastCheckout: null, flags: [] },
     { guest: { id: "g2", name: "Mark Cruz", email: "mark@example.test", phone: null, loyalty_tier: "Silver" }, inHouse: false, currentRoom: null, arrivingToday: true, nextArrival: "2026-12-03", nextRoom: "308", lastCheckout: null, flags: [] },
@@ -19,14 +19,12 @@ it("opens the selected guest when a non-name cell in the directory row is clicke
     return Promise.resolve({ ok: true, json: async () => ({ data }) } as Response);
   });
   vi.stubGlobal("fetch", fetchMock);
-  const onBookAgain = vi.fn();
-  render(<GuestManagementWorkspace role="front_desk" search="" setSearch={() => {}} onViewReservation={() => {}} onBookAgain={onBookAgain} />);
+  render(<GuestManagementWorkspace role="front_desk" search="" setSearch={() => {}} onViewReservation={() => {}} />);
   const table = await screen.findByRole("table", { name: "Guests" });
   const markRow = within(table).getByText("Mark Cruz").closest("tr")!;
   fireEvent.click(within(markRow).getByText("Arriving today"));
   await waitFor(() => expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy());
   expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("/api/staff/guests/g2"), expect.anything());
   expect(await screen.findByRole("button", { name: "Edit guest profile" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Book again" }));
-  expect(onBookAgain).toHaveBeenCalledWith(rows[1].guest);
+  expect(screen.queryByRole("button", { name: "Book again" })).toBeNull();
 });

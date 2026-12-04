@@ -28,13 +28,12 @@ function stayStatus(row: GuestDirectoryRow) {
   return { status: "not_active", label: "No active stay", detail: "" };
 }
 
-function ProfileRecord({ row, role, today, onViewReservation, onFlagsChanged, onBookAgain }: {
+function ProfileRecord({ row, role, today, onViewReservation, onFlagsChanged }: {
   row: GuestDirectoryRow;
   role: Role;
   today: string;
   onViewReservation: (id: string) => void;
   onFlagsChanged: () => void;
-  onBookAgain?: (guest: GuestDirectoryRow["guest"]) => void;
 }) {
   const { data, loading, error, refresh } = useHotelResource<GuestProfile>(`/api/staff/guests/${encodeURIComponent(row.guest.id)}`);
   const guest = data?.guest ?? row.guest;
@@ -47,7 +46,6 @@ function ProfileRecord({ row, role, today, onViewReservation, onFlagsChanged, on
         <div><h2 tabIndex={-1} data-guest-profile-title>{name}</h2><p>{guest.id}</p></div>
       </div>
       <div className="guest-profile-badges"><GuestLoyalty guest={guest} /><GuestFlagBadges flags={row.flags} /></div>
-      {onBookAgain && <button type="button" className="btn btn-soft" onClick={() => onBookAgain(guest)}>Book again</button>}
     </header>
     {loading && <div className="guest-workspace-feedback"><HavenSkeletonList lines={3} /></div>}
     {error && <div className="guest-workspace-feedback" role="alert"><p>{error}</p>
@@ -58,12 +56,11 @@ function ProfileRecord({ row, role, today, onViewReservation, onFlagsChanged, on
   </>;
 }
 
-export default function GuestManagementWorkspace({ role, search, setSearch, onViewReservation, onBookAgain }: {
+export default function GuestManagementWorkspace({ role, search, setSearch, onViewReservation }: {
   role: Role;
   search: string;
   setSearch: (search: string) => void;
   onViewReservation: (id: string) => void;
-  onBookAgain?: (guest: GuestDirectoryRow["guest"]) => void;
 }) {
   const { data, loading, error, refresh } = useHotelResource<GuestDirectory>("/api/staff/guests");
   const [queue, setQueue] = useState("all");
@@ -181,7 +178,7 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
           <ArrowLeft size={16} aria-hidden="true" /> Back to directory
         </button>
         {data && selected ? <ProfileRecord key={selected.guest.id} row={selected} role={role} today={data.today}
-          onViewReservation={onViewReservation} onFlagsChanged={() => void refresh()} onBookAgain={onBookAgain} /> : <div className="guest-workspace-feedback guest-profile-empty">
+          onViewReservation={onViewReservation} onFlagsChanged={() => void refresh()} /> : <div className="guest-workspace-feedback guest-profile-empty">
           <ContactRound size={25} aria-hidden="true" /><h2>Guest profile</h2>
           <p>Select a guest from the directory to view their profile.</p>
         </div>}
