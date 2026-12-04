@@ -16,6 +16,7 @@ import type { CashDrawerLedger } from "@/lib/accounting";
 import type { OperationalStaff, ShiftHandover } from "@/lib/operations";
 import type { Role } from "@/lib/types";
 import "./cash-shifts-workspace.css";
+import "./cash-shifts-premerge.css";
 
 type Props = {
   ledger: CashDrawerLedger | null; actorId: string; role: Role;

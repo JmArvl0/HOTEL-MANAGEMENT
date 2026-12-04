@@ -9,6 +9,7 @@ import { HavenDataToolbar, HavenSearchInput } from "@/components/ui/haven-data-c
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
+import "./housekeeping-premerge.css";
 
 // Operational queue for the housekeeping workflow. Renders the same
 // authoritative housekeeping_tasks rows the previous table showed (same
@@ -251,7 +252,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
       </ol>
     </>}
   </>;
-  return canHousekeep ? <div className="hk-worker-queue">{content}</div> : content;
+  return <div className={canHousekeep ? "housekeeping-workspace hk-worker-queue" : "housekeeping-workspace"}>{content}</div>;
 }
 
 function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingAction, coordinate, onViewMaintenance, onViewRoom, onServiceOutcome, onSetDnd }: {

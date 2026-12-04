@@ -1,0 +1,127 @@
+/* Feature-branch presentation for the current guest, approval, and finance
+   modules. Their post-merge data sources and permission gates stay in place. */
+.app-shell .workspace-body:has(.front-office-guest-table),
+.app-shell .workspace-body:has(.approval-queue),
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) {
+  --restored-surface: var(--st-bg-surface, var(--ds));
+  --restored-soft: var(--st-bg-surface-subtle, var(--ds2));
+  --restored-line: var(--st-border-color, var(--dl));
+  --restored-ink: var(--st-text-primary, var(--dt));
+  --restored-muted: var(--st-text-secondary, var(--dm));
+  --restored-accent: var(--dg);
+  color: var(--restored-ink);
+}
+
+/* The earlier approval stages read as one connected strip. */
+.app-shell .workspace-body:has(.approval-queue) > .mod-kpis,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) > .mod-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--restored-line);
+  border-radius: 14px;
+  background: var(--restored-surface);
+  box-shadow: none;
+}
+
+.app-shell .workspace-body:has(.approval-queue) > .mod-kpis > .mod-kpi,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) > .mod-kpis > .mod-kpi {
+  min-width: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-right: 1px solid var(--restored-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.app-shell .workspace-body:has(.approval-queue) > .mod-kpis > .mod-kpi:last-child,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) > .mod-kpis > .mod-kpi:last-child { border-right: 0; }
+
+.app-shell .workspace-body:has(.approval-queue) > .mod-kpis > .mod-kpi:hover,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) > .mod-kpis > .mod-kpi:hover { background: var(--restored-soft); }
+
+.app-shell .workspace-body:has(.approval-queue) > .mod-kpis > .mod-kpi[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--restored-accent) 9%, var(--restored-surface));
+  box-shadow: inset 0 -3px var(--restored-accent);
+}
+
+.app-shell .workspace-body:has(.approval-queue) .approval-queue,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) .data-panel:has(table[aria-label="Ledger records"]),
+.app-shell .workspace-body:has(.front-office-guest-table) .data-panel:has(.front-office-guest-table) {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--restored-line);
+  border-radius: 14px;
+  background: var(--restored-surface);
+  color: var(--restored-ink);
+  box-shadow: none;
+}
+
+.app-shell .workspace-body:has(.approval-queue) .approval-queue table,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"],
+.app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell .workspace-body:has(.approval-queue) .approval-queue th,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"] th,
+.app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table th {
+  padding: 12px 14px;
+  border-color: var(--restored-line);
+  background: var(--restored-soft);
+  color: var(--restored-muted);
+  font-size: 12px;
+  font-weight: 650;
+  text-align: left;
+}
+
+.app-shell .workspace-body:has(.approval-queue) .approval-queue td,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"] td,
+.app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table td {
+  padding: 11px 14px;
+  border-color: var(--restored-line);
+  background: transparent;
+  color: var(--restored-ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.app-shell .workspace-body:has(.approval-queue) .approval-queue tbody tr:hover,
+.app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"] tbody tr:hover,
+.app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table tbody tr:hover { background: var(--restored-soft); }
+
+.app-shell .workspace-body:has(.approval-queue) .approval-queue .table-action,
+.app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table .table-action { min-height: 40px; }
+
+/* Guest profile uses the archived profile's divided, quiet panels while the
+   current atomic editor and reservation navigation remain in the modal. */
+.approval-review-modal:has([class*="badge-loyalty-"]) .approval-review-grid {
+  gap: 16px;
+  color: var(--st-text-primary, var(--dt));
+}
+
+.approval-review-modal:has([class*="badge-loyalty-"]) .approval-review-grid > section {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--st-border-color, var(--dl));
+  border-radius: 14px;
+  background: var(--st-bg-surface, var(--ds));
+}
+
+.approval-review-modal:has([class*="badge-loyalty-"]) .approval-review-grid h3 {
+  margin: 0 0 12px;
+  font-size: 19px;
+  font-weight: 670;
+  letter-spacing: -.015em;
+}
+
+@media (max-width: 800px) {
+  .app-shell .workspace-body:has(.approval-queue) > .mod-kpis,
+  .app-shell .workspace-body:has(table[aria-label="Ledger records"]) > .mod-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .workspace-body:has(.approval-queue) > .mod-kpis > .mod-kpi,
+  .app-shell .workspace-body:has(table[aria-label="Ledger records"]) > .mod-kpis > .mod-kpi { border-bottom: 1px solid var(--restored-line); }
+}

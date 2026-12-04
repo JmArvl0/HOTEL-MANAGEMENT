@@ -59,8 +59,8 @@ export interface ModalProps {
   closeOnOverlayClick?: boolean;
   closeOnEscape?: boolean;
   disableFocusTrap?: boolean;
-  initialFocusRef?: React.RefObject<HTMLElement>;
-  returnFocusRef?: React.RefObject<HTMLElement>;
+  initialFocusRef?: React.RefObject<HTMLElement | null>;
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
   className?: string;
   footer?: ReactNode;
   /**

@@ -275,8 +275,8 @@ when the card is narrower than 680px. The compact grid retains room, floor,
 status and stay information. A single result uses the large card automatically,
 and the Room card layout control can expand all results.
 
-Front Desk has local Rooms, Bookings and Guests navigation with an underlined
-current section. Bookings opens as a list and offers an explicit List and
+Front Desk uses the shared left sidebar for Room Management, Bookings and Guest
+Management. Bookings opens as a list and offers an explicit List and
 Calendar switch that keeps its search and queue. Peer metrics share a divided
 panel. Phone-sized booking and guest rows fit within the viewport, and the
 booking form keeps the selected quote next to Review reservation while completed
@@ -1029,3 +1029,41 @@ count, and analysis time remain visible. Long guidance scrolls inside the
 card while the action stays reachable. The tab itself is unchanged. The live
 card uses only placement GET data; the earlier white-card prototype's sample
 next step is never shown as live guidance.
+
+## 23. Local recovery of pre-reconciliation staff designs
+
+UPDATE 2026-12-02 - The exact tracked source tree at redesign commit `5d42340`
+is retained in `design-archive/pre-merge-58-conflicts-5d42340.zip` (1,958
+entries). This precedes merge `f439932`, which resolved 58 conflicts. The
+archive includes deleted workspace components and styles; it is a recoverable
+design source, not a replacement runtime for today's API and permission model.
+
+The live local staff screens now use the earlier compact Room Management
+group/card treatment; connected Guest Requests and Transportation queue/detail
+layouts; the Cash & Shifts visual sheet; and scoped Housekeeping, Manager
+Overview, Approvals, Accounting/guest table, guest profile, and Manager Reports
+styling. Lost & Found's pre-merge presentation had largely survived the merge.
+These adaptations keep the current data, server actions, role checks, and newer
+controls. The retired feature Billing and Guest Management workspaces are in
+the archive, while their current live equivalents keep their supported routes.
+The Manager Overview uses the current command-center data because the older
+`managerOverview` payload no longer exists.
+
+UPDATE 2026-12-03 - The approved Guest Management prototype is integrated into
+the live Front Desk and Manager guest section. Its archived directory and inline
+profile design now read the current protected guest APIs; the full row selects
+the guest, and the guest-name button supports keyboard access. Existing profile
+edits, flags, booking links, and Front Desk Book again remain available. The
+separate prototype still uses synthetic data for design comparison.
+
+UPDATE 2026-12-04 - The approved Transportation prototype now drives the live
+staff workspace. Its dated dispatch queue, selected itinerary, six-stage
+progress, planning count, and next-step guidance use current ride records and
+role-gated actions. Local ride transitions and Pickup & Fleet remain connected;
+the separate development prototype keeps synthetic records for comparison.
+
+Browser spot checks on the signed-in local Front Desk screen covered Room
+Management cards, the Guest Requests queue/detail, and Transportation with
+real local records at a 964px browser width. Other role-specific screens and
+print layouts still need a manual visual pass. See the restoration plan and
+Codex session record for verification details.

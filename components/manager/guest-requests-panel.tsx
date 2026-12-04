@@ -14,6 +14,7 @@ import { canAccess } from "@/lib/permissions";
 import { requestLabel } from "@/lib/request-options";
 import { requestCode } from "@/lib/request-batches";
 import type { Role } from "@/lib/types";
+import "./guest-requests-premerge.css";
 
 // Guest-request review workspace. Customer submissions arrive as batches (one
 // portal submission = one batch_id = one Front Desk decision). Front Desk
@@ -67,6 +68,7 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
   const feedback = useToasts();
   const [queue, setQueue] = useState("all");
   const [search, setSearch] = useState("");
+  const [selectedBatchKey, setSelectedBatchKey] = useState<string | null>(null);
   const dialogs = useActionDialogs();
   const canReview = role === "front_desk";
   const canEscalate = Boolean(onEscalate);
@@ -155,11 +157,12 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
     return JSON.stringify(batch.items).toLowerCase().includes(search.toLowerCase());
   });
   const lowStock = inventory.filter((item) => item.status !== "healthy");
+  const selectedBatch = visible.find((batch) => batch.key === selectedBatchKey) ?? visible[0];
 
   // Control area (title, filters, search) stays full-width; the two-column
   // region starts below it so the inventory rail aligns with the request
   // content, not the page heading.
-  return <div>
+  return <div className="guest-requests">
     <PageHeader variant="band" eyebrow="Hotel operations" title="Guest requests" subtitle={role === "housekeeping" ? "Approved guest requests routed to Housekeeping. Start and complete each item as the work is done; escalate unresolved work when coordination is needed." : "Customer submissions grouped as they were filed. Front Desk approves or declines each submission as one decision; approved items route to their department queue."} />
     {error && <div className="empty"><Bell /><h3>Guest requests unavailable</h3><p>{error}</p></div>}
     {!error && (<>
@@ -179,9 +182,21 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
         label="Search and filter guest requests"
       />
       <div className={showInventory ? "grp-layout" : undefined}>
-        <div className="grp-main">
+        <div className="grp-main" data-mobile-detail={selectedBatchKey !== null}>
+        {visible.length > 0 && <nav className="grp-list" aria-label="Request submissions">
+          <header><h2>Submissions</h2><span>{visible.length}</span></header>
+          {visible.map((batch) => {
+            const first = batch.items[0];
+            return <button key={batch.key} type="button" aria-pressed={selectedBatch?.key === batch.key} onClick={() => setSelectedBatchKey(batch.key)}>
+              <strong>{first.reservation?.guest_name ?? first.guest_id ?? "Guest"}</strong>
+              <small>Request #{requestCode(batch)} · {batch.items.length} item{batch.items.length === 1 ? "" : "s"}</small>
+              <span>{APPROVAL_LABELS[batch.approval]} · {ageLabel(first.created_at)}</span>
+            </button>;
+          })}
+        </nav>}
         <div className="grp-batches">
-          {visible.map((batch) => { const first = batch.items[0]; const roomNumber = first.reservation?.room_number; const fulfilled = fulfillment(batch); const isFulfilled = batch.approval === "approved" && fulfilled.total > 0 && fulfilled.done === fulfilled.total; const overdue = isOverdue(batch); return (
+          {selectedBatchKey !== null && <button type="button" className="grp-back" onClick={() => setSelectedBatchKey(null)}>Back to submissions</button>}
+          {selectedBatch && [selectedBatch].map((batch) => { const first = batch.items[0]; const roomNumber = first.reservation?.room_number; const fulfilled = fulfillment(batch); const isFulfilled = batch.approval === "approved" && fulfilled.total > 0 && fulfilled.done === fulfilled.total; const overdue = isOverdue(batch); return (
             <article key={batch.key} className={`grp-batch${overdue ? " grp-urgent" : ""}${isFulfilled ? " grp-done" : ""}`}>
               <header>
                 <div className="grp-batch-title">

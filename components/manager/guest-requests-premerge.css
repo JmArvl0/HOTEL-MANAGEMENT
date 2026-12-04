@@ -1,0 +1,141 @@
+/* Pre-reconciliation queue/detail composition on the current request workflow. */
+.app-shell .guest-requests {
+  --gr-surface: #1e2923;
+  --gr-soft: #25332b;
+  --gr-ink: #eff6ef;
+  --gr-muted: #b8c9bd;
+  --gr-line: #394b40;
+  --gr-accent: #a8ddbf;
+  --gr-selected: #2a4134;
+  color: var(--gr-ink);
+  min-width: 0;
+}
+
+.theme-light .app-shell .guest-requests,
+.app-shell.theme-light .guest-requests {
+  --gr-surface: #fffefa;
+  --gr-soft: #f4f6f2;
+  --gr-ink: #192e27;
+  --gr-muted: #52655b;
+  --gr-line: #d7e0d7;
+  --gr-accent: #235f4c;
+  --gr-selected: #e9f2e9;
+}
+
+.app-shell .guest-requests .grp-main {
+  display: grid;
+  grid-template-columns: minmax(230px, .8fr) minmax(0, 1.4fr);
+  gap: 16px;
+  min-width: 0;
+  align-items: start;
+}
+
+.app-shell .guest-requests .grp-list,
+.app-shell .guest-requests .grp-batch,
+.app-shell .guest-requests .grp-inventory {
+  min-width: 0;
+  border: 1px solid var(--gr-line);
+  border-radius: 14px;
+  background: var(--gr-surface);
+  color: var(--gr-ink);
+  box-shadow: none;
+}
+
+.app-shell .guest-requests .grp-list {
+  position: sticky;
+  top: 78px;
+  max-height: calc(100dvh - 94px);
+  overflow-y: auto;
+}
+
+.app-shell .guest-requests .grp-list header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--gr-line);
+}
+
+.app-shell .guest-requests .grp-list h2 {
+  margin: 0;
+  font: 670 19px/1.2 var(--font-sans, system-ui);
+  color: var(--gr-ink);
+}
+
+.app-shell .guest-requests .grp-list header span {
+  color: var(--gr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-shell .guest-requests .grp-list button {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  min-height: 76px;
+  padding: 12px 18px;
+  border: 0;
+  border-bottom: 1px solid var(--gr-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--gr-ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.app-shell .guest-requests .grp-list button:last-child { border-bottom: 0; }
+.app-shell .guest-requests .grp-list button:hover { background: var(--gr-soft); }
+.app-shell .guest-requests .grp-list button[aria-pressed="true"] {
+  background: var(--gr-selected);
+  box-shadow: inset 3px 0 var(--gr-accent);
+}
+
+.app-shell .guest-requests .grp-list button:focus-visible,
+.app-shell .guest-requests .grp-back:focus-visible {
+  outline: 3px solid var(--gr-accent);
+  outline-offset: -3px;
+}
+
+.app-shell .guest-requests .grp-list strong { font-size: 14px; }
+.app-shell .guest-requests .grp-list :is(small, span) { color: var(--gr-muted); font-size: 12px; }
+.app-shell .guest-requests .grp-batch { overflow: hidden; }
+.app-shell .guest-requests .grp-batch > header { border-color: var(--gr-line); }
+.app-shell .guest-requests .grp-batch-title h3,
+.app-shell .guest-requests .grp-item-main b,
+.app-shell .guest-requests .grp-inv-name,
+.app-shell .guest-requests .grp-inv-qty b { color: var(--gr-ink); }
+.app-shell .guest-requests .grp-batch :is(strong, small),
+.app-shell .guest-requests .grp-item-main small,
+.app-shell .guest-requests .grp-inventory :is(small, span) { color: var(--gr-muted); }
+.app-shell .guest-requests .grp-batch li { border-color: var(--gr-line); }
+.app-shell .guest-requests .grp-inventory > header,
+.app-shell .guest-requests .grp-inventory li,
+.app-shell .guest-requests .grp-inventory-note { border-color: var(--gr-line); }
+.app-shell .guest-requests .grp-inventory header b { color: var(--gr-ink); }
+
+.app-shell .guest-requests .grp-back {
+  display: none;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--gr-line);
+  border-radius: 8px;
+  background: var(--gr-surface);
+  color: var(--gr-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 1500px) {
+  .app-shell .guest-requests .grp-layout { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .guest-requests .grp-inventory { position: static; }
+}
+
+@media (max-width: 700px) {
+  .app-shell .guest-requests .grp-main { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .guest-requests .grp-list { position: static; max-height: none; }
+  .app-shell .guest-requests .grp-main[data-mobile-detail="false"] .grp-batches,
+  .app-shell .guest-requests .grp-main[data-mobile-detail="true"] .grp-list { display: none; }
+  .app-shell .guest-requests .grp-back { display: inline-flex; align-items: center; margin-bottom: 10px; }
+}

@@ -1,5 +1,21 @@
 # Current Status
 
+## Transportation integrated locally (2026-12-04)
+
+The approved pre-merge dispatch queue and selected-trip design now run in the
+live staff Transportation module. It uses current ride data, role-gated
+transitions, and Pickup & Fleet, with planning count, itinerary, progress, and
+next-step guidance. The development prototype remains for comparison. See
+[[2026-12-04 - Transportation Integration]].
+
+## Transportation design prototype (2026-12-03)
+
+The current checkout has a development-only `/prototypes/transportation`
+screen based on the archived pre-merge dispatch queue and detail layout. It
+adds a planning count and prominent next-step guidance, with synthetic trips
+and local-only interactions for design review. The live Transportation module
+was unchanged at that review point. See [[2026-12-03 - Transportation Prototype]].
+
 ## Guest Management integrated locally (2026-12-03)
 
 The approved pre-merge Guest Management directory and inline profile are now
@@ -8,6 +24,38 @@ clickable, with a keyboard accessible guest button. The separate synthetic
 prototype at `/prototypes/guest-management` remains for design comparison.
 Typecheck, scoped lint, all 2,882 tests, isolated build, and signed-in Front
 Desk browser selection passed. See [[2026-12-03 - Guest Management Integration]].
+
+## Archived design review preview (2026-12-02)
+
+The pre-merge staff source is running from an ignored extraction at
+`127.0.0.1:3000` with synthetic demo data for visual comparison. The ZIP and
+local `main` checkout remain separate. Manager and Front Desk layouts were
+checked; the extracted copy passed typecheck, scoped lint, all 2,551 archive
+tests, and an isolated webpack build. See `design-archive/README.md` and
+[[2026-12-02 - Pre-Merge Local Design Preview]].
+The 2026-12-03 follow-up populated catalog, operations, inventory,
+maintenance, analytics, and finance screens for all five staff demo roles.
+The preview is back on localhost; these are read-only design samples, with
+database-backed actions unavailable. The full 2,551-test suite and isolated
+116-page build passed before the final approval actor fixture adjustment;
+typecheck, lint, focused tests, and browser checks passed after it.
+HAVEN AI also has a static sample brief and answers. Browser rendering,
+typecheck, and scoped lint passed after this addition; no model is called.
+
+## Pre-merge staff designs retained locally (2026-12-02)
+
+The full tracked redesign tree before the 58-conflict merge is archived in
+`design-archive/`. Current staff screens use its visual patterns where their
+live data/actions support them; the current permission and Hotel subsystem
+boundaries remain in force. Room Management, Guest Requests, and Transportation
+were viewed with local records. See `DESIGN.md` section 23 and
+[[2026-12-02 - Pre-Merge Staff Design Recovery]].
+
+## React 19 local upgrade (2026-12-01)
+
+React, React DOM and their TypeScript definitions are at 19.3.0 locally.
+Typecheck, all 2,879 tests and an isolated webpack build pass. The dev server
+starts without the React 18 warning. See [[2026-12-01 - React 19 Upgrade]].
 
 ## Modal and AI placement rollout (2026-12-01)
 

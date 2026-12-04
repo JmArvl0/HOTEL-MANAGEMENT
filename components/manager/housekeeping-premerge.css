@@ -1,0 +1,112 @@
+/* Preserve the pre-reconciliation Housekeeping visual language on the
+   current task, service-condition, and DND controls. */
+.app-shell .housekeeping-workspace {
+  --hk-surface: var(--st-bg-surface, var(--ds));
+  --hk-soft: var(--st-bg-surface-subtle, var(--ds2));
+  --hk-line: var(--st-border-color, var(--dl));
+  --hk-ink: var(--st-text-primary, var(--dt));
+  --hk-muted: var(--st-text-secondary, var(--dm));
+  --hk-info: #b9d3ff;
+  --hk-warn: #ffd7a0;
+  --hk-success: #a7e6ce;
+  color: var(--hk-ink);
+  min-width: 0;
+}
+
+.theme-light .app-shell .housekeeping-workspace,
+.app-shell.theme-light .housekeeping-workspace {
+  --hk-info: #2154a3;
+  --hk-warn: #8d470d;
+  --hk-success: #16664c;
+}
+
+.app-shell .housekeeping-workspace .hk-hero {
+  padding: 18px 20px;
+  border: 1px solid var(--hk-line);
+  border-radius: 14px;
+  background: var(--hk-surface);
+  box-shadow: none;
+}
+
+.app-shell .housekeeping-workspace .hk-hero h1 {
+  margin: 0 0 5px;
+  color: var(--hk-ink);
+  font: 650 30px/1.2 var(--font-sans, system-ui);
+  letter-spacing: -.035em;
+}
+
+.app-shell .housekeeping-workspace .hk-hero p {
+  max-width: 76ch;
+  color: var(--hk-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.app-shell .housekeeping-workspace .hk-hero .hk-eyebrow {
+  margin-bottom: 5px;
+  color: var(--hk-info);
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.app-shell .housekeeping-workspace .hk-queue,
+.app-shell .housekeeping-workspace .hk-guest-strip,
+.app-shell .housekeeping-workspace .hk-overview {
+  border: 1px solid var(--hk-line);
+  border-radius: 14px;
+  background: var(--hk-surface);
+  box-shadow: none;
+}
+
+.app-shell .housekeeping-workspace .hk-queue { gap: 18px; padding: 18px; }
+.app-shell .housekeeping-workspace .hk-queue-group { gap: 8px; }
+.app-shell .housekeeping-workspace .hk-queue-group h3 {
+  color: var(--hk-ink);
+  font: 650 13px/1.3 var(--font-sans, system-ui);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.app-shell .housekeeping-workspace .hk-queue-group h3 i {
+  padding: 2px 7px;
+  border: 1px solid var(--hk-line);
+  border-radius: 6px;
+  color: var(--hk-muted);
+  font: 650 11px/1.2 var(--font-sans, system-ui);
+  letter-spacing: 0;
+}
+
+.app-shell .housekeeping-workspace .hk-queue-group > header p {
+  color: var(--hk-muted);
+  font-size: 12px;
+}
+
+.app-shell .housekeeping-workspace .hk-queue-card {
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--hk-line);
+  border-radius: 10px;
+  background: var(--hk-soft);
+}
+
+.app-shell .housekeeping-workspace .hk-group-primary .hk-queue-card {
+  border-color: var(--hk-info);
+  box-shadow: inset 3px 0 var(--hk-info);
+}
+
+.app-shell .housekeeping-workspace .hk-queue-main header b {
+  color: var(--hk-ink);
+  font: 650 15px/1.3 var(--font-sans, system-ui);
+}
+
+.app-shell .housekeeping-workspace .hk-queue-service { color: var(--hk-ink); font-size: 12px; }
+.app-shell .housekeeping-workspace .hk-queue-main small,
+.app-shell .housekeeping-workspace .hk-queue-type,
+.app-shell .housekeeping-workspace .hk-queue-actions > span { color: var(--hk-muted); font-size: 12px; }
+.app-shell .housekeeping-workspace .hk-flow li { color: var(--hk-muted); font-size: 12px; }
+.app-shell .housekeeping-workspace .hk-flow li:last-child { color: var(--hk-success); }
+
+@media (max-width: 680px) {
+  .app-shell .housekeeping-workspace .hk-hero h1 { font-size: 26px; }
+  .app-shell .housekeeping-workspace .hk-queue { padding: 14px; }
+}

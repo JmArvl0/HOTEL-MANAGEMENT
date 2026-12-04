@@ -14,20 +14,19 @@
 .board-main{display:grid;gap:16px;min-width:0}
 
 /* ---------- Room Management: cards dashboard ---------- */
-.board-groups{display:grid;gap:16px;border:1px solid var(--dl);border-radius:12px;background:var(--ds);box-shadow:var(--st-shadow-xs,0 1px 2px rgba(0,0,0,.05));overflow:hidden}
-.board-group{display:contents;border-top:1px solid var(--dl)}
-.board-group:first-child{border-top:0}
-.board-group-head{display:grid;grid-template-columns:auto auto 1fr;gap:10px 16px;align-items:center;padding:12px 14px;border-right:0;background:var(--ds2)}
+.board-groups{display:grid;gap:12px;min-width:0}
+.board-group{min-width:0;border:1px solid var(--dl);border-radius:14px;background:var(--ds);overflow:hidden}
+.board-group-head{display:flex;flex-wrap:wrap;column-gap:16px;align-items:center;padding:10px 14px;background:var(--ds2)}
 .board-group-name{color:var(--dt);font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .board-group-count{color:#6b7280;font-size:12px;font-weight:600;white-space:nowrap}
 .board-group-breakdown{display:flex;flex-wrap:wrap;gap:6px 10px;padding:0;margin:0;list-style:none;color:#6b7280;font-size:11px;font-weight:600}
 .board-group-breakdown li{display:flex;align-items:center;gap:4px}
 .board-group-breakdown li::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#9ca3af}
-.board-group-breakdown .breakdown-available li::before{background:#10b981}
-.board-group-breakdown .breakdown-occupied li::before{background:#3b82f6}
-.board-group-breakdown .breakdown-dirty li::before{background:#f59e0b}
-.board-group-breakdown .breakdown-reserved li::before{background:#9ca3af}
-.board-group-breakdown .breakdown-out_of_service li::before{background:#9aa4b5}
+.board-group-breakdown .breakdown-available::before{background:var(--fo-available)}
+.board-group-breakdown .breakdown-occupied::before{background:var(--fo-occupied)}
+.board-group-breakdown .breakdown-dirty::before{background:var(--fo-dirty)}
+.board-group-breakdown .breakdown-reserved::before{background:var(--fo-reserved)}
+.board-group-breakdown .breakdown-out_of_service::before{background:var(--fo-out_of_service)}
 /* Legacy board-card classes retained for any external references */
 .board-card{display:grid;gap:4px;min-height:120px;padding:12px;text-align:left;border:1px solid var(--dl);border-radius:10px;background:transparent;color:var(--dt);font-family:inherit;cursor:pointer}
 .board-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -111,7 +110,7 @@
   background: #fff;
 }
 @media(max-width:1100px){.room-rack .board-layout{grid-template-columns:1fr}.room-rack .board-ops{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));position:static;max-height:none;overflow:visible}}
-@media(max-width:640px){.room-rack .board-group-head{grid-template-columns:1fr}}
+@media(max-width:640px){.room-rack .board-group-head{align-items:flex-start;flex-direction:column}}
 
 /* ---------- Reservation workspace: calendar ---------- */
 .room-rack .board-main{display:grid;gap:14px;align-content:start;min-width:0}

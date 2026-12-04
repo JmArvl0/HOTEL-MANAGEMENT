@@ -3,9 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import GuestRequestsPanel from "./guest-requests-panel";
 
-// Render-layer smoke test for the two-column rework: the control area
-// (filters/search) stays above, the submission queue renders in the main
-// column, and the read-only inventory rail renders beside it from the same
+// Render-layer smoke test for the queue/detail rework: the control area
+// (filters/search) stays above, the submission list and selected request share
+// the main column, and the read-only inventory rail uses the same
 // /api/resources/inventory source. The review workflow and role gating are
 // exercised here only as far as the render layer shows them.
 const submission = (overrides: Record<string, unknown> = {}) => ({
@@ -37,7 +37,7 @@ describe("GuestRequestsPanel render layer", () => {
   it("renders submissions and the inventory rail side by side (manager, read-only)", async () => {
     mockFetch([submission()], [stock(), stock({ id: "i2", name: "Shampoo 40ml", quantity: 42, reorder_point: 80, unit: "bottles", status: "low" })]);
     render(<GuestRequestsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText(/Mark Cruz/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy());
     const rail = screen.getByRole("complementary", { name: "Inventory summary" });
     expect(rail.textContent).toContain("Bath towels");
     expect(rail.textContent).toContain("Shampoo 40ml");
@@ -45,6 +45,19 @@ describe("GuestRequestsPanel render layer", () => {
     // Manager sees the queue read-only — no review actions.
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeTruthy();
     expect(screen.queryByRole("button", { name: "Decline" })).not.toBeTruthy();
+  });
+
+  it("selects a submission without changing its review or fulfillment data", async () => {
+    mockFetch([
+      submission(),
+      submission({ id: "gr2", batch_id: "b2", request: "Extra pillows", reservation: { confirmation_number: "HVN-260907-EFGH", guest_name: "Ana Reyes", room_type: "Deluxe King", room_number: "308" } }),
+    ], []);
+    render(<GuestRequestsPanel role="manager" />);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy());
+    fireEvent.click(within(screen.getByRole("navigation", { name: "Request submissions" })).getByRole("button", { name: /Ana Reyes/ }));
+    expect(screen.getByRole("heading", { name: "Ana Reyes" })).toBeTruthy();
+    expect(screen.getByText("Extra pillows")).toBeTruthy();
+    expect(screen.queryByText("Extra towels")).toBeNull();
   });
 
   it("shows Approve/Decline on pending submissions for Front Desk only", async () => {

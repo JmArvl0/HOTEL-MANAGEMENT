@@ -1,5 +1,29 @@
 # AI Session Handoff
 
+## Transportation integrated locally (2026-12-04)
+
+The user approved the pre-merge Transportation prototype, and its queue/detail
+layout is now connected to the staff module. Current ride data, role-gated
+transitions, Pickup & Fleet, planning count, itinerary, progress, and next-step
+guidance are in place. The prototype remains separate with synthetic trips.
+Typecheck, scoped lint, 2,885 full-suite tests, design detection, and an
+isolated elevated webpack build passed. Live staff browser QA stopped at
+sign-in; the prototype had desktop and phone visual checks. See
+[[2026-12-04 - Transportation Integration]].
+
+## Transportation prototype reviewed (2026-12-03)
+
+A development-only `/prototypes/transportation` screen adapts the archived
+pre-merge dispatch queue/detail design with a planning count and clearer
+next-step block. It has synthetic trips and local sample actions only; the live
+module was not changed. Typecheck, scoped lint, the design detector, desktop
+and phone browser checks, and 10 focused Vitest tests passed. Full-suite load
+reported three failures that passed in the focused rerun. Three isolated
+webpack builds hit Windows `EPERM` creating generated route folders, so build
+status was unverified for that prototype session. The user then approved the
+design. See
+[[2026-12-03 - Transportation Prototype]].
+
 ## Guest Management integrated locally (2026-12-03)
 
 The user approved the pre-merge Guest Management prototype for live integration.
@@ -11,6 +35,60 @@ Vitest tests, an isolated production build, and signed-in Front Desk browser
 selection passed. The synthetic prototype remains available for comparison.
 See [[2026-12-03 - Guest Management Integration]] and
 [[2026-12-03 - Guest Management Prototype]].
+
+## Archived module preview on localhost (2026-12-02)
+
+The exact pre-merge ZIP remains intact in `design-archive/`. Its ignored
+extraction at `.tmp/pre-merge-design-preview` is running at `127.0.0.1:3000`
+with demo roles and synthetic read-only fixtures for old API gaps. Manager and
+Front Desk module layouts were checked in the browser; typecheck, scoped lint,
+all 2,551 archive tests, and an isolated webpack build passed. The current
+`main` checkout was not replaced. Restart and role links are in
+`design-archive/README.md`; see [[2026-12-02 - Pre-Merge Local Design Preview]].
+The preview-only session activity handler now accepts authenticated demo
+sessions; the Front Desk tab was refreshed and no expiry dialog reappeared.
+The 2026-12-03 follow-up populated the remaining catalog, inventory,
+maintenance, hotel operations, analytics, and finance queues with synthetic
+records in the ignored preview. Manager, Front Desk, Accounting, Housekeeping,
+and Maintenance screens were checked in the browser. The isolated build and
+2,551 tests passed; final approval queue actor fields passed typecheck, lint,
+13 focused tests, and browser review. See the same session note for scope.
+HAVEN AI now shows static sample indicators, a brief, and suggested-question
+answers; browser rendering, typecheck, and scoped lint passed. No model is
+called in the preview.
+
+## Pre-merge staff design recovery (2026-12-02)
+
+Exact redesign commit `5d42340` is preserved locally in
+`design-archive/pre-merge-58-conflicts-5d42340.zip` (1,958 entries). Live
+Front Office room cards, Guest Requests and Transportation queue/detail,
+Cash & Shifts, Housekeeping, Manager Overview, Approvals, Accounting/guest
+tables and profile, and Manager Reports have pre-merge presentation adapted
+to current contracts. Lost & Found already retained most of its design.
+Typecheck, 113 focused tests, all 2,881 tests, scoped lint (0 errors), and an
+isolated webpack build (145 pages) passed after the final room-card width
+adjustment. Local browser checks covered Room Management, Guest Requests, and
+Transportation. See [[2026-12-02 - Pre-Merge Staff Design Recovery]] and
+`DESIGN.md` section 23.
+
+## React 19 upgrade (2026-12-01)
+
+React, React DOM and both React type packages now resolve to 19.3.0. The
+React 19 type updates cover nullable refs, form events and element cloning;
+the gallery focus assertion waits for effect cleanup. Node 22 typecheck,
+all 2,879 tests, scoped lint (0 errors) and an isolated webpack build (145
+pages) passed. Dev started without the React 18 warning. Local HTTP smoke
+timed out; no browser page flow was checked. See [[2026-12-01 - React 19 Upgrade]].
+
+## Next.js local startup recovery (2026-12-01)
+
+Next 16.4.6 Turbopack fails before app code on this Windows host because its
+native `projectNew` call returns `undefined`. A minimal app reproduced it on
+Node 22.22.2, 24.22.3 and 26.6.0; fresh output did not help. The `dev` and
+`build` scripts now use Next's `--webpack` option. Dev stayed running, and an
+elevated isolated webpack build generated 145 pages. Typecheck, lint (0 errors,
+83 warnings) and all 2,879 tests passed. Sandboxed webpack builds hit `EPERM`
+creating output directories. See [[2026-12-01 - Next.js Startup Recovery]].
 
 ## Modal and AI placement rollout (2026-12-01)
 

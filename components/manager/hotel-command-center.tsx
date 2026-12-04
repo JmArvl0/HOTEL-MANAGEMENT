@@ -6,6 +6,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import type { CommandCenterData } from "@/lib/command-center";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./phase-two.module.css";
+import "./manager-command-premerge.css";
 
 export type CommandDestination = "rooms" | "arrivals" | "departures" | "housekeeping" | "maintenance" | "requests" | "transport" | "finance" | "stock" | "approvals" | "forecast" | "reports";
 const amount = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -46,10 +47,12 @@ export default function HotelCommandCenter({ role, onNavigate, onScan }: {
   const latest = data ? [data.board.at, data.work.at, data.approvals.at, data.money.at, data.stock.at, data.alerts.at].filter(Boolean).sort().at(-1) : null;
   const timeLabel = (stamp: string) => new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: data?.zone ?? "Asia/Manila" }).format(new Date(stamp));
   const occupancy = board?.serviceable ? `${Math.round(board.occupied / board.serviceable * 100)}%` : "—";
+  const restoredDesign = role === "manager";
+  const panelClass = restoredDesign ? `${frame.panel} mo-panel` : frame.panel;
 
-  return <div className={styles.layout}>
-    <section className={frame.panel} aria-label="Hotel snapshot">
-      <header className={frame.header}>
+  return <div className={`${styles.layout}${restoredDesign ? " manager-overview" : ""}`}>
+    <section className={panelClass} aria-label="Hotel snapshot">
+      <header className={`${frame.header}${restoredDesign ? " mo-panel-heading" : ""}`}>
         <div><h3>Hotel Command Center</h3><p>{data ? `${prettyDate(data.today)} · ${data.zone}${latest ? ` · Updated ${timeLabel(latest)}` : ""}` : "Today’s hotel operations"}</p></div>
         <div className={styles.actions}>{go("reports", "View reports")}{onScan && <button className="btn btn-soft" type="button" onClick={onScan}>Scan QR</button>}<button className="btn btn-soft" type="button" disabled={busy} onClick={() => setRequest(value => value + 1)}><RefreshCw size={16} aria-hidden="true" /> {busy ? "Refreshing…" : "Refresh"}</button></div>
       </header>
@@ -64,7 +67,7 @@ export default function HotelCommandCenter({ role, onNavigate, onScan }: {
     </section>
 
     <div className={styles.split}>
-      <section className={frame.panel}>
+      <section className={panelClass}>
         <h3 className={styles.heading}>Today’s arrivals and departures</h3>
         {(["arrivals", "departures"] as const).map(kind => <div key={kind} className={styles.block}>
           <h4>{go(kind, kind === "arrivals" ? "Arrivals queue" : "Departures queue")}</h4>
@@ -76,7 +79,7 @@ export default function HotelCommandCenter({ role, onNavigate, onScan }: {
         </div>)}
       </section>
 
-      <section className={`${frame.panel} ${styles.priority}`}>
+      <section className={`${panelClass} ${styles.priority}`}>
         <h3 className={styles.heading}>Needs attention</h3>
         <ul className={styles.rows}>
           <li className={styles.row}>{go("maintenance", "Critical maintenance")}<strong>{num(work?.criticalMaintenance)}</strong></li>
@@ -93,13 +96,13 @@ export default function HotelCommandCenter({ role, onNavigate, onScan }: {
     </div>
 
     <div className={styles.split}>
-      <section className={frame.panel}><h3 className={styles.heading}>Department queues</h3><ul className={styles.rows}>
+      <section className={panelClass}><h3 className={styles.heading}>Department queues</h3><ul className={styles.rows}>
         {([["housekeeping", "Housekeeping backlog"], ["maintenance", "Open maintenance"], ["requests", "Pending guest requests"], ["transport", "Transportation today"]] as const).map(([key, label]) => {
           const at = work?.freshness[key];
           return <li key={key} className={styles.row}><span>{go(key, label)}<small>{at ? `Updated ${timeLabel(at)}` : "Unavailable"}</small></span><strong>{num(work?.[key === "transport" ? "trips" : key])}</strong></li>;
         })}
       </ul></section>
-      <section className={frame.panel}><h3 className={styles.heading}>Financial snapshot</h3>
+      <section className={panelClass}><h3 className={styles.heading}>Financial snapshot</h3>
         <p className={styles.description}>{data?.money.data?.date ? `Operating date ${prettyDate(data.money.data.date)}` : data?.money.at ? "Operating day has not been activated." : "Financial snapshot unavailable."}</p>
         <ul className={styles.rows}><li className={styles.row}>{go("finance", "Settled collections")}<strong>{peso(data?.money.data?.received)}</strong></li><li className={styles.row}>{go("finance", "Outstanding folio balance")}<strong>{peso(data?.money.data?.outstanding)}</strong></li></ul>
       </section>
