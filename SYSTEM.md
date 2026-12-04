@@ -1592,7 +1592,14 @@ lanes, and unassigned stays appear separately. Clicking a stay opens its
 reservation details.
 Front Desk Reservations uses the same shared workspace in ledger mode, while
 Manager/Accounting retain their existing role-specific reservation surfaces.
-Guest Management retains existing profiles and history. The Front Office workflow
+Guest Management retains existing profiles and history. Its directory is a
+searchable, paginated list with stay and loyalty
+filters. Selecting any part of a guest row opens that guest's inline profile;
+the guest button also supports keyboard selection. The profile shows current
+and historical stays, saved preferences, identity/contact details, financial
+summary where permitted, and operational flags. Profile editing and booking
+shortcuts use the existing protected staff actions.
+The Front Office workflow
 migration adds scoped phone, address and confirmed-preference edits for Front Desk,
 Manager and Owner. The edit compares the saved values before writing and audits the
 changed fields. Profile email remains part of the account identity workflow.

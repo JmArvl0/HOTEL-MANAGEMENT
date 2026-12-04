@@ -1,5 +1,14 @@
 # Current Status
 
+## Guest Management integrated locally (2026-12-03)
+
+The approved pre-merge Guest Management directory and inline profile are now
+connected to current staff guest data and actions. Entire directory rows are
+clickable, with a keyboard accessible guest button. The separate synthetic
+prototype at `/prototypes/guest-management` remains for design comparison.
+Typecheck, scoped lint, all 2,882 tests, isolated build, and signed-in Front
+Desk browser selection passed. See [[2026-12-03 - Guest Management Integration]].
+
 ## Modal and AI placement rollout (2026-12-01)
 
 Approved modal styles, the Bookings review and staying-guests layout, and the teal HAVEN AI peek are integrated into `main` locally. Typecheck, all 2,879 Vitest tests, and an isolated webpack production build passed. The AI recommendation worker remains local-only until its SQL and scheduler are deployed. See `DESIGN.md` and [[2026-12-01 - Modal and AI Merge to Main]].

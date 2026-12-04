@@ -1,5 +1,17 @@
 # AI Session Handoff
 
+## Guest Management integrated locally (2026-12-03)
+
+The user approved the pre-merge Guest Management prototype for live integration.
+The staff guest section now uses its directory and inline profile, backed by a
+role-gated `/api/staff/guests` read. Entire rows are clickable, and the guest
+button remains keyboard accessible. Profile edit, flags, booking links, and
+Front Desk Book again remain connected. Typecheck, scoped lint, all 2,882
+Vitest tests, an isolated production build, and signed-in Front Desk browser
+selection passed. The synthetic prototype remains available for comparison.
+See [[2026-12-03 - Guest Management Integration]] and
+[[2026-12-03 - Guest Management Prototype]].
+
 ## Modal and AI placement rollout (2026-12-01)
 
 The approved all-account modal refinement, Bookings review layout and staying-guest register, and deep-teal HAVEN AI peek were merged with current `main` booking and validation behavior. Local typecheck, the full 2,879-test Vitest run, and an isolated webpack production build passed. The recommendation worker and SQL remain local-only pending deployment setup. See [[2026-12-01 - Modal and AI Merge to Main]] and `DESIGN.md`.

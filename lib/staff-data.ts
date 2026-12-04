@@ -4,6 +4,7 @@ import { canAccess, canViewGuestContact, canViewReservationFinancials, canViewTr
 import { supabase } from "@/lib/supabase";
 import type { RecordItem, Resource, Role } from "@/lib/types";
 import { readAllRows } from "@/lib/read-all-rows";
+import { guestStayContext, type GuestDirectory } from "@/lib/guest-directory";
 
 export const operationalReservationFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,created_at";
 export const accountingReservationFields = "id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at";
@@ -132,17 +133,19 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return data as RecordItem[];
   }
   if (resource === "guests") {
-    const current = await supabase.from("guests").select(`${guestDirectoryFields},merged_into_guest_id`).order("created_at", { ascending: false });
-    const { data, error } = isMissingColumn(current.error, "merged_into_guest_id")
-      ? await supabase.from("guests").select(guestDirectoryFields).order("created_at", { ascending: false })
-      : current;
-    if (error) throw error;
-    const activeGuests = ((data ?? []) as RecordItem[]).filter(item => !item.merged_into_guest_id);
+    const records = await readAllRows(() => supabase!.from("guests").select(`${guestDirectoryFields},merged_into_guest_id`).order("created_at", { ascending: false }))
+      .catch((error: { code?: string; message?: string }) => {
+        if (isMissingColumn(error, "merged_into_guest_id")) return readAllRows(() => supabase!.from("guests").select(guestDirectoryFields).order("created_at", { ascending: false }));
+        throw error;
+      });
+    const activeGuests = (records as RecordItem[]).filter(item => !item.merged_into_guest_id);
     const ids=activeGuests.map(item=>String(item.id));
     let aliasRows:{survivor_guest_id:string;alias_type:string;display_value:string}[]=[];
     // Guest merge support is optional on older deployments.
-    if(ids.length&&activeGuests.some(guest=>"merged_into_guest_id" in guest)){const aliases=await supabase.from("guest_aliases").select("survivor_guest_id,alias_type,display_value").in("survivor_guest_id",ids);if(aliases.error)throw aliases.error;aliasRows=aliases.data??[];}
-    return activeGuests.map(guest=>({...guest,merge_alias_search:aliasRows.filter(alias=>alias.survivor_guest_id===guest.id).map(alias=>alias.display_value).join(" ")})) as RecordItem[];
+    if(ids.length&&activeGuests.some(guest=>"merged_into_guest_id" in guest)){aliasRows=await readAllRows(() => supabase!.from("guest_aliases").select("survivor_guest_id,alias_type,display_value")) as typeof aliasRows;}
+    const searchByGuest = new Map<string, string[]>();
+    for (const alias of aliasRows) searchByGuest.set(alias.survivor_guest_id, [...(searchByGuest.get(alias.survivor_guest_id) ?? []), alias.display_value]);
+    return activeGuests.map(guest=>({...guest,merge_alias_search:(searchByGuest.get(String(guest.id)) ?? []).join(" ")})) as RecordItem[];
   }
   // Rooms carry only the type NAME — attach its badge color key so the room-card
   // grid can render the shared room-type badge (one extra query, one small table).
@@ -405,5 +408,61 @@ export async function getStaffGuestProfile(id: string, role: Role) {
     // Explicit saved request options across bookings — display only, never inferred.
     requestOptions: Array.from(new Set(stays.flatMap((stay) => Array.isArray(stay.request_options) ? stay.request_options.map((option) => String(option)) : []))),
     financialVisible,
+  };
+}
+
+export async function getStaffGuestDirectory(today: string, role: Role): Promise<GuestDirectory> {
+  const guests = await listForRole("guests", role);
+  const [stays, flags, aliases] = supabase ? await Promise.all([
+    readAllRows(() => supabase!.from("reservations").select("id,guest_id,status,room_number,check_in,check_out,checked_out_at")
+      .in("status", ["pending", "confirmed", "checked_in", "checked_out"])),
+    readAllRows(() => supabase!.from("guest_operational_flags").select("guest_id,flag_type,expires_at").is("revoked_at", null))
+      .catch((error: { code?: string; message?: string }) => {
+        if (error.code === "PGRST205" && error.message?.includes("guest_operational_flags")) return null;
+        throw error;
+      }),
+    readAllRows(() => supabase!.from("guest_aliases").select("source_guest_id,survivor_guest_id"))
+      .catch((error: { code?: string; message?: string }) => {
+        if (error.code === "PGRST205" && error.message?.includes("guest_aliases")) return [];
+        throw error;
+      }),
+  ]) : [demoStore.reservations, null, []];
+  const canonicalIds = new Map(aliases.map(alias => [String(alias.source_guest_id), String(alias.survivor_guest_id)]));
+  const guestIdsByName = new Map(supabase ? [] : guests.map(guest => [String(guest.name), String(guest.id)]));
+  const staysByGuest = new Map<string, RecordItem[]>();
+  for (const stay of stays as RecordItem[]) {
+    const sourceId = String(stay.guest_id ?? guestIdsByName.get(String(stay.guest_name)) ?? "");
+    const guestId = canonicalIds.get(sourceId) ?? sourceId;
+    if (!guestId) continue;
+    const linked = staysByGuest.get(guestId) ?? [];
+    linked.push(stay);
+    staysByGuest.set(guestId, linked);
+  }
+  const flagsByGuest = new Map<string, Set<string>>();
+  const now = Date.now();
+  for (const flag of flags ?? []) {
+    if (flag.expires_at && Date.parse(flag.expires_at) <= now) continue;
+    const guestId = canonicalIds.get(flag.guest_id) ?? flag.guest_id;
+    const linked = flagsByGuest.get(guestId) ?? new Set<string>();
+    linked.add(flag.flag_type);
+    flagsByGuest.set(guestId, linked);
+  }
+  return {
+    today,
+    flagsAvailable: flags !== null,
+    rows: guests.map(guest => {
+      const { current, next, lastCheckout } = guestStayContext(staysByGuest.get(String(guest.id)) ?? [], today);
+      const nextArrival = next ? String(next.check_in).slice(0, 10) : null;
+      return {
+        guest,
+        inHouse: Boolean(current),
+        currentRoom: current?.room_number ? String(current.room_number) : null,
+        arrivingToday: nextArrival === today,
+        nextArrival,
+        nextRoom: next?.room_number ? String(next.room_number) : null,
+        lastCheckout,
+        flags: Array.from(flagsByGuest.get(String(guest.id)) ?? []),
+      };
+    }),
   };
 }

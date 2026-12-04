@@ -29,7 +29,9 @@ vi.mock("@/lib/supabase", async () => {
         if (filter.startsWith("in.(")) rows = rows.filter(row => filter.slice(4, -1).split(",").includes(String(row[field])));
         if (filter === "is.null") rows = rows.filter(row => row[field] == null);
       }
-      return response(rows);
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      const limit = Number(url.searchParams.get("limit") ?? rows.length);
+      return response(rows.slice(offset, offset + limit));
     } },
   }) };
 });
