@@ -1435,6 +1435,17 @@ note). Only approved requests enter the departmental lane. Live staff routing fr
 uses the same lane (`components/manager/guest-requests-panel.tsx`).
 The generic `/api/resources/guest_requests` route lists requests. Creation, review, and fulfillment
 use the respective guest or staff workflow endpoints.
+The staff Guest Requests panel shows read-only Needs review, In service, Resolved,
+and All KPI counts. Separate count badges directly beneath search filter its
+submission queue, with All selected initially. The queue, detail, and stock
+panels have matching fixed heights with independent scrolling.
+`GET /api/staff/guest-request-stock` is
+permission-gated for staff who can view both guest requests and inventory. It
+returns every active stock-linked catalog type with the linked item's on-hand
+quantity and reorder point. Stock state derives from quantity, not the
+staff-maintained `inventory.status`. The panel flags zero-stock linked work and
+disables its Complete action; the fulfillment RPC remains the transactional
+authority and rejects insufficient stock.
 
 ### 7.8 Manager approvals & exceptions
 
@@ -1883,8 +1894,8 @@ Escalations, Awaiting Accounting, and Oldest waiting as an age value; replaced t
 `arrival-lane approval-summary` chip strip), **Housekeeping** (five cards from the same
 `groupQueueTask` grouping the queue renders: Needs attention / In progress / Waiting for
 inspection / Blocked by Maintenance / Completed today), the **Guest Requests panel** for
-front desk/manager (Awaiting approval / Open work / Approved / Declined, all clickable onto
-the submission queue filters), and the **Front Desk Reports history** (Submitted /
+Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / All,
+informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Submitted /
 Acknowledged / Returned clickable onto the status chips, plus On record). The **admin
 governance modules** follow the same pattern: Users & Staff (Active / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
@@ -2435,6 +2446,11 @@ staff walkthrough that preceded it.
   used in the sidebar. Search and closed outcomes apply before paging, and folio
   balances are read for the returned bookings and current work. Migration
   `20261124020000` enforces the existing Front Desk, Manager and Owner scope.
+  Until that RPC is installed, a `PGRST202` response activates a guarded,
+  read-only service-role compatibility path that loads complete reservation and
+  invoice rows and reproduces the same counts, filters, daily work and ten-row
+  pages. Other RPC failures still fail closed. This path is more expensive than
+  the database function and does not replace the pending migration.
 - **Reconciliation** keeps D-033 booked room nights separate from physical rack
   occupancy measured at assessment/close. Room accrual uses contracted frozen nightly
   rates; receipts/refunds use actual stamped paid events, charges and signed

@@ -1066,6 +1066,17 @@ progress, planning count, and next-step guidance use current ride records and
 role-gated actions. Local ride transitions and Pickup & Fleet remain connected;
 the separate development prototype keeps synthetic records for comparison.
 
+UPDATE 2026-12-05 - The approved Guest Requests prototype is integrated into
+the live staff module. Four summary cards display KPIs only. Count badges
+directly below queue search handle filtering, with All selected by default.
+Queue, selected submission, and requestable stock use matching fixed-height
+panels with internal scrolling;
+phone queue/detail views remain a single-panel flow. The stock panel lists
+every active inventory-linked request type and shows live on-hand, reorder,
+and availability state. The selected submission explains the next step and
+shows item-level stock while retaining role-gated review and fulfillment.
+The separate prototype remains synthetic for design comparison.
+
 Browser spot checks on the signed-in local Front Desk screen covered Room
 Management cards, the Guest Requests queue/detail, and Transportation with
 real local records at a 964px browser width. Other role-specific screens and

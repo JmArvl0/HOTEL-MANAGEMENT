@@ -15,6 +15,7 @@ const {
   getPreArrivalOptions,
   preArrivalServices,
   resolvePreArrivalAmenities,
+  resolveRequestableStock,
 } = await import("@/lib/inventory-request-options");
 
 
@@ -65,6 +66,30 @@ describe("resolvePreArrivalAmenities", () => {
     // 'healthy' row at zero is not. Status is never read here by design.
     expect(resolvePreArrivalAmenities([catalogRow()], [stockRow({ quantity: 5 })])).toHaveLength(1);
     expect(resolvePreArrivalAmenities([catalogRow()], [stockRow({ quantity: 0 })])).toHaveLength(0);
+  });
+});
+
+describe("resolveRequestableStock", () => {
+  it("shows every active stock-linked request type and derives state from quantity", () => {
+    const rows = resolveRequestableStock([
+      catalogRow({ pre_arrival_requestable: false }),
+      catalogRow({ value: "toiletries", label: "Toiletries kit", inventory_item_id: "ITM-2" }),
+      catalogRow({ value: "retired", active: false, inventory_item_id: "ITM-3" }),
+      catalogRow({ value: "service", inventory_item_id: null }),
+    ], [
+      stockRow({ name: "Bath towels", quantity: 6, reorder_point: 10, unit: "pcs", status: "healthy" }),
+      stockRow({ id: "ITM-2", name: "Toiletries kits", quantity: 0, reorder_point: 8, unit: "kits", status: "healthy" }),
+    ]);
+    expect(rows).toEqual([
+      { requestType: "extra_towels", label: "Extra towels", inventoryItemId: "ITM-1", inventoryName: "Bath towels", quantity: 6, reorderPoint: 10, unit: "pcs", state: "low" },
+      { requestType: "toiletries", label: "Toiletries kit", inventoryItemId: "ITM-2", inventoryName: "Toiletries kits", quantity: 0, reorderPoint: 8, unit: "kits", state: "out" },
+    ]);
+  });
+
+  it("marks a broken inventory link unavailable instead of inventing zero stock", () => {
+    expect(resolveRequestableStock([catalogRow()], [])).toEqual([
+      { requestType: "extra_towels", label: "Extra towels", inventoryItemId: "ITM-1", inventoryName: null, quantity: null, reorderPoint: null, unit: null, state: "unavailable" },
+    ]);
   });
 });
 

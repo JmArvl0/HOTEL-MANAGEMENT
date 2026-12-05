@@ -60,7 +60,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return decorated;
   }
   if (resource === "guest_requests") {
-    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
+    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
     if (role === "housekeeping" || role === "maintenance") query = query.eq("department", role);
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;

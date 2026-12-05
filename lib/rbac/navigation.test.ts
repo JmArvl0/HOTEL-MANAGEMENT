@@ -95,10 +95,11 @@ describe("domain-separation surface contracts", () => {
     expect(matrix).toContain("<StatusBadge");
   });
 
-  it("housekeeping fulfillment shares the batch queue (All default, Open filter available)", () => {
+  it("housekeeping fulfillment opens on All approved work with separate filters", () => {
     const panel = read("components/manager/guest-requests-panel.tsx");
-    expect(panel).toContain('useState("all")');
-    expect(panel).toContain('["open", "Open work"]');
+    expect(panel).toContain('useState<Queue>("all")');
+    expect(panel).toContain('role === "housekeeping" ? requests.filter((item) => item.approval_status === "approved") : requests');
+    expect(panel).toContain('<HavenFilterBadges');
   });
 
   it("exposes recorded payment details without the retired review actions", () => {

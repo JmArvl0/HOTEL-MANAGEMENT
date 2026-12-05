@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hotelGuard, hotelRpc } from "@/lib/hotel-operations-route";
+import { loadBookingPageFallback } from "@/lib/front-office-booking-fallback";
 import { publicJson } from "@/lib/server-errors";
 
 const query = z.object({
@@ -23,5 +24,5 @@ export async function GET(request: Request) {
   return hotelRpc(ctx, "hotel_front_office_booking_page", {
     p_scope: scope, p_from: from ?? null, p_through: through ?? null,
     p_queue: queue, p_closed: closed, p_search: search, p_page: page,
-  });
+  }, () => loadBookingPageFallback(ctx.client, parsed.data));
 }

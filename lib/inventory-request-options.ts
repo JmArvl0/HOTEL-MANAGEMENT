@@ -45,6 +45,47 @@ interface InventoryRow {
   quantity: number | string | null;
 }
 
+interface RequestableInventoryRow extends InventoryRow {
+  name?: string | null;
+  reorder_point?: number | string | null;
+  unit?: string | null;
+}
+
+export interface RequestableStock {
+  requestType: string;
+  label: string;
+  inventoryItemId: string;
+  inventoryName: string | null;
+  quantity: number | null;
+  reorderPoint: number | null;
+  unit: string | null;
+  state: "in_stock" | "low" | "out" | "unavailable";
+}
+
+/** Staff view: active catalog links, including in-stay options; quantity is authoritative. */
+export function resolveRequestableStock(
+  catalog: readonly CatalogRow[],
+  inventory: readonly RequestableInventoryRow[]
+): RequestableStock[] {
+  const byId = new Map(inventory.map((item) => [item.id, item]));
+  return catalog.filter((row) => row.active && row.inventory_item_id).map((row) => {
+    const item = byId.get(row.inventory_item_id as string);
+    const quantity = item?.quantity == null ? NaN : Number(item.quantity);
+    const reorderPoint = item?.reorder_point == null ? NaN : Number(item.reorder_point);
+    const available = Boolean(item?.name) && Number.isFinite(quantity) && Number.isFinite(reorderPoint);
+    return {
+      requestType: row.value,
+      label: row.label,
+      inventoryItemId: row.inventory_item_id as string,
+      inventoryName: item?.name ?? null,
+      quantity: available ? quantity : null,
+      reorderPoint: available ? reorderPoint : null,
+      unit: item?.unit ?? null,
+      state: !available ? "unavailable" as const : quantity <= 0 ? "out" as const : quantity <= reorderPoint ? "low" as const : "in_stock" as const,
+    };
+  });
+}
+
 /** Pure: which catalog rows are offered as amenities right now. */
 export function resolvePreArrivalAmenities(
   catalog: readonly CatalogRow[],

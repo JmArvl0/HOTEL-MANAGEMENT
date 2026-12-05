@@ -11,9 +11,24 @@ const coverage=await import("@/app/api/owner/operating-day-coverage/route");
 const day=await import("@/app/api/staff/operational-date/route");
 const handover=await import("@/app/api/staff/handover/route");
 const quote=await import("@/app/api/front-desk/fees/quote/route");
+const {hotelRpc}=await import("@/lib/hotel-operations-route");
 const request=(body:unknown)=>new Request("http://haven.test/api/hotel",{method:"POST",body:JSON.stringify(body),headers:{"Content-Type":"application/json"}});
 beforeEach(()=>{vi.resetAllMocks();boundary.rpc.mockResolvedValue({data:{},error:null});});
 describe("hotel operation routes keep their server actor and role boundaries",()=>{
+ it("uses a read-only compatibility result only when the requested RPC is missing",async()=>{
+  const fallback=vi.fn(async()=>({rows:[{id:"reservation"}],total:1}));
+  boundary.rpc.mockResolvedValueOnce({error:{code:"PGRST202",message:"Private schema detail"}});
+  const context={client:{rpc:boundary.rpc},actor:"staff"} as never;
+  const response=await hotelRpc(context,"hotel_front_office_booking_page",{p_scope:"history"},fallback);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({data:{rows:[{id:"reservation"}],total:1}});
+  expect(fallback).toHaveBeenCalledOnce();
+  expect(boundary.rpc).toHaveBeenCalledWith("hotel_front_office_booking_page",{p_scope:"history",p_actor:"staff"});
+  boundary.rpc.mockResolvedValueOnce({error:{code:"42P01",message:"Missing table"}});
+  const log=vi.spyOn(console,"error").mockImplementation(()=>{});
+  try{expect((await hotelRpc(context,"hotel_front_office_booking_page",{},fallback)).status).toBe(503);}finally{log.mockRestore();}
+  expect(fallback).toHaveBeenCalledOnce();
+ });
  it("identifies missing backend functions without exposing database diagnostics",async()=>{
   vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role:"manager"}} as never);
   boundary.rpc.mockResolvedValue({error:{code:"PGRST202",message:"Private schema detail"}});

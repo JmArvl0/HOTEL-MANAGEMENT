@@ -621,7 +621,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       {historyOpen && <NotificationHistoryModal open onClose={() => setHistoryOpen(false)} density="internal" items={(dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) }))} onOpenItem={(item) => { markStaffRead([item.id]); const target = (dashboard?.notifications ?? []).find((entry) => String(entry.id) === item.id); setHistoryOpen(false); if (target) { if (target.section === "reports") setReportEntry("operational"); setSection(target.section); setMenu(false); } }} onMarkAllRead={(ids) => markStaffRead(ids)} returnFocusRef={staffBellBtn} />}
       {paymentTarget && <PaymentCollectionDialog reservation={paymentTarget} role={user.role} onClose={() => setPaymentTarget(null)} onSaved={() => { void load(true); void refreshShiftStatus(); if(detail) void viewReservation(detail.reservation); }} />}
       <ToastStack controller={toastController} />
-      <div className="workspace-body">
+      <div className={`workspace-body${section === "transportation" ? " transportation-body" : ""}`}>
         {section === "reconciliation" && financialAuthority && <CashExceptionsPanel />}
 
         {section === "inventory" ? <>

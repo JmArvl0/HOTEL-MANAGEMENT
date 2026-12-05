@@ -1,5 +1,61 @@
 # AI Session Handoff
 
+## Hotel Operations design preview (2026-12-05)
+
+The user asked for a role-aware, efficient Hotel Operations prototype before
+live changes. The development-only `/prototypes/hotel-operations` route shows
+a synthetic shift queue, search, filters, decision brief, and source-module
+preview across six staff accounts. Existing permission functions and the SQL
+handover visibility rule informed its sample scopes. No live module, API, or DB
+change. Typecheck, scoped lint, 32 focused tests, and an isolated build passed;
+the full suite had one load-related QR scan timeout that passed alone. Browser
+review covered desktop, 390px phone, dark mode, role switching and source
+preview with no horizontal overflow or console errors. Await user review before
+integration. See [[2026-12-05 - Hotel Operations Prototype]].
+
+## Booking calendar design preview (2026-12-05)
+
+The user asked to review a Bookings calendar layout prototype before any live
+change. The development-only `/prototypes/booking-calendar` page uses sample
+stays and compares a full-width timeline with an integrated Needs attention
+strip against a side panel. Dates, filters, layout switch, theme and sample
+record selection work locally. Desktop and 390px Edge checks found no page
+overflow or runtime errors; the focused calendar is 1,107px wide versus 847px
+with the side panel at 1440px. Typecheck, scoped lint, the design detector,
+2,889 tests and an isolated build passed. No live booking screen or database
+was changed. Await feedback before integration. See
+[[2026-12-05 - Booking Calendar Prototype]]. Preserve concurrent Guest Requests
+prototype work.
+
+## Guest Requests integrated locally (2026-12-05)
+
+The approved prototype now drives the live staff Guest Requests panel. KPI
+cards are read-only; Guest Management-style count badges below search filter
+the queue, with All selected initially in both the live panel and prototype.
+Queue/detail/stock panels have fixed heights and internal scrolling.
+The permission-gated stock route lists all active inventory-linked request
+types with quantity-derived availability, and the saved request inventory link
+supports item context and zero-stock completion guarding. Housekeeping sees
+approved work only. No migration or permission expansion. Focused 39 tests,
+typecheck, lint, isolated build, and diff check passed. Full suite: 2,893/2,894;
+one unrelated gallery focus test passed in isolation. Live browser QA stopped
+at sign-in; no deployment. See [[2026-12-05 - Guest Requests Integration]] and
+the synthetic [[2026-12-05 - Guest Requests Prototype]].
+
+## Booking list repair (2026-12-04)
+
+The local manager/Front Desk Bookings list failed because the configured
+database lacks `hotel_front_office_booking_page` (`PGRST202`), while 41
+reservations remain present. The route now falls back only for that missing
+RPC, using complete service-role reads and equivalent queue, search, count,
+daily, folio-balance and page behavior. A read-only live test passed; the
+pictured December 4–10 window contains one stay. Typecheck, scoped lint,
+all 2,889 tests and an isolated production build passed. No signed-in browser
+QA, hosted migration or app deployment was performed. Supabase CLI linked
+ledger access returned 403, so the pending migration was not pushed. See
+[[2026-12-04 - Booking List Repair]]. Preserve unrelated concurrent staff UI
+changes in the working tree.
+
 ## Guest profile rebooking removed (2026-12-04)
 
 Removed Book again from the Guest Management inline profile and the legacy

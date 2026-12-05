@@ -1,5 +1,60 @@
 # Current Status
 
+## Hotel Operations design prototype (2026-12-05, local)
+
+A development-only `/prototypes/hotel-operations` preview is ready for review.
+It presents synthetic role-scoped shift work with ownership, next steps, and
+source-module context for Front Desk, Housekeeping, Maintenance, Accounting,
+Manager, and Owner. It makes no live workflow or permission change. Focused
+tests, typecheck, scoped lint, desktop/phone browser review, and an isolated
+build passed. The full suite had one QR scan timeout that passed in isolation.
+See [[2026-12-05 - Hotel Operations Prototype]].
+
+## Booking calendar design prototype (2026-12-05, local)
+
+A development-only `/prototypes/booking-calendar` page compares a full-width
+calendar with an integrated Needs attention strip against a compact side panel.
+It reuses the room-calendar/attention components with synthetic rooms and stays;
+the live Bookings module was not changed. Desktop and phone browser checks,
+typecheck, scoped lint, 2,889 tests and an isolated build passed. See
+[[2026-12-05 - Booking Calendar Prototype]].
+
+## Guest Requests integrated locally (2026-12-05)
+
+The approved Guest Requests design now runs in the live staff panel. Read-only
+KPIs, filter badges below search with All selected initially, equal-height
+scrolling panels, role-gated review/fulfillment, next-step guidance, and a live
+stock-linked catalog view
+are connected. Known zero stock blocks Complete in the UI; the transactional
+server guard remains authoritative. Focused tests, typecheck, lint, and an
+isolated production build passed. The full suite had one unrelated gallery
+focus failure that passed in isolation. Authenticated browser QA and deployment
+were not performed. See [[2026-12-05 - Guest Requests Integration]].
+
+## Guest Requests design prototype (2026-12-05, local)
+
+A development-only `/prototypes/guest-requests` preview remains for comparison.
+It uses synthetic data to show clearer triage, batch approval, department-owned
+fulfillment, and a staff view of every sample stock-linked requestable item with
+on-hand quantity and stock status. Out-of-stock sample items cannot be completed;
+completion updates the sample balance. Four KPI cards show queue counts, and a
+row of count badges below search filters requests. The queue/detail panels keep a fixed height
+with internal scrolling so short and long views align. At the prototype review
+point, the live module had not yet changed.
+Desktop/mobile browser review and typecheck/scoped lint passed after this refinement.
+The earlier dark review, 2,889 tests and isolated build preceded it. See
+[[2026-12-05 - Guest Requests Prototype]].
+
+## Booking list repair (2026-12-04, local)
+
+The configured database has 41 reservations, but lacks the
+`hotel_front_office_booking_page` RPC (`PGRST202`). The local staff Bookings
+route now uses a guarded, complete read-only compatibility path only for that
+missing RPC. The pictured December 4–10 window has one reservation. Typecheck,
+scoped lint, 2,889 tests, an isolated production build, and a live read-only
+booking-page check passed. No hosted migration or app deployment was performed;
+the database function remains pending. See [[2026-12-04 - Booking List Repair]].
+
 ## Transportation integrated locally (2026-12-04)
 
 The approved pre-merge dispatch queue and selected-trip design now run in the
