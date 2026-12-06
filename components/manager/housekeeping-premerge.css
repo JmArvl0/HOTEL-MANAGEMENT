@@ -180,3 +180,70 @@
   .hk-handoff-facts dt { margin: 0; }
   .hk-handoff-facts dd { text-align: right; }
 }
+
+/* The live room workspace uses the same compact hierarchy in every staff view. */
+.app-shell .housekeeping-workspace { display: grid; gap: 12px; }
+.app-shell .housekeeping-workspace .hk-hero { padding: 0 2px 2px; border: 0; border-radius: 0; background: transparent; }
+.app-shell .housekeeping-workspace .hk-hero h1 { margin: 2px 0; font-size: 26px; }
+.app-shell .housekeeping-workspace .hk-hero p { margin: 0; }
+.app-shell .housekeeping-workspace .hk-hero .hk-eyebrow { margin: 0; }
+.app-shell .housekeeping-workspace > .mod-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi { min-height: 94px; padding: 12px 13px; border-radius: 11px; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi b { margin: 4px 0 1px; font-size: 23px; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi span,
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi small { max-width: calc(100% - 35px); font-size: 11px; line-height: 1.3; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi > i { top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 8px; }
+.app-shell .housekeeping-workspace > .hk-scope-note { margin: -7px 2px 0; }
+.app-shell .housekeeping-workspace .hk-handoff-layout { grid-template-columns: minmax(390px, .92fr) minmax(430px, 1.08fr); gap: 12px; }
+.app-shell .housekeeping-workspace :is(.hk-queue, .hk-handoff) { scroll-margin-top: 68px; }
+.app-shell .housekeeping-workspace .hk-queue { align-content: start; max-height: min(740px, calc(100dvh - 36px)); overflow: auto; gap: 12px; padding: 16px; scrollbar-width: thin; }
+.app-shell .housekeeping-workspace .hk-queue-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.app-shell .housekeeping-workspace .hk-queue-head .hk-eyebrow { color: var(--hk-info); font-size: 10px; letter-spacing: .08em; }
+.app-shell .housekeeping-workspace .hk-queue-head h2 { margin: 2px 0 0; color: var(--hk-ink); font-size: 17px; line-height: 1.3; }
+.app-shell .housekeeping-workspace .hk-queue-head h2 small { margin-left: 4px; padding: 2px 6px; border-radius: 6px; background: var(--hk-soft); color: var(--hk-muted); font-size: 11px; }
+.app-shell .housekeeping-workspace .hk-queue-head > p { margin: 0; color: var(--hk-muted); font-size: 11px; text-align: right; }
+.app-shell .housekeeping-workspace .haven-data-toolbar { gap: 0; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--hk-line); }
+.app-shell .housekeeping-workspace .haven-toolbar-label { display: none; }
+.app-shell .housekeeping-workspace .haven-toolbar-advanced-controls { display: block; }
+.app-shell .housekeeping-workspace .hk-filters { position: relative; }
+.app-shell .housekeeping-workspace .hk-filters > summary { min-height: 40px; border: 1px solid var(--hk-line); border-radius: 10px; background: var(--hk-surface); white-space: nowrap; }
+.app-shell .housekeeping-workspace .hk-filters > div { position: absolute; z-index: 3; right: 0; width: min(320px, 80vw); padding: 12px; border: 1px solid var(--hk-line); border-radius: 10px; background: var(--hk-surface); box-shadow: var(--st-shadow-md, 0 6px 20px #0002); }
+.app-shell .housekeeping-workspace .hk-queue-card { display: grid; gap: 9px; padding: 13px 14px; }
+.app-shell .housekeeping-workspace .hk-queue-main { gap: 5px; }
+.app-shell .housekeeping-workspace .hk-queue-main header { justify-content: space-between; align-items: flex-start; gap: 8px; }
+.app-shell .housekeeping-workspace .hk-queue-room { display: grid; gap: 2px; min-width: 0; }
+.app-shell .housekeeping-workspace .hk-queue-state { display: flex; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
+.app-shell .housekeeping-workspace .hk-queue-service { margin: 0; color: var(--hk-muted); line-height: 1.4; }
+.app-shell .housekeeping-workspace .hk-queue-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--hk-ink); font-size: 11px; font-weight: 650; }
+.app-shell .housekeeping-workspace .hk-queue-meta span:last-child { color: var(--hk-muted); text-align: right; }
+.app-shell .housekeeping-workspace .hk-queue-actions { gap: 7px; padding-top: 9px; border-top: 1px solid var(--hk-line); }
+.app-shell .housekeeping-workspace .hk-queue-actions > span { margin-left: auto; }
+.app-shell .housekeeping-workspace .hk-queue-actions .hk-queue-open { font-weight: 700; }
+.app-shell .housekeeping-workspace .hk-queue-card[data-selected="true"] { background: var(--hk-soft); }
+.app-shell .housekeeping-workspace .hk-workforce { min-width: 0; padding: 0 14px; border: 1px solid var(--hk-line); border-radius: 11px; background: var(--hk-surface); }
+.app-shell .housekeeping-workspace .hk-workforce > summary { justify-content: flex-start; padding-inline: 0; }
+.app-shell .housekeeping-workspace .hk-workforce > summary span { margin-left: auto; color: var(--hk-muted); font-size: 11px; font-weight: 400; }
+.app-shell .housekeeping-workspace .hk-workforce > summary::after { margin-left: 8px; }
+.app-shell .housekeeping-workspace .hk-workforce .workforce-panel { margin: 0 0 14px; border: 0; box-shadow: none; }
+.app-shell .housekeeping-workspace .hk-flow { padding: 0 2px; }
+
+@media (max-width: 1100px) {
+  .app-shell .housekeeping-workspace .hk-handoff-layout { display: block; }
+  .app-shell .housekeeping-workspace .hk-queue { max-height: none; overflow: visible; }
+  .app-shell .housekeeping-workspace .hk-handoff-detail-open > .hk-queue { display: none; }
+}
+@media (max-width: 900px) {
+  .app-shell .housekeeping-workspace > .mod-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-shell .housekeeping-workspace > .mod-kpis > :last-child:nth-child(odd) { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  .app-shell .housekeeping-workspace > .mod-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .housekeeping-workspace > .mod-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi { min-height: 64px; padding: 9px 11px; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi b { font-size: 19px; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi small { display: none; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi > i { width: 26px; height: 26px; }
+  .app-shell .housekeeping-workspace .hk-queue-head > p { display: none; }
+  .app-shell .housekeeping-workspace .hk-workforce > summary span { display: none; }
+  .app-shell .housekeeping-workspace .hk-queue-meta { flex-wrap: wrap; }
+}

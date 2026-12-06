@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import HousekeepingQueuePanel, { groupQueueTask } from "./housekeeping-queue-panel";
 import type { RecordItem } from "@/lib/types";
-vi.mock("./workforce-panel", () => ({ default: () => null }));
+vi.mock("./workforce-panel", () => ({ default: () => <div>Workforce connection details</div> }));
 
 const noop = () => {};
 // The panel derives "today" from the real clock (Asia/Manila); the test must
@@ -72,6 +72,16 @@ describe("HousekeepingQueuePanel summary cards", () => {
 });
 
 describe("HousekeepingQueuePanel workspace", () => {
+  it("puts the room workspace before optional workforce details for Front Desk", () => {
+    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[task()]} search="" setSearch={noop}
+      housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const workspace = screen.getByRole("region", { name: "Room care queue" });
+    const workforce = screen.getByText("Workforce connection details").closest("details");
+    expect(workforce?.open).toBe(false);
+    expect(workspace.compareDocumentPosition(workforce as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Workforce availability", { selector: "summary" })).toBeTruthy();
+  });
+
   it("shows the selected room's live handoff and switches it from the queue", () => {
     const first = task({ id: "t205", room_number: "205", notes: "Replace extra pillows.", next_arrival: "2026-12-05" });
     const second = task({ id: "t301", room_number: "301", notes: "Check minibar stock.", next_arrival: "2026-12-06" });
@@ -85,6 +95,27 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(within(handoff).getByRole("heading", { name: "Room 301" })).toBeTruthy();
     expect(handoff.textContent).toContain("Check minibar stock.");
     expect(handoff.textContent).not.toContain("Replace extra pillows.");
+  });
+
+  it("brings the handoff and queue into view when switching panes on a narrow screen", () => {
+    const originalMatchMedia = window.matchMedia;
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { callback(0); return 1; });
+    try {
+      renderPanel([task({ id: "t1", room_number: "205" }), task({ id: "t2", room_number: "301" })]);
+      fireEvent.click(within(screen.getByRole("article", { name: "Room 301" })).getByRole("button", { name: "View handoff" }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+      scrollIntoView.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Back to rooms" }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    } finally {
+      frame.mockRestore();
+      window.matchMedia = originalMatchMedia;
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
   it("routes handoff pass and reclean choices through Housekeeping inspection only", () => {

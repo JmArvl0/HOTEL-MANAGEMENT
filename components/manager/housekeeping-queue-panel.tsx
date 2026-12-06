@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { BedDouble, Bell, Check, ChevronDown, ClipboardCheck, Search, Sparkles, Wand2, Wrench } from "lucide-react";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
@@ -94,6 +94,15 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   const [workStatus, setWorkStatus] = useState("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const previousDetailOpen = useRef(false);
+  useEffect(() => {
+    if (previousDetailOpen.current === detailOpen) return;
+    previousDetailOpen.current = detailOpen;
+    if (typeof window.matchMedia !== "function" || !window.matchMedia("(max-width: 1100px)").matches) return;
+    const frame = window.requestAnimationFrame(() => layoutRef.current?.querySelector(detailOpen ? ".hk-handoff" : ".hk-queue")?.scrollIntoView({ block: "start" }));
+    return () => window.cancelAnimationFrame(frame);
+  }, [detailOpen]);
   const today = useMemo(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()), []);
   const mine = role === "housekeeping" ? userId : "";
   const canHousekeep = role === "housekeeping";
@@ -203,29 +212,24 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   </>;
 
   const content = <>
-    <WorkforcePanel compact />
     <div className="hk-hero">
-      <div><p className="hk-eyebrow">Hotel operations</p><h1>Housekeeping</h1><p>{canHousekeep ? "Find rooms to clean and inspect this shift." : <>Live room-care queue from turnover through inspection and readiness. Tomorrow&apos;s workload forecast lives in Predictive Insights; plain-language explanations in HAVEN AI.</>}</p></div>
+      <div><p className="hk-eyebrow">Hotel operations / Room care</p><h1>Housekeeping</h1><p>{canHousekeep ? "Find rooms to clean and inspect this shift." : "Track each room from cleaning to inspection and Front Desk readiness."}</p></div>
     </div>
     {!canHousekeep && <>{summary}{suggestionsPanel}</>}
-    <HavenDataToolbar
-      label="Search and filter the room-care queue"
-      filtersLayout="compact"
-      search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search the room-care queue" placeholder={canHousekeep ? "Search room or task" : "Search the room-care queue..."} />}
-      advancedFilters={canHousekeep ? <details className="hk-disclosure hk-filters">
-        <summary>Filters{workType !== "all" || workStatus !== "all" ? " (active)" : ""}</summary>
-        <div>{filters}</div>
-      </details> : filters}
-      resultCount={canHousekeep ? undefined : visibleCount}
-      resultNoun={`task${visibleCount !== 1 ? "s" : ""} of ${queueItems.length}`}
-      hasActiveFilters={hasActiveFilters}
-      onClearFilters={() => { setSearch(""); setWorkType("all"); setWorkStatus("all"); }}
-    />
-    {!canHousekeep && <ol className="hk-flow" aria-label="Typical room-care path">
-      <li>Pending</li><li>In progress</li><li>Inspection</li><li>Ready</li>
-    </ol>}
-    <div className={`hk-handoff-layout${detailOpen ? " hk-handoff-detail-open" : ""}`}>
+    <div ref={layoutRef} className={`hk-handoff-layout${detailOpen ? " hk-handoff-detail-open" : ""}`}>
     <section className="data-panel hk-queue" aria-label="Room care queue">
+      <header className="hk-queue-head"><div><span className="hk-eyebrow">Room turnover</span><h2>Shared room queue <small>{visibleCount}</small></h2></div><p>Select a room to review its handoff.</p></header>
+      <HavenDataToolbar
+        label="Search and filter the room-care queue"
+        filtersLayout="compact"
+        search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search the room-care queue" placeholder="Search room or staff" />}
+        advancedFilters={<details className="hk-disclosure hk-filters">
+          <summary>Filters{workType !== "all" || workStatus !== "all" ? " (active)" : ""}</summary>
+          <div>{filters}</div>
+        </details>}
+        hasActiveFilters={hasActiveFilters}
+        onClearFilters={() => { setSearch(""); setWorkType("all"); setWorkStatus("all"); }}
+      />
       {queueItems.length === 0 && <div className="empty"><Search /><h3>No records found</h3><p>No matching operational records are available.</p></div>}
       {actionable.map(({ key, title, hint, icon: Icon }) => <section key={key} className={`hk-queue-group${key === primaryKey ? " hk-group-primary" : ""}`} aria-label={title}>
         <header><h3><Icon size={14} aria-hidden="true" />{title}<i>{groups[key].length}</i></h3>{(key !== "my_tasks" || groups[key].length > 0) && <p>{hint}</p>}</header>
@@ -240,6 +244,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
     </section>
     {selected && <RoomHandoff item={selected} canHousekeep={canHousekeep} housekeepingAction={housekeepingAction} onBack={() => setDetailOpen(false)} />}
     </div>
+    <details className="data-panel hk-disclosure hk-workforce"><summary>Workforce availability <span>Shift and assignment connection</span></summary><WorkforcePanel compact /></details>
     {canHousekeep && <>
       {showGuestStrip && <section className="data-panel hk-guest-strip" aria-label="Guest service requests">
         <span className="hk-guest-icon" aria-hidden="true"><Bell size={16} /></span>
@@ -254,10 +259,10 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
         <summary>Suggested assignments ({liveSuggestions.length})</summary>
         <div className="hk-overview-content">{suggestionsPanel}</div>
       </details>}
-      <ol className="hk-flow" aria-label="Typical room-care path">
-        <li>Pending</li><li>In progress</li><li>Inspection</li><li>Ready</li>
-      </ol>
     </>}
+    <ol className="hk-flow" aria-label="Typical room-care path">
+      <li>Pending</li><li>In progress</li><li>Inspection</li><li>Ready</li>
+    </ol>
   </>;
   return <div className={canHousekeep ? "housekeeping-workspace hk-worker-queue" : "housekeeping-workspace"}>{content}</div>;
 }
@@ -325,31 +330,20 @@ function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingActi
   const dndActive = item.dnd_active === true;
   const stayServiceTask = ["stayover_cleaning", "guest_request"].includes(type);
   const isTurnover = type === "checkout_cleaning";
-  const created = isTurnover ? `checked out ${when(item.created_at) ?? "recently"}` : `created ${time(item.created_at) ?? "recently"}`;
-  const arrival = item.next_arrival ? `next arrival ${day(item.next_arrival)}` : null;
+  const created = isTurnover ? `Checked out ${when(item.created_at) ?? "recently"}` : `Created ${time(item.created_at) ?? "recently"}`;
+  const arrival = item.next_arrival ? `Arrival ${day(item.next_arrival)}` : "No arrival scheduled";
   return <article className="hk-queue-card" aria-label={`Room ${label(item.room_number)}`} data-selected={selected}>
     <div className="hk-queue-main">
       <header>
-        <b>Room {label(item.room_number)}</b>
-        <span className="hk-queue-type">{label(item.room_type)}</span>
-        <StatusBadge status={String(item.priority)} label={label(item.priority)} />
-        <StatusBadge status={status} label={label(status)} />
+        <div className="hk-queue-room"><b>Room {label(item.room_number)}</b><span className="hk-queue-type">{label(item.room_type)} · {label(type)}</span></div>
+        <div className="hk-queue-state"><StatusBadge status={status} label={label(status)} />{["high", "urgent"].includes(String(item.priority)) && <StatusBadge status={String(item.priority)} label={label(item.priority)} />}</div>
         {item.maintenance_blocked === true && <span className="badge maintenance">maintenance</span>}
         {dndActive && <span className="badge attention">Do Not Disturb</span>}
       </header>
-      <p className="hk-queue-service"><strong>{label(type)}</strong> · {label(item.task)}</p>
-      <small>
-        {created}{item.assigned_to && item.assigned_to !== "Unassigned" ? ` · ${label(item.assigned_to)}` : " · unassigned"}
-        {item.started_at ? ` · started ${when(item.started_at)}` : ""}
-        {item.completed_at ? ` · completed ${when(item.completed_at)}` : ""}
-        {arrival ? ` · ${arrival}` : ""}
-      </small>
-      <small>
-        Room state: <StatusBadge status={String(item.room_housekeeping)} label={label(item.room_housekeeping)} />
-        {String(item.inspection_status) === "pending" ? " · awaiting inspection" : ""}
-        {String(item.inspection_status) === "failed" ? ` · inspection failed: ${label(item.inspection_reason)}` : ""}
-        {String(item.inspection_status) === "passed" ? " · inspection passed" : ""}
-      </small>
+      <p className="hk-queue-service">{label(item.task)}</p>
+      <div className="hk-queue-meta"><span>{arrival}</span><span>{item.assigned_to && item.assigned_to !== "Unassigned" ? label(item.assigned_to) : "Unassigned"}</span></div>
+      <small>{created}{item.started_at ? ` · Started ${when(item.started_at)}` : ""}{item.completed_at ? ` · Completed ${when(item.completed_at)}` : ""}</small>
+      <small>Room state: <StatusBadge status={String(item.room_housekeeping)} label={label(item.room_housekeeping)} />{String(item.inspection_status) === "pending" ? " · awaiting inspection" : ""}{String(item.inspection_status) === "failed" ? ` · inspection failed: ${label(item.inspection_reason)}` : ""}{String(item.inspection_status) === "passed" ? " · inspection passed" : ""}</small>
       {item.service_outcome && <small>Service outcome: {label(item.service_outcome)}{item.service_outcome_note ? ` · ${item.service_outcome_note}` : ""}</small>}
     </div>
     <div className="hk-queue-actions">
@@ -365,7 +359,7 @@ function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingActi
       {item.maintenance_blocked === true && <button className="table-action" onClick={onViewMaintenance}>View work order</button>}
       {canCoordinate && status !== "completed" && <button className="table-action" onClick={() => coordinate(item)}>Prioritize</button>}
       <button className="table-action" onClick={() => onViewRoom(item)}>Room Details</button>
-      <button className="table-action" onClick={onSelect}>View handoff</button>
+      <button className="table-action hk-queue-open" onClick={onSelect}>{selected ? "Viewing handoff" : "View handoff"}</button>
       {canHousekeep && assignedElsewhere && ["pending", "assigned", "deferred", "in_progress"].includes(status) && <span>Assigned to another Housekeeping worker</span>}
       {!canHousekeep && !canCoordinate && <span>View only</span>}
     </div>
