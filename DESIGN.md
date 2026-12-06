@@ -303,6 +303,24 @@ forms preserve the existing portal/arrival shell. Labels, draft preservation,
 stable retry keys, truthful status/error feedback and keyboard focus are part of
 the workflow; no prototype/sample records are wired into production screens.
 
+**Staff Cash & Shifts integration (2026-12-05, local):** Front Desk and
+Accounting Shift history expands the selected ledger row in place, with its
+recorded count, variance and close note; the full record, movement list and
+Accounting reconciliation remain available through their existing controls.
+Search, status and page changes close the expansion. Operational Handover now
+opens with a role-scoped unresolved follow-up from authorized records, and its
+button focuses that record in the log. Owner Financial Overview adds read-only
+drawer counts and a searchable, expandable cash shift history from the Owner
+ledger. These views use the existing Cash & Shifts ivory/forest tokens and staff
+or Owner theme tokens in light and dark modes. Cash permissions are unchanged.
+Each Shift history control names its action (View details or Hide details); the
+expanded information sits in a labeled, inset surface with a border and brand
+accent so the clickable row and its contents remain visually distinct.
+The Shift history rows behave as a single-open disclosure: details slide open
+beneath the selected row and slide closed on repeat activation or a different
+selection. Escape closes an open row, and reduced-motion users get an immediate
+state change. Collapsed details stay outside keyboard and screen reader access.
+
 **Front Desk age verification (2026-11-22):** The Staying guests panel shows the
 scheduled check-in date and the primary guest's current age requirement. The
 inline form shows one evidence field at a time and records the Front Desk ID

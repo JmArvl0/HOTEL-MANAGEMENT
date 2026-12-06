@@ -70,6 +70,11 @@ explicit dialog whose Cancel sends no request, including balanced shifts.
 Existing cash roles, routes, locking and financial RPCs are unchanged. No schema
 change or deployment accompanies this UI work. See
 `docs/qa/cash-shifts-ui-implementation-2026-11-04.md` for verification limits.
+The 2026-12-05 staff integration expands a selected cash shift directly beneath
+its history row, while keeping full record and Accounting reconciliation actions.
+Operational Handover highlights an authorized unresolved follow-up for each
+operational role. Owner Financial Overview shows read-only drawer status and
+shift history from its existing ledger response; Admin gains no cash access.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
 the open drawer shown in Refunds. The payout and drawer close share a lock, so

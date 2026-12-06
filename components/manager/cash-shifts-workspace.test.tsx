@@ -131,16 +131,50 @@ describe("Cash & Shifts workspace", () => {
     await screen.findByText(/Its recorded variance remains -₱70.00/);
     expect(writes).toEqual(["/api/accounting/cash-shifts/previous-drawer"]);
   });
-  it("keeps historical details, all pages and current operations available independently", async () => {
+  it("expands the selected history row, closes it on filters, and keeps full records available", async () => {
     stubReads(); const shifts = [active, ...Array.from({ length: 11 }, (_, i) => ({ ...closed, id: `history-${i}`, staff_name: `Cashier ${i}` }))];
-    render(<CashShiftsWorkspace {...props()} ledger={ledger(shifts)} />); await screen.findByText(/No unresolved cash follow-up appears/);
+    const p = props(); const { rerender } = render(<CashShiftsWorkspace {...p} ledger={ledger(shifts)} />); await screen.findByText(/No unresolved cash follow-up appears/);
     fireEvent.click(screen.getByRole("button", { name: "Next page of matching shifts" }));
-    fireEvent.click(screen.getByRole("button", { name: "View shift history-10" }));
+    const toggle = screen.getByRole("button", { name: "View shift history-10 details" });
+    expect(toggle.getAttribute("aria-controls")).toBe("cash-shift-detail-history-10");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(toggle.textContent).toContain("Hide details");
+    const details = screen.getByRole("region", { name: "Shift history-10 details" });
+    expect(within(details).getByText("SHIFT DETAILS")).toBeTruthy();
+    expect(within(details).getByText("Count verified, shortage retained")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(toggle, { key: "Escape" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(screen.queryByRole("region", { name: "Shift history-10 details" })).toBeNull();
+    fireEvent.click(toggle);
+    fireEvent.change(screen.getByLabelText("Shift status"), { target: { value: "reconciled" } });
+    expect(screen.queryByRole("region", { name: "Shift history-10 details" })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Shift status"), { target: { value: "all" } });
+    fireEvent.click(screen.getByRole("button", { name: "Next page of matching shifts" }));
+    fireEvent.click(screen.getByRole("button", { name: "View shift history-10 details" }));
+    rerender(<CashShiftsWorkspace {...p} search="Cashier 3" ledger={ledger(shifts)} />);
+    expect(screen.queryByRole("region", { name: "Shift history-10 details" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View shift history-3 details" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open full record for shift history-3" }));
     const dialog = screen.getByRole("dialog");
     expect(within(dialog).getByText("Count verified, shortage retained")).toBeTruthy();
     expect(within(dialog).getByText("Net collected")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
     expect(screen.getByRole("heading", { name: "Current shift" })).toBeTruthy();
+  });
+  it("highlights a real assigned handover for the current staff role", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => reply({ data: { staff: [{ id: "maria", name: "Maria Santos", role: "front_desk" }], handovers: [{ id: "arrival", source_type: "reservation", source_id: "stay-1", submitted_by: "john", follow_up_user_id: "maria", summary: "Confirm late arrival at the desk", submitted_at: "2026-11-04T07:02:00+08:00", acknowledged_at: null, resolved_at: null }] } })));
+    render(<OperationalHandoverPanel role="front_desk" actorId="maria" />);
+    const focus = await screen.findByRole("region", { name: "Shift follow-up" });
+    expect(within(focus).getByText("Confirm late arrival at the desk")).toBeTruthy();
+    expect(within(focus).getByText("Maria Santos")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Resolved" }));
+    expect(screen.queryByText("Confirm late arrival at the desk", { selector: "h3" })).toBeNull();
+    fireEvent.click(within(focus).getByRole("button", { name: "View handover in log" }));
+    await waitFor(() => expect(document.activeElement?.id).toBe("cash-follow-up-arrival"));
   });
   it("keeps cash usable if handovers fail and does not convert that error into a zero count", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "Unavailable" }, 503)));
@@ -166,7 +200,7 @@ describe("Cash & Shifts workspace", () => {
   it("focuses the authorized handover record when navigating to existing Operational Handover", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({ data: { staff: [], handovers: [{ id: "focused-record", source_type: "cash_shift", source_id: "previous-drawer", submitted_by: "john", follow_up_user_id: "maria", summary: "Selected cash follow-up", submitted_at: "2026-11-04T07:02:00+08:00", acknowledged_at: null, resolved_at: null }] } })));
     render(<OperationalHandoverPanel role="front_desk" actorId="maria" focusId="focused-record" />);
-    await screen.findByText("Selected cash follow-up");
+    await screen.findByRole("region", { name: "Shift follow-up" });
     await waitFor(() => expect(document.activeElement?.id).toBe("cash-follow-up-focused-record"));
     expect(screen.getByRole("button", { name: "Acknowledge" })).toBeTruthy();
   });
