@@ -72,6 +72,51 @@ describe("HousekeepingQueuePanel summary cards", () => {
 });
 
 describe("HousekeepingQueuePanel workspace", () => {
+  it("shows the selected room's live handoff and switches it from the queue", () => {
+    const first = task({ id: "t205", room_number: "205", notes: "Replace extra pillows.", next_arrival: "2026-12-05" });
+    const second = task({ id: "t301", room_number: "301", notes: "Check minibar stock.", next_arrival: "2026-12-06" });
+    renderPanel([first, second]);
+    const handoff = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(handoff).getByRole("heading", { name: "Room 205" })).toBeTruthy();
+    expect(handoff.textContent).toContain("Replace extra pillows.");
+    expect(handoff.textContent).toContain("2026-12-05");
+    const nextRoom = screen.getByRole("article", { name: "Room 301" });
+    fireEvent.click(within(nextRoom).getByRole("button", { name: "View handoff" }));
+    expect(within(handoff).getByRole("heading", { name: "Room 301" })).toBeTruthy();
+    expect(handoff.textContent).toContain("Check minibar stock.");
+    expect(handoff.textContent).not.toContain("Replace extra pillows.");
+  });
+
+  it("routes handoff pass and reclean choices through Housekeeping inspection only", () => {
+    const item = task({ status: "completed", inspection_status: "pending", completed_at: nowIso, room_housekeeping: "inspection" });
+    const action = vi.fn();
+    render(<HousekeepingQueuePanel role="housekeeping" userId="u1" items={[item]} search="" setSearch={noop}
+      housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const handoff = screen.getByRole("region", { name: "Selected room handoff" });
+    fireEvent.click(within(handoff).getByRole("button", { name: "Pass inspection" }));
+    fireEvent.click(within(handoff).getByRole("button", { name: "Fail / reclean" }));
+    expect(action).toHaveBeenNthCalledWith(1, item, "inspect", "passed");
+    expect(action).toHaveBeenNthCalledWith(2, item, "inspect", "failed");
+    cleanup();
+    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[item]} search="" setSearch={noop}
+      housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const frontDeskHandoff = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(frontDeskHandoff).queryByRole("button", { name: "Pass inspection" })).toBeNull();
+    expect(within(frontDeskHandoff).queryByRole("button", { name: "Fail / reclean" })).toBeNull();
+  });
+
+  it("never presents a maintenance-held room as ready after inspection", () => {
+    const released = task({ status: "completed", inspection_status: "passed", room_housekeeping: "clean", room_status: "available", completed_at: nowIso });
+    renderPanel([released]);
+    expect(screen.getByRole("region", { name: "Room readiness" }).textContent).toContain("Ready for Front Desk");
+    expect(screen.getByRole("list", { name: "Room turnover progress" }).querySelectorAll('[data-state="done"]')).toHaveLength(4);
+    cleanup();
+    renderPanel([task({ ...released, maintenance_blocked: true })]);
+    const handoff = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(handoff).getByRole("region", { name: "Room readiness" }).textContent).toContain("Repair blocks room release");
+    expect(handoff.textContent).not.toContain("Ready for Front Desk");
+  });
+
   it("keeps inspection available to Housekeeping even when another worker cleaned", () => {
     renderPanel([task({ status: "completed", assigned_user_id: "other", inspection_status: "pending", completed_at: nowIso })]);
     expect(screen.getByRole("button", { name: "Inspect" })).toBeTruthy();

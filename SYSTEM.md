@@ -1355,6 +1355,11 @@ maintenance hold. Within each stage, cards sort by stored priority, next arrival
 the room's recorded state. Actions
 reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
 front desk views. Readiness is decided by the audited workflow, not by the view.
+The live queue also exposes a selected Room Handoff pane to Housekeeping, Manager, and Front Desk.
+It reads the current task and room state, arrival date, assignee, service notes, and recorded
+timestamps. Inspection Pass and Fail open the existing guarded form with the chosen result;
+failure still requires a reason. The pane grants no new role access and never infers a check-in
+time from the arrival date.
 
 **Suggested assignments** (roadmap Phase 6 — advisory only). `GET /api/housekeeping/
 assignment-suggestions` (housekeeping/manager/owner/admin) returns a suggested plan for the queue's
