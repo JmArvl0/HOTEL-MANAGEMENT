@@ -1,40 +1,13 @@
 .app-shell .cash-workspace {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-template-rows: none;
-  grid-template-areas:
-    "heading heading"
-    "tabs tabs"
-    "attention attention"
-    "current current"
-    "reconciliation handover"
-    "movements movements"
-    "history history";
-  gap: 14px;
+  display: block;
   width: min(100%, 1500px);
   padding: 24px 28px 44px;
 }
-.app-shell .cash-workspace:has(>.cash-feedback) {
-  grid-template-rows: none;
-  grid-template-areas:
-    "feedback feedback"
-    "heading heading"
-    "tabs tabs"
-    "attention attention"
-    "current current"
-    "reconciliation handover"
-    "movements movements"
-    "history history";
-}
-.app-shell .cash-workspace:has(.cash-shift-panel) {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "heading" "tabs" "shift";
-}
-.app-shell .cash-workspace:has(.cash-shift-panel):has(>.cash-feedback) {
-  grid-template-areas: "feedback" "heading" "tabs" "shift";
-}
-.app-shell .cash-drawer-panel,
-.app-shell .cash-operational-grid { display: contents; }
-.app-shell .cash-current-stack { grid-area: current; }
+.app-shell .cash-drawer-panel { display: block; }
+.app-shell .cash-operational-grid { display: grid; grid-template-columns: minmax(0, 1fr) 285px; align-items: start; gap: 14px; }
+.app-shell .cash-current-stack { grid-area: auto; gap: 14px; }
+.app-shell .cash-rail { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; min-width: 0; }
+.app-shell .cash-rail > :is(.cash-reconciliation, .cash-handovers) { grid-area: auto; }
 .app-shell .cash-current { padding: 21px; }
 .app-shell .cash-current .cash-section-heading { align-items: flex-start; }
 .app-shell .cash-current h2 { margin-top: 4px; font-size: 20px; letter-spacing: -.025em; }
@@ -67,34 +40,38 @@
 .app-shell .cash-drawer-foot strong { display: block; font-size: 13px; }
 .app-shell .cash-drawer-foot p { margin-top: 3px; color: inherit; font-size: 11px; }
 .app-shell .cash-drawer-action { flex: none; min-height: 44px; }
-.app-shell .cash-current .cash-lifecycle { margin-top: 16px; padding-top: 12px; }
+.app-shell .cash-next-steps-disclosure { min-width: 0; overflow: hidden; border: 1px solid var(--cash-line); border-radius: 10px; background: var(--cash-surface); }
+.app-shell .cash-next-steps-disclosure > summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 49px; padding: 11px 16px; color: var(--cash-forest); font-size: 12px; font-weight: 700; cursor: pointer; list-style: none; }
+.app-shell .cash-next-steps-disclosure > summary::-webkit-details-marker { display: none; }
+.app-shell .cash-next-steps-disclosure[open] > summary svg { transform: rotate(180deg); }
+.app-shell .cash-next-steps-disclosure > .cash-next-steps { border: 0; border-top: 1px solid var(--cash-line); border-radius: 0; }
 .app-shell .cash-current-empty { display: grid; gap: 12px; }
 .app-shell .cash-current-empty p { max-width: 62ch; font-size: 13px; }
 .app-shell .cash-current-empty .cash-button { justify-self: start; }
-.app-shell .cash-workspace-heading { grid-area: heading; margin-bottom: 5px; }
+.app-shell .cash-workspace-heading { grid-area: auto; margin-bottom: 18px; }
 .app-shell .cash-workspace-heading h1 { margin: 4px 0 3px; font-size: clamp(28px, 2.4vw, 38px); font-weight: 680; letter-spacing: -.04em; }
 .app-shell .cash-workspace-heading p { font-size: 14px; }
 .app-shell .cash-eyebrow { display: block; color: var(--cash-forest); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
-.app-shell .cash-workspace-tabs { grid-area: tabs; display: flex; gap: 5px; border-bottom: 1px solid var(--cash-line); }
+.app-shell .cash-workspace-tabs { grid-area: auto; display: flex; gap: 5px; margin-bottom: 14px; border-bottom: 1px solid var(--cash-line); }
 .app-shell .cash-workspace-tabs button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 9px 15px; border: 0; border-bottom: 3px solid transparent; background: transparent; color: var(--cash-muted); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .app-shell .cash-workspace-tabs button[aria-selected="true"] { border-bottom-color: var(--cash-forest); color: var(--cash-forest); }
 .app-shell .cash-workspace-tabs button:hover { color: var(--cash-ink); }
-.app-shell .cash-attention { grid-area: attention; border: 1px solid var(--cash-line); background: var(--cash-surface); color: var(--cash-muted); }
+.app-shell .cash-attention { grid-area: auto; margin-bottom: 14px; border: 1px solid var(--cash-line); background: var(--cash-surface); color: var(--cash-muted); }
 .app-shell .cash-attention > svg { color: var(--cash-forest); }
 .app-shell .cash-reconciliation,
 .app-shell .cash-handovers { min-width: 0; border: 1px solid var(--cash-line); border-radius: 11px; background: var(--cash-surface); }
-.app-shell .cash-reconciliation { grid-area: reconciliation; padding: 18px; }
+.app-shell .cash-reconciliation { grid-area: auto; padding: 18px; }
 .app-shell .cash-reconciliation h2 { font-size: 18px; }
 .app-shell .cash-reconciliation p { margin: 10px 0; font-size: 13px; }
 .app-shell .cash-reconciliation > .cash-text-action { display: block; margin-top: 8px; }
-.app-shell .cash-handovers { grid-area: handover; }
+.app-shell .cash-handovers { grid-area: auto; }
 .app-shell .cash-handovers .cash-panel-heading { padding: 18px 18px 0; }
 .app-shell .cash-handovers .cash-panel-heading h2 { margin-top: 4px; font-size: 18px; }
 .app-shell .cash-handover-intro { padding: 0 18px; margin-top: 10px; color: var(--cash-muted); font-size: 13px; }
 .app-shell .cash-handovers .cash-empty { padding: 12px 18px; font-size: 12px; }
 .app-shell .cash-handover-preview { margin: 0 18px 12px; }
 .app-shell .cash-handovers .cash-table-note { padding: 10px 18px; }
-.app-shell .cash-movements { grid-area: movements; overflow: hidden; }
+.app-shell .cash-movements { grid-area: auto; margin-top: 14px; overflow: hidden; }
 .app-shell .cash-movements .cash-panel-heading { padding: 18px 20px 14px; }
 .app-shell .cash-movements .cash-panel-heading h2 { margin-top: 4px; font-size: 18px; }
 .app-shell .cash-movement-list { border-top: 1px solid var(--cash-line); }
@@ -107,7 +84,7 @@
 .app-shell .cash-movement time { color: var(--cash-muted); font-size: 11px; }
 .app-shell .cash-movement b { min-width: 112px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
 .app-shell .cash-movement b.cash-movement-negative { color: var(--cash-warning); }
-.app-shell .cash-history { grid-area: history; display: block; min-width: 0; overflow: hidden; }
+.app-shell .cash-history { grid-area: auto; display: block; min-width: 0; margin-top: 14px; overflow: hidden; }
 .app-shell .cash-history-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; }
 .app-shell .cash-history-heading h2 { margin-top: 4px; font-size: 18px; }
 .app-shell .cash-history-heading p { margin-top: 4px; font-size: 12px; }
@@ -137,7 +114,7 @@
 .app-shell .cash-history-detail-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
 .app-shell .cash-history-total,
 .app-shell .cash-history > .cash-custody { padding: 10px 20px; margin: 0; font-size: 11px; }
-.app-shell .cash-shift-panel { grid-area: shift; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, .8fr); gap: 14px; }
+.app-shell .cash-shift-panel { grid-area: auto; display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(270px, .8fr); gap: 14px; }
 .app-shell .cash-shift-primary,
 .app-shell .cash-shift-boundary { padding: 21px; }
 .app-shell .cash-shift-summary { margin: 18px 0; max-width: 68ch; font-size: 15px; }
@@ -147,15 +124,13 @@
 .app-shell .cash-shift-facts strong { font-size: 13px; }
 .app-shell .cash-shift-boundary p { margin-top: 10px; font-size: 13px; }
 @media (max-width: 1150px) {
-  .app-shell .cash-workspace,
-  .app-shell .cash-workspace:has(>.cash-feedback) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "heading" "tabs" "attention" "current" "reconciliation" "handover" "movements" "history"; }
-  .app-shell .cash-workspace:has(>.cash-feedback) { grid-template-areas: "feedback" "heading" "tabs" "attention" "current" "reconciliation" "handover" "movements" "history"; }
-  .app-shell .cash-workspace:has(.cash-shift-panel) { grid-template-areas: "heading" "tabs" "shift"; }
-  .app-shell .cash-workspace:has(.cash-shift-panel):has(>.cash-feedback) { grid-template-areas: "feedback" "heading" "tabs" "shift"; }
+  .app-shell .cash-operational-grid { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .cash-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell .cash-shift-panel { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 650px) {
   .app-shell .cash-workspace { padding: 16px 12px 30px; }
+  .app-shell .cash-rail { grid-template-columns: minmax(0, 1fr); }
   .app-shell .cash-workspace-tabs button { flex: 1; justify-content: center; padding-inline: 7px; }
   .app-shell .cash-shift-facts { grid-template-columns: minmax(0, 1fr); }
   .app-shell .cash-movement { grid-template-columns: 35px minmax(0, 1fr) auto; gap: 8px; padding-inline: 13px; }

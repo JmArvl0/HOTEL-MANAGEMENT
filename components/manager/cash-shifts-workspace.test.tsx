@@ -27,6 +27,16 @@ function review() { fireEvent.click(screen.getAllByRole("button", { name: "Revie
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Cash & Shifts workspace", () => {
+  it("keeps closed-drawer follow-up available without expanding it ahead of activity", async () => {
+    stubReads();
+    render(<CashShiftsWorkspace {...props()} ledger={ledger([closed])} />);
+    const summary = screen.getByText("Review closed drawer follow-up and daily report");
+    const disclosure = summary.closest("details") as HTMLDetailsElement;
+    expect(disclosure.open).toBe(false);
+    fireEvent.click(summary);
+    expect(disclosure.open).toBe(true);
+    expect(within(disclosure).getByRole("region", { name: "Drawer closed next steps" })).toBeTruthy();
+  });
   it("switches between the cash drawer and a real shift handover without losing the drawer", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => reply(url === "/api/staff/handovers" ? { data: { staff: [{ id: "maria", name: "Maria Santos", role: "front_desk" }], handovers: [{ id: "follow-up", source_type: "cash_shift", source_id: "current-drawer", submitted_by: "maria", follow_up_user_id: "maria", summary: "Confirm the drawer note with the next shift", submitted_at: "2026-11-04T07:02:00+08:00", acknowledged_at: null, resolved_at: null }] } } : readReply(url))));
     render(<CashShiftsWorkspace {...props()} />);
@@ -214,7 +224,7 @@ describe("Cash & Shifts workspace", () => {
   });
   it("offers opening without fabricating an active drawer and retains recorded reconciled shortages", async () => {
     stubReads(); const p = props(); render(<CashShiftsWorkspace {...p} ledger={ledger([{ ...closed, status: "reconciled" }])} />);
-    await screen.findByText(/No unresolved cash follow-up appears/); expect(screen.getByRole("heading", { name: "No drawer is open" })).toBeTruthy();
+    await screen.findByText(/No unresolved cash follow-up appears/); expect(screen.getByText("No drawer is open. Cash payments require an open drawer.")).toBeTruthy();
     fireEvent.click(screen.getAllByRole("button", { name: "Open cash shift" })[0]); expect(p.onOpen).toHaveBeenCalledOnce();
     expect(screen.getAllByText("Short by").length).toBeGreaterThan(0); expect(screen.queryByRole("button", { name: /Reconcile shift/ })).toBeNull();
   });
