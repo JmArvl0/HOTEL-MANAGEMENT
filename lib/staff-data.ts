@@ -1,6 +1,6 @@
 import { toCentavos, fromCentavos, hotelToday } from "@/lib/booking";
 import { demoStore } from "@/lib/demo-store";
-import { canAccess, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
+import { canAccess, canCollectPayment, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
 import { supabase } from "@/lib/supabase";
 import type { RecordItem, Resource, Role } from "@/lib/types";
 import { readAllRows } from "@/lib/read-all-rows";
@@ -103,7 +103,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     const roomGroups = batches(tasks.map(item => item.room_id));
     const userGroups = batches(tasks.map(item => item.assigned_user_id));
     const [rooms, blocks, arrivals, users, inHouse] = (await Promise.all([
-      Promise.all(roomGroups.map(ids => readAllRows(() => db.from("rooms").select("id,type,floor,status,housekeeping").in("id", ids)))).then(rows => rows.flat()),
+      Promise.all(roomGroups.map(ids => readAllRows(() => db.from("rooms").select("id,type,floor,status,housekeeping,readiness_task_id").in("id", ids)))).then(rows => rows.flat()),
       Promise.all(roomGroups.map(ids => readAllRows(() => db.from("maintenance_orders").select("id,room_id,priority").in("room_id", ids).in("status", ["open", "assigned", "in_progress", "waiting_parts", "deferred"]).in("serviceability_impact", ["blocked", "out_of_service"])))).then(rows => rows.flat()),
       Promise.all(roomGroups.map(ids => readAllRows(() => db.from("reservations").select("id,room_id,check_in,expected_arrival").in("room_id", ids).in("status", ["pending", "confirmed"]).gte("check_in", today).order("check_in").order("expected_arrival", { nullsFirst: false })))).then(rows => rows.flat()),
       Promise.all(userGroups.map(ids => readAllRows(() => db.from("user_accounts").select("id,name").in("id", ids)))).then(rows => rows.flat()),
@@ -124,8 +124,13 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
       const arrival = arrivalByRoom.get(item.room_id ?? "");
       const activeReservationId = item.reservation_id && activeStays.has(item.reservation_id)
         ? item.reservation_id : stayByRoom.get(item.room_id) ?? null;
+      const inspectionSuperseded = item.inspection_status === "pending" && (
+        item.task_type === "guest_request" || item.task_type === "stayover_cleaning"
+        || Boolean(room?.readiness_task_id && room.readiness_task_id !== item.id)
+      );
       return {
         ...item,
+        inspection_status: inspectionSuperseded ? "superseded" : item.inspection_status,
         reservation_id: role === "housekeeping" ? undefined : item.reservation_id,
         assigned_to: namesById.get(item.assigned_user_id ?? "") ?? item.assignee ?? "Unassigned",
         room_type: room?.type ?? null, room_floor: room?.floor ?? null, room_status: room?.status ?? null,
@@ -296,7 +301,7 @@ export async function getStaffReservation(id: string, role: Role) {
     supabase.from("folio_charges").select("id,description,category,amount,status,source,created_at").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("financial_adjustments").select("id,transaction_type,direction,amount,reason,source_charge_id,created_at").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("refund_requests").select("id,eligible_amount,refund_basis_points,status,reference,created_at,processed_at").eq("reservation_id",id).order("created_at",{ascending:false}),
-    supabase.from("financial_documents").select("id,document_number,document_type,created_at").eq("reservation_id",id).order("created_at",{ascending:false}),
+    supabase.from("financial_documents").select("id,document_number,document_type,created_at,folio_stage:snapshot->>folioStage").eq("reservation_id",id).order("created_at",{ascending:false}),
     operational ? supabase.from("reservation_change_requests").select("id,requested_check_in,requested_check_out,requested_room_type,reason,status,created_at").eq("reservation_id",id).order("created_at",{ascending:false}) : Promise.resolve({data:[]}),
     operational ? supabase.from("reservation_room_assignments").select("id,room_id,check_in,check_out,assigned_at,released_at,status,reason,is_upgrade").eq("reservation_id",id).order("assigned_at",{ascending:false}) : Promise.resolve({data:[]}),
     operational ? supabase.from("guest_requests").select("id,request,department,priority,status,created_at").eq("reservation_id",id).order("created_at",{ascending:false}) : Promise.resolve({data:[]}),
@@ -316,7 +321,11 @@ export async function getStaffReservation(id: string, role: Role) {
   }
   const closedAction = reservation.status === "cancelled" ? "cancel_reservation" : reservation.status === "no_show" ? "reservation_no_show" : null;
   const closed = closedAction && role !== "accounting" ? await supabase.from("audit_logs").select("created_at").eq("entity_type", "reservation").eq("entity_id", id).eq("action", closedAction).order("created_at", { ascending: false }).limit(1).maybeSingle() : null;
-  return { reservation, guest, invoice: invoice as RecordItem | null, payments: (payments ?? []) as RecordItem[], charges:(charges??[])as RecordItem[], adjustments:(adjustments??[])as RecordItem[], refunds:(refunds??[])as RecordItem[], refundAttempts:refundAttempts as RecordItem[], documents:(documents??[])as RecordItem[], changeRequests:(changeRequests??[])as RecordItem[], assignments:(assignments??[])as RecordItem[], requests:(requests??[])as RecordItem[], room:room as RecordItem|null, maintenance:(maintenance??[])as RecordItem[], transportation:(transportation??[])as RecordItem[], approvals:(approvals??[])as RecordItem[], turnover:(turnover?.[0] ?? null) as RecordItem|null, closedAt: closed?.data?.created_at ?? null };
+  const departureApproval = reservation.status === "checked_out" && Number(invoice?.balance) > 0 && canCollectPayment(role)
+    ? await supabase.from("manager_approval_requests").select("id").eq("reservation_id", id)
+      .eq("request_type", "checkout_exception").eq("status", "approved").eq("execution_status", "executed").limit(1).maybeSingle()
+    : null;
+  return { reservation, guest, invoice: invoice as RecordItem | null, payments: (payments ?? []) as RecordItem[], charges:(charges??[])as RecordItem[], adjustments:(adjustments??[])as RecordItem[], refunds:(refunds??[])as RecordItem[], refundAttempts:refundAttempts as RecordItem[], documents:(documents??[])as RecordItem[], changeRequests:(changeRequests??[])as RecordItem[], assignments:(assignments??[])as RecordItem[], requests:(requests??[])as RecordItem[], room:room as RecordItem|null, maintenance:(maintenance??[])as RecordItem[], transportation:(transportation??[])as RecordItem[], approvals:(approvals??[])as RecordItem[], turnover:(turnover?.[0] ?? null) as RecordItem|null, closedAt: closed?.data?.created_at ?? null, canCollectDepartureBalance: Boolean(departureApproval?.data) };
 }
 
 // Read-only room dossier: current state, room-type facts, physical booking history

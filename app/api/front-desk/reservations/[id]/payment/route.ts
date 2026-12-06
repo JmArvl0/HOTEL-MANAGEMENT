@@ -50,13 +50,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       }, { status: 409 });
     }
     const message = error.message.includes("PAYMENT_EXCEEDS_BALANCE")
-      ? "Payment exceeds the outstanding folio balance. Accounting can accept it as a folio credit."
+      ? "Payment exceeds the outstanding folio balance. Collect the exact remaining balance. Accounting can accept an overpayment only before departure."
       : error.message.includes("OVERPAYMENT_FORBIDDEN")
         ? "Accounting authorization is required to accept an overpayment."
         : error.message.includes("CASH_SHIFT_REQUIRED")
           ? "Open a cash shift in Cash & Shifts before collecting a cash payment."
           : error.message.includes("RESERVATION_NOT_PAYMENT_READY")
-            ? "Payments require an active reservation or a cancelled/no-show folio with a posted settlement."
+            ? "This folio is closed to collection. Review the balance and any approved departure arrangement."
             : "Unable to record payment.";
     return publicJson({ error: message }, { status: error.message.includes("FORBIDDEN") ? 403 : 409 });
   }

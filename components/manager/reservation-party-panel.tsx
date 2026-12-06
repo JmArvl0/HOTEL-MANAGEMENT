@@ -8,7 +8,7 @@ type DraftOccupant=Omit<Occupant,"occupantId"|"guestId"> & {occupantId?:string;g
 type Verification = { occupantId: string; checkInDate: string; version: number };
 const arrivalDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" });
 
-export default function ReservationPartyPanel({reservationId,editable=false,canSetDnd=false}:{reservationId:string;editable?:boolean;canSetDnd?:boolean}){
+export default function ReservationPartyPanel({reservationId,editable=false,canSetDnd=false,onChanged}:{reservationId:string;editable?:boolean;canSetDnd?:boolean;onChanged?:()=>void}){
  const url=`/api/staff/reservations/${encodeURIComponent(reservationId)}/guests`;
  const{data,error:loadError,loading,refresh,setData}=useHotelResource<Party>(url);
  const[draft,setDraft]=useState<DraftOccupant[]|null>(null),[name,setName]=useState(""),[newType,setNewType]=useState<Occupant["occupantType"]>("unknown");
@@ -37,6 +37,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
   try{
    const result=await hotelRequest<Party>(`/api/front-desk/reservations/${encodeURIComponent(reservationId)}/guests`,{members:payload,completeRegister,expectedVersion:data.version,idempotencyKey:retry.current.key});
    setData(result);setDraft(null);retry.current=null;setCompleteRegister(false);setNotice("Staying guests saved.");
+   onChanged?.();
   }catch(e){setError(userMessage((e as Error), "We couldn't confirm the update. Check the record before trying again."));}finally{setBusy(false);}
  }
  function openVerification(occupantId: string) {
@@ -72,6 +73,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
    setEvidence("");
    await refresh();
    setNotice("ID and age evidence recorded.");
+   onChanged?.();
   }catch(e){setError(userMessage((e as Error), "We couldn't confirm the update. Check the record before trying again."));}finally{setBusy(false);}
  }
  async function presence(member:DraftOccupant,action:"arrive"|"depart"){

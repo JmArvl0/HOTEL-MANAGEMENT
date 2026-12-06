@@ -296,7 +296,7 @@ function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingActi
         <span className="hk-queue-type">{item.room_floor != null ? `Floor ${item.room_floor} · ` : ""}{label(item.room_type)}</span>
         <StatusBadge status={String(item.priority)} label={label(item.priority)} className={item.priority === "normal" ? "hk-routine-priority" : undefined} />
         <StatusBadge status={status} label={label(status)} />
-        {item.maintenance_blocked === true && <span className="badge maintenance">maintenance</span>}
+        {item.maintenance_blocked === true && <span className="badge maintenance">Maintenance blocks release</span>}
         {dndActive && <span className="badge attention">Do Not Disturb</span>}
       </header>
       <p className="hk-queue-service"><strong>{label(type)}</strong> · {label(item.task)}</p>
@@ -314,13 +314,14 @@ function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingActi
         {String(item.inspection_status) === "pending" ? " · awaiting inspection" : ""}
         {String(item.inspection_status) === "failed" ? ` · inspection failed: ${label(item.inspection_reason)}` : ""}
         {String(item.inspection_status) === "passed" ? " · inspection passed" : ""}
+        {String(item.inspection_status) === "superseded" ? " · inspection superseded" : ""}
       </small>
       {item.service_outcome && <small>Service outcome: {label(item.service_outcome)}{item.service_outcome_note ? ` · ${item.service_outcome_note}` : ""}</small>}
     </div>
     <div className="hk-queue-actions">
-      {canWork && status === "in_progress" && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "complete")}>Complete Task</button>}
+      {canWork && status === "in_progress" && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "complete")}>{type === "guest_request" ? "Complete request" : "Complete Task"}</button>}
       {canHousekeep && String(item.inspection_status) === "pending" && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "inspect")}>Inspect</button>}
-      {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !(dndActive && type === "stayover_cleaning") && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "start")}>Start cleaning</button>}
+      {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !(dndActive && type === "stayover_cleaning") && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "start")}>{type === "guest_request" ? "Start request" : "Start cleaning"}</button>}
       {canWork && openTaskStatuses.includes(status) && type !== "inspection" && <button className="table-action" onClick={() => housekeepingAction(item, "assign")}>{item.assigned_user_id ? "Reassign" : "Claim"}</button>}
       {canWork && stayServiceTask && openTaskStatuses.includes(status) && !dndActive && item.active_reservation_id && onSetDnd && <button className="table-action" onClick={() => onSetDnd(item)}>Set DND</button>}
       {canWork && stayServiceTask && openTaskStatuses.includes(status) && !item.service_outcome && onServiceOutcome && <button className="table-action" onClick={() => onServiceOutcome(item, "service_declined")}>Guest declined</button>}

@@ -35,7 +35,7 @@ import { FORECAST_TABS, type ForecastTab } from "@/components/manager/forecast-w
 import forecastStyles from "@/components/manager/forecast-workspace.module.css";
 import { canCollectPayment, canEditGuestProfile, canManageReservation, canProcessRefund, canRequestApprovalType } from "@/lib/permissions";
 import HousekeepingShift from "@/components/manager/housekeeping-shift";
-import { NAV_GROUPS, NAV_ITEMS, canOpenSection, housekeepingSection, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; type ReservationDetail = { reservation: RecordItem; guest: RecordItem | null; invoice: RecordItem | null; payments: RecordItem[]; charges: RecordItem[]; adjustments: RecordItem[]; refunds: RecordItem[]; refundAttempts: RecordItem[]; documents: RecordItem[]; changeRequests: RecordItem[]; assignments: RecordItem[]; requests: RecordItem[]; room: RecordItem | null; maintenance: RecordItem[]; transportation?: RecordItem[]; approvals?: RecordItem[]; turnover?: RecordItem | null; closedAt?: string | null; }; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
+import { NAV_GROUPS, NAV_ITEMS, canOpenSection, housekeepingSection, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; type ReservationDetail = { reservation: RecordItem; guest: RecordItem | null; invoice: RecordItem | null; payments: RecordItem[]; charges: RecordItem[]; adjustments: RecordItem[]; refunds: RecordItem[]; refundAttempts: RecordItem[]; documents: RecordItem[]; changeRequests: RecordItem[]; assignments: RecordItem[]; requests: RecordItem[]; room: RecordItem | null; maintenance: RecordItem[]; transportation?: RecordItem[]; approvals?: RecordItem[]; turnover?: RecordItem | null; closedAt?: string | null; canCollectDepartureBalance?: boolean; }; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
 import { HavenNotificationPopover } from "@/components/ui/haven-notifications";
 import { HavenNotificationBell, ProfilePopover } from "@/components/ui";
 import { PageHeader } from "@/components/ui/Navigation";
@@ -153,6 +153,8 @@ const required = (message = "This field is required.") => (v: string | number | 
   const pendingTaskScroll = useRef<number | null>(null);
   const pendingRoomActions = useRef(new Set<string>());
   const retryRoomActions = useRef(new Map<string, Record<string, unknown>>());
+  const checkoutAttempts = useRef(new Map<string, string>());
+  const pendingDepartures = useRef(new Set<string>());
   const [queueStale, setQueueStale] = useState(false);
   const setSection = useCallback((target: Section) => {
     if (isHousekeeping) {
@@ -435,7 +437,75 @@ const required = (message = "This field is required.") => (v: string | number | 
   function extendStay(item: RecordItem) { setExtendStayOpen({ reservation: item, transportation: detail?.transportation }); } async function updateGuest(item: RecordItem) { const data = await dialogs.askForm({ title: "Edit stay contact", description: "These details apply to this reservation.", fields: [{ key: "phone", label: "Phone for this stay", type: "tel", defaultValue: String(item.guest_phone ?? detail?.guest?.phone ?? "") }, { key: "expectedArrival", label: "Expected arrival / operational arrival note", type: "text", defaultValue: String(item.expected_arrival ?? "") }, { key: "notes", label: "Operational guest notes / requests", type: "textarea", rows: 4, defaultValue: String(item.special_requests ?? "") }], submitText: "Save details" }); if (!data) return; const phone = String(data.phone); const expectedArrival = String(data.expectedArrival); const notes = String(data.notes); if (!phone && !expectedArrival && !notes) return; const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/guest`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: phone || undefined, expectedArrival: expectedArrival || undefined, notes: notes || undefined }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to update guest information.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Guest operational information updated and audited."); await viewReservation(item); } async function routeRequest(item: RecordItem) { const data = await dialogs.askForm({ title: "Route guest request", description: "Log and route a guest need to the responsible hotel team.", fields: [{ key: "department", label: "Route to", type: "select", required: true, defaultValue: "front_desk", options: options("front_desk", "housekeeping", "maintenance"), validation: required("Choose a department.") }, { key: "description", label: "Describe the guest request", type: "textarea", required: true, validation: required("Describe the guest request.") }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: options("normal", "high", "urgent"), validation: required("Choose a priority.") }], submitText: "Route request" }); if (!data) return; const department = String(data.department); const description = String(data.description); const priority = String(data.priority); const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/requests`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ department, description, priority }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to route request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Request routed to ${label(department)}.`); await viewReservation(item); } // Verify opens a preview modal (PaymentRecordDialog) so Accounting can
   // cross-reference the submitted proof against the reservation before
   // deciding — it never approves straight from the table row.
-  async function collectPayment(item: RecordItem) { setPaymentTarget(item); } async function postCharge(item: RecordItem) { const data = await dialogs.askForm({ title: "Post folio charge", description: "Add a charge to the guest folio. Folio corrections belong to Accounting adjustments, not charges.", fields: [{ key: "description", label: "Charge description", type: "text", required: true, validation: required("Describe the charge.") }, { key: "category", label: "Category", type: "select", required: true, defaultValue: "incidental", options: options("incidental", "room_service", "laundry", "minibar", "extension"), validation: required("Choose a supported folio category.") }, { key: "amount", label: "Charge amount (PHP)", type: "number", required: true, min: 0.01, step: 0.01, validation: positive("Enter a charge amount greater than zero.") }], submitText: "Post charge" }); if (!data) return; const description = String(data.description); const category = String(data.category); const amount = Number(data.amount); const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/charge`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description, category, amount, idempotencyKey: crypto.randomUUID() }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to post charge.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Charge posted to the folio."); await viewReservation(item); await load(true); } async function checkOut(item: RecordItem) { const ok = await dialogs.askConfirm({ title: "Check out guest", message: "Check out this guest? The room will be marked dirty and a turnover task will be created.", confirmText: "Check out", variant: "danger" }); if (!ok) return; const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/checkout`, { method: "POST" }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to complete checkout.", body.outcome === "unknown" ? "warning" : "error"); return; } setDetail(null); notify("Guest checked out; room turnover was created."); await load(); } const post = async (url: string, payload: unknown, method = "POST") => { const res = await fetchPublic(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); return { ok: res.ok, body: await readResponse(res) }; };
+  async function collectPayment(item: RecordItem) { setPaymentTarget(item); } async function postCharge(item: RecordItem) { const data = await dialogs.askForm({ title: "Post folio charge", description: "Add a charge to the guest folio. Folio corrections belong to Accounting adjustments, not charges.", fields: [{ key: "description", label: "Charge description", type: "text", required: true, validation: required("Describe the charge.") }, { key: "category", label: "Category", type: "select", required: true, defaultValue: "incidental", options: options("incidental", "room_service", "laundry", "minibar", "extension"), validation: required("Choose a supported folio category.") }, { key: "amount", label: "Charge amount (PHP)", type: "number", required: true, min: 0.01, step: 0.01, validation: positive("Enter a charge amount greater than zero.") }], submitText: "Post charge" }); if (!data) return; const description = String(data.description); const category = String(data.category); const amount = Number(data.amount); const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/charge`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description, category, amount, idempotencyKey: crypto.randomUUID() }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to post charge.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Charge posted to the folio."); await viewReservation(item); await load(true); }
+  function notifyDeparture(outcome: RecordItem) {
+    const room = outcome.roomNumber ? `Room ${outcome.roomNumber}` : "The room";
+    const turnover = outcome.housekeepingTaskId ? `${room} turnover is recorded.` : "Check the Housekeeping queue for turnover.";
+    const restriction = outcome.maintenanceBlocked ? " A maintenance restriction remains active." : "";
+    const folio = outcome.checkoutFolioNumber ? ` Folio ${outcome.checkoutFolioNumber} is ready to download.`
+      : outcome.folioState === "settled" ? " The balance is settled. Check the booking to issue the folio."
+      : outcome.folioState === "outstanding" ? " The folio still has a balance to collect."
+      : " Check the folio for the current balance.";
+    notify(`Guest checked out. ${turnover}${restriction}${folio}`);
+  }
+
+  async function checkOut(item: RecordItem) {
+    const id = String(item.id);
+    if (pendingDepartures.current.has(id)) return;
+    pendingDepartures.current.add(id);
+    try {
+      let key = checkoutAttempts.current.get(id);
+      if (!key) {
+        const balance = detail?.reservation.id === item.id ? detail.invoice?.balance : item.balance;
+        const balanceDue = typeof balance === "number" || typeof balance === "string" ? Number(balance) : NaN;
+        const confirmed = await dialogs.askConfirm({
+          title: "Check out guest",
+          message: balanceDue > 0
+            ? `The folio shows ${pesoExact(balanceDue)} due. Settle it or use the manager-approved checkout exception for this booking.`
+            : "Confirm the guest has departed. Haven will release the room assignment and record the turnover task.",
+          confirmText: balanceDue > 0 ? "Review folio" : "Check out",
+          variant: "danger",
+        });
+        if (!confirmed) return;
+        if (balanceDue > 0) {
+          await viewReservation(item);
+          return;
+        }
+        key = crypto.randomUUID();
+        checkoutAttempts.current.set(id, key);
+      }
+
+      const { ok, body } = await post(`/api/front-desk/reservations/${id}/checkout`, { idempotencyKey: key });
+      if (!ok) {
+        const uncertain = body.outcome === "unknown";
+        if (!uncertain) checkoutAttempts.current.delete(id);
+        notify(body.error ?? "Unable to complete checkout.", uncertain ? "warning" : "error");
+        if (uncertain || body.code === "FOLIO_BALANCE_REQUIRED") await viewReservation(item);
+        return;
+      }
+      checkoutAttempts.current.delete(id);
+      notifyDeparture(body.data ?? {});
+      await Promise.all([viewReservation(item), load(true)]);
+    } finally {
+      pendingDepartures.current.delete(id);
+    }
+  }
+
+  // Creates the missing turnover for a departure recorded before automatic turnover
+  // creation. The server refuses when another stay occupies the room and replays safely.
+  async function recoverTurnover(item: RecordItem) {
+    const { ok, body } = await post(`/api/front-desk/reservations/${encodeURIComponent(String(item.id))}/turnover-recovery`, {});
+    if (!ok) {
+      notify(body.error ?? "Unable to create the turnover.", body.outcome === "unknown" ? "warning" : "error");
+      await viewReservation(item);
+      return;
+    }
+    const room = body.data?.roomNumber ? `Room ${body.data.roomNumber}` : "The room";
+    notify(body.data?.created ? `${room} turnover is recorded.` : `${room} already has an active turnover.`);
+    await Promise.all([viewReservation(item), load(true)]);
+  }
+
+  const post = async (url: string, payload: unknown, method = "POST") => { const res = await fetchPublic(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); return { ok: res.ok, body: await readResponse(res) }; };
   async function processRefund(item: RecordItem) {
     const shiftResponse = await fetchPublic("/api/accounting/cash-shifts", { cache: "no-store" }).catch(() => null);
     const shiftStatus = shiftResponse?.ok ? await shiftResponse.json().catch(() => null) : null;
@@ -518,7 +588,14 @@ const required = (message = "This field is required.") => (v: string | number | 
       notify(message, body.outcome === "unknown" ? "warning" : "error");
       return false;
     }
-    notify(`${label(body.data?.requestType)} executed by Front Desk after revalidation.`); await load(true); return true;
+    if (body.data?.departure) {
+      notifyDeparture(body.data.departure);
+      await viewReservation({ id: String(body.data.reservationId) });
+    } else {
+      notify(`${label(body.data?.requestType)} executed by Front Desk after revalidation.`);
+    }
+    await load(true);
+    return true;
   } async function executeManagerFinancialApproval(item: RecordItem): Promise<boolean> { const ok = await dialogs.askConfirm({ title: "Apply service-recovery credit", message: "Apply this approved service-recovery credit to the guest folio?", confirmText: "Apply credit", variant: "warning" }); if (!ok) return false; const { ok: posted, body } = await post(`/api/manager/approvals/${item.id}/financial-execute`, {}); if (!posted) { notify(body.error ?? "Unable to execute this approved financial exception.", body.outcome === "unknown" ? "warning" : "error"); return false; } notify(`Service-recovery credit applied by Accounting. Folio balance: ${pesoExact(body.data?.folioBalance)}.`); await load(true); return true; } async function coordinateHousekeeping(item: RecordItem) { const data = await dialogs.askForm({ title: "Prioritize housekeeping task", description: "Manager reprioritization. Housekeeping remains responsible for completing the task.", fields: [{ key: "priority", label: "Priority", type: "select", required: true, defaultValue: "high", options: options("normal", "high", "urgent"), validation: required("Choose a priority.") }, { key: "reason", label: "Coordination reason", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Prioritize" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/housekeeping/${item.id}/prioritize`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to reprioritize this task.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Housekeeping priority updated; Housekeeping remains responsible for completion."); await load(true); } async function coordinateMaintenance(item: RecordItem) { const data = await dialogs.askForm({ title: "Escalate maintenance priority", description: "Manager escalation. Maintenance remains responsible for completing the repair.", fields: [{ key: "priority", label: "Escalation priority", type: "select", required: true, defaultValue: "urgent", options: options("high", "urgent"), validation: required("Choose an escalation priority.") }, { key: "reason", label: "Escalation reason", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Escalate" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/maintenance/${item.id}/escalate`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to escalate this work order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Maintenance issue escalated; Maintenance remains responsible for repair completion."); await load(true); } async function createMaintenance() { const data = await dialogs.askForm({ title: "Report maintenance issue", description: "Blank room works on the facility / equipment. Room issues are tied to the room for serviceability tracking.", fields: [{ key: "roomId", label: "Room number or room ID (leave blank for a facility/equipment issue)", type: "text" }, { key: "description", label: "Describe the maintenance issue", type: "textarea", required: true, validation: required("Describe the maintenance issue.") }, { key: "category", label: "Category", type: "text", defaultValue: "General" }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: options("low", "normal", "high", "urgent", "critical"), validation: required("Choose a valid priority.") }], submitText: "Create work order" }); if (!data) return; const roomId = String(data.roomId).trim(); const description = String(data.description); const category = String(data.category || "General"); const priority = String(data.priority); const { ok, body } = await post("/api/maintenance/orders", { roomId: roomId || null, targetType: roomId ? "room" : "facility", targetLabel: roomId || "Hotel facility", description, category, priority, idempotencyKey: crypto.randomUUID() }); if (!ok) { notify(body.error ?? "Unable to create the work order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Work order ${body.data?.id ?? ""} created for Maintenance assessment.`); await load(true); } async function operateMaintenance(item: RecordItem, action: "assign" | "start" | "diagnose" | "defer" | "progress" | "resolve" | "close" | "cancel") { let payload: Record<string, unknown> = {}; if (action === "diagnose") { const data = await dialogs.askForm({ title: "Diagnose work order", description: "Record the technical diagnosis and serviceability decision.", fields: [{ key: "diagnosis", label: "Technical diagnosis", type: "textarea", required: true, validation: required("Enter the technical diagnosis.") }, { key: "severity", label: "Severity", type: "select", required: true, defaultValue: "normal", options: options("low", "normal", "high", "critical"), validation: required("Choose a valid severity.") }, { key: "serviceabilityImpact", label: "Technical serviceability", type: "select", required: true, defaultValue: "serviceable", options: options("serviceable", "blocked", "out_of_service"), validation: required("Choose a serviceability decision.") }, { key: "serviceabilityReason", label: "Why must this room or asset be blocked?", type: "textarea", dependsOn: "serviceabilityImpact", showWhen: (v: string | number | boolean) => v !== "serviceable", required: true, validation: required("Explain the blocked or out-of-service decision.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: "none", options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }, { key: "externalServiceRequired", label: "An external service provider is required", type: "checkbox", defaultValue: false }], submitText: "Record diagnosis" }); if (!data) return; const partsStatus = String(data.partsStatus); payload = { diagnosis: String(data.diagnosis), severity: String(data.severity), serviceabilityImpact: String(data.serviceabilityImpact), serviceabilityReason: String(data.serviceabilityReason ?? ""), partsRequired: partsStatus !== "none", partsStatus, externalServiceRequired: Boolean(data.externalServiceRequired) }; } if (action === "defer") { const data = await dialogs.askForm({ title: "Defer work order", fields: [{ key: "status", label: "Deferred state", type: "select", required: true, defaultValue: "waiting_parts", options: options("waiting_parts", "deferred"), validation: required("Choose a deferred state.") }, { key: "reason", label: "Reason and next action", type: "textarea", required: true, validation: required("Enter a reason and next action.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: "ordered", options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }], submitText: "Defer" }); if (!data) return; payload = { status: String(data.status), reason: String(data.reason), partsStatus: String(data.partsStatus) }; } if (action === "progress") { const data = await dialogs.askForm({ title: "Progress update", fields: [{ key: "note", label: "Progress update", type: "textarea", required: true, validation: required("Enter a progress update.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: String(item.parts_status ?? "none"), options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }], submitText: "Save progress" }); if (!data) return; payload = { note: String(data.note), partsStatus: String(data.partsStatus) }; } if (action === "resolve") { const data = await dialogs.askForm({ title: "Resolve work order", fields: [{ key: "resolution", label: "Repair resolution and verification", type: "textarea", required: true, validation: required("Describe the resolution.") }, { key: "cleanupRequired", label: "Housekeeping needs to clean after this repair", type: "checkbox", defaultValue: false }], submitText: "Resolve" }); if (!data) return; payload = { resolution: String(data.resolution), cleanupRequired: Boolean(data.cleanupRequired) }; } if (action === "cancel") { const reason = await dialogs.askPrompt({ title: "Cancel work order", label: "Cancellation reason", multiline: true, rows: 3, required: true, validation: required("Enter a cancellation reason.") }); if (!reason) return; payload = { reason }; } const { ok, body } = await post(`/api/maintenance/orders/${item.id}/${action}`, payload); if (!ok) { notify(body.error ?? `Unable to ${action} this work order.`, body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Maintenance ${action} action recorded.`); await load(true); } async function operateHousekeeping(item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance") {
   const taskId = String(item.id);
   if (pendingRoomActions.current.has(taskId)) return;
@@ -542,9 +619,14 @@ const required = (message = "This field is required.") => (v: string | number | 
   }
   retryRoomActions.current.delete(retryKey); const room = item.room_number ? `Room ${item.room_number}` : "This task";
   const feedback = {
-    assign: `${room} assigned to you.`, start: `${room} cleaning started.`, defer: `${room} service deferred.`,
-    complete: body.data?.roomState === "inspection" ? `${room} sent for inspection.` : `${room} cleaning recorded.`,
-    inspect: payload.result === "failed" ? `${room} needs another clean.` : `${room} passed inspection.`,
+    assign: `${room} assigned to you.`,
+    start: item.task_type === "guest_request" ? "Guest request started." : `${room} cleaning started.`,
+    defer: `${room} service deferred.`,
+    complete: item.task_type === "guest_request" ? "Guest request fulfilled."
+      : body.data?.roomState === "inspection" ? `${room} sent for inspection.` : `${room} cleaning recorded.`,
+    inspect: payload.result === "failed" ? `${room} needs another clean.`
+      : body.data?.maintenanceBlocked ? `${room} passed inspection. Maintenance still blocks room release.`
+      : `${room} passed inspection.`,
     maintenance: `${room} issue sent to Maintenance.`,
   };
   notify(feedback[action]); await load(true);
@@ -771,7 +853,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     {paymentDetails && <PaymentRecordDialog item={paymentDetails} onClose={() => setPaymentDetails(null)} />}
     {scanOpen && <QrScannerModal onClose={() => setScanOpen(false)} onCta={scanCta} />}
     {roster && <RoomRosterPanel onClose={() => { setRoster(false); void load(true); }} />}
-    {detail && <ReservationDetailModal key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => setDetail(null)} checkIn={openArrival} closeReservation={closeReservation} collectPayment={collectPayment} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={checkOut} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />}
+    {detail && <ReservationDetailModal key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => setDetail(null)} checkIn={openArrival} closeReservation={closeReservation} collectPayment={collectPayment} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={checkOut} recoverTurnover={recoverTurnover} canRecoverTurnover={user.role === "front_desk"} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />}
     {guestProfile && <GuestProfileModal profile={guestProfile} role={user.role} close={() => setGuestProfile(null)} onViewReservation={id => { setGuestProfile(null); viewReservation({ id }); }} onBookAgain={user.role === "front_desk" ? () => bookForGuest(guestProfile.guest) : undefined} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
     {arrival && <FrontDeskArrivalDialog key={arrivalKey} reservationId={String(arrival.item.id)} guestName={String(arrival.item.guest_name ?? "Guest")} exceptionType={arrival.exceptionType} askForm={dialogs.askForm} resume={arrivalResume[arrivalKey] ?? null} onProgress={handleArrivalProgress} onClose={() => setArrival(null)} onCheckedIn={handleCheckedIn} />}
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
@@ -1250,10 +1332,14 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
       </small>
     </span>)}
   </div>;
-} function ReservationDetailModal({ detail, refresh, close, checkIn, closeReservation, collectPayment, postCharge, assignRoom, changeRoom, extendStay, updateGuest, routeRequest, checkOut, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
+} function ReservationDetailModal({ detail, refresh, close, checkIn, closeReservation, collectPayment, postCharge, assignRoom, changeRoom, extendStay, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
   const [roomConflict, setRoomConflict] = useState<string>();
-  const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = Number(detail.invoice?.balance ?? Number(reservation.total || 0) - Number(reservation.deposit || 0)); // What the guest asked for at booking (chips) — the derived guest_requests rows
-  // only exist once the reservation is confirmed, so this is the only view for pending ones.
+  const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = Number(detail.invoice?.balance ?? Number(reservation.total || 0) - Number(reservation.deposit || 0));
+  const checkoutFolio = reservation.status === "checked_out" && detail.documents.find(document =>
+    document.document_type === "folio" && (!document.folio_stage || document.folio_stage === "checkout") &&
+    (!reservation.checked_out_at || Date.parse(String(document.created_at)) >= Date.parse(String(reservation.checked_out_at)))
+  );
+  // Booking request chips remain available before operational request rows are created.
   const requestOptions = (Array.isArray(reservation.request_options) ? reservation.request_options : []).map(String); // Frozen nightly rates (rate plans) — uniform stays show one rate, mixed-rate
   // stays show each night. Legacy rows have none and fall back to the total.
   const frozenNightly = parseFrozenRates(reservation.nightly_rates); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()); const arrivalToday = String(reservation.check_in) === today && ["confirmed", "checked_in"].includes(String(reservation.status)); const departureToday = String(reservation.check_out) === today && ["confirmed", "checked_in"].includes(String(reservation.status)); return <Modal isOpen onClose={close} title={label(reservation.confirmation_number || reservation.id)} description={`${label(reservation.source)} reservation`} size="xl" headerVariant="branded" className="reservation-detail-modal" footer={<div className="room-action-footer">
@@ -1274,21 +1360,22 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
       {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button className="btn btn-soft rd-action" onClick={() => routeRequest(reservation)}>
         Route request
       </button>}
-      {canFinancial && inHouse && balance > 0 && <button className="btn btn-soft rd-action" onClick={() => collectPayment(reservation)}>
+      {canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0 && <button className="btn btn-soft rd-action" onClick={() => collectPayment(reservation)}>
         Collect payment
       </button>}
       {canManage && inHouse && <button className="btn btn-soft rd-action" onClick={() => postCharge(reservation)}>
         Post charge
       </button>}
+      {canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled") && <button className="btn btn-soft rd-action" title="This departure has no active housekeeping turnover." onClick={() => recoverTurnover(reservation)}>
+        Create room turnover
+      </button>}
       {canAdjust && <button className="btn btn-soft rd-action" onClick={() => recordAdjustment(String(reservation.id))}>
         Adjust folio
       </button>}
       {canIssueDocument && detail.invoice && <button className="btn btn-soft rd-action" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>
-        {reservation.status === "checked_out" ? "Issue checkout folio" : "Folio statement"}
+        {checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}
       </button>}
-      {canFinancial && reservation.status === "checked_out" && detail.documents.some(document => document.document_type === "folio" && (
-        !reservation.checked_out_at || Date.parse(String(document.created_at)) >= Date.parse(String(reservation.checked_out_at))
-      )) && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download folio PDF" className="btn btn-soft rd-action" />}
+      {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft rd-action" />}
       {canManage && inHouse && <button className="btn btn-soft rd-action" onClick={async () => {
         const conflict = await changeRoom(reservation);
         if (conflict !== null) setRoomConflict(conflict);
@@ -1872,7 +1959,7 @@ function ApprovalReviewModal({ item, close, review, execute, recordAcceptance, e
           : <>
             {needsAcceptance && <span role="status"><StatusBadge status="approved" label="Guest acceptance recorded" /></span>}
             <button className="btn btn-accent" onClick={() => run(item.request_type === "room_type_exception" ? executeException : execute)}>
-              Execute as Front Desk
+              {item.request_type === "checkout_exception" ? "Confirm departure" : "Execute as Front Desk"}
             </button>
           </>
       ) : canApplyFinancial ? <button className="btn btn-accent" onClick={() => run(financialExecute)}>

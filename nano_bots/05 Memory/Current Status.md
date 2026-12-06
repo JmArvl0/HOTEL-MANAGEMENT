@@ -1,5 +1,36 @@
 # Current Status
 
+## Workflow plan gap closure (2026-12-06, local)
+
+Automatic checkout folio issuance is gated off by default in
+`hotel_automation_settings` until the Hotel Owner decides. Turnovers keep the
+authorizing approval. Local SQL replay and three suites passed; hosted release
+and staging acceptance remain open. Front Desk can create the missing turnover for a
+legacy departure; the browser check passed 6 of 6 checks on a disposable stack.
+See [[2026-12-06 - Workflow Plan Gap Closure]].
+
+## Local checkout rehearsal and arrival checklist (2026-12-01)
+
+The checkout and folio rehearsal passed in the existing local stack.
+Front Desk can review saved guest details, room, balance, and remaining
+arrival requirements in one guided flow. The payment form prefills the
+amount due. See [[2026-12-01 - Local Checkout Rehearsal and Arrival Checklist]].
+
+## Automatic checkout folios (2026-12-01, local)
+
+Eligible stays issue the checkout folio at departure or after the final
+approved balance payment. Staff and guest downloads use the issued snapshot.
+The local migration is `20261201020000`. See
+[[2026-12-01 - Automatic Checkout Folios]].
+
+## Checkout and room readiness (2026-12-01, local)
+
+Both checkout paths share turnover creation and preserve the folio outcome
+and active room restrictions. Housekeeping separates fulfillment from room
+care and checks that inspection belongs to current work. Migration
+`20261201010000` is local. Staging and property acceptance remain open.
+See [[2026-12-01 - Checkout and Room Readiness]].
+
 ## Housekeeping design system (2026-11-27, local)
 
 Housekeeping has a shared ivory light theme and charcoal dark theme across

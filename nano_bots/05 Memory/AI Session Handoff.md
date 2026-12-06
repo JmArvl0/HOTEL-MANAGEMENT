@@ -1,5 +1,73 @@
 # AI Session Handoff
 
+## Phase 2 arrival room planning (2026-12-06)
+
+Unassigned confirmed stays now get room suggestions from full-date
+sellability (`20261201040000`, route `arrival-rooms`), with "Ready by
+arrival" for rooms cleaned before arrival. Check-in still rechecks physical
+readiness. Verified: arrival SQL suite 9 checks, housekeeping 55, operations
+13, full Vitest 2,851. Not verified: QR and booking-entry paths, and a browser
+pass of the dialog. Browser check of the dialog then passed 4 of 4 (run 8,
+real PostgREST and Edge on a disposable database), and a 390 px phone check
+passed (run 9, 5 of 5). Booking-entry path covered; QR path reaches the same
+dialog, camera decoding not browser-tested. Housekeeping SQL suite now 56
+checks (stale approval added). Still open: checklist validation (needs the
+property's policy), Phase 0 ledger comparison (no staging access), Phases 2–4.
+PostgREST still needs retries on startup (exit 3, no output). See
+[[2026-12-06 - Workflow Plan Gap Closure]].
+
+## Workflow plan gap closure (2026-12-06)
+
+Automatic checkout folios now sit behind `hotel_automation_settings`
+(default off), so enabling them waits for the owner decision. The turnover
+records the authorizing approval (`checkout_approval_id`). Replay of all
+migrations plus the housekeeping, RBAC and hotel-operations SQL suites
+passed on a disposable cluster. Lock order is documented (no SQL change).
+Front Desk can create the missing turnover for a legacy departure
+(`20261201030000`, route and booking button); 55 housekeeping checks, the
+RBAC and operations suites, tsc, ESLint and 268 manager component tests pass.
+Browser QA of the new button passed 6 of 6 checks (run 16, real PostgREST
+and Edge against a disposable database). The turnover shows the active
+restriction live from room work orders. Housekeeping SQL suite now 55 real
+checks (placeholders removed; added rejected-departure, ordinary-restriction
+and concurrent-departure cases); overpayment message fixed after departure;
+full Vitest 289 files / 2,847 tests pass. Open: checklist validation (needs
+the property's required-checklist policy), stale-approval rejection test,
+Phase 0 ledger comparison (no staging access), Phases 2–4 (no acceptance
+evidence; several need owner decisions), and the hosted rollout decision.
+See [[2026-12-06 - Workflow Plan Gap Closure]].
+
+## Local checkout rehearsal and arrival checklist (2026-12-01)
+
+The user requested a local rehearsal without creating staging. Checkout,
+retry, restricted turnover, and final folio settlement passed with
+synthetic stays on loopback. Front Desk now has an arrival checklist
+backed by the existing readiness endpoint, and payment opens with the
+recorded balance. No hosted changes were made. See
+[[2026-12-01 - Local Checkout Rehearsal and Arrival Checklist]].
+
+## Automatic checkout folios (2026-12-01)
+
+Settled departures and final approved post-departure payments issue the
+checkout folio once. Interim statements retain their numbers and do not
+replace the final download. A failed issue leaves the operation committed
+and the existing manual issuance path available. Both SQL replay histories
+and 47 focused checks passed. Signed-in Edge verified staff and guest
+downloads from the local stack. Staging acceptance remains open. See
+[[2026-12-01 - Automatic Checkout Folios]].
+
+## Checkout and room readiness (2026-12-01)
+
+The first automation slice is implemented locally. Ordinary checkout and
+approved balance exceptions write the same reservation-linked turnover and
+recover the committed result on retry. Staff can settle the approved balance
+through the existing payment and receipt flow. Guest deliveries leave cleaning
+evidence alone. Inspection rejects superseded work and preserves active
+maintenance restrictions. Both PostgreSQL replay histories, 39 focused
+database checks, and a signed-in local Edge smoke passed. Match the app and
+migration in staging before use.
+See [[2026-12-01 - Checkout and Room Readiness]].
+
 ## Housekeeping design system (2026-11-27)
 
 Housekeeping uses role-scoped ivory and ink in light mode and charcoal,

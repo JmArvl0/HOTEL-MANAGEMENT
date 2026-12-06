@@ -751,7 +751,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "Paste a Google Maps Share / Embed URL, beginning https://www.google.com/maps/embed?pb=…": "Paste a Google Maps Share / Embed URL, beginning https://www.google.com/maps/embed?pb=…",
   "Paste an image URL to add it to the photo gallery.": "Paste an image URL to add it to the photo gallery.",
   "Payment access required.": "Payment access required.",
-  "Payment exceeds the outstanding folio balance. Accounting can accept it as a folio credit.": "Payment exceeds the outstanding folio balance. Accounting can accept it as a folio credit.",
+  "Payment exceeds the outstanding folio balance. Collect the exact remaining balance. Accounting can accept an overpayment only before departure.": "Payment exceeds the outstanding folio balance. Collect the exact remaining balance. Accounting can accept an overpayment only before departure.",
   "Payment notification needs retry.": "Payment notification needs retry.",
   "Payment receipt": "Payment receipt",
   "Payment settings unavailable.": "Payment settings unavailable.",

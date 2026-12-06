@@ -77,6 +77,7 @@ jobs:
           node scripts/front-desk-extension-replay-db-test.mjs
           node scripts/reservation-amendment-db-test.mjs
           node scripts/hotel-operations-db-test.mjs
+          node scripts/housekeeping-workflow-db-test.mjs
           node scripts/operating-day-coverage-db-test.mjs
           node scripts/enterprise-boundaries-db-test.mjs
           node scripts/xendit-sandbox-db-test.mjs

@@ -110,6 +110,49 @@ const advanceToRoomStep = async () => {
   await screen.findByText("Choose the physical room");
 };
 
+describe("FrontDeskArrivalDialog — arrival checklist", () => {
+  it("starts at the missing room when the server has already cleared guest and payment checks", async () => {
+    serve([
+      { match: url => url.includes("/readiness"), respond: () => jsonResponse({ data: { checkIn: ["ROOM_REQUIRED"] } }) },
+      ...standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101")] }))),
+    ]);
+    renderDialog();
+    expect(await screen.findByText("Choose the physical room")).toBeTruthy();
+    const checklist = screen.getByRole("group", { name: "Arrival checklist" });
+    expect(within(checklist).getByRole("button", { name: /Guest.*checks complete/i }).classList.contains("done")).toBe(true);
+    expect(within(checklist).getByRole("button", { name: /Payment.*No amount due/i }).classList.contains("done")).toBe(true);
+  });
+
+  it("opens the folio blocker and pre-fills the existing amount due for staff confirmation", async () => {
+    serve([
+      { match: url => url.includes("/readiness"), respond: () => jsonResponse({ data: { checkIn: ["BALANCE_DUE", "ROOM_REQUIRED"] } }) },
+      { match: url => url === "/api/staff/reservations/res-1", respond: () => jsonResponse({
+        data: { ...detailBody.data, invoice: { amount: 5000, paid: 3765.5, balance: "1234.50" } },
+      }) },
+      ...standardRoutes(baseRoute(() => jsonResponse({ data: [] }))),
+    ]);
+    renderDialog();
+    const collect = await screen.findByRole("button", { name: /Collect.*1,234.50/ });
+    fireEvent.click(collect);
+    const amount = await screen.findByRole("spinbutton", { name: "Amount (PHP)" });
+    expect((amount as HTMLInputElement).value).toBe("1234.50");
+  });
+
+  it("shows an unknown folio balance and offers to refresh it", async () => {
+    serve([
+      { match: url => url.includes("/readiness"), respond: () => jsonResponse({ data: { checkIn: ["FOLIO_REQUIRED"] } }) },
+      { match: url => url === "/api/staff/reservations/res-1", respond: () => jsonResponse({
+        data: { ...detailBody.data, invoice: { ...detailBody.data.invoice, balance: null } },
+      }) },
+      ...standardRoutes(baseRoute(() => jsonResponse({ data: [] }))),
+    ]);
+    renderDialog();
+    expect(await screen.findByRole("button", { name: "Refresh folio" })).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Collect/ })).toBeNull();
+  });
+});
+
 // HavenSelect is a button + listbox (not a native select): open the trigger,
 // then assert/click options inside the open menu. The trigger's accessible
 // name is the stable field label; the menu itself is labeled "<field> options".
@@ -306,7 +349,7 @@ describe("FrontDeskArrivalDialog — resume across close/reopen", () => {
     const onProgress = vi.fn();
     renderDialog({ resume: { step: 3, selected: "101", exceptionMode: null }, onProgress });
     expect(await screen.findByText("Review and check in")).toBeTruthy();
-    expect(await screen.findByText("Room 101")).toBeTruthy();
+    expect(await screen.findByText("Room 101", { selector: "dd" })).toBeTruthy();
     await waitFor(() => expect(onProgress).toHaveBeenCalledWith({ step: 3, selected: "101", exceptionMode: null }));
   });
 

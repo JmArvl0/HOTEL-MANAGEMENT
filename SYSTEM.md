@@ -1212,6 +1212,55 @@ Self-service actions and their constraints:
 
 ### 7.4 Reservation lifecycle (authoritative narrative)
 
+**Shared departure and room readiness (2026-12-01, local):** Ordinary checkout
+and a Front Desk operator executing an approved balance exception now use
+the same departure transaction. It completes the active room assignment,
+records the checked-out stay, marks housekeeping dirty, and creates one
+reservation-linked `checkout_cleaning` task. Active maintenance restrictions
+keep the room in maintenance. The API returns the committed turnover and
+folio outcome, including on retry. An executed checkout exception allows
+staff to collect the outstanding amount through the existing payment and
+receipt flow. Staff can still issue a statement from the booking.
+Guest deliveries leave cleaning and inspection evidence untouched. Inspection
+uses the shared maintenance restriction check and current cleaning evidence.
+A departure authorized by a manager-approved exception stores that approval on
+its turnover as `housekeeping_tasks.checkout_approval_id`. Departure lock order:
+approval row (when executing an approval), reservation, invoice, active
+assignment, room advisory lock, room row, then document advisory locks.
+A departure recorded without an active turnover (for example, before automatic
+turnover creation) can be repaired by Front Desk through
+`POST /api/front-desk/reservations/[id]/turnover-recovery`, which calls
+`front_desk_recover_departure_turnover`. It requires a recorded
+`reservation_checkout` audit entry, refuses while another stay occupies the
+room, creates one checkout turnover, sets the room dirty (or maintenance when
+a restriction is active), and replays to the same task. The migration is
+`20261201030000_legacy_departure_turnover_recovery.sql`. The migration is
+`20261201010000_shared_departure_and_room_readiness.sql`.
+
+**Automatic checkout folios (2026-12-01, local):** Automatic issuance is
+gated by `hotel_automation_settings.automatic_checkout_folio_enabled`, which
+defaults to off until the Hotel Owner decides (Decisions for property review).
+When enabled, a settled departure issues one downloadable folio from the saved
+ledger. For an approved outstanding balance, the final payment issues the
+folio alongside the payment receipt. When the gate is off, the departure and
+payment still complete and staff issue the folio from the booking. In-stay and
+outstanding statements have a distinct document stage. The checkout PDF
+remains available to authorized staff and the booking owner, including for
+previously issued legacy folios. Staff can issue the folio from the booking if
+automatic issuance fails. The migration is
+`20261201020000_automatic_checkout_folios.sql`.
+
+**Arrival room suggestions (2026-12-06, local):** For a confirmed stay that has no room, `GET /api/front-desk/reservations/[id]/arrival-rooms` (Front Desk only) calls `front_desk_arrival_room_suggestions` (migration `20261201040000`). It lists active rooms that `room_is_sellable` accepts for the arrival night and that no other active assignment occupies during any night of the stay. The reserved type is listed first, then ready-now rooms. A room that is dirty today but will be cleaned before arrival is listed as "Ready by arrival". The arrival dialog uses this list, falling back to the ready-now list when it is empty. Physical readiness is rechecked at check-in (`ROOM_NOT_READY`, `ROOM_UNDER_MAINTENANCE`, `ROOM_ALREADY_ASSIGNED`), and the in-house move picker keeps its ready-now rule. Verified by `scripts/arrival-room-suggestions-db-test.mjs` (9 checks) and `lib/arrival-room-suggestions.test.ts`.
+
+**Front Desk arrival checklist (2026-12-01, local):** The guided arrival
+dialog shows server-assessed guest, payment, room, and final review status.
+Staff can jump to the relevant section, see the assigned or selected room,
+and refresh the assessment after changing guest details, collecting
+payment, or selecting a room. The arrival payment dialog starts with the
+recorded amount due and retains explicit tender confirmation. A missing
+balance appears as unavailable. Check-in still uses the protected server
+operation and its existing policy and inventory checks.
+
 The one connected spine everything else hangs off. Reservation statuses:
 `pending → confirmed → checked_in → checked_out`, plus terminal `cancelled` and `no_show`.
 

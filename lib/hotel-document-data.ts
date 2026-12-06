@@ -71,7 +71,8 @@ export async function findCheckoutFolio(reservationId: string, checkedOutAt: str
   if (!supabase) return null;
   let query = supabase.from("financial_documents")
     .select(includeSnapshot ? "document_number,created_at,snapshot" : "document_number,created_at")
-    .eq("reservation_id", reservationId).eq("document_type", "folio");
+    .eq("reservation_id", reservationId).eq("document_type", "folio")
+    .or("snapshot->>folioStage.is.null,snapshot->>folioStage.eq.checkout");
   if (checkedOutAt) query = query.gte("created_at", checkedOutAt);
   return exact(await query.order("created_at", { ascending: false }).order("id").limit(1).maybeSingle()) as
     { document_number: string; created_at: string; snapshot?: unknown } | null;

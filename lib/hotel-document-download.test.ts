@@ -14,6 +14,14 @@ vi.mock("@/lib/supabase", () => ({ supabase: { from: (table: string) => {
     select: () => query, order: () => query, returns: () => query,
     eq: (field: string, value: unknown) => { entries = entries.filter(row => row[field] === value); return query; },
     gte: (field: string, value: string) => { entries = entries.filter(row => String(row[field]) >= value); return query; },
+    or: (conditions: string) => {
+      expect(conditions).toBe("snapshot->>folioStage.is.null,snapshot->>folioStage.eq.checkout");
+      entries = entries.filter(row => {
+        const stage = (row.snapshot as { folioStage?: string } | undefined)?.folioStage;
+        return stage == null || stage === "checkout";
+      });
+      return query;
+    },
     in: (field: string, values: unknown[]) => { entries = entries.filter(row => values.includes(row[field])); return query; },
     limit: (n: number) => { entries = entries.slice(0, n); return query; },
     maybeSingle: async () => ({ data: entries[0] ?? null, error: null }),
@@ -41,6 +49,8 @@ beforeEach(() => {
     payments: [{ reservation_id: "RSV-1", purpose: "reservation_deposit", status: "paid", amount: 4200 }],
     financial_documents: [
       { reservation_id: "RSV-2", document_type: "folio", document_number: "FOL-DRAFT", created_at: "2026-11-22T06:00:00Z", snapshot: { balance: 200 } },
+      { reservation_id: "RSV-2", document_type: "folio", document_number: "FOL-INTERIM", created_at: "2026-11-23T06:05:00Z", snapshot: { balance: 200, folioStage: "outstanding" } },
+      { reservation_id: "RSV-2", document_type: "folio", document_number: "FOL-IN-STAY", created_at: checkedOut, snapshot: { balance: 0, folioStage: "in_stay" } },
       { reservation_id: "RSV-2", document_type: "folio", document_number: "FOL-2", created_at: "2026-11-23T06:00:00Z", snapshot: {
         guestName: "Alex Peña", confirmationNumber: "HAVEN-2", folioAmount: 1900, paid: 1900, balance: 0, creditBalance: 0,
         charges: [{ amount: 400, description: "Breakfast", status: "posted", postedAt: checkedOut }],
@@ -82,7 +92,7 @@ describe("hotel PDF downloads", () => {
   it("serves the issued post-checkout record and omits internal notes and provider references", async () => {
     const view = await readCheckoutFolio("RSV-2", "guest-1");
     expect(view?.reference).toBe("FOL-2");
-    expect(JSON.stringify(view)).not.toMatch(/FOL-DRAFT|Internal note fixture|Provider reference fixture/);
+    expect(JSON.stringify(view)).not.toMatch(/FOL-DRAFT|FOL-INTERIM|FOL-IN-STAY|Internal note fixture|Provider reference fixture/);
     expect(JSON.stringify(view)).toContain("PHP 0.00");
     expect((await read("checkout-folio", "RSV-2")).status).toBe(200);
     state.actor = "guest-2";
