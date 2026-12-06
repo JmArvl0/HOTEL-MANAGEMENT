@@ -126,6 +126,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
     && (workStatus === "all" || String(item.status) === workStatus)
   ), [items, workType, workStatus]);
   const visibleItems = queueItems.filter((item) => groupQueueTask(item, mine, today) !== null);
+  const queueTotal = visibleItems.length;
   const selected = visibleItems.find((item) => String(item.id) === selectedTaskId) ?? visibleItems[0] ?? null;
 
   const groups = useMemo(() => {
@@ -173,7 +174,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   // Cards collapsed behind the completed-today toggle are counted by the
   // queue but not visible: the footer reports visible-of-total so the two
   // numbers on screen can never disagree.
-  const visibleCount = queueItems.length - (showCompleted ? 0 : completed.length);
+  const visibleCount = queueTotal - (showCompleted ? 0 : completed.length);
   const showGuestStrip = role === "housekeeping" && onOpenGuestRequests;
 
   const summary = <>
@@ -230,7 +231,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
         hasActiveFilters={hasActiveFilters}
         onClearFilters={() => { setSearch(""); setWorkType("all"); setWorkStatus("all"); }}
       />
-      {queueItems.length === 0 && <div className="empty"><Search /><h3>No records found</h3><p>No matching operational records are available.</p></div>}
+      {queueTotal === 0 && <div className="empty"><Search /><h3>No current room work</h3><p>No matching room-care tasks are in the active queue.</p></div>}
       {actionable.map(({ key, title, hint, icon: Icon }) => <section key={key} className={`hk-queue-group${key === primaryKey ? " hk-group-primary" : ""}`} aria-label={title}>
         <header><h3><Icon size={14} aria-hidden="true" />{title}<i>{groups[key].length}</i></h3>{(key !== "my_tasks" || groups[key].length > 0) && <p>{hint}</p>}</header>
         {key === "my_tasks" && groups[key].length === 0 && <p className="hk-my-tasks-empty">No rooms assigned to you. Check Needs attention for work to pick up.</p>}
@@ -240,7 +241,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
         <header><button className="hk-queue-toggle" aria-expanded={showCompleted} onClick={() => setShowCompleted((value) => !value)}><h3><ClipboardCheck size={14} aria-hidden="true" />Completed today<i>{completed.length}</i><ChevronDown size={14} aria-hidden="true" className={showCompleted ? "open" : ""} /></h3></button><p>Finished work, with inspection outcome. Full history lives in the room detail.</p></header>
         {showCompleted && completed.map((item) => <QueueCard key={String(item.id)} item={item} userId={userId} canHousekeep={canHousekeep} canCoordinate={false} housekeepingAction={housekeepingAction} coordinate={coordinate} onViewMaintenance={onViewMaintenance} onViewRoom={onViewRoom} onServiceOutcome={onServiceOutcome} onSetDnd={onSetDnd} onSelect={() => { setSelectedTaskId(String(item.id)); setDetailOpen(true); }} selected={String(item.id) === String(selected?.id)} />)}
       </section>}
-      {queueItems.length > 0 && <div className="table-footer">Showing {visibleCount} of {queueItems.length} task{queueItems.length !== 1 ? "s" : ""}<span>Readiness is decided by the audited housekeeping workflow, not by this view.</span></div>}
+      {queueTotal > 0 && <div className="table-footer">Showing {visibleCount} of {queueTotal} task{queueTotal !== 1 ? "s" : ""}<span>Readiness is decided by the audited housekeeping workflow, not by this view.</span></div>}
     </section>
     {selected && <RoomHandoff item={selected} canHousekeep={canHousekeep} housekeepingAction={housekeepingAction} onBack={() => setDetailOpen(false)} />}
     </div>

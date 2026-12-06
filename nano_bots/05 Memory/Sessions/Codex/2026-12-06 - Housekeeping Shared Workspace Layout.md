@@ -11,11 +11,14 @@ the room/status, arrival and assignee, recorded state, and role-scoped actions.
 The selected handoff stays beside the queue on wide screens. Narrow screens
 switch between the queue and handoff and scroll the active pane into view.
 Workforce availability remains accessible in a disclosure below the workspace.
+Queue counts exclude older completed history that is not displayed in the
+active work groups.
 Housekeeping workers retain the task-first layout and their existing actions;
 Front Desk stays read-only. No API, migration, or permission change was made.
 
-Verification: 21 focused queue tests, typecheck, and scoped ESLint passed. The
-full suite passed (303 files, 2,908 tests). An isolated webpack production build
+Verification: 22 focused queue tests, typecheck, and scoped ESLint passed after
+the count correction. The full suite passed (303 files, 2,908 tests) at the
+layout checkpoint. An isolated webpack production build
 passed after a sandboxed attempt hit Windows `EPERM`; its temporary output and
 type paths were removed. Signed-in Front Desk review in Brave covered desktop
 and 390px layouts, room selection, return navigation, and no horizontal overflow.

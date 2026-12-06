@@ -273,6 +273,17 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(within(screen.getByRole("region", { name: "Room care queue" })).getByText(/Showing 1 of 2 tasks/)).toBeTruthy();
   });
 
+  it("does not count older completed history as rooms shown in the live queue", () => {
+    const current = task({ id: "current", status: "completed", inspection_status: "pending", completed_at: nowIso });
+    const history = task({ id: "history", room_number: "999", status: "completed", inspection_status: "passed", completed_at: "2020-01-01T00:00:00Z" });
+    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[current, history]} search="" setSearch={noop}
+      housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const queue = screen.getByRole("region", { name: "Room care queue" });
+    expect(within(queue).getByRole("heading", { name: "Shared room queue 1" })).toBeTruthy();
+    expect(within(queue).getByText(/Showing 1 of 1 task/)).toBeTruthy();
+    expect(within(queue).queryByRole("article", { name: "Room 999" })).toBeNull();
+  });
+
   it("links to Guest Requests with the live open count and no duplicate actions", () => {
     const open = vi.fn();
     render(<HousekeepingQueuePanel
