@@ -1,0 +1,131 @@
+/* Housekeeping worker dashboard (approved prototype direction). Applies only to
+   the Housekeeping worker view (.hkw). Colors follow the staff theme tokens so
+   light and dark mode both work; the selectors are one level deeper than the
+   premerge rules so the approved layout wins without changing other roles. */
+.app-shell .housekeeping-workspace.hkw {
+  --hkw-accent: #5fd4cc;
+  --hkw-accent-soft: color-mix(in srgb, #5fd4cc 14%, var(--st-bg-surface, #161f30));
+  --hkw-amber: #fcd34d;
+  --hkw-red: #fca5a5;
+  --hkw-green: #6ee7b7;
+  --hkw-surface: var(--st-bg-surface, #161f30);
+  --hkw-subtle: var(--st-bg-surface-subtle, #1a2438);
+  --hkw-line: var(--st-border-color, #24324a);
+  --hkw-ink: var(--st-text-primary, #f9fafb);
+  --hkw-muted: var(--st-text-secondary, #98a2b3);
+  color: var(--hkw-ink);
+}
+.theme-light .app-shell .housekeeping-workspace.hkw,
+.app-shell.theme-light .housekeeping-workspace.hkw {
+  --hkw-accent: #075b62;
+  --hkw-amber: #905508;
+  --hkw-red: #a43e3e;
+  --hkw-green: #256a40;
+}
+
+/* Priority banner */
+.app-shell .housekeeping-workspace.hkw .hkw-priority {
+  display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  min-height: 96px; margin: 0 0 14px; padding: 16px 20px;
+  border: 1px solid color-mix(in srgb, var(--hkw-accent) 45%, transparent); border-radius: 14px;
+  background: color-mix(in srgb, var(--hkw-accent) 14%, var(--hkw-surface));
+}
+.app-shell .housekeeping-workspace.hkw .hkw-priority-icon {
+  display: grid; place-items: center; flex: none; width: 44px; height: 44px; border-radius: 12px;
+  background: color-mix(in srgb, var(--hkw-accent) 20%, transparent); color: var(--hkw-accent);
+}
+.app-shell .housekeeping-workspace.hkw .hkw-priority-copy { min-width: 0; flex: 1 1 260px; }
+.app-shell .housekeeping-workspace.hkw .hkw-priority-copy > span { color: var(--hkw-muted); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.app-shell .housekeeping-workspace.hkw .hkw-priority h2 { margin: 4px 0; font-size: 18px; font-weight: 750; letter-spacing: -.02em; line-height: 1.25; }
+.app-shell .housekeeping-workspace.hkw .hkw-priority p { color: var(--hkw-muted); font-size: 12px; line-height: 1.4; }
+.app-shell .housekeeping-workspace.hkw .hkw-priority > button {
+  min-height: 42px; margin-left: auto; padding: 8px 14px; border: 1px solid var(--hkw-accent); border-radius: 8px;
+  background: var(--hkw-accent); color: var(--st-bg-page, #0c111d); font-size: 12px; font-weight: 800; cursor: pointer;
+}
+
+/* Stat strip doubles as quick filters */
+.app-shell .housekeeping-workspace.hkw .hkw-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.app-shell .housekeeping-workspace.hkw .hkw-stats > button {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-width: 0; min-height: 88px;
+  padding: 12px 14px; border: 1px solid var(--hkw-line); border-radius: 12px; background: var(--hkw-surface);
+  color: var(--hkw-ink); text-align: left; cursor: pointer; box-shadow: var(--st-shadow-xs, none);
+}
+.app-shell .housekeeping-workspace.hkw .hkw-stats > button:hover,
+.app-shell .housekeeping-workspace.hkw .hkw-stats > button[aria-pressed="true"] { border-color: var(--hkw-accent); background: var(--hkw-accent-soft); }
+.app-shell .housekeeping-workspace.hkw .hkw-stat-icon {
+  display: grid; place-items: center; grid-row: span 2; width: 36px; height: 36px; border-radius: 9px;
+  background: var(--hkw-subtle); color: var(--hkw-accent);
+}
+.app-shell .housekeeping-workspace.hkw .hkw-stat-label { grid-column: 2; font-size: 12px; font-weight: 750; }
+.app-shell .housekeeping-workspace.hkw .hkw-stats > button > strong { grid-column: 3; grid-row: span 2; font-size: 28px; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.app-shell .housekeeping-workspace.hkw .hkw-stats > button > small { grid-column: 2; color: var(--hkw-muted); font-size: 10px; line-height: 1.35; }
+
+/* Quick filter chips above the queue */
+.app-shell .housekeeping-workspace.hkw .hkw-chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 12px; }
+.app-shell .housekeeping-workspace.hkw .hkw-chips > button {
+  min-height: 34px; padding: 6px 11px; border: 1px solid var(--hkw-line); border-radius: 8px;
+  background: var(--hkw-surface); color: var(--hkw-muted); font-size: 11px; font-weight: 750; cursor: pointer;
+}
+.app-shell .housekeeping-workspace.hkw .hkw-chips > button[aria-pressed="true"],
+.app-shell .housekeeping-workspace.hkw .hkw-chips > button:hover { border-color: var(--hkw-accent); background: var(--hkw-accent-soft); color: var(--hkw-accent); }
+
+/* Queue cards and the handoff panel */
+.app-shell .housekeeping-workspace.hkw .hk-queue-card {
+  border: 1px solid var(--hkw-line); border-radius: 12px; background: var(--hkw-surface); padding: 14px 16px;
+}
+.app-shell .housekeeping-workspace.hkw .hk-queue-card[data-selected="true"] { border-color: var(--hkw-accent); background: var(--hkw-accent-soft); }
+.app-shell .housekeeping-workspace.hkw .hk-queue-card .hk-queue-room b { font-size: 14px; }
+.app-shell .housekeeping-workspace.hkw .hk-queue-card .hk-queue-type,
+.app-shell .housekeeping-workspace.hkw .hk-queue-card small { color: var(--hkw-muted); }
+.app-shell .housekeeping-workspace.hkw .hk-queue-card .hk-queue-service { font-size: 12px; font-weight: 700; }
+.app-shell .housekeeping-workspace.hkw .hk-group-primary > header h3 { color: var(--hkw-accent); }
+
+.app-shell .housekeeping-workspace.hkw .hk-handoff {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  border: 1px solid var(--hkw-line); border-radius: 14px; background: var(--hkw-surface);
+}
+.app-shell .housekeeping-workspace.hkw .hk-handoff-head { padding: 18px 20px; border-bottom: 1px solid var(--hkw-line); background: var(--hkw-subtle); }
+.app-shell .housekeeping-workspace.hkw .hk-handoff-body { padding: 18px 20px; }
+.app-shell .housekeeping-workspace.hkw .hk-handoff-decision {
+  border: 1px solid var(--hkw-line); border-left: 4px solid var(--hkw-accent); border-radius: 9px;
+  background: var(--hkw-accent-soft); padding: 14px 16px;
+}
+.app-shell .housekeeping-workspace.hkw .hk-handoff-decision-hold { border-left-color: var(--hkw-red); }
+.app-shell .housekeeping-workspace.hkw .hk-handoff-decision-watch { border-left-color: var(--hkw-amber); }
+.app-shell .housekeeping-workspace.hkw .hk-handoff-decision-ready { border-left-color: var(--hkw-green); }
+.app-shell .housekeeping-workspace.hkw .hk-handoff-note,
+.app-shell .housekeeping-workspace.hkw .hk-handoff-history { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--hkw-line); }
+.app-shell .housekeeping-workspace.hkw .hk-handoff-foot {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--hkw-line);
+}
+
+/* Inline reclean reason, shown after "Needs reclean" */
+.app-shell .housekeeping-workspace.hkw .hkw-reclean {
+  display: grid; gap: 8px; width: 100%; padding: 12px; border: 1px solid var(--hkw-line); border-radius: 8px; background: var(--hkw-subtle);
+}
+.app-shell .housekeeping-workspace.hkw .hkw-reclean label { font-size: 11px; font-weight: 800; }
+.app-shell .housekeeping-workspace.hkw .hkw-reclean textarea {
+  width: 100%; min-height: 66px; padding: 9px; border: 1px solid var(--hkw-line); border-radius: 6px;
+  background: var(--hkw-surface); color: var(--hkw-ink); font: inherit; font-size: 12px; resize: vertical;
+}
+.app-shell .housekeeping-workspace.hkw .hkw-reclean > div { display: flex; justify-content: flex-end; gap: 7px; }
+.app-shell .housekeeping-workspace.hkw .hkw-reclean > div > button {
+  min-height: 36px; padding: 6px 11px; border: 1px solid var(--hkw-line); border-radius: 6px;
+  background: var(--hkw-surface); color: var(--hkw-ink); font-size: 11px; font-weight: 750; cursor: pointer;
+}
+.app-shell .housekeeping-workspace.hkw .hkw-reclean > div > button:last-child { border-color: var(--hkw-accent); background: var(--hkw-accent); color: var(--st-bg-page, #0c111d); }
+.app-shell .housekeeping-workspace.hkw .hkw-reclean > div > button:disabled { opacity: .48; cursor: not-allowed; }
+
+@media (max-width: 1100px) {
+  .app-shell .housekeeping-workspace.hkw .hkw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .app-shell .housekeeping-workspace.hkw .hkw-priority > button { width: 100%; margin-left: 0; }
+  .app-shell .housekeeping-workspace.hkw .hkw-stats { gap: 8px; }
+  .app-shell .housekeeping-workspace.hkw .hkw-stats > button { grid-template-columns: 30px minmax(0, 1fr) auto; min-height: 84px; padding: 10px; }
+  .app-shell .housekeeping-workspace.hkw .hkw-stat-icon { width: 30px; height: 30px; }
+  .app-shell .housekeeping-workspace.hkw .hkw-stats > button > strong { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .housekeeping-workspace.hkw * { transition: none !important; }
+}

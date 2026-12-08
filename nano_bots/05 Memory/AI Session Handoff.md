@@ -1,5 +1,16 @@
 # AI Session Handoff
 
+## Shared Bookings role views (2026-12-08)
+
+Manager now opens the Front Desk Bookings list/calendar by default and retains
+its separate oversight queue through a switch. Accounting uses the shared list
+without the room rack or Front Desk actions; the booking API allowlists its
+response fields. Focused 41 tests, the full 2,957-test suite, typecheck,
+touched-file lint, an isolated production build, and signed-in synthetic
+Manager/Front Desk/Accounting browser checks passed. No live database QA or
+deployment. See [[2026-12-08 - Shared Bookings Role Views]]. Preserve other
+sessions' dashboard and prototype work.
+
 ## Admin dashboard integrated locally (2026-12-08)
 
 The user approved [[2026-12-08 - Admin Dashboard Prototype]] and its compact

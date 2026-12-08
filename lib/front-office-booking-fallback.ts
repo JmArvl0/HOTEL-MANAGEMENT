@@ -56,6 +56,22 @@ export function buildBookingPage(rows: BookingPageRow[], invoices: InvoiceBalanc
   };
 }
 
+export function accountingBookingPage(page: ReturnType<typeof buildBookingPage>) {
+  const accountingRow = (row: (typeof page.rows)[number]) => ({
+    id: row.id,
+    confirmation_number: row.confirmation_number,
+    guest_name: row.guest_name,
+    room_type: row.room_type,
+    check_in: row.check_in,
+    check_out: row.check_out,
+    payment_status: row.payment_status,
+    status: row.status,
+    created_at: row.created_at,
+    folio_balance: row.folio_balance,
+  });
+  return { ...page, rows: page.rows.map(accountingRow), daily: page.daily.map(accountingRow) };
+}
+
 export async function loadBookingPageFallback(client: SupabaseClient, query: BookingPageQuery) {
   const [rows, invoices] = await Promise.all([
     readAllRows(() => client.from("reservations")

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hotelGuard, hotelRpc } from "@/lib/hotel-operations-route";
-import { loadBookingPageFallback } from "@/lib/front-office-booking-fallback";
+import { accountingBookingPage, loadBookingPageFallback } from "@/lib/front-office-booking-fallback";
 import { publicJson } from "@/lib/server-errors";
 
 const query = z.object({
@@ -24,12 +24,7 @@ export async function GET(request: Request) {
   if (ctx.role === "accounting") {
     try {
       const bookingPage = await loadBookingPageFallback(ctx.client, parsed.data);
-      const accountingRow = ({ room_id: _roomId, room_number: _roomNumber, identity_status: _identityStatus, ...row }: (typeof bookingPage.rows)[number]) => row;
-      return publicJson({ data: {
-        ...bookingPage,
-        rows: bookingPage.rows.map(accountingRow),
-        daily: bookingPage.daily.map(accountingRow),
-      } });
+      return publicJson({ data: accountingBookingPage(bookingPage) });
     } catch {
       return publicJson({ error: "Reservation history unavailable. Retry to load complete results." }, { status: 503 });
     }

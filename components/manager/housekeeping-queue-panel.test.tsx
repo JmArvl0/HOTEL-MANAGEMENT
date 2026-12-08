@@ -92,9 +92,11 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(handoff.textContent).toContain("2026-12-05");
     const nextRoom = screen.getByRole("article", { name: "Room 301" });
     fireEvent.click(within(nextRoom).getByRole("button", { name: "View handoff" }));
-    expect(within(handoff).getByRole("heading", { name: "Room 301" })).toBeTruthy();
-    expect(handoff.textContent).toContain("Check minibar stock.");
-    expect(handoff.textContent).not.toContain("Replace extra pillows.");
+    // The handoff remounts per room (so reclean state never carries over), so re-query it.
+    const switched = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(switched).getByRole("heading", { name: "Room 301" })).toBeTruthy();
+    expect(switched.textContent).toContain("Check minibar stock.");
+    expect(switched.textContent).not.toContain("Replace extra pillows.");
   });
 
   it("brings the handoff and queue into view when switching panes on a narrow screen", () => {
@@ -125,15 +127,20 @@ describe("HousekeepingQueuePanel workspace", () => {
       housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
     const handoff = screen.getByRole("region", { name: "Selected room handoff" });
     fireEvent.click(within(handoff).getByRole("button", { name: "Pass inspection" }));
-    fireEvent.click(within(handoff).getByRole("button", { name: "Fail / reclean" }));
     expect(action).toHaveBeenNthCalledWith(1, item, "inspect", "passed");
-    expect(action).toHaveBeenNthCalledWith(2, item, "inspect", "failed");
+    // Reclean needs a reason first, then goes through the same inspection action.
+    fireEvent.click(within(handoff).getByRole("button", { name: "Needs reclean" }));
+    const request = within(handoff).getByRole("button", { name: "Request reclean" });
+    expect(request.hasAttribute("disabled")).toBe(true);
+    fireEvent.change(within(handoff).getByRole("textbox", { name: "Reason for reclean" }), { target: { value: "Bathroom mirror needs wiping" } });
+    fireEvent.click(request);
+    expect(action).toHaveBeenNthCalledWith(2, item, "inspect", "failed", "Bathroom mirror needs wiping");
     cleanup();
     render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[item]} search="" setSearch={noop}
       housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
     const frontDeskHandoff = screen.getByRole("region", { name: "Selected room handoff" });
     expect(within(frontDeskHandoff).queryByRole("button", { name: "Pass inspection" })).toBeNull();
-    expect(within(frontDeskHandoff).queryByRole("button", { name: "Fail / reclean" })).toBeNull();
+    expect(within(frontDeskHandoff).queryByRole("button", { name: "Needs reclean" })).toBeNull();
   });
 
   it("never presents a maintenance-held room as ready after inspection", () => {
@@ -309,6 +316,32 @@ describe("HousekeepingQueuePanel workspace", () => {
       guestRequestOpen={4} onOpenGuestRequests={noop}
     />);
     expect(screen.queryByRole("region", { name: "Guest service requests" })).toBeNull();
+  });
+
+  it("narrows the worker queue with a quick filter and returns to all rooms", () => {
+    renderPanel([
+      task({ id: "t1", room_number: "201", status: "pending" }),
+      task({ id: "t2", room_number: "202", status: "completed", inspection_status: "pending", completed_at: nowIso }),
+    ]);
+    const queue = screen.getByRole("region", { name: "Room care queue" });
+    expect(within(queue).getByRole("article", { name: "Room 201" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Awaiting inspection/ }));
+    expect(within(queue).queryByRole("article", { name: "Room 201" })).toBeNull();
+    expect(within(queue).getByRole("article", { name: "Room 202" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Awaiting inspection/ }));
+    expect(within(queue).getByRole("article", { name: "Room 201" })).toBeTruthy();
+  });
+
+  it("points the next-priority banner at the most urgent open room", () => {
+    renderPanel([
+      task({ id: "calm", room_number: "301", priority: "normal" }),
+      task({ id: "urgent", room_number: "302", priority: "urgent", next_arrival: "2026-12-08" }),
+    ]);
+    const banner = screen.getByRole("region", { name: "Next priority" });
+    expect(banner.textContent).toContain("Room 302");
+    expect(banner.textContent).toContain("needs to be ready for a");
+    fireEvent.click(within(banner).getByRole("button", { name: "Open room 302" }));
+    expect(screen.getByRole("region", { name: "Selected room handoff" }).textContent).toContain("Room 302");
   });
 
   it("keeps completed history collapsible and the maintenance block explicit", () => {

@@ -1,5 +1,28 @@
 # Current Status
 
+## Shared Bookings across staff roles (2026-12-08, local)
+
+Front Desk and Manager use the same Bookings list/calendar; Manager's oversight
+queue remains available. Accounting uses the shared list without room or ID
+review fields and cannot request the rack. Mutation controls remain tied to
+the existing role checks. The full 2,957-test suite, typecheck, scoped lint,
+an isolated build, and synthetic signed-in checks for the three roles passed.
+No hosted deployment or real-record browser QA was performed. See
+[[2026-12-08 - Shared Bookings Role Views]].
+
+## Housekeeping worker dashboard (2026-12-08, local)
+
+The Housekeeping worker view uses the approved dashboard direction in
+`components/manager/housekeeping-queue-panel.tsx` (+ `housekeeping-worker-dashboard.css`):
+priority banner, quick-filter stat strip and chips, and a restyled handoff. Inline reclean
+reason goes through `housekeepingAction`'s new optional reason argument in
+`manager-dashboard-client.tsx`. Verification: housekeeping panel tests (24), manager,
+housekeeping-lib and prototype suites (401) pass; typecheck shows no source errors; lint has
+no errors on touched files. Not verified: a signed-in Housekeeping browser pass (no
+credentials in this session), and the dark theme on live data. Queue cards keep their
+existing actions instead of moving them into the handoff, to avoid changing the live
+behavior the tests cover. Changes are uncommitted on `main`.
+
 ## Owner command center (2026-12-08, local)
 
 The Owner / Super Admin home uses the approved executive layout, live in

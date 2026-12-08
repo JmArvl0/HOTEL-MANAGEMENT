@@ -6,6 +6,8 @@ The Manager is a cross-department operational supervisor, not a substitute for F
 
 Manager may view reservations, rooms, guests needed for operations, guest requests, Housekeeping tasks, Maintenance work orders, operational reports, authorized financial summaries, and the central approval queue. Manager cannot routinely check guests in or out, assign rooms, complete cleaning or repair work, verify deposits, process refunds, post charges, operate/reconcile cash shifts, edit roles, edit global policies, or access the full Accounting ledger.
 
+Bookings opens the same live list and calendar as Front Desk. Use **Manager oversight** in Bookings for the attention and exception queue, then return with **Bookings list & calendar**. Front Desk creation, assignment, check-in, and checkout controls remain unavailable to Manager.
+
 ## Approval lifecycle
 
 `manager_approval_requests` preserves the request type, related entity, reservation or guest request, requesting employee, reason, requested action/value, booking-time policy snapshot/current state, severity, reviewer, decision reason, execution state, timestamps, and optimistic `version`.

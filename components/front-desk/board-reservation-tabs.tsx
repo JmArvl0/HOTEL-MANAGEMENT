@@ -48,7 +48,7 @@ export default function BoardReservationTabs({ reservations, today, tab, onOpenF
   }, [arrivalQuery, refreshVersion, reservations]);
   return <section className="data-panel board-tabs" aria-label="Bookings">
     {!visible.length ? <HavenEmptyState icon={<CalendarDays size={22} aria-hidden="true" />} title="No bookings match" body="Try clearing the search, choosing another queue, or changing the date scope." /> : <div className="table-scroll booking-table-scroll">
-      <table className="booking-table" role="table" aria-label="Booking list"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Guest / reference</th><th role="columnheader" scope="col">Room / stay</th><th role="columnheader" scope="col">Payment</th><th role="columnheader" scope="col">Status / readiness</th><th role="columnheader" scope="col">Next action</th></tr></thead>
+      <table className="booking-table" role="table" aria-label="Booking list"><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Guest / reference</th><th role="columnheader" scope="col">{showRoom ? "Room / stay" : "Stay"}</th><th role="columnheader" scope="col">Payment</th><th role="columnheader" scope="col">{showRoom ? "Status / readiness" : "Status"}</th><th role="columnheader" scope="col">Next action</th></tr></thead>
         <tbody role="rowgroup">{page.rows.map(r => {
           const assessment = assessments?.query === arrivalQuery && assessments.version === refreshVersion ? assessments.entries[r.id] : undefined;
           const task = assessment && arrivalReadinessAction(assessment.checkIn);

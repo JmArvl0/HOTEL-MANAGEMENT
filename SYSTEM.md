@@ -2129,6 +2129,17 @@ departures, and a read-only Financial position. It uses the same `/api/staff/com
 payload; `lib/command-center.ts` low-stock rows now include `reorderPoint`. The Scan QR action
 is no longer on the Owner home. Prototype: `/prototypes/owner-dashboard` (development only).
 
+**Housekeeping worker layout (2026-12-08, local).** The Housekeeping worker view
+(`components/manager/housekeeping-queue-panel.tsx`, `.hkw` scope in
+`housekeeping-worker-dashboard.css`) follows the approved housekeeping dashboard: a next-priority
+banner for the most urgent open room, a four-count stat strip that doubles as quick filters
+(Assigned to me, Arrival watch, Awaiting inspection, Blocked rooms), quick-filter chips above the
+queue, and a handoff panel with the decision, facts, notes and recorded activity. "Needs reclean"
+now asks for the reason inline; the reason goes through the same audited inspection route
+(`housekeepingAction` now takes an optional reason, and the failed-inspection dialog is used only
+when no inline reason is given). Queue cards keep their existing actions. Other roles
+(Front Desk, Manager, Owner) keep the previous layout. Prototype: `/prototypes/housekeeping-dashboard`
+(development only).
 
 ### 7.13 Innovation layer — Predictive Analytics, Gemini AI assistance, QR operations
 
@@ -2503,6 +2514,13 @@ staff walkthrough that preceded it.
   invoice rows and reproduces the same counts, filters, daily work and ten-row
   pages. Other RPC failures still fail closed. This path is more expensive than
   the database function and does not replace the pending migration.
+  Front Desk and Manager now open the same live Bookings list/calendar. Manager
+  retains a separate oversight queue and cannot perform Front Desk booking
+  mutations. Accounting's existing Bookings entry uses the same list and filters
+  through a read-only compatibility query; its response is limited to booking,
+  stay, payment status and folio balance fields. It does not receive the room
+  rack, room assignment, or identity-review fields. The shared views refresh
+  on the existing 30-second cadence and browser focus.
 - **Reconciliation** keeps D-033 booked room nights separate from physical rack
   occupancy measured at assessment/close. Room accrual uses contracted frozen nightly
   rates; receipts/refunds use actual stamped paid events, charges and signed

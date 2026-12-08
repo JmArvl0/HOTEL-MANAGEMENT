@@ -110,6 +110,8 @@ describe("FrontOfficeRack", () => {
     expect(screen.queryByRole("button", { name: "New booking" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Walk-in" })).toBeNull();
     await screen.findByRole("table", { name: "Booking list" });
+    expect(screen.getByRole("columnheader", { name: "Stay" })).toBeTruthy();
+    expect(screen.queryByRole("columnheader", { name: "Room / stay" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Room reservations" })).toBeNull();
   });
 

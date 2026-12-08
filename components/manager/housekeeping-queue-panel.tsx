@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { BedDouble, Bell, Check, ChevronDown, ClipboardCheck, Search, Sparkles, Wand2, Wrench } from "lucide-react";
+import { AlertCircle, BedDouble, Bell, Check, ChevronDown, ClipboardCheck, Clock3, Search, Sparkles, Wand2, Wrench } from "lucide-react";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { HavenDataToolbar, HavenSearchInput } from "@/components/ui/haven-data-controls";
@@ -10,6 +10,7 @@ import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
 import "./housekeeping-premerge.css";
+import "./housekeeping-worker-dashboard.css";
 
 // Operational queue for the housekeeping workflow. Renders the same
 // authoritative housekeeping_tasks rows the previous table showed (same
@@ -59,6 +60,19 @@ export function groupQueueTask(item: RecordItem, userId: string, today: string):
   return "other_open";
 }
 
+// Worker quick filters: the stat strip and chips share one state. "all" keeps
+// the full queue visible; the others narrow it to one handoff concern.
+export type QuickFilter = "all" | "mine" | "arrival" | "inspection" | "blocked";
+export function matchesQuickFilter(item: RecordItem, filter: QuickFilter, userId: string): boolean {
+  const status = String(item.status);
+  const open = openTaskStatuses.includes(status) || status === "in_progress";
+  if (filter === "mine") return userId !== "" && item.assigned_user_id === userId && open;
+  if (filter === "arrival") return Boolean(item.next_arrival) && status !== "completed" && status !== "cancelled";
+  if (filter === "inspection") return String(item.inspection_status) === "pending";
+  if (filter === "blocked") return item.maintenance_blocked === true;
+  return true;
+}
+
 export const queueTaskOrder = (a: RecordItem, b: RecordItem): number =>
   (priorityRank[String(a.priority)] ?? 3) - (priorityRank[String(b.priority)] ?? 3)
   || String(a.next_arrival ?? "9999").localeCompare(String(b.next_arrival ?? "9999"))
@@ -74,7 +88,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   allItems?: RecordItem[];
   search: string;
   setSearch: (value: string) => void;
-  housekeepingAction: (item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance", inspectionResult?: "passed" | "failed") => void;
+  housekeepingAction: (item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance", inspectionResult?: "passed" | "failed", reason?: string) => void;
   coordinate: (item: RecordItem) => void;
   /** Applies an advisory assignment suggestion through the audited assign route. Housekeeping self-assigns; Owner assigns the suggested teammate. */
   applySuggestion?: (suggestion: AssignmentSuggestion) => void;
@@ -94,6 +108,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   const [workStatus, setWorkStatus] = useState("all");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
   const layoutRef = useRef<HTMLDivElement>(null);
   const previousDetailOpen = useRef(false);
   useEffect(() => {
@@ -124,7 +139,8 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   const queueItems = useMemo(() => items.filter((item) =>
     (workType === "all" || String(item.task_type) === workType)
     && (workStatus === "all" || String(item.status) === workStatus)
-  ), [items, workType, workStatus]);
+    && (!canHousekeep || matchesQuickFilter(item, quickFilter, mine))
+  ), [items, workType, workStatus, canHousekeep, quickFilter, mine]);
   const visibleItems = queueItems.filter((item) => groupQueueTask(item, mine, today) !== null);
   const queueTotal = visibleItems.length;
   const selected = visibleItems.find((item) => String(item.id) === selectedTaskId) ?? visibleItems[0] ?? null;
@@ -176,6 +192,22 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
   // numbers on screen can never disagree.
   const visibleCount = queueTotal - (showCompleted ? 0 : completed.length);
   const showGuestStrip = role === "housekeeping" && onOpenGuestRequests;
+  // Worker dashboard: the priority banner and stat strip read the whole load,
+  // so a chip never hides the room that needs attention first.
+  const priorityItem = canHousekeep ? [...(allItems ?? items)].filter((item) => {
+    const group = groupQueueTask(item, mine, today);
+    return ["high", "urgent"].includes(String(item.priority)) && group !== null && group !== "completed_today" && group !== "blocked";
+  }).sort(queueTaskOrder)[0] ?? null : null;
+  const quickStats: { key: QuickFilter; label: string; value: number; hint: string; icon: typeof BedDouble }[] = [
+    { key: "mine", label: "Assigned to me", value: totals.my_tasks, hint: "Open work this shift", icon: ClipboardCheck },
+    { key: "arrival", label: "Arrival watch", value: (allItems ?? items).filter((item) => matchesQuickFilter(item, "arrival", mine)).length, hint: "Arrival scheduled", icon: Clock3 },
+    { key: "inspection", label: "Awaiting inspection", value: totals.waiting_inspection, hint: "Cleaning complete", icon: Search },
+    { key: "blocked", label: "Blocked rooms", value: totals.blocked, hint: "Need coordination", icon: Wrench },
+  ];
+  const quickChips: { key: QuickFilter; label: string }[] = [
+    { key: "all", label: "All rooms" }, { key: "mine", label: "My work" }, { key: "arrival", label: "Arrival watch" },
+    { key: "inspection", label: "Inspection" }, { key: "blocked", label: "Blocked" },
+  ];
 
   const summary = <>
     <ModuleSummaryCards cards={[
@@ -216,6 +248,18 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
     <div className="hk-hero">
       <div><p className="hk-eyebrow">Hotel operations / Room care</p><h1>Housekeeping</h1><p>{canHousekeep ? "Find rooms to clean and inspect this shift." : "Track each room from cleaning to inspection and Front Desk readiness."}</p></div>
     </div>
+    {canHousekeep && <>
+      {priorityItem && <section className="hkw-priority" aria-label="Next priority">
+        <span className="hkw-priority-icon" aria-hidden="true"><AlertCircle size={22} /></span>
+        <div className="hkw-priority-copy"><span>NEXT PRIORITY</span><h2>{`Room ${label(priorityItem.room_number)} ${priorityItem.next_arrival ? `needs to be ready for a ${day(priorityItem.next_arrival)} arrival.` : "is the next urgent turnover."}`}</h2><p>{`${label(priorityItem.task)} · ${priorityItem.assigned_user_id === userId ? "Assigned to you" : `Assigned to ${label(priorityItem.assigned_to ?? "Unassigned")}`}`}</p></div>
+        <button type="button" onClick={() => { setQuickFilter("all"); setSelectedTaskId(String(priorityItem.id)); setDetailOpen(true); }}>Open room {label(priorityItem.room_number)}</button>
+      </section>}
+      <div className="hkw-stats" role="group" aria-label="Shift snapshot">
+        {quickStats.map(({ key, label: text, value, hint, icon: Icon }) => <button type="button" key={key} aria-pressed={quickFilter === key} onClick={() => { setQuickFilter(quickFilter === key ? "all" : key); setDetailOpen(false); }}>
+          <span className="hkw-stat-icon" aria-hidden="true"><Icon size={18} /></span><span className="hkw-stat-label">{text}</span><strong>{value}</strong><small>{hint}</small>
+        </button>)}
+      </div>
+    </>}
     {!canHousekeep && <>{summary}{suggestionsPanel}</>}
     <div ref={layoutRef} className={`hk-handoff-layout${detailOpen ? " hk-handoff-detail-open" : ""}`}>
     <section className="data-panel hk-queue" aria-label="Room care queue">
@@ -231,6 +275,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
         hasActiveFilters={hasActiveFilters}
         onClearFilters={() => { setSearch(""); setWorkType("all"); setWorkStatus("all"); }}
       />
+      {canHousekeep && <div className="hkw-chips" role="group" aria-label="Quick filters">{quickChips.map(({ key, label: text }) => <button type="button" key={key} aria-pressed={quickFilter === key} onClick={() => setQuickFilter(key)}>{text}</button>)}</div>}
       {queueTotal === 0 && <div className="empty"><Search /><h3>No current room work</h3><p>No matching room-care tasks are in the active queue.</p></div>}
       {actionable.map(({ key, title, hint, icon: Icon }) => <section key={key} className={`hk-queue-group${key === primaryKey ? " hk-group-primary" : ""}`} aria-label={title}>
         <header><h3><Icon size={14} aria-hidden="true" />{title}<i>{groups[key].length}</i></h3>{(key !== "my_tasks" || groups[key].length > 0) && <p>{hint}</p>}</header>
@@ -243,7 +288,7 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
       </section>}
       {queueTotal > 0 && <div className="table-footer">Showing {visibleCount} of {queueTotal} task{queueTotal !== 1 ? "s" : ""}<span>Readiness is decided by the audited housekeeping workflow, not by this view.</span></div>}
     </section>
-    {selected && <RoomHandoff item={selected} canHousekeep={canHousekeep} housekeepingAction={housekeepingAction} onBack={() => setDetailOpen(false)} />}
+    {selected && <RoomHandoff key={String(selected.id)} item={selected} canHousekeep={canHousekeep} housekeepingAction={housekeepingAction} onBack={() => setDetailOpen(false)} />}
     </div>
     <details className="data-panel hk-disclosure hk-workforce"><summary>Workforce availability <span>Shift and assignment connection</span></summary><WorkforcePanel compact /></details>
     {canHousekeep && <>
@@ -265,15 +310,17 @@ export default function HousekeepingQueuePanel({ role, userId, items, allItems, 
       <li>Pending</li><li>In progress</li><li>Inspection</li><li>Ready</li>
     </ol>
   </>;
-  return <div className={canHousekeep ? "housekeeping-workspace hk-worker-queue" : "housekeeping-workspace"}>{content}</div>;
+  return <div className={canHousekeep ? "housekeeping-workspace hk-worker-queue hkw" : "housekeeping-workspace"}>{content}</div>;
 }
 
 function RoomHandoff({ item, canHousekeep, housekeepingAction, onBack }: {
   item: RecordItem;
   canHousekeep: boolean;
-  housekeepingAction: (item: RecordItem, action: "inspect", inspectionResult: "passed" | "failed") => void;
+  housekeepingAction: (item: RecordItem, action: "inspect", inspectionResult: "passed" | "failed", reason?: string) => void;
   onBack: () => void;
 }) {
+  const [recleanOpen, setRecleanOpen] = useState(false);
+  const [recleanReason, setRecleanReason] = useState("");
   const inspection = String(item.inspection_status ?? "none");
   const maintenanceHold = item.maintenance_blocked === true;
   const dndHold = item.dnd_active === true;
@@ -306,7 +353,18 @@ function RoomHandoff({ item, canHousekeep, housekeepingAction, onBack }: {
       <section className="hk-handoff-note" aria-label="Service notes"><h3>Service notes</h3><p>{label(item.notes ?? item.task)}</p></section>
       <section className="hk-handoff-history" aria-label="Recorded activity"><h3>Recorded activity</h3><ol>{events.map((event, index) => <li key={`${String(event.date)}-${index}`}>{time(event.date) ?? label(event.date)} · {event.text}</li>)}</ol></section>
     </div>
-    <footer className="hk-handoff-foot">{canHousekeep && inspection === "pending" && !maintenanceHold && <><button type="button" className="table-action action-primary" onClick={() => housekeepingAction(item, "inspect", "passed")}>Pass inspection</button><button type="button" className="table-action" onClick={() => housekeepingAction(item, "inspect", "failed")}>Fail / reclean</button></>}</footer>
+    <footer className="hk-handoff-foot">{canHousekeep && inspection === "pending" && !maintenanceHold && <>
+      <button type="button" className="table-action action-primary" onClick={() => housekeepingAction(item, "inspect", "passed")}>Pass inspection</button>
+      <button type="button" className="table-action" aria-expanded={recleanOpen} onClick={() => setRecleanOpen(!recleanOpen)}>Needs reclean</button>
+      {recleanOpen && <div className="hkw-reclean">
+        <label htmlFor={`hkw-reclean-${String(item.id)}`}>Reason for reclean</label>
+        <textarea id={`hkw-reclean-${String(item.id)}`} value={recleanReason} onChange={(event) => setRecleanReason(event.target.value)} placeholder="Describe what needs correcting" />
+        <div>
+          <button type="button" onClick={() => { setRecleanOpen(false); setRecleanReason(""); }}>Cancel</button>
+          <button type="button" disabled={!recleanReason.trim()} onClick={() => housekeepingAction(item, "inspect", "failed", recleanReason.trim())}>Request reclean</button>
+        </div>
+      </div>}
+    </>}</footer>
   </section>;
 }
 

@@ -731,6 +731,9 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
 - **Front Desk workstation density.** Bookings keeps List and Calendar beside
   the booking actions, with compact summary metrics above the existing
   search/filter sequence. The calendar retains sticky time and room references.
+  Manager uses this same list and calendar by default, with a separate Manager
+  oversight view for exception review. Accounting uses the shared booking list
+  and filters without room details, the calendar, or Front Desk actions.
   Automatic Room Management cards use shorter photos on short workstations.
   Incoming desk alerts use the header bell, while a transaction can still show
   its own feedback. The staff foreground token keeps sidebar group labels

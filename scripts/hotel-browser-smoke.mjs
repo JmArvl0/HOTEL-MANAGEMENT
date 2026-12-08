@@ -9,7 +9,7 @@ import { chromium } from "@playwright/test";
 const origin = "http://127.0.0.1:4179";
 const password = randomBytes(20).toString("hex");
 const hash = await bcrypt.hash(password, 12);
-const allRoles = ["manager", "front_desk", "owner", "admin", "guest"];
+const allRoles = ["manager", "front_desk", "accounting", "owner", "admin", "guest"];
 const roles = process.argv.slice(2).length ? process.argv.slice(2) : allRoles;
 const users = Object.fromEntries(allRoles.map(role => [role, {
   id: randomUUID(), role, name: `Smoke ${role}`, email: `${role}@example.invalid`, password_hash: hash,
@@ -21,7 +21,7 @@ const migrationLedger = (await readdir("supabase/migrations")).filter(file => fi
 }));
 const bookingFixture = { id: "RSV-SMOKE-PDF", confirmation_number: "HVN-SMOKE-PDF", user_id: users.guest.id,
   guest_name: users.guest.name, status: "confirmed", room_type: "Deluxe King", check_in: "2026-11-25",
-  check_out: "2026-11-27", guests: 2, total: 6200 };
+  check_out: "2026-11-27", guests: 2, total: 6200, created_at: "2026-11-20T00:00:00Z" };
 const mockRows = {
   user_accounts: [...Object.values(users), backup],
   security_policies: [{ key: "default", otp_ttl_seconds: 300, otp_resend_cooldown_seconds: 60, otp_max_attempts: 5,
@@ -137,7 +137,8 @@ async function checkRackBadge(page) {
 
 try {
   let ready = false;
-  for (let attempt = 0; attempt < 60 && app.exitCode === null; attempt++) {
+  // Cold isolated builds can take longer to serve the auth route on Windows.
+  for (let attempt = 0; attempt < 300 && app.exitCode === null; attempt++) {
     ready = await fetch(`${origin}/api/auth/csrf`, { signal: AbortSignal.timeout(1000) }).then(result => result.ok, () => false);
     if (ready) break;
     await new Promise(resolve => setTimeout(resolve, 300));
@@ -165,7 +166,7 @@ try {
     try {
       await context.route("**/*", route => new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort());
       await login(context, role);
-      assert.equal((await context.request.get("/api/accounting/ledger")).status(), role === "owner" ? 200 : 403);
+      assert.equal((await context.request.get("/api/accounting/ledger")).status(), role === "owner" || role === "accounting" ? 200 : 403);
       assert.equal((await context.request.get("/api/owner/operating-day-coverage")).status(), role === "owner" ? 200 : 403);
       assert.equal((await context.request.get("/api/admin/data?section=overview")).status(), role === "admin" || role === "owner" ? 200 : 403);
       if (role === "owner") {
@@ -258,6 +259,37 @@ try {
           if (artifacts) await page.screenshot({ path: `${artifacts}/room-rack-mobile.png` });
           console.log("PASS Room Rack catalog color mapping and visible status contrast in light and dark themes");
         }
+      }
+      if (["manager", "front_desk", "accounting"].includes(role)) {
+        const page = await context.newPage();
+        assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
+        const navigation = page.getByRole("navigation", { name: "Modules" });
+        const frontOffice = navigation.getByRole("button", { name: /^Front Office/ });
+        await frontOffice.waitFor();
+        for (let attempt = 0; attempt < 3 && await frontOffice.getAttribute("aria-expanded") === "false"; attempt++) {
+          await frontOffice.click();
+          await frontOffice.and(navigation.locator('[aria-expanded="true"]')).waitFor({ timeout: 2000 }).catch(() => {});
+        }
+        const bookings = navigation.getByTitle("Bookings", { exact: true });
+        assert.equal(await bookings.count(), 1, `Bookings is present in Front Office (${await navigation.innerText()})`);
+        await bookings.click();
+        await page.getByRole("heading", { name: "Bookings", exact: true }).waitFor();
+        assert.equal(await page.getByRole("button", { name: "Calendar", exact: true }).count(), role === "accounting" ? 0 : 1);
+        assert.equal(await page.getByRole("button", { name: "New booking", exact: true }).count(), role === "front_desk" ? 1 : 0);
+        if (role === "manager") {
+          await page.getByRole("button", { name: "Manager oversight" }).click();
+          await page.getByRole("heading", { name: "Reservations", exact: true }).waitFor();
+          await page.getByRole("button", { name: "Bookings list & calendar" }).click();
+          await page.getByRole("heading", { name: "Bookings", exact: true }).waitFor();
+        }
+        if (role === "accounting") {
+          assert.equal((await context.request.get("/api/rack")).status(), 403);
+          const response = await context.request.get("/api/staff/bookings?scope=history&queue=all&closed=all&search=&page=1");
+          assert.equal(response.status(), 200);
+          const booking = (await response.json()).data.rows[0];
+          for (const field of ["room_id", "room_number", "identity_status"]) assert.equal(field in booking, false);
+        }
+        console.log(`PASS ${role} Bookings workspace and role controls`);
       }
       console.log(`PASS signed-in ${role} product and authorization checks`);
     } finally {

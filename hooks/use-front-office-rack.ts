@@ -62,7 +62,7 @@ export function useFrontOfficeRack(enabled = true) {
     void load();
     const timer = window.setInterval(() => void load(true), 30000);
     return () => window.clearInterval(timer);
-  }, [load]);
+  }, [load, enabled]);
 
   const shift = useCallback(
     (delta: number) => {
