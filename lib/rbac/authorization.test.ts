@@ -59,7 +59,8 @@ describe("RBAC HTTP and navigation contracts", () => {
     const sections = staffSections(role);
     if (section) expect(sections).toContain(section);
     else expect(sections).toEqual([]);
-    if (role !== "manager") expect(sections).not.toContain("insights");
+    // Predictive Analytics follows lib/analytics/access.ts; Owner and Admin use their own dashboards.
+    expect(sections.includes("insights")).toBe(["manager", "front_desk", "housekeeping", "maintenance"].includes(role));
     if (role !== "accounting") expect(sections).not.toContain("reconciliation");
     expect((await requestApproval(write("/api/manager/approvals", stayException))).status).toBe(exception ? 201 : 403);
     expect((await dispatch(write("/api/front-desk/rooms/record/reclean"), context)).status).toBe(reclean ? 201 : 403);

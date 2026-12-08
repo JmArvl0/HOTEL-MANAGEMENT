@@ -14,10 +14,10 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 export type BoardTab = ReservationQueue;
 const stayDates = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 
-export default function BoardReservationTabs({ reservations, today, tab, onOpenFolio, onCheckIn, canOperate, search, rooms, blockedRoomIds, closedStatus, refreshVersion = 0, serverPage }: {
+export default function BoardReservationTabs({ reservations, today, tab, onOpenFolio, onCheckIn, canOperate, showRoom = true, search, rooms, blockedRoomIds, closedStatus, refreshVersion = 0, serverPage }: {
   reservations: RackReservation[]; today: string; tab: BoardTab;
   onOpenFolio: (id: string) => void; onCheckIn: (id: string) => void;
-  canOperate: boolean; search: string; rooms: RackRoom[]; blockedRoomIds: Set<string>; closedStatus: string; refreshVersion?: number;
+  canOperate: boolean; showRoom?: boolean; search: string; rooms: RackRoom[]; blockedRoomIds: Set<string>; closedStatus: string; refreshVersion?: number;
   serverPage?: { page: number; total: number; onChange: (page: number) => void };
 }) {
   const visible = useMemo(() => {
@@ -52,7 +52,7 @@ export default function BoardReservationTabs({ reservations, today, tab, onOpenF
         <tbody role="rowgroup">{page.rows.map(r => {
           const assessment = assessments?.query === arrivalQuery && assessments.version === refreshVersion ? assessments.entries[r.id] : undefined;
           const task = assessment && arrivalReadinessAction(assessment.checkIn);
-          const issues = assessment ? assessment.checkIn.map(code => readinessLabels[code] ?? code.replaceAll("_", " ")) : reservationPreview(r, rooms, blockedRoomIds, today);
+          const issues = !showRoom ? [] : assessment ? assessment.checkIn.map(code => readinessLabels[code] ?? code.replaceAll("_", " ")) : reservationPreview(r, rooms, blockedRoomIds, today);
           const checkIn = canOperate && r.status === "confirmed" && r.check_in.slice(0, 10) <= today;
           const action = task?.label ?? reservationNextAction(r, canOperate, today);
           const checkInDay = new Date(`${r.check_in.slice(0, 10)}T00:00:00Z`);
@@ -60,9 +60,9 @@ export default function BoardReservationTabs({ reservations, today, tab, onOpenF
           const dateRange = checkInDay <= checkOutDay ? stayDates.formatRange(checkInDay, checkOutDay) : "Stay dates unavailable";
           return <tr key={r.id} role="row">
             <td role="cell" className="booking-identity"><div className="cell-stack"><b>{r.guest_name ?? "Guest"}</b><small>{r.confirmation_number ?? r.id}</small></div></td>
-            <td role="cell" className="booking-stay"><div className="cell-stack"><b>{r.room_number ? `Room ${r.room_number}` : "Not assigned"}</b><small>{r.room_type}</small><span>{dateRange}</span></div></td>
+            <td role="cell" className="booking-stay"><div className="cell-stack"><b>{showRoom ? r.room_number ? `Room ${r.room_number}` : "Not assigned" : r.room_type}</b>{showRoom && <small>{r.room_type}</small>}<span>{dateRange}</span></div></td>
             <td role="cell" className="booking-payment"><div className="cell-stack">{r.payment_status ? <StatusBadge status={r.payment_status} size="sm" /> : <span>Payment not recorded</span>}<small>{r.folio_balance == null ? "Folio balance unavailable" : Number(r.folio_balance) > 0 ? `${formatPeso(r.folio_balance)} due` : "No outstanding folio balance"}</small></div></td>
-            <td role="cell" className="booking-readiness"><div className="cell-stack"><StatusBadge status={r.status} size="sm" /><small>{issues[0] ?? (assessment ? "Ready for final review" : ["pending", "confirmed", "checked_in"].includes(r.status) ? "Review readiness in details" : "Closed stay")}{issues.length > 1 ? ` · +${issues.length - 1} to review` : ""}</small></div></td>
+            <td role="cell" className="booking-readiness"><div className="cell-stack"><StatusBadge status={r.status} size="sm" />{showRoom && <small>{issues[0] ?? (assessment ? "Ready for final review" : ["pending", "confirmed", "checked_in"].includes(r.status) ? "Review readiness in details" : "Closed stay")}{issues.length > 1 ? ` · +${issues.length - 1} to review` : ""}</small>}</div></td>
             <td role="cell" className="booking-next-action"><div className="reservation-actions"><button type="button" className="table-action action-neutral booking-action-primary" onClick={() => checkIn ? onCheckIn(r.id) : onOpenFolio(r.id)}>{action}<ArrowUpRight size={14} aria-hidden="true" /></button>{checkIn && <button type="button" className="table-action action-neutral booking-action-details" onClick={() => onOpenFolio(r.id)}>View booking</button>}</div></td>
           </tr>;
         })}</tbody>

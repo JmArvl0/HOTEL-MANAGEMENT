@@ -2,6 +2,7 @@
 
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { userMessage } from "@/lib/errors";
 
 import HotelOperationsPanel, { OperatingDateBanner } from "@/components/manager/hotel-operations-panel";
 
@@ -43,20 +44,21 @@ import TransportServicesPanel from "@/components/catalog/transport-vehicle-types
 import WebsiteContentPanel from "@/components/admin/website-content-panel";
 import LocationContentPanel from "@/components/admin/location-content-panel";
 import TransportationPanel from "@/components/manager/transportation-panel";
+import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination";
 import type { FormField } from "@/components/ui/FormDialog";
 
-type Section = "overview" | "operations" | "financial" | "departments" | "admins" | "roles" | "policy" | "payments" | "exceptions" | "audit" | "security" | "reports" | "website_content" | "website_location" | "room_types" | "transport_services" | "transportation";
+type Section = "overview" | "insights" | "operations" | "financial" | "departments" | "admins" | "roles" | "policy" | "payments" | "exceptions" | "audit" | "security" | "reports" | "website_content" | "website_location" | "room_types" | "transport_services" | "transportation";
 type User = { id: string; name?: string | null; email?: string | null; role: "owner" };
 type Row = Record<string, unknown>;
 
 const nav: [Section, string, React.ElementType][] = [
-  ["overview", "Dashboard", BarChart3], ["operations", "Executive Operations", BedDouble], ["financial", "Financial Overview", CircleDollarSign], ["departments", "Departments", Building2], ["admins", "Admin Governance", Users], ["roles", "Roles & Permissions", ShieldCheck], ["policy", "Critical Policies", Settings], ["payments", "Payment Settings", QrCode], ["exceptions", "Owner Exceptions", ClipboardCheck], ["room_types", "Room Types & Photos", Image], ["transport_services", "Transfer Vehicles", CarTaxiFront], ["website_content", "Website Content", MapPin], ["website_location", "Location & Places", MapPin], ["transportation", "Transportation", CarTaxiFront], ["audit", "System Audit", FileText], ["security", "Security Events", KeyRound], ["reports", "Executive Reports", Activity]
+  ["overview", "Dashboard", BarChart3], ["insights", "Predictive Analytics", BarChart3], ["operations", "Executive Operations", BedDouble], ["financial", "Financial Overview", CircleDollarSign], ["departments", "Departments", Building2], ["admins", "Admin Governance", Users], ["roles", "Roles & Permissions", ShieldCheck], ["policy", "Critical Policies", Settings], ["payments", "Payment Settings", QrCode], ["exceptions", "Owner Exceptions", ClipboardCheck], ["room_types", "Room Types & Photos", Image], ["transport_services", "Transfer Vehicles", CarTaxiFront], ["website_content", "Website Content", MapPin], ["website_location", "Location & Places", MapPin], ["transportation", "Transportation", CarTaxiFront], ["audit", "System Audit", FileText], ["security", "Security Events", KeyRound], ["reports", "Executive Reports", Activity]
 ];
 // Presentational grouping only — every section stays reachable; no RBAC here (owner sees all modules).
 export const NAV_GROUPS: { id: string; label: string; sections: Section[] }[] = [
-  { id: "executive", label: "Executive", sections: ["overview", "operations", "financial", "departments"] },
+  { id: "executive", label: "Executive", sections: ["overview", "insights", "operations", "financial", "departments"] },
   { id: "governance", label: "Governance", sections: ["admins", "roles", "policy", "payments", "exceptions", "audit", "security", "reports"] },
   { id: "catalog", label: "Catalog", sections: ["room_types", "transport_services", "transportation", "website_content", "website_location"] }
 ];
@@ -86,7 +88,10 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     setSection(destinations[destination]);
   }
   const [data, setData] = useState<unknown>(null);
+  const [loadedSection, setLoadedSection] = useState<Section | null>(null);
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
+  const loadRequest = useRef(0);
   const toastController = useToasts();
   const [collapsed, setCollapsed] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -165,12 +170,25 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     return [...navItems, ...actionItems];
   }, []);
   const load = useCallback(async () => {
-    if (section === "overview" || section === "reports" || section === "website_content" || section === "website_location" || section === "room_types" || section === "transport_services" || section === "transportation" || section === "payments") { setLoading(false); return; }
+    const requestedSection = section;
+    const requestId = ++loadRequest.current;
+    if (section === "overview" || section === "insights" || section === "reports" || section === "website_content" || section === "website_location" || section === "room_types" || section === "transport_services" || section === "transportation" || section === "payments") { setLoading(false); return; }
     setLoading(true);
-    const response = await fetchPublic(`/api/owner/data?section=${section}`, { cache: "no-store" });
-    const body = await readResponse(response);
-    if (response.ok) setData(body.data); else notify(body.error ?? "Unable to load executive data.", body.outcome === "unknown" ? "warning" : "error");
-    setLoading(false);
+    setLoadError("");
+    try {
+      const response = await fetchPublic(`/api/owner/data?section=${requestedSection}`, { cache: "no-store" });
+      const body = await readResponse(response);
+      if (requestId !== loadRequest.current) return;
+      if (!response.ok || body.data == null) throw new Error(body.error ?? "Unable to load executive data.");
+      setData(body.data);
+      setLoadedSection(requestedSection);
+    } catch (cause) {
+      if (requestId !== loadRequest.current) return;
+      setLoadError(userMessage(cause, "Unable to load executive data. Try again."));
+      setLoadedSection(requestedSection);
+    } finally {
+      if (requestId === loadRequest.current) setLoading(false);
+    }
   }, [section]);
   useEffect(() => { const timer = window.setTimeout(load, 0); return () => window.clearTimeout(timer); }, [load]);
 
@@ -274,6 +292,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   }
 
   const rows = Array.isArray(data) ? data as Row[] : [];
+  const contentLoading = loading || loadedSection !== section;
   const toggleSidebar = () => { if (window.matchMedia("(max-width: 1000px)").matches) setMenu(false); else { const next = !collapsed; if (!next) setAiOpen(false); setCollapsed(next); window.localStorage.setItem("haven-owner-sidebar-collapsed", String(next)); } };
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -290,7 +309,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
       })}</nav>
     </aside>
     <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-label="Open navigation"><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><small>Provisional Owner / Super Admin Governance Baseline</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span suppressHydrationWarning>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><OperatingDateBanner /><ToastStack controller={toastController} />
-      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" /> : loading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : section === "operations" ? <><Operations data={data as { metrics: Record<string, number>; departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]>; trend: Row[] }} /><HotelOperationsPanel role="owner" /></> : section === "financial" ? <Financial data={data as Row} /> : section === "departments" ? <Departments data={data as { departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]> }} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "exceptions" ? <Exceptions rows={rows} review={reviewException} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
+      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "insights" ? <PredictiveInsightsPanel role="owner" /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "operations" ? <><Operations data={data as { metrics: Record<string, number>; departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]>; trend: Row[] }} /><HotelOperationsPanel role="owner" /></> : section === "financial" ? <Financial data={data as Row} /> : section === "departments" ? <Departments data={data as { departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]> }} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "exceptions" ? <Exceptions rows={rows} review={reviewException} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
     </main><AiDrawerEntry role="owner" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;
 }

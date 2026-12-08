@@ -15,6 +15,8 @@ import PredictivePricingPanel from "@/components/manager/predictive-pricing-pane
 import ForecastEvaluationPanel, { ForecastAccuracyPreview } from "@/components/manager/forecast-evaluation-panel";
 import SeasonalOccupancyPanel from "@/components/manager/seasonal-occupancy-panel";
 import { shiftDate } from "@/lib/analytics/types";
+import { canProposePredictiveRates, canRefreshForecasts, canViewForecast } from "@/lib/analytics/access";
+import type { Role } from "@/lib/types";
 import type { EvaluationMetric } from "@/lib/analytics/evaluation";
 import { OCCUPANCY_MODEL_VERSION, type OccupancyDay } from "@/lib/analytics/occupancy";
 import { HOUSEKEEPING_MODEL_VERSION, type HousekeepingDayForecast } from "@/lib/analytics/housekeeping";
@@ -62,7 +64,8 @@ const percent = (value: number | undefined) => value === undefined ? "—" : `${
 const fixed = (value: number | undefined | null, unit: string) => value == null ? "—" : `${value} ${unit}`;
 const lastReported = (days: number | null) => days === null ? "—" : days <= 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
 
-function ExplainButton({ type, onExplain, busy }: { type: string; onExplain: (type: string) => void; busy: boolean }) {
+function ExplainButton({ type, onExplain, busy, allowed }: { type: string; onExplain: (type: string) => void; busy: boolean; allowed: boolean }) {
+  if (!allowed) return null;
   return (
     <button type="button" className="btn btn-soft btn-sm" onClick={() => onExplain(type)} disabled={busy}>
       <Sparkles size={14} aria-hidden="true" /> {busy ? "Preparing explanation…" : "Explain with Gemini"}
@@ -83,10 +86,15 @@ function ExplanationCard({ explanation, onClose }: { explanation: Explanation; o
   );
 }
 
-export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork }: {
+export default function PredictiveInsightsPanel({ role, view, onViewChange, onOpenWork }: {
+  role: Role;
   view?: ForecastTab; onViewChange?: (tab: ForecastTab) => void;
   onOpenWork?: (section: "housekeeping_tasks" | "inventory" | "maintenance_orders", search?: string) => void;
 }) {
+  // What this role may see and do (lib/analytics/access.ts). Hidden tabs are never rendered.
+  const allowedTabs = FORECAST_TABS.filter(tab => canViewForecast(role, tab.key));
+  const canExplain = role === "manager" || role === "owner";
+  const canSeeAccuracy = canViewForecast(role, "evaluation");
   const [data, setData] = useState<InsightsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -95,7 +103,8 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
   const [explanation, setExplanation] = useState<{ type: string; data: Explanation } | null>(null);
   const [explaining, setExplaining] = useState(false);
   const [localTab, setLocalTab] = useState<ForecastTab>("occupancy");
-  const activeForecastTab = view ?? localTab;
+  const requestedTab = view ?? localTab;
+  const activeForecastTab: ForecastTab = allowedTabs.some(tab => tab.key === requestedTab) ? requestedTab : (allowedTabs[0]?.key ?? "occupancy");
   const setActiveForecastTab = onViewChange ?? setLocalTab;
   const [accuracy, setAccuracy] = useState<{ metric: EvaluationMetric; inventoryItem?: string }>({ metric: "occupancy" });
   const [occupancyDate, setOccupancyDate] = useState("");
@@ -103,22 +112,23 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
   const [maintenanceIssue, setMaintenanceIssue] = useState("");
   const tabRefs = useRef<Partial<Record<ForecastTab, HTMLButtonElement | null>>>({});
   function viewAccuracy(metric: EvaluationMetric, inventoryItem?: string) {
+    if (!canSeeAccuracy) return;
     setAccuracy({ metric, inventoryItem });
     setActiveForecastTab("evaluation");
     window.requestAnimationFrame(() => document.getElementById("forecast-panel-evaluation")?.focus());
   }
   // Roving tabindex + arrow/Home/End, mirroring the room-detail tab pattern.
   const handleTabKeys = (event: React.KeyboardEvent) => {
-    const index = FORECAST_TABS.findIndex((entry) => entry.key === activeForecastTab);
+    const index = allowedTabs.findIndex((entry) => entry.key === activeForecastTab);
     let next: number | null = null;
-    if (event.key === "ArrowRight") next = (index + 1) % FORECAST_TABS.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + FORECAST_TABS.length) % FORECAST_TABS.length;
+    if (event.key === "ArrowRight") next = (index + 1) % allowedTabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + allowedTabs.length) % allowedTabs.length;
     else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = FORECAST_TABS.length - 1;
+    else if (event.key === "End") next = allowedTabs.length - 1;
     if (next === null) return;
     event.preventDefault();
-    setActiveForecastTab(FORECAST_TABS[next].key);
-    tabRefs.current[FORECAST_TABS[next].key]?.focus();
+    setActiveForecastTab(allowedTabs[next].key);
+    tabRefs.current[allowedTabs[next].key]?.focus();
   };
   // Motion policy: chart draw-in off under prefers-reduced-motion (docs/ui-motion-guidelines.md).
   const chartAnimated = !usePrefersReducedMotion();
@@ -234,9 +244,9 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
     <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab}>
       <PageHeader variant="band" className="insights-title" title="Predictive Analytics" actions={<>
           <span className="insights-freshness"><Activity size={15} /><span><b>{data.databaseMode === "demo" ? "Demo outlook" : "Live forecast calculated"}</b><small>{fmtStamp(data.generatedAt)} Manila</small></span></span>
-          <button type="button" className="btn btn-accent" onClick={refresh} disabled={refreshing}>
+          {canRefreshForecasts(role) && <button type="button" className="btn btn-accent" onClick={refresh} disabled={refreshing}>
             <RefreshCw className={refreshing ? "is-spinning" : ""} size={16} /> {refreshing ? "Refreshing…" : "Refresh predictions"}
-          </button>
+          </button>}
         </>} />
 
       <div className={styles.utilityBar}>
@@ -245,23 +255,23 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
       </p>}
       <label className={`${styles.control} ${styles.viewSwitcher}`}>Forecast view
         <select value={activeForecastTab} onChange={event => setActiveForecastTab(event.target.value as ForecastTab)}>
-          {FORECAST_TABS.map(tab => <option key={tab.key} value={tab.key}>{tab.label}</option>)}
+          {allowedTabs.map(tab => <option key={tab.key} value={tab.key}>{tab.label}</option>)}
         </select>
       </label>
       </div>
       {toast && <p className="insights-toast" role="status">{toast}</p>}
 
       <div className="insights-tabs" role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
-        {FORECAST_TABS.map(({ key, label: tabLabel, icon: TabIcon }) => (
+        {allowedTabs.map(({ key, label: tabLabel, icon: TabIcon }) => (
           <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} className={activeForecastTab === key ? "active" : ""} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{tabLabel}</button>
         ))}
       </div>
 
-      {FORECAST_TABS.filter(tab => tab.key !== activeForecastTab).map(tab => <div key={tab.key} id={`forecast-panel-${tab.key}`} hidden />)}
+      {allowedTabs.filter(tab => tab.key !== activeForecastTab).map(tab => <div key={tab.key} id={`forecast-panel-${tab.key}`} hidden />)}
       {activeForecastTab === "occupancy" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-occupancy" aria-labelledby="forecast-tab-occupancy" tabIndex={0}>
           <ForecastHeader view="occupancy" title="Occupancy Forecast" description="See how full the hotel could get, based on past stays and current bookings." period={occupancyPeriod}>
-            <ExplainButton type="occupancy" onExplain={type => explain(type, selectedOccupancy?.date)} busy={explaining} />
+            <ExplainButton allowed={canExplain} type="occupancy"onExplain={type => explain(type, selectedOccupancy?.date)} busy={explaining} />
           </ForecastHeader>
           {overbookedDay && <div className={styles.alert} role="status"><TriangleAlert size={20} aria-hidden="true" /><div>
             <strong>{fmtDay(overbookedDay.date)} has {overbookedDay.overbookedRooms} bookings above currently serviceable capacity.</strong>
@@ -318,7 +328,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
                   <ForecastQuality value={selectedOccupancy.dataQuality} basis={`This date’s estimate uses ${selectedOccupancy.basisObservations} matched booking snapshots.`} />
                 </> : <p className={styles.unavailable}>No active room capacity is available for this outlook.</p>}
               </ForecastCard>
-              <ForecastAccuracyPreview metric="occupancy" snapshotAt={data.lastSnapshotAt} description="Past estimates compared with recorded stays." onOpen={() => viewAccuracy("occupancy")} />
+              {canSeeAccuracy && <ForecastAccuracyPreview metric="occupancy"snapshotAt={data.lastSnapshotAt} description="Past estimates compared with recorded stays." onOpen={() => viewAccuracy("occupancy")} />}
             </div>
           </div>
           <details className={frame.details}><summary>How HAVEN estimates occupancy</summary><p>{data.occupancy.method} {data.occupancy.notes.join(" ")}</p><p>Model version {OCCUPANCY_MODEL_VERSION}</p></details>
@@ -327,7 +337,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
 
       {activeForecastTab === "rates" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-rates" aria-labelledby="forecast-tab-rates" tabIndex={0}>
-          <PredictivePricingPanel key={data.generatedAt} snapshotAt={data.lastSnapshotAt} onAccuracy={() => viewAccuracy("occupancy")} />
+          <PredictivePricingPanel key={data.generatedAt} snapshotAt={data.lastSnapshotAt} canPropose={canProposePredictiveRates(role)} onAccuracy={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />
         </article>
       )}
 
@@ -335,7 +345,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
         <article className={styles.view} role="tabpanel" id="forecast-panel-housekeeping" aria-labelledby="forecast-tab-housekeeping" tabIndex={0}>
           <ForecastHeader view="housekeeping" title="Housekeeping Workload Forecast" description="Plan room cleans, inspections and guest-request work by date."
             period={forecastPeriod(housekeepingRows[0]?.date, housekeepingRows.at(-1)?.date)}>
-            <ExplainButton type="housekeeping" onExplain={explain} busy={explaining} />
+            <ExplainButton allowed={canExplain} type="housekeeping"onExplain={explain} busy={explaining} />
           </ForecastHeader>
           {housekeepingToday && <ForecastCard title="Today’s housekeeping queue">
             <dl className={styles.facts}><div><dt>Open work now</dt><dd>{housekeepingToday.openTasks ?? "—"}</dd></div>
@@ -385,7 +395,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
               </ForecastCard>
             </div>
           </div>
-          <ForecastAccuracyPreview chart metric="housekeeping" snapshotAt={data.lastSnapshotAt} description="Forecast work hours compared with logged hours." onOpen={() => viewAccuracy("housekeeping")} />
+          {canSeeAccuracy && <ForecastAccuracyPreview chart metric="housekeeping"snapshotAt={data.lastSnapshotAt} description="Forecast work hours compared with logged hours." onOpen={() => viewAccuracy("housekeeping")} />}
           <ForecastCard title="Daily cleaning breakdown">
             <p className={styles.tableHint}>Scroll the table to see all columns.</p>
             <div className={styles.table} tabIndex={0} role="region" aria-label="Daily cleaning breakdown">
@@ -413,7 +423,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
                 {inventoryRows.map(item => <option key={item.itemId} value={item.itemId}>{item.name} ({item.unit})</option>)}
               </select>
             </label>}
-            <ExplainButton type="inventory" onExplain={type => explain(type, selectedItem?.itemId)} busy={explaining} />
+            <ExplainButton allowed={canExplain} type="inventory"onExplain={type => explain(type, selectedItem?.itemId)} busy={explaining} />
           </ForecastHeader>
           {attentionItems.length > 0 && <div className={styles.rateToolbar}>
             <label className={styles.control}>Items needing attention ({attentionItems.length})
@@ -459,7 +469,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
                   {onOpenWork && <button className={styles.textButton} type="button" onClick={() => onOpenWork("inventory", selectedItem.name)}>Review stock in Inventory</button>}
                   {itemsWithoutEstimate > 0 && <p className={styles.description}>{itemsWithoutEstimate} {itemsWithoutEstimate === 1 ? "item needs" : "items need"} more usage history.</p>}
                 </ForecastCard>
-                <ForecastAccuracyPreview metric="inventory" inventory={selectedItem} snapshotAt={data.lastSnapshotAt} description={`${selectedItem.name} · 3-day forecasts compared with recorded use.`} onOpen={() => viewAccuracy("inventory", selectedItem.itemId)} />
+                {canSeeAccuracy && <ForecastAccuracyPreview metric="inventory"inventory={selectedItem} snapshotAt={data.lastSnapshotAt} description={`${selectedItem.name} · 3-day forecasts compared with recorded use.`} onOpen={() => viewAccuracy("inventory", selectedItem.itemId)} />}
               </div>
             </div>
             <ForecastCard title="Inventory forecast by item" description="Items with the greatest shortage risk appear first.">
@@ -486,7 +496,7 @@ export default function PredictiveInsightsPanel({ view, onViewChange, onOpenWork
       {activeForecastTab === "maintenance" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-maintenance" aria-labelledby="forecast-tab-maintenance" tabIndex={0}>
           <ForecastHeader view="maintenance" title="Recurring Maintenance Risk" description="Find rooms with repeat work orders and decide what to inspect first." period="Last 90 days of work orders">
-            <ExplainButton type="maintenance" onExplain={type => explain(type, selectedIssue ? maintenanceRiskKey(selectedIssue) : undefined)} busy={explaining} />
+            <ExplainButton allowed={canExplain} type="maintenance"onExplain={type => explain(type, selectedIssue ? maintenanceRiskKey(selectedIssue) : undefined)} busy={explaining} />
           </ForecastHeader>
           {highIssue && <div className={styles.alert}>
             <TriangleAlert size={20} aria-hidden="true" /><div><strong>Room {highIssue.roomNumber} has a high-priority {label(highIssue.category)} pattern.</strong>

@@ -110,3 +110,140 @@
   .app-shell .housekeeping-workspace .hk-hero h1 { font-size: 26px; }
   .app-shell .housekeeping-workspace .hk-queue { padding: 14px; }
 }
+
+/* Selected real-room handoff, shared by every role that can open this queue. */
+.hk-handoff-layout { display: grid; grid-template-columns: minmax(340px, .85fr) minmax(420px, 1.15fr); align-items: start; gap: 14px; min-width: 0; }
+.hk-handoff-layout > .hk-queue { min-width: 0; }
+.hk-handoff { display: flex; flex-direction: column; min-width: 0; max-height: min(740px, calc(100dvh - 36px)); overflow: hidden; border: 1px solid var(--hk-line); border-radius: 14px; background: var(--hk-surface); color: var(--hk-ink); }
+.hk-handoff-back { display: none; }
+.hk-handoff-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 20px 24px; border-bottom: 1px solid var(--hk-line); background: var(--hk-soft); }
+.hk-handoff-head > div { min-width: 0; }
+.hk-handoff-head span { color: var(--hk-info); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.hk-handoff-head h2 { margin: 6px 0 2px; color: var(--hk-ink); font: 650 clamp(26px, 2vw, 30px)/1.2 var(--font-sans, system-ui); letter-spacing: -.035em; }
+.hk-handoff-head p { margin: 0; color: var(--hk-muted); font-size: 13px; }
+.hk-handoff-status { flex: none; padding: 6px 9px; border: 1px solid var(--hk-line); border-radius: 7px; color: var(--hk-ink); font-size: 11px; }
+.hk-handoff-status-watch { color: var(--hk-warn); }
+.hk-handoff-status-ready { color: var(--hk-success); }
+.hk-handoff-body { display: grid; gap: 16px; min-height: 0; overflow: auto; padding: 20px 24px; scrollbar-width: thin; }
+.hk-handoff-summary { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; }
+.hk-handoff-decision, .hk-handoff-arrival { display: grid; align-content: center; gap: 5px; min-width: 0; min-height: 112px; padding: 15px 18px; border: 1px solid var(--hk-line); border-radius: 11px; background: var(--hk-soft); }
+.hk-handoff-decision { --hk-decision-accent: var(--hk-info); border-left: 5px solid var(--hk-decision-accent); }
+.hk-handoff-decision-watch { --hk-decision-accent: var(--hk-warn); }
+.hk-handoff-decision-hold { --hk-decision-accent: var(--hk-warn); }
+.hk-handoff-decision-ready { --hk-decision-accent: var(--hk-success); }
+.hk-handoff-decision h3 { margin: 0; color: var(--hk-ink); font: 650 16px/1.3 var(--font-sans, system-ui); letter-spacing: -.02em; }
+.hk-handoff-decision p { margin: 0; color: var(--hk-muted); font-size: 13px; line-height: 1.45; }
+.hk-handoff-arrival { border-left: 5px solid var(--hk-warn); background: var(--hk-surface); }
+.hk-handoff-arrival span { color: var(--hk-muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; }
+.hk-handoff-arrival strong { color: var(--hk-ink); font-size: 20px; font-variant-numeric: tabular-nums; }
+.hk-handoff-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.hk-handoff-progress li { position: relative; display: grid; justify-items: center; gap: 5px; min-width: 0; text-align: center; }
+.hk-handoff-progress li:not(:first-child)::before { position: absolute; top: 17px; right: 50%; width: 100%; height: 3px; background: var(--hk-line); content: ""; }
+.hk-handoff-progress li[data-state="done"]::before, .hk-handoff-progress li[data-state="current"]::before { background: var(--hk-success); }
+.hk-handoff-progress-mark { position: relative; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border: 2px solid var(--hk-line); border-radius: 50%; background: var(--hk-surface); }
+.hk-handoff-progress li[data-state="done"] .hk-handoff-progress-mark { border-color: var(--hk-success); background: var(--hk-success); color: var(--hk-surface); }
+.hk-handoff-progress li[data-state="current"] .hk-handoff-progress-mark { border-color: var(--hk-warn); background: var(--hk-soft); }
+.hk-handoff-progress li[data-state="current"] .hk-handoff-progress-mark::after { width: 12px; height: 12px; border-radius: 50%; background: var(--hk-warn); content: ""; }
+.hk-handoff-progress strong { color: var(--hk-muted); font-size: 12px; font-weight: 650; }
+.hk-handoff-progress li[data-state="done"] strong { color: var(--hk-ink); }
+.hk-handoff-progress li[data-state="current"] strong { color: var(--hk-warn); }
+.hk-handoff-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 0; }
+.hk-handoff-facts div { min-width: 0; padding: 12px 15px; border: 1px solid var(--hk-line); border-radius: 9px; }
+.hk-handoff-facts dt { margin: 0 0 4px; color: var(--hk-muted); font-size: 11px; }
+.hk-handoff-facts dd { margin: 0; overflow-wrap: anywhere; color: var(--hk-ink); font-size: 14px; font-weight: 650; }
+.hk-handoff-note { padding: 14px 16px; border: 1px solid var(--hk-line); border-radius: 10px; background: var(--hk-soft); }
+.hk-handoff-note h3, .hk-handoff-history h3 { margin: 0 0 6px; color: var(--hk-ink); font-size: 13px; }
+.hk-handoff-note p, .hk-handoff-history li { margin: 0; color: var(--hk-muted); font-size: 12px; line-height: 1.5; }
+.hk-handoff-history { padding-top: 16px; border-top: 1px solid var(--hk-line); }
+.hk-handoff-history ol { display: grid; gap: 9px; margin: 0; padding: 0 0 0 23px; list-style: disc; }
+.hk-handoff-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 74px; padding: 12px 24px; border-top: 1px solid var(--hk-line); }
+.hk-handoff-foot:empty { display: none; }
+.app-shell .hk-handoff-foot .table-action { min-width: 150px; min-height: 44px; padding-inline: 19px; font-size: 12px; }
+.app-shell .hk-handoff-foot .action-primary { min-width: 190px; }
+.hk-queue-card[data-selected="true"] { border-color: var(--hk-info); box-shadow: inset 3px 0 var(--hk-info); }
+
+@media (max-width: 1100px) {
+  .hk-handoff-layout { display: block; }
+  .hk-handoff { display: none; max-height: none; }
+  .hk-handoff-detail-open > .hk-queue { display: none; }
+  .hk-handoff-detail-open > .hk-handoff { display: flex; }
+  .hk-handoff-back { display: inline-flex; align-self: flex-start; min-height: 44px; padding: 10px 18px; border: 0; background: transparent; color: var(--hk-info); font-size: 12px; font-weight: 700; }
+  .hk-handoff-body { overflow: visible; }
+}
+@media (max-width: 600px) {
+  .hk-handoff-head { flex-wrap: wrap; }
+  .hk-handoff-head, .hk-handoff-body, .hk-handoff-foot { padding-inline: 17px; }
+  .hk-handoff-summary { grid-template-columns: minmax(0, 1fr); }
+  .hk-handoff-decision, .hk-handoff-arrival { min-height: 0; }
+  .hk-handoff-facts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .hk-handoff-facts div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .hk-handoff-facts dt { margin: 0; }
+  .hk-handoff-facts dd { text-align: right; }
+}
+
+/* The live room workspace uses the same compact hierarchy in every staff view. */
+.app-shell .housekeeping-workspace { display: grid; gap: 12px; }
+.app-shell .housekeeping-workspace .hk-hero { padding: 0 2px 2px; border: 0; border-radius: 0; background: transparent; }
+.app-shell .housekeeping-workspace .hk-hero h1 { margin: 2px 0; font-size: 26px; }
+.app-shell .housekeeping-workspace .hk-hero p { margin: 0; }
+.app-shell .housekeeping-workspace .hk-hero .hk-eyebrow { margin: 0; }
+.app-shell .housekeeping-workspace > .mod-kpis { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi { min-height: 94px; padding: 12px 13px; border-radius: 11px; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi b { margin: 4px 0 1px; font-size: 23px; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi span,
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi small { max-width: calc(100% - 35px); font-size: 11px; line-height: 1.3; }
+.app-shell .housekeeping-workspace > .mod-kpis .mod-kpi > i { top: 10px; right: 10px; width: 30px; height: 30px; border-radius: 8px; }
+.app-shell .housekeeping-workspace > .hk-scope-note { margin: -7px 2px 0; }
+.app-shell .housekeeping-workspace .hk-handoff-layout { grid-template-columns: minmax(390px, .92fr) minmax(430px, 1.08fr); gap: 12px; }
+.app-shell .housekeeping-workspace :is(.hk-queue, .hk-handoff) { scroll-margin-top: 68px; }
+.app-shell .housekeeping-workspace .hk-queue { align-content: start; max-height: min(740px, calc(100dvh - 36px)); overflow: auto; gap: 12px; padding: 16px; scrollbar-width: thin; }
+.app-shell .housekeeping-workspace .hk-queue-head { display: flex; align-items: end; justify-content: space-between; gap: 12px; }
+.app-shell .housekeeping-workspace .hk-queue-head .hk-eyebrow { color: var(--hk-info); font-size: 10px; letter-spacing: .08em; }
+.app-shell .housekeeping-workspace .hk-queue-head h2 { margin: 2px 0 0; color: var(--hk-ink); font-size: 17px; line-height: 1.3; }
+.app-shell .housekeeping-workspace .hk-queue-head h2 small { margin-left: 4px; padding: 2px 6px; border-radius: 6px; background: var(--hk-soft); color: var(--hk-muted); font-size: 11px; }
+.app-shell .housekeeping-workspace .hk-queue-head > p { margin: 0; color: var(--hk-muted); font-size: 11px; text-align: right; }
+.app-shell .housekeeping-workspace .haven-data-toolbar { gap: 0; margin: 0; padding-bottom: 12px; border-bottom: 1px solid var(--hk-line); }
+.app-shell .housekeeping-workspace .haven-toolbar-label { display: none; }
+.app-shell .housekeeping-workspace .haven-toolbar-advanced-controls { display: block; }
+.app-shell .housekeeping-workspace .hk-filters { position: relative; }
+.app-shell .housekeeping-workspace .hk-filters > summary { min-height: 40px; border: 1px solid var(--hk-line); border-radius: 10px; background: var(--hk-surface); white-space: nowrap; }
+.app-shell .housekeeping-workspace .hk-filters > div { position: absolute; z-index: 3; right: 0; width: min(320px, 80vw); padding: 12px; border: 1px solid var(--hk-line); border-radius: 10px; background: var(--hk-surface); box-shadow: var(--st-shadow-md, 0 6px 20px #0002); }
+.app-shell .housekeeping-workspace .hk-queue-card { display: grid; gap: 9px; padding: 13px 14px; }
+.app-shell .housekeeping-workspace .hk-queue-main { gap: 5px; }
+.app-shell .housekeeping-workspace .hk-queue-main header { justify-content: space-between; align-items: flex-start; gap: 8px; }
+.app-shell .housekeeping-workspace .hk-queue-room { display: grid; gap: 2px; min-width: 0; }
+.app-shell .housekeeping-workspace .hk-queue-state { display: flex; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
+.app-shell .housekeeping-workspace .hk-queue-service { margin: 0; color: var(--hk-muted); line-height: 1.4; }
+.app-shell .housekeeping-workspace .hk-queue-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--hk-ink); font-size: 11px; font-weight: 650; }
+.app-shell .housekeeping-workspace .hk-queue-meta span:last-child { color: var(--hk-muted); text-align: right; }
+.app-shell .housekeeping-workspace .hk-queue-actions { gap: 7px; padding-top: 9px; border-top: 1px solid var(--hk-line); }
+.app-shell .housekeeping-workspace .hk-queue-actions > span { margin-left: auto; }
+.app-shell .housekeeping-workspace .hk-queue-actions .hk-queue-open { font-weight: 700; }
+.app-shell .housekeeping-workspace .hk-queue-card[data-selected="true"] { background: var(--hk-soft); }
+.app-shell .housekeeping-workspace .hk-workforce { min-width: 0; padding: 0 14px; border: 1px solid var(--hk-line); border-radius: 11px; background: var(--hk-surface); }
+.app-shell .housekeeping-workspace .hk-workforce > summary { justify-content: flex-start; padding-inline: 0; }
+.app-shell .housekeeping-workspace .hk-workforce > summary span { margin-left: auto; color: var(--hk-muted); font-size: 11px; font-weight: 400; }
+.app-shell .housekeeping-workspace .hk-workforce > summary::after { margin-left: 8px; }
+.app-shell .housekeeping-workspace .hk-workforce .workforce-panel { margin: 0 0 14px; border: 0; box-shadow: none; }
+.app-shell .housekeeping-workspace .hk-flow { padding: 0 2px; }
+
+@media (max-width: 1100px) {
+  .app-shell .housekeeping-workspace .hk-handoff-layout { display: block; }
+  .app-shell .housekeeping-workspace .hk-queue { max-height: none; overflow: visible; }
+  .app-shell .housekeeping-workspace .hk-handoff-detail-open > .hk-queue { display: none; }
+}
+@media (max-width: 900px) {
+  .app-shell .housekeeping-workspace > .mod-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app-shell .housekeeping-workspace > .mod-kpis > :last-child:nth-child(odd) { grid-column: auto; }
+}
+@media (max-width: 600px) {
+  .app-shell .housekeeping-workspace > .mod-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .housekeeping-workspace > .mod-kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi { min-height: 64px; padding: 9px 11px; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi b { font-size: 19px; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi small { display: none; }
+  .app-shell .housekeeping-workspace > .mod-kpis .mod-kpi > i { width: 26px; height: 26px; }
+  .app-shell .housekeeping-workspace .hk-queue-head > p { display: none; }
+  .app-shell .housekeeping-workspace .hk-workforce > summary span { display: none; }
+  .app-shell .housekeeping-workspace .hk-queue-meta { flex-wrap: wrap; }
+}

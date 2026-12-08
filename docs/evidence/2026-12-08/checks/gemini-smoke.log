@@ -1,0 +1,5 @@
+OK    GEMINI_API_KEY present (value not inspected)
+OK    gemini-3.6-flash responded (ready)
+OK    model gemini-3.6-flash is available to this key (67 models listed)
+
+smoke test PASSED — Gemini is reachable

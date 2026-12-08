@@ -67,7 +67,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return (data ?? []).map(({ reservations, ...item }) => ({ ...item, reservation: ((reservations ?? null) as unknown as RecordItem | null) })) as RecordItem[];
   }
   if (resource === "housekeeping_tasks") {
-    const { data, error } = await supabase.from("housekeeping_tasks").select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,due,notes,reservation_id,guest_request_id,source_type,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspection_reason,service_outcome,service_outcome_note,service_outcome_at,service_due_at,version,created_at,updated_at").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("housekeeping_tasks").select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,due,notes,reservation_id,guest_request_id,source_type,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspection_reason,inspected_at,service_outcome,service_outcome_note,service_outcome_at,service_due_at,version,created_at,updated_at").order("created_at", { ascending: false });
     if (error) throw error;
     const roomIds=Array.from(new Set((data??[]).map(item=>item.room_id).filter(Boolean))) as string[];
     const userIds=Array.from(new Set((data??[]).map(item=>item.assigned_user_id).filter(Boolean))) as string[];

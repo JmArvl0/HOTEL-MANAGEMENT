@@ -676,6 +676,16 @@ errors include a retry action.
 
 ## 10. Module quick-overview cards (staff dashboards)
 
+**Housekeeping live workspace (2026-12-06).** Front Desk, Manager, Owner, and
+Housekeeping share the same room queue and selected handoff. A compact title and
+summary bring the queue into the first viewport; the queue contains its search
+and disclosed filters. Room cards separate room/status, arrival and assignee,
+recorded state, and role-scoped actions. The selected handoff remains beside the
+queue on wide screens; narrow screens switch panes and scroll the active pane
+into view. Workforce availability is a disclosure below the room workspace.
+Housekeeping workers keep the task-first queue with its overview disclosed below.
+Queue counts describe rooms actually listed, excluding older completed history.
+
 `ModuleSummaryCards` (`components/manager/module-summary-cards.tsx`, styled by the
 `.mod-kpis` / `.mod-kpi` block in `app/staff-theme.css` — dark and `.theme-light`
 mirrors) is the single pattern for the compact operational snapshot at the top of a staff
@@ -895,6 +905,15 @@ auth screens are explicitly out of scope and untouched.
   **Sign in again**.
 
 ## 18. Role-based overview composition (2026-09-21)
+
+**System Administrator overview (2026-12-08).** The approved governance desk
+uses a compact 22–26px title band, four linked summary cards, a filterable
+review queue with selected evidence, and separate System posture and audit
+activity cards. Signals come from live account flags, recent failed-auth events,
+and confirmed System Health probes; unknown checks are labeled rather than
+shown as healthy. It stays inside the Admin shell and stacks panels on narrow
+screens. The HAVEN AI button remains available without an initial preview
+covering the landing content. Other roles keep their designated dashboards.
 
 One visual system, different information hierarchies per role. All five
 staff overviews share `Overview` (`manager-dashboard-client.tsx`), the same

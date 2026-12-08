@@ -58,7 +58,8 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Room Types & Photos", section: "room_types", roles: ["manager"], group: "management" },
   { label: "Transfer Vehicles", section: "transport_services", roles: ["manager"], group: "management" },
   { label: "Request Types", section: "request_types", roles: ["manager"], group: "management" },
-  { label: "Predictive Analytics", section: "insights", roles: ["manager"], group: "management" },
+  // Visible roles follow lib/analytics/access.ts (Owner and Admin use their own dashboards).
+  { label: "Predictive Analytics", section: "insights", roles: ["manager", "front_desk", "housekeeping", "maintenance"], group: "management" },
   { label: "HAVEN AI", section: "ai", roles: ["manager"], group: "management" },
 ];
 

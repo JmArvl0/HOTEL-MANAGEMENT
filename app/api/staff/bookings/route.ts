@@ -16,11 +16,24 @@ const query = z.object({
   Date.parse(through) >= Date.parse(from) && Date.parse(through) - Date.parse(from) <= 13 * 86400000));
 
 export async function GET(request: Request) {
-  const ctx = await hotelGuard(["front_desk", "manager", "owner"]);
+  const ctx = await hotelGuard(["front_desk", "manager", "owner", "accounting"]);
   if (ctx instanceof NextResponse) return ctx;
   const parsed = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!parsed.success) return publicJson({ error: "Choose a valid booking queue and date range." }, { status: 400 });
   const { scope, from, through, queue, closed, search, page } = parsed.data;
+  if (ctx.role === "accounting") {
+    try {
+      const bookingPage = await loadBookingPageFallback(ctx.client, parsed.data);
+      const accountingRow = ({ room_id: _roomId, room_number: _roomNumber, identity_status: _identityStatus, ...row }: (typeof bookingPage.rows)[number]) => row;
+      return publicJson({ data: {
+        ...bookingPage,
+        rows: bookingPage.rows.map(accountingRow),
+        daily: bookingPage.daily.map(accountingRow),
+      } });
+    } catch {
+      return publicJson({ error: "Reservation history unavailable. Retry to load complete results." }, { status: 503 });
+    }
+  }
   return hotelRpc(ctx, "hotel_front_office_booking_page", {
     p_scope: scope, p_from: from ?? null, p_through: through ?? null,
     p_queue: queue, p_closed: closed, p_search: search, p_page: page,

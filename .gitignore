@@ -5,6 +5,7 @@ node_modules
 .env*
 !.env.example
 *.log
+!docs/evidence/**/checks/*.log
 .vercel
 .npm-cache
 *.tsbuildinfo

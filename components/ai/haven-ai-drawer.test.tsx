@@ -15,6 +15,12 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it("keeps the Admin dashboard clear while leaving HAVEN AI available", () => {
+  render(<HavenAiDrawer role="admin" module="Dashboard" />);
+  expect(screen.queryByRole("region", { name: "HAVEN AI summary" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open HAVEN AI" })).toBeInTheDocument();
+});
+
 it("shows the right-edge drawer in a normal staff module and only reads on open", async () => {
   const fetch = vi.fn(async (url: string, options?: RequestInit) => {
     if (!url.startsWith("/api/ai/placement?") || options?.method === "POST") throw new Error("Unexpected request");

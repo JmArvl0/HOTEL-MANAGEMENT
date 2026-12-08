@@ -1355,6 +1355,11 @@ maintenance hold. Within each stage, cards sort by stored priority, next arrival
 the room's recorded state. Actions
 reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
 front desk views. Readiness is decided by the audited workflow, not by the view.
+The live queue also exposes a selected Room Handoff pane to Housekeeping, Manager, and Front Desk.
+It reads the current task and room state, arrival date, assignee, service notes, and recorded
+timestamps. Inspection Pass and Fail open the existing guarded form with the chosen result;
+failure still requires a reason. The pane grants no new role access and never infers a check-in
+time from the arrival date.
 
 **Suggested assignments** (roadmap Phase 6 — advisory only). `GET /api/housekeeping/
 assignment-suggestions` (housekeeping/manager/owner/admin) returns a suggested plan for the queue's
@@ -1790,6 +1795,13 @@ collapsed and mobile views); rules live in `app/sidebar-navigation.css`.
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
   "Additional settings" so schema additions are never hidden); **Admin Reports** summarizes the
   overview payload (six cards, an accounts-by-role table with shares, a configuration summary).
+  The Admin landing overview is a compact governance desk with account, security, and
+  confirmed system review signals, selected evidence and source-module links, a technical
+  posture summary, and recent audit activity. It derives account review counts from the
+  Users & Staff register and counts recorded sign-in/OTP failures over the last 24 hours.
+  System Health is fetched independently; failed or unknown probes stay visibly unknown
+  and do not suppress available account evidence. The queue is read-only; actions remain
+  in their guarded source modules. Owners retain their separate executive dashboard.
   Everything is
   version-checked (`ACCOUNT_STALE`,
   `ROOM_CONFIGURATION_STALE`, `ROOM_TYPE_STALE`, `POLICY_STALE`); protected roles (owner/admin),
@@ -2145,7 +2157,7 @@ and the daily mean underlying its three-day forecast. The maintenance trend uses
 recorded work-order counts for flagged rooms and equipment. A compact forecast selector
 supports smaller desktop workspaces.
 
-**Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API, Manager workspace)
+**Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
 housekeeping compare the first saved forecast at 1, 3 or 7 days before each target date. Inventory uses
 the next three full hotel dates, per item and unit. Atomic generation stores previous-day actuals
@@ -2162,7 +2174,7 @@ Head-to-head scores require seven rows with both forecasts and a verified actual
 count is available separately. Legacy pre-evaluation snapshots lack the required evidence, and
 legacy inventory zeros without a recorded basis are unavailable for scoring.
 
-**Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner/Admin API, Manager
+**Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior
 year and can be changed. The reference matches either the same calendar date or the nearest
 matching weekday in the chosen year, using recorded occupancy from closed-day evidence.
@@ -2172,6 +2184,23 @@ actuals alongside the reference. A month can show partial daily estimates. A who
 requires a usable value for every target date. Same-date matching leaves February 29 unmatched in a non-leap reference year. Cold-start bookings remain visible while daily analytics runs build historical coverage.
 Seasonal estimates refresh with bookings. Forecast Accuracy scores the saved
 short-term forecasts separately.
+
+**Predictive Analytics access** (`lib/analytics/access.ts` — the single role map for views and actions, approved 2026-12-08).
+Views: Occupancy (Manager, Owner, Front Desk — next seven nights only, no closed-night history);
+Demand & Rate (Manager, Owner); Housekeeping Workload (Manager, Owner, Housekeeping); Inventory
+Consumption (Manager, Owner, Front Desk, Housekeeping, Maintenance); Recurring Maintenance Risk
+(Manager, Owner, Maintenance); Seasonal Outlook (Manager, Owner); Forecast Accuracy (Manager, Owner,
+Admin). Accounting and guests have no view. `/api/analytics/insights` returns every section in the same
+shape, but a section the caller may not read is computed from empty inputs, so no figure from withheld
+data is sent. Actions: only a Manager refreshes the shared snapshot (the daily cron is unchanged) or
+proposes nightly rates; only the Owner approves predictive rate proposals. Admin keeps no rate authority over
+predictive proposals at the route. Non-predictive room-rate plans keep the Owner/Admin rule.
+The database RPC `admin_review_room_rate_plan` (migration `20261208010000_predictive_rate_review_owner_only.sql`,
+applied to production 2026-12-08) rejects predictive proposals from anyone but the Owner
+(`OWNER_AUTHORITY_REQUIRED`). Other rate plans keep Owner/Admin. The migration ledger does not yet record this file. Owner and Admin reach the module through their own dashboards (Owner: Predictive
+Analytics; Admin: Forecast Accuracy). Front Desk, Housekeeping and Maintenance reach it from the
+staff sidebar. "Explain with Gemini" buttons appear only to Manager and Owner in this module; the
+`/api/ai/explain` gate (`AI_ROLES`) still admits Admin, but Admin's module view has no explain button.
 
 **Gemini AI assistance** (`lib/ai/`, server-side only, `@google/genai` 2.21.0). `gemini-client.ts`
 is the single source of truth for the model (`GEMINI_MODEL_DEFAULT = "gemini-3.6-flash"`,

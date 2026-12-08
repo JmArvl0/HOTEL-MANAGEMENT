@@ -135,7 +135,7 @@ export default function HavenAiDrawer({ role, module, open: controlledOpen, onOp
   }
 
   return <div className="haven-ai-placement-preview" data-open={open} style={{ "--haven-ai-header-bottom": `${headerBottom}px`, ...(toggleTop === null ? {} : { "--haven-ai-toggle-top": `${toggleTop}px` }) } as CSSProperties}>
-    <SummaryPeek key={`${role}:${module}`} role={role} module={module} state={displayState} recommendation={recommendation} factsCount={facts.length} analyzedAt={currentData?.analyzedAt} open={open} onOpen={() => { selectTab("recommendation"); changeOpen(true); }} />
+    {!(role === "admin" && module === "Dashboard") && <SummaryPeek key={`${role}:${module}`} role={role} module={module} state={displayState} recommendation={recommendation} factsCount={facts.length} analyzedAt={currentData?.analyzedAt} open={open} onOpen={() => { selectTab("recommendation"); changeOpen(true); }} />}
     <span id={`${panelId}-drag-help`} className="haven-ai-placement-drag-help">Drag vertically to move this button. Arrow keys also reposition it.</span>
     <button ref={toggleRef} type="button" className="haven-ai-placement-toggle" aria-label={open ? "Close HAVEN AI" : "Open HAVEN AI"} aria-describedby={`${panelId}-drag-help`} aria-controls={panelId} aria-expanded={open} {...dragHandlers} onClick={() => { if (consumeDragClick()) return; if (open) closePanel(); else changeOpen(true); }}><Sparkles size={18} aria-hidden="true" /><span>AI</span></button>
     {open && <aside id={panelId} className="haven-ai-placement-panel" role="dialog" aria-modal="false" aria-labelledby={`${panelId}-title`}>
