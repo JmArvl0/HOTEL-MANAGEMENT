@@ -2111,6 +2111,24 @@ Management approval counts follow the actor's authority level. The financial pro
 the existing operating-day summary and labels its date when the operating day differs from the
 calendar. Queue cards route to the role's permitted module. The overview distinguishes failed
 reads from actual zero counts, with local disclosure for partial data.
+**Manager layout (2026-12-08, local).** The Manager home renders a compact
+title band, four snapshot cards with a room-status strip, an arrivals/departures
+table (readiness: Ready, Occupied, Room care needed, Unassigned, Blocked), a ranked
+Needs attention list with live counts, department queues, high-occupancy forecast
+days, and a read-only financial snapshot. The same payload and routes are used; Owner keeps
+the previous layout. The payload has no 7-day occupancy series, so the outlook shows only
+high-risk forecast days. Prototype: `/prototypes/manager-command-center` (development only).
+
+**Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
+`components/owner/owner-command-center.tsx` (scoped `.ocd` CSS): a title band with Executive
+reports and Refresh, four snapshot cards (occupancy, settled collections, arrivals remaining,
+rooms ready), Department health beside Low-stock supplies, a full-width "Requires your
+decision" panel (All / High priority filter; Owner exceptions, critical maintenance, and
+high-occupancy forecast days route to their modules), then High-occupancy days, Arrivals and
+departures, and a read-only Financial position. It uses the same `/api/staff/command-center`
+payload; `lib/command-center.ts` low-stock rows now include `reorderPoint`. The Scan QR action
+is no longer on the Owner home. Prototype: `/prototypes/owner-dashboard` (development only).
+
 
 ### 7.13 Innovation layer — Predictive Analytics, Gemini AI assistance, QR operations
 

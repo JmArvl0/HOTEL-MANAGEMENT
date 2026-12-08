@@ -1,5 +1,27 @@
 # Current Status
 
+## Owner command center (2026-12-08, local)
+
+The Owner / Super Admin home uses the approved executive layout, live in
+`components/owner/owner-command-center.tsx` (scoped `.ocd` CSS). "Requires your decision"
+sits below Department health and Low-stock supplies. The prototype is
+`/prototypes/owner-dashboard` (development only). Verification: focused owner tests (8)
+pass with the manager tests (16 total), and lint has no errors on touched files. Not
+verified: a signed-in Owner browser pass. Scan QR was removed from the Owner home.
+
+## Manager command center (2026-12-08, local)
+
+The Manager home uses the approved command-center layout, live in
+`components/manager/manager-command-center.tsx` (scoped `.hcc` CSS on staff tokens).
+The prototype is `/prototypes/manager-command-center` (development only, synthetic
+data). The same `/api/staff/command-center` payload and routes power both homes. The payload has no 7-day occupancy series, so the outlook shows
+high-risk forecast days only. Verification: focused component tests (6) and the
+overview composition tests pass, typecheck shows only the pre-existing
+`front-office-booking-fallback.test.ts` error, and lint has no errors on touched files.
+Not verified: a signed-in Manager browser pass (no credentials in this session), dark
+staff theme on live data, and DESIGN.md (its edit was blocked). The unused
+`components/manager/manager-command-premerge.css` remains; delete it when you can.
+
 ## Predictive Analytics role access (2026-12-08, local)
 
 The approved role matrix is enforced from one map, `lib/analytics/access.ts`: the
