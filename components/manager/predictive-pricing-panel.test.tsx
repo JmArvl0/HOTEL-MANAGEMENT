@@ -35,7 +35,7 @@ describe("PredictivePricingPanel", () => {
       return { ok: true, json: async () => ({ data: { modelRunId: "11111111-1111-4111-8111-111111111111", modelVersion: "dynamic-pricing-v1", confidence: { level: "medium", basis: "Supported forecast." }, recommendations: [recommendation, nextDate] } }) };
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<PredictivePricingPanel />);
+    render(<PredictivePricingPanel canPropose />);
     await waitFor(() => expect(screen.getByRole("heading", { name: "Suggested rates by stay date" })).toBeTruthy());
     const filter = screen.getByRole<HTMLSelectElement>("combobox", { name: /Filter by stay date/ });
     fireEvent.click(screen.getByRole("button", { name: /See rates for Sep 18/ }));

@@ -1,5 +1,113 @@
 # Current Status
 
+## Predictive Analytics role access (2026-12-08, local)
+
+The approved role matrix is enforced from one map, `lib/analytics/access.ts`: the
+insights, evaluation, seasonal, generate, pricing read/propose and rate-plan review
+routes; the staff sidebar; and the Owner and Admin dashboards. Owner sees all seven
+views and approves predictive rate proposals at the route; Admin sees Forecast Accuracy
+only. Full verification: targeted analytics, RBAC, panel and sidebar suites pass; lint has
+no errors on touched files. Typecheck passed at this checkpoint, then failed only in
+`lib/front-office-booking-fallback.test.ts` (`accountingBookingPage` missing from source; that
+test file is uncommitted in another stream). The full suite fails the same test. Open: migration
+`20261208010000_predictive_rate_review_owner_only.sql` narrows the RPC to Owner for predictive
+proposals. APPLIED to the hosted production Supabase project on 2026-12-08
+via `supabase db query --remote -f`, not `db push`: only this file ran. Verified live: owner-only
+check present, anon/authenticated lack EXECUTE, service_role has it. Ledger row recorded with
+`supabase migration repair --status applied 20261208010000 --remote --yes`. Remote ledger also lacks 13 other local migrations (20261118010000 through
+20261126050000); those were NOT applied and need their own review. See `SYSTEM.md` §7.13.
+
+## Admin dashboard integrated locally (2026-12-08)
+
+The approved governance desk is in the live System Administrator overview.
+Its review queue uses account status and recovery flags, recorded authentication
+failures, and confirmed System Health issues, with evidence and links to the
+guarded source modules. The compact header, posture, and audit cards adapt to
+desktop and phone widths. Unknown probes remain visibly unknown. Other roles
+keep their designated dashboards. The prototype stays synthetic. Typecheck,
+2,924 tests, touched-file lint, isolated build, and signed-in fixture checks
+for Admin, Owner, Manager, and Guest passed. No hosted deployment or live
+database validation. See [[2026-12-08 - Admin Dashboard Integration]].
+
+## Housekeeping live workspace (2026-12-06, local)
+
+The shared staff Housekeeping queue and selected handoff now use a compact
+task-first layout. Front Desk's queue and handoff are visible in the first
+desktop viewport; Workforce availability opens below them. Room cards separate
+status, arrival, assignee, recorded state and authorized actions. Queue counts
+exclude older completed history that is not listed. Narrow screens
+switch panes and scroll to the active one. The same live task data and role gates
+remain in use. Focused 22 tests, typecheck and lint passed after the count fix;
+all 2,908 tests and an isolated build passed at the layout checkpoint. Signed-in
+Front Desk desktop/390px checks passed. A final narrow CSS display
+fix awaits a second browser confirmation after the signed-in tab changed. See
+[[2026-12-06 - Housekeeping Shared Workspace Layout]].
+
+## Staff Cash & Shifts integration (2026-12-05, local)
+
+Shift history disclosures now slide open and closed beneath the selected row in
+the prototype, live Front Desk/Accounting, and Owner views. Only one row stays
+open; Escape closes an active trigger, and collapsed content is inert and
+hidden from assistive technology. Reduced-motion settings remove animation.
+Focused 20 tests, typecheck, scoped lint, full 2,903-test suite, isolated
+build, and prototype desktop/390px browser QA passed. Palette and permissions
+are unchanged; live real-record browser QA remains pending.
+The final repeat typecheck later failed in separate concurrent Housekeeping
+queue edits (lines 289/301); this cash change passed typecheck and build before
+those edits landed.
+
+Shift history rows now show explicit View details/Hide details cues, while their
+expanded contents appear in labeled inset cards across the prototype, live
+Front Desk/Accounting and Owner views. Existing light/dark palette and role
+permissions remain intact. Focused 20 tests, typecheck, scoped lint, full
+2,903-test suite, isolated build, and prototype desktop/phone/dark browser QA
+passed. Live real-record visual QA remains pending.
+
+The approved design is now wired to live Cash & Shifts, Operational Handover,
+and Owner Financial Overview. Front Desk and Accounting shift history expands
+its real rows in place; the Owner sees a read-only history and drawer review
+metrics. Operational staff see a current authorized follow-up from the existing
+handover API. The default Cash & Shifts and staff/Owner light/dark palettes and
+all role permissions remain intact. Typecheck, focused tests, scoped lint,
+all 2,906 tests, and an isolated production build passed. The signed-in browser
+showed an unavailable ledger and loading handovers, so real-data visual QA
+remains pending. See [[2026-12-05 - Staff Cash and Shifts Integration]].
+
+## Housekeeping Room Handoff integrated (2026-12-05, local)
+
+After prototype review, the live Housekeeping queue now has a selected Room
+Handoff pane with the approved compact typography and separated team/assignee
+and notes boxes. Housekeeping, Manager, and Front Desk see the same real task
+state through their existing queue access. Inspection actions use the existing
+guarded form and permissions; arrival shows a date because the live task feed
+has no check-in time. No schema or role grant changed. Typecheck, 36 focused
+tests, all 2,906 tests, scoped lint (zero errors), and an isolated production
+build passed. Signed-in visual QA was blocked by the login redirect. See
+[[2026-12-05 - Housekeeping Handoff Live Integration]].
+Commit `9927ced` is pushed to `codex/housekeeping-room-handoff-20261206`.
+
+## Staff Cash & Shifts prototype (2026-12-05, local)
+
+A development-only `/prototypes/staff-cash-shifts` preview shows cash and shift
+experiences for all seven staff accounts in the Cash & Shifts light/dark palette.
+The Shift history dropdown now expands directly beneath its row and closes on
+search or status changes.
+Cash actions remain scoped to Front Desk and Accounting; Owner has a proposed
+read-only finance summary, while other roles see shift context without drawer
+balances. Focused tests, all 2,901 tests, typecheck, scoped lint, isolated build,
+and desktop/phone browser review passed. No live workflow or permission changed.
+See [[2026-12-05 - Staff Cash and Shifts Prototype]].
+
+## Housekeeping readiness prototype (2026-12-05, local)
+
+A development-only `/prototypes/housekeeping` preview shows a shared synthetic
+room state across Housekeeping, Front Desk, Manager, Maintenance and Owner.
+Inspection gates room release; repair resolution hands work back for cleanup.
+The detail pane now emphasizes readiness, arrival timing, ownership and service
+notes. Focused tests, all 2,900 tests, typecheck, scoped lint, isolated build
+and desktop/phone browser review passed. No live workflow or permission changed.
+See [[2026-12-05 - Housekeeping Readiness Prototype]].
+
 ## Hotel Operations design prototype (2026-12-05, local)
 
 A development-only `/prototypes/hotel-operations` preview is ready for review.
@@ -44,6 +152,13 @@ point, the live module had not yet changed.
 Desktop/mobile browser review and typecheck/scoped lint passed after this refinement.
 The earlier dark review, 2,889 tests and isolated build preceded it. See
 [[2026-12-05 - Guest Requests Prototype]].
+
+On 2026-12-06, the development-only preview was redesigned after user feedback.
+A scannable request queue swaps in place with selected guest detail; the stock
+reference groups attention and available supplies and stays beside the active
+panel on desktop. The live Guest Requests module still uses its existing
+three-panel layout. See
+[[2026-12-06 - Guest Requests Inline Detail Prototype]].
 
 ## Booking list repair (2026-12-04, local)
 

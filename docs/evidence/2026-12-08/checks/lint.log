@@ -1,0 +1,478 @@
+
+> haven-hotel-management@1.0.0 lint
+> eslint .
+
+
+C:\Projects\HOTEL-MANAGEMENT\components\account\customer-profile-modal.test.tsx
+  3:55  warning  'act' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\account\customer-profile-modal.tsx
+  64:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\account\customer-profile-modal.tsx:64:5
+  62 |     if (!isOpen) return;
+  63 |
+> 64 |     setName(user.name ?? "");
+     |     ^^^^^^^ Avoid calling setState() directly within an effect
+  65 |     setEmail(user.email ?? "");
+  66 |     setMessage("");
+  67 |     setError("");  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\ai\haven-ai-drawer.test.tsx
+  67:30  warning  '_url' is defined but never used      @typescript-eslint/no-unused-vars
+  67:44  warning  '_options' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\auth\session-expiry-guard.tsx
+  61:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\auth\session-expiry-guard.tsx:61:5
+  59 |
+  60 |   useEffect(() => {
+> 61 |     setNow(Date.now());
+     |     ^^^^^^ Avoid calling setState() directly within an effect
+  62 |     const timer = window.setInterval(() => setNow(Date.now()), 1000);
+  63 |     return () => window.clearInterval(timer);
+  64 |   }, []);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\auth\verify-form.tsx
+  40:10  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\auth\verify-form.tsx:40:10
+  38 |
+  39 |   useEffect(() => {
+> 40 |     void load();
+     |          ^^^^ Avoid calling setState() directly within an effect
+  41 |     const timer = setInterval(() => setNow(Date.now()), 1000);
+  42 |     return () => clearInterval(timer);
+  43 |   }, [load]);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\catalog\request-types-panel.tsx
+  48:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\catalog\request-types-panel.tsx:48:26
+  46 |     setLoading(false);
+  47 |   };
+> 48 |   useEffect(() => { void load(); }, []);
+     |                          ^^^^ Avoid calling setState() directly within an effect
+  49 |   // Inventory names for the pre-arrival link picker (quantities shown for context only).
+  50 |   useEffect(() => {
+  51 |     void fetchPublic("/api/resources/inventory", { cache: "no-store" })  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\catalog\room-catalog-panel.tsx
+  135:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\catalog\room-catalog-panel.tsx:135:26
+  133 |     setLoading(false);
+  134 |   };
+> 135 |   useEffect(() => { void load(); }, []);
+      |                          ^^^^ Avoid calling setState() directly within an effect
+  136 |
+  137 |   const visible = useMemo(() => items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.toLowerCase())), [items, search]);
+  138 |   const openEditor = (item: RoomType) => { setDialogError(""); setFields({});  setEditing(item); setDraft(draftFrom(item)); };  react-hooks/set-state-in-effect
+  480:32  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @next/next/no-img-element
+  635:23  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @next/next/no-img-element
+  717:27  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @next/next/no-img-element
+
+C:\Projects\HOTEL-MANAGEMENT\components\catalog\transport-vehicle-types-panel.tsx
+  57:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\catalog\transport-vehicle-types-panel.tsx:57:26
+  55 |     setLoading(false);
+  56 |   };
+> 57 |   useEffect(() => { void load(); }, []);
+     |                          ^^^^ Avoid calling setState() directly within an effect
+  58 |
+  59 |   const visible = useMemo(() => sortTableRows(items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.toLowerCase())), (item) => item.name), [items, search]);
+  60 |   const page = useTablePagination(visible);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\customer\check-in-qr.tsx
+  64:9  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+C:\Projects\HOTEL-MANAGEMENT\components\customer\customer-shell.tsx
+  76:6  warning  React Hook useMemo has a missing dependency: 'openHistory'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Projects\HOTEL-MANAGEMENT\components\landing\booking-intent.test.tsx
+  6:94  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\front-desk-reports-panel.tsx
+  161:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\front-desk-reports-panel.tsx:161:26
+  159 |     }
+  160 |   }, [page]);
+> 161 |   useEffect(() => { void load(); setLoading(false); }, [load]);
+      |                          ^^^^ Avoid calling setState() directly within an effect
+  162 |
+  163 |   async function generate(reportDate = date, returnedId?: string) {
+  164 |     setPreview(null);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\hotel-operations-client.ts
+  18:116  warning  The ref value 'sequence.current' will likely have changed by the time this effect cleanup function runs. If this ref points to a node rendered by React, copy 'sequence.current' to a variable inside the effect, and use that variable in the cleanup function  react-hooks/exhaustive-deps
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\manager-dashboard-client.tsx
+   31:10   warning  'HotelPdfDownload' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+  262:6    warning  React Hook useMemo has a missing dependency: 'signOutGuarded'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/exhaustive-deps
+  274:374  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\manager-dashboard-client.tsx:274:374
+  272 |   // freeze at whatever the last Overview visit fetched. Same 30s cadence as the
+  273 |   // section data — never faster.
+> 274 |   const refreshAlerts = useCallback(async () => { try { const res = await fetchPublic("/api/manager_dashboard", { cache: "no-store" }); if (!res.ok) return; const body = await readResponse(res); if (body.data) { setDashboard(body.data); setMode(body.mode || "demo"); } } catch { } }, []); useEffect(() => { if (section === "overview" || section === "reports") return; void refreshAlerts(); const timer = window.setInterval(() => { void refreshAlerts(); }, 30000); return () => window.clearInterval(timer); }, [section, refreshAlerts]); useEffect(() => { window.setTimeout(() => setCollapsed(window.localStorage.getItem("haven-sidebar-collapsed") === "true"), 0); }, []); const notificationCenter = useRef<HTMLDivElement>(null); const profileBtn = useRef<HTMLButtonElement>(null); const notificationsVisible = notificationsHover || notificationsPinned; const unreadStaffNotifications = useMemo(() => (dashboard?.notifications ?? []).filter((notice) => !staffReadIds.has(String(notice.id))), [dashboard, staffReadIds]); const unreadBellCount = countUniqueNotifications(unreadStaffNotifications); useEffect(() => { if (!notificationsVisible) return; const outside = (event: Event) => { if (notificationCenter.current && !notificationCenter.current.contains(event.target as Node)) { setNotificationsPinned(false); setNotificationsHover(false); } }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setNotificationsPinned(false); setNotificationsHover(false); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); }; }, [notificationsVisible]); function toggleNotifications() { setNotificationsPinned(value => { if (value) setNotificationsHover(false); return !value; }); } function closeNotifications() { setNotificationsPinned(false); setNotificationsHover(false); } // ponytail: staff read/dismissed ids are per-device UI state in localStorage (capped at 500); the server alert list stays authoritative — upgrade to a server read store only if cross-device sync matters.
+      |                                                                                                                                                                                                                                                                                                                                                                                      ^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  275 |   function persistStaffRead(next: Set<string>) { try { window.localStorage.setItem(staffReadKey, JSON.stringify([...next].slice(-500))); } catch { } }
+  276 |   function markStaffRead(ids: readonly string[]) { if (!ids.length) return; setStaffReadIds((prev) => { const next = new Set(prev); for (const id of ids) next.add(String(id)); persistStaffRead(next); return next; }); }
+  277 |   function openStaffHistory() { closeNotifications(); setHistoryOpen(true); } const filtered = useMemo(() => filterStaffItems(items, search, section), [items, search, section]); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); }; // Sidebar module badges — pending workload per module, gated to what THIS  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\performance-reports.tsx
+  7:35  warning  'ModuleSummaryCard' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\reservation-party-panel.tsx
+  24:8  warning  'primaryMatches' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\room-detail-modal.tsx
+   66:99  warning  Expected an assignment or function call and instead saw an expression                                                                                                                                                                                                                    @typescript-eslint/no-unused-expressions
+  177:19  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\staff-duty-panel.tsx
+  81:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\staff-duty-panel.tsx:81:26
+  79 |   }, []);
+  80 |
+> 81 |   useEffect(() => { void load(); }, [load]);
+     |                          ^^^^ Avoid calling setState() directly within an effect
+  82 |
+  83 |   const filtered = useMemo(() => {
+  84 |     if (!data) return [];  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\workforce-panel.tsx
+  43:10  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\workforce-panel.tsx:43:10
+  41 |   useEffect(() => {
+  42 |     const controller = new AbortController();
+> 43 |     void load(controller.signal);
+     |          ^^^^ Avoid calling setState() directly within an effect
+  44 |     const timer = window.setInterval(() => { setNow(Date.now()); void load(controller.signal); }, 30_000);
+  45 |     return () => { controller.abort(); window.clearInterval(timer); };
+  46 |   }, [load]);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\xendit-reconciliation-panel.tsx
+  32:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\manager\xendit-reconciliation-panel.tsx:32:26
+  30 |     } catch { setError("Could not load Xendit reviews."); }
+  31 |   }, []);
+> 32 |   useEffect(() => { void load(); }, [load]);
+     |                          ^^^^ Avoid calling setState() directly within an effect
+  33 |
+  34 |   async function submit(event: FormEvent<HTMLFormElement>, paymentId: string, action: "check" | "resolve") {
+  35 |     event.preventDefault();  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\owner\owner-dashboard-client.tsx
+  104:104  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\owner\owner-dashboard-client.tsx:104:104
+  102 |     setCollapsed(true);
+  103 |   }, []);
+> 104 |   useEffect(() => { try { if (window.localStorage.getItem("haven-owner-sidebar-collapsed") === "true") setCollapsed(true); } catch { } }, []);
+      |                                                                                                        ^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  105 |   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  106 |   const toggleGroup = (id: string) => setOpenGroups((prev) => { const next = { ...prev, [id]: !(prev[id] ?? false) }; window.localStorage.setItem("haven-owner-sidebar-groups", JSON.stringify(next)); return next; });
+  107 |   useEffect(() => { const timer = window.setTimeout(() => { try { const saved: unknown = JSON.parse(window.localStorage.getItem("haven-owner-sidebar-groups") ?? "{}"); if (saved && typeof saved === "object") setOpenGroups(saved as Record<string, boolean>); } catch { } }, 0); return () => window.clearTimeout(timer); }, []);  react-hooks/set-state-in-effect
+  170:6    warning  React Hook useMemo has a missing dependency: 'createAdmin'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   react-hooks/exhaustive-deps
+
+C:\Projects\HOTEL-MANAGEMENT\components\owner\payment-settings-panel.tsx
+  42:26  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\owner\payment-settings-panel.tsx:42:26
+  40 |   }, []);
+  41 |
+> 42 |   useEffect(() => { void load(); }, [load]);
+     |                          ^^^^ Avoid calling setState() directly within an effect
+  43 |
+  44 |   const active = data?.depositMethod === "xendit" && data.xenditConfigured;
+  45 |  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\qr\qr-placard.tsx
+  50:9  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\AccessibleChart.tsx
+    3:37  warning  'useEffect' is defined but never used           @typescript-eslint/no-unused-vars
+   75:10  warning  'isFocused' is assigned a value but never used  @typescript-eslint/no-unused-vars
+  218:29  warning  'index' is defined but never used               @typescript-eslint/no-unused-vars
+  251:29  warning  'index' is defined but never used               @typescript-eslint/no-unused-vars
+  308:29  warning  'index' is defined but never used               @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\FormDialog.tsx
+    4:20  warning  'ReactNode' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    @typescript-eslint/no-unused-vars
+    5:10  warning  'X' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            @typescript-eslint/no-unused-vars
+  204:21  warning  The attribute aria-invalid is not supported by the role radio. This role is implicit on the element input                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                jsx-a11y/role-supports-aria-props
+  510:21  warning  The attribute aria-invalid is not supported by the role radio. This role is implicit on the element input                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                jsx-a11y/role-supports-aria-props
+  674:7   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\FormDialog.tsx:674:7
+  672 |   useEffect(() => {
+  673 |     if (isOpen) {
+> 674 |       setSelectedRoom(currentRoom || (rooms[0]?.number || ""));
+      |       ^^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  675 |       setError("");
+  676 |     }
+  677 |   }, [isOpen, currentRoom, rooms]);  react-hooks/set-state-in-effect
+  769:7   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\FormDialog.tsx:769:7
+  767 |         initial[item.key] = false;
+  768 |       });
+> 769 |       setValues(initial);
+      |       ^^^^^^^^^ Avoid calling setState() directly within an effect
+  770 |     }
+  771 |   }, [isOpen, items]);
+  772 |                                                                        react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\Modal.tsx
+  174:6  warning  React Hook useCallback has an unnecessary dependency: 'disableFocusTrap'. Either exclude it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    react-hooks/exhaustive-deps
+  404:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\Modal.tsx:404:7
+  402 |   useEffect(() => {
+  403 |     if (isOpen) {
+> 404 |       setValue(defaultValue);
+      |       ^^^^^^^^ Avoid calling setState() directly within an effect
+  405 |       setError("");
+  406 |       setTimeout(() => inputRef.current?.focus(), 0);
+  407 |     }   react-hooks/set-state-in-effect
+  535:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\Modal.tsx:535:7
+  533 |   useEffect(() => {
+  534 |     if (isOpen) {
+> 535 |       setValue(defaultValue);
+      |       ^^^^^^^^ Avoid calling setState() directly within an effect
+  536 |       setError("");
+  537 |       setTimeout(() => selectRef.current?.focus(), 0);
+  538 |     }  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\Performance.tsx
+   89:6   warning  React Hook useCallback has a missing dependency: 'withCredentials'. Either include it or remove the dependency array                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  react-hooks/exhaustive-deps
+  114:5   warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\Performance.tsx:114:5
+  112 |
+  113 |   useEffect(() => {
+> 114 |     connect();
+      |     ^^^^^^^ Avoid calling setState() directly within an effect
+  115 |     return () => {
+  116 |       close();
+  117 |       if (retryTimeoutRef.current) {  react-hooks/set-state-in-effect
+  149:3   warning  'mergeStrategy' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    @typescript-eslint/no-unused-vars
+  166:14  warning  'prev' is defined but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      @typescript-eslint/no-unused-vars
+  291:9   warning  'handleScroll' is assigned a value but never used                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\ProfilePopover.tsx
+  142:6   warning  React Hook useEffect has missing dependencies: 'onClose' and 'triggerRef'. Either include them or remove the dependency array. If 'onClose' changes too often, find the parent component that defines it and wrap that definition in useCallback                                         react-hooks/exhaustive-deps
+  238:15  warning  Using `<img>` could result in slower LCP and higher bandwidth. Consider using `<Image />` from `next/image` or a custom image loader to automatically optimize images. This may incur additional usage or cost from your provider. See: https://nextjs.org/docs/messages/no-img-element  @next/next/no-img-element
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\command-palette.tsx
+  5:46  warning  'Sparkles' is defined but never used  @typescript-eslint/no-unused-vars
+  5:56  warning  'SunMoon' is defined but never used   @typescript-eslint/no-unused-vars
+  5:65  warning  'QrCode' is defined but never used    @typescript-eslint/no-unused-vars
+  5:73  warning  'LogOut' is defined but never used    @typescript-eslint/no-unused-vars
+  5:81  warning  'Bell' is defined but never used      @typescript-eslint/no-unused-vars
+  5:87  warning  'Compass' is defined but never used   @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\haven-account-modal.tsx
+  52:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\haven-account-modal.tsx:52:7
+  50 |   useEffect(() => {
+  51 |     if (open) {
+> 52 |       setSoundOn(isSoundEnabled());
+     |       ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  53 |     }
+  54 |   }, [open]);
+  55 |  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\haven-select.tsx
+  75:7  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\haven-select.tsx:75:7
+  73 |     if (open) {
+  74 |       const idx = flat.findIndex((o) => o.value === value);
+> 75 |       setActiveIndex(idx >= 0 ? idx : 0);
+     |       ^^^^^^^^^^^^^^ Avoid calling setState() directly within an effect
+  76 |       // Keep selected option visible when opened.
+  77 |       requestAnimationFrame(() => {
+  78 |         listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\haven-skeleton.tsx
+  1:30  warning  'ReactNode' is defined but never used  @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\components\ui\notification-bell.tsx
+   4:10  warning  'Bell' is defined but never used                 @typescript-eslint/no-unused-vars
+  24:3   warning  'variant' is assigned a value but never used     @typescript-eslint/no-unused-vars
+  32:9   warning  'label' is assigned a value but never used       @typescript-eslint/no-unused-vars
+  33:9   warning  'baseClass' is assigned a value but never used   @typescript-eslint/no-unused-vars
+  34:9   warning  'badgeClass' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+C:\Projects\HOTEL-MANAGEMENT\hooks\use-front-office-rack.ts
+  60:10  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\hooks\use-front-office-rack.ts:60:10
+  58 |
+  59 |   useEffect(() => {
+> 60 |     void load();
+     |          ^^^^ Avoid calling setState() directly within an effect
+  61 |     const timer = window.setInterval(() => void load(true), 30000);
+  62 |     return () => window.clearInterval(timer);
+  63 |   }, [load]);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\lib\motion\reduced-motion.ts
+  23:5  warning  Error: Calling setState synchronously within an effect can trigger cascading renders
+
+Effects are intended to synchronize state between React and external systems such as manually updating the DOM, state management libraries, or other platform APIs. In general, the body of an effect should do one or both of the following:
+* Update external systems with the latest state from React.
+* Subscribe for updates from some external system, calling setState in a callback function when external state changes.
+
+Calling setState synchronously within an effect body causes cascading renders that can hurt performance, and is not recommended. (https://react.dev/learn/you-might-not-need-an-effect).
+
+C:\Projects\HOTEL-MANAGEMENT\lib\motion\reduced-motion.ts:23:5
+  21 |     if (typeof window.matchMedia !== "function") return;
+  22 |     const mql = window.matchMedia(QUERY);
+> 23 |     setReduced(mql.matches);
+     |     ^^^^^^^^^^ Avoid calling setState() directly within an effect
+  24 |     const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
+  25 |     mql.addEventListener("change", onChange);
+  26 |     return () => mql.removeEventListener("change", onChange);  react-hooks/set-state-in-effect
+
+C:\Projects\HOTEL-MANAGEMENT\lib\ota-readiness.test.ts
+  7:47  warning  'existsSync' is defined but never used  @typescript-eslint/no-unused-vars
+
+✖ 69 problems (0 errors, 69 warnings)
+

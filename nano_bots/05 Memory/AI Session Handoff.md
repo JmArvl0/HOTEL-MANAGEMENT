@@ -1,5 +1,175 @@
 # AI Session Handoff
 
+## Admin dashboard integrated locally (2026-12-08)
+
+The user approved [[2026-12-08 - Admin Dashboard Prototype]] and its compact
+header. The live System Administrator overview now uses a filterable governance
+queue, selected evidence, technical posture, and audit activity. Account flags,
+24-hour failed-auth events, and independently fetched System Health drive the
+signals; unknown probes stay unknown. The Admin landing screen suppresses the
+large AI preview while retaining its launcher. The separate Owner, Manager, and
+Guest dashboards remain role-routed. The current checkout passed typecheck,
+2,924 tests, touched-file lint (zero errors), an isolated production build, and
+signed-in fixture browser checks for Admin, Owner, Manager, and Guest; Admin
+desktop and 390px captures had no horizontal overflow. No hosted deployment or
+live database validation. See [[2026-12-08 - Admin Dashboard Integration]].
+The development-only prototype remains synthetic for comparison.
+
+## System evidence package (2026-12-08)
+
+The user chose a repository evidence package for five capstone evidence areas.
+`docs/evidence/2026-12-08/README.md` now links 11 dated screenshots, local check
+logs, infrastructure references, and Git history with fixture/hosted limits.
+The browser smoke script can capture screenshots on request and its Room Rack
+contrast check now targets the visible status badge. Typecheck, 2,917 tests,
+an isolated build, four-role fixture browser smoke, live Gemini API and UI checks,
+and standard lint passed. ESLint now ignores generated `.next-*` output;
+the lint run reported 0 errors and 69 warnings. No current Vercel production,
+live DB, physical QR, or scored forecast was verified. See
+[[2026-12-08 - System Evidence Package]]. Keep the concurrent UI work separate
+when staging.
+
+## Staff Cash & Shifts prototype layout correction (2026-12-06)
+
+The prior full-width live drawer layout did not match the approved prototype.
+The live Front Desk/Accounting component now places its drawer beside a narrow
+Shift Readiness and Handover rail, with activity and history below. The
+closed-drawer follow-up/report panel is a collapsed disclosure; its actions
+remain available. Signed-in Front Desk desktop, 390px, and dark review passed,
+including real reconciled values and follow-up expansion. Focused 24 tests,
+typecheck, scoped lint, all 2,911 tests, and an isolated build passed. The
+prototype's open drawer is sample data; the live account has no open drawer.
+See [[2026-12-06 - Staff Cash Layout Correction]]. Preserve concurrent module
+edits when staging.
+
+## Staff Cash & Shifts live visual alignment (2026-12-06)
+
+The approved preview layout now appears in the shared live Front Desk/Accounting
+Cash & Shifts workspace with real ledger and handover data: drawer and handover
+tabs, full-width cash summary, readiness and follow-up cards, activity rows,
+and inset shift history details. Existing role gates, count and reconciliation
+flows remain. Signed-in Front Desk desktop and 390px review passed; Accounting
+and Owner accounts were not visually checked. Focused 23 tests, typecheck,
+scoped lint, all 2,910 tests, and an isolated production build passed. The
+build's generated config edits were restored. See
+[[2026-12-06 - Staff Cash Shifts Live Prototype Alignment]]. Preserve concurrent
+Housekeeping and Guest Requests work when staging this change.
+
+## Housekeeping shared workspace layout (2026-12-06)
+
+The user reviewed the live Front Desk module and requested the entire
+Housekeeping layout follow the approved handoff direction. The shared room
+queue now leads the workspace, with compact counters and search/filter controls,
+readable queue cards, and the selected handoff beside it. Counts exclude older
+completed history that is not listed. Workforce availability
+is disclosed below. Phone queue/handoff navigation scrolls the active pane into
+view. The same component serves the authorized staff roles; actions and role
+gates are unchanged. Focused 22 tests, typecheck, and scoped lint passed after
+the count fix; all 2,908 tests and an isolated build passed at the layout
+checkpoint. Signed-in Front Desk desktop/390px review
+passed before the final narrow CSS precedence fix; that exact rule awaits another
+browser look. See [[2026-12-06 - Housekeeping Shared Workspace Layout]].
+Keep concurrent Cash & Shifts changes out of the Housekeeping branch.
+
+## Housekeeping Room Handoff live integration (2026-12-05)
+
+The user approved the refined prototype for live integration and requested a
+commit and push. The live Housekeeping queue now selects a real task into a
+Room Handoff pane with readiness, arrival date, team/assignee, service notes,
+recorded activity, and inspection controls. Pass/Fail preselects the existing
+guarded inspection form; no role grant, DB migration, or live API change was
+added. The two fact cards have 14px between them and the next boxed row has
+16px. Typecheck, 36 focused tests, all 2,906 tests, scoped lint (zero errors),
+and an isolated elevated production build passed. The staff browser redirected
+to sign-in, so live visual QA is still pending. See
+[[2026-12-05 - Housekeeping Handoff Live Integration]]. Preserve concurrent
+Staff Cash & Shifts work and its generated build files.
+The verified Housekeeping files were committed as `9927ced` and pushed to
+`origin/codex/housekeeping-room-handoff-20261206` using a separate Git index;
+the shared `main` checkout was left intact.
+
+## Staff Cash & Shifts integrated locally (2026-12-05)
+
+Latest dropdown behavior follow-up: prototype, Front Desk/Accounting and Owner
+Shift history now slide details open and closed beneath a single selected row.
+Escape closes the active trigger; stable `aria-controls`, inert collapsed panels
+and reduced-motion handling preserve accessibility. Existing palette and role
+permissions remain intact. Focused 20 tests, typecheck, scoped lint, all 2,903
+tests, isolated build and prototype desktop/390px browser review passed. Live
+real-record browser QA remains pending. See the integration session note.
+The final repeat typecheck later failed only in concurrent Housekeeping queue
+edits at lines 289/301; the earlier typecheck and isolated build passed.
+
+The latest Shift history refinement visually separates the clickable row from
+its contents across prototype, Front Desk/Accounting, and Owner: explicit
+View details/Hide details cues and an inset labeled detail card use the existing
+light/dark tokens. Focused 20 tests, typecheck, scoped lint, all 2,903 tests,
+isolated build, and prototype desktop/phone/dark browser review passed. Live
+real-record visual QA remains pending. See the integration session note below.
+
+The user approved integrating the Staff Cash & Shifts prototype while keeping
+the system palette. Front Desk and Accounting now expand real shift history
+records inline; the full record, movements, existing count safeguards, and
+Accounting reconciliation remain available. Search, status and page changes
+close the expansion. Operational Handover highlights an authorized unresolved
+follow-up from its existing API for the five operational roles. Owner Financial
+Overview adds read-only open/pending shift metrics and a filterable shift history
+from its existing ledger. Admin gains no cash access. No API, database or role
+grant changed. Focused 16 tests, typecheck, scoped ESLint (0 errors, three
+pre-existing Owner warnings), full 2,906-test suite (4 workers), and isolated
+production build passed. One unrelated gallery focus test failed under the
+first parallel full run, passed alone, then passed in the clean full rerun.
+Signed-in browser access reached Front Desk, but the ledger was unavailable and
+handover records stayed loading, so real-row browser QA is pending. See
+[[2026-12-05 - Staff Cash and Shifts Integration]]. Preserve concurrent
+Housekeeping work.
+
+## Housekeeping Room Handoff prototype review (2026-12-05)
+
+The user clarified that the approved Room Handoff image must appear in the
+prototype before any live integration. `/prototypes/housekeeping` now opens
+Room 205's redesigned detail: inspection decision, sample arrival watch,
+four-step turnover progress, team and assignee, notes, activity timeline, and
+inspection actions. It stays a local sample across the five account previews.
+The premature live Housekeeping edits were removed by targeted patches; the
+live queue and permissions are back to their prior state. Focused tests,
+typecheck, lint, all 2,906 tests and an isolated build passed during the
+prototype work. Browser review covered the default width, 390px, dark mode,
+Front Desk read-only view and zero phone overflow. See
+[[2026-12-05 - Housekeeping Readiness Prototype]] and
+[[2026-12-05 - Housekeeping Room Handoff Integration]] for the corrected
+sequence. Preserve concurrent Staff Cash & Shifts changes.
+
+## Staff Cash & Shifts design preview (2026-12-05)
+
+The user requested a prototype before improving cash and shift modules across
+staff accounts, using the designated palette. `/prototypes/staff-cash-shifts`
+now has local-only role switching for all seven staff roles, light/dark themes,
+sample count/reconciliation/history, and role-scoped shift handover context.
+The user-reported Shift history dropdown issue is fixed: detail appears directly
+under the selected row, and filtering/search closes the detail.
+It follows current cash permissions; no live module, route, database, or role
+grant changed. Typecheck, scoped lint, 4 focused tests, all 2,901 tests, and
+an isolated elevated build passed. Brave checked desktop, 390px and 320px,
+dark mode and role switching; no page overflow or console errors. The preview
+tab remains open. The user later approved live integration above. See
+[[2026-12-05 - Staff Cash and Shifts Prototype]]. Preserve concurrent
+Housekeeping prototype work.
+
+## Housekeeping readiness preview (2026-12-05)
+
+The user chose cross-team room readiness as the Housekeeping prototype focus.
+The development-only `/prototypes/housekeeping` route demonstrates one sample
+room state across Housekeeping, Front Desk, Manager, Maintenance and Owner,
+with role-specific actions and handoff guidance. The user-requested detail
+refinement makes readiness, arrival timing, ownership and service notes easier
+to scan at desktop and phone widths. No live API, DB, permission or module
+change. Typecheck, scoped lint, three focused tests, all 2,900 tests,
+an isolated build and connected-browser desktop/phone/dark review passed.
+Await design feedback before integration. See
+[[2026-12-05 - Housekeeping Readiness Prototype]]. Preserve concurrent Staff
+Cash & Shifts prototype files.
+
 ## Hotel Operations design preview (2026-12-05)
 
 The user asked for a role-aware, efficient Hotel Operations prototype before
@@ -41,6 +211,25 @@ typecheck, lint, isolated build, and diff check passed. Full suite: 2,893/2,894;
 one unrelated gallery focus test passed in isolation. Live browser QA stopped
 at sign-in; no deployment. See [[2026-12-05 - Guest Requests Integration]] and
 the synthetic [[2026-12-05 - Guest Requests Prototype]].
+
+## Guest Requests inline detail prototype (2026-12-06)
+
+After user feedback, the development-only `/prototypes/guest-requests` has a
+staff-style queue/detail swap in one left slot and a redesigned stock reference
+panel that stays mounted. Queue rows, detail hierarchy, role actions, grouped
+stock states, light/dark themes and mobile layout were reviewed in the browser.
+Inventory was widened to 380px on desktop and 300px on compact layouts;
+panels stack at 760px. Browser review at those widths showed no overflow.
+The Request Queue now has four-row pagination with range and page controls;
+search/filter resets the page, while detail/back preserves it. Focused tests,
+typecheck, scoped lint, desktop/phone browser review and the full 2,914-test
+suite passed. The isolated pagination build failed with Windows `EPERM`
+creating a dynamic route chunk directory; no build success is claimed.
+Back restores selected-row focus. The live `grp-main` is unchanged pending user
+review. Typecheck, scoped lint, diff check, UI detector and the full 2,909-test
+suite passed. An isolated build failed with Windows `EPERM` creating a route
+output directory. See
+[[2026-12-06 - Guest Requests Inline Detail Prototype]].
 
 ## Booking list repair (2026-12-04)
 

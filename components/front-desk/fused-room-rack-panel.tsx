@@ -2,7 +2,7 @@
 
 import { userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
-import { canDispatchReclean, canManageReservation } from "@/lib/permissions";
+import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
 import { useEffect, useMemo, useState } from "react";
 import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List } from "lucide-react";
@@ -128,6 +128,7 @@ export default function FrontOfficeRack({
   onNavigateRooms,
   onManageRooms,
   initialRoomStatus,
+  onOpenOversight,
 }: {
   refreshVersion?: number;
   role: Role;
@@ -144,11 +145,14 @@ export default function FrontOfficeRack({
   workspace?: "combined" | "rooms" | "reservations";
   onNavigateRooms?: () => void;
   onManageRooms?: () => void;
+  onOpenOversight?: () => void;
   initialRoomStatus?: "available";
   /** Transient feedback — the shared toast stack. Falls back to inline text. */
   notify?: (message: string, tone?: ToastTone) => void;
 }) {
-  const { from, days, setDays, setFrom, shift, goToday, snapshot, loading, error, reload } = useFrontOfficeRack();
+  const canViewRooms = canAccess(role, "rooms");
+  const canAssign = canManageReservation(role);
+  const { from, days, setDays, setFrom, shift, goToday, snapshot, loading, error, reload } = useFrontOfficeRack(canViewRooms);
   useEffect(() => {
     if (refreshVersion > 0) void reload(true);
   }, [refreshVersion, reload]);
@@ -158,7 +162,7 @@ export default function FrontOfficeRack({
   const [floorFilter, setFloorFilter] = useState("all");
   const [cardLayout, setCardLayout] = useState("auto");
   const [tab, setTab] = useState<BoardTab>(initialTab ?? "all");
-  const entryView = workspace === "rooms" ? "board" : initialView ?? (workspace === "reservations" ? "all" : "board");
+  const entryView = !canViewRooms ? "all" : workspace === "rooms" ? "board" : initialView ?? (workspace === "reservations" ? "all" : "board");
   const [view, setView] = useState<"board" | BoardTab>(entryView);
   // The parent remounts this workspace when its section changes, so shortcut
   // and cross-module entries are applied through the initial state above.
@@ -192,7 +196,6 @@ export default function FrontOfficeRack({
     []
   );
   const summary = useMemo(() => rackSummary(rooms, reservations, today), [rooms, reservations, today]);
-  const canAssign = canManageReservation(role);
   const canDispatch = canDispatchReclean(role);
 
   const occupiedCount = rooms.filter((r) => r.status === "occupied").length;
@@ -380,7 +383,7 @@ export default function FrontOfficeRack({
       });
     if (canAssign && stay?.status === "confirmed")
       actions.push({ label: "Check in guest", hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckIn(stay.id); } });
-    if (stay?.status === "checked_in" && onCheckOut)
+    if (canAssign && stay?.status === "checked_in" && onCheckOut)
       actions.push({ label: "Check out guest", hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckOut(asRecord(stay)); } });
     if (board.state === "dirty" && canDispatch)
       actions.push({ label: "Dispatch reclean", hint: "Creates an urgent housekeeping task", onSelect: () => { setActiveRoom(null); setDispatchRoom(room); } });
@@ -400,26 +403,27 @@ export default function FrontOfficeRack({
     setActiveRoom(room);
   }
 
-  if (loading && !snapshot) return <div className="rack-skeleton" role="status" aria-label="Loading room rack"><HavenSkeleton radius={8} /><HavenSkeleton radius={8} /><HavenSkeleton radius={8} width="60%" /></div>;
-  if (error && !snapshot) return <div className="rack-error" role="alert"><p>{error}</p><button type="button" onClick={() => void reload()}>Retry</button></div>;
+  if (canViewRooms && loading && !snapshot) return <div className="rack-skeleton" role="status" aria-label="Loading room rack"><HavenSkeleton radius={8} /><HavenSkeleton radius={8} /><HavenSkeleton radius={8} width="60%" /></div>;
+  if (canViewRooms && error && !snapshot) return <div className="rack-error" role="alert"><p>{error}</p><button type="button" onClick={() => void reload()}>Retry</button></div>;
 
   const activeBoard = activeRoom ? states.get(activeRoom.id) ?? roomBoardState(activeRoom, reservations, today, blockedIds) : null;
 
   return (
     <div className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
       <PageHeader variant="default" title={workspace === "rooms" ? "Room Management" : workspace === "reservations" ? "Bookings" : "Room Bookings"} subtitle={workspace === "combined" ? "Prepare arrivals, manage in-house stays, and review departures." : undefined} actions={(workspace === "reservations" || onScan || onNewReservation || onWalkIn || onManageRooms) && <>
-            {workspace === "reservations" && <div className="front-office-view" role="group" aria-label="Bookings view">
+            {workspace === "reservations" && canViewRooms && <div className="front-office-view" role="group" aria-label="Bookings view">
               <button type="button" aria-pressed={view !== "board"} onClick={() => setView(tab)}><List size={17} aria-hidden="true" /> List</button>
               <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><CalendarDays size={16} aria-hidden="true" /> Calendar</button>
             </div>}
             {workspace === "rooms" && onManageRooms && <button type="button" className="btn btn-soft" onClick={onManageRooms}>Manage rooms</button>}
+            {onOpenOversight && role === "manager" && <button type="button" className="btn btn-soft" onClick={onOpenOversight}>Manager oversight</button>}
             {onScan && (
               <button type="button" className="btn btn-soft" onClick={onScan}>
                 <QrCode size={17} aria-hidden="true" /> <span>Scan QR</span>
               </button>
             )}
-            {onWalkIn && <button type="button" className="btn btn-soft" onClick={onWalkIn}>Walk-in</button>}
-            {onNewReservation && (
+            {canAssign && onWalkIn && <button type="button" className="btn btn-soft" onClick={onWalkIn}>Walk-in</button>}
+            {canAssign && onNewReservation && (
               <button type="button" className="btn btn-accent" onClick={onNewReservation}>
                 <Plus size={17} aria-hidden="true" /> <span>New booking</span>
               </button>
@@ -441,7 +445,9 @@ export default function FrontOfficeRack({
               { label: "Arrivals today", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "arrivals", today)).length : "—", hint: "Expected arrivals still to check in", tone: "today", icon: CalendarDays, queue: "arrivals" },
               { label: "Departures today", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "departures", today)).length : "—", hint: "In-house stays due to check out", tone: "today", icon: LogOut, queue: "departures" },
               { label: "In-house", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "in_house", today)).length : "—", hint: "Current checked-in stays", tone: "active", icon: BedDouble, queue: "in_house" },
-              { label: "Rooms ready", value: readyRooms, hint: `${summary.dirty} awaiting turnover`, tone: "done", icon: DoorOpen, queue: "ready" },
+              canViewRooms
+                ? { label: "Rooms ready", value: readyRooms, hint: `${summary.dirty} awaiting turnover`, tone: "done", icon: DoorOpen, queue: "ready" }
+                : { label: "Closed", value: historyAvailable ? history.counts.closed : "—", hint: "Completed, cancelled and no-show", tone: "done", icon: CalendarDays, queue: "closed" },
             ]}
       />
 
@@ -450,7 +456,7 @@ export default function FrontOfficeRack({
         <div className="rack-attention-rooms">{roomAttention.slice(0, 3).map(({ room, reason, due }) => <button type="button" key={room.id} onClick={() => openRoom(room)}><strong>Room {room.number}</strong><span>{reason}{due ? " · Arrival due" : ""}</span></button>)}</div>
         <button type="button" className="btn btn-soft" aria-pressed={statusFilter === "attention"} onClick={() => { setStatusFilter(statusFilter === "attention" ? "all" : "attention"); setFloorFilter("all"); setTypeFilter("all"); setQuery(""); }}>{statusFilter === "attention" ? "Show all rooms" : `Show ${roomAttention.length} rooms`}</button>
       </section>}
-    <section aria-label={workspace === "rooms" ? "Room management" : "Room reservations"} className="data-panel room-rack">
+    <section aria-label={workspace === "rooms" ? "Room management" : canViewRooms ? "Room reservations" : "Booking list and filters"} className="data-panel room-rack">
       {workspace === "combined" && <div className="board-viewtabs" role="group" aria-label="Room bookings views">
         <button type="button" className={view === "board" ? "active" : ""} aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
         <button type="button" className={view !== "board" ? "active" : ""} aria-pressed={view !== "board"} onClick={() => { setView("all"); setTab("all"); }}>Booking List</button>
@@ -513,7 +519,7 @@ export default function FrontOfficeRack({
               onSelectRoom={openRoom}
               onRoomActions={setActiveRoom}
             />
-          ) : historyError ? <div className="rack-error" role="alert"><p>{historyError}</p><button type="button" disabled={historyLoading} onClick={retryHistory}>Retry history</button></div> : !list ? <div className="rack-skeleton" role="status" aria-label="Loading booking history"><HavenSkeleton /></div> : <BoardReservationTabs reservations={list.rows} serverPage={{ page: list.page, total: list.total, onChange: page => setRequestedPage({ filter: listFilter, page }) }} today={today} tab={tab} onOpenFolio={onOpenFolio} onCheckIn={onCheckIn} canOperate={canAssign} search={query} rooms={rooms} blockedRoomIds={blockedIds} closedStatus={closedStatus} refreshVersion={refreshVersion} />}
+          ) : historyError ? <div className="rack-error" role="alert"><p>{historyError}</p><button type="button" disabled={historyLoading} onClick={retryHistory}>Retry history</button></div> : !list ? <div className="rack-skeleton" role="status" aria-label="Loading booking history"><HavenSkeleton /></div> : <BoardReservationTabs reservations={list.rows} serverPage={{ page: list.page, total: list.total, onChange: page => setRequestedPage({ filter: listFilter, page }) }} today={today} tab={tab} onOpenFolio={onOpenFolio} onCheckIn={onCheckIn} canOperate={canAssign} showRoom={canViewRooms} search={query} rooms={rooms} blockedRoomIds={blockedIds} closedStatus={closedStatus} refreshVersion={refreshVersion} />}
           {view === "board" && (
             <div className="haven-toolbar-footer">
               <span className="haven-result-count" aria-live="polite">
@@ -522,7 +528,7 @@ export default function FrontOfficeRack({
             </div>
           )}
         </div>
-        {workspace !== "rooms" && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
+        {workspace !== "rooms" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
       </div>
       {activeRoom && activeBoard && (
         <RoomActionSheet

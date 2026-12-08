@@ -15,6 +15,7 @@ import { RoomTypeDetailsBody } from "@/components/booking/room-details";
 import { roomPrimary } from "@/lib/room-images";
 import { canProposeRoomTypeRate, canSetRoomTypeRate } from "@/lib/permissions";
 import { daysLabel, type RatePlan } from "@/lib/rate-plans";
+import { canApprovePredictiveRates } from "@/lib/analytics/access";
 import { ROOM_TYPE_COLORS } from "@/lib/room-type-badge";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import type { Role } from "@/lib/types";
@@ -558,7 +559,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
                     <p className="muted">{plan.start_date} → {plan.end_date} · {daysLabel(plan.days_of_week)} · <strong>{peso(plan.nightly_rate)}</strong>/night{plan.reason ? ` · “${plan.reason}”` : ""}{plan.decision_reason ? ` · ${label(plan.status)}: “${plan.decision_reason}”` : ""}</p>
                   </div>
                   <div className="btn-row">
-                    {plan.status === "pending" && canSetRate && (
+                    {plan.status === "pending" && canSetRate && (!plan.created_from_analytics || canApprovePredictiveRates(role)) && (
                       <>
                         <button className="table-action view-action" onClick={() => void reviewPlan(plan, "approve")}><Check size={14}/> Approve</button>
                         <button className="table-action danger-action" onClick={() => void reviewPlan(plan, "reject")}><X size={14}/> Reject</button>

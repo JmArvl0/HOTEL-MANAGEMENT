@@ -25,7 +25,7 @@ const recommendationKey = (entry: Pick<DynamicRateRecommendation, "roomTypeId" |
 const rateAction = (change: number) => change > 0 ? `Raise +${change}%` : change < 0 ? `Lower ${Math.abs(change)}%` : "Keep current rate";
 const occupancyCaption = (entry: DynamicRateRecommendation) => entry.occupancyBasis === "fact" ? "Hotel already booked" : "Hotel expected occupancy";
 
-export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null }: { onAccuracy?: () => void; snapshotAt?: string | null }) {
+export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, canPropose = false }: { onAccuracy?: () => void; snapshotAt?: string | null; canPropose?: boolean }) {
   const fillId = useId();
   const stayDateSelect = useRef<HTMLSelectElement>(null);
   const [data, setData] = useState<PricingResponse | null>(null);
@@ -218,7 +218,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null }
             </ResponsiveContainer>
           </div>
         </ForecastCard>
-      <ForecastCard title="Suggested rates by stay date" description="Select the rates you want to send to Owner or Admin for approval.">
+      <ForecastCard title="Suggested rates by stay date" description={canPropose ? "Select the rates you want to send to the Owner for approval." : "Suggested nightly rates for each stay date. Only a Manager can propose changes."}>
         <div className={styles.rateToolbar}>
           <label className={styles.control}>Filter by stay date
             <select ref={stayDateSelect} value={activeDate} onChange={event => { setStayDate(event.target.value); ratePage.setPage(1); }}>
@@ -229,23 +229,23 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null }
           <span className={styles.rateCount} aria-live="polite">
             {rateRows.length} {rateRows.length === 1 ? "rate" : "rates"}{selected.size > 0 && ` · ${selected.size} selected`}
           </span>
-          <button type="button" className="btn btn-accent" onClick={() => {
+          {canPropose && <button type="button" className="btn btn-accent" onClick={() => {
             setReviewRows(selected.size ? ordered.filter(entry => selected.has(recommendationKey(entry))) : rateRows);
             setFeedback("");
             setOpen(true);
           }} disabled={!data.modelRunId}>
             <SlidersHorizontal size={15} aria-hidden="true" /> Review rate proposals{selected.size > 0 && ` (${selected.size})`}
-          </button>
-          {!data.modelRunId && <small>Refresh predictions to record a snapshot before proposing rates.</small>}
+          </button>}
+          {canPropose && !data.modelRunId && <small>Refresh predictions to record a snapshot before proposing rates.</small>}
         </div>
         <p className={styles.tableHint}>Scroll the table to see all columns.</p>
         <div className={`${styles.table} ${styles.tableRates}`} tabIndex={0} role="region" aria-label="Suggested rates by stay date">
           <table>
-            <thead><tr><th>Select</th><th>Stay date</th><th>Room type</th><th>Current rate</th><th>Suggested rate</th><th>Hotel occupancy</th><th>Demand</th><th>Action</th></tr></thead>
+            <thead><tr>{canPropose && <th>Select</th>}<th>Stay date</th><th>Room type</th><th>Current rate</th><th>Suggested rate</th><th>Hotel occupancy</th><th>Demand</th><th>Action</th></tr></thead>
             <tbody>{ratePage.rows.map(entry => {
               const key = recommendationKey(entry);
               return <tr key={key} data-selected={selected.has(key)}>
-                <td><input type="checkbox" aria-label={`Select ${entry.roomTypeName}, ${dateLabel(entry.targetDate)}`} checked={selected.has(key)} disabled={!selected.has(key) && selected.size >= MAX_RATE_PROPOSALS} onChange={() => toggle(key)} /></td>
+                {canPropose && <td><input type="checkbox" aria-label={`Select ${entry.roomTypeName}, ${dateLabel(entry.targetDate)}`} checked={selected.has(key)} disabled={!selected.has(key) && selected.size >= MAX_RATE_PROPOSALS} onChange={() => toggle(key)} /></td>}
                 <th scope="row">{dateLabel(entry.targetDate)}</th><td>{entry.roomTypeName}</td>
                 <td className={styles.numeric}>{peso(entry.sellingRate ?? entry.baseRate)}</td><td className={styles.numeric}><b>{peso(entry.recommendedRate)}</b></td>
                 <td>{entry.projectedOccupancy}% {entry.occupancyBasis === "fact" ? "booked" : "expected"}</td>

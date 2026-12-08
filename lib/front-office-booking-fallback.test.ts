@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBookingPage } from "./front-office-booking-fallback";
+import { accountingBookingPage, buildBookingPage } from "./front-office-booking-fallback";
 
 const today = "2026-12-04";
 const reservation = (number: number, status: string, checkIn = "2026-12-04", checkOut = "2026-12-06") => ({
@@ -18,6 +18,18 @@ const reservation = (number: number, status: string, checkIn = "2026-12-04", che
 });
 
 describe("booking page compatibility read", () => {
+  it("limits the Accounting booking list to its reservation fields", () => {
+    const booked = { ...reservation(1, "confirmed"), room_id: "room-1", room_number: "101" };
+    const page = buildBookingPage([booked], [], { scope: "history", queue: "all", closed: "all", search: "", page: 1 }, today);
+    const accounting = accountingBookingPage(page);
+    for (const row of [...accounting.rows, ...accounting.daily]) {
+      expect(row).toMatchObject({ id: booked.id, guest_name: booked.guest_name, room_type: booked.room_type });
+      expect(row).not.toHaveProperty("room_id");
+      expect(row).not.toHaveProperty("room_number");
+      expect(row).not.toHaveProperty("identity_status");
+    }
+  });
+
   it("returns the complete selected-window queue with true counts, daily stays, and known balances", () => {
     const rows = [
       reservation(1, "confirmed"),
