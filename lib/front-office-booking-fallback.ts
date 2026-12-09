@@ -56,6 +56,19 @@ export function buildBookingPage(rows: BookingPageRow[], invoices: InvoiceBalanc
   };
 }
 
+type BookingPage = ReturnType<typeof buildBookingPage>;
+type BookingPageEntry = BookingPage["rows"][number];
+
+/** Accounting reads reservations for money only: drop room assignment and identity fields. */
+export function accountingBookingPage(page: BookingPage) {
+  const strip = (entry: BookingPageEntry) => {
+    const row: Partial<BookingPageEntry> = { ...entry };
+    delete row.room_id; delete row.room_number; delete row.identity_status;
+    return row as Omit<BookingPageEntry, "room_id" | "room_number" | "identity_status">;
+  };
+  return { ...page, rows: page.rows.map(strip), daily: page.daily.map(strip) };
+}
+
 export async function loadBookingPageFallback(client: SupabaseClient, query: BookingPageQuery) {
   const [rows, invoices] = await Promise.all([
     readAllRows(() => client.from("reservations")
