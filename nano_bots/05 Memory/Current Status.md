@@ -1,5 +1,12 @@
 # Current Status
 
+## Audit fixes and Finance handoff (2026-12-09, branch, not merged)
+
+Branch `audit-fixes-finance-handoff` carries audit items A-J and six unapplied migrations
+(`20261209010000`-`20261209060000`). Accounting payouts can now be handed to Finance through
+`finance_handoffs`; the Owner records outcomes until Finance integrates. See
+[[2026-12-09 - Audit Fixes and Finance Handoff]].
+
 ## Owner command center (2026-12-08, local)
 
 The Owner / Super Admin home uses the approved executive layout, live in
