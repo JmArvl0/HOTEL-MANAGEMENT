@@ -25,7 +25,7 @@ export async function hotelRpc(context:Exclude<Awaited<ReturnType<typeof hotelGu
    console.error("Hotel operation unavailable",{operation:name,code:result.error.code});
    return publicJson({error:"This hotel service is unavailable. Please contact the system administrator.",code:"HOTEL_OPERATIONS_UNAVAILABLE"},{status:503});
   }
-  if (result.error.message.includes("OPERATING_DAY_FORBIDDEN")) return publicJson({error:"Only the assigned Managers or an existing Accounting operator can manage the operating day."},{status:403});
+  if (result.error.message.includes("OPERATING_DAY_FORBIDDEN")) return publicJson({error:"Only the Owner, the assigned day-close Managers or an existing Accounting operator can manage the operating day."},{status:403});
   if (result.error.message.includes("INVALID_DAY_CLOSE_COVERAGE")) return publicJson({error:"Choose two different, eligible Managers or clear both assignments."},{status:409});
   if (result.error.message.includes("CALENDAR_DAY_STILL_OPEN")) return publicJson({error:"Wait until the hotel calendar advances before closing this operating day."},{status:409});
   const code=Object.keys(messages).find(key=>result.error!.message.includes(key));return publicJson({error:code?messages[code]:"Unable to complete this hotel operation. Refresh and try again."},{status:result.error.message.includes("FORBIDDEN")?403:result.error.message.includes("NOT_FOUND")?404:code?409:503});}

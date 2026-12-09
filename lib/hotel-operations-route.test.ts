@@ -5,7 +5,6 @@ vi.mock("@/lib/auth",()=>({authOptions:{}}));
 vi.mock("next-auth",()=>({getServerSession:vi.fn()}));
 const{getServerSession}=await import("next-auth");
 const party=await import("@/app/api/front-desk/reservations/[id]/guests/route");
-const close=await import("@/app/api/accounting/night-audit/close/route");
 const staffClose=await import("@/app/api/staff/night-audit/close/route");
 const coverage=await import("@/app/api/owner/operating-day-coverage/route");
 const day=await import("@/app/api/staff/operational-date/route");
@@ -43,13 +42,22 @@ describe("hotel operation routes keep their server actor and role boundaries",()
 		const valid=await party.POST(request({members:[{guestId:"guest",role:"primary"}],completeRegister:false,expectedVersion:0,idempotencyKey:crypto.randomUUID()}),params);
 		expect(valid.status).toBe(200);expect(boundary.rpc).toHaveBeenCalledWith("hotel_party_update",expect.objectContaining({p_actor:"server-actor"}));
 	});
- it.each(["front_desk","manager","owner","housekeeping","admin","guest"])("does not let %s execute financial close",async role=>{
+ it.each(["front_desk","housekeeping","maintenance","admin","guest"])("does not let %s close or start the operating day",async role=>{
   vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role}} as never);
-  expect((await close.POST(request({businessDate:"2026-11-03",expectedVersion:1,idempotencyKey:crypto.randomUUID()}))).status).toBe(403);expect(boundary.rpc).not.toHaveBeenCalled();
+  expect((await staffClose.POST(request({businessDate:"2026-11-03",expectedVersion:1,idempotencyKey:crypto.randomUUID()}))).status).toBe(403);
+  expect((await day.POST()).status).toBe(403);expect(boundary.rpc).not.toHaveBeenCalled();
+ });
+ it("lets the Owner close and start the operating day without Accounting",async()=>{
+  vi.mocked(getServerSession).mockResolvedValue({user:{id:"owner",role:"owner"}} as never);
+  const fields={businessDate:"2026-11-03",expectedVersion:1,idempotencyKey:crypto.randomUUID()};
+  expect((await staffClose.POST(request(fields))).status).toBe(200);
+  expect(boundary.rpc).toHaveBeenCalledWith("hotel_night_audit_close",{p_actor:"owner",p_date:fields.businessDate,p_version:1,p_key:fields.idempotencyKey});
+  expect((await day.POST()).status).toBe(200);
+  expect(boundary.rpc).toHaveBeenCalledWith("hotel_operating_day_activate",{p_actor:"owner"});
  });
  it("fails disabled sessions before every new mutation",async()=>{
   vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role:"accounting",disabled:true}} as never);
-  for(const action of [()=>day.POST(),()=>handover.POST(request({})),()=>quote.POST(request({})),()=>close.POST(request({}))])expect((await action()).status).toBe(401);
+  for(const action of [()=>day.POST(),()=>handover.POST(request({})),()=>quote.POST(request({})),()=>staffClose.POST(request({}))])expect((await action()).status).toBe(401);
   expect(boundary.rpc).not.toHaveBeenCalled();
  });
  it("binds staff close to the session actor and reports a revoked assignment",async()=>{
@@ -68,7 +76,7 @@ describe("hotel operation routes keep their server actor and role boundaries",()
  it.each(["STALE_OPERATING_DAY","OPERATIONS_CHANGED_RETRY"])("returns a refreshable conflict for %s without leaking database messages",async code=>{
   vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role:"accounting"}} as never);
   boundary.rpc.mockResolvedValue({error:{message:`${code} internal context`}});
-  const response=await close.POST(request({businessDate:"2026-11-03",expectedVersion:1,idempotencyKey:crypto.randomUUID()}));
+  const response=await staffClose.POST(request({businessDate:"2026-11-03",expectedVersion:1,idempotencyKey:crypto.randomUUID()}));
   expect(response.status).toBe(409);expect((await response.json()).error).not.toContain("internal context");
  });
 });
