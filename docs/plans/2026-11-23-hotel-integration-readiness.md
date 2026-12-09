@@ -77,7 +77,7 @@ Statuses:
 
 - `ready_for_finance`: written by the Hotel. Staff see "Sent to Finance" on the refund queue; the guest sees "Refund in process".
 - `accepted`: Finance acknowledged the record.
-- `paid` (refunds only): the payout was made. Recording it runs the existing `process_refund` settlement (refund payment row, refund attempt, refund request, folio and reservation payment status) in the same transaction, with the Finance reference. A refund that Accounting pays directly through `process_refund` also marks its handoff `paid` (`decided_via = hotel_refund`).
+- `paid` (refunds only): the payout was made. Recording it runs the existing `process_refund` settlement (refund payment row, refund attempt, refund request, folio and reservation payment status) in the same transaction, with the Finance reference. A refund that Accounting pays directly through `process_refund` also marks its handoff `paid` (`decided_via = hotel_refund`, with the hotel refund reference and staff member), replacing any earlier Finance acceptance as the decision.
 - `rejected`: Finance returned the record with a reason. The refund request stays pending and visible for the Hotel to resolve.
 
 `paid` and `rejected` are final. Outcomes go through one RPC, `finance_record_handoff_outcome`, with an idempotency key (a retry with the same key and details returns the original result; different details return a conflict) and an `audit_logs` entry:

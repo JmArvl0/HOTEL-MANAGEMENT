@@ -96,7 +96,8 @@ try {
   const cleanArgs = {p_task_id: cleanup.cleanupTaskId, p_staff_user_id: f.users.housekeeping};
   await rpc(db, 'housekeeping_start_task', cleanArgs);
   await rpc(db, 'housekeeping_complete_task', {...cleanArgs, p_checklist: {}, p_notes: 'Post-repair cleaning'});
-  check('cleanup completion waits for Hotel inspection', (await q('select housekeeping from rooms where id=$1', [room.id]))[0].housekeeping === 'inspection' && !(await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
+  // Same-day sale no longer waits for housekeeping (20261209050000); assignment and check-in still do.
+  check('cleanup completion waits for Hotel inspection and the repaired room is sellable again', (await q('select housekeeping from rooms where id=$1', [room.id]))[0].housekeeping === 'inspection' && (await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
   const reopened = await create(room, second);
   await start(reopened);
   await rejects('maintenance_resolve_work_order', {p_order_id: second, p_resolution: 'Late older completion', p_cleanup_required: false, p_staff_user_id: f.users.maintenance}, 'WORK_ORDER_NOT_RESOLVABLE');

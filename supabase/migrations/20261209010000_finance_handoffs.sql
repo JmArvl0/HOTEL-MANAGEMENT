@@ -112,12 +112,14 @@ begin
       on conflict (kind, source_id) do nothing;
     end if;
   elsif new.status = 'processed' and old.status is distinct from 'processed' then
-    -- Accounting (or the Owner stand-in below) paid it through process_refund.
+    -- The hotel paid it through process_refund outside the Owner stand-in
+    -- (that path marks the handoff paid first, so it no longer matches here).
+    -- The payout replaces any earlier Finance acceptance as the decision.
     update finance_handoffs set status = 'paid',
-      finance_reference = coalesce(finance_reference, new.reference),
-      decided_by = coalesce(decided_by, new.processed_by),
-      decided_via = coalesce(decided_via, 'hotel_refund'),
-      decided_at = coalesce(decided_at, now())
+      finance_reference = new.reference,
+      decided_by = new.processed_by,
+      decided_via = 'hotel_refund',
+      decided_at = now()
     where kind = 'refund_request' and source_id = new.id::text
       and status in ('ready_for_finance','accepted');
   end if;
