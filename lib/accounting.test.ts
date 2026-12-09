@@ -94,11 +94,7 @@ describe("server-side authorization", () => {
     expect(accountingRoutes.length).toBeGreaterThanOrEqual(8);
     for (const path of accountingRoutes) {
       const route = read(path);
-      if (/[\\/]payments[\\/]\[id\][\\/](verify|reject)[\\/]/.test(path)) {
-        expect(route).toContain("retiredPayment");
-      } else {
-        expect(route).toContain("guardFinancial");
-      }
+      expect(route).toContain("guardFinancial");
     }
   });
   it("validates every accounting request body with zod", () => { const writers = accountingRoutes.filter((path) => /export async function (POST|PATCH|PUT)/.test(read(path))); expect(writers.length).toBeGreaterThanOrEqual(7); for (const path of writers) expect(read(path), path).toMatch(/z\.(object|union|discriminatedUnion)|hotelBody\(request,\s*(closeDaySchema|feeSchema)\)/); });
