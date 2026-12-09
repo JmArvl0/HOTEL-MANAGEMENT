@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Audit fixes and Finance handoff (2026-12-09, branch `audit-fixes-finance-handoff`)
+
+Audit items A-J implemented on a separate worktree branch from `origin/main`: Finance-ready
+handoff records with an Owner stand-in and a disabled-by-default Finance inbound route, day close
+without Accounting, extension inventory lock, after-midnight check-in, same-day sellable rooms,
+folio total review warning, pre-arrival ID review removal, windowed reads, hotel-local today and
+dead code cleanup. Six new migrations (`20261209010000`-`20261209060000`) are NOT applied
+anywhere and need review on a preview database. See
+[[2026-12-09 - Audit Fixes and Finance Handoff]].
+
 ## Admin dashboard integrated locally (2026-12-08)
 
 The user approved [[2026-12-08 - Admin Dashboard Prototype]] and its compact

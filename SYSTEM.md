@@ -222,6 +222,8 @@ the innovation layer only — `GEMINI_API_KEY` + optional `GEMINI_MODEL` (server
 **never** a `NEXT_PUBLIC_` Gemini variable) and `CRON_SECRET` (Vercel cron bearer for
 `/api/analytics/generate`). Optional `RESEND_API_KEY` + `RESEND_FROM` enable transactional guest
 email copies. Durable in-app notifications continue to work without them.
+Optional server-only `FINANCE_HANDOFF_TOKEN` (≥32 characters in production) enables the Finance
+inbound placeholder route; unset, that route returns 503.
 The Xendit sandbox checkout (§7.2.2) uses server-only `XENDIT_SECRET_KEY`,
 `XENDIT_WEBHOOK_TOKEN`, and HTTPS-origin `APP_BASE_URL`; only `xnd_development_` secret keys and
 test-hosted checkout URLs are accepted. Unconfigured selected Xendit shows its unavailable
@@ -930,7 +932,9 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    capacity on any night** in `[check_in, check_out)` (inventory minus that night's blocking
    reservations and unconverted active holds). Consecutive stays do not consume simultaneous
    capacity. Count only administratively active rooms and exclude
-   maintenance-blocked/out-of-service rooms and (for tonight) not-yet-clean ones. Types with
+   maintenance-blocked/out-of-service rooms. Housekeeping state no longer removes a room from
+   same-day inventory (local migration `20261209050000`, not applied yet); readiness is enforced
+   at room assignment and check-in. Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
    Unavailable with booking disabled (details page redirects them back to search). The
    hotel day for the same-day rule comes from the `hotel_timezone` policy, matching
@@ -1021,9 +1025,10 @@ transport legs must be ordered and fall within the stay, including checkout-day 
 
 **§7.2.1 Retired guest payment paths (2026-11-15).** PayMongo checkout and callbacks,
 guest proof upload and deposit submission, guest stay-balance submissions, and Owner QR
-configuration return HTTP 410. Prior payment records and proof remain available. The proof endpoint
+configuration returned HTTP 410; on 2026-12-09 the ten unused 410 stub routes were deleted
+(no client code called them), so those paths now return 404. Prior payment records and proof remain available. The proof endpoint
 `GET /api/booking/payments/[id]/proof` issues 60-second signed URLs only to the paying guest
-and Accounting. The manual guest-payment approval and rejection routes also return HTTP 410.
+and Accounting. The manual guest-payment approval and rejection routes were removed the same way.
 Payment History shows the recorded status and proof. Guests with unsettled legacy attempts are
 directed to Front Desk with their original payment reference before paying again. Staff collection
 and refund workflows continue through their existing routes.
@@ -1243,6 +1248,15 @@ amount (validated ≤ settled deposit − already refunded; the approved amount 
 approved amount. The refund queue badges each row "Within policy" vs "Approved exception" so the
 distinction is visible at settlement time.
 
+**Finance handoff (local, migration `20261209010000`, not applied yet).** Every refund
+request, closed drawer and closed operating day writes an idempotent `finance_handoffs` row in
+the same transaction (record format and statuses: `docs/plans/2026-11-23-hotel-integration-readiness.md`).
+The hotel makes no outbound call to Finance. Staff see "Sent to Finance" on the refund queue and
+guests see "Refund in process". The Owner records Finance's outcome
+(`/api/owner/finance-handoffs/[id]/outcome`); a paid refund runs the existing `process_refund`
+settlement. A token-guarded inbound route (`/api/integrations/finance/handoffs/[id]/outcome`,
+`FINANCE_HANDOFF_TOKEN`, 503 when unset) is the placeholder for Finance itself.
+
 Accounting records the payout method and transaction reference. The refund form
 checks the current shared drawer before offering cash and sends that drawer's ID
 when saving. A replacement drawer requires a new confirmation. Settled cash
@@ -1273,7 +1287,10 @@ Staff operations (each a named RPC with row locks + audit, §10):
 - **Front Desk create** (walk-in/phone), **assign room** (pre-arrival; eligibility =
   administratively active, clean, serviceable, no overlap, respects the room-type/upgrade
   rules — a retired room is refused with `ROOM_INACTIVE`), **check-in** (identity verified,
-  zero balance, check-in window vs `checkInTime`, `earlyCheckInAllowed`, honouring a
+  zero balance, check-in window vs `checkInTime` (local migration `20261209040000`: a guest
+  arriving after midnight on the last night may still check in while the open operating day is
+  before checkout, or, with operating-day tracking inactive, until checkout's `checkOutTime`;
+  express QR self check-in uses the same rule), `earlyCheckInAllowed`, honouring a
   manager-approved early check-in (the approval runs through the *requested arrival time*
   on the check-in date; legacy or already-passed requests fall back to an 8-hour window);
   records the active room assignment), **change room** (cross-type = upgrade needing
@@ -1287,7 +1304,9 @@ Staff operations (each a named RPC with row locks + audit, §10):
   records a private replay receipt in that transaction. A retry with the same
   staff account, reservation, checkout and reason returns the original checkout,
   charge and balance. The dialog keeps the attempt key while it is open.
-  If the room is taken it refuses with
+  Local migration `20261209030000` makes the extension and its preview take the same room-type
+  advisory lock as `create_booking_hold` and require a free unit of the type on every added night
+  (`EXTENSION_INVENTORY_UNAVAILABLE`). If the room is taken it refuses with
   `EXTENSION_REQUIRES_ROOM_CHANGE`, and the dialog hands off to the `stay_extension` Manager
   exception — see §7.8. Before arrival, a later checkout is a `reservation_modification`, not an
   extension), **update guest** (phone/arrival/notes), **checkout** (folio must balance —
@@ -2478,7 +2497,16 @@ staff walkthrough that preceded it.
   posting dates; previously posted history remains NULL/pre-cutover. Corrections use
   existing authorized ledger workflows on the current open day, with no backdating
   or editing an immutable closed snapshot.
-- **Night audit.** Front Desk resolves operational blockers. The Owner can assign
+- **Night audit.** Front Desk resolves operational blockers. **Local change 2026-12-09
+  (migration `20261209020000`, not applied yet):** the Owner may also start tracking and close
+  the day; a closed drawer awaiting reconciliation is a warning (`UNRECONCILED_CASH_SHIFT`), not a
+  blocker; `OPEN_CASH_SHIFT` blocks only drawers opened on or before the business date being
+  closed (a 24-hour desk keeps its live drawer open); invoices whose amount differs from
+  reservation total + non-extension charges − credit + debit adjustments (terminal settlements
+  excluded) raise a `FOLIO_TOTAL_REVIEW` warning, not a blocker, because amendment, room-type and
+  transport flows make that formula ambiguous. The duplicate `/api/accounting/night-audit/close`
+  route was removed; the UI uses `/api/staff/night-audit/close`. Closing a day, closing a drawer
+  and creating a refund request each write a `finance_handoffs` row (§7.4). The Owner can assign
   two active Managers as primary and backup in **Operations → Operating day & close**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
@@ -2644,7 +2672,7 @@ Provisional defaults (`docs/PROVISIONAL_BUSINESS_POLICIES.md`, `lib/hotel-policy
 | Deposit (website) | 30% of total (`reservation_deposit_policies`, `percentage_basis_points = 3000`); hold 15 min; "At hotel / check-in" balance wording |
 | Cancellation refunds | full within 14 days, 50% (5000 bp) 7–14 days, 0 after — computed on the hotel-local day |
 | Self-service modification | allowed > 3 days before check-in; else manager approval |
-| Identity | Valid ID is required by policy. Express check-in requires Front Desk to have verified identity first. |
+| Identity | Valid ID is required by policy and verified in person at check-in. Express check-in requires Front Desk to have verified identity first. The unused pre-arrival ID upload/review queue (`guest_id_documents`, `/api/staff/reservations/[id]/verify-id`) was removed on 2026-12-09 (local migration `20261209060000`); the private `guest-ids` bucket is kept until any stored objects are reviewed. |
 | Minimum booking age | 18 by default. The local implementation enforces the configured age at check-in after the audited age-policy effective date (§7.16.1, §15). |
 | Email verification | required: **off** |
 | VAT / service charge | **VAT-inclusive**: 12% VAT + 10% service charge (`vat_rate_bp` 1200, `service_charge_bp` 1000, basis points 0–10000, Owner/Admin-editable) — displayed prices are the full amount guests pay; documents derive the breakdown (net = gross ÷ ((1+sc)×(1+vat)), VAT line absorbs rounding). Rates freeze into `operational_policy_snapshot` per reservation; settled documents are never recomputed |

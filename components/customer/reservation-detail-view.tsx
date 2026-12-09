@@ -100,8 +100,9 @@ const CHANGE_STATUS_LABEL: Record<string, string> = {
   cancelled: "Change request withdrawn",
 };
 // Presentation mapping only — database refund statuses are never renamed.
+// Pending refunds are handed to Finance (finance_handoffs) for payout.
 const REFUND_STATUS_LABEL: Record<string, string> = {
-  pending: "Pending processing",
+  pending: "Refund in process",
   processed: "Completed",
   failed: "Failed",
 };
@@ -426,7 +427,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
             {data.refunds.map((refund) => (
               <div key={refund.id} className="crd-activity-row">
                 <TimelineDot tone="refund" />
-                <div><b>{refund.reason}</b><small>{friendly(refund.status)} · {formatStamp(refund.createdAt)}</small></div>
+                <div><b>{refund.reason}</b><small>{REFUND_STATUS_LABEL[refund.status] ?? friendly(refund.status)} · {formatStamp(refund.createdAt)}</small></div>
                 <span>{formatPeso(refund.eligibleAmount)}</span>
               </div>
             ))}

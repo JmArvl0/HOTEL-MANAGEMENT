@@ -9,6 +9,7 @@ import { BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucid
 import { Modal } from "@/components/ui/Modal";
 import { HavenSkeleton } from "@/components/ui/haven-skeleton";
 import { formatPeso } from "@/lib/format";
+import { hotelToday } from "@/lib/booking";
 import { roomPrimary } from "@/lib/room-images";
 import type { RecordItem, Role } from "@/lib/types";
 import {RoomDiscrepancyReporter} from "./room-discrepancy-panel";
@@ -204,7 +205,7 @@ function OverviewPanel({ detail, onViewReservation, onReview }: { detail: RoomDe
 }
 
 function BookingPanel({ detail, onViewReservation, shown, onShowMore }: { detail: RoomDetail; onViewReservation: (reservationId: string) => void; shown: number; onShowMore: () => void }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = hotelToday();
   // Assignments carry their reservation embedded; the Current-stay group renders the
   // in-house reservation directly, so both shapes flow through one row renderer.
   const reservationOf = (item: RecordItem): RecordItem => ((item as unknown as { reservation?: RecordItem | null }).reservation ?? item);

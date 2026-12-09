@@ -11,7 +11,6 @@ import { userMessage } from "@/lib/errors";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BedDouble, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, KeyRound, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
 import PaymentCollectionDialog from "@/components/manager/payment-collection-dialog";
-import UploadedIdReview from "@/components/manager/uploaded-id-review";
 import { Modal } from "@/components/ui/Modal";
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import ReservationReadinessPanel from "./reservation-readiness-panel";
@@ -462,7 +461,6 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, excep
 
           {step === 0 && (
             <section className="arrival-section">
-              <UploadedIdReview reservationId={reservationId} onVerified={() => void fetchDetail()} />
               <h3>Guest identity</h3>
               <p className="arrival-section-copy">Confirm the guest&apos;s valid ID before this arrival can be assigned and checked in.</p>
               <div className="arrival-facts">

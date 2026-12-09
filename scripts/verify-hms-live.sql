@@ -5,7 +5,7 @@ declare
  tag text:=substr(replace(gen_random_uuid()::text,'-',''),1,10);
  hk uuid:=gen_random_uuid(); fd uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid();
  item text; reservation text; invoice text; op uuid:=gen_random_uuid();
- doc uuid:=gen_random_uuid(); handover uuid:=gen_random_uuid(); shift uuid;
+ handover uuid:=gen_random_uuid(); shift uuid;
  req uuid:=gen_random_uuid(); batch uuid:=gen_random_uuid(); v_room_id text;
  result jsonb; retry jsonb; current_stock numeric;
 begin
@@ -42,9 +42,6 @@ begin
  insert into guest_requests(id,reservation_id,request,department,batch_id) values(req,reservation,'Rollback-only approved supply','housekeeping',batch);
  perform front_desk_review_guest_request_batch(fd,batch,'approve',null);
  if (select count(*) from housekeeping_tasks where guest_request_id=req)<>1 then raise exception 'SMOKE_APPROVAL_ROUTING_FAILED'; end if;
- insert into guest_id_documents(id,reservation_id,user_id,storage_path) values(doc,reservation,guest,'rollback-only-placeholder');
- perform hms_verify_uploaded_id(fd,reservation,doc);
- if (select identity_status from reservations where id=reservation)<>'verified' or (select status from guest_id_documents where id=doc)<>'verified' then raise exception 'SMOKE_ID_FAILED'; end if;
  perform submit_shift_handover(fd,handover,'Rollback-only handover','reservation',reservation,fd);
  perform act_shift_handover(fd,handover,1,'acknowledge','');
  perform act_shift_handover(fd,handover,2,'resolve','Rollback smoke completed');
