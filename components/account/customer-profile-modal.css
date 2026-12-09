@@ -362,3 +362,28 @@
   border-color: #93c5fd;
   color: #1d4ed8;
 }
+
+.customer-profile-dialog .cpm-hero-card {
+  background: #f3f3f3;
+  border-color: #d1d5db;
+  box-shadow: 0 3px 10px rgb(17 24 39 / 14%);
+}
+
+.customer-profile-dialog .cpm-input-wrap :is(input, textarea) {
+  background: #fff;
+  color: #111827;
+  min-height: 44px;
+}
+
+.customer-profile-dialog .cpm-input-wrap input:disabled { background: #f3f3f3; }
+.customer-profile-dialog .modal-footer > .cpm-footer { width: 100%; padding: 0; margin: 0; border: 0; flex-wrap: wrap; }
+.customer-profile-dialog .cpm-btn-primary { background: #111827; color: #fff; box-shadow: none; }
+.customer-profile-dialog .cpm-btn-primary:hover:not(:disabled) { background: #1f2937; box-shadow: none; }
+.customer-profile-dialog .cpm-btn-secondary,
+.customer-profile-dialog .cpm-btn-security { background: #fff; color: #111827; border-color: #d1d5db; }
+
+@media (max-width: 600px) {
+  .customer-profile-dialog .modal-footer > .cpm-footer,
+  .customer-profile-dialog .cpm-footer-right { width: 100%; }
+  .customer-profile-dialog .cpm-footer-right .cpm-btn { flex: 1; justify-content: center; }
+}

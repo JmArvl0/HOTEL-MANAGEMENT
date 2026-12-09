@@ -50,7 +50,7 @@ Teams can prepare their sandbox tracks while Phases 1 and 2 are in progress. Eac
 - [x] Replay existing preconditions, idempotency, posting locks, immutable snapshots, concurrent attempts and revocation in isolated PostgreSQL. Front Desk resolves operational blockers using its existing permissions.
 - [ ] Assign actual primary and backup staff in the matching release. Rehearse checkout, drawer reconciliation, lost acknowledgement and an eligible Close Day on the accepted staging candidate. Agree the unresolved Finance response and correction rules before replacing Accounting coverage.
 
-**Starting files:** `lib/authorization.ts`, `lib/permissions.ts`, `lib/accounting.ts`, `lib/staff-data.ts`, `config/role-navigation.ts`, `components/manager/manager-dashboard-client.tsx`, `app/api/accounting/ledger/route.ts`, `app/api/staff/operational-date/route.ts`, `app/api/accounting/night-audit/close/route.ts`.
+**Starting files:** `lib/authorization.ts`, `lib/permissions.ts`, `lib/accounting.ts`, `lib/staff-data.ts`, `config/role-navigation.ts`, `components/manager/manager-dashboard-client.tsx`, `app/api/accounting/ledger/route.ts`, `app/api/staff/operational-date/route.ts`, `app/api/staff/night-audit/close/route.ts` (the duplicate Accounting close route was removed on 2026-12-09).
 
 ## Phase 2 Finance handoff and Accounting retirement
 
@@ -60,6 +60,32 @@ Teams can prepare their sandbox tracks while Phases 1 and 2 are in progress. Eac
 - [ ] Give every former `accounting` action a disposition. Cover refunds and failed attempts, compensation and financial approvals, adjustments and reversals, overpayments, drawer discrepancy review, reconciliation, Xendit exception resolution, fee catalog changes, operational date activation/close, exports and access to legacy evidence. Keep Hotel policy and operational oversight with the designated Hotel authority. Give Finance a dedicated partner identity scoped to the accepted commands and results. Any temporary human fallback has only the individual permissions it uses.
 - [ ] Test ordinary and approved-exception refunds, payout failure, exact replay, late payout acknowledgment after day close, and Finance batch import with an invalid line and linked correction. Reconcile the actual Hotel and Finance totals and verify old money records remain readable under authorized access.
 - [ ] Rehearse with the Accounting account disabled. Test guest-facing steps and supervisor close, make sure exception queues still have authorized operators, and verify the old session is invalid. Before live deactivation, reconcile open refunds, pending payment reviews, drawer exceptions and exports. Retire the login through the existing deactivation flow. Keep historical actor IDs, role values and audit references. Retire future Accounting provisioning and remove its interactive workspace after the account cutover is accepted.
+
+### Finance handoff records (local, 2026-12-09; migration `20261209010000`, not applied yet)
+
+The Hotel never waits on Finance and makes no outbound calls. Each finance-relevant event writes one row to `finance_handoffs` in the same transaction as the event (database triggers, so every existing writer is covered):
+
+| `kind` | Written when | `source_id` | `amount_centavos` | `business_date` |
+|---|---|---|---|---|
+| `refund_request` | A refund request is created (cancellation, no-show settlement, approved refund exception). Pending refunds that existed before the migration are backfilled. | `refund_requests.id` | eligible refund | open operating day, else hotel-local today |
+| `cash_shift` | A drawer moves from `open` to `closed` | `cash_shifts.id` | counted cash | open operating day, else hotel-local today |
+| `operating_day` | The night audit closes a day | the closed date (`YYYY-MM-DD`) | `netReceipts` from the close snapshot | the closed date |
+
+Record fields: `id` (uuid), `kind`, `source_id`, `business_date`, `amount_centavos` (integer minor units), `currency` (`PHP`), `payload` (operational facts only: reservation and confirmation IDs, invoice ID, policy basis and approval ID for refunds; drawer amounts, variance and times for drawers; the immutable close metrics for days; never guest names, emails, phones or addresses), `status`, `finance_reference`, `decision_note`, `decided_by`, `decided_via` (`owner`, `finance` or `hotel_refund`), `decided_at`, `created_at`. `(kind, source_id)` is unique, so a replayed event never creates a second row. The event columns are immutable; only the outcome moves forward. RLS is on and only `service_role` can read the table.
+
+Statuses:
+
+- `ready_for_finance`: written by the Hotel. Staff see "Sent to Finance" on the refund queue; the guest sees "Refund in process".
+- `accepted`: Finance acknowledged the record.
+- `paid` (refunds only): the payout was made. Recording it runs the existing `process_refund` settlement (refund payment row, refund attempt, refund request, folio and reservation payment status) in the same transaction, with the Finance reference. A refund that Accounting pays directly through `process_refund` also marks its handoff `paid` (`decided_via = hotel_refund`, with the hotel refund reference and staff member), replacing any earlier Finance acceptance as the decision.
+- `rejected`: Finance returned the record with a reason. The refund request stays pending and visible for the Hotel to resolve.
+
+`paid` and `rejected` are final. Outcomes go through one RPC, `finance_record_handoff_outcome`, with an idempotency key (a retry with the same key and details returns the original result; different details return a conflict) and an `audit_logs` entry:
+
+- **Owner stand-in (today):** `POST /api/owner/finance-handoffs/[id]/outcome` with `{ status, reference?, note?, idempotencyKey }`; list with `GET /api/owner/finance-handoffs?status=open`. The Owner panel sits in Operations, Operating day and night audit.
+- **Finance inbound placeholder:** `POST /api/integrations/finance/handoffs/[id]/outcome` with `Authorization: Bearer <FINANCE_HANDOFF_TOKEN>` and the same body. It returns 503 while the server-only token is unset. Finance may record `accepted` or `rejected`; a refund payout still needs the Owner because it posts to the folio and needs an accountable Hotel user (`FINANCE_PAYOUT_REQUIRES_OWNER`).
+
+Open: Finance's journal import format, a dedicated Finance identity for payouts, and backfill of historical drawers and closed days (not backfilled).
 
 **Starting files:** `app/api/accounting/{adjustments,refunds,cash-exceptions,reconciliations,xendit-reconciliation,hotel-fees,exports}`, `app/api/manager/approvals/[id]/financial-execute/route.ts`, `lib/finance-export.ts`, `lib/xendit-store.ts`, existing folio, approval, refund and operating-day migrations.
 

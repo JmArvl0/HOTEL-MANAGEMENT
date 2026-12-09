@@ -6,6 +6,7 @@ import { z } from "zod";
 import { guardCatalog, adminGuardFailed, adminRpcFailure } from "@/lib/admin-route";
 import { MAX_RATE_PROPOSALS } from "@/lib/analytics/dynamic-pricing";
 import { getPricingRecommendations } from "@/lib/analytics/pricing-service";
+import { canProposePredictiveRates } from "@/lib/analytics/access";
 
 const staleForecast = "The pricing forecast changed. Refresh and review the latest recommendations.";
 
@@ -25,7 +26,7 @@ const proposalSchema = z.object({
 export async function POST(request: Request) {
   const c = await guardCatalog();
   if (adminGuardFailed(c)) return c;
-  if (c.role !== "manager") return publicJson({ error: "Only a Manager can submit predictive rate proposals." }, { status: 403 });
+  if (!canProposePredictiveRates(c.role)) return publicJson({ error: "Only a Manager can submit predictive rate proposals." }, { status: 403 });
 
   const parsed = proposalSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return publicJson(validationBody(parsed.error, { error: "Select valid recommendations and rates before submitting." }), { status: 400 });

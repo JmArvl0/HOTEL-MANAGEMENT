@@ -5,8 +5,8 @@ import { hotelToday } from "@/lib/booking";
 import { publicJson } from "@/lib/server-errors";
 import { evaluationRange, loadForecastEvaluation } from "@/lib/analytics/evaluation-data";
 import { validateReportRange } from "@/lib/analytics/analytical-report";
+import { canViewForecast } from "@/lib/analytics/access";
 
-const roles = new Set(["manager", "owner", "admin"]);
 const filters = z.object({
   metric: z.enum(["occupancy", "housekeeping", "inventory"]).default("occupancy"),
   days: z.enum(["14", "30", "90"]).default("30")
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
   if (!session || session.user.disabled || session.user.otpPending) {
     return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   }
-  if (!roles.has(session.user.role)) return publicJson({ error: "Analytics access required." }, { status: 403 });
+  if (!canViewForecast(session.user.role, "evaluation")) return publicJson({ error: "Analytics access required." }, { status: 403 });
 
   const params = new URL(request.url).searchParams;
   const parsed = filters.safeParse({ metric: params.get("metric") ?? undefined, days: params.get("days") ?? undefined });

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>HAVEN AI · placement prototype</title>
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="./haven-ai-placement-interactive.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./haven-ai-system-preview.html" aria-label="HAVEN AI prototype launcher"><span class="brand-mark">H</span><span><strong>HAVEN</strong><small>HOTEL MANAGEMENT</small></span></a>
+    <span class="sample-flag">INTERACTIVE DESIGN PROTOTYPE · FICTIONAL DATA</span>
+    <div class="top-actions">
+      <button id="theme-toggle" class="top-button" type="button" aria-pressed="false">Dark preview</button>
+      <button id="nav-toggle" class="top-button mobile-only" type="button" aria-expanded="false" aria-controls="module-nav">Modules</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <nav id="module-nav" class="navigation" aria-label="Prototype modules">
+      <div class="nav-intro"><span class="eyebrow">EXPLORE THE PLACEMENT</span><h1>AI by module</h1><p>Switch accounts and modules to inspect each recommendation view.</p></div>
+      <label for="role-select">Staff account</label>
+      <select id="role-select"></select>
+      <label for="module-search">Find a module</label>
+      <input id="module-search" type="search" placeholder="Search modules">
+      <div class="nav-count" id="module-count"></div>
+      <div id="module-list" class="module-list"></div>
+    </nav>
+
+    <main id="workspace" class="workspace">
+      <div class="page-heading"><div><span class="eyebrow" id="role-label"></span><h2 id="module-title"></h2><p id="module-description"></p></div><button id="mobile-ai-toggle" class="primary-button mobile-only" type="button" aria-expanded="false" aria-controls="ai-panel">Open HAVEN AI</button></div>
+      <div class="prototype-note"><strong>Prototype controls</strong><span>Change the selected case or result state to see how the assistant responds. No hotel record or Gemini service is connected.</span></div>
+      <section class="workspace-card" aria-labelledby="case-heading"><div class="section-heading"><div><span class="eyebrow">MODULE WORKSPACE</span><h3 id="case-heading">Current context</h3></div><span id="case-status" class="small-pill">Sample record</span></div><div id="case-card"></div></section>
+      <section class="workspace-card controls-card" aria-labelledby="scenario-heading"><div class="section-heading"><div><span class="eyebrow">TRY THE INTERACTION</span><h3 id="scenario-heading">Scenario controls</h3></div></div><div class="control-grid"><div><label for="case-select">Context</label><select id="case-select"><option value="record">Selected case</option><option value="overview">Module overview</option></select></div><div><label for="result-select">Stored AI result</label><select id="result-select"><option value="current">Current recommendation</option><option value="stale">Source changed · needs review</option><option value="absent">No stored recommendation</option><option value="unavailable">AI unavailable</option></select></div><button id="event-button" class="secondary-button" type="button">Simulate new information</button></div><p class="control-hint">Opening a module or changing a case only reads a stored result. The simulation represents a relevant data event, not a Gemini call caused by navigation.</p></section>
+      <p class="workspace-footer">Each module view follows the account’s existing access scope. Manager HAVEN AI and the Guest concierge remain separate experiences.</p>
+    </main>
+
+    <aside id="ai-panel" class="assistant" aria-labelledby="assistant-title">
+      <div class="assistant-header"><div class="assistant-identity"><span class="assistant-monogram" aria-hidden="true">H</span><div><h2 id="assistant-title">HAVEN AI</h2><p id="assistant-context"></p></div></div><button id="close-ai" class="icon-button mobile-only" type="button" aria-label="Close HAVEN AI">×</button></div>
+      <div class="assistant-tabs" role="tablist" aria-label="HAVEN AI functions">
+        <button id="tab-recommendation" class="assistant-tab" type="button" role="tab" aria-controls="panel-recommendation" aria-selected="true" tabindex="0" data-tab="recommendation">Recommendation</button>
+        <button id="tab-evidence" class="assistant-tab" type="button" role="tab" aria-controls="panel-evidence" aria-selected="false" tabindex="-1" data-tab="evidence">Why this?</button>
+        <button id="tab-ask" class="assistant-tab" type="button" role="tab" aria-controls="panel-ask" aria-selected="false" tabindex="-1" data-tab="ask">Ask AI</button>
+      </div>
+      <div id="panel-recommendation" class="assistant-scroll assistant-tab-panel" role="tabpanel" aria-labelledby="tab-recommendation" tabindex="0">
+        <section id="recommendation-card" class="recommendation" aria-labelledby="recommendation-heading">
+          <div class="recommendation-top"><span class="eyebrow">AI RECOMMENDATION</span><span id="result-badge" class="state-pill"></span></div>
+          <div id="priority-band" class="priority-band" role="status"><span id="priority-icon" class="priority-icon" aria-hidden="true">!</span><span class="priority-copy"><small>OPERATIONAL PRIORITY</small><strong id="priority-text"></strong><span id="priority-context"></span></span></div>
+          <div id="priority-scale" class="priority-scale" aria-hidden="true"><span>Awareness</span><span>Review</span><span>Time-sensitive</span></div>
+          <div class="recommendation-message"><h3 id="recommendation-heading">Recommended action</h3><p id="recommendation-text" class="recommendation-text"></p></div><div id="status-message" class="status-message" hidden></div>
+          <section class="fact-preview-section" aria-labelledby="fact-preview-heading"><div class="situation-title"><h4 id="fact-preview-heading">Current situation</h4><span id="situation-context"></span></div><div id="fact-preview" class="fact-preview"></div></section>
+          <div id="next-step" class="next-step"></div>
+          <div class="recommendation-meta"><span id="analysis-time"></span><button id="show-basis" type="button" aria-controls="panel-evidence">See why <span aria-hidden="true">↗</span></button></div>
+        </section>
+      </div>
+      <div id="panel-evidence" class="assistant-scroll assistant-tab-panel" role="tabpanel" aria-labelledby="tab-evidence" tabindex="0" hidden>
+        <div class="tab-intro"><h3 id="why-heading">Why this recommendation?</h3><p id="why-intro">See the HAVEN facts, reasoning, and checks behind this guidance.</p><div id="why-route" class="why-route" aria-hidden="true"><span>HAVEN facts</span><span>Reason</span><span>Checks</span></div></div>
+        <section class="facts-section" aria-labelledby="facts-heading"><div class="section-heading"><div><span class="eyebrow">SOURCE SNAPSHOT</span><h3 id="facts-heading">HAVEN facts</h3></div><span class="fact-count" id="fact-count"></span></div><div id="fact-list" class="fact-list"></div></section>
+        <section id="recommendation-detail" class="recommendation-detail" aria-label="Recommendation reasoning"><div class="recommendation-reason"><strong>Why this needs attention</strong><p id="recommendation-reason"></p></div><div class="recommendation-checks"><strong>Check before acting</strong><ol id="review-steps"></ol></div></section>
+        <div id="basis-details" class="basis-details"></div>
+        <details class="module-purpose"><summary>About this module’s AI help</summary><p id="purpose-text"></p></details>
+      </div>
+      <div id="panel-ask" class="assistant-scroll assistant-tab-panel" role="tabpanel" aria-labelledby="tab-ask" tabindex="0" hidden>
+        <div class="tab-intro ask-intro"><h3 id="ask-heading">Ask HAVEN AI</h3><p>Ask about this module’s sample recommendation and the facts behind it.</p></div>
+        <div class="ask-context"><span class="eyebrow">CURRENT CONTEXT</span><strong id="ask-context-module"></strong><p id="ask-context-case"></p><div class="ask-context-guidance"><small>On screen now</small><span id="ask-context-guidance"></span></div></div>
+        <section class="ask-section" aria-labelledby="ask-heading"><form id="ask-form"><label for="ask-question">Your question</label><textarea id="ask-question" rows="4" maxlength="300" placeholder="What should I check next?"></textarea><div class="prompt-row"><button type="button" data-prompt="What should I check next?">Next step</button><button type="button" data-prompt="Why is this recommended?">Explain basis</button></div><button class="primary-button full-button" type="submit">Show sample answer <span aria-hidden="true">→</span></button><p id="ask-answer" role="status" hidden></p></form></section>
+      </div>
+      <div class="assistant-footer"><p class="disclosure">AI guidance · Verify against the current HAVEN record. This sample cannot approve or change records.</p></div>
+    </aside>
+  </div>
+  <div id="mobile-scrim" class="mobile-scrim" hidden></div>
+  <script src="./haven-ai-system-preview-data.js"></script>
+  <script src="./haven-ai-placement-interactive.js"></script>
+</body>
+</html>

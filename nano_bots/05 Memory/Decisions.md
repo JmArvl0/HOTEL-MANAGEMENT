@@ -4,6 +4,10 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-040 — Shared modals and visible HAVEN AI guidance (2026-12-01)
+
+The user approved the shared modal styling across accounts, the Bookings review layout with an aligned readiness card and compact staying-guest register, and a deep-teal HAVEN AI peek. The live peek must show real placement data and an honest unavailable state. The AI recommendation worker and pending SQL are staged locally, not active in production. See `DESIGN.md` and the 2026-11-29 through 2026-12-01 Codex session notes.
+
 ## D-039 — Existing-host Fleet joint tests and private credential exchange
 
 2026-11-13 user chose existing Haven/Fleet deployments for synthetic joint testing,

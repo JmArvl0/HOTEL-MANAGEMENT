@@ -94,10 +94,11 @@ describe("room-type availability arithmetic", () => {
   it("excludes rooms out of service for maintenance", () =>
     expect(count(future, { rooms: [...rooms(2), room({ status: "maintenance" }), room({ status: "maintenance", housekeeping: "clean" })] })).toBe(2));
 
-  it("sells a dirty room for a future arrival but not for tonight", () => {
-    const stock = [room({ housekeeping: "clean" }), room({ housekeeping: "dirty" })];
-    expect(count(future, { rooms: stock })).toBe(2);
-    expect(count(tonight, { rooms: stock })).toBe(1);
+  it("sells a room being turned over for tonight; readiness is checked at assignment and check-in", () => {
+    const stock = [room({ housekeeping: "clean" }), room({ housekeeping: "dirty" }), room({ housekeeping: "inspection" })];
+    expect(count(future, { rooms: stock })).toBe(3);
+    expect(count(tonight, { rooms: stock })).toBe(3);
+    expect(count(tonight, { rooms: [...stock, room({ status: "maintenance" })] })).toBe(3);
   });
 
   it("subtracts a live hold that no reservation has consumed yet", () =>

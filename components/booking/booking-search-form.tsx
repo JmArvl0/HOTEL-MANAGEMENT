@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
 import Link from "next/link";
 import { StayCalendar } from "./stay-calendar";
 import { ArrowRight, CalendarDays, ChevronDown, UsersRound } from "lucide-react";
@@ -70,7 +70,7 @@ export function BookingSearchForm({
   const stale = searched !== undefined
     && (checkIn !== searched.checkIn || checkOut !== searched.checkOut || guests !== searched.guests);
 
-  function changeCheckIn(event: ChangeEvent<HTMLInputElement>) {
+  function changeCheckIn(event: SyntheticEvent<HTMLInputElement>) {
     const value = event.currentTarget.value;
     setCheckIn(value);
     if (value && checkOut <= value) {
@@ -147,7 +147,7 @@ export function BookingSearchForm({
       aria-label="Check availability"
       onSubmit={submit}
       onChange={(event) => {
-        const name = (event.target as HTMLInputElement).name;
+        const name = event.target.getAttribute("name");
         if (serverError && (name === serverError.field || (serverError.field === "checkOut" && name === "checkIn"))) setServerError(undefined);
       }}
     >

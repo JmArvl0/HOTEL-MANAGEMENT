@@ -7,7 +7,7 @@ export interface HavenNotificationBellProps {
   count: number;
   expanded: boolean;
   onToggle: () => void;
-  buttonRef?: RefObject<HTMLButtonElement>;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   className?: string;
   badgeClassName?: string;
   /** Visual theme variant. */

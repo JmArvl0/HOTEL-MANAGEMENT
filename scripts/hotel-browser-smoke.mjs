@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { createServer } from "node:http";
 import bcrypt from "bcryptjs";
 import { chromium } from "@playwright/test";
@@ -9,12 +9,16 @@ import { chromium } from "@playwright/test";
 const origin = "http://127.0.0.1:4179";
 const password = randomBytes(20).toString("hex");
 const hash = await bcrypt.hash(password, 12);
-const roles = ["front_desk", "manager", "owner", "guest"];
-const users = Object.fromEntries(roles.map(role => [role, {
+const allRoles = ["manager", "front_desk", "owner", "admin", "guest"];
+const roles = process.argv.slice(2).length ? process.argv.slice(2) : allRoles;
+const users = Object.fromEntries(allRoles.map(role => [role, {
   id: randomUUID(), role, name: `Smoke ${role}`, email: `${role}@example.invalid`, password_hash: hash,
   active: true, account_status: "active", recovery_required: false, auth_version: 1,
 }]));
 const backup = { ...users.manager, id: randomUUID(), name: "Smoke backup Manager", email: "backup@example.invalid" };
+const migrationLedger = (await readdir("supabase/migrations")).filter(file => file.endsWith(".sql")).map(file => ({
+  version: file.split("_", 1)[0], name: file.replace(/^\d+_/, "").replace(/\.sql$/, ""), applied_at: null,
+}));
 const bookingFixture = { id: "RSV-SMOKE-PDF", confirmation_number: "HVN-SMOKE-PDF", user_id: users.guest.id,
   guest_name: users.guest.name, status: "confirmed", room_type: "Deluxe King", check_in: "2026-11-25",
   check_out: "2026-11-27", guests: 2, total: 6200 };
@@ -41,6 +45,7 @@ const backend = createServer(async (request, response) => {
     const args = JSON.parse(Buffer.concat(chunks).toString() || "{}");
     calls.push({ name, actor: args.p_actor });
     if (name === "consume_auth_request_budget") value = true;
+    if (name === "admin_read_migration_ledger") value = migrationLedger;
     if (name === "hotel_operating_day_coverage") {
       value = { version: 1, primaryId: users.manager.id, backupId: backup.id,
         candidates: [users.manager, backup].map(({ id, name }) => ({ id, name })) };
@@ -91,6 +96,12 @@ async function login(context, role) {
   assert.equal(session.user?.role, role, `Credentials session for ${role}`);
 }
 
+async function dismissAiPeek(page) {
+  const dismiss = page.getByRole("button", { name: "Dismiss HAVEN AI summary for this module" });
+  await dismiss.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
+  if (await dismiss.isVisible()) await dismiss.click();
+}
+
 async function checkRackBadge(page) {
   const navigation = page.getByRole("navigation", { name: "Modules" });
   const frontOffice = navigation.getByRole("button", { name: /^Front Office/ });
@@ -103,8 +114,9 @@ async function checkRackBadge(page) {
   assert.equal(await roomManagement.count(), 1, `Room Management is present in Front Office (${await navigation.innerText()})`);
   await roomManagement.click({ timeout: 10000 });
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Room 701" }) });
-  const badge = card.locator(".room-type.rt-ocean");
+  const badge = card.locator('[data-status="available"]').first();
   await badge.waitFor();
+  assert.equal(await card.locator(".room-type.rt-ocean").count(), 1, "Room type retains its catalog color class");
   const contrast = await badge.evaluate(element => {
     const scratch = document.createElement("canvas");
     const ctx = scratch.getContext("2d");
@@ -132,6 +144,22 @@ try {
   }
   assert.ok(ready, `Built application did not start. ${logs}`);
   browser = await chromium.launch({ executablePath: process.env.HAVEN_BROWSER_PATH || undefined });
+  const artifacts = process.env.HAVEN_SMOKE_ARTIFACTS;
+  if (artifacts) {
+    await mkdir(artifacts, { recursive: true });
+    const publicContext = await browser.newContext({ baseURL: origin, viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    try {
+      const publicPage = await publicContext.newPage();
+      await publicPage.goto("/", { waitUntil: "domcontentloaded" });
+      await publicPage.getByRole("main").waitFor();
+      await publicPage.screenshot({ path: `${artifacts}/public-home.png` });
+      await publicPage.goto("/login", { waitUntil: "domcontentloaded" });
+      await publicPage.getByRole("heading", { name: "Sign in to Haven" }).waitFor();
+      await publicPage.screenshot({ path: `${artifacts}/login.png`, fullPage: true });
+    } finally {
+      await publicContext.close();
+    }
+  }
   for (const role of roles) {
     const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 850 }, reducedMotion: "reduce" });
     try {
@@ -139,6 +167,26 @@ try {
       await login(context, role);
       assert.equal((await context.request.get("/api/accounting/ledger")).status(), role === "owner" ? 200 : 403);
       assert.equal((await context.request.get("/api/owner/operating-day-coverage")).status(), role === "owner" ? 200 : 403);
+      assert.equal((await context.request.get("/api/admin/data?section=overview")).status(), role === "admin" || role === "owner" ? 200 : 403);
+      if (role === "owner") {
+        const page = await context.newPage();
+        assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
+        await page.getByRole("main").waitFor();
+        assert.equal(await page.getByRole("heading", { name: "Your governance desk." }).count(), 0);
+      }
+      if (role === "admin") {
+        const page = await context.newPage();
+        assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
+        await page.getByRole("heading", { name: "Your governance desk." }).waitFor();
+        assert.equal(await page.getByRole("heading", { name: "Review queue" }).count(), 1);
+        assert.equal((await context.request.get("/api/admin/data?section=system")).status(), 200);
+        if (artifacts) {
+          await page.screenshot({ path: `${artifacts}/admin-overview-desktop.png`, fullPage: true });
+          await page.setViewportSize({ width: 390, height: 844 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          await page.screenshot({ path: `${artifacts}/admin-overview-mobile.png`, fullPage: true });
+        }
+      }
       if (role === "guest") {
         const pdf = await context.request.get(`/api/documents/booking-confirmation/${bookingFixture.id}`);
         assert.equal(pdf.status(), 200);
@@ -156,14 +204,48 @@ try {
         });
         assert.equal(result.status(), role === "manager" ? 200 : 403);
         assert.equal(await page.locator("[aria-hidden=true]").filter({ has: page.getByRole("main", { includeHidden: true }) }).count(), 0);
+        if (role === "manager" && artifacts) {
+          await dismissAiPeek(page);
+          await page.screenshot({ path: `${artifacts}/manager-dashboard.png`, fullPage: true });
+          await page.getByRole("button", { name: "Scan QR", exact: true }).first().click();
+          await page.getByRole("region", { name: "QR scanner" }).waitFor();
+          await page.screenshot({ path: `${artifacts}/qr-operations-scanner.png` });
+          await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" });
+          const navigation = page.getByRole("navigation", { name: "Modules" });
+          const management = navigation.getByRole("button", { name: "Management", exact: true });
+          if (await management.getAttribute("aria-expanded") === "false") await management.click();
+          await navigation.getByTitle("Predictive Analytics", { exact: true }).click();
+          await page.getByRole("heading", { name: "Predictive Analytics" }).waitFor();
+          await dismissAiPeek(page);
+          await page.screenshot({ path: `${artifacts}/predictive-analytics.png`, fullPage: true });
+          await navigation.getByRole("group", { name: "Predictive Analytics views" }).getByRole("button", { name: "Forecast Accuracy" }).click();
+          await page.getByRole("heading", { name: "Forecast Accuracy", exact: true }).waitFor();
+          await page.getByText("Loading forecast evidence...").waitFor({ state: "hidden", timeout: 10000 });
+          await page.screenshot({ path: `${artifacts}/forecast-evaluation.png`, fullPage: true });
+          await navigation.getByTitle("HAVEN AI", { exact: true }).click();
+          await page.getByRole("heading", { name: "HAVEN AI", exact: true }).waitFor();
+          await page.screenshot({ path: `${artifacts}/gemini-ai-fallback.png`, fullPage: true });
+          if (process.env.HAVEN_SMOKE_AI_ANSWER === "1") {
+            await page.locator("#ai-question").fill("What does the current room status tell us, and what information is missing?");
+            await page.getByRole("button", { name: "Ask", exact: true }).click();
+            try {
+              await page.locator(".ai-turn.assistant .ai-md").waitFor({ timeout: 60000 });
+            } catch {
+              await page.screenshot({ path: `${artifacts}/gemini-ai-answer-unavailable.png`, fullPage: true });
+              const message = await page.locator(".ai-ask-note").allTextContents();
+              throw new Error(`Gemini UI answer unavailable: ${message.join(" ") || "no error note"}`);
+            }
+            await page.screenshot({ path: `${artifacts}/gemini-ai-answer.png`, fullPage: true });
+          }
+        }
         if (role === "front_desk") {
-          const artifacts = process.env.HAVEN_SMOKE_ARTIFACTS;
-          if (artifacts) await mkdir(artifacts, { recursive: true });
           await checkRackBadge(page);
+          await dismissAiPeek(page);
           if (artifacts) await page.screenshot({ path: `${artifacts}/room-rack-light.png` });
           await page.evaluate(() => window.localStorage.setItem("haven-dashboard-theme", "dark"));
           await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" });
           await checkRackBadge(page);
+          await dismissAiPeek(page);
           if (artifacts) await page.screenshot({ path: `${artifacts}/room-rack-dark.png` });
           await page.setViewportSize({ width: 390, height: 844 });
           await page.getByRole("heading", { name: "Room 701" }).waitFor();
@@ -174,7 +256,7 @@ try {
           }
           assert.ok((await page.locator(".room-management-workspace > .page-header").boundingBox()).height < 200);
           if (artifacts) await page.screenshot({ path: `${artifacts}/room-rack-mobile.png` });
-          console.log("PASS Room Rack type color and text contrast in light and dark themes");
+          console.log("PASS Room Rack catalog color mapping and visible status contrast in light and dark themes");
         }
       }
       console.log(`PASS signed-in ${role} product and authorization checks`);
@@ -182,7 +264,7 @@ try {
       await context.close();
     }
   }
-  assert.deepEqual(calls.filter(call => call.name === "hotel_night_audit_close"), [{ name: "hotel_night_audit_close", actor: users.manager.id }]);
+  assert.deepEqual(calls.filter(call => call.name === "hotel_night_audit_close"), roles.includes("manager") ? [{ name: "hotel_night_audit_close", actor: users.manager.id }] : []);
 } catch (error) {
   console.error(String(error).split("\n").slice(0, 3).join("\n"));
   process.exitCode = 1;

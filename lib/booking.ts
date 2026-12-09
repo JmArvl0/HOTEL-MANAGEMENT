@@ -274,14 +274,16 @@ export function countAvailableUnits(
   window: AvailabilityWindow,
   rows: { rooms: InventoryRoomRow[]; reservations: BlockingReservationRow[]; holds: ActiveHoldRow[]; blockedRoomIds?: ReadonlySet<string> },
 ) {
-  const { checkIn, checkOut, now, today } = window;
+  const { checkIn, checkOut, now } = window;
   const overlaps = (row: { check_in: string; check_out: string }) =>
     rangesOverlap(row.check_in, row.check_out, checkIn, checkOut);
-  // A room out of service can never be sold; a dirty one only once housekeeping has a day to reach it.
+  // A room out of service can never be sold. Housekeeping state does not
+  // remove a room from inventory (mirrors room_is_sellable, migration
+  // 20261209050000): readiness is enforced at room assignment and check-in.
   const inventory = rows.rooms.filter((room) =>
     room.type === roomType && room.administratively_active !== false
     && (!room.id || !rows.blockedRoomIds?.has(room.id))
-    && room.status !== "maintenance" && (checkIn > today || room.housekeeping === "clean")).length;
+    && room.status !== "maintenance").length;
   const blocked = rows.reservations.filter((reservation) => {
     if (reservation.room_type !== roomType) return false;
     if (!isBlockingReservationStatus(reservation.status) || !overlaps(reservation)) return false;

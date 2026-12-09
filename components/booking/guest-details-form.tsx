@@ -57,7 +57,7 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
   const formRef = useRef<HTMLFormElement>(null);
   const mobileDraft = useRef(draft?.mobile);
   const pending = useRef(false);
-  const attempt = useRef<{ body: string; id: string }>();
+  const attempt = useRef<{ body: string; id: string } | undefined>(undefined);
   const prefix = "booking-field";
   const fieldProps = (field: string) => formFieldProps(fields, field, prefix);
   const fieldError = (field: string) => <FormFieldError errors={fields} field={field} prefix={prefix} />;
@@ -197,7 +197,8 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
     finally { pending.current = false; setLoading(false); }
   }
   const form = <form ref={formRef} className="booking-form-card" onSubmit={submit} onChange={event => {
-    const input = event.target as HTMLInputElement;
+    const input = event.target;
+    if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return;
     if (input.name) recordEdit();
     const name = input.dataset.errorField ?? input.name;
     if (fields[name]) {

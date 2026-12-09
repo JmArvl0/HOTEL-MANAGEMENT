@@ -7,6 +7,7 @@ import { ROLE_CAPABILITIES } from "@/lib/admin";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
 import { automationRunStatus, deploymentBuildStatus, migrationStatus, pendingMigrations, type AutomationRunStatus, type SystemHealth } from "@/lib/system-health";
 import { xenditConfigured } from "@/lib/xendit";
+import { countAccountReviews } from "@/lib/admin-overview";
 
 export async function GET(request:Request){const context=await guardAdmin();if(adminGuardFailed(context))return context;const section=new URL(request.url).searchParams.get("section")??"overview";const db=context.client;
  if(section==="users"){const{data,error}=await db.from("user_accounts").select("id,email,name,role,active,account_status,recovery_required,phone,department,employee_reference,auth_version,created_at,updated_at").order("created_at",{ascending:false});if(error)throw error;return publicJson({data});}
@@ -16,10 +17,21 @@ export async function GET(request:Request){const context=await guardAdmin();if(a
  if(section==="roles")return publicJson({data:ROLE_CAPABILITIES});
   if(section==="password_resets"){const{data,error}=await db.from("password_reset_logs").select("id,user_id,email,ip_address,otp_verified,selfie_url,status,created_at,completed_at").order("created_at",{ascending:false}).limit(100);if(error){if(error.code==="42P01")return publicJson({data:[]});throw error}return publicJson({data:(data??[]).map(row=>{const r=row as Record<string,unknown>;const{selfie_url,...rest}=r;return{...rest,has_selfie:typeof selfie_url==="string"&&selfie_url.length>0}})});}
  if(section==="system")return publicJson({data:await systemHealth(db)});
- const{data:audit}=await db.from("audit_logs").select("id,user_id,action,entity_type,entity_id,before_data,after_data,created_at").or("action.ilike.admin_%,action.ilike.security_%,action.ilike.otp_%,action.ilike.smtp_%,action.ilike.auth_%,action.eq.account_recovery_completed,action.eq.change_own_password").order("created_at",{ascending:false}).limit(section==="overview"?8:100);
+ const{data:audit,error:auditError}=await db.from("audit_logs").select("id,user_id,action,entity_type,entity_id,before_data,after_data,created_at").or("action.ilike.admin_%,action.ilike.security_%,action.ilike.otp_%,action.ilike.smtp_%,action.ilike.auth_%,action.eq.account_recovery_completed,action.eq.change_own_password").order("created_at",{ascending:false}).limit(section==="overview"?8:100);
+ if(auditError)throw auditError;
  if(section==="audit"||section==="security")return publicJson({data:audit??[]});
- const[{data:users},{data:types},{data:rooms},{data:tokens}]=await Promise.all([db.from("user_accounts").select("role,active,account_status,recovery_required"),db.from("room_types").select("active"),db.from("rooms").select("administratively_active"),db.from("account_recovery_tokens").select("id,used_at,expires_at")]);
- const all=users??[],roleCounts=Object.fromEntries(Object.keys(ROLE_CAPABILITIES).map(role=>[role,all.filter(user=>user.role===role).length]));const now=Date.now();return publicJson({data:{metrics:{activeUsers:all.filter(x=>x.active).length,inactiveUsers:all.filter(x=>!x.active).length,staffAccounts:all.filter(x=>x.role!=="guest").length,guestAccounts:all.filter(x=>x.role==="guest").length,attention:all.filter(x=>x.account_status==="suspended"||x.recovery_required).length,roomTypes:(types??[]).length,inactiveRoomTypes:(types??[]).filter(x=>!x.active).length,inactiveRooms:(rooms??[]).filter(x=>!x.administratively_active).length,activeRecoveryTokens:(tokens??[]).filter(x=>!x.used_at&&new Date(x.expires_at).getTime()>now).length},roleCounts,recentAudit:audit??[]}});}
+ const since=new Date(Date.now()-24*60*60*1000).toISOString();
+ const[usersResult,typesResult,roomsResult,tokensResult,failedResult]=await Promise.all([
+  db.from("user_accounts").select("role,active,account_status,recovery_required"),
+  db.from("room_types").select("active"),
+  db.from("rooms").select("administratively_active"),
+  db.from("account_recovery_tokens").select("id,used_at,expires_at"),
+  db.from("audit_logs").select("id",{count:"exact",head:true}).in("action",["auth_login_failed","otp_verification_failed"]).gte("created_at",since),
+ ]);
+ for(const result of[usersResult,typesResult,roomsResult,tokensResult,failedResult])if(result.error)throw result.error;
+ const all=usersResult.data??[],types=typesResult.data??[],rooms=roomsResult.data??[],tokens=tokensResult.data??[];
+ const roleCounts=Object.fromEntries(Object.keys(ROLE_CAPABILITIES).map(role=>[role,all.filter(user=>user.role===role).length]));
+ const now=Date.now();return publicJson({data:{metrics:{activeUsers:all.filter(x=>x.active).length,inactiveUsers:all.filter(x=>!x.active).length,staffAccounts:all.filter(x=>x.role!=="guest").length,guestAccounts:all.filter(x=>x.role==="guest").length,...countAccountReviews(all),failedAuthEvents24h:failedResult.count??0,roomTypes:types.length,inactiveRoomTypes:types.filter(x=>!x.active).length,inactiveRooms:rooms.filter(x=>!x.administratively_active).length,activeRecoveryTokens:tokens.filter(x=>!x.used_at&&new Date(x.expires_at).getTime()>now).length},roleCounts,recentAudit:audit??[]}});}
 
 // System Health section: DB live/latency probe, recent activity counters, and
 // local-vs-remote migration comparison (read via admin_read_migration_ledger,

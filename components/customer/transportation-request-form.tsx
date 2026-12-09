@@ -4,7 +4,7 @@ import { FormFieldError, formFieldProps, focusFirstFormError, type FormFieldErro
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useId, useRef, useState } from "react";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import { CarTaxiFront, Hotel, Plane, PlaneTakeoff, Repeat, Send } from "lucide-react";
@@ -41,6 +41,7 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
   onClose?: (submitted: boolean) => void;
 }) {
   const router = useRouter();
+  const formId = useId();
   const [open, setOpen] = useState(false);
   const [serviceType, setServiceType] = useState<string>("PICKUP");
   const [error, setError] = useState("");
@@ -108,7 +109,7 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
   const stayEnd = selectedReservation.check_out;
   const hotelEndCaption = serviceType === "DROPOFF" ? "Pickup at the hotel" : serviceType === "ROUND_TRIP" ? "The hotel end of both legs is fixed" : "Drop-off at the hotel";
 
-  return <>{!staff && <section className="ctr-request-invitation"><span className="ctr-invitation-icon"><CarTaxiFront size={22} aria-hidden="true" /></span><div><h2>Need a ride?</h2><p>Send your ride request to Fleet. The confirmed fare will appear on your folio.</p></div><button type="button" className="btn btn-accent" onClick={() => setOpen(true)}><CarTaxiFront size={15} aria-hidden="true" />Request transportation</button></section>}<Modal isOpen={open} onClose={() => close()} title={staff ? "Book a ride for the guest" : "Request transportation"} description={staff ? "Confirm the trip and passenger details with the guest." : "Share where and when you need a ride."} size="xl" headerVariant="branded" className="customer-transportation-dialog"><form className="customer-request-form wide ctr-form" onSubmit={submit}>
+  return <>{!staff && <section className="ctr-request-invitation"><span className="ctr-invitation-icon"><CarTaxiFront size={22} aria-hidden="true" /></span><div><h2>Need a ride?</h2><p>Send your ride request to Fleet. The confirmed fare will appear on your folio.</p></div><button type="button" className="btn btn-accent" onClick={() => setOpen(true)}><CarTaxiFront size={15} aria-hidden="true" />Request transportation</button></section>}<Modal isOpen={open} onClose={() => close()} title={staff ? "Book a ride for the guest" : "Request transportation"} description={staff ? "Confirm the trip and passenger details with the guest." : "Share where and when you need a ride."} size="xl" headerVariant="branded" className="customer-transportation-dialog" footer={<div className="ctr-modal-actions"><button type="button" className="btn btn-soft" onClick={() => close()}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={loading}><Send size={15} aria-hidden="true" />{loading ? "Submitting…" : "Send ride request"}</button></div>}><form id={formId} className="customer-request-form wide ctr-form" onSubmit={submit}>
     <fieldset className="ctr-service-options">
       <legend>Service type</legend>
       {SERVICE_OPTIONS.map(({ value, label, hint, icon: Icon }) => (
@@ -158,6 +159,5 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
     </div>}
     <FleetRideOptions fields={fields} prefix="request" staff={staff} />
     {error && <HavenErrorAlert title="Request needs attention" body={error} variant="customer" />}
-    <div className="ctr-modal-actions"><button type="button" className="btn btn-soft" onClick={() => close()}>Cancel</button><button className="btn btn-accent" disabled={loading}><Send size={15} aria-hidden="true" />{loading ? "Submitting…" : "Send ride request"}</button></div>
   </form></Modal></>;
 }

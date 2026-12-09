@@ -1,0 +1,5 @@
+PASS signed-in manager product and authorization checks
+PASS Room Rack catalog color mapping and visible status contrast in light and dark themes
+PASS signed-in front_desk product and authorization checks
+PASS signed-in owner product and authorization checks
+PASS signed-in guest product and authorization checks

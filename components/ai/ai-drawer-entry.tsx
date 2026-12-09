@@ -19,5 +19,5 @@ export default function AiDrawerEntry({ role, module, open, onOpenChange }: { ro
   if (preview === null) return null;
   return preview
     ? <PlacementPreviewDrawer role={role} module={module} open={open} onOpenChange={onOpenChange} onExit={() => setPreview(false)} />
-    : <HavenAiDrawer role={role} module={module} open={open} onOpenChange={onOpenChange} />;
+    : <HavenAiDrawer key={`${role}:${module}`} role={role} module={module} open={open} onOpenChange={onOpenChange} />;
 }

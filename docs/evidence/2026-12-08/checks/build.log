@@ -1,0 +1,303 @@
+
+> haven-hotel-management@1.0.0 build
+> next build --webpack
+
+▲ Next.js 16.4.6 (webpack)
+- Environments: .env.local
+✓ Running next.config.mjs took 17ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 34.1s
+  Running TypeScript ...
+
+  We detected TypeScript in your project and reconfigured your tsconfig.json file for you.
+  The following suggested values were added to your tsconfig.json. These values can be changed to fit your project's needs:
+
+  	- include was updated to add '.tmp/capstone-evidence/build-elevated/types/**/*.ts'
+  	- include was updated to add '.tmp/capstone-evidence/build-elevated/dev/types/**/*.ts'
+
+  Finished TypeScript in 35.4s ...
+  Collecting page data using 11 workers ...
+  Generating static pages using 11 workers (0/154) ...
+  Generating static pages using 11 workers (38/154) 
+  Generating static pages using 11 workers (76/154) 
+  Generating static pages using 11 workers (115/154) 
+✓ Generating static pages using 11 workers (154/154) in 8.4s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)                                                            Revalidate  Expire
+┌ ○ /                                                                          5m      1y
+├ ○ /_not-found
+├ ƒ /account
+├ ƒ /account/find-room
+├ ƒ /account/help
+├ ƒ /account/loyalty
+├ ƒ /account/notifications
+├ ƒ /account/payments
+├ ƒ /account/profile
+├ ƒ /account/receipts/[id]
+├ ƒ /account/requests
+├ ƒ /account/settings
+├ ƒ /account/stay-guide
+├ ƒ /account/transportation
+├ ƒ /api/account/ai/concierge
+├ ƒ /api/account/loyalty
+├ ƒ /api/account/loyalty/redeem
+├ ƒ /api/account/notifications
+├ ƒ /api/account/notifications/read
+├ ƒ /api/account/password
+├ ƒ /api/account/profile
+├ ƒ /api/account/receipts/[paymentId]
+├ ƒ /api/account/receipts/[paymentId]/email
+├ ƒ /api/account/requests
+├ ƒ /api/account/requests/[id]/withdraw
+├ ƒ /api/account/reservations/[id]/breakfast/[date]
+├ ƒ /api/account/reservations/[id]/cancel
+├ ƒ /api/account/reservations/[id]/cancel-attempt
+├ ƒ /api/account/reservations/[id]/change-request
+├ ƒ /api/account/reservations/[id]/payments
+├ ƒ /api/account/reservations/[id]/room-options
+├ ƒ /api/account/reviews
+├ ƒ /api/account/transportation
+├ ƒ /api/account/transportation/[id]/cancel
+├ ƒ /api/account/transportation/[id]/pickup-profile
+├ ƒ /api/account/transportation/[id]/ride-safety
+├ ƒ /api/accounting/adjustments
+├ ƒ /api/accounting/cash-exceptions
+├ ƒ /api/accounting/cash-shifts
+├ ƒ /api/accounting/cash-shifts/[id]
+├ ƒ /api/accounting/cash-shifts/[id]/follow-up
+├ ƒ /api/accounting/charges/[id]/reverse
+├ ƒ /api/accounting/documents
+├ ƒ /api/accounting/exports
+├ ƒ /api/accounting/hotel-fees
+├ ƒ /api/accounting/ledger
+├ ƒ /api/accounting/night-audit/close
+├ ƒ /api/accounting/payments/[id]/reject
+├ ƒ /api/accounting/payments/[id]/verify
+├ ƒ /api/accounting/reconciliations
+├ ƒ /api/accounting/refunds/[id]/fail
+├ ƒ /api/accounting/refunds/[id]/process
+├ ƒ /api/accounting/xendit-reconciliation
+├ ƒ /api/admin/data
+├ ƒ /api/admin/deposit-method
+├ ƒ /api/admin/email-delivery
+├ ƒ /api/admin/location
+├ ƒ /api/admin/location/images
+├ ƒ /api/admin/occupant-policy
+├ ƒ /api/admin/password-resets/[id]/selfie
+├ ƒ /api/admin/policy
+├ ƒ /api/admin/rooms/[id]
+├ ƒ /api/admin/security-policy
+├ ƒ /api/admin/users
+├ ƒ /api/admin/users/[id]/action
+├ ƒ /api/admin/website
+├ ƒ /api/admin/website/images
+├ ƒ /api/ai/ask
+├ ƒ /api/ai/brief
+├ ƒ /api/ai/explain
+├ ƒ /api/ai/module/[module]
+├ ƒ /api/ai/placement
+├ ƒ /api/ai/recommendations/worker
+├ ƒ /api/ai/report-summary
+├ ƒ /api/analytics/evaluation
+├ ƒ /api/analytics/generate
+├ ƒ /api/analytics/insights
+├ ƒ /api/analytics/pricing-recommendations
+├ ƒ /api/analytics/pricing-recommendations/propose
+├ ƒ /api/analytics/seasonal-occupancy
+├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/auth/otp/challenge
+├ ƒ /api/auth/otp/resend
+├ ƒ /api/auth/otp/verify
+├ ƒ /api/auth/session-status
+├ ƒ /api/booking/holds
+├ ƒ /api/booking/holds/[token]
+├ ƒ /api/booking/holds/[token]/confirm
+├ ƒ /api/booking/holds/[token]/proof
+├ ƒ /api/booking/payments/[id]/proof
+├ ƒ /api/booking/payments/gateway
+├ ƒ /api/booking/payments/xendit
+├ ƒ /api/catalog/breakfast
+├ ƒ /api/catalog/photos
+├ ƒ /api/catalog/rate-plans/[id]/retire
+├ ƒ /api/catalog/rate-plans/[id]/review
+├ ƒ /api/catalog/request-types
+├ ƒ /api/catalog/request-types/[id]
+├ ƒ /api/catalog/room-types
+├ ƒ /api/catalog/room-types/[id]
+├ ƒ /api/catalog/room-types/[id]/archive
+├ ƒ /api/catalog/room-types/[id]/rate-plans
+├ ƒ /api/catalog/room-types/[id]/rate-proposal
+├ ƒ /api/catalog/room-types/rate-proposals/[id]/review
+├ ƒ /api/catalog/rooms
+├ ƒ /api/catalog/rooms/[id]
+├ ƒ /api/catalog/transport-vehicle-types
+├ ƒ /api/catalog/transport-vehicle-types/[id]
+├ ƒ /api/documents/[kind]/[id]
+├ ƒ /api/front-desk/arrivals/readiness
+├ ƒ /api/front-desk/availability
+├ ƒ /api/front-desk/cash-drawer
+├ ƒ /api/front-desk/check-in
+├ ƒ /api/front-desk/deposits/[id]/verify
+├ ƒ /api/front-desk/fees/quote
+├ ƒ /api/front-desk/guest-requests/review
+├ ƒ /api/front-desk/guests
+├ ƒ /api/front-desk/reports
+├ ƒ /api/front-desk/reports/[id]/review
+├ ƒ /api/front-desk/reservations
+├ ƒ /api/front-desk/reservations/[id]/assign
+├ ƒ /api/front-desk/reservations/[id]/change-room
+├ ƒ /api/front-desk/reservations/[id]/charge
+├ ƒ /api/front-desk/reservations/[id]/checkout
+├ ƒ /api/front-desk/reservations/[id]/eligible-rooms
+├ ƒ /api/front-desk/reservations/[id]/extend
+├ ƒ /api/front-desk/reservations/[id]/extend-preview
+├ ƒ /api/front-desk/reservations/[id]/guest
+├ ƒ /api/front-desk/reservations/[id]/guests
+├ ƒ /api/front-desk/reservations/[id]/identity
+├ ƒ /api/front-desk/reservations/[id]/occupants/[occupantId]/presence
+├ ƒ /api/front-desk/reservations/[id]/occupants/[occupantId]/verify
+├ ƒ /api/front-desk/reservations/[id]/payment
+├ ƒ /api/front-desk/reservations/[id]/requests
+├ ƒ /api/front-desk/reservations/[id]/service-condition
+├ ƒ /api/front-desk/room-discrepancies/[id]/resolve
+├ ƒ /api/front-desk/rooms/[id]/reclean
+├ ƒ /api/guest-reminders
+├ ƒ /api/guest-requests/[id]/progress
+├ ƒ /api/housekeeping/assignment-suggestions
+├ ƒ /api/housekeeping/reservations/[id]/service-condition
+├ ƒ /api/housekeeping/rooms/[id]/discrepancies
+├ ƒ /api/housekeeping/tasks/[id]/assign
+├ ƒ /api/housekeeping/tasks/[id]/complete
+├ ƒ /api/housekeeping/tasks/[id]/defer
+├ ƒ /api/housekeeping/tasks/[id]/inspect
+├ ƒ /api/housekeeping/tasks/[id]/maintenance
+├ ƒ /api/housekeeping/tasks/[id]/service-outcome
+├ ƒ /api/housekeeping/tasks/[id]/start
+├ ƒ /api/integrations/fleet/pickup-photo
+├ ƒ /api/integrations/fleet/transport-status
+├ ƒ /api/integrations/restaurant/breakfast/v1
+├ ƒ /api/integrations/workforce/availability
+├ ƒ /api/inventory/movements
+├ ƒ /api/inventory/purchase-orders
+├ ƒ /api/inventory/purchase-orders/[id]/cancel
+├ ƒ /api/inventory/purchase-orders/[id]/receive
+├ ƒ /api/inventory/purchase-orders/[id]/submit
+├ ƒ /api/inventory/purchase-orders/approvals/[id]/review
+├ ƒ /api/location
+├ ƒ /api/location/images/[id]
+├ ƒ /api/maintenance/asset-work
+├ ƒ /api/maintenance/assets
+├ ƒ /api/maintenance/assets/[id]/[action]
+├ ƒ /api/maintenance/orders
+├ ƒ /api/maintenance/orders/[id]/[action]
+├ ƒ /api/manager_dashboard
+├ ƒ /api/manager/approvals
+├ ƒ /api/manager/approvals/[id]/escalate-owner
+├ ƒ /api/manager/approvals/[id]/execute
+├ ƒ /api/manager/approvals/[id]/financial-execute
+├ ƒ /api/manager/approvals/[id]/record-acceptance
+├ ƒ /api/manager/approvals/[id]/review
+├ ƒ /api/manager/housekeeping/[id]/prioritize
+├ ƒ /api/manager/maintenance/[id]/escalate
+├ ƒ /api/manager/staff-duty
+├ ƒ /api/owner/data
+├ ƒ /api/owner/exceptions/[id]/review
+├ ƒ /api/owner/operating-day-coverage
+├ ƒ /api/owner/payment-destination
+├ ƒ /api/owner/payment-qr
+├ ƒ /api/password-reset/request
+├ ƒ /api/password-reset/verify
+├ ƒ /api/qr/express-checkin
+├ ƒ /api/qr/reservation/[id]
+├ ƒ /api/qr/resolve
+├ ƒ /api/qr/room/[roomId]
+├ ƒ /api/qr/room/[roomId]/rotate
+├ ƒ /api/rack
+├ ƒ /api/recover/[token]
+├ ƒ /api/recover/[token]/selfie
+├ ƒ /api/register
+├ ƒ /api/resources/[resource]
+├ ƒ /api/security-policy/public
+├ ƒ /api/staff/analytical-report
+├ ƒ /api/staff/bookings
+├ ƒ /api/staff/breakfast
+├ ƒ /api/staff/command-center
+├ ƒ /api/staff/guest-request-stock
+├ ƒ /api/staff/guests
+├ ƒ /api/staff/guests/[id]
+├ ƒ /api/staff/guests/[id]/flags
+├ ƒ /api/staff/guests/[id]/loyalty
+├ ƒ /api/staff/guests/duplicates
+├ ƒ /api/staff/guests/merge
+├ ƒ /api/staff/guests/merge/preview
+├ ƒ /api/staff/handover
+├ ƒ /api/staff/handover/[id]
+├ ƒ /api/staff/handover/assignees
+├ ƒ /api/staff/handover/references
+├ ƒ /api/staff/handovers
+├ ƒ /api/staff/hotel-fees
+├ ƒ /api/staff/lost-found
+├ ƒ /api/staff/night-audit
+├ ƒ /api/staff/night-audit/close
+├ ƒ /api/staff/occupants/in-house
+├ ƒ /api/staff/operational-date
+├ ƒ /api/staff/operations
+├ ƒ /api/staff/reservations/[id]
+├ ƒ /api/staff/reservations/[id]/flag-overrides
+├ ƒ /api/staff/reservations/[id]/flag-overrides/[overrideId]
+├ ƒ /api/staff/reservations/[id]/guests
+├ ƒ /api/staff/reservations/[id]/readiness
+├ ƒ /api/staff/reservations/[id]/verify-id
+├ ƒ /api/staff/room-discrepancies
+├ ƒ /api/staff/rooms/[id]
+├ ƒ /api/staff/workforce
+├ ƒ /api/transportation
+├ ƒ /api/transportation/[id]/fleet
+├ ƒ /api/transportation/[id]/transition
+├ ƒ /api/transportation/guests
+├ ƒ /api/webhooks/payments
+├ ƒ /api/webhooks/xendit
+├ ƒ /api/website/images/[id]
+├ ƒ /auth/continue
+├ ○ /booking-policy                                                            5m      1y
+├ ƒ /booking/confirmation/[id]
+├ ƒ /booking/details
+├ ƒ /booking/payment/[token]
+├ ƒ /booking/review/[token]
+├ ƒ /booking/rooms/[type]
+├ ƒ /booking/search
+├ ƒ /breakfast-service
+├ ○ /checkin/kiosk
+├ ƒ /forgot-password
+├ ○ /gallery                                                                   5m      1y
+├ ○ /icon.png
+├ ƒ /login
+├ ƒ /manager_dashboard
+├ ƒ /my-reservations
+├ ƒ /my-reservations/[id]
+├ ƒ /my-reservations/[id]/breakfast
+├ ○ /privacy
+├ ○ /prototypes/booking-calendar
+├ ○ /prototypes/cash-shifts
+├ ○ /prototypes/guest-management
+├ ○ /prototypes/guest-requests
+├ ○ /prototypes/hotel-operations
+├ ○ /prototypes/housekeeping
+├ ○ /prototypes/reports
+├ ○ /prototypes/staff-cash-shifts
+├ ○ /prototypes/transportation
+├ ƒ /qr-placard/[roomId]
+├ ƒ /recover/[token]
+├ ƒ /register
+├ ○ /terms
+└ ƒ /verify
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

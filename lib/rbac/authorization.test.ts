@@ -14,7 +14,6 @@ import { GET as dashboard } from "@/app/api/manager_dashboard/route";
 import { POST as requestApproval } from "@/app/api/manager/approvals/route";
 import { POST as dispatch } from "@/app/api/front-desk/rooms/[id]/reclean/route";
 import { PATCH as editResource, POST as createResource } from "@/app/api/resources/[resource]/route";
-import { GET as openIdentityDocument } from "@/app/api/staff/reservations/[id]/verify-id/route";
 import { GET as exportFinance } from "@/app/api/accounting/exports/route";
 import { POST as userAction } from "@/app/api/admin/users/[id]/action/route";
 import { DELETE as releaseHold } from "@/app/api/booking/holds/[token]/route";
@@ -59,7 +58,8 @@ describe("RBAC HTTP and navigation contracts", () => {
     const sections = staffSections(role);
     if (section) expect(sections).toContain(section);
     else expect(sections).toEqual([]);
-    if (role !== "manager") expect(sections).not.toContain("insights");
+    // Predictive Analytics follows lib/analytics/access.ts; Owner and Admin use their own dashboards.
+    expect(sections.includes("insights")).toBe(["manager", "front_desk", "housekeeping", "maintenance"].includes(role));
     if (role !== "accounting") expect(sections).not.toContain("reconciliation");
     expect((await requestApproval(write("/api/manager/approvals", stayException))).status).toBe(exception ? 201 : 403);
     expect((await dispatch(write("/api/front-desk/rooms/record/reclean"), context)).status).toBe(reclean ? 201 : 403);
@@ -91,12 +91,10 @@ describe("RBAC HTTP and navigation contracts", () => {
     expect(await response.json()).toMatchObject({ category: "not_found" });
   });
 
-  it("keeps private identity documents, export and account actions behind distinct grants", async () => {
+  it("keeps export and account actions behind distinct grants", async () => {
     boundary.session = member("front_desk");
     expect((await userAction(write("/api/admin/users/record/action", { action: "role", role: "owner", reason: "Fixture", version: 1 }), context)).status).toBe(403);
     expect((await exportFinance(write("/api/accounting/exports"))).status).toBe(403);
-    boundary.session = member("accounting");
-    expect((await openIdentityDocument(new Request("https://haven.example.test/api/staff/reservations/record/verify-id"), context)).status).toBe(403);
     expect(boundary.rpc).not.toHaveBeenCalled();
   });
 

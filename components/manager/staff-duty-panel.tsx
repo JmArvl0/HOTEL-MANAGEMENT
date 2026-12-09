@@ -226,7 +226,7 @@ export default function StaffDutyPanel() {
       )}
 
       {viewing && (
-        <Modal isOpen onClose={() => setViewing(null)} title={viewing.name} description={`${viewing.department} · ${label(viewing.role)}`} size="md" headerVariant="branded">
+        <Modal isOpen onClose={() => setViewing(null)} title={viewing.name} description={`${viewing.department} · ${label(viewing.role)}`} size="md" headerVariant="branded" footer={<button type="button" className="btn btn-soft" onClick={() => setViewing(null)}>Close</button>}>
           <div className="sd-detail">
             <div className="sd-detail-hero">
               <span className={dutyBadge(viewing.dutyStatus)}>{dutyText(viewing.dutyStatus)}</span>

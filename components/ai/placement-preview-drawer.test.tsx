@@ -38,6 +38,7 @@ describe("PlacementPreviewDrawer", () => {
     fireEvent.click(toggle);
     expect(screen.getByRole("dialog", { name: "HAVEN AI" })).toHaveTextContent("Front Desk · Bookings");
     expect(container.querySelector(".app-shell > .haven-ai-placement-preview")).toContainElement(screen.getByRole("dialog", { name: "HAVEN AI" }));
+    expect(container.querySelector(".haven-ai-placement-scroll")?.firstElementChild).toHaveAttribute("aria-label", "AI recommendation");
     await waitFor(() => expect(screen.getByText("Booking process guide")).toBeInTheDocument());
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith("/prototypes/haven-ai-system-preview-data.json");
@@ -54,7 +55,7 @@ describe("PlacementPreviewDrawer", () => {
   it("dismisses only the guidance label until the module is opened again", async () => {
     window.sessionStorage.setItem(AI_PLACEMENT_PREVIEW_KEY, "1");
     const { rerender } = render(<PlacementPreviewDrawer role="front_desk" module="Bookings" />);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Booking process guide"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Review the reservation"));
     fireEvent.click(screen.getByRole("button", { name: "Dismiss HAVEN AI summary for this module" }));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open HAVEN AI placement preview" }));
@@ -62,9 +63,9 @@ describe("PlacementPreviewDrawer", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
 
     rerender(<PlacementPreviewDrawer role="front_desk" module="Lost & Found" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Claim readiness check");
+    expect(screen.getByRole("status")).toHaveTextContent("Review custody");
     rerender(<PlacementPreviewDrawer role="front_desk" module="Bookings" />);
-    expect(screen.getByRole("status")).toHaveTextContent("Booking process guide");
+    expect(screen.getByRole("status")).toHaveTextContent("Review the reservation");
     expect(screen.getByRole("button", { name: "Open HAVEN AI placement preview" })).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });

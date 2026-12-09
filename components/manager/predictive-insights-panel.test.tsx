@@ -87,7 +87,7 @@ describe("PredictiveInsightsPanel", () => {
       summary: { comparisonDays: 0, targetDays: 1, hasOpenDates: true, bookedRoomNights: 0, baselinePercent: null, periodOccupancy: null }
     };
     const requests = mockFetch({ "/api/analytics/insights": { data: insights }, "/api/analytics/seasonal-occupancy": { data: coldStart } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     fireEvent.click(await screen.findByRole("tab", { name: "Seasonal Outlook" }));
     expect(await screen.findByText("No occupancy records for the matching dates yet.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Specific date" }));
@@ -99,7 +99,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("leads with tomorrow’s booked rooms and expected occupancy", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     expect(await screen.findByText(/15 of 20 rooms are already booked/)).toBeTruthy();
     expect(screen.getByText(/expects 16 rooms to be occupied \(80%\)/)).toBeTruthy();
     expect(screen.queryByText(/housekeeping tasks tomorrow/)).toBeNull();
@@ -108,7 +108,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("renders inventory risk and maintenance risk detail with honest data-quality notes", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Inventory Consumption" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Bath towels" })).toBeTruthy());
@@ -124,7 +124,7 @@ describe("PredictiveInsightsPanel", () => {
       "/api/analytics/insights": { data: insights },
       "/api/analytics/evaluation": { data: { from: "2026-08-09", through: "2026-09-07", rows: [], databaseMode: "supabase" } }
     });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     fireEvent.click(await screen.findByRole("tab", { name: "Forecast Accuracy" }));
     expect(await screen.findByText("No saved forecasts for this selection")).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Forecast summary" })).toBeNull();
@@ -143,7 +143,7 @@ describe("PredictiveInsightsPanel", () => {
       "/api/analytics/insights": { data: insights },
       "/api/analytics/evaluation": { data: { from: "2026-08-09", through: "2026-09-07", rows, databaseMode: "supabase" } }
     });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     fireEvent.click(await screen.findByRole("tab", { name: "Forecast Accuracy" }));
     expect(await screen.findByText("The 7-day average was closer.")).toBeTruthy();
     const summary = within(screen.getByLabelText("Forecast accuracy summary"));
@@ -156,7 +156,7 @@ describe("PredictiveInsightsPanel", () => {
       "/api/analytics/insights": { data: insights },
       "/api/analytics/generate": { data: { generatedAt: "2026-09-08T03:00:00Z", persisted: true } }
     });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("Predictive Analytics")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: /Refresh predictions/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/analytics/generate", expect.objectContaining({ method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })));
@@ -165,7 +165,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("groups forecast freshness with Refresh predictions", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    const { container } = render(<PredictiveInsightsPanel />);
+    const { container } = render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("Predictive Analytics")).toBeTruthy());
     const hero = container.querySelector(".insights-title")!;
     expect(hero).toBeTruthy();
@@ -178,7 +178,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("keeps the outlook first and exposes Forecast Accuracy alongside it", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    const { container } = render(<PredictiveInsightsPanel />);
+    const { container } = render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
@@ -199,7 +199,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("switches forecast panels without reloading the operational forecast", async () => {
     const fetchMock = mockFetch({ "/api/analytics/insights": { data: insights } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Housekeeping Workload" }));
     expect(screen.getByRole("heading", { name: "Housekeeping Workload Forecast" })).toBeTruthy();
@@ -214,7 +214,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("moves tab selection with arrow keys", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(screen.getByRole("tabpanel", { name: "Demand & Rate Forecast" })).toBeTruthy();
@@ -229,7 +229,7 @@ describe("PredictiveInsightsPanel", () => {
       "/api/analytics/insights": { data: insights },
       "/api/analytics/generate": { data: { generatedAt: "2026-09-08T03:00:00Z", persisted: true } }
     });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Inventory Consumption" }));
     expect(screen.getByRole("button", { name: "Bath towels" })).toBeTruthy();
@@ -242,7 +242,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("keeps every housekeeping and inventory column in the full-width views", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Housekeeping Workload" }));
     const hkTable = screen.getByRole("table", { name: "Housekeeping workload forecast" });
@@ -257,7 +257,7 @@ describe("PredictiveInsightsPanel", () => {
 
   it("renders the designed empty maintenance state with its disclaimer", async () => {
     mockFetch({ "/api/analytics/insights": { data: { ...insights, maintenance: { ...insights.maintenance, risks: [], elevatedCount: 0 } } } });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Recurring Maintenance Risk" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "No repeat issues" })).toBeTruthy());
@@ -270,7 +270,7 @@ describe("PredictiveInsightsPanel", () => {
       "/api/analytics/insights": { data: insights },
       "/api/ai/explain": { data: explanation, model: "gemini-2.5-flash" }
     });
-    render(<PredictiveInsightsPanel />);
+    render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Explain with Gemini" }));
     // The read-only explanation opens in the shared accessible dialog.

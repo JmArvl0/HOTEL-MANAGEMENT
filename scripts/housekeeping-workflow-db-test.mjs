@@ -59,7 +59,8 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
   await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.housekeeping],'INSPECTION_ALREADY_RECORDED');
   await call('housekeeping_complete_task',[task.id,JSON.stringify({bed_and_linen:true,bathroom:true,amenities:true,safety_check:true}),'Isolated completion',roleIds.housekeeping]);
   state=(await q('select housekeeping,public.room_is_sellable(id,current_date,null) as sellable from rooms where id=$1',[room]))[0];
-  check('completed cleaning still blocks sale until inspection',state.housekeeping==='inspection'&&state.sellable===false);
+  // Same-day sale no longer waits for housekeeping (20261209050000); assignment and check-in still do.
+  check('completed cleaning waits for inspection but stays sellable for same-day booking',state.housekeeping==='inspection'&&state.sellable===true);
   await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.front_desk],'HOUSEKEEPING_INSPECTION_FORBIDDEN');
   await call('housekeeping_inspect_task',[task.id,'failed','Bathroom needs another clean',randomUUID(),roleIds.housekeeping]);
   const reclean=(await q('select * from housekeeping_tasks where parent_task_id=$1',[task.id]))[0];

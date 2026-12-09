@@ -3,6 +3,9 @@ import { NextRequest } from "next/server";
 
 const state = vi.hoisted(() => ({
   session: { user: { id: "u1", role: "front_desk", disabled: false } } as { user: { id: string; role: string; disabled: boolean } } | null,
+  sourceVersion: "v1",
+  result: { kind: "absent" } as Record<string, unknown>,
+  contextKind: "supported",
 }));
 
 vi.mock("next-auth", () => ({ getServerSession: vi.fn(async () => state.session) }));
@@ -19,6 +22,15 @@ vi.mock("@/lib/ai/audit", () => ({
   recordAiInteraction: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/ai/modules.server", () => ({ getModuleAssistant: () => null }));
+vi.mock("@/lib/ai/placement-context.server", () => ({
+  buildPlacementFacts: vi.fn(async () => state.contextKind === "supported" ? ({ kind: "supported", sourceVersion: state.sourceVersion, actionIds: ["review_arrivals"],
+    facts: [{ id: "front_desk.arrivals_today", label: "Arrivals today", display: "3", basis: "FACT", source: "HAVEN reservations", asOf: "2026-11-29T00:00:00Z" }],
+    definition: { actions: { review_arrivals: { action: "Review arrivals", rationale: "Check the booking queue." } } } }) : ({ kind: state.contextKind })),
+}));
+vi.mock("@/lib/ai/placement-results.server", () => ({
+  readPlacementResult: vi.fn(async () => state.result),
+  classifyPlacementResult: (result: { kind: string; sourceVersion?: string }, version: string) => result.kind === "found" ? result.sourceVersion === version ? "current" : "stale" : result.kind,
+}));
 
 const { GET, POST } = await import("./route");
 const { generateJson } = await import("@/lib/ai/gemini-client");
@@ -31,10 +43,41 @@ const post = (module: string, question: string) => new NextRequest("http://local
 
 beforeEach(() => {
   state.session = { user: { id: "u1", role: "front_desk", disabled: false } };
+  state.sourceVersion = "v1";
+  state.contextKind = "supported";
+  state.result = { kind: "absent" };
   vi.clearAllMocks();
 });
 
 describe("live AI placement route", () => {
+  it("returns grounded stored guidance without a Gemini call", async () => {
+    state.result = { kind: "found", actionId: "review_arrivals", factIds: ["front_desk.arrivals_today"], sourceVersion: "v1", analyzedAt: "2026-11-29T00:00:00Z", expiresAt: "2026-11-30T00:00:00Z" };
+    const body = (await (await GET(get("Bookings"))).json()).data;
+    expect(body.state).toBe("current");
+    expect(body.recommendation).toContain("Review arrivals");
+    expect(body.factIds).toEqual(["front_desk.arrivals_today"]);
+    expect(generateJson).not.toHaveBeenCalled();
+  });
+
+  it("marks changed guidance stale", async () => {
+    state.result = { kind: "found", actionId: "review_arrivals", factIds: ["front_desk.arrivals_today"], sourceVersion: "v1", analyzedAt: "2026-11-29T00:00:00Z", expiresAt: "2026-11-30T00:00:00Z" };
+    state.sourceVersion = "v2";
+    expect((await (await GET(get("Bookings"))).json()).data.state).toBe("stale");
+  });
+  it("reports a saved no-action outcome without inventing advice", async () => {
+    state.result = { kind: "found", actionId: null, factIds: [], sourceVersion: "v1", analyzedAt: "2026-11-29T00:00:00Z", expiresAt: "2026-11-30T00:00:00Z" };
+    const body = (await (await GET(get("Bookings"))).json()).data;
+    expect(body.state).toBe("absent");
+    expect(body.recommendation).toBeNull();
+  });
+  it("fails closed when facts or result storage is unavailable", async () => {
+    state.contextKind = "unavailable";
+    expect((await (await GET(get("Bookings"))).json()).data.state).toBe("unavailable");
+    state.contextKind = "supported";
+    state.result = { kind: "unavailable" };
+    expect((await (await GET(get("Bookings"))).json()).data.state).toBe("unavailable");
+    expect(generateJson).not.toHaveBeenCalled();
+  });
   it("reads a role-scoped module purpose without a Gemini call", async () => {
     const response = await GET(get("Bookings"));
     expect(response.status).toBe(200);

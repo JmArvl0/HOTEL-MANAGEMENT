@@ -1,11 +1,12 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { cashExpected, cashMoney, type CashRecord } from "@/lib/cash-shift-display";
 
 type Props = { refund: CashRecord; drawer: CashRecord | null; basisLabel: ReactNode; onClose: () => void; onSaved: () => void };
 export default function RefundPayoutDialog({ refund, drawer, basisLabel, onClose, onSaved }: Props) {
   const [method, setMethod] = useState("");
+  const formId = useId();
   const [drawerId, setDrawerId] = useState("");
   const [reference, setReference] = useState("");
   const [confirmed, setConfirmed] = useState(false);
@@ -44,8 +45,8 @@ export default function RefundPayoutDialog({ refund, drawer, basisLabel, onClose
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Unable to confirm the result. Retry with the same payout details."); }
     finally { setBusy(false); }
   }
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Record refund payout" description="Accounting records the method used for a completed payout." initialFocusRef={input} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}>
-    <form className="hms-cash-count" onSubmit={submit}>
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Record refund payout" description="Accounting records the method used for a completed payout." initialFocusRef={input} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy || !confirmed || !method || method === "cash" && (!drawerId || !drawerReady)}>{busy ? "Recording refund…" : "Record completed refund"}</button></div>}>
+    <form id={formId} className="hms-cash-count" onSubmit={submit}>
       <div><strong>{cashMoney(refund.eligible_amount)}</strong><div>{basisLabel}</div></div>
       <p>Record the actual payout. This action does not send a bank, GCash or card refund.</p>
       <label>Payout method<select ref={input} required value={method} disabled={busy} onChange={event => { setMethod(event.target.value); setDrawerId(""); setConfirmed(false); setDrawerReady(false); setDrawerError(""); }}>
@@ -58,7 +59,6 @@ export default function RefundPayoutDialog({ refund, drawer, basisLabel, onClose
       <label>Payout / transaction reference<input required minLength={2} maxLength={120} value={reference} disabled={busy} onChange={event => setReference(event.target.value)} /></label>
       <label className="cash-payout-confirm"><input type="checkbox" required checked={confirmed} disabled={busy} onChange={event => setConfirmed(event.target.checked)} />I confirm this refund has actually been paid using the method and reference above.</label>
       {error && <p role="alert">{error}</p>}
-      <div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={busy || !confirmed || !method || method === "cash" && (!drawerId || !drawerReady)}>{busy ? "Recording refund…" : "Record completed refund"}</button></div>
     </form>
   </Modal>;
 }

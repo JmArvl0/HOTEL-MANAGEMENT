@@ -88,6 +88,31 @@ function renderRack(role: "front_desk" | "manager" | "owner" = "front_desk") {
 }
 
 describe("FrontOfficeRack", () => {
+  it("shows the shared Bookings list and calendar to Manager without Front Desk actions", async () => {
+    const create = vi.fn();
+    const checkout = vi.fn();
+    const view = render(<FrontOfficeRack role="manager" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onNewReservation={create} onWalkIn={create} onCheckOut={checkout} />);
+    expect(screen.getByRole("group", { name: "Bookings view" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Calendar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New booking" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Walk-in" })).toBeNull();
+    await screen.findByRole("table", { name: "Booking list" });
+    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(screen.getByRole("group", { name: "Calendar date navigation" })).toBeTruthy();
+    view.unmount();
+    expect(create).not.toHaveBeenCalled();
+    expect(checkout).not.toHaveBeenCalled();
+  });
+
+  it("shows Accounting the shared booking list without room data or operational actions", async () => {
+    render(<FrontOfficeRack role="accounting" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "Calendar" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New booking" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Walk-in" })).toBeNull();
+    await screen.findByRole("table", { name: "Booking list" });
+    expect(screen.queryByRole("region", { name: "Room reservations" })).toBeNull();
+  });
+
   it("refreshes full reservation history after a folio mutation without losing the selected view", async () => {
     let closed = false;
     const pastStay = { ...reservations[0], check_in: "2026-09-01", check_out: "2026-09-03" };

@@ -2,7 +2,8 @@
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { cleanup, render, screen, fireEvent, act } from "@testing-library/react";
-import { Modal, ConfirmDialog, resetModalScrollLockForTesting } from "./Modal";
+import { Modal, ConfirmDialog, PromptDialog, SelectDialog, resetModalScrollLockForTesting } from "./Modal";
+import { FormDialog, MultiStepFormDialog, RoomSelectDialog, ChecklistDialog } from "./FormDialog";
 
 beforeAll(() => {
   if (!window.matchMedia) {
@@ -26,6 +27,45 @@ afterEach(() => {
 });
 
 describe("Global Root Modal Architecture", () => {
+  it("uses the system header by default and keeps confirm actions outside the scrolling body", () => {
+    render(<ConfirmDialog isOpen onClose={() => {}} onConfirm={() => {}} title="Cancel reservation" message="Review the outcome." />);
+    const dialog = screen.getByRole("dialog", { name: "Cancel reservation" });
+    expect(dialog.querySelector(".modal-branded")).toBeTruthy();
+    expect(dialog.querySelector(".modal-body .confirm-actions")).toBeNull();
+    expect(dialog.querySelector(".modal-footer .confirm-actions")).toBeTruthy();
+  });
+
+  it("keeps prompt, selection, and form actions in the footer while preserving submit", async () => {
+    const onSubmit = vi.fn();
+    const cases = [
+      <PromptDialog key="prompt" isOpen onClose={() => {}} onSubmit={onSubmit} title="Prompt" label="Name" required />,
+      <SelectDialog key="select" isOpen onClose={() => {}} onSubmit={onSubmit} title="Select" options={[{ value: "one", label: "One" }]} />,
+      <FormDialog key="form" isOpen onClose={() => {}} onSubmit={onSubmit} title="Form" fields={[{ key: "name", label: "Name", type: "text" }]} />,
+      <MultiStepFormDialog key="steps" isOpen onClose={() => {}} onSubmit={onSubmit} title="Steps" steps={[{ title: "First", fields: [{ key: "name", label: "Name", type: "text" }] }]} />,
+    ];
+    for (const element of cases) {
+      const view = render(element);
+      const dialog = screen.getByRole("dialog");
+      expect(dialog.querySelector(".modal-body .btn-accent")).toBeNull();
+      const submit = dialog.querySelector<HTMLButtonElement>(".modal-footer .btn-accent");
+      expect(submit).toBeTruthy();
+      if (element.key === "prompt") fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Guest" } });
+      fireEvent.click(submit!);
+      await act(async () => {});
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      onSubmit.mockClear();
+      view.unmount();
+    }
+  });
+
+  it("keeps room selection and checklist actions in the footer", () => {
+    const room = render(<RoomSelectDialog isOpen onClose={() => {}} onSelect={() => {}} title="Choose room" message="Available rooms" rooms={[{ number: "101", type: "King" }]} />);
+    expect(screen.getByRole("dialog").querySelector(".modal-footer .room-select-actions")).toBeTruthy();
+    room.unmount();
+    render(<ChecklistDialog isOpen onClose={() => {}} onSubmit={() => {}} title="Checklist" items={[{ key: "ready", label: "Ready" }]} />);
+    expect(screen.getByRole("dialog").querySelector(".modal-footer .checklist-actions")).toBeTruthy();
+  });
+
   it("renders at document.body root via portal by default, not inside parent container", () => {
     const { container } = render(
       <div className="customer-content">
@@ -45,6 +85,7 @@ describe("Global Root Modal Architecture", () => {
     expect(document.body.querySelector(".dialog-backdrop")).toBeTruthy();
     expect(document.body.querySelector(".dialog")).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Root Test Modal" })).toBeTruthy();
+    expect(portal?.querySelector(".modal-branded")).toBeTruthy();
   });
 
   it("locks both body and html scrolling on open and restores on close", async () => {

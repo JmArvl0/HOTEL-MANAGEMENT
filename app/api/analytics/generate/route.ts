@@ -3,21 +3,20 @@ import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/authorization";
 import { generateAndPersistInsights, generationCoolingDown, generateInsights, markDemoGeneration, GENERATION_COOLDOWN_MS } from "@/lib/analytics/runner";
 import { supabase } from "@/lib/supabase";
+import { canRefreshForecasts } from "@/lib/analytics/access";
 
 /**
  * Analytics snapshot generation. Two authorized entry paths:
  *   1. Vercel's daily cron (18:35 UTC ≈ 02:35 Manila) with `Authorization: Bearer $CRON_SECRET`.
- *   2. An authorized Manager/Owner/Admin session pressing [Refresh predictions].
+ *   2. A Manager session pressing [Refresh predictions] (see lib/analytics/access.ts).
  * Both respect the same cooldown so the cron and manual refreshes cannot stampede.
  */
-
-const AUTHORIZED_ROLES = new Set(["manager", "owner", "admin"]);
 
 async function authorizationError(request: NextRequest) {
   const secret = process.env.CRON_SECRET?.trim();
   if (secret && request.headers.get("authorization") === `Bearer ${secret}`) return;
   if (request.method === "GET") return publicJson({ error: "Scheduled job authorization required." }, { status: 401 });
-  const result = await requirePermission(role => AUTHORIZED_ROLES.has(role), "You don't have permission to refresh forecasts.");
+  const result = await requirePermission(role => canRefreshForecasts(role), "Only a Manager can refresh forecasts.");
   return result.error;
 }
 

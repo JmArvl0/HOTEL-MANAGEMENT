@@ -7,11 +7,12 @@ import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
 import {formatPeso} from "@/lib/format";
 import FinanceCloseHistory from "./finance-close-history";
 import OperatingDayCoverage from "@/components/owner/operating-day-coverage";
+import FinanceHandoffsPanel from "@/components/owner/finance-handoffs-panel";
 // Role is imported separately to keep this panel free of server/database imports.
 export default function NightAuditPanel({role,onReservation,readOnly=false}:{role:import("@/lib/types").Role;onReservation?:(id:string)=>void;readOnly?:boolean}){
  const{data,error:loadError,loading,refresh}=useHotelResource<NightAudit>("/api/staff/night-audit");
  const[error,setError]=useState(""),[busy,setBusy]=useState(false),[reviewed,setReviewed]=useState(false),[activation,setActivation]=useState(false),[done,setDone]=useState("");
- const canManage=!readOnly && data?.canManage===true && (role==="accounting"||role==="manager");
+ const canManage=!readOnly && data?.canManage===true && (role==="accounting"||role==="manager"||role==="owner");
  const pending=useRef<{businessDate:string;expectedVersion:number;idempotencyKey:string}|null>(null);
  async function close(){if(!data||!canManage||!reviewed)return;setBusy(true);setError("");if(pending.current?.businessDate!==data.businessDate||pending.current?.expectedVersion!==data.version)pending.current={businessDate:data.businessDate,expectedVersion:data.version,idempotencyKey:crypto.randomUUID()};try{const result=await hotelRequest<{business_date:string}>("/api/staff/night-audit/close",pending.current);setDone(`Operating day ${result.business_date} closed.`);pending.current=null;setReviewed(false);await refresh();}catch(e){setError(userMessage((e as Error), "We couldn't confirm the update. Check the record before trying again."));}finally{setBusy(false);}}
  async function activate(){if(!canManage)return;setBusy(true);setError("");try{await hotelRequest("/api/staff/operational-date",{});setActivation(false);await refresh();}catch(e){setError(userMessage((e as Error), "We couldn't confirm the update. Check the record before trying again."));}finally{setBusy(false);}}
@@ -20,6 +21,6 @@ export default function NightAuditPanel({role,onReservation,readOnly=false}:{rol
  {canManage&&<><label className="hotel-ops-check"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)} />I reviewed the assessment, ledger and carry-forward work.</label><button className="btn btn-accent" disabled={busy||!reviewed||data.blockers.length>0} onClick={()=>void close()}>Close operating day</button></>}
  {role==="accounting"&&!readOnly ? <FinanceCloseHistory closes={data.recentCloses??[]} /> : role!=="front_desk"&&data.recentCloses?.length>0&&<><h3>Immutable close history</h3><ul className="hotel-ops-list">{data.recentCloses.map(c=><li key={c.business_date}><strong>{c.business_date} · Closed</strong><span>Booked accrual {c.snapshot.roomAccrual===null?"Unresolved":formatPeso(c.snapshot.roomAccrual)} · Receipts {formatPeso(c.snapshot.received)} · Refunds {formatPeso(c.snapshot.refunds)}</span><small>{new Date(c.closed_at).toLocaleString()}</small></li>)}</ul></>}
  </>:data?<><p>Operating-day tracking is not active. Existing real-time booking and security clocks continue normally.</p>{canManage&&(activation?<><p>Start with the current hotel-local date. Historical records retain their original dates.</p><button className="btn btn-accent" disabled={busy} onClick={()=>void activate()}>Confirm tracking activation</button></>:<button className="btn btn-soft" onClick={()=>setActivation(true)}>Start operating-day tracking</button>)}</>:null}
- {role==="owner"&&!readOnly&&<OperatingDayCoverage/>}
+ {role==="owner"&&!readOnly&&<><OperatingDayCoverage/><FinanceHandoffsPanel/></>}
  <div className="btn-row"><button type="button" className="btn btn-soft" disabled={loading||busy} onClick={()=>{setReviewed(false);void refresh();}}>Refresh night audit</button>{data?.active&&<DownloadMenu label="Download operating-day report" actions={[printDownload]} alignStart />}</div></section>;
 }

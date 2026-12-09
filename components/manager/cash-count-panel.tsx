@@ -1,7 +1,7 @@
 "use client";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { cashMoney, cashNumber, cashExpected, cashCountVariance, canCloseDrawer, cashDate } from "@/lib/cash-shift-display";
 import type { CashDrawerLedger } from "@/lib/accounting";
@@ -27,6 +27,7 @@ export default function CashCountPanel(props: CashCountProps) {
   return <DrawerCount key={String(shiftId) + ":" + props.actorId + ":" + props.role} {...props} />;
 }
 function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace }: CashCountProps) {
+  const formId = useId();
   const shift = ledger.cashShifts.find(s => s.status === "open");
   const mayClose = Boolean(shift && canCloseDrawer(shift, actorId, role));
   const shiftId = String(shift?.id ?? "");
@@ -148,7 +149,7 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
   }
   const draftStatus = dirty ? "Unsaved changes. Save draft before leaving this module." : chosen && saved && !count && !note ? "Fresh count not saved. The previous saved draft remains available." : saved ? "Draft saved at " + cashDate(saved.updatedAt) : loading ? "Loading saved count…" : "No saved count draft.";
   const status = <p role="status">{draftStatus}</p>;
-  const form = <form className="hms-cash-count" onSubmit={submit}>
+  const form = <form id={formId} className="hms-cash-count" onSubmit={submit}>
     <p>Count physical cash independently. Save draft stores your work; Close records the final count.</p>
     {status}
     {saved && <div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy || uncertain} onClick={resume}>{chosen ? "Reload saved draft" : "Resume saved draft"}</button></div>}
@@ -160,16 +161,15 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
     <label>Count note / variance explanation<textarea rows={3} maxLength={400} value={note} disabled={busy || loading || chooseSaved || uncertain} onChange={event => setNote(event.target.value)} required={counted !== null && variance !== 0} aria-describedby="cash-count-help" /></label>
     <p id="cash-count-help">Explain any difference before closing. Closing ends cash collection in this drawer; Accounting reviews it afterward.</p>
     {error && <p role="alert">{error}</p>}
-    <div className="btn-row">
-      {renderWorkspace && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setReviewOpen(false)}>Return without saving</button>}
+    {!renderWorkspace && <div className="btn-row">
       <button type="button" className="btn btn-secondary" disabled={busy || loading || !context || stale || chooseSaved || uncertain} onClick={() => void saveAndReturn()}>Save draft &amp; return</button>
       <button className="btn btn-primary" disabled={busy || loading || !context || stale || chooseSaved}>{busy ? "Recording count…" : uncertain ? "Retry closing drawer" : "Close shared drawer"}</button>
-    </div>
+    </div>}
     {!context && !loading && <button type="button" className="btn btn-secondary" onClick={() => void load()}>Reload saved count</button>}
   </form>;
   if (renderWorkspace) return <>
     {renderWorkspace({ counted, variance, expected, busy, mayClose, draftStatus, review: () => setReviewOpen(true) })}
-    <Modal isOpen={reviewOpen && mayClose} onClose={() => { if (!busy) setReviewOpen(false); }} title="Review count & close" description="Save a count draft or record the final cash difference." initialFocusRef={inputRef} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}>{form}</Modal>
+    <Modal isOpen={reviewOpen && mayClose} onClose={() => { if (!busy) setReviewOpen(false); }} title="Review count & close" description="Save a count draft or record the final cash difference." initialFocusRef={inputRef} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setReviewOpen(false)}>Return without saving</button><button type="button" className="btn btn-secondary" disabled={busy || loading || !context || stale || chooseSaved || uncertain} onClick={() => void saveAndReturn()}>Save draft &amp; return</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy || loading || !context || stale || chooseSaved}>{busy ? "Recording count…" : uncertain ? "Retry closing drawer" : "Close shared drawer"}</button></div>}>{form}</Modal>
   </>;
   return <section id="shared-drawer-count" className="panel hms-panel"><h3>Count &amp; close shared drawer</h3>
     {message && <p role="status">{message}</p>}

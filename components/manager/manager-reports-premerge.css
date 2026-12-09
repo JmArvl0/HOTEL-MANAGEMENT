@@ -1,0 +1,59 @@
+/* Feature-branch report switcher and panel rhythm on the current reports API. */
+.app-shell .manager-reports-workspace {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--st-border-color, var(--dl));
+}
+
+.app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 13px;
+  border: 1px solid var(--st-border-color, var(--dl));
+  border-radius: 999px;
+  background: var(--st-bg-surface, var(--ds));
+  color: var(--st-text-secondary, var(--dm));
+  font: 600 12px/1.2 var(--font-sans, system-ui);
+  cursor: pointer;
+}
+
+.app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] button[aria-pressed="true"] {
+  border-color: var(--haven-brand-700, var(--dg));
+  background: var(--haven-brand-700, var(--dg));
+  color: #fff;
+}
+
+.app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] button:focus-visible {
+  outline: 2px solid var(--haven-brand-600, var(--dg));
+  outline-offset: 3px;
+}
+
+.app-shell .manager-reports-workspace .page-header { margin-bottom: 0; }
+
+.app-shell .manager-reports-workspace section[class*="panel"],
+.app-shell .manager-reports-workspace article[class*="panel"] {
+  border-radius: 14px;
+}
+
+@media (max-width: 560px) {
+  .app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] button { padding-inline: 8px; }
+}
+
+@media print {
+  .app-shell .manager-reports-workspace > [role="group"][aria-label="Report type"] { display: none !important; }
+}

@@ -25,7 +25,8 @@ const noParams = { type: Type.OBJECT, properties: {} };
 
 async function roomStatusCounts() {
   if (supabase) {
-    const { data } = await supabase.from("rooms").select("status,administratively_active");
+    const { data, error } = await supabase.from("rooms").select("status,administratively_active");
+    if (error) throw error;
     return (data ?? []).filter((room) => room.administratively_active !== false).reduce<Record<string, number>>((counts, room) => {
       counts[room.status] = (counts[room.status] ?? 0) + 1;
       return counts;
@@ -78,7 +79,8 @@ async function arrivalsDepartures(kind: "arrivals" | "departures") {
 
 export async function guestRequestSummary() {
   if (supabase) {
-    const { data } = await supabase.from("guest_requests").select("department,status,escalation_status").in("status", ["open", "in_progress", "pending_approval"]);
+    const { data, error } = await supabase.from("guest_requests").select("department,status,escalation_status").in("status", ["open", "in_progress", "pending_approval"]);
+    if (error) throw error;
     const rows = data ?? [];
     return {
       open: rows.length,
@@ -91,7 +93,8 @@ export async function guestRequestSummary() {
 
 export async function transportationSummary() {
   if (supabase) {
-    const { data } = await supabase.from("transportation_requests").select("service_type,status").eq("status", "REQUESTED");
+    const { data, error } = await supabase.from("transportation_requests").select("service_type,status").eq("status", "REQUESTED");
+    if (error) throw error;
     const rows = data ?? [];
     return {
       pending: rows.length,

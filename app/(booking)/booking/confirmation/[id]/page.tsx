@@ -194,7 +194,7 @@ export default async function ConfirmationPage({
           </div>}
           {terminal && refunds.map((refund) => <div key={refund.id}>
             <dt>{refund.status === "processed" ? "Refund issued" : "Eligible refund"}</dt>
-            <dd>{formatPeso(refund.eligible_amount)} · {refund.status === "processed" ? "Processed" : refund.status === "failed" ? "Needs review" : "Pending processing"}</dd>
+            <dd>{formatPeso(refund.eligible_amount)} · {refund.status === "processed" ? "Processed" : refund.status === "failed" ? "Needs review" : "Refund in process"}</dd>
           </div>)}
           <div>
             <dt>Remaining balance</dt>

@@ -31,7 +31,8 @@ const shape = z.object({
   NEXTAUTH_URL: z.string().url("NEXTAUTH_URL must be an absolute URL").optional(),
   NEXTAUTH_SECRET: z.string().optional(),
   NEXT_PUBLIC_SUPABASE_URL: z.string().url("NEXT_PUBLIC_SUPABASE_URL must be an absolute URL").optional(),
-  SUPABASE_SERVICE_ROLE_KEY: z.string().optional()
+  SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
+  FINANCE_HANDOFF_TOKEN: z.string().optional()
 });
 
 export type DatabaseMode = "demo" | "supabase";
@@ -42,6 +43,8 @@ export interface Env {
   authSecret: string;
   databaseMode: DatabaseMode;
   supabase: { url: string; serviceRoleKey: string } | null;
+  /** Optional server-only token for the future Finance inbound route; null disables it (503). */
+  financeHandoffToken: string | null;
 }
 
 export class EnvironmentError extends Error {
@@ -60,7 +63,8 @@ export function resolveEnv(raw: RawEnv = process.env): Env {
     NEXTAUTH_URL: blank(raw.NEXTAUTH_URL),
     NEXTAUTH_SECRET: blank(raw.NEXTAUTH_SECRET),
     NEXT_PUBLIC_SUPABASE_URL: blank(raw.NEXT_PUBLIC_SUPABASE_URL),
-    SUPABASE_SERVICE_ROLE_KEY: blank(raw.SUPABASE_SERVICE_ROLE_KEY)
+    SUPABASE_SERVICE_ROLE_KEY: blank(raw.SUPABASE_SERVICE_ROLE_KEY),
+    FINANCE_HANDOFF_TOKEN: blank(raw.FINANCE_HANDOFF_TOKEN)
   });
   if (!parsed.success) throw new EnvironmentError(parsed.error.issues.map((i) => `${i.path.join(".") || "env"}: ${i.message}`));
 
@@ -95,6 +99,11 @@ export function resolveEnv(raw: RawEnv = process.env): Env {
     authSecret = DEV_ONLY_AUTH_SECRET;
   }
 
+  const financeHandoffToken = value.FINANCE_HANDOFF_TOKEN ?? null;
+  if (enforceProduction && financeHandoffToken && financeHandoffToken.length < MIN_SECRET_LENGTH) {
+    problems.push(`FINANCE_HANDOFF_TOKEN must be at least ${MIN_SECRET_LENGTH} characters in production, or left blank to keep the Finance inbound route disabled.`);
+  }
+
   if (problems.length) throw new EnvironmentError(problems);
 
   return {
@@ -102,7 +111,8 @@ export function resolveEnv(raw: RawEnv = process.env): Env {
     isProduction,
     authSecret: authSecret ?? DEV_ONLY_AUTH_SECRET,
     databaseMode,
-    supabase: url && serviceRoleKey ? { url, serviceRoleKey } : null
+    supabase: url && serviceRoleKey ? { url, serviceRoleKey } : null,
+    financeHandoffToken
   };
 }
 

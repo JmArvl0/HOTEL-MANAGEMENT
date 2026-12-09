@@ -1,0 +1,33 @@
+.app-shell .owner-cash-shifts{margin-top:20px;overflow:hidden}
+.app-shell .owner-cash-shift-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 20px;border-bottom:1px solid var(--st-border-color)}
+.app-shell .owner-cash-shift-header h2{margin:0;font-size:18px}
+.app-shell .owner-cash-shift-header p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.app-shell .owner-cash-shift-header>span{color:var(--muted);font-size:12px;white-space:nowrap}
+.app-shell .owner-cash-shift-controls{display:flex;gap:12px;flex-wrap:wrap;padding:14px 20px;border-bottom:1px solid var(--st-border-color)}
+.app-shell .owner-cash-shift-controls label{display:grid;gap:5px;color:var(--muted);font-size:12px}
+.app-shell .owner-cash-shift-controls :is(input,select){min-height:42px;min-width:180px;max-width:100%;padding:8px 10px;border:1px solid var(--st-border-color);border-radius:8px;background:var(--st-bg-surface);color:var(--st-text-primary);font:inherit}
+.app-shell .owner-cash-shift-toggle{display:grid;grid-template-columns:minmax(170px,2fr) repeat(2,minmax(110px,1fr)) minmax(130px,1fr) minmax(96px,auto);align-items:center;gap:16px;width:100%;min-height:64px;padding:12px 20px;border:0;border-bottom:1px solid var(--st-border-color);background:var(--st-bg-surface);color:var(--st-text-primary);text-align:left;cursor:pointer;font:inherit}
+.app-shell .owner-cash-shift-toggle:hover{background:var(--st-bg-surface-subtle)}
+.app-shell .owner-cash-shift-toggle[aria-expanded=true]{background:var(--st-bg-surface);border-bottom-color:transparent;box-shadow:inset 3px 0 0 var(--haven-brand-600)}
+.app-shell .owner-cash-shift-toggle:focus-visible,.app-shell .owner-cash-shift-controls :is(input,select):focus-visible{outline:2px solid var(--haven-brand-600);outline-offset:-2px}
+.app-shell .owner-cash-shift-toggle>span{min-width:0}
+.app-shell .owner-cash-shift-toggle small{display:block;color:var(--muted);font-size:11px;line-height:1.5}
+.app-shell .owner-cash-shift-toggle strong{font-size:13px;font-variant-numeric:tabular-nums}
+.app-shell .owner-cash-shift-cue{display:inline-flex;align-items:center;justify-content:flex-end;gap:5px;color:var(--haven-brand-600);font-size:11px;font-weight:700;white-space:nowrap}
+.app-shell .owner-cash-shift-toggle svg{transition:transform .18s ease}
+.app-shell .owner-cash-shift-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
+.app-shell .owner-cash-shift-status{font-size:12px;font-weight:650}
+.app-shell .owner-cash-shift-detail{display:grid;grid-template-rows:0fr;opacity:0;visibility:hidden;background:var(--st-bg-surface-subtle);transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s linear .22s}
+.app-shell .owner-cash-shift-detail[data-open=true]{grid-template-rows:1fr;opacity:1;visibility:visible;box-shadow:inset 0 -1px 0 var(--st-border-color);transition:grid-template-rows .22s ease,opacity .18s ease,visibility 0s}
+.app-shell .owner-cash-shift-detail-clip{min-height:0;overflow:hidden}
+.app-shell .owner-cash-shift-detail-card{display:grid;gap:12px;margin:10px 20px 16px;padding:16px 18px;background:var(--st-bg-surface);border:1px solid var(--st-border-color);border-left:3px solid var(--haven-brand-600);border-radius:8px}
+.app-shell .owner-cash-shift-eyebrow{color:var(--haven-brand-600);font-size:10px;font-weight:750;letter-spacing:.1em}
+.app-shell .owner-cash-shift-detail p{margin:0;font-size:12px}
+.app-shell .owner-cash-shift-detail dl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0}
+.app-shell .owner-cash-shift-detail dt{font-size:11px;color:var(--muted)}
+.app-shell .owner-cash-shift-detail dd{margin:3px 0 0;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}
+.app-shell .owner-cash-shift-empty{padding:20px;margin:0;color:var(--muted);font-size:13px}
+.app-shell .owner-cash-shifts .table-pagination{border-top:0}
+@media(max-width:760px){.app-shell .owner-cash-shift-toggle{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}.app-shell .owner-cash-shift-person{grid-column:1;grid-row:1}.app-shell .owner-cash-shift-cue{grid-column:2;grid-row:1}.app-shell .owner-cash-shift-toggle>span:nth-child(2){grid-column:1;grid-row:2}.app-shell .owner-cash-shift-toggle>span:nth-child(3){grid-column:2;grid-row:2;text-align:right}.app-shell .owner-cash-shift-status{grid-column:1/-1;grid-row:3}.app-shell .owner-cash-shift-detail dl{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.app-shell .owner-cash-shift-controls{display:grid}.app-shell .owner-cash-shift-controls :is(input,select){width:100%;font-size:16px}.app-shell .owner-cash-shift-header,.app-shell .owner-cash-shift-toggle{padding-inline:16px}.app-shell .owner-cash-shift-detail-card{margin-inline:16px;padding:14px}}
+@media(prefers-reduced-motion:reduce){.app-shell .owner-cash-shift-toggle svg,.app-shell .owner-cash-shift-detail{transition:none}}

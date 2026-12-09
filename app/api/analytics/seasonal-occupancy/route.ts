@@ -5,8 +5,8 @@ import { hotelToday } from "@/lib/booking";
 import { publicJson } from "@/lib/server-errors";
 import { loadSeasonalOccupancy } from "@/lib/analytics/seasonal-data";
 import { seasonalRange } from "@/lib/analytics/seasonal-occupancy";
+import { canViewForecast } from "@/lib/analytics/access";
 
-const roles = new Set(["manager", "owner", "admin"]);
 const filters = z.object({ view: z.enum(["month", "date"]), target: z.string(), referenceYear: z.coerce.number().int(), match: z.enum(["calendar", "weekday"]).default("calendar") });
 
 export async function GET(request: Request) {
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   if (!session || session.user.disabled || session.user.otpPending) {
     return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   }
-  if (!roles.has(session.user.role)) return publicJson({ error: "Analytics access required." }, { status: 403 });
+  if (!canViewForecast(session.user.role, "seasonal")) return publicJson({ error: "Analytics access required." }, { status: 403 });
 
   const params = new URL(request.url).searchParams;
   const parsed = filters.safeParse(Object.fromEntries(params));

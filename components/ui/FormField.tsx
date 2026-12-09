@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, ReactNode, useId } from "react";
+import { cloneElement, forwardRef, isValidElement, useId, type HTMLAttributes, type ReactNode } from "react";
 
 export interface FormFieldProps {
   label: string;
@@ -21,8 +21,8 @@ export const FormField = forwardRef<HTMLDivElement, FormFieldProps>(
     const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ") || undefined;
 
     // If children is an input/select/textarea, inject the necessary props
-    const enhancedChildren = typeof children === "object" && children !== null && "props" in children
-      ? React.cloneElement(children as React.ReactElement, {
+    const enhancedChildren = isValidElement<HTMLAttributes<HTMLElement>>(children)
+      ? cloneElement(children, {
           id: children.props.id || fieldId,
           "aria-describedby": describedBy,
           "aria-invalid": !!error,
