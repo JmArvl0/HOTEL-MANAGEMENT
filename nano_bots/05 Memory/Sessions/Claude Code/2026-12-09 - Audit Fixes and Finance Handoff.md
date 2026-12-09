@@ -40,3 +40,10 @@ SQL was not executed (no local PostgreSQL); migrations were checked by static te
 
 Review and apply the six migrations on a preview database, then signed-in QA of the Owner
 Finance panel, night audit as Owner, extension inventory refusal and an after-midnight arrival.
+
+## Follow-up (same day): pre-merge checks
+- Fixed the build: `accountingBookingPage` restored in `lib/front-office-booking-fallback.ts` and used by `/api/staff/bookings`. typecheck and build pass; vitest 2,977/2,977.
+- The machine has PostgreSQL 18 (`C:\Program Files\PostgreSQL\18\bin`). A disposable loopback cluster on port 55432 (`initdb -U backend_audit --auth=trust`) runs `scripts/backend-remediation-db-test.mjs` (replays every migration and builds the template) and then `scripts/audit-fixes-db-test.mjs` (9 checks for the 20261209 migrations, all passing).
+- Bug found and fixed: a hotel `process_refund` on a refund Finance had already accepted now records `decided_via = hotel_refund` with the hotel reference and staff member.
+- `housekeeping-workflow` and `enterprise-boundaries` DB tests updated for the same-day sellable rule.
+- Still open: the read-only `guest_id_documents` count on the hosted database, opening the PR (no `gh`), and applying migrations on a preview database (Supabase CLI not logged in).
