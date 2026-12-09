@@ -1,5 +1,19 @@
 # AI Session Handoff
 
+## Guest booking confirmation and checkout receipt emails (2026-12-08)
+
+Added `lib/guest-stay-emails.ts`. The Xendit webhook sends a one-time booking
+confirmation after a deposit settles as `confirmed`; Front Desk checkout sends a
+one-time receipt only when the folio balance is zero. Both use `deliverGuestEmail`
+keys, re-read state before sending, and run through `scheduleGuestStayEmail`
+(`after()`, never fails the webhook or checkout). Tests: `lib/guest-stay-emails.test.ts`
+(9). Verified: tsc and scoped ESLint pass; full Vitest 291 files / 2,860 tests pass.
+Not verified: a real Resend send, a hosted Xendit sandbox webhook, or an end-to-end
+checkout in a browser. Not committed. Open decision: sandbox or test bookings made
+with a real guest address will email that address; a live-send switch is still needed
+before go-live. SYSTEM.md's old deposit-verified email line was stale (that route is
+retired) and has been corrected.
+
 ## Phase 2 arrival room planning (2026-12-06)
 
 Unassigned confirmed stays now get room suggestions from full-date

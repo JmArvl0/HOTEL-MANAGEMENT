@@ -656,12 +656,37 @@ The homepage snapshot was removed at the user's request. The footer links to
 **Homepage scroll reveals (2026-11-13).** `HotelScrollReveal` provides one-time
 IntersectionObserver entrances below the hero through the Web Animations API.
 Headings, room cards, amenities, location, reviews when present, FAQ and closing
-content use the shared 900ms/6px/premium motion tokens. Entrances start just
-before the viewport edge to avoid a visible reset. It retains the existing
+content use a 650ms/6px entrance with the premium easing; room and review cards
+add short uneven delays (0–140ms) so each grid reads as one entrance. Entrances
+start just before the viewport edge to avoid a visible reset. It retains the existing
 main structure, observes streamed content and cancels active entrances on focus
 or reduced-motion changes. Visible content at hydration skips the entrance.
 The default markup has no animation hiding styles. Gallery owns its existing
 entrance independently.
+
+**Homepage polish (2026-12-08).** `components/landing/landing-polish.css` loads
+last on the homepage. Room cards put the Illustrative photo label top-left and
+the photo action (“View N photos”) bottom-right; desktop windows 851–1000px tall
+show one row of amenity chips. Buttons use one family: navy primary, outline
+secondary (Explore nearby places) and ivory on photography (Get directions), all
+Inter in sentence case with a 0.97 press scale; card and button hover lifts are
+dropped on touch devices. Location (“Getting here”, eyebrow Location) and FAQ
+(“Before you arrive”, ornament above) share the Rooms/Amenities heading sizes and
+an Inter subhead; nearby-place descriptions use Inter. While the Google embed
+loads, the map card shows a pin, the place and an Open in Google Maps link. The
+closing card lists live availability, the deposit hold and Front Desk help
+beside Check availability. On phones (≤680px) amenities follow the page flow and
+the Top button is hidden. The dining action defaults to “Add breakfast when you
+book”. Hero and gallery navigation were deliberately left unchanged.
+
+**Homepage image motion (2026-12-08).** On pointer devices, room photos zoom
+slowly to 1.07 (1.2s ease-out, slightly brighter) and the "View N photos" action
+rises in; nearby-place photos zoom to 1.09, and the location and dining photos to
+1.05. Room thumbnails lift and zoom, button arrows nudge right, amenity icons tilt
+and scale, and FAQ questions indent with a larger icon. When room, location and
+nearby photos first scroll into view they settle from a 1.12 zoom over 1.3s
+(`scale` property, so hover's `transform` is unaffected). Touch devices skip the
+hover effects, and the existing reduced-motion rule disables all of it.
 
 **Booking policy (2026-11-13).** `/booking-policy` uses a centered editorial
 header, four-item policy snapshot, overview/at-a-glance sidebar, three detailed
@@ -1162,9 +1187,19 @@ Self-service actions and their constraints:
   Opening either surface never marks anything read by
   itself; transient ToastStack feedback stays separate from persistent history. The legacy standalone
   `/account/notifications` page is kept for direct URLs. Optional Resend delivery is a
-  non-blocking copy, so email failure never rolls back the completed hotel action. The
-  deposit-verified confirmation email also carries the guest count and a payment-state line
-  (remaining balance or "Fully paid").
+  non-blocking copy, so email failure never rolls back the completed hotel action. (The former
+  manual deposit-verification confirmation email was retired with manual payment review; see
+  Booking confirmation below for the current online confirmation.)
+- **Booking confirmation and checkout receipt** (`lib/guest-stay-emails.ts`, 2026-12-08, local) —
+  (1) after the Xendit webhook settles a deposit as `confirmed`, a one-time confirmation email
+  with confirmation number, room type, stay dates, guests, check-in/checkout times from the policy
+  snapshot, and the deposit received; (2) after Front Desk checkout succeeds, a one-time receipt
+  email only when the folio balance is zero, with folio total, paid amount, and "Settled in full".
+  Both use stable keys (`booking-confirmation:<reservation>`, `checkout-receipt:<reservation>`),
+  re-read the reservation before sending, send only to the reservation's `guest_email`, and run
+  via `after()` through `scheduleGuestStayEmail`, which never fails the webhook or checkout.
+  No payment session, gateway, or transaction identifiers are included. Pre-arrival reminders
+  still carry the check-in details ~24 h before arrival.
 - **Reminders** — daily automated guest communication (§7.13): a **pre-arrival** email/notification
   ~24 h before check-in (confirmation, room type, stay + guests, check-in time from the policy
   snapshot, approved early check-in, scheduled transportation) and a **pre-departure** reminder

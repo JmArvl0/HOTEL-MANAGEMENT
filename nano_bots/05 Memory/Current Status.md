@@ -1,5 +1,13 @@
 # Current Status
 
+## Homepage polish pass (2026-12-08, local, uncommitted)
+
+Room cards no longer overlap their photo labels. Buttons use one navy, outline and
+ivory family, and Location and FAQ headings match the rest of the page. The map
+shows a useful placeholder while loading. On phones, amenities follow the page
+flow. Hero and gallery navigation were left as they were at the user's request.
+Tests, typecheck and build passed. See [[2026-12-08 - Homepage Polish Pass]].
+
 ## Workflow plan gap closure (2026-12-06, local)
 
 Automatic checkout folio issuance is gated off by default in

@@ -4,6 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { verifyXenditToken, xenditConfig } from "@/lib/xendit";
 import { processXenditEvent } from "@/lib/xendit-store";
 import { scheduleFleetDelivery } from "@/lib/fleet-delivery";
+import { scheduleGuestStayEmail, sendBookingConfirmationEmail } from "@/lib/guest-stay-emails";
 
 export async function POST(request: Request) {
   let token: string;
@@ -20,6 +21,13 @@ export async function POST(request: Request) {
     if ((result.outcome === "confirmed" || result.outcome === "already_paid") &&
         "reservationId" in result && typeof result.reservationId === "string") {
       scheduleFleetDelivery(supabase, { reservationId: result.reservationId });
+    }
+    // Only the first confirmation sends; "already_paid" redeliveries are skipped
+    // by the booking-confirmation idempotency key. Email runs after the response.
+    if (result.outcome === "confirmed" && "reservationId" in result && typeof result.reservationId === "string") {
+      const reservationId = result.reservationId;
+      const db = supabase;
+      scheduleGuestStayEmail(() => sendBookingConfirmationEmail(db, reservationId));
     }
     console.info("[xendit] webhook processed", result);
     return NextResponse.json({ received: true, ...result });

@@ -80,7 +80,7 @@ function FeaturedStayCard({ room, href }: { room: FeaturedRoom; href: string }) 
         unoptimized={roomPhotoNeedsDirectUrl(src)}
         onError={() => onPhotoError(src)}
       />
-      <span className="coast-room-photo-hint"><Expand size={12} aria-hidden="true" /> View full photo</span>
+      <span className="coast-room-photo-hint"><Expand size={12} aria-hidden="true" /> {photos.length > 1 ? `View ${photos.length} photos` : "View photo"}</span>
       {illustrative && <span className="room-photo-source">Illustrative photo</span>}
     </RoomPhotoFigure> : <div className="coast-room-photo coast-room-photo-empty"><span>Room photos are currently unavailable.</span></div>}
     <div className="coast-room-copy">

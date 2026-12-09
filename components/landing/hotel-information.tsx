@@ -157,7 +157,7 @@ export function HotelAmenities({ content, images = [], preview = false, viewport
               <Coins className="hotel-breakfast-icon" aria-hidden="true" />
             </div>
           </dl>
-          <Link className="hotel-dining-note" href={dining.ctaLink ?? "/booking/search"}>{dining.ctaText ?? "Review the inclusions for your selected offer."}</Link>
+          <Link className="hotel-dining-note" href={dining.ctaLink ?? "/booking/search"}>{dining.ctaText ?? "Add breakfast when you book"}</Link>
           {photo && (untouchedDemo || diningPhoto?.photo.isIllustrative) && <small className="hotel-dining-disclosure">Illustrative dining concept</small>}
         </article>
       </div>
