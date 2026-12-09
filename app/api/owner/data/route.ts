@@ -2,6 +2,7 @@ import { publicJson } from "@/lib/server-errors";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
 import { xenditConfigured } from "@/lib/xendit";
 import { readAllRows } from "@/lib/read-all-rows";
+import { getBookingTimezone, hotelDateWithin } from "@/lib/booking";
 
 import { getAccountingLedger, summarizeCollections } from "@/lib/accounting";
 import { ROLE_CAPABILITIES } from "@/lib/admin";
@@ -119,14 +120,18 @@ export async function GET(request: Request) {
       return publicJson({ data: enriched });
     }
 
+    // Overview reads only what it reports: active/upcoming stays plus 90 days
+    // of departures (arrivals, departures, 7-day trend), and only folios that
+    // still carry a balance or credit (the totals ignore zero rows).
+    const since = hotelDateWithin(-90, await getBookingTimezone());
     const [policyResult, reservationResult, roomResult, taskResult, maintenanceResult, requestResult, invoiceResult, paymentResult, userResult, approvalResult, auditResult] = await Promise.all([
       db.from("hotel_operational_policies").select("hotel_timezone,housekeeping_turnover_overdue_minutes,guest_request_overdue_minutes").eq("key", "default").maybeSingle(),
-      readAllRows(() => db.from("reservations").select("id,confirmation_number,room_id,room_number,room_type,check_in,check_out,status,source,total,created_at").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
+      readAllRows(() => db.from("reservations").select("id,confirmation_number,room_id,room_number,room_type,check_in,check_out,status,source,total,created_at").or(`status.in.(pending,confirmed,checked_in),check_out.gte.${since}`).order("created_at", { ascending: false })).then(data => ({ data, error: null })),
       readAllRows(() => db.from("rooms").select("id,number,floor,type,status,housekeeping,administratively_active").order("number")).then(data => ({ data, error: null })),
       readAllRows(() => db.from("housekeeping_tasks").select("id,room_id,room_number,task,priority,status,created_at,completed_at").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
       readAllRows(() => db.from("maintenance_orders").select("id,room_id,room_number,issue,priority,severity,status,serviceability_impact,assigned_user_id,created_at,completed_at").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
       readAllRows(() => db.from("guest_requests").select("id,department,priority,severity,status,escalation_status,created_at,due_at").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
-      readAllRows(() => db.from("invoices").select("id,reservation_id,amount,paid,balance,credit_balance,status,created_at").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
+      readAllRows(() => db.from("invoices").select("id,reservation_id,amount,paid,balance,credit_balance,status,created_at").or("balance.gt.0,credit_balance.gt.0").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
       readAllRows(() => db.from("payments").select("id,reservation_id,purpose,method,amount,status,verified_at,created_at").order("created_at", { ascending: false })).then(data => ({ data, error: null })),
       readAllRows(() => db.from("user_accounts").select("id,role,active,account_status,recovery_required,created_at")).then(data => ({ data, error: null })),
       readAllRows(() => db.from("manager_approval_requests").select("id,request_type,department,severity,status,execution_status,authority_level,requested_at").order("requested_at", { ascending: false })).then(data => ({ data, error: null })),

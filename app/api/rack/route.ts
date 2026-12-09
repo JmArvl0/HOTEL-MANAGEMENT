@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { readAllRows } from "@/lib/read-all-rows";
+import { getBookingTimezone, hotelToday } from "@/lib/booking";
 import { supabase } from "@/lib/supabase"; import { maintenanceBlockedRoomIds } from "@/lib/room-rack";
 
 const allowed = new Set(["front_desk", "manager", "owner"]);
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
 
   const parsed = query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!parsed.success) return publicJson(validationBody(parsed.error, { error: "Invalid date window." }), { status: 400 });
-  const from = parsed.data.from ?? new Date().toISOString().slice(0, 10);
+  const from = parsed.data.from ?? hotelToday(await getBookingTimezone());
   const toDate = new Date(`${from}T00:00:00Z`);
   toDate.setUTCDate(toDate.getUTCDate() + parsed.data.days);
   const to = toDate.toISOString().slice(0, 10);

@@ -1,4 +1,4 @@
-import { toCentavos, fromCentavos } from "@/lib/booking";
+import { toCentavos, fromCentavos, getBookingTimezone, hotelDateWithin } from "@/lib/booking";
 import { demoStore } from "@/lib/demo-store";
 import { canAccess, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +10,16 @@ export const operationalReservationFields = "id,confirmation_number,guest_id,gue
 export const accountingReservationFields = "id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at";
 export const departmentRequestFields = "id,reservation_id,request,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at";
 const guestDirectoryFields = "id,name,email,phone,loyalty_tier,loyalty_points,lifetime_spend,stays,created_at";
+
+/** Days of departed history kept in the Front Desk reservation list. */
+export const FRONT_DESK_HISTORY_DAYS = 90;
+
+/** Runs `.in(...)` reads in bounded chunks so long id lists stay within URL limits. */
+async function readInChunks<T>(ids: string[], read: (chunk: string[]) => Promise<T[]>, size = 150): Promise<T[]> {
+  const chunks: string[][] = [];
+  for (let index = 0; index < ids.length; index += size) chunks.push(ids.slice(index, index + size));
+  return (await Promise.all(chunks.map(read))).flat();
+}
 
 function isMissingColumn(error: { code?: string; message?: string } | null, column: string) {
   return error?.code === "42703" && Boolean(error.message?.includes(column));
@@ -31,10 +41,16 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
   }
   if (resource === "reservations") {
     if (role === "front_desk") {
-      const [reservations, invoices, guests] = await Promise.all([
-        readAllRows(() => supabase!.from("reservations").select(`${operationalReservationFields},checked_in_at,checked_out_at`).order("created_at", { ascending: false })),
-        readAllRows(() => supabase!.from("invoices").select("id,reservation_id,balance")),
-        readAllRows(() => supabase!.from("guests").select("id,phone")),
+      // Active and upcoming stays plus a recent window; older history is
+      // searched through the paginated Front Office booking page.
+      const since = hotelDateWithin(-FRONT_DESK_HISTORY_DAYS, await getBookingTimezone());
+      const reservations = await readAllRows(() => supabase!.from("reservations").select(`${operationalReservationFields},checked_in_at,checked_out_at`)
+        .or(`status.in.(pending,confirmed,checked_in),check_out.gte.${since}`).order("created_at", { ascending: false }));
+      const ids = reservations.map(item => item.id);
+      const guestIds = Array.from(new Set(reservations.map(item => item.guest_id).filter(Boolean))) as string[];
+      const [invoices, guests] = await Promise.all([
+        readInChunks(ids, chunk => readAllRows(() => supabase!.from("invoices").select("id,reservation_id,balance").in("reservation_id", chunk))),
+        readInChunks(guestIds, chunk => readAllRows(() => supabase!.from("guests").select("id,phone").in("id", chunk))),
       ]);
       const balances = new Map(invoices.map(invoice => [invoice.reservation_id, invoice.balance]));
       const phones = new Map(guests.map(guest => [guest.id, guest.phone]));
@@ -100,16 +116,18 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     if (error) throw error;
     const ids = (data ?? []).map((item) => item.id);
     const approvalIds = Array.from(new Set((data ?? []).map((item) => item.exception_approval_id).filter(Boolean))) as string[];
-    const [attemptsResult, approvalsResult] = await Promise.all([
+    const [attemptsResult, approvalsResult, handoffResult] = await Promise.all([
       ids.length ? supabase.from("refund_attempts").select("refund_request_id,status,reason,attempted_at").in("refund_request_id", ids) : Promise.resolve({ data: [] }),
       approvalIds.length ? supabase.from("manager_approval_requests").select("id,status,execution_status").in("id", approvalIds) : Promise.resolve({ data: [] }),
+      // Finance handoff state is informational: an unavailable table never blocks the queue.
+      ids.length ? supabase.from("finance_handoffs").select("source_id,status").eq("kind", "refund_request").in("source_id", ids) : Promise.resolve({ data: [] }),
     ]);
     const attempts = attemptsResult.data ?? [];
     return (data ?? []).map((item) => {
       const own = attempts.filter((attempt) => attempt.refund_request_id === item.id);
       const failure = own.filter((attempt) => attempt.status === "failed").sort((a, b) => String(b.attempted_at).localeCompare(String(a.attempted_at)))[0];
       const approval = approvalsResult.data?.find((value) => value.id === item.exception_approval_id);
-      return { ...item, attempts: own.length, processed_amount: item.status === "processed" ? item.eligible_amount : 0, last_failure: failure?.reason ?? null, approval_status: approval?.status ?? null, approval_execution_status: approval?.execution_status ?? null };
+      return { ...item, attempts: own.length, processed_amount: item.status === "processed" ? item.eligible_amount : 0, last_failure: failure?.reason ?? null, approval_status: approval?.status ?? null, approval_execution_status: approval?.execution_status ?? null, finance_handoff_status: (handoffResult.data ?? []).find((value) => value.source_id === item.id)?.status ?? null };
     }) as RecordItem[];
   }
   if (resource === "rooms" && ["housekeeping", "maintenance"].includes(role)) {
