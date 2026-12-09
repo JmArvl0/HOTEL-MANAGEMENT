@@ -216,7 +216,7 @@ export function HavenNotificationModal({
   onMarkDayRead?: (dayKey: string, ids: string[]) => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
-  returnFocusRef?: RefObject<HTMLElement>;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   todayKey?: string;
 }) {
   const todayKey = useMemo(() => todayKeyProp ?? hotelTodayKey(), [todayKeyProp]);

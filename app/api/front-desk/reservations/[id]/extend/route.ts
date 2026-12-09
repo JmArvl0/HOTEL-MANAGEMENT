@@ -36,6 +36,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     switch (error.message) {
       case "EXTENSION_REQUIRES_ROOM_CHANGE":
         return publicJson({ code: error.message, error: "The assigned room conflicts with a future stay. Coordinate a room change or choose another date." }, { status: 409 });
+      case "EXTENSION_INVENTORY_UNAVAILABLE":
+        return publicJson({ code: error.message, error: "No room of this type is free for the added nights. Other bookings already hold the remaining rooms; choose an earlier checkout date." }, { status: 409 });
       case "INVALID_EXTENSION_DATE":
         return publicJson({ code: error.message, error: "The new checkout must be later than the current checkout." }, { status: 409 });
       case "EXTENSION_IDEMPOTENCY_CONFLICT":

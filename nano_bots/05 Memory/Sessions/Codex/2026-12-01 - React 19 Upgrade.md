@@ -1,0 +1,7 @@
+# React 19 upgrade — 2026-12-01
+
+The user requested React 19 after the Next.js startup recovery. Installed matching `react`, `react-dom`, `@types/react` and `@types/react-dom` 19.3.0, updating the manifest and lockfile. Next.js remains 16.4.6 and the dev/build scripts retain the earlier webpack workaround. npm also resolved the transitive `fast-equals` package from 5.4.1 to 5.4.6.
+
+React 19 type compatibility edits cover nullable focus refs in the shared modal/notification components, the intersection observer hook return type, booking form event targets and the guest hold retry ref. `FormField` now uses imported `isValidElement` and `cloneElement` to type its child. The hotel gallery focus test waits for dialog removal, focus return and scroll unlock together because the React 19 full run reached dialog removal before effect cleanup.
+
+Verification on Node 22.22.2: typecheck passed; five focused files passed 50 tests; after the gallery timing fix the full Vitest run passed 297 files and 2,879 tests. ESLint on touched TS/TSX exited with zero errors. An elevated isolated `npm run build` compiled, completed TypeScript and generated 145 static pages. Isolated `npm run dev -- --port 3015` reached Ready without the React 18 warning. Local HTTP requests to that port timed out in this environment, so no page flow or browser QA was verified. Next's generated `AGENTS.md`, `next-env.d.ts` and `tsconfig.json` edits were removed after checks. No hosted change or deployment occurred.

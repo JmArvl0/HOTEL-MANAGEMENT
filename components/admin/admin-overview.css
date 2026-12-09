@@ -1,0 +1,169 @@
+/* The approved governance desk lives inside the existing role-gated Admin shell. */
+.app-shell .admin-gov {
+  --ag-surface: var(--ds);
+  --ag-soft: var(--ds2);
+  --ag-ink: var(--dt);
+  --ag-muted: var(--dm);
+  --ag-line: var(--dl);
+  --ag-blue: #a9d0fa;
+  --ag-blue-soft: #243b54;
+  --ag-green: #8bd9ae;
+  --ag-green-soft: #1d4333;
+  --ag-amber: #f2c37b;
+  --ag-amber-soft: #4a3820;
+  --ag-red: #ffabb0;
+  --ag-red-soft: #513039;
+  display: grid;
+  gap: 20px;
+  width: min(1580px, 100%);
+  margin: 0 auto;
+  padding-bottom: 28px;
+  color: var(--ag-ink);
+}
+.theme-light .app-shell .admin-gov {
+  --ag-surface: #fff;
+  --ag-soft: #f8fafb;
+  --ag-ink: #172433;
+  --ag-muted: #596a79;
+  --ag-line: #dbe3e8;
+  --ag-blue: #1e4f88;
+  --ag-blue-soft: #e8f1fa;
+  --ag-green: #267454;
+  --ag-green-soft: #e8f5ee;
+  --ag-amber: #8d5b12;
+  --ag-amber-soft: #fff2dc;
+  --ag-red: #a53d42;
+  --ag-red-soft: #fceced;
+}
+.app-shell .admin-gov * { box-sizing: border-box; }
+.app-shell .admin-gov button { cursor: pointer; }
+.app-shell .admin-gov button:focus-visible { outline: 3px solid #72a8e2; outline-offset: 2px; }
+.app-shell .admin-gov h1, .app-shell .admin-gov h2, .app-shell .admin-gov h3, .app-shell .admin-gov p { margin: 0; }
+.app-shell .admin-gov-head { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 112px; padding: 18px 24px; border: 1px solid #31516f; border-radius: 12px; background: #1a3556; color: #f8fbff; }
+.app-shell .admin-gov-eyebrow, .app-shell .admin-gov-overline { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.app-shell .admin-gov-eyebrow { margin-bottom: 5px; color: #b6d5f0; }
+.app-shell .admin-gov-head h1 { color: #f8fbff; font: 720 clamp(22px, 1.8vw, 26px)/1.18 var(--font-sans); letter-spacing: -.025em; }
+.app-shell .admin-gov-head > div:first-child > p:last-child { max-width: 650px; margin-top: 6px; color: #d1e2f1; font-size: 12px; line-height: 1.45; }
+.app-shell .admin-gov-head-status { display: flex; align-items: center; gap: 10px; min-width: 250px; padding: 10px 12px; border: 1px solid #8cb4d862; border-radius: 9px; background: #ffffff12; }
+.app-shell .admin-gov-head-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 8px; background: #e3efff22; color: #c6e0ff; }
+.app-shell .admin-gov-head-status > span:nth-child(2) { display: grid; gap: 2px; flex: 1; }
+.app-shell .admin-gov-head-status strong { color: #fff; font-size: 13px; }
+.app-shell .admin-gov-head-status small { color: #d1e2f1; font-size: 10px; }
+.app-shell .admin-gov-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.app-shell .admin-gov-metric { display: grid; align-content: space-between; min-width: 0; min-height: 116px; padding: 16px 18px; border: 1px solid var(--ag-line); border-radius: 10px; background: var(--ag-surface); color: var(--ag-ink); text-align: left; transition: border-color .18s ease, background-color .18s ease; }
+.app-shell .admin-gov-metric:hover { border-color: var(--ag-blue); background: var(--ag-soft); }
+.app-shell .admin-gov-metric > span { display: flex; align-items: center; gap: 8px; color: var(--ag-muted); font-size: 11px; font-weight: 700; }
+.app-shell .admin-gov-metric > strong { color: var(--ag-ink); font-size: 28px; font-weight: 740; letter-spacing: -.04em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.app-shell .admin-gov-metric > small { color: var(--ag-muted); font-size: 11px; }
+.app-shell .admin-gov-metric-urgent { border-color: var(--ag-red); background: var(--ag-red-soft); }
+.app-shell .admin-gov-metric-urgent > span, .app-shell .admin-gov-metric-urgent > strong { color: var(--ag-red); }
+.app-shell .admin-gov-primary { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(310px, .85fr); gap: 14px; align-items: stretch; }
+.app-shell .admin-gov-secondary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.app-shell .admin-gov-card { min-width: 0; overflow: hidden; border: 1px solid var(--ag-line); border-radius: 11px; background: var(--ag-surface); }
+.app-shell .admin-gov-card-head { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 22px 24px 16px; }
+.app-shell .admin-gov-overline { color: var(--ag-blue); }
+.app-shell .admin-gov-card-head h2 { display: flex; align-items: center; gap: 9px; margin-top: 4px; color: var(--ag-ink); font-size: 20px; font-weight: 730; letter-spacing: -.025em; line-height: 1.2; }
+.app-shell .admin-gov-card-head h2 span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: var(--ag-blue-soft); color: var(--ag-blue); font-size: 11px; }
+.app-shell .admin-gov-card-head p:last-child { margin-top: 5px; color: var(--ag-muted); font-size: 12px; }
+.app-shell .admin-gov-filters { display: flex; gap: 6px; padding: 0 24px 16px; overflow-x: auto; }
+.app-shell .admin-gov-filters button { min-height: 38px; padding: 0 12px; border: 1px solid var(--ag-line); border-radius: 7px; background: var(--ag-surface); color: var(--ag-muted); font: 650 11px var(--font-sans); white-space: nowrap; }
+.app-shell .admin-gov-filters button:hover { border-color: var(--ag-blue); color: var(--ag-blue); }
+.app-shell .admin-gov-filters button.active { border-color: var(--ag-blue); background: var(--ag-blue-soft); color: var(--ag-blue); }
+.app-shell .admin-gov-review-list { display: grid; border-top: 1px solid var(--ag-line); }
+.app-shell .admin-gov-review-row { display: flex; align-items: flex-start; gap: 13px; width: 100%; min-height: 98px; padding: 17px 24px; border: 0; border-bottom: 1px solid var(--ag-line); background: var(--ag-surface); color: var(--ag-ink); text-align: left; }
+.app-shell .admin-gov-review-row:hover { background: var(--ag-soft); }
+.app-shell .admin-gov-review-row.selected { background: var(--ag-blue-soft); box-shadow: inset 3px 0 var(--ag-blue); }
+.app-shell .admin-gov-review-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 8px; }
+.app-shell .admin-gov-review-icon.access, .app-shell .admin-gov-review-icon.security { background: var(--ag-red-soft); color: var(--ag-red); }
+.app-shell .admin-gov-review-icon.system { background: var(--ag-amber-soft); color: var(--ag-amber); }
+.app-shell .admin-gov-review-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.app-shell .admin-gov-review-meta { color: var(--ag-muted); font-size: 10px; font-weight: 700; }
+.app-shell .admin-gov-review-copy strong { color: var(--ag-ink); font-size: 13px; font-weight: 720; line-height: 1.35; }
+.app-shell .admin-gov-review-copy small { color: var(--ag-muted); font-size: 11px; line-height: 1.4; }
+.app-shell .admin-gov-priority { padding: 4px 7px; border-radius: 5px; font-size: 10px; font-weight: 750; text-transform: capitalize; white-space: nowrap; }
+.app-shell .admin-gov-priority.high { background: var(--ag-red-soft); color: var(--ag-red); }
+.app-shell .admin-gov-priority.medium { background: var(--ag-amber-soft); color: var(--ag-amber); }
+.app-shell .admin-gov-review-row > svg { flex: none; margin-top: 10px; color: var(--ag-muted); }
+.app-shell .admin-gov-card-foot { display: flex; justify-content: space-between; gap: 8px; padding: 11px 24px; color: var(--ag-muted); font-size: 10px; }
+.app-shell .admin-gov-empty { display: grid; justify-items: start; align-content: center; gap: 7px; min-height: 220px; padding: 24px; border-top: 1px solid var(--ag-line); color: var(--ag-muted); }
+.app-shell .admin-gov-empty svg { color: var(--ag-green); }
+.app-shell .admin-gov-empty.loading svg { color: var(--ag-amber); }
+.app-shell .admin-gov-empty.error svg { color: var(--ag-red); }
+.app-shell .admin-gov-empty strong { color: var(--ag-ink); font-size: 13px; }
+.app-shell .admin-gov-empty p { font-size: 11px; line-height: 1.5; }
+.app-shell .admin-gov-detail { display: flex; flex-direction: column; min-height: 410px; padding: 24px; background: var(--ag-soft); scroll-margin-top: 16px; }
+.app-shell .admin-gov-detail-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 28px; }
+.app-shell .admin-gov-detail h2 { max-width: 380px; margin-top: 7px; color: var(--ag-ink); font-size: clamp(19px, 1.7vw, 24px); font-weight: 740; letter-spacing: -.025em; line-height: 1.23; }
+.app-shell .admin-gov-detail-summary { max-width: 380px; margin-top: 11px; color: var(--ag-muted); font-size: 12px; line-height: 1.55; }
+.app-shell .admin-gov-evidence { margin-top: 24px; padding: 15px; border: 1px solid var(--ag-line); border-radius: 8px; background: var(--ag-surface); }
+.app-shell .admin-gov-evidence h3 { margin-bottom: 10px; color: var(--ag-ink); font-size: 11px; font-weight: 750; }
+.app-shell .admin-gov-evidence ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.app-shell .admin-gov-evidence li { display: flex; align-items: flex-start; gap: 8px; color: var(--ag-muted); font-size: 11px; line-height: 1.4; }
+.app-shell .admin-gov-evidence li svg { flex: none; margin-top: 1px; color: var(--ag-green); }
+.app-shell .admin-gov-next { margin-top: 19px; padding-left: 13px; border-left: 3px solid var(--ag-blue); }
+.app-shell .admin-gov-next span { color: var(--ag-blue); font-size: 10px; font-weight: 800; letter-spacing: .1em; }
+.app-shell .admin-gov-next p { margin-top: 5px; color: var(--ag-ink); font-size: 12px; font-weight: 650; line-height: 1.45; }
+.app-shell .admin-gov-detail-source { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: auto; padding-top: 22px; color: var(--ag-muted); font-size: 10px; }
+.app-shell .admin-gov-detail-source button, .app-shell .admin-gov-detail-empty button, .app-shell .admin-gov-posture-foot button, .app-shell .admin-gov-activity-foot button { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 38px; padding: 0 10px; border: 1px solid var(--ag-line); border-radius: 6px; background: var(--ag-surface); color: var(--ag-blue); font-size: 11px; font-weight: 750; }
+.app-shell .admin-gov-detail-source button:hover, .app-shell .admin-gov-detail-empty button:hover, .app-shell .admin-gov-posture-foot button:hover, .app-shell .admin-gov-activity-foot button:hover { border-color: var(--ag-blue); background: var(--ag-blue-soft); }
+.app-shell .admin-gov-detail-empty { display: grid; justify-items: start; align-content: center; gap: 12px; flex: 1; color: var(--ag-muted); }
+.app-shell .admin-gov-detail-empty > svg { color: var(--ag-green); }
+.app-shell .admin-gov-detail-empty h2 { margin: 0; }
+.app-shell .admin-gov-detail-empty p { max-width: 360px; font-size: 12px; line-height: 1.55; }
+.app-shell .admin-gov-posture-badge { display: inline-flex; align-items: center; padding: 5px 8px; border-radius: 5px; background: var(--ag-amber-soft); color: var(--ag-amber); font-size: 10px; font-weight: 750; white-space: nowrap; }
+.app-shell .admin-gov-posture-badge.healthy { background: var(--ag-green-soft); color: var(--ag-green); }
+.app-shell .admin-gov-posture-badge.attention { background: var(--ag-red-soft); color: var(--ag-red); }
+.app-shell .admin-gov-posture-list { padding: 0 24px 9px; }
+.app-shell .admin-gov-posture-list > div { display: flex; align-items: center; gap: 12px; min-height: 54px; border-top: 1px solid var(--ag-line); }
+.app-shell .admin-gov-posture-list > div > svg { flex: none; color: var(--ag-blue); }
+.app-shell .admin-gov-posture-list span { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.app-shell .admin-gov-posture-list strong { color: var(--ag-ink); font-size: 11px; }
+.app-shell .admin-gov-posture-list small { color: var(--ag-muted); font-size: 10px; }
+.app-shell .admin-gov-posture-list b { font-size: 10px; white-space: nowrap; }
+.app-shell .admin-gov-posture-list b.healthy { color: var(--ag-green); }
+.app-shell .admin-gov-posture-list b.attention { color: var(--ag-red); }
+.app-shell .admin-gov-posture-list b.unknown { color: var(--ag-amber); }
+.app-shell .admin-gov-posture-foot, .app-shell .admin-gov-activity-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 24px; padding: 11px 0; border-top: 1px solid var(--ag-line); color: var(--ag-muted); font-size: 10px; }
+.app-shell .admin-gov-activity .admin-gov-card-head > svg { color: var(--ag-blue); }
+.app-shell .admin-gov-activity ol { display: grid; margin: 0; padding: 0 24px 10px; list-style: none; }
+.app-shell .admin-gov-activity li { display: flex; align-items: flex-start; gap: 12px; min-height: 62px; padding-top: 13px; border-top: 1px solid var(--ag-line); }
+.app-shell .admin-gov-timeline-dot { width: 8px; height: 8px; flex: none; margin-top: 5px; border-radius: 50%; background: var(--ag-blue); }
+.app-shell .admin-gov-activity li div { display: grid; gap: 2px; flex: 1; min-width: 0; }
+.app-shell .admin-gov-activity li strong { color: var(--ag-ink); font-size: 11px; font-weight: 700; text-transform: capitalize; }
+.app-shell .admin-gov-activity li small, .app-shell .admin-gov-activity time { color: var(--ag-muted); font-size: 10px; }
+.app-shell .admin-gov-activity time { text-align: right; white-space: nowrap; }
+.app-shell .admin-gov-no-activity { min-height: 160px; padding: 20px 24px; color: var(--ag-muted); font-size: 11px; }
+.app-shell .admin-gov-note { display: flex; align-items: center; gap: 9px; padding: 12px 15px; border: 1px dashed var(--ag-line); border-radius: 7px; color: var(--ag-muted); font-size: 11px; }
+.app-shell .admin-gov-note > svg { flex: none; color: var(--ag-blue); }
+@media (max-width: 1350px) {
+  .app-shell .admin-gov-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-shell .admin-gov-primary { grid-template-columns: 1fr; }
+}
+@media (max-width: 950px) {
+  .app-shell .admin-gov-secondary { grid-template-columns: 1fr; }
+}
+@media (max-width: 680px) {
+  .app-shell .admin-gov { gap: 14px; }
+  .app-shell .admin-gov-head { display: grid; gap: 12px; padding: 18px; }
+  .app-shell .admin-gov-head-status { min-width: 0; margin-right: 34px; }
+  .app-shell .admin-gov-metrics { gap: 8px; }
+  .app-shell .admin-gov-metric { min-height: 105px; padding: 13px; }
+  .app-shell .admin-gov-metric > strong { font-size: 23px; }
+  .app-shell .admin-gov-metric > small { font-size: 10px; }
+  .app-shell .admin-gov-card-head { padding: 18px 17px 14px; }
+  .app-shell .admin-gov-filters { padding: 0 17px 14px; }
+  .app-shell .admin-gov-review-row { gap: 10px; padding: 15px 17px; }
+  .app-shell .admin-gov-review-row > svg { display: none; }
+  .app-shell .admin-gov-card-foot { padding-inline: 17px; }
+  .app-shell .admin-gov-detail { min-height: 340px; padding: 20px 17px; }
+  .app-shell .admin-gov-posture-list, .app-shell .admin-gov-activity ol { padding-inline: 17px; }
+  .app-shell .admin-gov-posture-foot, .app-shell .admin-gov-activity-foot { margin-inline: 17px; }
+  .app-shell .admin-gov-activity time { max-width: 100px; white-space: normal; }
+}
+@media (max-width: 390px) {
+  .app-shell .admin-gov-review-row { flex-wrap: wrap; }
+  .app-shell .admin-gov-review-row .admin-gov-priority { margin-left: 46px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell .admin-gov-metric { transition: none; }
+}

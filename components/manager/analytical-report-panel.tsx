@@ -11,6 +11,7 @@ import FrontDeskReportsPanel from "./front-desk-reports-panel";
 import ForecastEvaluationPanel from "./forecast-evaluation-panel";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./phase-two.module.css";
+import "./manager-reports-premerge.css";
 
 const dateLabel = (date: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -50,7 +51,7 @@ function download(data: AnalyticalReport, filters: { roomType: string; source: s
 export function HotelReports({ role, initialView = "analytical" }: { role: Role; initialView?: "analytical" | "operational" }) {
   const [view, setView] = useState(initialView);
   const [evaluation, setEvaluation] = useState<AnalyticalReport["range"]>();
-  return <div className={styles.layout}>
+  return <div className={`${styles.layout}${role === "manager" ? " manager-reports-workspace" : ""}`}>
     {!evaluation && <div className={styles.switcher} role="group" aria-label="Report type"><button type="button" aria-pressed={view === "analytical"} onClick={() => setView("analytical")}>Analytical Report</button><button type="button" aria-pressed={view === "operational"} onClick={() => setView("operational")}>Operational Report</button></div>}
     {view === "analytical" ? <div hidden={Boolean(evaluation)}><AnalyticalReportPanel onEvaluation={setEvaluation} /></div> : <FrontDeskReportsPanel role={role} />}
     {evaluation && <><button type="button" className={styles.link} onClick={() => setEvaluation(undefined)}>Back to Analytical Report</button><ForecastEvaluationPanel snapshotAt={null} reportRange={evaluation} /></>}

@@ -56,13 +56,14 @@ function IssueBadge({ issues }: { issues: ReturnType<typeof deriveReservationAtt
   </span>;
 }
 
-export function ManagerReservationsPanel({ items, search, setSearch, viewReservation, onReviewException, onScan }: {
+export function ManagerReservationsPanel({ items, search, setSearch, viewReservation, onReviewException, onScan, onOpenBookings }: {
   items: RecordItem[];
   search: string;
   setSearch: (value: string) => void;
   viewReservation: (item: RecordItem) => void;
   onReviewException: (item: RecordItem) => void;
   onScan: (() => void) | null;
+  onOpenBookings?: () => void;
 }) {
   const [queue, setQueue] = useState("all");
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
@@ -84,7 +85,7 @@ export function ManagerReservationsPanel({ items, search, setSearch, viewReserva
   ];
 
   return <>
-    <PageHeader variant="band" eyebrow="Hotel operations" title="Reservations" subtitle="Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention." actions={onScan && <button className="btn btn-soft" onClick={onScan}><QrCode size={17} /> Scan QR</button>} />
+    <PageHeader variant="band" eyebrow="Hotel operations" title="Reservations" subtitle="Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention." actions={<>{onOpenBookings && <button className="btn btn-soft" onClick={onOpenBookings}>Bookings list & calendar</button>}{onScan && <button className="btn btn-soft" onClick={onScan}><QrCode size={17} /> Scan QR</button>}</>} />
     <ModuleSummaryCards cards={summaryCards} activeQueue={queue} onSelect={setQueue} ariaLabel="Reservations summary"/>
     <HavenDataToolbar
       variant="internal"

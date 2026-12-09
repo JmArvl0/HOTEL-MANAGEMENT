@@ -6,13 +6,13 @@ const proposeRoute = readFileSync("app/api/analytics/pricing-recommendations/pro
 const migration = readFileSync("supabase/migrations/20261018010000_predictive_dynamic_pricing.sql", "utf8");
 
 describe("predictive pricing API and governance contract", () => {
-  it("limits recommendation reads to Manager, Owner, and Admin", () => {
-    expect(getRoute).toContain('new Set(["manager", "owner", "admin"])');
+  it("reads recommendations through the access policy (Manager and Owner)", () => {
+    expect(getRoute).toContain('canViewForecast(c.role, "rates")');
     expect(getRoute).toContain("403");
   });
 
-  it("limits proposals to Manager and uses the governed analytics wrapper", () => {
-    expect(proposeRoute).toContain('c.role !== "manager"');
+  it("limits proposals to Manager through the access policy and uses the governed analytics wrapper", () => {
+    expect(proposeRoute).toContain("canProposePredictiveRates(c.role)");
     expect(proposeRoute).toContain('rpc("manager_propose_analytics_rate_plans"');
     expect(proposeRoute).not.toContain('.from("room_rate_plans").insert');
   });

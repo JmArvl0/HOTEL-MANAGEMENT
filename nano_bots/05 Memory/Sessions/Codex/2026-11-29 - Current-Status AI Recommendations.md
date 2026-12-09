@@ -1,0 +1,7 @@
+# Current-Status AI Recommendations — 2026-11-29
+
+The user approved implementation of HAVEN AI guidance based on current hotel status. Local code now reads role-scoped facts and a saved result on the placement GET; source changes, expiry, and prompt-version changes mark guidance stale. Missing safe sources and source/storage errors fail closed. The peek/drawer shows source evidence, analysis time, and read-only polling. Manual Ask remains separate.
+
+The background worker selects only server-approved fact/action IDs through Gemini, rechecks facts before saving, and limits claims. `supabase/pending/ai_placement_recommendations.sql` is an **unnumbered, unapplied** draft for service-role result/work/attempt tables, atomic claims, source-table queue triggers, bounded retries, and a daily provider budget. The local CLI had no token; the user's signed-in CLI received HTTP 403 for the linked migration ledger. No migration number was chosen. Docker was unavailable, so SQL was not replayed. No scheduler or deployment was configured.
+
+Verification: targeted Vitest passed; full Vitest 255 files / 2,579 tests passed; `npm run typecheck` and touched ESLint passed. `npm run build` failed at the known Windows Turbopack `sharp` junction permission; `next build --webpack` failed at `.next/server/app/api/accounting/cash-shifts` `EPERM`. Authenticated browser and staging Gemini QA remain. See `docs/qa/current-status-ai-recommendations.md` for release gates.

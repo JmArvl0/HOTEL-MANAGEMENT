@@ -70,6 +70,11 @@ explicit dialog whose Cancel sends no request, including balanced shifts.
 Existing cash roles, routes, locking and financial RPCs are unchanged. No schema
 change or deployment accompanies this UI work. See
 `docs/qa/cash-shifts-ui-implementation-2026-11-04.md` for verification limits.
+The 2026-12-05 staff integration expands a selected cash shift directly beneath
+its history row, while keeping full record and Accounting reconciliation actions.
+Operational Handover highlights an authorized unresolved follow-up for each
+operational role. Owner Financial Overview shows read-only drawer status and
+shift history from its existing ledger response; Admin gains no cash access.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
 the open drawer shown in Refunds. The payout and drawer close share a lock, so
@@ -217,6 +222,8 @@ the innovation layer only — `GEMINI_API_KEY` + optional `GEMINI_MODEL` (server
 **never** a `NEXT_PUBLIC_` Gemini variable) and `CRON_SECRET` (Vercel cron bearer for
 `/api/analytics/generate`). Optional `RESEND_API_KEY` + `RESEND_FROM` enable transactional guest
 email copies. Durable in-app notifications continue to work without them.
+Optional server-only `FINANCE_HANDOFF_TOKEN` (≥32 characters in production) enables the Finance
+inbound placeholder route; unset, that route returns 503.
 The Xendit sandbox checkout (§7.2.2) uses server-only `XENDIT_SECRET_KEY`,
 `XENDIT_WEBHOOK_TOKEN`, and HTTPS-origin `APP_BASE_URL`; only `xnd_development_` secret keys and
 test-hosted checkout URLs are accepted. Unconfigured selected Xendit shows its unavailable
@@ -925,7 +932,10 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    capacity on any night** in `[check_in, check_out)` (inventory minus that night's blocking
    reservations and unconverted active holds). Consecutive stays do not consume simultaneous
    capacity. Count only administratively active rooms and exclude
-   maintenance-blocked/out-of-service rooms and (for tonight) not-yet-clean ones. Types with
+   maintenance-blocked/out-of-service rooms. Housekeeping state no longer removes a room from
+   same-day inventory (local migration `20261209050000`, not applied yet); readiness is enforced
+   at room assignment and check-in. Front Desk arrival room suggestions still offer only rooms that
+   are clean now for a same-day arrival (local migration `20261209070000`). Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
    Unavailable with booking disabled (details page redirects them back to search). The
    hotel day for the same-day rule comes from the `hotel_timezone` policy, matching
@@ -1016,9 +1026,10 @@ transport legs must be ordered and fall within the stay, including checkout-day 
 
 **§7.2.1 Retired guest payment paths (2026-11-15).** PayMongo checkout and callbacks,
 guest proof upload and deposit submission, guest stay-balance submissions, and Owner QR
-configuration return HTTP 410. Prior payment records and proof remain available. The proof endpoint
+configuration returned HTTP 410; on 2026-12-09 the ten unused 410 stub routes were deleted
+(no client code called them), so those paths now return 404. Prior payment records and proof remain available. The proof endpoint
 `GET /api/booking/payments/[id]/proof` issues 60-second signed URLs only to the paying guest
-and Accounting. The manual guest-payment approval and rejection routes also return HTTP 410.
+and Accounting. The manual guest-payment approval and rejection routes were removed the same way.
 Payment History shows the recorded status and proof. Guests with unsettled legacy attempts are
 directed to Front Desk with their original payment reference before paying again. Staff collection
 and refund workflows continue through their existing routes.
@@ -1287,6 +1298,15 @@ amount (validated ≤ settled deposit − already refunded; the approved amount 
 approved amount. The refund queue badges each row "Within policy" vs "Approved exception" so the
 distinction is visible at settlement time.
 
+**Finance handoff (local, migration `20261209010000`, not applied yet).** Every refund
+request, closed drawer and closed operating day writes an idempotent `finance_handoffs` row in
+the same transaction (record format and statuses: `docs/plans/2026-11-23-hotel-integration-readiness.md`).
+The hotel makes no outbound call to Finance. Staff see "Sent to Finance" on the refund queue and
+guests see "Refund in process". The Owner records Finance's outcome
+(`/api/owner/finance-handoffs/[id]/outcome`); a paid refund runs the existing `process_refund`
+settlement. A token-guarded inbound route (`/api/integrations/finance/handoffs/[id]/outcome`,
+`FINANCE_HANDOFF_TOKEN`, 503 when unset) is the placeholder for Finance itself.
+
 Accounting records the payout method and transaction reference. The refund form
 checks the current shared drawer before offering cash and sends that drawer's ID
 when saving. A replacement drawer requires a new confirmation. Settled cash
@@ -1317,7 +1337,10 @@ Staff operations (each a named RPC with row locks + audit, §10):
 - **Front Desk create** (walk-in/phone), **assign room** (pre-arrival; eligibility =
   administratively active, clean, serviceable, no overlap, respects the room-type/upgrade
   rules — a retired room is refused with `ROOM_INACTIVE`), **check-in** (identity verified,
-  zero balance, check-in window vs `checkInTime`, `earlyCheckInAllowed`, honouring a
+  zero balance, check-in window vs `checkInTime` (local migration `20261209040000`: a guest
+  arriving after midnight on the last night may still check in while the open operating day is
+  before checkout, or, with operating-day tracking inactive, until checkout's `checkOutTime`;
+  express QR self check-in uses the same rule), `earlyCheckInAllowed`, honouring a
   manager-approved early check-in (the approval runs through the *requested arrival time*
   on the check-in date; legacy or already-passed requests fall back to an 8-hour window);
   records the active room assignment), **change room** (cross-type = upgrade needing
@@ -1331,7 +1354,9 @@ Staff operations (each a named RPC with row locks + audit, §10):
   records a private replay receipt in that transaction. A retry with the same
   staff account, reservation, checkout and reason returns the original checkout,
   charge and balance. The dialog keeps the attempt key while it is open.
-  If the room is taken it refuses with
+  Local migration `20261209030000` makes the extension and its preview take the same room-type
+  advisory lock as `create_booking_hold` and require a free unit of the type on every added night
+  (`EXTENSION_INVENTORY_UNAVAILABLE`). If the room is taken it refuses with
   `EXTENSION_REQUIRES_ROOM_CHANGE`, and the dialog hands off to the `stay_extension` Manager
   exception — see §7.8. Before arrival, a later checkout is a `reservation_modification`, not an
   extension), **update guest** (phone/arrival/notes), **checkout** (folio must balance —
@@ -1399,6 +1424,11 @@ maintenance hold. Within each stage, cards sort by stored priority, next arrival
 the room's recorded state. Actions
 reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
 front desk views. Readiness is decided by the audited workflow, not by the view.
+The live queue also exposes a selected Room Handoff pane to Housekeeping, Manager, and Front Desk.
+It reads the current task and room state, arrival date, assignee, service notes, and recorded
+timestamps. Inspection Pass and Fail open the existing guarded form with the chosen result;
+failure still requires a reason. The pane grants no new role access and never infers a check-in
+time from the arrival date.
 
 Housekeeping Home shows the signed-in worker’s active workload and Manila-day
 completions as task counts. The priority cards open active tasks in the room
@@ -1496,6 +1526,17 @@ note). Only approved requests enter the departmental lane. Live staff routing fr
 uses the same lane (`components/manager/guest-requests-panel.tsx`).
 The generic `/api/resources/guest_requests` route lists requests. Creation, review, and fulfillment
 use the respective guest or staff workflow endpoints.
+The staff Guest Requests panel shows read-only Needs review, In service, Resolved,
+and All KPI counts. Separate count badges directly beneath search filter its
+submission queue, with All selected initially. The queue, detail, and stock
+panels have matching fixed heights with independent scrolling.
+`GET /api/staff/guest-request-stock` is
+permission-gated for staff who can view both guest requests and inventory. It
+returns every active stock-linked catalog type with the linked item's on-hand
+quantity and reorder point. Stock state derives from quantity, not the
+staff-maintained `inventory.status`. The panel flags zero-stock linked work and
+disables its Complete action; the fulfillment RPC remains the transactional
+authority and rejects insufficient stock.
 
 ### 7.8 Manager approvals & exceptions
 
@@ -1653,7 +1694,15 @@ lanes, and unassigned stays appear separately. Clicking a stay opens its
 reservation details.
 Front Desk Reservations uses the same shared workspace in ledger mode, while
 Manager/Accounting retain their existing role-specific reservation surfaces.
-Guest Management retains existing profiles and history. The Front Office workflow
+Guest Management retains existing profiles and history. Its directory is a
+searchable, paginated list with stay and loyalty
+filters. Selecting any part of a guest row opens that guest's inline profile;
+the guest button also supports keyboard selection. The profile shows current
+and historical stays, saved preferences, identity/contact details, financial
+summary where permitted, and operational flags. Profile editing uses the
+existing protected staff actions. Guest profiles do not offer staff rebooking;
+customers choose new stays through the guest booking flow.
+The Front Office workflow
 migration adds scoped phone, address and confirmed-preference edits for Front Desk,
 Manager and Owner. The edit compares the saved values before writing and audits the
 changed fields. Profile email remains part of the account identity workflow.
@@ -1827,6 +1876,13 @@ collapsed and mobile views); rules live in `app/sidebar-navigation.css`.
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
   "Additional settings" so schema additions are never hidden); **Admin Reports** summarizes the
   overview payload (six cards, an accounts-by-role table with shares, a configuration summary).
+  The Admin landing overview is a compact governance desk with account, security, and
+  confirmed system review signals, selected evidence and source-module links, a technical
+  posture summary, and recent audit activity. It derives account review counts from the
+  Users & Staff register and counts recorded sign-in/OTP failures over the last 24 hours.
+  System Health is fetched independently; failed or unknown probes stay visibly unknown
+  and do not suppress available account evidence. The queue is read-only; actions remain
+  in their guarded source modules. Owners retain their separate executive dashboard.
   Everything is
   version-checked (`ACCOUNT_STALE`,
   `ROOM_CONFIGURATION_STALE`, `ROOM_TYPE_STALE`, `POLICY_STALE`); protected roles (owner/admin),
@@ -1936,8 +1992,8 @@ Escalations, Awaiting Accounting, and Oldest waiting as an age value; replaced t
 `arrival-lane approval-summary` chip strip), **Housekeeping** (five cards from the same
 `groupQueueTask` grouping the queue renders: Needs attention / In progress / Waiting for
 inspection / Blocked by Maintenance / Completed today), the **Guest Requests panel** for
-front desk/manager (Awaiting approval / Open work / Approved / Declined, all clickable onto
-the submission queue filters), and the **Front Desk Reports history** (Submitted /
+Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / All,
+informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Submitted /
 Acknowledged / Returned clickable onto the status chips, plus On record). The **admin
 governance modules** follow the same pattern: Users & Staff (Active / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
@@ -2002,8 +2058,12 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   endpoints within a leg, and require a later return time for same-day round trips.
   Departure dates default to checkout and can be changed within the stay. The staff workspace
   (`components/manager/transportation-panel.tsx`)
-  offers queue filters (needs review / today / active / completed / closed), service-type and search
-  filters, and auto-refreshes every 30 s.
+  uses the approved dated dispatch queue and selected-trip detail. Today includes a return leg
+  due today; Needs planning highlights open local requests awaiting review, scheduling, or
+  assignment and Fleet requests needing attention. Upcoming, History, and All complete the queue
+  filters. Service-type and search filters remain available, and the workspace auto-refreshes
+  every 30 s. The detail keeps role-gated transitions, Pickup & Fleet, itinerary, progress,
+  driver, vehicle, fare, and notes together.
 - **Pickup profiles (local unreleased).** Guest Transportation → Passenger details and staff
   Transportation → Pickup & Fleet collect the actual lead traveler's name, normalized mobile,
   optional email and optional dedicated pickup photo. Per-ride sharing permission is explicit.
@@ -2132,6 +2192,24 @@ Management approval counts follow the actor's authority level. The financial pro
 the existing operating-day summary and labels its date when the operating day differs from the
 calendar. Queue cards route to the role's permitted module. The overview distinguishes failed
 reads from actual zero counts, with local disclosure for partial data.
+**Manager layout (2026-12-08, local).** The Manager home renders a compact
+title band, four snapshot cards with a room-status strip, an arrivals/departures
+table (readiness: Ready, Occupied, Room care needed, Unassigned, Blocked), a ranked
+Needs attention list with live counts, department queues, high-occupancy forecast
+days, and a read-only financial snapshot. The same payload and routes are used; Owner keeps
+the previous layout. The payload has no 7-day occupancy series, so the outlook shows only
+high-risk forecast days. Prototype: `/prototypes/manager-command-center` (development only).
+
+**Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
+`components/owner/owner-command-center.tsx` (scoped `.ocd` CSS): a title band with Executive
+reports and Refresh, four snapshot cards (occupancy, settled collections, arrivals remaining,
+rooms ready), Department health beside Low-stock supplies, a full-width "Requires your
+decision" panel (All / High priority filter; Owner exceptions, critical maintenance, and
+high-occupancy forecast days route to their modules), then High-occupancy days, Arrivals and
+departures, and a read-only Financial position. It uses the same `/api/staff/command-center`
+payload; `lib/command-center.ts` low-stock rows now include `reorderPoint`. The Scan QR action
+is no longer on the Owner home. Prototype: `/prototypes/owner-dashboard` (development only).
+
 
 ### 7.13 Innovation layer — Predictive Analytics, Gemini AI assistance, QR operations
 
@@ -2178,7 +2256,7 @@ and the daily mean underlying its three-day forecast. The maintenance trend uses
 recorded work-order counts for flagged rooms and equipment. A compact forecast selector
 supports smaller desktop workspaces.
 
-**Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API, Manager workspace)
+**Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
 housekeeping compare the first saved forecast at 1, 3 or 7 days before each target date. Inventory uses
 the next three full hotel dates, per item and unit. Atomic generation stores previous-day actuals
@@ -2195,7 +2273,7 @@ Head-to-head scores require seven rows with both forecasts and a verified actual
 count is available separately. Legacy pre-evaluation snapshots lack the required evidence, and
 legacy inventory zeros without a recorded basis are unavailable for scoring.
 
-**Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner/Admin API, Manager
+**Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior
 year and can be changed. The reference matches either the same calendar date or the nearest
 matching weekday in the chosen year, using recorded occupancy from closed-day evidence.
@@ -2205,6 +2283,23 @@ actuals alongside the reference. A month can show partial daily estimates. A who
 requires a usable value for every target date. Same-date matching leaves February 29 unmatched in a non-leap reference year. Cold-start bookings remain visible while daily analytics runs build historical coverage.
 Seasonal estimates refresh with bookings. Forecast Accuracy scores the saved
 short-term forecasts separately.
+
+**Predictive Analytics access** (`lib/analytics/access.ts` — the single role map for views and actions, approved 2026-12-08).
+Views: Occupancy (Manager, Owner, Front Desk — next seven nights only, no closed-night history);
+Demand & Rate (Manager, Owner); Housekeeping Workload (Manager, Owner, Housekeeping); Inventory
+Consumption (Manager, Owner, Front Desk, Housekeeping, Maintenance); Recurring Maintenance Risk
+(Manager, Owner, Maintenance); Seasonal Outlook (Manager, Owner); Forecast Accuracy (Manager, Owner,
+Admin). Accounting and guests have no view. `/api/analytics/insights` returns every section in the same
+shape, but a section the caller may not read is computed from empty inputs, so no figure from withheld
+data is sent. Actions: only a Manager refreshes the shared snapshot (the daily cron is unchanged) or
+proposes nightly rates; only the Owner approves predictive rate proposals. Admin keeps no rate authority over
+predictive proposals at the route. Non-predictive room-rate plans keep the Owner/Admin rule.
+The database RPC `admin_review_room_rate_plan` (migration `20261208010000_predictive_rate_review_owner_only.sql`,
+applied to production 2026-12-08) rejects predictive proposals from anyone but the Owner
+(`OWNER_AUTHORITY_REQUIRED`). Other rate plans keep Owner/Admin. The migration ledger does not yet record this file. Owner and Admin reach the module through their own dashboards (Owner: Predictive
+Analytics; Admin: Forecast Accuracy). Front Desk, Housekeeping and Maintenance reach it from the
+staff sidebar. "Explain with Gemini" buttons appear only to Manager and Owner in this module; the
+`/api/ai/explain` gate (`AI_ROLES`) still admits Admin, but Admin's module view has no explain button.
 
 **Gemini AI assistance** (`lib/ai/`, server-side only, `@google/genai` 2.21.0). `gemini-client.ts`
 is the single source of truth for the model (`GEMINI_MODEL_DEFAULT = "gemini-3.6-flash"`,
@@ -2244,6 +2339,91 @@ executes any operation. The Manager HAVEN AI workspace presents those factual in
 two-column Daily Operations Brief / Ask HAVEN decision surface and ends with the explicit
 data → HAVEN predictive analytics → Gemini explanation → human decision boundary. Missing KPI data
 is labeled `Unavailable`, never replaced with a fabricated zero.
+
+**Role-aware module AI (local, migration pending):** `POST /api/ai/module/[module]`
+is a provisional implementation of seven read-only module summaries. The user
+clarified on 2026-11-22 that the capstone direction is **one Gemini assistant
+available across all authorized hotel-management modules**. It supports both
+general questions and module-context help: for example, a Bookings process
+guide for Front Desk and a custody/claim checklist in Lost & Found. Neither
+example defines the AI's overall scope. Each module needs a named purpose,
+source-linked facts, and a next step that leaves decisions and operations with
+authorized staff. The seven-staff-account analysis is
+`docs/ai-placement-by-account.md`. Its 94 mapped staff account/module examples
+inform one right-edge drawer in authorized live modules. On desktop, opening it
+collapses the left navigation and gives the drawer its own layout column, so
+the module reflows into the remaining workspace. Expanding the navigation closes
+the drawer; closing either panel leaves the other in its current state. At
+1000px and below, both panels use the existing overlay pattern, with only one
+open at a time. The toggle and dismissible summary card stay below the app
+header when the drawer is closed. The card has a deep-teal header and action
+bar with a matching small tail pointing toward the unchanged toggle; its
+light or theme-aware body carries the status and detail. It identifies the
+current role and module, displays
+the real guidance state, scoped fact count, and analysis time when supplied,
+and opens the existing drawer without calling Gemini. When the placement GET
+has no stored recommendation, the card states that absence rather than using
+illustrative next-step text. Opening the drawer does not call Gemini.
+The edge toggle can be dragged only vertically (or moved with arrow, Home, and
+End keys); its per-device position is saved and clamped between the visible app
+header and the viewport bottom or a visible shell footer. A drag does not open
+or close the drawer.
+`GET /api/ai/placement` validates the
+signed-in role and module, then returns the module purpose, supported
+role-scoped aggregate HAVEN facts, and any saved recommendation. It compares a
+stable fact fingerprint, prompt version, and expiry before labeling guidance
+current; changed guidance is stale, and a missing safe source or failed read is
+unavailable. The GET makes no Gemini call. `POST /api/ai/placement` handles deliberate
+Ask submissions through Gemini with scope checks, an existing Ask rate limit
+and audit path, and server validation of cited fact IDs and numbers. It cannot
+change a hotel record. Some placements have no aggregate fact source yet and
+show unavailability explicitly. `/prototypes/haven-ai-system-preview.html`
+offers the live workspace and the original fictional sample for comparison.
+The live staff drawer keeps the existing shell width, palette, and responsive
+behavior. Its top tabs are Recommendation (default), Why this?, and Ask AI.
+Recommendation leads with the stored guidance state, any actual stored action,
+and a compact path from available HAVEN facts through staff review. Why this?
+shows the scoped facts and their sources; Ask sends a Gemini request only on
+explicit submission. The small disclosure stays at the bottom. The local
+placement code reads only saved results and shows an honest absent, stale, or
+unavailable state; no priority scale or next step is invented when there is no
+result. It refreshes the read-only GET every 60 seconds while visible and on
+window focus.
+The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
+keeps its dedicated workspace without a nested drawer. The existing general
+Ask route still permits only Manager/Owner/Admin; the placement route has its
+own seven-role allowlist. A local background recommendation worker and
+service-role-only result/queue SQL draft are staged, but not active in the
+hosted system: the SQL is unnumbered pending a live migration-ledger check,
+and the worker has no production scheduler. The worker selects only approved
+fact/action IDs and rechecks the source before saving. Record-specific
+analysis and automatic approvals are not implemented. The remote database
+ledger is ahead of this checkout and lacks the pending module migration, so
+that migration must be reconciled before its separate RPC-backed module route
+can be used in Supabase mode.
+
+The provisional local route currently
+adds seven read-only operational summaries: Front Desk (`front_desk`, `manager`),
+Housekeeping (`housekeeping`, `manager`), Maintenance (`maintenance`, `manager`),
+Accounting (`accounting` only), Inventory (`front_desk`, `housekeeping`,
+`maintenance`, `manager`), Guest Requests and Lost & Found (`front_desk`,
+`housekeeping`, `manager`). Owner/Admin and guests cannot call these modules;
+the existing general AI authority above remains separate. The route checks the
+module role before reading data, accepts only a server-defined focus topic,
+and sends aggregate facts without guest names, item descriptions, claimant
+notes, or payment identifiers. Housekeeping's Guest Requests facts are scoped
+to its department. Gemini selects fact and advisory action IDs; the server
+resolves every ID and composes the displayed text and values. Unknown IDs fail
+the response. Those provisional cards are no longer mounted in the staff
+workspace; the shared placement drawer is the visible staff entry point.
+The pending `20261118010000_ai_module_assistants.sql` migration extends the
+audit schema and installs an atomic per-user/module reservation RPC for ten
+calls per ten minutes. Denied requests create no row; reserved calls are
+finalized with the provider outcome. Interaction metadata is retained, but
+topic and response bodies are not. Supabase mode fails closed until the
+migration is applied. This separate route has not undergone hosted migration
+or browser acceptance testing; the placement route has had a Front Desk live
+Gemini browser check.
 
 **QR-based operations** (`lib/qr/tokens.ts`, `app/api/qr/**`, dashboard scan modal, `/qr-placard/[roomId]`).
 Tokens are opaque 32-byte crypto-random strings; only their **SHA-256 hash** is stored (`qr_tokens`,
@@ -2379,7 +2559,16 @@ staff walkthrough that preceded it.
   posting dates; previously posted history remains NULL/pre-cutover. Corrections use
   existing authorized ledger workflows on the current open day, with no backdating
   or editing an immutable closed snapshot.
-- **Night audit.** Front Desk resolves operational blockers. The Owner can assign
+- **Night audit.** Front Desk resolves operational blockers. **Local change 2026-12-09
+  (migration `20261209020000`, not applied yet):** the Owner may also start tracking and close
+  the day; a closed drawer awaiting reconciliation is a warning (`UNRECONCILED_CASH_SHIFT`), not a
+  blocker; `OPEN_CASH_SHIFT` blocks only drawers opened on or before the business date being
+  closed (a 24-hour desk keeps its live drawer open); invoices whose amount differs from
+  reservation total + non-extension charges − credit + debit adjustments (terminal settlements
+  excluded) raise a `FOLIO_TOTAL_REVIEW` warning, not a blocker, because amendment, room-type and
+  transport flows make that formula ambiguous. The duplicate `/api/accounting/night-audit/close`
+  route was removed; the UI uses `/api/staff/night-audit/close`. Closing a day, closing a drawer
+  and creating a refund request each write a `finance_handoffs` row (§7.4). The Owner can assign
   two active Managers as primary and backup in **Operations → Operating day & close**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
@@ -2399,6 +2588,11 @@ staff walkthrough that preceded it.
   used in the sidebar. Search and closed outcomes apply before paging, and folio
   balances are read for the returned bookings and current work. Migration
   `20261124020000` enforces the existing Front Desk, Manager and Owner scope.
+  Until that RPC is installed, a `PGRST202` response activates a guarded,
+  read-only service-role compatibility path that loads complete reservation and
+  invoice rows and reproduces the same counts, filters, daily work and ten-row
+  pages. Other RPC failures still fail closed. This path is more expensive than
+  the database function and does not replace the pending migration.
 - **Reconciliation** keeps D-033 booked room nights separate from physical rack
   occupancy measured at assessment/close. Room accrual uses contracted frozen nightly
   rates; receipts/refunds use actual stamped paid events, charges and signed
@@ -2540,7 +2734,7 @@ Provisional defaults (`docs/PROVISIONAL_BUSINESS_POLICIES.md`, `lib/hotel-policy
 | Deposit (website) | 30% of total (`reservation_deposit_policies`, `percentage_basis_points = 3000`); hold 15 min; "At hotel / check-in" balance wording |
 | Cancellation refunds | full within 14 days, 50% (5000 bp) 7–14 days, 0 after — computed on the hotel-local day |
 | Self-service modification | allowed > 3 days before check-in; else manager approval |
-| Identity | Valid ID is required by policy. Express check-in requires Front Desk to have verified identity first. |
+| Identity | Valid ID is required by policy and verified in person at check-in. Express check-in requires Front Desk to have verified identity first. The unused pre-arrival ID upload/review queue (`guest_id_documents`, `/api/staff/reservations/[id]/verify-id`) was removed on 2026-12-09 (local migration `20261209060000`); the private `guest-ids` bucket is kept until any stored objects are reviewed. |
 | Minimum booking age | 18 by default. The local implementation enforces the configured age at check-in after the audited age-policy effective date (§7.16.1, §15). |
 | Email verification | required: **off** |
 | VAT / service charge | **VAT-inclusive**: 12% VAT + 10% service charge (`vat_rate_bp` 1200, `service_charge_bp` 1000, basis points 0–10000, Owner/Admin-editable) — displayed prices are the full amount guests pay; documents derive the breakdown (net = gross ÷ ((1+sc)×(1+vat)), VAT line absorbs rounding). Rates freeze into `operational_policy_snapshot` per reservation; settled documents are never recomputed |

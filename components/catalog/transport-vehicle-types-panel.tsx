@@ -142,7 +142,7 @@ export default function TransportVehicleTypesPanel() {
       <ToastStack controller={feedback} />
 
       {(editing || creating) && draft && (
-        <Modal isOpen onClose={close} title={editing ? `Edit ${editing.name}` : "Add a transfer vehicle"} description={editing ? "Changes are audited and apply to new bookings at checkout." : "Offer a vehicle type for guest pickup transfers at booking checkout."} size="md" headerVariant="branded">
+        <Modal isOpen onClose={close} title={editing ? `Edit ${editing.name}` : "Add a transfer vehicle"} description={editing ? "Changes are audited and apply to new bookings at checkout." : "Offer a vehicle type for guest pickup transfers at booking checkout."} size="md" headerVariant="branded" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={close}>Cancel</button><button type="button" className="btn btn-accent" disabled={saving} onClick={save}>{saving ? <Loader2 className="spin" size={16}/> : editing ? <Pencil size={16}/> : <Plus size={16}/>} {saving ? "Saving…" : editing ? "Save changes" : "Add vehicle"}</button></div>}>
           <div className="form-dialog">
             <div className="form-field">
               <div className="form-field-wrapper">
@@ -202,10 +202,6 @@ export default function TransportVehicleTypesPanel() {
               </div>
             )}
             {saveError && <p className="booking-error" role="alert">{saveError}</p>}
-            <div className="form-actions">
-              <button type="button" className="btn btn-soft" onClick={close}>Cancel</button>
-              <button type="button" className="btn btn-accent" disabled={saving} onClick={save}>{saving ? <Loader2 className="spin" size={16}/> : editing ? <Pencil size={16}/> : <Plus size={16}/>} {saving ? "Saving…" : editing ? "Save changes" : "Add vehicle"}</button>
-            </div>
           </div>
         </Modal>
       )}

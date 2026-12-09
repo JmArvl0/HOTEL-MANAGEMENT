@@ -1,6 +1,8 @@
 "use client";
 
+import { refundHandoffLabel } from "@/lib/finance-handoff-labels";
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
+import "./staff-workspaces-premerge.css";
 
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -16,8 +18,8 @@ import CashShiftsWorkspace from "@/components/manager/cash-shifts-workspace";
 import StockIntegrityPanel from "@/components/manager/stock-integrity-panel";
 import LostFoundPanel from "@/components/manager/lost-found-panel";
  import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react"; import { signOut } from "next-auth/react"; import Link from "next/link"; import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts"; import { Activity, AlertTriangle, BedDouble, Bell, Boxes, Building2, CalendarCheck, CalendarDays, CarTaxiFront, Home, Menu, CheckCircle2, ChevronDown, ChevronRight, CircleDollarSign, ClipboardCheck, Clock, DoorClosed, Eye, FileText, Gauge, Landmark, LayoutGrid, ListChecks, LogIn, LogOut, PanelLeftClose, Plus, QrCode, ReceiptText, Scale, Search, Settings, Sparkles, TrendingUp, Users, Wallet, Wrench } from "lucide-react"; import { approvalKind, compareApprovalUrgency, formatDetail, waitingSince } from "@/lib/approval-display"; import { ROOM_TYPE_CHANGE_REASONS, roomTypeChangeReasonLabel, financialDifference, type RoomTypeChangeFinancials } from "@/lib/room-type-change-reasons"; import { requestLabel } from "@/lib/request-options"; import { parseFrozenRates } from "@/lib/rate-plans"; import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display"; import { filterStaffItems } from "@/lib/staff-search"; import { ThemeToggle } from "@/components/theme-toggle"; import { NotificationHistoryModal } from "@/components/customer/notification-history-modal"; import { Modal } from "@/components/ui/Modal"; import { HavenActionItem } from "@/components/ui/haven-action-item"; import { QrScannerModal } from "@/components/qr/qr-scanner"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { useNotificationSound } from "@/components/ui/sound-toggle"; import { isRefundActionable, ratePercent } from "@/lib/accounting";
-import type { AccountingLedger, CashDrawerLedger } from "@/lib/accounting";  import { CHART_GRID, CHART_OCCUPANCY } from "@/lib/chart-tokens"; import type { AccountingSection, DashboardData, ManagerSection, RecordItem, Resource, Role } from "@/lib/types"; import { useActionDialogs } from "@/components/ui/action-dialogs"; import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination"; import RoomCatalogPanel from "@/components/catalog/room-catalog-panel"; import TransportServicesPanel from "@/components/catalog/transport-vehicle-types-panel"; import RequestTypesPanel from "@/components/catalog/request-types-panel"; import TransportationPanel from "@/components/manager/transportation-panel"; import FrontDeskReportsPanel from "@/components/manager/front-desk-reports-panel"; import Reports from "@/components/manager/performance-reports"; import GuestRequestsPanel from "@/components/manager/guest-requests-panel"; import RoomDetailModal from "@/components/manager/room-detail-modal"; import RoomRosterPanel from "@/components/manager/room-roster-panel"; import HousekeepingQueuePanel from "@/components/manager/housekeeping-queue-panel"; import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions"; import FrontDeskArrivalDialog, { type ArrivalProgress } from "@/components/manager/front-desk-arrival-dialog"; import FrontOfficeRack from "@/components/front-desk/fused-room-rack-panel"; import FrontOfficeNavigation, { isFrontOfficeSection } from "@/components/front-desk/front-office-navigation"; import WalkInDialog, { type BookingGuest, type BookingSource, type CreatedBooking } from "@/components/manager/walk-in-dialog"; import ExtendStayDialog from "@/components/manager/extend-stay-dialog"; import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel"; import HavenAiPanel from "@/components/manager/haven-ai-panel"; import StaffDutyPanel from "@/components/manager/staff-duty-panel"; import { ManagerReservationsPanel } from "@/components/manager/manager-reservations-panel"; import { ModuleSummaryCards, type ModuleSummaryCard } from "@/components/manager/module-summary-cards"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { HavenSelect } from "@/components/ui/haven-select"; import { ALL_LOYALTY_TIERS, loyaltyTierOptions, matchesLoyaltyTier } from "@/lib/guest-loyalty"; import { HavenDataToolbar, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react"; import { signOut } from "next-auth/react"; import Link from "next/link"; import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts"; import { Activity, AlertTriangle, BedDouble, Bell, Boxes, Building2, CalendarCheck, CalendarDays, CarTaxiFront, Home, Menu, CheckCircle2, ChevronDown, ChevronRight, CircleDollarSign, ClipboardCheck, Clock, DoorClosed, Eye, FileText, Gauge, Landmark, LayoutGrid, ListChecks, LogIn, LogOut, PanelLeftClose, Plus, QrCode, ReceiptText, Scale, Search, Settings, Sparkles, TrendingUp, Users, Wallet, Wrench } from "lucide-react"; import { approvalKind, compareApprovalUrgency, formatDetail, waitingSince } from "@/lib/approval-display"; import { ROOM_TYPE_CHANGE_REASONS, roomTypeChangeReasonLabel, financialDifference, type RoomTypeChangeFinancials } from "@/lib/room-type-change-reasons"; import { requestLabel } from "@/lib/request-options"; import { parseFrozenRates } from "@/lib/rate-plans"; import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display"; import { filterStaffItems } from "@/lib/staff-search"; import { ThemeToggle } from "@/components/theme-toggle"; import { NotificationHistoryModal } from "@/components/customer/notification-history-modal"; import { Modal } from "@/components/ui/Modal"; import { HavenActionItem } from "@/components/ui/haven-action-item"; import { QrScannerModal } from "@/components/qr/qr-scanner"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { useNotificationSound } from "@/components/ui/sound-toggle"; import { isRefundActionable, ratePercent } from "@/lib/accounting";
+import type { AccountingLedger, CashDrawerLedger } from "@/lib/accounting";  import { CHART_GRID, CHART_OCCUPANCY } from "@/lib/chart-tokens"; import type { AccountingSection, DashboardData, ManagerSection, RecordItem, Resource, Role } from "@/lib/types"; import { useActionDialogs } from "@/components/ui/action-dialogs"; import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination"; import RoomCatalogPanel from "@/components/catalog/room-catalog-panel"; import TransportServicesPanel from "@/components/catalog/transport-vehicle-types-panel"; import RequestTypesPanel from "@/components/catalog/request-types-panel"; import TransportationPanel from "@/components/manager/transportation-panel"; import FrontDeskReportsPanel from "@/components/manager/front-desk-reports-panel"; import Reports from "@/components/manager/performance-reports"; import GuestRequestsPanel from "@/components/manager/guest-requests-panel"; import RoomDetailModal from "@/components/manager/room-detail-modal"; import RoomRosterPanel from "@/components/manager/room-roster-panel"; import HousekeepingQueuePanel from "@/components/manager/housekeeping-queue-panel"; import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions"; import FrontDeskArrivalDialog, { type ArrivalProgress } from "@/components/manager/front-desk-arrival-dialog"; import FrontOfficeRack from "@/components/front-desk/fused-room-rack-panel"; import WalkInDialog, { type BookingGuest, type BookingSource, type CreatedBooking } from "@/components/manager/walk-in-dialog"; import ExtendStayDialog from "@/components/manager/extend-stay-dialog"; import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel"; import HavenAiPanel from "@/components/manager/haven-ai-panel"; import StaffDutyPanel from "@/components/manager/staff-duty-panel"; import { ManagerReservationsPanel } from "@/components/manager/manager-reservations-panel"; import { ModuleSummaryCards, type ModuleSummaryCard } from "@/components/manager/module-summary-cards"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { HavenSelect } from "@/components/ui/haven-select"; import { ALL_LOYALTY_TIERS, loyaltyTierOptions, matchesLoyaltyTier } from "@/lib/guest-loyalty"; import { HavenDataToolbar, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import HotelCommandCenter, { type CommandDestination } from "@/components/manager/hotel-command-center";
 import { HotelReports } from "@/components/manager/analytical-report-panel";
 import HotelOperationsPanel, { OperatingDateBanner } from "@/components/manager/hotel-operations-panel";
@@ -45,6 +47,7 @@ import { HavenLogo } from "@/components/ui/haven-logo";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 import PurchaseOrderList, { type PoOrder, type PoReceiptLine } from "@/components/manager/inventory-replenishment-panel";
+import GuestManagementWorkspace from "@/components/manager/guest-management-workspace";
 // stay history, service history, explicit preferences, and a financial summary
 // that only roles allowed to see reservation financials ever receive.
 type GuestProfile = { partyHistory?: RecordItem[]; mergedAliases?: RecordItem[]; guest: RecordItem; stays: RecordItem[]; stayCounts: { current: number; upcoming: number; completed: number; cancelled: number; noShow: number; }; requests: RecordItem[]; transportation: RecordItem[]; assignments: RecordItem[]; approvals: RecordItem[]; invoices: RecordItem[]; financial: { billed: number; paid: number; outstanding: number; } | null; requestOptions: string[]; financialVisible: boolean; }; type User = { id: string; name?: string | null; email?: string | null; role: Role; }; // Roadmap Phase 7 — forecast shortage suggestion (GET /api/inventory/purchase-orders).
@@ -63,7 +66,7 @@ export function badgeLabel(count: number) { return count > 99 ? "99+" : String(c
 export function countUniqueNotifications(notifications: readonly { id: unknown; }[] | null | undefined) { const seen = new Set<string>(); for (const notice of notifications ?? []) seen.add(String(notice?.id)); return seen.size; } // Header notification bell — exactly ONE badge for the aggregate live-alert
 // count, never one pill per notification source. The numeral is aria-hidden;
 // the button label carries the count for screen readers.
-export function HeaderNotificationBell({ count, expanded, onToggle, buttonRef }: { count: number; expanded: boolean; onToggle: () => void; buttonRef?: React.RefObject<HTMLButtonElement>; }) { return <HavenNotificationBell count={count} expanded={expanded} onToggle={onToggle} buttonRef={buttonRef} className="icon-button" badgeClassName="nav-badge" />; } // Alert-id prefixes that carry operational risk or a decision waiting →
+export function HeaderNotificationBell({ count, expanded, onToggle, buttonRef }: { count: number; expanded: boolean; onToggle: () => void; buttonRef?: React.RefObject<HTMLButtonElement | null>; }) { return <HavenNotificationBell count={count} expanded={expanded} onToggle={onToggle} buttonRef={buttonRef} className="icon-button" badgeClassName="nav-badge" />; } // Alert-id prefixes that carry operational risk or a decision waiting →
 // warning tone (longer auto-dismiss) instead of plain info.
 const ALERT_TOAST_TONES = ["manager-maintenance-", "manager-escalation-", "manager-room-risk-", "manager-approval-", "refund-", "balance-", "room-block-"]; export function ManagerSidebarNav({ items, section, onSelect, badges, forecastView, onForecastView }: {
   items: typeof nav; section: Section; onSelect: (section: Section) => void; badges: Partial<Record<Section, number>>;
@@ -120,6 +123,11 @@ const requestStamp = new Intl.DateTimeFormat("en-PH", { month: "short", day: "nu
 // the amount. Badges mirror the server-side distinction (exception_approval_id).
 // Exported for the jsdom queue-badge test (approvals-view.test.tsx).
 export const refundBasisBadge = (item: RecordItem) => {
+  const finance = refundHandoffLabel(item.finance_handoff_status ? String(item.finance_handoff_status) : null, "staff");
+  if (!finance) return refundPolicyBadge(item);
+  return <>{refundPolicyBadge(item)} <StatusBadge status={`finance_${String(item.finance_handoff_status)}`} label={finance} title="Finance owns this payout. The Owner records Finance's outcome." /></>;
+};
+const refundPolicyBadge = (item: RecordItem) => {
   if (!item.exception_approval_id) return <StatusBadge status="within_policy" label="Within policy" title="Computed from the reservation's frozen cancellation policy — no Manager approval required" />;
   if (item.approval_status === "pending") return <StatusBadge status="approval_required" label="Manager approval required" title="Awaiting Manager review before this refund can exist" />;
   return <StatusBadge status="approved_exception" label="Approved exception" title={`Manager-approved exception${Number(item.normal_policy_amount || 0) > 0 ? ` — policy amount was ${pesoExact(item.normal_policy_amount)}` : ""}`} />;
@@ -206,7 +214,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   }, [section]); const [roster, setRoster] = useState(false); const [arrival, setArrival] = useState<{ item: RecordItem; exceptionType?: string | null; } | null>(null); // Wizard progress per reservation so closing and reopening Assign & Check In resumes
   // where the front desk left off (in-memory only; cleared on successful check-in).
   // One slot per reservation — peeking at another guest mid-arrival never clobbers it.
-  const [arrivalResume, setArrivalResume] = useState<Record<string, ArrivalProgress>>({}); const [booking, setBooking] = useState<{ source: BookingSource; guest?: BookingGuest } | null>(null); // Extend-stay dialog state: the open reservation plus its departure trips
+  const [arrivalResume, setArrivalResume] = useState<Record<string, ArrivalProgress>>({}); const [bookingOversight, setBookingOversight] = useState(false); const [booking, setBooking] = useState<{ source: BookingSource; guest?: BookingGuest } | null>(null); // Extend-stay dialog state: the open reservation plus its departure trips
   // (flagged, never rescheduled) — populated from the detail modal.
   const [extendStayOpen, setExtendStayOpen] = useState<{ reservation: RecordItem; transportation?: RecordItem[]; } | null>(null); const [scanOpen, setScanOpen] = useState(false); const [paymentDetails, setPaymentDetails] = useState<RecordItem | null>(null); const [collapsed, setCollapsed] = useState(false); const [myShift, setMyShift] = useState<{ open: boolean; mine: boolean; location: string | null; opened_at: string | null; staff_name: string | null; staff_user_id: string | null; } | null>(null); // Roadmap Phase 7 — inventory replenishment suggestions + draft POs
   // (Manager/Owner/Admin; advisory strip + draft creation, never submission).
@@ -302,11 +310,11 @@ const required = (message = "This field is required.") => (v: string | number | 
   const financialAuthority = canProcessRefund(user.role); const cashHandling = canCollectPayment(user.role); const operational = canManageReservation(user.role); // Mirror of canManageCatalog in lib/admin-route (server-only module, so not
   // importable here). guardCatalog re-checks it and admin_create_room /
   // admin_update_room_metadata gate on it again.
-  const catalogAuthority = ["owner", "admin", "manager"].includes(user.role); const load = useCallback(async (quiet = false) => { if (!quiet) { setLoading(true); setLoadError(""); } if (section === "room_rack") { setRackRefreshVersion(value => value + 1); if (!quiet) setLoading(false); return; } if (section === "hotel_operations" || section === "inventory" || section === "team_operations" || section === "lost_found" || section === "room_types" || section === "reservations" && user.role === "front_desk" || section === "transport_services" || section === "request_types" || section === "transportation" || section === "insights" || section === "ai" || section === "staff_duty" || section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role)) { if (!quiet) setLoading(false); return; } const accounting = isAccountingSection(section), approvals = section === "approvals"; const deskDrawer = section === "cash_shifts" && user.role === "front_desk"; const url = section === "overview" || section === "reports" ? "/api/manager_dashboard" : deskDrawer ? "/api/front-desk/cash-drawer" : accounting ? "/api/accounting/ledger" + "?section=" + section : approvals ? "/api/manager/approvals" : `/api/resources/${section}`; try { const res = await fetchPublic(url, { cache: "no-store" }); const body = await readResponse(res).catch(() => ({})); if (!res.ok) throw new Error(body.error ?? "Unable to load this module."); if (accounting) { if (deskDrawer) setCashDrawerLedger(body.data); else setLedger(body.data); if (section === "cash_shifts") setCashRefreshError(""); } else if (section === "overview" || section === "reports") { setDashboard(body.data); setMode(body.mode || "demo"); } else {
+  const catalogAuthority = ["owner", "admin", "manager"].includes(user.role); const load = useCallback(async (quiet = false) => { if (!quiet) { setLoading(true); setLoadError(""); } if (section === "room_rack") { setRackRefreshVersion(value => value + 1); if (!quiet) setLoading(false); return; } if (section === "hotel_operations" || section === "inventory" || section === "team_operations" || section === "lost_found" || section === "room_types" || section === "reservations" && (user.role === "front_desk" || user.role === "accounting" || user.role === "manager" && !bookingOversight) || section === "transport_services" || section === "request_types" || section === "transportation" || section === "insights" || section === "ai" || section === "staff_duty" || section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role)) { if (!quiet) setLoading(false); return; } const accounting = isAccountingSection(section), approvals = section === "approvals"; const deskDrawer = section === "cash_shifts" && user.role === "front_desk"; const url = section === "overview" || section === "reports" ? "/api/manager_dashboard" : deskDrawer ? "/api/front-desk/cash-drawer" : accounting ? "/api/accounting/ledger" + "?section=" + section : approvals ? "/api/manager/approvals" : `/api/resources/${section}`; try { const res = await fetchPublic(url, { cache: "no-store" }); const body = await readResponse(res).catch(() => ({})); if (!res.ok) throw new Error(body.error ?? "Unable to load this module."); if (accounting) { if (deskDrawer) setCashDrawerLedger(body.data); else setLedger(body.data); if (section === "cash_shifts") setCashRefreshError(""); } else if (section === "overview" || section === "reports") { setDashboard(body.data); setMode(body.mode || "demo"); } else {
     if (sectionRef.current === section) setItems(body.data);
     if (section === "housekeeping_tasks") setQueueStale(false);
   }
-  setLoadError(""); } catch (cause) { if (quiet && section === "housekeeping_tasks") setQueueStale(true); if (quiet && section === "cash_shifts") setCashRefreshError(userMessage(cause, "Unable to refresh cash ledger.")); if (!quiet) setLoadError(userMessage(cause, "Unable to reach the hotel service. Check your connection and try again.")); } finally { if (!quiet) setLoading(false); } }, [section, user.role]); // Header pill: the shared drawer state (one open shift property-wide), polled
+  setLoadError(""); } catch (cause) { if (quiet && section === "housekeeping_tasks") setQueueStale(true); if (quiet && section === "cash_shifts") setCashRefreshError(userMessage(cause, "Unable to refresh cash ledger.")); if (!quiet) setLoadError(userMessage(cause, "Unable to reach the hotel service. Check your connection and try again.")); } finally { if (!quiet) setLoading(false); } }, [section, user.role, bookingOversight]); // Header pill: the shared drawer state (one open shift property-wide), polled
   // like the section data and refreshed immediately after open/close below.
   // `mine` tells whether the signed-in cashier opened it; non-openers see who did.
   const refreshShiftStatus = useCallback(async () => { try { const response = await fetchPublic("/api/accounting/cash-shifts", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body.data) setMyShift({ open: Boolean(body.data.open), mine: Boolean(body.data.mine), location: body.data.shift?.location ?? null, opened_at: body.data.shift?.opened_at ?? null, staff_name: body.data.shift?.staff_name ?? null, staff_user_id: body.data.shift?.staff_user_id ?? null }); } catch { } }, []); useEffect(() => { if (!cashHandling) return; const initial = window.setTimeout(() => refreshShiftStatus(), 0); const timer = window.setInterval(refreshShiftStatus, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [cashHandling, refreshShiftStatus]); useEffect(() => { const initial = window.setTimeout(() => load(), 0); const timer = window.setInterval(() => load(true), 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [load]);
@@ -371,10 +379,6 @@ const required = (message = "This field is required.") => (v: string | number | 
   const handleArrivalProgress = useCallback((p: ArrivalProgress) => { setArrivalResume(prev => { const old = prev[arrivalKey]; return old && old.step === p.step && old.selected === p.selected && old.exceptionMode === p.exceptionMode ? prev : { ...prev, [arrivalKey]: p }; }); }, [arrivalKey]);
   function openWalkInDialog() { setBooking({ source: "Walk-In" }); }
   function createReservation() { setBooking({ source: "Front Desk" }); }
-  function bookForGuest(guest: RecordItem) {
-    setGuestProfile(null);
-    setBooking({ source: "Front Desk", guest: { id: String(guest.id), name: String(guest.name), email: typeof guest.email === "string" ? guest.email : null, phone: typeof guest.phone === "string" ? guest.phone : null } });
-  }
   async function handleBookingCreated(created: CreatedBooking) {
     setBooking(null);
     notify(created.source === "Walk-In" ? "Walk-in " + created.confirmation_number + " created · " + peso(created.total) + " due at check-in." : "Reservation " + created.confirmation_number + " created.");
@@ -819,17 +823,16 @@ const required = (message = "This field is required.") => (v: string | number | 
       {historyOpen && <NotificationHistoryModal open onClose={() => setHistoryOpen(false)} density="internal" items={(dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) }))} onOpenItem={(item) => { markStaffRead([item.id]); const target = (dashboard?.notifications ?? []).find((entry) => String(entry.id) === item.id); setHistoryOpen(false); if (target) { if (target.section === "reports") setReportEntry("operational"); setSection(target.section); setMenu(false); } }} onMarkAllRead={(ids) => markStaffRead(ids)} returnFocusRef={staffBellBtn} />}
       {paymentTarget && <PaymentCollectionDialog reservation={paymentTarget} role={user.role} onClose={() => setPaymentTarget(null)} onSaved={() => { void load(true); void refreshShiftStatus(); if(detail) void viewReservation(detail.reservation); }} />}
       <ToastStack controller={toastController} />
-      <div className="workspace-body">
-        {user.role === "front_desk" && isFrontOfficeSection(section) && <FrontOfficeNavigation section={section} onNavigate={next => { if (next !== section) { setRackEntry(null); setSection(next); } }} />}
+      <div className={`workspace-body${section === "transportation" ? " transportation-body" : ""}`}>
         {section === "reconciliation" && financialAuthority && <CashExceptionsPanel />}
 
         {section === "inventory" ? <>
           <StockIntegrityPanel role={user.role} refreshVersion={stockRefreshVersion} />
           {replenishmentRoles && (replenishmentError ? <div className="rack-error" role="alert"><p>{replenishmentError}</p><button type="button" onClick={() => void refreshReplenishment()}>Retry delivery records</button></div> : replenishment && <InventoryReplenishment replenishment={replenishment} receivingOnly={user.role === "housekeeping"} receivePo={receivePo} cancelPo={cancelPo} />)}
-        </> : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={commandTransport ? "today" : "all"} /> : section === "insights" ? <PredictiveInsightsPanel view={forecastView} onViewChange={setForecastView} onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAiPanel userName={user.name} onOpenQueue={(queue) => setSection(queue)} /> : section === "staff_duty" ? <StaffDutyPanel /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? request => escalateGuestRequest(request as unknown as RecordItem) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" onNavigate={commandNavigate} onScan={() => setScanOpen(true)} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} /> : loading ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingShift userId={user.id} staffName={user.name} onStartTask={task => operateHousekeeping(task, "start")} onOpenTasks={room => {
+        </> : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={commandTransport ? "today" : "all"} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView} onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAiPanel userName={user.name} onOpenQueue={(queue) => setSection(queue)} /> : section === "staff_duty" ? <StaffDutyPanel /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? request => escalateGuestRequest(request as unknown as RecordItem) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" onNavigate={commandNavigate} onScan={() => setScanOpen(true)} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id })} /> : loading ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingShift userId={user.id} staffName={user.name} onStartTask={task => operateHousekeeping(task, "start")} onOpenTasks={room => {
           if (room !== undefined) setSearchForSection("housekeeping_tasks", room);
           setSection("housekeeping_tasks");
-        }} readiness={overview} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : user.role === "accounting" ? <Reports data={dashboard!} role={user.role} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} initialTab={commandFinance ? "audit" : "handover"} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager","accounting"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && rackEntry !== null) ? <FrontOfficeRack key={section} refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id })} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onNewReservation={() => void createReservation()} onWalkIn={section === "reservations" ? openWalkInDialog : undefined} onCheckOut={item => void checkOut(item)} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={filtered} search={search} setSearch={setSearch} review={reviewManagerApproval} execute={executeManagerApproval} recordAcceptance={recordUpgradeAcceptance} financialExecute={executeManagerFinancialApproval} escalateOwner={escalateOwner} executeException={executeException} canReview={user.role === "manager"} canExecute={operational} canFinancialExecute={financialAuthority} actorId={user.id} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={financialAuthority} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} /> : <ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} createMaintenance={createMaintenance} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={financialAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} coordinateMaintenance={coordinateMaintenance} housekeepingAction={operateHousekeeping} maintenanceAction={operateMaintenance} createReservation={createReservation} openWalkIn={openWalkInDialog} canMaintain={user.role === "maintenance"} canAssignOthers={false} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} />}
+        }} readiness={overview} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : user.role === "accounting" ? <Reports data={dashboard!} role={user.role} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} initialTab={commandFinance ? "audit" : "handover"} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager","accounting"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight || user.role === "accounting") ? <FrontOfficeRack key={section} refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id })} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void checkOut(item) : undefined} onScan={user.role === "accounting" ? undefined : () => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={filtered} search={search} setSearch={setSearch} review={reviewManagerApproval} execute={executeManagerApproval} recordAcceptance={recordUpgradeAcceptance} financialExecute={executeManagerFinancialApproval} escalateOwner={escalateOwner} executeException={executeException} canReview={user.role === "manager"} canExecute={operational} canFinancialExecute={financialAuthority} actorId={user.id} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={financialAuthority} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)} /> : <ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} createMaintenance={createMaintenance} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={financialAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} coordinateMaintenance={coordinateMaintenance} housekeepingAction={operateHousekeeping} maintenanceAction={operateMaintenance} createReservation={createReservation} openWalkIn={openWalkInDialog} canMaintain={user.role === "maintenance"} canAssignOthers={false} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} />}
       </div>
     {section === "maintenance_orders" && (user.role === "maintenance" || user.role === "manager") && <PreventiveWorkPanel role={user.role} actorId={user.id} />}
     </main>
@@ -854,7 +857,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     {scanOpen && <QrScannerModal onClose={() => setScanOpen(false)} onCta={scanCta} />}
     {roster && <RoomRosterPanel onClose={() => { setRoster(false); void load(true); }} />}
     {detail && <ReservationDetailModal key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => setDetail(null)} checkIn={openArrival} closeReservation={closeReservation} collectPayment={collectPayment} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={checkOut} recoverTurnover={recoverTurnover} canRecoverTurnover={user.role === "front_desk"} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />}
-    {guestProfile && <GuestProfileModal profile={guestProfile} role={user.role} close={() => setGuestProfile(null)} onViewReservation={id => { setGuestProfile(null); viewReservation({ id }); }} onBookAgain={user.role === "front_desk" ? () => bookForGuest(guestProfile.guest) : undefined} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
+    {guestProfile && <GuestProfileModal profile={guestProfile} role={user.role} close={() => setGuestProfile(null)} onViewReservation={id => { setGuestProfile(null); viewReservation({ id }); }} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
     {arrival && <FrontDeskArrivalDialog key={arrivalKey} reservationId={String(arrival.item.id)} guestName={String(arrival.item.guest_name ?? "Guest")} exceptionType={arrival.exceptionType} askForm={dialogs.askForm} resume={arrivalResume[arrivalKey] ?? null} onProgress={handleArrivalProgress} onClose={() => setArrival(null)} onCheckedIn={handleCheckedIn} />}
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
     {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation} onClose={() => setExtendStayOpen(null)} onDone={async message => { notify(message); await viewReservation(extendStayOpen.reservation); await load(true); }} />}
@@ -1342,79 +1345,82 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
   // Booking request chips remain available before operational request rows are created.
   const requestOptions = (Array.isArray(reservation.request_options) ? reservation.request_options : []).map(String); // Frozen nightly rates (rate plans) — uniform stays show one rate, mixed-rate
   // stays show each night. Legacy rows have none and fall back to the total.
-  const frozenNightly = parseFrozenRates(reservation.nightly_rates); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()); const arrivalToday = String(reservation.check_in) === today && ["confirmed", "checked_in"].includes(String(reservation.status)); const departureToday = String(reservation.check_out) === today && ["confirmed", "checked_in"].includes(String(reservation.status)); return <Modal isOpen onClose={close} title={label(reservation.confirmation_number || reservation.id)} description={`${label(reservation.source)} reservation`} size="xl" headerVariant="branded" className="reservation-detail-modal" footer={<div className="room-action-footer">
+  const frozenNightly = parseFrozenRates(reservation.nightly_rates);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  const arrivalToday = String(reservation.check_in) === today && ["confirmed", "checked_in"].includes(String(reservation.status));
+  const departureToday = String(reservation.check_out) === today && ["confirmed", "checked_in"].includes(String(reservation.status));
+  const checkInDate = String(reservation.check_in ?? "");
+  const checkOutDate = String(reservation.check_out ?? "");
+  const datedStay = /^\d{4}-\d{2}-\d{2}/.test(checkInDate) && /^\d{4}-\d{2}-\d{2}/.test(checkOutDate);
+  const stayRange = !datedStay ? `${label(reservation.check_in)} – ${label(reservation.check_out)}`
+    : checkInDate.slice(0, 7) === checkOutDate.slice(0, 7) ? `${fmtDate(checkInDate)}–${Number(checkOutDate.slice(8, 10))}, ${checkOutDate.slice(0, 4)}`
+    : checkInDate.slice(0, 4) === checkOutDate.slice(0, 4) ? `${fmtDate(checkInDate)} – ${fmtDate(checkOutDate)}, ${checkOutDate.slice(0, 4)}`
+    : `${fmtDate(checkInDate)}, ${checkInDate.slice(0, 4)} – ${fmtDate(checkOutDate)}, ${checkOutDate.slice(0, 4)}`;
+  const [activeTab, setActiveTab] = useState<"overview" | "payments" | "requests" | "history">("overview");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const tabId = useId();
+  const tabs = ["overview", "payments", "requests", "history"] as const;
+  const hasTools = Boolean((viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = tabs.length - 1;
+    else return;
+    event.preventDefault();
+    setActiveTab(tabs[next]);
+    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
+  };
+  return <Modal isOpen onClose={close} title={label(reservation.confirmation_number || reservation.id)} titleSuffix={<span className="rd-header-status"><StatusBadge status={String(reservation.status)} label={label(reservation.status)} /></span>} description={`${label(reservation.source)} reservation`} size="xl" headerVariant="branded" className="reservation-detail-modal" footer={<div className="room-action-footer">
     {roomConflict && <HavenErrorAlert title={roomConflict} />}
     <div className="reservation-detail-actions">
-      {viewGuestProfile && reservation.guest_id && <button className="btn btn-soft rd-action" onClick={() => viewGuestProfile(String(reservation.guest_id))}>
-        Guest profile
-      </button>}
-      {canManage && confirmed && <button className="btn btn-soft rd-action" onClick={async () => {
-        setRoomConflict(undefined);
-        setRoomConflict(await assignRoom(reservation));
-      }}>
-        {reservation.room_number ? "Reassign room" : "Pre-assign room"}
-      </button>}
-      {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button className="btn btn-soft rd-action" onClick={() => updateGuest(reservation)}>
-        Update guest details
-      </button>}
-      {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button className="btn btn-soft rd-action" onClick={() => routeRequest(reservation)}>
-        Route request
-      </button>}
-      {canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0 && <button className="btn btn-soft rd-action" onClick={() => collectPayment(reservation)}>
-        Collect payment
-      </button>}
-      {canManage && inHouse && <button className="btn btn-soft rd-action" onClick={() => postCharge(reservation)}>
-        Post charge
-      </button>}
-      {canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled") && <button className="btn btn-soft rd-action" title="This departure has no active housekeeping turnover." onClick={() => recoverTurnover(reservation)}>
-        Create room turnover
-      </button>}
-      {canAdjust && <button className="btn btn-soft rd-action" onClick={() => recordAdjustment(String(reservation.id))}>
-        Adjust folio
-      </button>}
-      {canIssueDocument && detail.invoice && <button className="btn btn-soft rd-action" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>
-        {checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}
-      </button>}
-      {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft rd-action" />}
-      {canManage && inHouse && <button className="btn btn-soft rd-action" onClick={async () => {
-        const conflict = await changeRoom(reservation);
-        if (conflict !== null) setRoomConflict(conflict);
-      }}>
-        {roomConflict ? "Refresh eligible rooms" : "Change room"}
-      </button>}
-      {canManage && inHouse && <button className="btn btn-soft rd-action" onClick={() => extendStay(reservation)}>
-        Extend stay
-      </button>}
-      {canManage && active && <>
-        <button className="btn btn-soft danger-action rd-action-danger" onClick={() => closeReservation("cancelled")}>
-          Cancel reservation
-        </button>
-        {confirmed && <button className="btn btn-soft rd-action" onClick={() => closeReservation("no_show")}>
-          Mark no-show
-        </button>}
-      </>}
-      {canManage && confirmed && <button className="btn btn-accent rd-action-primary" onClick={() => checkIn(reservation)}>
-        Assign & check in
-      </button>}
-      {canManage && inHouse && <button className="btn btn-accent rd-action-primary" onClick={() => checkOut(reservation)}>
-        Complete checkout
-      </button>}
+    {hasTools && <div className="rd-footer-tools">
+      <button type="button" className="btn btn-soft rd-tools-toggle" aria-expanded={toolsOpen} aria-controls={`${tabId}-tools`} onClick={() => setToolsOpen(open => !open)}>Reservation tools <ChevronDown size={15} aria-hidden="true" /></button>
+      {toolsOpen && <div id={`${tabId}-tools`} className="rd-tools-actions">
+        {viewGuestProfile && reservation.guest_id && <button type="button" className="btn btn-soft" onClick={() => viewGuestProfile(String(reservation.guest_id))}>Guest profile</button>}
+        {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={async () => { setRoomConflict(undefined); setRoomConflict(await assignRoom(reservation)); }}>{reservation.room_number ? "Reassign room" : "Pre-assign room"}</button>}
+        {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => updateGuest(reservation)}>Update guest details</button>}
+        {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => routeRequest(reservation)}>Route request</button>}
+        {canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0 && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Collect payment</button>}
+        {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => postCharge(reservation)}>Post charge</button>}
+        {canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled") && <button type="button" className="btn btn-soft" title="This departure has no active housekeeping turnover." onClick={() => recoverTurnover(reservation)}>Create room turnover</button>}
+        {canAdjust && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => recordAdjustment(String(reservation.id))}>Adjust folio</button>}
+        {canIssueDocument && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>{checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}</button>}
+        {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
+        {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={async () => { const conflict = await changeRoom(reservation); if (conflict !== null) setRoomConflict(conflict); }}>{roomConflict ? "Refresh eligible rooms" : "Change room"}</button>}
+        {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => extendStay(reservation)}>Extend stay</button>}
+        {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={() => closeReservation("no_show")}>Mark no-show</button>}
+      </div>}
+    </div>}
+    <button type="button" className="btn btn-soft rd-action-close" onClick={close}>Close</button>
+    {canManage && active && <>
+      <button type="button" className="btn btn-soft danger-action rd-action-danger" onClick={() => closeReservation("cancelled")}>
+        Cancel reservation
+      </button>
+    </>}
+    {canManage && confirmed && <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkIn(reservation)}>
+      Assign & check in
+    </button>}
+    {canManage && inHouse && <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkOut(reservation)}>
+      Complete checkout
+    </button>}
     </div>
   </div>}>
-    <div className="rd-meta">
-      <span className="rd-eyebrow">Reservation</span>
-      <StatusBadge status={String(reservation.status)} label={label(reservation.status)} />
-      {arrivalToday && <span className="arrival-chip warn">Arrival today</span>}
-      {departureToday && <span className="arrival-chip warn">Departure today</span>}
+    <div className="rd-stay-strip" aria-label="Reservation at a glance">
+      <div><span>Guest</span><strong>{label(reservation.guest_name)}</strong></div>
+      <div><span>Room</span><strong>{label(reservation.room_type)}{reservation.room_number ? ` · ${label(reservation.room_number)}` : " · Not assigned"}</strong></div>
+      <div><span>Stay</span><strong>{stayRange}</strong></div>
+      <div><span>Guests</span><strong>{label(reservation.guests)}</strong></div>
+      {(arrivalToday || departureToday) && <div className="rd-stay-alerts">{arrivalToday && <span className="arrival-chip warn">Arrival today</span>}{departureToday && <span className="arrival-chip warn">Departure today</span>}</div>}
     </div>
-    {oversight && <ReservationLifecycle detail={detail} />}
-    <ReservationActivity reservation={reservation} assignments={detail.assignments} payments={detail.payments} closedAt={detail.closedAt} />
-    {(canManage || oversight) && <ReservationPartyPanel reservationId={reservation.id} editable={canManage && (confirmed || inHouse)} canSetDnd={canSetDnd} />}
-    {oversight&&<ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
-    {canManage && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id} mode={inHouse ? "checkOut" : "checkIn"} />}
-    {canManage && inHouse && <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />}
-    <AmenitySnapshot value={reservation.amenity_snapshot} /><div className="reservation-detail-grid rd-grid">
-      <section className="rd-card">
+    <div className="rd-tabs" role="tablist" aria-label="Reservation details">
+      {tabs.map((tab, index) => <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)} onKeyDown={event => onTabKeyDown(event, index)}>{tab === "overview" ? "Overview" : tab === "payments" ? "Payments" : tab === "requests" ? "Requests" : "History"}</button>)}
+    </div>
+    <div role="tabpanel" id={`${tabId}-panel-overview`} aria-labelledby={`${tabId}-tab-overview`} hidden={activeTab !== "overview"} className="rd-tab-panel">
+    <div className="reservation-detail-grid rd-grid">
+      {canManage && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id} mode={inHouse ? "checkOut" : "checkIn"} variant="review" />}
+      <section className="rd-card rd-stay-card">
         <h3><BedDouble size={15} aria-hidden="true" /> Stay summary</h3>
         <dl>
           <div>
@@ -1458,7 +1464,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           </div>
         </dl>
       </section>
-      {detail.guest && <section className="rd-card">
+      {detail.guest && <section className="rd-card rd-contact-card">
         <h3><Users size={15} aria-hidden="true" /> Guest contact</h3>
         <dl>
           <div>
@@ -1487,7 +1493,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           </div>
         </dl>
       </section>}
-      <section className="rd-card">
+      <section className="rd-card rd-payment-card">
         <h3><Wallet size={15} aria-hidden="true" /> Payment summary</h3>
         <dl>
           <div>
@@ -1522,7 +1528,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           </div>
         </dl>
       </section>
-      <section className="rd-card">
+      <section className="rd-card rd-requests-card">
         <h3><ClipboardCheck size={15} aria-hidden="true" /> Requests and notes</h3>
         {requestOptions.length > 0 && <div className="detail-request-chips">
           <b>Requested at booking:</b>
@@ -1538,7 +1544,25 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           {label(reservation.cancellation_reason)}
         </p>}
       </section>
+      <section className="rd-card rd-room-card">
+        <h3><DoorClosed size={15} aria-hidden="true" /> Room assignment</h3>
+        <dl>
+          <div><dt>Assigned room</dt><dd>{reservation.room_number ? `Room ${label(reservation.room_number)}` : "Not assigned"}</dd></div>
+          <div><dt>Reserved type</dt><dd>{label(reservation.room_type)}</dd></div>
+          {detail.room && <>
+            <div><dt>Room status</dt><dd><StatusBadge status={String(detail.room.status)} label={label(detail.room.status)} /></dd></div>
+            <div><dt>Housekeeping</dt><dd>{label(detail.room.housekeeping)}</dd></div>
+          </>}
+        </dl>
+      </section>
     </div>
+    <AmenitySnapshot value={reservation.amenity_snapshot} />
+    {(canManage || oversight) && <ReservationPartyPanel reservationId={reservation.id} editable={canManage && (confirmed || inHouse)} canSetDnd={canSetDnd} variant="review" />}
+    {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
+    </div>
+    <div role="tabpanel" id={`${tabId}-panel-payments`} aria-labelledby={`${tabId}-tab-payments`} hidden={activeTab !== "payments"} className="rd-tab-panel rd-tab-list">
+    {canManage && inHouse && <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />}
+    {!detail.charges.length && !detail.adjustments.length && !detail.payments.length && !detail.refunds.length && !detail.documents.length && <p className="rd-empty">No financial activity recorded for this reservation.</p>}
     {detail.charges.length > 0 && <section className="reservation-payment-history rd-list">
       <h3><ReceiptText size={15} aria-hidden="true" /> Folio charges</h3>
       {detail.charges.map(charge => <div className="rd-row" key={charge.id}>
@@ -1628,6 +1652,9 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
       </div>)}
     </section>}
+    </div>
+    <div role="tabpanel" id={`${tabId}-panel-requests`} aria-labelledby={`${tabId}-tab-requests`} hidden={activeTab !== "requests"} className="rd-tab-panel rd-tab-list">
+    {!detail.changeRequests.length && !detail.requests.length && !(oversight && canViewTransportation && detail.transportation?.length) && <p className="rd-empty">No guest request activity recorded. Booking notes remain in Overview.</p>}
     {detail.changeRequests.length > 0 && <section className="reservation-payment-history rd-list">
       <h3><CalendarCheck size={15} aria-hidden="true" /> Guest change requests</h3>
       {detail.changeRequests.map(request => <div className="rd-row" key={request.id}>
@@ -1643,6 +1670,24 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
       </div>)}
     </section>}
+    {detail.requests.length > 0 && <section className="reservation-payment-history rd-list">
+      <h3><Bell size={15} aria-hidden="true" /> Guest requests</h3>
+      {detail.requests.map(request => <div className="rd-row" key={request.id}>
+        <div className="rd-row-main"><span className="rd-row-title">{label(request.request)} <span className="rd-row-sub">· {label(request.department)}</span></span></div>
+        <div className="rd-row-foot"><StatusBadge status={String(request.status)} label={label(request.status)} /></div>
+      </div>)}
+    </section>}
+    {oversight && canViewTransportation && detail.transportation && detail.transportation.length > 0 && <section className="reservation-payment-history rd-list">
+      <h3><CarTaxiFront size={15} aria-hidden="true" /> Transportation</h3>
+      {detail.transportation.map(trip => <div className="rd-row" key={trip.id}>
+        <div className="rd-row-main"><span className="rd-row-title">{label(trip.service_type)} <span className="rd-row-sub">· {label(trip.pickup_location)} → {label(trip.dropoff_location)} · {label(trip.pickup_date)}{trip.pickup_time ? ` ${label(trip.pickup_time)}` : ""} · {label(trip.driver_name || "No driver assigned")}{Number(trip.fare_amount || 0) > 0 ? ` · ${peso(trip.fare_amount)}` : ""}</span></span></div>
+        <div className="rd-row-foot"><StatusBadge status={String(trip.status).toLowerCase()} label={label(trip.status)} /></div>
+      </div>)}
+    </section>}
+    </div>
+    <div role="tabpanel" id={`${tabId}-panel-history`} aria-labelledby={`${tabId}-tab-history`} hidden={activeTab !== "history"} className="rd-tab-panel rd-tab-list">
+    {oversight && <ReservationLifecycle detail={detail} />}
+    <ReservationActivity reservation={reservation} assignments={detail.assignments} payments={detail.payments} closedAt={detail.closedAt} />
     <details className="reservation-payment-history rd-list reservation-room-history">
       <summary><DoorClosed size={15} aria-hidden="true" /> Room history · {detail.assignments.length} recorded allocations</summary>
       {!detail.assignments.length && <p>No room allocations recorded.</p>}
@@ -1658,19 +1703,6 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
       </div>)}
     </details>
-    {detail.requests.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><Bell size={15} aria-hidden="true" /> Guest requests</h3>
-      {detail.requests.map(request => <div className="rd-row" key={request.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(request.request)} <span className="rd-row-sub">· {label(request.department)}</span>
-          </span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(request.status)} label={label(request.status)} />
-        </div>
-      </div>)}
-    </section>}
     {oversight && <section className="reservation-payment-history rd-list">
       <h3><BedDouble size={15} aria-hidden="true" /> Room &amp; readiness</h3>
       <div className="rd-row">
@@ -1694,22 +1726,6 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
         <div className="rd-row-foot">
           <StatusBadge status={String(order.status)} label={label(order.status)} />
-        </div>
-      </div>)}
-    </section>}
-    {oversight && canViewTransportation && detail.transportation && detail.transportation.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><CarTaxiFront size={15} aria-hidden="true" /> Transportation</h3>
-      {detail.transportation.map(trip => <div className="rd-row" key={trip.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(trip.service_type)} <span className="rd-row-sub">· {label(trip.pickup_location)} →{" "}
-              {label(trip.dropoff_location)} · {label(trip.pickup_date)}
-              {trip.pickup_time ? ` ${label(trip.pickup_time)}` : ""} · {label(trip.driver_name || "No driver assigned")}
-              {Number(trip.fare_amount || 0) > 0 ? ` · ${peso(trip.fare_amount)}` : ""}</span>
-          </span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(trip.status).toLowerCase()} label={label(trip.status)} />
         </div>
       </div>)}
     </section>}
@@ -1750,6 +1766,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
       </div>)}
     </section>}
+    </div>
   </Modal>;
 } // Exported for the jsdom render test (approvals-view.test.tsx); the dashboard
 // itself uses it internally.
@@ -2441,9 +2458,9 @@ function DocumentViewerModal({ item, close }: { item: RecordItem; close: () => v
 } // Consolidated guest dossier: everything comes from authoritative records — no
 // inferred preferences, no invented tiers. The financial summary renders only
 // when the server attached one (roles allowed to see reservation financials).
-function GuestProfileModal({ profile, role, close, onViewReservation, onBookAgain, refresh }: { profile: GuestProfile; role: Role; close: () => void; onViewReservation: (id: string) => void; onBookAgain?: () => void; refresh: () => void }) {
+function GuestProfileModal({ profile, role, close, onViewReservation, refresh }: { profile: GuestProfile; role: Role; close: () => void; onViewReservation: (id: string) => void; refresh: () => void }) {
   const canEditProfile = canEditGuestProfile(role);
-  const guest = profile.guest; const counts = profile.stayCounts; const identity = profile.stays.find(stay => stay.identity_status)?.identity_status; const active = profile.stays.filter(stay => ["pending", "confirmed", "checked_in"].includes(String(stay.status))); const past = profile.stays.filter(stay => !["pending", "confirmed", "checked_in"].includes(String(stay.status))).slice(0, 10); return <Modal isOpen onClose={close} title={label(guest.name)} description={`Guest profile · ${label(guest.loyalty_tier)} member · ${Number(guest.loyalty_points ?? 0).toLocaleString("en-PH")} pts`} size="lg" headerVariant="branded" className="approval-review-modal" footer={<><button className="btn btn-soft" onClick={close}>Close</button>{onBookAgain && <button className="btn btn-accent" onClick={onBookAgain}>Book again</button>}</>}>
+  const guest = profile.guest; const counts = profile.stayCounts; const identity = profile.stays.find(stay => stay.identity_status)?.identity_status; const active = profile.stays.filter(stay => ["pending", "confirmed", "checked_in"].includes(String(stay.status))); const past = profile.stays.filter(stay => !["pending", "confirmed", "checked_in"].includes(String(stay.status))).slice(0, 10); return <Modal isOpen onClose={close} title={label(guest.name)} description={`Guest profile · ${label(guest.loyalty_tier)} member · ${Number(guest.loyalty_points ?? 0).toLocaleString("en-PH")} pts`} size="lg" headerVariant="branded" className="approval-review-modal" footer={<><button className="btn btn-soft" onClick={close}>Close</button></>}>
     <div className="approval-review-grid">
       <section>
         <h3>Identity</h3>

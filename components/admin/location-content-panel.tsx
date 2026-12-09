@@ -5,7 +5,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
 import Image from "next/image";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { MapPin, Plus, RefreshCw, ArrowUpRight, ImageIcon, Pencil, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
@@ -25,6 +25,7 @@ const picture = { image_id: null, sample_image: null, image_alt: "" };
 const distance = { distance_m: null, distance_basis: "walking", distance_reviewed_at: null };
 
 export default function LocationContentPanel() {
+  const formId = `location-edit-form-${useId()}`;
   const [data, setData] = useState<LocationEditorData | null>(null), [tab, setTab] = useState<Kind | "images">("hotel"), [loading, setLoading] = useState(true), [error, setError] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null), [formError, setFormError] = useState(""), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false);
   const dialogs = useActionDialogs(), toasts = useToasts();
@@ -99,8 +100,8 @@ export default function LocationContentPanel() {
       <div className="le-list-heading"><h3>{tabs.find(([key]) => key === tab)?.[1]}</h3>{tab !== "hotel" && tab !== "images" && <button type="button" className="btn btn-accent" disabled={busy} onClick={() => open(tab)}><Plus size={16} />Add {singular[tab].toLowerCase()}</button>}</div>
       {tab === "images" ? <div className="le-images">{data.images.length ? data.images.map(image => { const used = [...data.places, ...data.routes].filter(item => item.image_id === image.id).length; return <article key={image.id} className="data-panel">{!image.deleting && <Image src={`/api/location/images/${image.id}?preview=1`} alt="Uploaded location content" width={240} height={150} unoptimized />}<p>{image.width} × {image.height} · {Math.ceil(image.bytes / 1024)} KB</p><p>{image.deleting ? "Private file cleanup pending" : used ? `Used in ${used} ${used === 1 ? "item" : "items"}` : "Unused private upload"}</p><button type="button" className="btn btn-soft" disabled={busy || used > 0} onClick={() => void removeImage(image.id)}>{image.deleting ? "Retry cleanup" : "Delete unused image"}</button></article>; }) : <div className="empty"><ImageIcon /><h3>No uploaded images.</h3><p>Upload a photo while editing a nearby place or route. Draft uploads stay private.</p></div>}</div> : <div className="le-list">{list.length ? list.map(row => <article className="data-panel le-row" key={row.id}><div><h3>{"origin_name" in row ? row.origin_name : row.name}{"featured" in row && row.featured && <span className="le-state">Featured</span>}</h3><p>{"address" in row ? row.address || "Address not configured" : "description" in row ? row.description : "slug" in row ? row.slug : ""}</p><p className="le-meta"><span className={`le-state le-${row.status}`}>{row.status === "published" ? "Published" : "Draft"}</span>{"sort_order" in row && <span>Order {row.sort_order}</span>}{"location_revision" in row && row.location_revision !== data.hotel?.location_revision && <span>Location review required</span>}</p></div><div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={() => open(tab as Kind, row)}><Pencil size={15} />Edit</button><button type="button" className="btn btn-soft" disabled={busy} onClick={() => void remove(tab as Kind, row)}><Trash2 size={15} />{tab === "hotel" ? "Clear location" : "Delete"}</button></div></article>) : <div className="empty"><MapPin /><h3>No content yet.</h3><p>{tab === "hotel" ? "The location configuration is unavailable. Check that the content migration is applied." : "Create a draft, add the details, then publish when it is ready."}</p></div>}</div>}
     </>}
-    <Modal isOpen={!!editing} onClose={() => void close()} title={editing ? `${editing.id ? "Edit" : "Add"} ${singular[editing.kind].toLowerCase()}` : "Edit content"} size="lg" className="location-edit-dialog" closeOnOverlayClick={!busy && !uploading} closeOnEscape={!busy && !uploading}>
-      {editing && <form className="location-form" onSubmit={event => void save(event)}>{formError && <HavenErrorAlert title="Check this content" body={formError} />}
+    <Modal isOpen={!!editing} onClose={() => void close()} title={editing ? `${editing.id ? "Edit" : "Add"} ${singular[editing.kind].toLowerCase()}` : "Edit content"} size="lg" className="location-edit-dialog" closeOnOverlayClick={!busy && !uploading} closeOnEscape={!busy && !uploading} footer={editing && <div className="le-form-actions"><button type="button" className="btn btn-soft" disabled={busy || uploading} onClick={() => void close()}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy || uploading}>{busy ? "Saving…" : uploading ? "Uploading…" : d.status === "published" ? "Save and publish" : "Save draft"}</button></div>}>
+      {editing && <form id={formId} className="location-form" onSubmit={event => void save(event)}>{formError && <HavenErrorAlert title="Check this content" body={formError} />}
         <fieldset disabled={busy || uploading}><legend>Content details</legend><div className="le-fields">
           {editing.kind === "route" ? field("origin_name", "Origin name", "text", true) : field("name", editing.kind === "hotel" ? "Hotel display name" : "Name", "text", true)}
           {select("status", "Publication status", [["draft", "Draft"], ["published", "Published"]])}
@@ -121,7 +122,6 @@ export default function LocationContentPanel() {
             {locationImageUrl({ image_id: d.image_id as string | null, sample_image: d.sample_image as LocationPlace["sample_image"] }, true) && <Image className="le-photo-preview" src={locationImageUrl({ image_id: d.image_id as string | null, sample_image: d.sample_image as LocationPlace["sample_image"] }, true)!} alt={String(d.image_alt || "Selected photo preview")} width={400} height={225} unoptimized />}
           </fieldset>
         </>}
-        <div className="le-form-actions"><button type="submit" className="btn btn-accent" disabled={busy || uploading}>{busy ? "Saving…" : uploading ? "Uploading…" : d.status === "published" ? "Save and publish" : "Save draft"}</button><button type="button" className="btn btn-soft" disabled={busy || uploading} onClick={() => void close()}>Cancel</button></div>
       </form>}
     </Modal>{dialogs.view}
   </section>;

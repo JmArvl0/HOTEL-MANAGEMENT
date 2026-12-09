@@ -4,6 +4,10 @@ A modular research-paper-style documentation of the Haven Hotel Management Syste
 a single-property hotel operations web application built on Next.js, TypeScript,
 PostgreSQL (Supabase), and NextAuth.js.
 
+The [8 December 2026 system evidence package](../docs/evidence/2026-12-08/README.md)
+contains dated screenshots, local test results, infrastructure references, and
+repository history, with fixture and hosted-validation limits stated explicitly.
+
 ## Contents
 
 | # | Chapter | File | Summary |

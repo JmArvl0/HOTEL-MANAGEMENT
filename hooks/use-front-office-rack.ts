@@ -23,7 +23,7 @@ const todayManila = () =>
  * and refreshes on the workspace 30s cadence. All writes happen in the
  * panel through the existing assign / check-in / prioritize routes.
  */
-export function useFrontOfficeRack() {
+export function useFrontOfficeRack(enabled = true) {
   const [from, setFrom] = useState(todayManila);
   // Free window length 1–14 days (the /api/rack cap); the range control
   // derives it from the picked end date.
@@ -37,6 +37,7 @@ export function useFrontOfficeRack() {
 
   const load = useCallback(
     async (quiet = false) => {
+      if (!enabled) return;
       if (!quiet) {
         setLoading(true);
         setError("");
@@ -53,10 +54,11 @@ export function useFrontOfficeRack() {
         if (!quiet) setLoading(false);
       }
     },
-    [from, days]
+    [from, days, enabled]
   );
 
   useEffect(() => {
+    if (!enabled) return;
     void load();
     const timer = window.setInterval(() => void load(true), 30000);
     return () => window.clearInterval(timer);

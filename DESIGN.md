@@ -275,8 +275,8 @@ when the card is narrower than 680px. The compact grid retains room, floor,
 status and stay information. A single result uses the large card automatically,
 and the Room card layout control can expand all results.
 
-Front Desk has local Rooms, Bookings and Guests navigation with an underlined
-current section. Bookings opens as a list and offers an explicit List and
+Front Desk uses the shared left sidebar for Room Management, Bookings and Guest
+Management. Bookings opens as a list and offers an explicit List and
 Calendar switch that keeps its search and queue. Peer metrics share a divided
 panel. Phone-sized booking and guest rows fit within the viewport, and the
 booking form keeps the selected quote next to Review reservation while completed
@@ -302,6 +302,24 @@ standalone source/owner form and filterable follow-up log. Guest and uploaded-ID
 forms preserve the existing portal/arrival shell. Labels, draft preservation,
 stable retry keys, truthful status/error feedback and keyboard focus are part of
 the workflow; no prototype/sample records are wired into production screens.
+
+**Staff Cash & Shifts integration (2026-12-05, local):** Front Desk and
+Accounting Shift history expands the selected ledger row in place, with its
+recorded count, variance and close note; the full record, movement list and
+Accounting reconciliation remain available through their existing controls.
+Search, status and page changes close the expansion. Operational Handover now
+opens with a role-scoped unresolved follow-up from authorized records, and its
+button focuses that record in the log. Owner Financial Overview adds read-only
+drawer counts and a searchable, expandable cash shift history from the Owner
+ledger. These views use the existing Cash & Shifts ivory/forest tokens and staff
+or Owner theme tokens in light and dark modes. Cash permissions are unchanged.
+Each Shift history control names its action (View details or Hide details); the
+expanded information sits in a labeled, inset surface with a border and brand
+accent so the clickable row and its contents remain visually distinct.
+The Shift history rows behave as a single-open disclosure: details slide open
+beneath the selected row and slide closed on repeat activation or a different
+selection. Escape closes an open row, and reduced-motion users get an immediate
+state change. Collapsed details stay outside keyboard and screen reader access.
 
 **Front Desk age verification (2026-11-22):** The Staying guests panel shows the
 scheduled check-in date and the primary guest's current age requirement. The
@@ -481,7 +499,64 @@ Canonical base (in `ui-primitives.css`, overrides the three legacy `.btn` blocks
 
 ## 6. Forms & modals
 
-Staff deposit/stay-payment details and pending reviews share `PaymentDetailsDialog`, matching the
+**Shared modal refinement (2026-11-29, local).** The shared `Modal` portal keeps
+a light white panel, ink branded header, cool-paper footer and 16px radius in
+both staff themes and guest flows. Staff modal titles use Inter; the guest
+display and the payment receipt's documented green/paper treatment remain
+scoped exceptions. Paired form controls start at the same top edge and use
+matching 44px field heights. Grouped reservation, room, arrival, change and
+settings facts use neutral cool-paper insets with a visible structural shadow;
+status colors remain on labels and decision states. The account modal keeps
+its own dark/light identity. The standalone 22-pattern, all-account preview is at
+`public/prototypes/haven-modal-system.html` and remains sample-only.
+
+The branded header is now the default for the shared `Modal`, `ConfirmDialog`,
+`PromptDialog` and `SelectDialog`; callers can still request a plain header.
+All shared dialog helpers place their actions in the non-scrolling footer,
+including form submit buttons associated with forms in the body. The light
+panel scopes ink primary and white secondary buttons in both staff themes.
+
+The live all-account rollout also places final actions from guest requests,
+transportation, account profile, admin location editing, catalog editors,
+room roster, cash reconciliation, refund payout, payment collection, handover,
+and QR results in the shared footer. Native form association keeps validation
+and submission working while the body scrolls. Local light-panel tokens protect
+role-specific forms from dark shell colors; neutral inset shadows now cover
+guest, owner, staff duty, cash, rate-plan, QR, and room-choice facts. Receipt,
+account, photo-lightbox, and session-expiry surfaces keep their purpose-specific
+skins and interaction patterns.
+
+In Bookings review, the approved layout uses the shared ink header with a
+status chip, a compact stay strip, and Overview, Payments, Requests and History
+tabs. Overview aligns the readiness assessment with guest contact, then
+payment, booking notes, stay and room facts in paired neutral insets. The
+readiness assessment is one continuous card: a pale amber heading and count
+for blockers, checklist rows, and an assessment date with Refresh at its base.
+Its clear state uses the system success color. The card fills its grid cell
+without a second inset panel or an empty lower half. Staying guests uses a
+compact register inside one cool-paper panel: saved-member tally and room
+capacity, an amber incomplete notice, numbered primary and companion rows,
+and a quiet information and Refresh line. The primary row starts the prefilled
+edit draft; companion entry opens only after a saved primary exists. Drafts
+show Pending save and do not increase the registered tally. Its edit fields
+expand within the register and stack on phones. The scrolling body retains
+the recorded financial, request and room history in
+their respective tabs. The fixed footer keeps Close, cancel and the main
+check-in or checkout decision visible; Reservation tools opens the other
+role-permitted actions above it. Tabs support arrow-key navigation and stack
+the cards on narrow screens. The HAVEN AI peek and toggle hide while a shared
+modal owns focus, so they cannot cover the review.
+
+The Deposit Verification section uses a two-pane review workspace: queue on
+the left, selected payment and proof on the right. Compact metric cards and
+queue filters surface manual reviews, past-SLA items, provider waits, and
+history. On phones the queue and detail become separate views with an explicit
+Back control; decisions stay in a reachable footer. Accounting's verify/reject
+actions open a confirmation dialog, while Front Desk has a read-only view and
+no private proof preview. All status colors use staff theme tokens in light and
+dark mode.
+
+Billing's deposit/stay-payment detail entry point uses `PaymentDetailsDialog`, matching the
 user-supplied green-header receipt reference (2026-11-04), with the actual
 HAVEN Hotel & Residences name and shared `HavenLogo` mark (white on the green
 header in both themes). Garden Twin is a room type, never the hotel brand. This
@@ -600,6 +675,16 @@ Loading skeletons reserve the same page regions as the loaded content, and
 errors include a retry action.
 
 ## 10. Module quick-overview cards (staff dashboards)
+
+**Housekeeping live workspace (2026-12-06).** Front Desk, Manager, Owner, and
+Housekeeping share the same room queue and selected handoff. A compact title and
+summary bring the queue into the first viewport; the queue contains its search
+and disclosed filters. Room cards separate room/status, arrival and assignee,
+recorded state, and role-scoped actions. The selected handoff remains beside the
+queue on wide screens; narrow screens switch panes and scroll the active pane
+into view. Workforce availability is a disclosure below the room workspace.
+Housekeeping workers keep the task-first queue with its overview disclosed below.
+Queue counts describe rooms actually listed, excluding older completed history.
 
 `ModuleSummaryCards` (`components/manager/module-summary-cards.tsx`, styled by the
 `.mod-kpis` / `.mod-kpi` block in `app/staff-theme.css` — dark and `.theme-light`
@@ -821,6 +906,15 @@ auth screens are explicitly out of scope and untouched.
 
 ## 18. Role-based overview composition (2026-09-21)
 
+**System Administrator overview (2026-12-08).** The approved governance desk
+uses a compact 22–26px title band, four linked summary cards, a filterable
+review queue with selected evidence, and separate System posture and audit
+activity cards. Signals come from live account flags, recent failed-auth events,
+and confirmed System Health probes; unknown checks are labeled rather than
+shown as healthy. It stays inside the Admin shell and stacks panels on narrow
+screens. The HAVEN AI button remains available without an initial preview
+covering the landing content. Other roles keep their designated dashboards.
+
 One visual system, different information hierarchies per role. All five
 staff overviews share `Overview` (`manager-dashboard-client.tsx`), the same
 `DashboardData` payload, `metric-card`s, `HavenActionItem` queues, and the
@@ -952,11 +1046,83 @@ Manual browser checks required: staff dark + light, guest payments + loyalty,
 HAVEN AI skeleton, report print.
 
 ## 22. Staff AI drawer and movable toggle
+UPDATE 2026-11-25 - HAVEN AI staff panel behavior. A right-edge toggle sits
+beside a dismissible summary label below the app header and the module's top
+action row when closed. Above 1000px, opening AI collapses the left navigation
+and adds a right layout column, letting module content reflow. Expanding the
+left navigation closes AI. Closing either one leaves the other as it is; an
+already collapsed navigation does not move when AI opens. At 1000px and below,
+both panels use the existing fixed overlay pattern and opening one closes the
+other. The AI panel fills the viewport height on desktop and scrolls its own
+content. The edge toggle moves only vertically by drag or keyboard arrows;
+Home and End reach the allowed limits. It stays below the visible app header
+and above the viewport bottom or visible shell footer, and its per-device
+position returns when space permits after a resize. A drag does not activate
+the button. A deliberate Ask button opens the Gemini question form. The Guest
+concierge and dedicated Manager HAVEN AI page retain their separate
+presentations. Component styles live in
+`components/ai/placement-preview-drawer.css` and are shared by the sample and
+live drawer.
 
-The right edge toggle opens the staff AI drawer. Above 1000px the drawer uses a
-layout column and opening it collapses the left navigation. Opening navigation
-closes AI. Closing either panel leaves the other in its current state. At 1000px
-and below, each panel uses its existing overlay behavior and opening either
-closes the other. The toggle moves vertically by dragging or with Arrow, Home,
-and End keys. Its preferred height is saved for the device and clamped between
-the visible header and footer or viewport edge.
+**HAVEN AI peek (2026-12-01).** The live `haven-ai-placement-peek` uses the
+approved deep-teal header and full-width action bar, a light or theme-aware
+message area, an amber unavailable badge, and a matching integrated tail aimed
+at the existing AI toggle. Role and module sit under the HAVEN AI title;
+guidance status, actual recommendation or honest empty state, scoped fact
+count, and analysis time remain visible. Long guidance scrolls inside the
+card while the action stays reachable. The tab itself is unchanged. The live
+card uses only placement GET data; the earlier white-card prototype's sample
+next step is never shown as live guidance.
+
+## 23. Local recovery of pre-reconciliation staff designs
+
+UPDATE 2026-12-02 - The exact tracked source tree at redesign commit `5d42340`
+is retained in `design-archive/pre-merge-58-conflicts-5d42340.zip` (1,958
+entries). This precedes merge `f439932`, which resolved 58 conflicts. The
+archive includes deleted workspace components and styles; it is a recoverable
+design source, not a replacement runtime for today's API and permission model.
+
+The live local staff screens now use the earlier compact Room Management
+group/card treatment; connected Guest Requests and Transportation queue/detail
+layouts; the Cash & Shifts visual sheet; and scoped Housekeeping, Manager
+Overview, Approvals, Accounting/guest table, guest profile, and Manager Reports
+styling. Lost & Found's pre-merge presentation had largely survived the merge.
+These adaptations keep the current data, server actions, role checks, and newer
+controls. The retired feature Billing and Guest Management workspaces are in
+the archive, while their current live equivalents keep their supported routes.
+The Manager Overview uses the current command-center data because the older
+`managerOverview` payload no longer exists.
+
+UPDATE 2026-12-03 - The approved Guest Management prototype is integrated into
+the live Front Desk and Manager guest section. Its archived directory and inline
+profile design now read the current protected guest APIs; the full row selects
+the guest, and the guest-name button supports keyboard access. Existing profile
+edits, flags, booking links, and Front Desk Book again remain available. The
+separate prototype still uses synthetic data for design comparison.
+
+UPDATE 2026-12-04 - Guest profile views no longer offer Book again. Customers
+choose new stays through the guest booking flow; staff still have the separate
+Reservations workflow.
+
+UPDATE 2026-12-04 - The approved Transportation prototype now drives the live
+staff workspace. Its dated dispatch queue, selected itinerary, six-stage
+progress, planning count, and next-step guidance use current ride records and
+role-gated actions. Local ride transitions and Pickup & Fleet remain connected;
+the separate development prototype keeps synthetic records for comparison.
+
+UPDATE 2026-12-05 - The approved Guest Requests prototype is integrated into
+the live staff module. Four summary cards display KPIs only. Count badges
+directly below queue search handle filtering, with All selected by default.
+Queue, selected submission, and requestable stock use matching fixed-height
+panels with internal scrolling;
+phone queue/detail views remain a single-panel flow. The stock panel lists
+every active inventory-linked request type and shows live on-hand, reorder,
+and availability state. The selected submission explains the next step and
+shows item-level stock while retaining role-gated review and fulfillment.
+The separate prototype remains synthetic for design comparison.
+
+Browser spot checks on the signed-in local Front Desk screen covered Room
+Management cards, the Guest Requests queue/detail, and Transportation with
+real local records at a 964px browser width. Other role-specific screens and
+print layouts still need a manual visual pass. See the restoration plan and
+Codex session record for verification details.

@@ -84,7 +84,7 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
       const rows = await readAllRows<{ id: string; name: string; unit: string; category: string; quantity: number; reorder_point: number }>(() => db.from("inventory").select("id,name,unit,category,quantity,reorder_point"));
       const moves = await readAllRows<{ id: string; item_id: string; direction: string; quantity: number; created_at: string }>(() => db.from("inventory_movements").select("id,item_id,direction,quantity,created_at").eq("direction", "consumption").gte("created_at", `${shiftDate(today, -31)}T00:00:00Z`));
       const lowStock = rows.filter(item => Number(item.quantity) <= Number(item.reorder_point));
-      return { low: lowStock.length, lowStock: lowStock.slice(0, 8).map(({ id, name, quantity, unit }) => ({ id, name, quantity, unit })),
+      return { low: lowStock.length, lowStock: lowStock.slice(0, 8).map(({ id, name, quantity, unit, reorder_point }) => ({ id, name, quantity, unit, reorderPoint: Number(reorder_point) })),
         forecast: forecastInventory({ items: rows, movements: moves, today }).items.filter(item => (item.projectedShortage ?? 0) > 0).slice(0, 3), through: shiftDate(today, 3) };
     }),
     source(async () => {

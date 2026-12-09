@@ -474,3 +474,160 @@
     font-size: 1.2rem;
   }
 }
+
+/* The pre-reconciliation Room Management board used compact operational cards.
+   Keep the current room state, action buttons, and data while restoring that
+   scan-friendly presentation. */
+.cards,
+.cards[data-layout="large"] {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(190px, calc((100% - 40px) / 5))), 1fr));
+  justify-content: stretch;
+  gap: 10px;
+  padding: 10px;
+}
+
+.cardFrame {
+  container-type: normal;
+}
+
+.card[data-variant] {
+  --room-ink: var(--dt);
+  --room-muted: var(--dm);
+  --room-line: var(--dl);
+  --room-gold: var(--dg);
+  --room-display: var(--font-sans, sans-serif);
+  --room-utility: var(--font-sans, sans-serif);
+  --content-inset: 11px;
+  display: block;
+  min-height: 116px;
+  border: 1px solid var(--dl);
+  border-radius: 10px;
+  background: var(--ds);
+  color: var(--dt);
+  color-scheme: inherit;
+  box-shadow: none;
+}
+
+.card[data-variant]:hover {
+  border-color: var(--dg);
+  background: color-mix(in srgb, var(--dt) 3%, var(--ds));
+}
+
+.card[data-selected="true"] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--dg) 35%, transparent);
+}
+
+.card[data-variant] .photo {
+  display: none;
+}
+
+.card[data-variant] .content {
+  gap: 3px;
+  padding: 10px 11px;
+}
+
+.card[data-variant] .summary {
+  gap: 5px;
+}
+
+.card[data-variant] .heading {
+  position: absolute;
+  top: 10px;
+  right: 11px;
+  display: block;
+}
+
+.card[data-variant] .number {
+  margin: 0;
+  padding-right: 34px;
+  font: 700 16px/1.3 var(--room-utility);
+  letter-spacing: 0;
+}
+
+.card[data-variant] .roomType {
+  display: none;
+}
+
+.card[data-variant] .roomType svg {
+  width: 11px;
+  height: 11px;
+}
+
+.card[data-variant] .menu {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  border: 1px solid var(--dl);
+  border-radius: 7px;
+  background: var(--ds2);
+  color: var(--dm);
+  box-shadow: none;
+}
+
+.card[data-variant] .menu svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+.card[data-variant] .statuses {
+  gap: 5px;
+}
+
+.card[data-variant] .status {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font: 650 10px/1.3 var(--room-utility);
+}
+
+.card[data-variant] .floor,
+.card[data-variant] .ready {
+  display: block;
+  margin: 0;
+  color: var(--dm);
+  font: 500 11px/1.35 var(--room-utility);
+}
+
+.card[data-variant] .floor svg {
+  display: none;
+}
+
+.card[data-variant] .floor span {
+  padding: 0;
+  border: 0;
+}
+
+.card[data-variant] .details {
+  margin: 2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.card[data-variant] .detail {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.card[data-variant] .detail :is(dt, dd) {
+  display: inline;
+  margin: 0;
+  color: var(--room-muted);
+  font: 500 11px/1.35 var(--room-utility);
+}
+
+.card[data-variant] .detail dt::after {
+  content: " · ";
+}
+
+.card[data-variant] .detailIcon {
+  display: none;
+}
+
+.card[data-variant] .detail dd {
+  color: var(--room-ink);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

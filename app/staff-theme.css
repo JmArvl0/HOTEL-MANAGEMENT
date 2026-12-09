@@ -1806,6 +1806,7 @@ body:has(.front-desk-arrival-dialog) .haven-ai-placement-preview{display:none}
 @media(max-width:760px){.app-shell .reservation-actions.payment-actions{min-width:0}}
 @media(max-width:760px){.app-shell .payment-actions .table-action{flex:1 1 auto}}
 .app-shell.owner-workspace .owner-module{display:grid;align-content:start;gap:18px}
+.app-shell.owner-workspace .owner-module.transportation-body{display:flex;flex-direction:column}
 .app-shell.owner-workspace .owner-module>.metric-grid{margin-top:0;margin-bottom:0}
 .app-shell.owner-workspace .owner-module>.dashboard-grid{margin-top:0;margin-bottom:0}
 .app-shell.owner-workspace .owner-module>.data-panel{margin-top:0;margin-bottom:0}

@@ -1,14 +1,25 @@
-import { toCentavos, fromCentavos, hotelToday } from "@/lib/booking";
+import { toCentavos, fromCentavos, getBookingTimezone, hotelDateWithin, hotelToday } from "@/lib/booking";
 import { demoStore } from "@/lib/demo-store";
 import { canAccess, canCollectPayment, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
 import { supabase } from "@/lib/supabase";
 import type { RecordItem, Resource, Role } from "@/lib/types";
 import { readAllRows } from "@/lib/read-all-rows";
+import { guestStayContext, type GuestDirectory } from "@/lib/guest-directory";
 
 export const operationalReservationFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,created_at";
 export const accountingReservationFields = "id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at";
 export const departmentRequestFields = "id,reservation_id,request,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at";
 const guestDirectoryFields = "id,name,email,phone,loyalty_tier,loyalty_points,lifetime_spend,stays,created_at";
+
+/** Days of departed history kept in the Front Desk reservation list. */
+export const FRONT_DESK_HISTORY_DAYS = 90;
+
+/** Runs `.in(...)` reads in bounded chunks so long id lists stay within URL limits. */
+async function readInChunks<T>(ids: string[], read: (chunk: string[]) => Promise<T[]>, size = 150): Promise<T[]> {
+  const chunks: string[][] = [];
+  for (let index = 0; index < ids.length; index += size) chunks.push(ids.slice(index, index + size));
+  return (await Promise.all(chunks.map(read))).flat();
+}
 
 function isMissingColumn(error: { code?: string; message?: string } | null, column: string) {
   return error?.code === "42703" && Boolean(error.message?.includes(column));
@@ -30,10 +41,16 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
   }
   if (resource === "reservations") {
     if (role === "front_desk") {
-      const [reservations, invoices, guests] = await Promise.all([
-        readAllRows(() => supabase!.from("reservations").select(`${operationalReservationFields},checked_in_at,checked_out_at`).order("created_at", { ascending: false })),
-        readAllRows(() => supabase!.from("invoices").select("id,reservation_id,balance")),
-        readAllRows(() => supabase!.from("guests").select("id,phone")),
+      // Active and upcoming stays plus a recent window; older history is
+      // searched through the paginated Front Office booking page.
+      const since = hotelDateWithin(-FRONT_DESK_HISTORY_DAYS, await getBookingTimezone());
+      const reservations = await readAllRows(() => supabase!.from("reservations").select(`${operationalReservationFields},checked_in_at,checked_out_at`)
+        .or(`status.in.(pending,confirmed,checked_in),check_out.gte.${since}`).order("created_at", { ascending: false }));
+      const ids = reservations.map(item => item.id);
+      const guestIds = Array.from(new Set(reservations.map(item => item.guest_id).filter(Boolean))) as string[];
+      const [invoices, guests] = await Promise.all([
+        readInChunks(ids, chunk => readAllRows(() => supabase!.from("invoices").select("id,reservation_id,balance").in("reservation_id", chunk))),
+        readInChunks(guestIds, chunk => readAllRows(() => supabase!.from("guests").select("id,phone").in("id", chunk))),
       ]);
       const balances = new Map(invoices.map(invoice => [invoice.reservation_id, invoice.balance]));
       const phones = new Map(guests.map(guest => [guest.id, guest.phone]));
@@ -59,7 +76,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return decorated;
   }
   if (resource === "guest_requests") {
-    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
+    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
     if (role === "housekeeping" || role === "maintenance") query = query.eq("department", role);
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
@@ -79,7 +96,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     // Queue work includes outstanding inspections, even when cleaning was finished on an earlier day.
     const buildQueuePage = (cursor: string | null) => {
       const query = db.from("housekeeping_tasks")
-        .select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,due,notes,reservation_id,guest_request_id,source_type,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspection_reason,service_outcome,service_outcome_note,service_outcome_at,service_due_at,version,created_at,updated_at")
+        .select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,due,notes,reservation_id,guest_request_id,source_type,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspection_reason,inspected_at,service_outcome,service_outcome_note,service_outcome_at,service_due_at,version,created_at,updated_at")
         .or(`status.is.null,status.not.in.(completed,cancelled),and(status.eq.completed,inspection_status.eq.pending),and(status.eq.completed,completed_at.gte.${today}T00:00:00+08:00)`)
         .order("id").limit(500);
       return cursor === null ? query : query.gt("id", cursor);
@@ -155,16 +172,18 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     if (error) throw error;
     const ids = (data ?? []).map((item) => item.id);
     const approvalIds = Array.from(new Set((data ?? []).map((item) => item.exception_approval_id).filter(Boolean))) as string[];
-    const [attemptsResult, approvalsResult] = await Promise.all([
+    const [attemptsResult, approvalsResult, handoffResult] = await Promise.all([
       ids.length ? supabase.from("refund_attempts").select("refund_request_id,status,reason,attempted_at").in("refund_request_id", ids) : Promise.resolve({ data: [] }),
       approvalIds.length ? supabase.from("manager_approval_requests").select("id,status,execution_status").in("id", approvalIds) : Promise.resolve({ data: [] }),
+      // Finance handoff state is informational: an unavailable table never blocks the queue.
+      ids.length ? supabase.from("finance_handoffs").select("source_id,status").eq("kind", "refund_request").in("source_id", ids) : Promise.resolve({ data: [] }),
     ]);
     const attempts = attemptsResult.data ?? [];
     return (data ?? []).map((item) => {
       const own = attempts.filter((attempt) => attempt.refund_request_id === item.id);
       const failure = own.filter((attempt) => attempt.status === "failed").sort((a, b) => String(b.attempted_at).localeCompare(String(a.attempted_at)))[0];
       const approval = approvalsResult.data?.find((value) => value.id === item.exception_approval_id);
-      return { ...item, attempts: own.length, processed_amount: item.status === "processed" ? item.eligible_amount : 0, last_failure: failure?.reason ?? null, approval_status: approval?.status ?? null, approval_execution_status: approval?.execution_status ?? null };
+      return { ...item, attempts: own.length, processed_amount: item.status === "processed" ? item.eligible_amount : 0, last_failure: failure?.reason ?? null, approval_status: approval?.status ?? null, approval_execution_status: approval?.execution_status ?? null, finance_handoff_status: (handoffResult.data ?? []).find((value) => value.source_id === item.id)?.status ?? null };
     }) as RecordItem[];
   }
   if (resource === "rooms" && ["housekeeping", "maintenance"].includes(role)) {
@@ -188,17 +207,19 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return data as RecordItem[];
   }
   if (resource === "guests") {
-    const current = await supabase.from("guests").select(`${guestDirectoryFields},merged_into_guest_id`).order("created_at", { ascending: false });
-    const { data, error } = isMissingColumn(current.error, "merged_into_guest_id")
-      ? await supabase.from("guests").select(guestDirectoryFields).order("created_at", { ascending: false })
-      : current;
-    if (error) throw error;
-    const activeGuests = ((data ?? []) as RecordItem[]).filter(item => !item.merged_into_guest_id);
+    const records = await readAllRows(() => supabase!.from("guests").select(`${guestDirectoryFields},merged_into_guest_id`).order("created_at", { ascending: false }))
+      .catch((error: { code?: string; message?: string }) => {
+        if (isMissingColumn(error, "merged_into_guest_id")) return readAllRows(() => supabase!.from("guests").select(guestDirectoryFields).order("created_at", { ascending: false }));
+        throw error;
+      });
+    const activeGuests = (records as RecordItem[]).filter(item => !item.merged_into_guest_id);
     const ids=activeGuests.map(item=>String(item.id));
     let aliasRows:{survivor_guest_id:string;alias_type:string;display_value:string}[]=[];
     // Guest merge support is optional on older deployments.
-    if(ids.length&&activeGuests.some(guest=>"merged_into_guest_id" in guest)){const aliases=await supabase.from("guest_aliases").select("survivor_guest_id,alias_type,display_value").in("survivor_guest_id",ids);if(aliases.error)throw aliases.error;aliasRows=aliases.data??[];}
-    return activeGuests.map(guest=>({...guest,merge_alias_search:aliasRows.filter(alias=>alias.survivor_guest_id===guest.id).map(alias=>alias.display_value).join(" ")})) as RecordItem[];
+    if(ids.length&&activeGuests.some(guest=>"merged_into_guest_id" in guest)){aliasRows=await readAllRows(() => supabase!.from("guest_aliases").select("survivor_guest_id,alias_type,display_value")) as typeof aliasRows;}
+    const searchByGuest = new Map<string, string[]>();
+    for (const alias of aliasRows) searchByGuest.set(alias.survivor_guest_id, [...(searchByGuest.get(alias.survivor_guest_id) ?? []), alias.display_value]);
+    return activeGuests.map(guest=>({...guest,merge_alias_search:(searchByGuest.get(String(guest.id)) ?? []).join(" ")})) as RecordItem[];
   }
   // Rooms carry only the type NAME — attach its badge color key so the room-card
   // grid can render the shared room-type badge (one extra query, one small table).
@@ -465,5 +486,61 @@ export async function getStaffGuestProfile(id: string, role: Role) {
     // Explicit saved request options across bookings — display only, never inferred.
     requestOptions: Array.from(new Set(stays.flatMap((stay) => Array.isArray(stay.request_options) ? stay.request_options.map((option) => String(option)) : []))),
     financialVisible,
+  };
+}
+
+export async function getStaffGuestDirectory(today: string, role: Role): Promise<GuestDirectory> {
+  const guests = await listForRole("guests", role);
+  const [stays, flags, aliases] = supabase ? await Promise.all([
+    readAllRows(() => supabase!.from("reservations").select("id,guest_id,status,room_number,check_in,check_out,checked_out_at")
+      .in("status", ["pending", "confirmed", "checked_in", "checked_out"])),
+    readAllRows(() => supabase!.from("guest_operational_flags").select("guest_id,flag_type,expires_at").is("revoked_at", null))
+      .catch((error: { code?: string; message?: string }) => {
+        if (error.code === "PGRST205" && error.message?.includes("guest_operational_flags")) return null;
+        throw error;
+      }),
+    readAllRows(() => supabase!.from("guest_aliases").select("source_guest_id,survivor_guest_id"))
+      .catch((error: { code?: string; message?: string }) => {
+        if (error.code === "PGRST205" && error.message?.includes("guest_aliases")) return [];
+        throw error;
+      }),
+  ]) : [demoStore.reservations, null, []];
+  const canonicalIds = new Map(aliases.map(alias => [String(alias.source_guest_id), String(alias.survivor_guest_id)]));
+  const guestIdsByName = new Map(supabase ? [] : guests.map(guest => [String(guest.name), String(guest.id)]));
+  const staysByGuest = new Map<string, RecordItem[]>();
+  for (const stay of stays as RecordItem[]) {
+    const sourceId = String(stay.guest_id ?? guestIdsByName.get(String(stay.guest_name)) ?? "");
+    const guestId = canonicalIds.get(sourceId) ?? sourceId;
+    if (!guestId) continue;
+    const linked = staysByGuest.get(guestId) ?? [];
+    linked.push(stay);
+    staysByGuest.set(guestId, linked);
+  }
+  const flagsByGuest = new Map<string, Set<string>>();
+  const now = Date.now();
+  for (const flag of flags ?? []) {
+    if (flag.expires_at && Date.parse(flag.expires_at) <= now) continue;
+    const guestId = canonicalIds.get(flag.guest_id) ?? flag.guest_id;
+    const linked = flagsByGuest.get(guestId) ?? new Set<string>();
+    linked.add(flag.flag_type);
+    flagsByGuest.set(guestId, linked);
+  }
+  return {
+    today,
+    flagsAvailable: flags !== null,
+    rows: guests.map(guest => {
+      const { current, next, lastCheckout } = guestStayContext(staysByGuest.get(String(guest.id)) ?? [], today);
+      const nextArrival = next ? String(next.check_in).slice(0, 10) : null;
+      return {
+        guest,
+        inHouse: Boolean(current),
+        currentRoom: current?.room_number ? String(current.room_number) : null,
+        arrivingToday: nextArrival === today,
+        nextArrival,
+        nextRoom: next?.room_number ? String(next.room_number) : null,
+        lastCheckout,
+        flags: Array.from(flagsByGuest.get(String(guest.id)) ?? []),
+      };
+    }),
   };
 }

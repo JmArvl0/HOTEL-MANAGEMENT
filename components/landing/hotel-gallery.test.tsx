@@ -50,9 +50,11 @@ describe("hotel editorial gallery", () => {
     fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
     expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Next fullscreen photo" }));
     fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(trigger);
-    expect(document.body.style.overflow).toBe("");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      expect(document.body.style.overflow).toBe("");
+    });
   });
   it("keeps missing categories truthful and allows recovery to the available collection", () => {
     render(<HotelGalleryCarousel photos={[photos[3]]} />);

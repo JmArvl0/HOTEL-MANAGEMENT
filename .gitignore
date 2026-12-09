@@ -1,9 +1,11 @@
 node_modules
 .next
 /.next-guest-preview/
+/.next-guest-requests-preview/
 .env*
 !.env.example
 *.log
+!docs/evidence/**/checks/*.log
 .vercel
 .npm-cache
 *.tsbuildinfo

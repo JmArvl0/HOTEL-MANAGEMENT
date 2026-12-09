@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import HousekeepingQueuePanel, { groupQueueTask } from "./housekeeping-queue-panel";
 import type { RecordItem } from "@/lib/types";
-vi.mock("./workforce-panel", () => ({ default: () => null }));
+vi.mock("./workforce-panel", () => ({ default: () => <div>Workforce connection details</div> }));
 
 const noop = () => {};
 // The panel derives "today" from the real clock (Asia/Manila); the test must
@@ -72,6 +72,82 @@ describe("HousekeepingQueuePanel summary cards", () => {
 });
 
 describe("HousekeepingQueuePanel workspace", () => {
+  it("puts the room workspace before optional workforce details for Front Desk", () => {
+    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[task()]} search="" setSearch={noop}
+      housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const workspace = screen.getByRole("region", { name: "Room care queue" });
+    const workforce = screen.getByText("Workforce connection details").closest("details");
+    expect(workforce?.open).toBe(false);
+    expect(workspace.compareDocumentPosition(workforce as Node) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Workforce availability", { selector: "summary" })).toBeTruthy();
+  });
+
+  it("shows the selected room's live handoff and switches it from the queue", () => {
+    const first = task({ id: "t205", room_number: "205", notes: "Replace extra pillows.", next_arrival: "2026-12-05" });
+    const second = task({ id: "t301", room_number: "301", notes: "Check minibar stock.", next_arrival: "2026-12-06" });
+    renderPanel([first, second]);
+    const handoff = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(handoff).getByRole("heading", { name: "Room 205" })).toBeTruthy();
+    expect(handoff.textContent).toContain("Replace extra pillows.");
+    expect(handoff.textContent).toContain("2026-12-05");
+    const nextRoom = screen.getByRole("article", { name: "Room 301" });
+    fireEvent.click(within(nextRoom).getByRole("button", { name: "View handoff" }));
+    expect(within(handoff).getByRole("heading", { name: "Room 301" })).toBeTruthy();
+    expect(handoff.textContent).toContain("Check minibar stock.");
+    expect(handoff.textContent).not.toContain("Replace extra pillows.");
+  });
+
+  it("brings the handoff and queue into view when switching panes on a narrow screen", () => {
+    const originalMatchMedia = window.matchMedia;
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { callback(0); return 1; });
+    try {
+      renderPanel([task({ id: "t1", room_number: "205" }), task({ id: "t2", room_number: "301" })]);
+      fireEvent.click(within(screen.getByRole("article", { name: "Room 301" })).getByRole("button", { name: "View handoff" }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+      scrollIntoView.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Back to rooms" }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    } finally {
+      frame.mockRestore();
+      window.matchMedia = originalMatchMedia;
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
+  it("routes handoff pass and reclean choices through Housekeeping inspection only", () => {
+    const item = task({ status: "completed", inspection_status: "pending", completed_at: nowIso, room_housekeeping: "inspection" });
+    const action = vi.fn();
+    render(<HousekeepingQueuePanel role="housekeeping" userId="u1" items={[item]} search="" setSearch={noop}
+      housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const handoff = screen.getByRole("region", { name: "Selected room handoff" });
+    fireEvent.click(within(handoff).getByRole("button", { name: "Pass inspection" }));
+    fireEvent.click(within(handoff).getByRole("button", { name: "Fail / reclean" }));
+    expect(action).toHaveBeenNthCalledWith(1, item, "inspect", "passed");
+    expect(action).toHaveBeenNthCalledWith(2, item, "inspect", "failed");
+    cleanup();
+    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[item]} search="" setSearch={noop}
+      housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const frontDeskHandoff = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(frontDeskHandoff).queryByRole("button", { name: "Pass inspection" })).toBeNull();
+    expect(within(frontDeskHandoff).queryByRole("button", { name: "Fail / reclean" })).toBeNull();
+  });
+
+  it("never presents a maintenance-held room as ready after inspection", () => {
+    const released = task({ status: "completed", inspection_status: "passed", room_housekeeping: "clean", room_status: "available", completed_at: nowIso });
+    renderPanel([released]);
+    expect(screen.getByRole("region", { name: "Room readiness" }).textContent).toContain("Ready for Front Desk");
+    expect(screen.getByRole("list", { name: "Room turnover progress" }).querySelectorAll('[data-state="done"]')).toHaveLength(4);
+    cleanup();
+    renderPanel([task({ ...released, maintenance_blocked: true })]);
+    const handoff = screen.getByRole("region", { name: "Selected room handoff" });
+    expect(within(handoff).getByRole("region", { name: "Room readiness" }).textContent).toContain("Repair blocks room release");
+    expect(handoff.textContent).not.toContain("Ready for Front Desk");
+  });
+
   it("keeps inspection available to Housekeeping even when another worker cleaned", () => {
     renderPanel([task({ status: "completed", assigned_user_id: "other", inspection_status: "pending", completed_at: nowIso })]);
     expect(screen.getByRole("button", { name: "Inspect" })).toBeTruthy();
@@ -218,6 +294,17 @@ describe("HousekeepingQueuePanel workspace", () => {
       housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop}
     />);
     expect(within(screen.getByRole("region", { name: "Room care queue" })).getByText(/Showing 1 of 2 tasks/)).toBeTruthy();
+  });
+
+  it("does not count older completed history as rooms shown in the live queue", () => {
+    const current = task({ id: "current", status: "completed", inspection_status: "pending", completed_at: nowIso });
+    const history = task({ id: "history", room_number: "999", status: "completed", inspection_status: "passed", completed_at: "2020-01-01T00:00:00Z" });
+    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[current, history]} search="" setSearch={noop}
+      housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const queue = screen.getByRole("region", { name: "Room care queue" });
+    expect(within(queue).getByRole("heading", { name: "Shared room queue 1" })).toBeTruthy();
+    expect(within(queue).getByText(/Showing 1 of 1 task/)).toBeTruthy();
+    expect(within(queue).queryByRole("article", { name: "Room 999" })).toBeNull();
   });
 
   it("links to Guest Requests with the live open count and no duplicate actions", () => {

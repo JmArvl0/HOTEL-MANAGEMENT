@@ -37,10 +37,17 @@ describe("pricing recommendation authorization", () => {
     expect(getPricingRecommendations).not.toHaveBeenCalled();
   });
 
-  it.each(["manager", "owner", "admin"])("allows %s to read recommendations", async (role) => {
+  it.each(["manager", "owner"])("allows %s to read recommendations", async (role) => {
     vi.mocked(guardCatalog).mockResolvedValue({ actorId: "user", role, client: {} } as never);
     const response = await GET();
     expect(response.status).toBe(200);
+  });
+
+  it("keeps Admin out of predictive rates (evaluation only)", async () => {
+    vi.mocked(guardCatalog).mockResolvedValue({ actorId: "user", role: "admin", client: {} } as never);
+    const response = await GET();
+    expect(response.status).toBe(403);
+    expect(getPricingRecommendations).not.toHaveBeenCalled();
   });
 
   it.each(["front_desk", "guest", "owner", "admin"])("rejects %s from proposal submission", async (role) => {

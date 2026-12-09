@@ -147,7 +147,7 @@ export default function RequestTypesPanel() {
       <ToastStack controller={feedback} />
 
       {(editing || creating) && draft && (
-        <Modal isOpen onClose={close} title={editing ? `Edit ${editing.label}` : "Add a request type"} description={editing ? "Guests see the updated label immediately; the form key never changes, so history stays intact." : "The new type appears in the guest Requests module once it is offered."} size="sm" headerVariant="branded">
+        <Modal isOpen onClose={close} title={editing ? `Edit ${editing.label}` : "Add a request type"} description={editing ? "Guests see the updated label immediately; the form key never changes, so history stays intact." : "The new type appears in the guest Requests module once it is offered."} size="sm" headerVariant="branded" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={close}>Cancel</button><button type="button" className="btn btn-accent" disabled={saving} onClick={save}>{saving ? <Loader2 className="spin" size={16}/> : editing ? <Pencil size={16}/> : <Plus size={16}/>} {saving ? "Saving…" : editing ? "Save changes" : "Add request type"}</button></div>}>
           <div className="form-dialog">
             <div className="form-field">
               <div className="form-field-wrapper">
@@ -190,10 +190,6 @@ export default function RequestTypesPanel() {
                 </div>
               </>
             )}
-            <div className="form-actions">
-              <button type="button" className="btn btn-soft" onClick={close}>Cancel</button>
-              <button type="button" className="btn btn-accent" disabled={saving} onClick={save}>{saving ? <Loader2 className="spin" size={16}/> : editing ? <Pencil size={16}/> : <Plus size={16}/>} {saving ? "Saving…" : editing ? "Save changes" : "Add request type"}</button>
-            </div>
           </div>
         </Modal>
       )}

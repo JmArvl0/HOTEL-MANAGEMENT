@@ -1,5 +1,265 @@
 # Current Status
 
+## Audit fixes and Finance handoff (2026-12-09, merged to main; migrations not applied)
+
+Branch `audit-fixes-finance-handoff` carries audit items A-J and six unapplied migrations
+(`20261209010000`-`20261209060000`). Accounting payouts can now be handed to Finance through
+`finance_handoffs`; the Owner records outcomes until Finance integrates. See
+[[2026-12-09 - Audit Fixes and Finance Handoff]].
+
+## Owner command center (2026-12-08, local)
+
+The Owner / Super Admin home uses the approved executive layout, live in
+`components/owner/owner-command-center.tsx` (scoped `.ocd` CSS). "Requires your decision"
+sits below Department health and Low-stock supplies. The prototype is
+`/prototypes/owner-dashboard` (development only). Verification: focused owner tests (8)
+pass with the manager tests (16 total), and lint has no errors on touched files. Not
+verified: a signed-in Owner browser pass. Scan QR was removed from the Owner home.
+
+## Manager command center (2026-12-08, local)
+
+The Manager home uses the approved command-center layout, live in
+`components/manager/manager-command-center.tsx` (scoped `.hcc` CSS on staff tokens).
+The prototype is `/prototypes/manager-command-center` (development only, synthetic
+data). The same `/api/staff/command-center` payload and routes power both homes. The payload has no 7-day occupancy series, so the outlook shows
+high-risk forecast days only. Verification: focused component tests (6) and the
+overview composition tests pass, typecheck shows only the pre-existing
+`front-office-booking-fallback.test.ts` error, and lint has no errors on touched files.
+Not verified: a signed-in Manager browser pass (no credentials in this session), dark
+staff theme on live data, and DESIGN.md (its edit was blocked). The unused
+`components/manager/manager-command-premerge.css` remains; delete it when you can.
+
+## Predictive Analytics role access (2026-12-08, local)
+
+The approved role matrix is enforced from one map, `lib/analytics/access.ts`: the
+insights, evaluation, seasonal, generate, pricing read/propose and rate-plan review
+routes; the staff sidebar; and the Owner and Admin dashboards. Owner sees all seven
+views and approves predictive rate proposals at the route; Admin sees Forecast Accuracy
+only. Full verification: targeted analytics, RBAC, panel and sidebar suites pass; lint has
+no errors on touched files. Typecheck passed at this checkpoint, then failed only in
+`lib/front-office-booking-fallback.test.ts` (`accountingBookingPage` missing from source; that
+test file is uncommitted in another stream). The full suite fails the same test. Open: migration
+`20261208010000_predictive_rate_review_owner_only.sql` narrows the RPC to Owner for predictive
+proposals. APPLIED to the hosted production Supabase project on 2026-12-08
+via `supabase db query --remote -f`, not `db push`: only this file ran. Verified live: owner-only
+check present, anon/authenticated lack EXECUTE, service_role has it. Ledger row recorded with
+`supabase migration repair --status applied 20261208010000 --remote --yes`. Remote ledger also lacks 13 other local migrations (20261118010000 through
+20261126050000); those were NOT applied and need their own review. See `SYSTEM.md` §7.13.
+
+## Admin dashboard integrated locally (2026-12-08)
+
+The approved governance desk is in the live System Administrator overview.
+Its review queue uses account status and recovery flags, recorded authentication
+failures, and confirmed System Health issues, with evidence and links to the
+guarded source modules. The compact header, posture, and audit cards adapt to
+desktop and phone widths. Unknown probes remain visibly unknown. Other roles
+keep their designated dashboards. The prototype stays synthetic. Typecheck,
+2,924 tests, touched-file lint, isolated build, and signed-in fixture checks
+for Admin, Owner, Manager, and Guest passed. No hosted deployment or live
+database validation. See [[2026-12-08 - Admin Dashboard Integration]].
+
+## Housekeeping live workspace (2026-12-06, local)
+
+The shared staff Housekeeping queue and selected handoff now use a compact
+task-first layout. Front Desk's queue and handoff are visible in the first
+desktop viewport; Workforce availability opens below them. Room cards separate
+status, arrival, assignee, recorded state and authorized actions. Queue counts
+exclude older completed history that is not listed. Narrow screens
+switch panes and scroll to the active one. The same live task data and role gates
+remain in use. Focused 22 tests, typecheck and lint passed after the count fix;
+all 2,908 tests and an isolated build passed at the layout checkpoint. Signed-in
+Front Desk desktop/390px checks passed. A final narrow CSS display
+fix awaits a second browser confirmation after the signed-in tab changed. See
+[[2026-12-06 - Housekeeping Shared Workspace Layout]].
+
+## Staff Cash & Shifts integration (2026-12-05, local)
+
+Shift history disclosures now slide open and closed beneath the selected row in
+the prototype, live Front Desk/Accounting, and Owner views. Only one row stays
+open; Escape closes an active trigger, and collapsed content is inert and
+hidden from assistive technology. Reduced-motion settings remove animation.
+Focused 20 tests, typecheck, scoped lint, full 2,903-test suite, isolated
+build, and prototype desktop/390px browser QA passed. Palette and permissions
+are unchanged; live real-record browser QA remains pending.
+The final repeat typecheck later failed in separate concurrent Housekeeping
+queue edits (lines 289/301); this cash change passed typecheck and build before
+those edits landed.
+
+Shift history rows now show explicit View details/Hide details cues, while their
+expanded contents appear in labeled inset cards across the prototype, live
+Front Desk/Accounting and Owner views. Existing light/dark palette and role
+permissions remain intact. Focused 20 tests, typecheck, scoped lint, full
+2,903-test suite, isolated build, and prototype desktop/phone/dark browser QA
+passed. Live real-record visual QA remains pending.
+
+The approved design is now wired to live Cash & Shifts, Operational Handover,
+and Owner Financial Overview. Front Desk and Accounting shift history expands
+its real rows in place; the Owner sees a read-only history and drawer review
+metrics. Operational staff see a current authorized follow-up from the existing
+handover API. The default Cash & Shifts and staff/Owner light/dark palettes and
+all role permissions remain intact. Typecheck, focused tests, scoped lint,
+all 2,906 tests, and an isolated production build passed. The signed-in browser
+showed an unavailable ledger and loading handovers, so real-data visual QA
+remains pending. See [[2026-12-05 - Staff Cash and Shifts Integration]].
+
+## Housekeeping Room Handoff integrated (2026-12-05, local)
+
+After prototype review, the live Housekeeping queue now has a selected Room
+Handoff pane with the approved compact typography and separated team/assignee
+and notes boxes. Housekeeping, Manager, and Front Desk see the same real task
+state through their existing queue access. Inspection actions use the existing
+guarded form and permissions; arrival shows a date because the live task feed
+has no check-in time. No schema or role grant changed. Typecheck, 36 focused
+tests, all 2,906 tests, scoped lint (zero errors), and an isolated production
+build passed. Signed-in visual QA was blocked by the login redirect. See
+[[2026-12-05 - Housekeeping Handoff Live Integration]].
+Commit `9927ced` is pushed to `codex/housekeeping-room-handoff-20261206`.
+
+## Staff Cash & Shifts prototype (2026-12-05, local)
+
+A development-only `/prototypes/staff-cash-shifts` preview shows cash and shift
+experiences for all seven staff accounts in the Cash & Shifts light/dark palette.
+The Shift history dropdown now expands directly beneath its row and closes on
+search or status changes.
+Cash actions remain scoped to Front Desk and Accounting; Owner has a proposed
+read-only finance summary, while other roles see shift context without drawer
+balances. Focused tests, all 2,901 tests, typecheck, scoped lint, isolated build,
+and desktop/phone browser review passed. No live workflow or permission changed.
+See [[2026-12-05 - Staff Cash and Shifts Prototype]].
+
+## Housekeeping readiness prototype (2026-12-05, local)
+
+A development-only `/prototypes/housekeeping` preview shows a shared synthetic
+room state across Housekeeping, Front Desk, Manager, Maintenance and Owner.
+Inspection gates room release; repair resolution hands work back for cleanup.
+The detail pane now emphasizes readiness, arrival timing, ownership and service
+notes. Focused tests, all 2,900 tests, typecheck, scoped lint, isolated build
+and desktop/phone browser review passed. No live workflow or permission changed.
+See [[2026-12-05 - Housekeeping Readiness Prototype]].
+
+## Hotel Operations design prototype (2026-12-05, local)
+
+A development-only `/prototypes/hotel-operations` preview is ready for review.
+It presents synthetic role-scoped shift work with ownership, next steps, and
+source-module context for Front Desk, Housekeeping, Maintenance, Accounting,
+Manager, and Owner. It makes no live workflow or permission change. Focused
+tests, typecheck, scoped lint, desktop/phone browser review, and an isolated
+build passed. The full suite had one QR scan timeout that passed in isolation.
+See [[2026-12-05 - Hotel Operations Prototype]].
+
+## Booking calendar design prototype (2026-12-05, local)
+
+A development-only `/prototypes/booking-calendar` page compares a full-width
+calendar with an integrated Needs attention strip against a compact side panel.
+It reuses the room-calendar/attention components with synthetic rooms and stays;
+the live Bookings module was not changed. Desktop and phone browser checks,
+typecheck, scoped lint, 2,889 tests and an isolated build passed. See
+[[2026-12-05 - Booking Calendar Prototype]].
+
+## Guest Requests integrated locally (2026-12-05)
+
+The approved Guest Requests design now runs in the live staff panel. Read-only
+KPIs, filter badges below search with All selected initially, equal-height
+scrolling panels, role-gated review/fulfillment, next-step guidance, and a live
+stock-linked catalog view
+are connected. Known zero stock blocks Complete in the UI; the transactional
+server guard remains authoritative. Focused tests, typecheck, lint, and an
+isolated production build passed. The full suite had one unrelated gallery
+focus failure that passed in isolation. Authenticated browser QA and deployment
+were not performed. See [[2026-12-05 - Guest Requests Integration]].
+
+## Guest Requests design prototype (2026-12-05, local)
+
+A development-only `/prototypes/guest-requests` preview remains for comparison.
+It uses synthetic data to show clearer triage, batch approval, department-owned
+fulfillment, and a staff view of every sample stock-linked requestable item with
+on-hand quantity and stock status. Out-of-stock sample items cannot be completed;
+completion updates the sample balance. Four KPI cards show queue counts, and a
+row of count badges below search filters requests. The queue/detail panels keep a fixed height
+with internal scrolling so short and long views align. At the prototype review
+point, the live module had not yet changed.
+Desktop/mobile browser review and typecheck/scoped lint passed after this refinement.
+The earlier dark review, 2,889 tests and isolated build preceded it. See
+[[2026-12-05 - Guest Requests Prototype]].
+
+On 2026-12-06, the development-only preview was redesigned after user feedback.
+A scannable request queue swaps in place with selected guest detail; the stock
+reference groups attention and available supplies and stays beside the active
+panel on desktop. The live Guest Requests module still uses its existing
+three-panel layout. See
+[[2026-12-06 - Guest Requests Inline Detail Prototype]].
+
+## Booking list repair (2026-12-04, local)
+
+The configured database has 41 reservations, but lacks the
+`hotel_front_office_booking_page` RPC (`PGRST202`). The local staff Bookings
+route now uses a guarded, complete read-only compatibility path only for that
+missing RPC. The pictured December 4–10 window has one reservation. Typecheck,
+scoped lint, 2,889 tests, an isolated production build, and a live read-only
+booking-page check passed. No hosted migration or app deployment was performed;
+the database function remains pending. See [[2026-12-04 - Booking List Repair]].
+
+## Transportation integrated locally (2026-12-04)
+
+The approved pre-merge dispatch queue and selected-trip design now run in the
+live staff Transportation module. It uses current ride data, role-gated
+transitions, and Pickup & Fleet, with planning count, itinerary, progress, and
+next-step guidance. The development prototype remains for comparison. See
+[[2026-12-04 - Transportation Integration]].
+
+## Transportation design prototype (2026-12-03)
+
+The current checkout has a development-only `/prototypes/transportation`
+screen based on the archived pre-merge dispatch queue and detail layout. It
+adds a planning count and prominent next-step guidance, with synthetic trips
+and local-only interactions for design review. The live Transportation module
+was unchanged at that review point. See [[2026-12-03 - Transportation Prototype]].
+
+## Guest Management integrated locally (2026-12-03)
+
+The approved pre-merge Guest Management directory and inline profile are now
+connected to current staff guest data and actions. Entire directory rows are
+clickable, with a keyboard accessible guest button. The separate synthetic
+prototype at `/prototypes/guest-management` remains for design comparison.
+Typecheck, scoped lint, all 2,882 tests, isolated build, and signed-in Front
+Desk browser selection passed. See [[2026-12-03 - Guest Management Integration]].
+
+## Archived design review preview (2026-12-02)
+
+The pre-merge staff source is running from an ignored extraction at
+`127.0.0.1:3000` with synthetic demo data for visual comparison. The ZIP and
+local `main` checkout remain separate. Manager and Front Desk layouts were
+checked; the extracted copy passed typecheck, scoped lint, all 2,551 archive
+tests, and an isolated webpack build. See `design-archive/README.md` and
+[[2026-12-02 - Pre-Merge Local Design Preview]].
+The 2026-12-03 follow-up populated catalog, operations, inventory,
+maintenance, analytics, and finance screens for all five staff demo roles.
+The preview is back on localhost; these are read-only design samples, with
+database-backed actions unavailable. The full 2,551-test suite and isolated
+116-page build passed before the final approval actor fixture adjustment;
+typecheck, lint, focused tests, and browser checks passed after it.
+HAVEN AI also has a static sample brief and answers. Browser rendering,
+typecheck, and scoped lint passed after this addition; no model is called.
+
+## Pre-merge staff designs retained locally (2026-12-02)
+
+The full tracked redesign tree before the 58-conflict merge is archived in
+`design-archive/`. Current staff screens use its visual patterns where their
+live data/actions support them; the current permission and Hotel subsystem
+boundaries remain in force. Room Management, Guest Requests, and Transportation
+were viewed with local records. See `DESIGN.md` section 23 and
+[[2026-12-02 - Pre-Merge Staff Design Recovery]].
+
+## React 19 local upgrade (2026-12-01)
+
+React, React DOM and their TypeScript definitions are at 19.3.0 locally.
+Typecheck, all 2,879 tests and an isolated webpack build pass. The dev server
+starts without the React 18 warning. See [[2026-12-01 - React 19 Upgrade]].
+
+## Modal and AI placement rollout (2026-12-01)
+
+Approved modal styles, the Bookings review and staying-guests layout, and the teal HAVEN AI peek are integrated into `main` locally. Typecheck, all 2,879 Vitest tests, and an isolated webpack production build passed. The AI recommendation worker remains local-only until its SQL and scheduler are deployed. See `DESIGN.md` and [[2026-12-01 - Modal and AI Merge to Main]].
+
 ## Workflow plan gap closure (2026-12-06, local)
 
 Automatic checkout folio issuance is gated off by default in
