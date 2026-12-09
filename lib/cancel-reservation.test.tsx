@@ -301,7 +301,7 @@ describe("cancelled detail refund section", () => {
     );
     expect(screen.getByLabelText("Refund status")).toBeTruthy();
     expect(screen.getByText(/Eligible refund/)).toBeTruthy();
-    expect(screen.getByText("Pending processing")).toBeTruthy();
+    expect(screen.getByText("Refund in process")).toBeTruthy();
     const link = screen.getByRole("link", { name: /View refund status/ });
     expect(link.getAttribute("href")).toBe("/account/payments?stay=cancelled&pay=refund");
   });

@@ -1,5 +1,6 @@
 "use client";
 
+import { refundHandoffLabel } from "@/lib/finance-handoff-labels";
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
 import "./staff-workspaces-premerge.css";
 
@@ -121,6 +122,11 @@ const requestStamp = new Intl.DateTimeFormat("en-PH", { month: "short", day: "nu
 // the amount. Badges mirror the server-side distinction (exception_approval_id).
 // Exported for the jsdom queue-badge test (approvals-view.test.tsx).
 export const refundBasisBadge = (item: RecordItem) => {
+  const finance = refundHandoffLabel(item.finance_handoff_status ? String(item.finance_handoff_status) : null, "staff");
+  if (!finance) return refundPolicyBadge(item);
+  return <>{refundPolicyBadge(item)} <StatusBadge status={`finance_${String(item.finance_handoff_status)}`} label={finance} title="Finance owns this payout. The Owner records Finance's outcome." /></>;
+};
+const refundPolicyBadge = (item: RecordItem) => {
   if (!item.exception_approval_id) return <StatusBadge status="within_policy" label="Within policy" title="Computed from the reservation's frozen cancellation policy — no Manager approval required" />;
   if (item.approval_status === "pending") return <StatusBadge status="approval_required" label="Manager approval required" title="Awaiting Manager review before this refund can exist" />;
   return <StatusBadge status="approved_exception" label="Approved exception" title={`Manager-approved exception${Number(item.normal_policy_amount || 0) > 0 ? ` — policy amount was ${pesoExact(item.normal_policy_amount)}` : ""}`} />;
