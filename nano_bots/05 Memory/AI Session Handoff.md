@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Workflow and Housekeeping integration (2026-12-10)
+
+The release checkout combines the published workflow branch, Housekeeping mobile and
+palette changes, and the checkout-folio migration line-ending fix. PostgreSQL 18
+replayed the corrected migration with LF and CRLF files and passed 75 targeted
+workflow checks. Guest stay emails remain on the original local workflow checkout.
+See [[2026-12-10 - Workflow and Housekeeping Main Integration]].
+
 ## Audit fixes and Finance handoff (2026-12-09, branch `audit-fixes-finance-handoff`)
 
 Audit items A-J implemented on a separate worktree branch from `origin/main`: Finance-ready
