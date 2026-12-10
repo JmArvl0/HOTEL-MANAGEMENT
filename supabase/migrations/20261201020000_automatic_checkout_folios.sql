@@ -15,9 +15,16 @@ revoke all on table public.hotel_automation_settings from anon,authenticated;
 -- Use the existing document writer and numbering. An in-stay statement and
 -- a checkout folio can have identical amounts while serving different uses.
 do $migration$
-declare body text; patched text;
+declare
+  body text;
+  patched text;
+  crlf constant text := chr(13)||chr(10);
+  lf constant text := chr(10);
 begin
   select pg_get_functiondef('public.accounting_generate_document(text,text,uuid,uuid,uuid)'::regprocedure) into body;
+  -- The stored function and this migration can come from different checkouts.
+  -- Normalize both before matching the multi-line SQL fragments.
+  body:=replace(body, crlf, lf);
   patched:=replace(body,'  -- Lock the request key before the source', $lock$
   -- Take the reservation lock before document advisory locks. A concurrent
   -- manual issuer must not hold a document lock while waiting on the checkout
@@ -37,8 +44,8 @@ begin
   if patched=body then raise exception 'CHECKOUT_DOCUMENT_DECLARATION_UNEXPECTED'; end if;
   body:=patched;
   patched:=replace(body,
-    $original$policy.service_charge_bp)
-    into snapshot_value, gross, vat_bp, service_charge_bp$original$,
+    replace($original$policy.service_charge_bp)
+    into snapshot_value, gross, vat_bp, service_charge_bp$original$, crlf, lf),
     $snapshot$policy.service_charge_bp),
     case when r.status='checked_out' then r.checked_out_at end,
     case when r.status<>'checked_out' then 'in_stay'
@@ -46,13 +53,13 @@ begin
     into snapshot_value, gross, vat_bp, service_charge_bp, checkout_at, folio_stage$snapshot$);
   if patched=body then raise exception 'CHECKOUT_DOCUMENT_SNAPSHOT_BODY_UNEXPECTED'; end if;
   body:=patched;
-  patched:=replace(body, $original$
+  patched:=replace(body, replace($original$
     if p_document_type = 'folio' then
       select * into existing from public.financial_documents d
         where d.reservation_id = reservation_id_value and d.document_type = 'folio'
           and (d.snapshot - 'documentNumber' - 'generatedAt') = (snapshot_value - 'documentNumber' - 'generatedAt')
         order by d.created_at, d.id limit 1;
-    end if;$original$, $dedup$
+    end if;$original$, crlf, lf), $dedup$
     if p_document_type = 'folio' then
       snapshot_value:=snapshot_value||jsonb_build_object('folioStage',folio_stage);
       select * into existing from public.financial_documents d
@@ -68,13 +75,13 @@ begin
   if patched=body then raise exception 'CHECKOUT_DOCUMENT_DEDUP_BODY_UNEXPECTED'; end if;
   body:=patched;
   patched:=replace(body,
-    $original$insert into public.financial_documents(document_number, document_type, reservation_id, payment_id, snapshot, generated_by, idempotency_key)
-    values (document_number_value, p_document_type, reservation_id_value, payment.id, snapshot_value, p_staff_user_id, p_idempotency_key)$original$,
+    replace($original$insert into public.financial_documents(document_number, document_type, reservation_id, payment_id, snapshot, generated_by, idempotency_key)
+    values (document_number_value, p_document_type, reservation_id_value, payment.id, snapshot_value, p_staff_user_id, p_idempotency_key)$original$, crlf, lf),
     $insert$insert into public.financial_documents(document_number, document_type, reservation_id, payment_id, snapshot, generated_by, idempotency_key, created_at)
     values (document_number_value, p_document_type, reservation_id_value, payment.id, snapshot_value, p_staff_user_id, p_idempotency_key,
       case when p_document_type='folio' then clock_timestamp() else now() end)$insert$);
   if patched=body then raise exception 'CHECKOUT_DOCUMENT_INSERT_BODY_UNEXPECTED'; end if;
-  execute patched;
+  execute replace(patched, crlf, lf);
 end
 $migration$;
 
