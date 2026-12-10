@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getAuthenticatedSession } from "@/lib/authorization";
+import { scheduleGuestStayEmail, sendCheckoutReceiptEmail } from "@/lib/guest-stay-emails";
 import { publicJson } from "@/lib/server-errors";
 import { supabase } from "@/lib/supabase";
 
@@ -28,8 +29,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     key = parsed.data.idempotencyKey;
   }
 
+  const reservationId = (await params).id;
   const { data, error } = await supabase.rpc("front_desk_checkout_result", {
-    p_reservation_id: (await params).id,
+    p_reservation_id: reservationId,
     p_staff_user_id: session.user.id,
     p_key: key,
   });
@@ -41,5 +43,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (message) return publicJson({ error: message, code: error.message }, { status: 409 });
     return publicJson({ error: "We couldn’t confirm checkout. Refresh the booking or retry this checkout.", outcome: "unknown" }, { status: 503 });
   }
+  // Receipt email is sent after the response; it skips unless the folio is settled.
+  const db = supabase;
+  scheduleGuestStayEmail(() => sendCheckoutReceiptEmail(db, reservationId));
   return publicJson({ ok: true, data });
 }

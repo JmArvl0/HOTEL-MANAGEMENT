@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Guest booking confirmation and checkout receipt (2026-12-10)
+
+The email-only change adds a booking confirmation after Xendit settlement and
+a checkout receipt for a settled folio. Both use stable delivery keys and run
+after the route response. A disposable PostgreSQL and PostgREST fixture exercised
+both routes and captured one email each in a local test inbox, including request
+replays. External Resend delivery was outside that test. See
+[[2026-12-10 - Guest Stay Email Integration]].
+
 ## Workflow and Housekeeping integration (2026-12-10)
 
 The release checkout combines the published workflow branch, Housekeeping mobile and

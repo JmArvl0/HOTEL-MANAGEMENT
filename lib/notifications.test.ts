@@ -181,7 +181,8 @@ describe("sendEmail (lib/email)", () => {
 
   it("escapes nothing by itself but wraps the body in the branded envelope", () => {
     const html = guestEmailHtml("Heading", "<p>Body</p>");
-    expect(html).toContain("HAVEN HOTEL");
+    expect(html).toContain("HAVEN");
+    expect(html).toContain("HOTEL &amp; RESIDENCES");
     expect(html).toContain("<p>Body</p>");
   });
 });

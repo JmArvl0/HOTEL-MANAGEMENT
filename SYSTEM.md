@@ -1173,9 +1173,19 @@ Self-service actions and their constraints:
   Opening either surface never marks anything read by
   itself; transient ToastStack feedback stays separate from persistent history. The legacy standalone
   `/account/notifications` page is kept for direct URLs. Optional Resend delivery is a
-  non-blocking copy, so email failure never rolls back the completed hotel action. The
-  deposit-verified confirmation email also carries the guest count and a payment-state line
-  (remaining balance or "Fully paid").
+  non-blocking copy, so email failure never rolls back the completed hotel action. (The former
+  manual deposit-verification confirmation email was retired with manual payment review; see
+  Booking confirmation below for the current online confirmation.)
+- **Booking confirmation and checkout receipt** (`lib/guest-stay-emails.ts`, 2026-12-10) —
+  (1) after the Xendit webhook settles a deposit as `confirmed`, a one-time confirmation email
+  with confirmation number, room type, stay dates, guests, check-in/checkout times from the policy
+  snapshot, and the deposit received; (2) after Front Desk checkout succeeds, a one-time receipt
+  email only when the folio balance is zero, with folio total, paid amount, and "Settled in full".
+  Both use stable keys (`booking-confirmation:<reservation>`, `checkout-receipt:<reservation>`),
+  re-read the reservation before sending, send only to the reservation's `guest_email`, and run
+  via `after()` through `scheduleGuestStayEmail`, which never fails the webhook or checkout.
+  No payment session, gateway, or transaction identifiers are included. Pre-arrival reminders
+  still carry the check-in details ~24 h before arrival.
 - **Reminders** — daily automated guest communication (§7.13): a **pre-arrival** email/notification
   ~24 h before check-in (confirmation, room type, stay + guests, check-in time from the policy
   snapshot, approved early check-in, scheduled transportation) and a **pre-departure** reminder
