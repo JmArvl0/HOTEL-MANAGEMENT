@@ -89,11 +89,6 @@
   background: var(--hk-soft);
 }
 
-.app-shell .housekeeping-workspace .hk-group-primary .hk-queue-card {
-  border-color: var(--hk-info);
-  box-shadow: inset 3px 0 var(--hk-info);
-}
-
 .app-shell .housekeeping-workspace .hk-queue-main header b {
   color: var(--hk-ink);
   font: 650 15px/1.3 var(--font-sans, system-ui);
@@ -127,13 +122,9 @@
 .hk-handoff-body { display: grid; gap: 16px; min-height: 0; overflow: auto; padding: 20px 24px; scrollbar-width: thin; }
 .hk-handoff-summary { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 12px; }
 .hk-handoff-decision, .hk-handoff-arrival { display: grid; align-content: center; gap: 5px; min-width: 0; min-height: 112px; padding: 15px 18px; border: 1px solid var(--hk-line); border-radius: 11px; background: var(--hk-soft); }
-.hk-handoff-decision { --hk-decision-accent: var(--hk-info); border-left: 5px solid var(--hk-decision-accent); }
-.hk-handoff-decision-watch { --hk-decision-accent: var(--hk-warn); }
-.hk-handoff-decision-hold { --hk-decision-accent: var(--hk-warn); }
-.hk-handoff-decision-ready { --hk-decision-accent: var(--hk-success); }
 .hk-handoff-decision h3 { margin: 0; color: var(--hk-ink); font: 650 16px/1.3 var(--font-sans, system-ui); letter-spacing: -.02em; }
 .hk-handoff-decision p { margin: 0; color: var(--hk-muted); font-size: 13px; line-height: 1.45; }
-.hk-handoff-arrival { border-left: 5px solid var(--hk-warn); background: var(--hk-surface); }
+.hk-handoff-arrival { background: var(--hk-surface); }
 .hk-handoff-arrival span { color: var(--hk-muted); font-size: 10px; font-weight: 750; letter-spacing: .08em; }
 .hk-handoff-arrival strong { color: var(--hk-ink); font-size: 20px; font-variant-numeric: tabular-nums; }
 .hk-handoff-progress { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
@@ -160,7 +151,8 @@
 .hk-handoff-foot:empty { display: none; }
 .app-shell .hk-handoff-foot .table-action { min-width: 150px; min-height: 44px; padding-inline: 19px; font-size: 12px; }
 .app-shell .hk-handoff-foot .action-primary { min-width: 190px; }
-.hk-queue-card[data-selected="true"] { border-color: var(--hk-info); box-shadow: inset 3px 0 var(--hk-info); }
+/* Severity and selection travel on chips and outlines, never border bars (DESIGN.md §21). */
+.hk-queue-card[data-selected="true"] { border-color: var(--hk-ink); }
 
 @media (max-width: 1100px) {
   .hk-handoff-layout { display: block; }

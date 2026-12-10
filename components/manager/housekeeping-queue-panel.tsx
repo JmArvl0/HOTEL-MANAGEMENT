@@ -342,11 +342,16 @@ function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingActi
   const isTurnover = type === "checkout_cleaning";
   const created = isTurnover ? `Checked out ${when(item.created_at) ?? "recently"}` : `Created ${time(item.created_at) ?? "recently"}`;
   const arrivalTime = typeof item.next_arrival_time === "string" && /^\d{2}:\d{2}/.test(item.next_arrival_time) ? item.next_arrival_time.slice(0, 5) : null;
-  const arrival = item.next_arrival ? `Arrival ${day(item.next_arrival)}${arrivalTime ? ` at ${arrivalTime}` : ""}` : "No arrival scheduled";
+  const arrivalDay = day(item.next_arrival);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  const arrivalLabel = !arrivalDay ? null : arrivalDay === today ? "today"
+    : new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" }).format(new Date(String(item.next_arrival)));
+  const arrival = item.next_arrival ? `Arrival ${arrivalLabel ?? label(item.next_arrival)}${arrivalTime ? ` · ${arrivalTime}` : ""}` : "No arrival scheduled";
+  const roomFacts = [item.room_floor != null ? `Floor ${item.room_floor}` : null, item.room_type ? label(item.room_type) : null, label(type)].filter(Boolean).join(" · ");
   return <article className="hk-queue-card" aria-label={`Room ${label(item.room_number)}`} data-selected={selected}>
     <div className="hk-queue-main">
       <header>
-        <div className="hk-queue-room"><b>Room {label(item.room_number)}</b><span className="hk-queue-type">{item.room_floor != null ? `Floor ${item.room_floor} · ` : ""}{label(item.room_type)} · {label(type)}</span></div>
+        <div className="hk-queue-room"><b>Room {label(item.room_number)}</b><span className="hk-queue-type">{roomFacts}</span></div>
         <div className="hk-queue-state"><StatusBadge status={status} label={label(status)} />{["high", "urgent"].includes(String(item.priority)) && <StatusBadge status={String(item.priority)} label={label(item.priority)} />}</div>
         {item.maintenance_blocked === true && <span className="badge maintenance">Maintenance blocks release</span>}
         {dndActive && <span className="badge attention">Do Not Disturb</span>}
@@ -370,7 +375,7 @@ function QueueCard({ item, userId, canHousekeep, canCoordinate, housekeepingActi
       {item.maintenance_blocked === true && <button className="table-action" onClick={() => onViewMaintenance(item)}>View work order</button>}
       {canCoordinate && status !== "completed" && <button className="table-action" onClick={() => coordinate(item)}>Prioritize</button>}
       <button className="table-action" onClick={() => onViewRoom(item)}>Room Details</button>
-      <button className="table-action hk-queue-open" onClick={onSelect}>{selected ? "Viewing handoff" : "View handoff"}</button>
+      <button type="button" className="table-action hk-queue-open" aria-pressed={selected} onClick={onSelect}>View handoff</button>
       {canHousekeep && assignedElsewhere && ["pending", "assigned", "deferred", "in_progress"].includes(status) && <span>Assigned to another Housekeeping worker</span>}
       {!canHousekeep && !canCoordinate && <span>View only</span>}
     </div>
