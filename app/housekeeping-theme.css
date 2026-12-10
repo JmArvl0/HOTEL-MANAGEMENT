@@ -1,59 +1,67 @@
-/* Housekeeping palette. The existing document-level theme preference also
-   governs the .housekeeping-shell class carried by staff dialog portals. */
+/* Housekeeping palette. Values follow the shared staff palette in
+   app/staff-theme.css (dark navy neutrals; light Cool Paper + Midnight Ink,
+   DESIGN.md §16) and the canonical severity families (§21), so the
+   Housekeeping role reads as the same system as every other staff role.
+   The existing document-level theme preference also governs the
+   .housekeeping-shell class carried by staff dialog portals. */
 .app-shell.housekeeping-shell {
-  --hk-bg: #14161b;
-  --hk-surface: #1e2128;
-  --hk-surface-soft: #282c34;
-  --hk-text: #f2f0ec;
-  --hk-muted: #b9bcc5;
-  --hk-border: #383d48;
-  --hk-primary: #e4c599;
-  --hk-action-bg: #e4c599;
-  --hk-action-text: #26201a;
-  --hk-focus: #a9c9fb;
+  --hk-bg: #0d1320;
+  --hk-surface: #131b2c;
+  --hk-surface-soft: #182134;
+  --hk-text: #e8ecf3;
+  --hk-muted: #9aa4b5;
+  --hk-border: #263049;
+  --hk-primary: #7ea4e8;
+  --hk-action-bg: #f3f4f6;
+  --hk-action-text: #111827;
+  --hk-focus: #7ea4e8;
   --hk-shadow: none;
-  --hk-pending-bg: #32291f;
-  --hk-pending-text: #f0c58c;
-  --hk-active-bg: #232e40;
-  --hk-active-text: #b0cdf7;
-  --hk-done-bg: #24322e;
-  --hk-done-text: #aacebb;
-  --hk-urgent-bg: #3a282d;
-  --hk-urgent-text: #f7b9bd;
-  --hk-neutral-bg: #2a2d35;
-  --hk-neutral-text: #c4c6cf;
+  --hk-pending-bg: #34291c;
+  --hk-pending-text: #dfa062;
+  --hk-active-bg: #1a2440;
+  --hk-active-text: #93c5fd;
+  --hk-done-bg: #173024;
+  --hk-done-text: #65d3a5;
+  --hk-urgent-bg: #351f21;
+  --hk-urgent-text: #ef797e;
+  --hk-neutral-bg: #182134;
+  --hk-neutral-text: #aeb7c6;
 }
-.theme-light .app-shell.housekeeping-shell {
-  --hk-bg: #f6f3ee;
-  --hk-surface: #fffdf9;
-  --hk-surface-soft: #eeeae3;
-  --hk-text: #23262d;
-  --hk-muted: #575d68;
-  --hk-border: #e1dcd4;
-  --hk-primary: #75532d;
-  --hk-action-bg: #303946;
+/* Shared modals stay light in both themes (DESIGN.md §6), so their contents
+   read the light Housekeeping tokens too. */
+.theme-light .app-shell.housekeeping-shell,
+.app-shell.housekeeping-shell.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
+  --hk-bg: #f3f3f3;
+  --hk-surface: #ffffff;
+  --hk-surface-soft: #f3f4f6;
+  --hk-text: #111827;
+  --hk-muted: #4b5563;
+  --hk-border: #d1d5db;
+  --hk-primary: #111827;
+  --hk-action-bg: #111827;
   --hk-action-text: #fff;
-  --hk-focus: #345e9b;
-  --hk-shadow: 0 4px 16px rgb(44 35 23 / .06);
-  --hk-pending-bg: #fff1dd;
-  --hk-pending-text: #85500b;
-  --hk-active-bg: #eaf2ff;
-  --hk-active-text: #24539b;
-  --hk-done-bg: #e7f2e9;
-  --hk-done-text: #245c3b;
-  --hk-urgent-bg: #fdebe8;
-  --hk-urgent-text: #a52c24;
-  --hk-neutral-bg: #eceaf0;
-  --hk-neutral-text: #575d68;
+  --hk-focus: #1d4ed8;
+  --hk-shadow: 0 1px 2px 0 rgb(0 0 0 / .03);
+  --hk-pending-bg: #fef3e2;
+  --hk-pending-text: #b45309;
+  --hk-active-bg: #eaf1fe;
+  --hk-active-text: #1d4ed8;
+  --hk-done-bg: #e6f6f0;
+  --hk-done-text: #047857;
+  --hk-urgent-bg: #fdecec;
+  --hk-urgent-text: #b91c1c;
+  --hk-neutral-bg: #f3f4f6;
+  --hk-neutral-text: #4b5563;
 }
 .app-shell.housekeeping-shell,
-.theme-light .app-shell.housekeeping-shell {
+.theme-light .app-shell.housekeeping-shell,
+.app-shell.housekeeping-shell.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
   --hk-round: 16px;
   --hk-control: 10px;
   --hk-gap: 12px;
-  --hk-hero-shade: #21232a;
-  --hk-hero-text: #fbf6ed;
-  --hk-hero-muted: #e9dfd2;
+  --hk-hero-shade: #111827;
+  --hk-hero-text: #f9fafb;
+  --hk-hero-muted: #d1d5db;
   --hk-boundary: color-mix(in srgb, var(--hk-muted) 70%, var(--hk-surface));
   --db: var(--hk-bg);
   --ds: var(--hk-surface);
@@ -268,12 +276,14 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   font-size: .75rem;
   white-space: normal;
 }
-.app-shell.housekeeping-shell :is(.haven-status--warning, .badge.attention, [data-status="pending"], [data-tone="pending"]) { --hk-status-bg: var(--hk-pending-bg); --hk-status-ink: var(--hk-pending-text); }
+.app-shell.housekeeping-shell :is(.haven-status--warning, .badge.attention, [data-status="pending"], [data-tone="pending"]),
+.app-shell.housekeeping-shell .haven-status[data-status="urgent"] { --hk-status-bg: var(--hk-pending-bg); --hk-status-ink: var(--hk-pending-text); }
 .app-shell.housekeeping-shell :is(.haven-status--info, [data-tone="active"]),
 .app-shell.housekeeping-shell .haven-status:is([data-status="in_progress"], [data-status="cleaning"]) { --hk-status-bg: var(--hk-active-bg); --hk-status-ink: var(--hk-active-text); }
 .app-shell.housekeeping-shell :is(.haven-status--success, .badge.confirmed, [data-status="completed"], [data-tone="done"]) { --hk-status-bg: var(--hk-done-bg); --hk-status-ink: var(--hk-done-text); }
 .app-shell.housekeeping-shell :is(.haven-status--danger, .badge.maintenance),
-.app-shell.housekeeping-shell .haven-status:is([data-status="urgent"], [data-status="critical"]) { --hk-status-bg: var(--hk-urgent-bg); --hk-status-ink: var(--hk-urgent-text); }
+.app-shell.housekeeping-shell .badge[data-tone="danger"],
+.app-shell.housekeeping-shell .haven-status[data-status="critical"] { --hk-status-bg: var(--hk-urgent-bg); --hk-status-ink: var(--hk-urgent-text); }
 .app-shell.housekeeping-shell :is(th, .table-footer, .haven-toolbar-footer, .lf-queue-meta, .pagination) {
   background: var(--hk-surface-soft);
   border-color: var(--hk-border);
@@ -346,7 +356,7 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   color: var(--hk-hero-text);
   background-color: var(--hk-hero-shade);
   background-image:
-    linear-gradient(90deg, var(--hk-hero-shade) 18%, color-mix(in srgb, var(--hk-hero-shade) 91%, transparent) 59%, rgb(22 22 26 / .35)),
+    linear-gradient(90deg, var(--hk-hero-shade) 18%, color-mix(in srgb, var(--hk-hero-shade) 91%, transparent) 59%, rgb(17 24 39 / .35)),
     url("/room-samples/deluxe-king-room-angle.webp");
   background-position: center, center 54%;
   background-size: cover;
@@ -372,7 +382,7 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   gap: 7px;
   color: var(--hk-hero-muted);
 }
-.app-shell.housekeeping-shell .hk-shift-header p svg { flex: none; color: #e4c599; }
+.app-shell.housekeeping-shell .hk-shift-header p svg { flex: none; color: var(--hk-hero-muted); }
 .app-shell.housekeeping-shell .hk-shift-progress {
   display: grid;
   gap: 7px;
@@ -652,4 +662,90 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .hk-shift-header { min-height: 96px; }
   .app-shell.housekeeping-shell .hk-shift-counts > div { padding-block: 6px; }
   .app-shell.housekeeping-shell .hk-bottom-nav { gap: 2px; }
+}
+
+/* Guest Requests carries its own forest palette (--gr-*); inside the
+   Housekeeping shell it takes the shared staff values like every other module. */
+.app-shell.housekeeping-shell .workspace .guest-requests {
+  --gr-surface: var(--hk-surface);
+  --gr-soft: var(--hk-surface-soft);
+  --gr-ink: var(--hk-text);
+  --gr-muted: var(--hk-muted);
+  --gr-line: var(--hk-border);
+  --gr-accent: var(--hk-primary);
+  --gr-selected: var(--hk-surface-soft);
+}
+.app-shell.housekeeping-shell .workspace .guest-requests .grp-list .grp-row[aria-pressed="true"] { box-shadow: none; }
+
+/* Phone task cards (≤680, DESIGN.md §4a): one full-width next step, then the
+   supporting actions as a compact three-up grid so a card stays short enough
+   to scan the queue with a thumb. Every target keeps the 44px touch floor. */
+@media (max-width: 680px) {
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .table-action:not(.action-primary) {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: .75rem;
+    line-height: 1.2;
+  }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .action-primary { min-height: 48px; font-size: .875rem; }
+  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-main { gap: 4px; }
+  .app-shell.housekeeping-shell :is(.table-pagination-button, .lf-text-action, .lf-panel .btn, .haven-clear-filters) { min-height: 44px; min-width: 44px; }
+  .app-shell.housekeeping-shell .hms-table-wrap td b { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+  .app-shell.housekeeping-shell .hms-workflow .hms-table-wrap td:first-child small { display: none; }
+  .theme-light .app-shell.housekeeping-shell .page-header-actions .btn,
+  .app-shell.housekeeping-shell .page-header-actions .btn { min-height: 44px; }
+}
+
+/* Press feedback for touch: the control answers the finger immediately. */
+.app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-shift-link, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn) {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 150ms ease, color 150ms ease;
+}
+.app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn):active:not(:disabled) { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-shift-link, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn) { transition: background-color 150ms ease, color 150ms ease; }
+  .app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn):active { transform: none; }
+}
+
+/* Tasks page audit (2026-12-09). "Neutral" secondary actions keep the same
+   outline as every other action; the shared light theme paints them green. */
+.app-shell.housekeeping-shell .table-action.action-neutral,
+.theme-light .app-shell.housekeeping-shell .table-action.action-neutral {
+  background: var(--hk-surface);
+  border-color: var(--hk-boundary);
+  color: var(--hk-text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .app-shell.housekeeping-shell .table-action.action-neutral:hover,
+  .theme-light .app-shell.housekeeping-shell .table-action.action-neutral:hover {
+    background: var(--hk-surface-soft);
+    border-color: var(--hk-text);
+    color: var(--hk-text);
+  }
+}
+/* Guest request strip: the shared 11px/9px text is too small to read on a cart. */
+.app-shell.housekeeping-shell .hk-guest-strip b { color: var(--hk-text); font-size: .875rem; line-height: 1.35; }
+.app-shell.housekeeping-shell .hk-guest-strip small { color: var(--hk-muted); font-size: .8125rem; line-height: 1.4; }
+.app-shell.housekeeping-shell .hk-guest-icon { background: var(--hk-surface-soft); color: var(--hk-text); }
+/* The open handoff is marked by state, not by a longer label that wraps. Only
+   where the handoff sits beside the queue (above 1100px) is the state visible. */
+@media (min-width: 1101px) {
+  .app-shell.housekeeping-shell .hk-queue-open[aria-pressed="true"] { background: var(--hk-surface-soft); border-color: var(--hk-text); }
+}
+@media (max-width: 680px) {
+  .app-shell.housekeeping-shell .hk-guest-strip > .table-action { flex: 1 1 100%; min-height: 44px; }
+  /* Open filters take the full row and the menu lines up under its trigger. */
+  .app-shell.housekeeping-shell .hk-filters[open] { flex: 1 1 100%; }
+  .app-shell.housekeeping-shell .housekeeping-workspace .hk-filters > div { left: 0; right: 0; width: auto; }
+  .app-shell.housekeeping-shell .hk-filters > summary { min-height: 44px; }
+}
+/* The branded ink header keeps a white close control in either theme. */
+.haven-modal-portal.app-shell.housekeeping-shell .modal-branded .modal-header .modal-close {
+  border-color: rgb(255 255 255 / .25);
+  background: rgb(255 255 255 / .08);
+  color: #fff;
 }

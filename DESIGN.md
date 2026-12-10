@@ -931,11 +931,18 @@ room-mix donut — only composition differs:
   + `Pending financial actions` panel; no occupancy chart.
 - **Housekeeping:** the shift home leads with current tasks and Manila-day
   progress. On phones the bottom navigation provides Home, Tasks, Rooms,
-  Requests, and More. `app/housekeeping-theme.css` scopes warm ivory and ink
-  in light mode, and charcoal, slate, and champagne in dark mode, to the role
-  shell and its dialog portals. Green marks completed work. Amber, blue,
-  and rose mark pending, in-progress, and urgent work. The hotel image appears on Home. Room cards
-  use a bed icon when the operational data does not include a photo.
+  Requests, and More. `app/housekeeping-theme.css` scopes the role shell and
+  its dialog portals, and since 2026-12-09 its `--hk-*` values follow the shared
+  staff palette (§16): Cool Paper, white and Midnight Ink in light mode, navy
+  neutrals with white primary buttons in dark mode. The earlier warm ivory and
+  champagne palette is retired. Status follows §21: green completed, amber
+  pending and urgent, blue in progress, red only for danger (maintenance
+  blocks, errors, out of stock). Queue cards carry no colored border bars.
+  On phones (≤680px) a task card shows one full-width primary action and its
+  other actions in a three-up 44px grid, and pressable controls scale to
+  0.97 on tap (off under reduced motion). The hotel image appears on Home
+  with an ink shade. Room cards use a bed icon when the operational data does
+  not include a photo.
 - **Maintenance:** the task-first queue replaces the chart and room-activity
   panel. The `Needs attention` panel avoids duplicating queue items and still
   lists cross-department approvals.
