@@ -285,10 +285,11 @@
   .hotel-home #amenities > header p { display: none; }
 }
 @media (max-width: 680px) {
-  .hotel-home .hotel-section#amenities { --amenities-header-space: 74px; }
+  .hotel-home .hotel-section#amenities { height: auto; }
+  .hotel-home #amenities > .hotel-amenities { flex: none; }
   .hotel-home #amenities > header h2 { font-size: clamp(30px, 4.3svh, 38px); }
   .hotel-home #amenities .hotel-amenities-divider { display: none; }
-  .hotel-home #amenities .hotel-amenities-layout { gap: 18px; }
+  .hotel-home #amenities .hotel-amenities-layout { gap: 18px; height: auto; overflow: visible; }
 }
 @media (max-height: 480px) {
   .hotel-home #amenities > header p { display: none; }

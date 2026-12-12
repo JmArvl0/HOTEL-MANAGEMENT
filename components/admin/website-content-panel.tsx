@@ -69,7 +69,7 @@ export default function WebsiteContentPanel() {
     <Field type="time" label="Breakfast ends" value={draft.dining.breakfastEnd} change={value => change(next => { next.dining.breakfastEnd = value; })} />
     <Field label="Breakfast schedule" value={draft.dining.breakfastSchedule ?? "Daily"} change={value => change(next => { next.dining.breakfastSchedule = value.trim() ? value : undefined; })} />
     <Field label="Breakfast price caption" value={draft.dining.priceCaption ?? (draft.dining.breakfastIncluded ? "In the room rate" : "Per person, per breakfast")} change={value => change(next => { next.dining.priceCaption = value.trim() ? value : undefined; })} />
-    <Field label="Dining action text" value={draft.dining.ctaText ?? "Review the inclusions for your selected offer."} change={value => change(next => { next.dining.ctaText = value.trim() ? value : undefined; })} />
+    <Field label="Dining action text" value={draft.dining.ctaText ?? "Add breakfast when you book"} change={value => change(next => { next.dining.ctaText = value.trim() ? value : undefined; })} />
     <Field label="Dining action website path" maxLength={500} value={draft.dining.ctaLink ?? "/booking/search"} change={value => change(next => { next.dining.ctaLink = value.trim() ? value : undefined; })} />
   </>;
   else if (area === 4) form = <><h2>Location & places</h2><p>This module saves separately and keeps its existing verified-location workflow.</p><LocationContentPanel /></>;

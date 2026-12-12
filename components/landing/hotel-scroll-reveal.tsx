@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { MOTION_DURATION, MOTION_EASING, MOTION_TRAVEL } from "@/lib/motion/motion-config";
+import { MOTION_EASING, MOTION_TRAVEL } from "@/lib/motion/motion-config";
 import { usePrefersReducedMotion } from "@/lib/motion/reduced-motion";
 
 // Keep the hero immediately readable and let Gallery own its existing entrance.
@@ -22,9 +22,21 @@ const TARGETS = [
   "#contact .hotel-contact-layout",
   "#faq > header",
   "#faq .hotel-arrival-content",
-  ".hotel-closing > h2",
+  ".hotel-closing > .hotel-closing-copy",
   ".hotel-closing > .hotel-actions",
 ].join(", ");
+
+// Section entrances stay shorter than the gallery's own cinematic motion.
+// Cards in one grid get short, uneven delays so the group reads as one entrance.
+const REVEAL_DURATION = 650;
+const PHOTO_DURATION = 1300;
+const PHOTO_TARGETS = ".coast-room-photo > img, .location-photo-card > img, .location-nearby-photo img";
+const CARD_DELAYS = [0, 50, 90, 120, 140];
+function revealDelay(element: HTMLElement) {
+  if (!element.matches(".coast-room, .coast-review-card")) return 0;
+  const index = Array.prototype.indexOf.call(element.parentElement?.children ?? [], element);
+  return CARD_DELAYS[Math.min(Math.max(index, 0), CARD_DELAYS.length - 1)];
+}
 
 export function HotelScrollReveal({ children }: { children: ReactNode }) {
   const root = useRef<HTMLElement>(null);
@@ -51,9 +63,17 @@ export function HotelScrollReveal({ children }: { children: ReactNode }) {
         const animation = element.animate([
           { opacity: 0, translate: `0 ${MOTION_TRAVEL.micro}px` },
           { opacity: 1, translate: "0 0" },
-        ], { duration: MOTION_DURATION.cinematic, easing: MOTION_EASING.premiumCss });
+        ], { duration: REVEAL_DURATION, delay: revealDelay(element), fill: "backwards", easing: MOTION_EASING.premiumCss });
         animations.set(element, animation);
         animation.onfinish = animation.oncancel = () => animations.delete(element);
+
+        // Photos settle from a slight zoom while their card fades in. The
+        // individual `scale` property leaves the hover `transform` alone.
+        element.querySelectorAll<HTMLElement>(PHOTO_TARGETS).forEach(photo => {
+          const settle = photo.animate([{ scale: "1.12" }, { scale: "1" }], { duration: PHOTO_DURATION, delay: revealDelay(element), easing: MOTION_EASING.cinematicCss });
+          animations.set(photo, settle);
+          settle.onfinish = settle.oncancel = () => animations.delete(photo);
+        });
       }
     }, { rootMargin: "0px 0px 4% 0px", threshold: 0 });
 

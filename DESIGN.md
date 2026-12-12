@@ -93,7 +93,8 @@ landing asset without a white tile. Rendered screen-fit QA remains pending.
 
 **Homepage scroll reveals (2026-11-13).** Below the hero, room cards, section
 headings and the amenities, location, FAQ and closing content enter once with
-a 900ms fade and 6px rise using the shared premium easing. The observer starts
+a 650ms fade and 6px rise using the shared premium easing. Room and review
+cards stagger by up to 140ms, and photos settle over 1.3s. The observer starts
 just before the viewport edge to avoid a visible reset. Gallery retains
 its own entrance. `HotelScrollReveal` observes section content within the
 existing main element, including streamed Location content. Content is visible
@@ -135,10 +136,11 @@ centered Playfair heading, sprout divider, ivory/navy/gold palette, subtle
 botanical artwork and wave linework. Arrow-free facility cards use a growing
 two-column grid, stacking on phones; the forest-green dining photo card stays
 top-aligned on desktop and follows the facilities on narrower screens. The
-homepage section fills one viewport below the fixed nav, using height-aware
+homepage section above 680px fills one viewport below the fixed nav with
 heading/card spacing. Short screens omit the optional flourish, dining icon
 and, when needed, subtitle. Extra/long desktop facilities scroll within their
-pane; tablets/phones scroll the combined content below the section heading.
+pane. Tablets scroll the combined content below the section heading. At 680px
+and below the full list and dining card scroll with the page.
 The complete copy remains accessible by keyboard and native touch. Clicking
 Amenities resets the content panes and keeps its nav underline. The
 first eight enabled facilities are followed by a native View all disclosure

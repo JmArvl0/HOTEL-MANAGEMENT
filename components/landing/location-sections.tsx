@@ -19,9 +19,10 @@ function Photo({ record, sizes = "(max-width: 680px) 90vw, 24vw" }: { record: Pi
   const credit = key && key in areaPhotos ? areaPhotos[key as keyof typeof areaPhotos] : null;
   return <div className="wl-photo-with-credit"><div className="wl-photo">{failed === src ? <span>Photo unavailable</span> : <Image src={src} alt={record.image_alt} fill sizes={sizes} onError={() => setFailed(src)} />}</div>{credit && <PhotoCredit photo={credit} />}</div>;
 }
-function LocationMap({ embed, name }: { embed: string; name: string }) {
+function LocationMap({ embed, name, place, directions }: { embed: string; name: string; place?: string | null; directions?: string | null }) {
   const [loaded, setLoaded] = useState(false);
-  return <div className="wl-live-map">{!loaded && <p role="status" className="wl-map-loading">Loading map…</p>}<iframe title={`Interactive Google Map: ${name}`} src={embed} width="600" height="400" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" onLoad={() => setLoaded(true)} /></div>;
+  // The placeholder names the place and keeps Google Maps one tap away while the embed loads (or if it never does).
+  return <div className="wl-live-map">{!loaded && <div className="wl-map-placeholder"><span className="wl-map-pin" aria-hidden="true"><MapPin size={22} /></span><div className="wl-map-placeholder-card"><p role="status" className="wl-map-loading">Loading map…</p><p className="wl-map-placeholder-name">{name}{place ? <span>{place}</span> : null}</p>{directions && <a className="wl-map-open" href={directions} target="_blank" rel="noopener noreferrer">Open in Google Maps<ArrowUpRight size={16} aria-hidden="true" /></a>}</div></div>}<iframe title={`Interactive Google Map: ${name}`} src={embed} width="600" height="400" loading="lazy" allowFullScreen referrerPolicy="no-referrer-when-downgrade" onLoad={() => setLoaded(true)} /></div>;
 }
 function MapsLink({ href, children }: { href: string | null; children: React.ReactNode }) {
   return href ? <a className="wl-text-link" href={href} target="_blank" rel="noopener noreferrer">{children}<ArrowUpRight size={16} aria-hidden="true" /></a> : null;
@@ -47,8 +48,8 @@ export function LocationSections({ content: initialContent, unavailable: initial
   const areaLabel = hotel?.maps_label || "Local area";
   const mapName = hotel?.is_demo ? areaLabel : hotel?.maps_label || hotel?.name || areaLabel;
   const guideTitle = showNearby
-    ? (!hotel?.is_demo && hotel?.nearby_title) || "Explore Nearby Places"
-    : "Arrival Guides";
+    ? (!hotel?.is_demo && hotel?.nearby_title) || "Explore nearby places"
+    : "Arrival guides";
   const showGuide = showNearby || (hotel && !hotel.is_demo && (showHotelCard || content.routes.length > 0));
   const activeRoute = content.routes.find(route => route.id === selectedRoute) ?? content.routes[0];
   const search = query.trim().toLocaleLowerCase();
@@ -112,11 +113,11 @@ export function LocationSections({ content: initialContent, unavailable: initial
       {!contact && <><span id="contact" className="location-contact-anchor" /><span id="location" /></>}
       <div className="location-intro">
         <div className="location-intro-content">
-          <header className="location-heading"><p className="location-eyebrow">Our location</p><h2 id="wl-arrival-title">{hotel?.is_demo ? "Find Us Easily" : hotel?.directions_title || "Find Us Easily"}</h2><p className="location-subtitle">{hotel?.is_demo ? "Everything you need to reach the hotel and explore the neighborhood." : hotel?.directions_description || "Everything you need to reach the hotel and explore the neighborhood."}</p></header>
+          <header className="location-heading"><p className="location-eyebrow">Location</p><h2 id="wl-arrival-title">{hotel?.is_demo ? "Getting here" : hotel?.directions_title || "Getting here"}</h2><p className="location-subtitle">{hotel?.is_demo ? "Directions to the hotel and what's within a short walk." : hotel?.directions_description || "Directions to the hotel and what's within a short walk."}</p></header>
           {!hotel ? <div role={unavailable ? "alert" : undefined}>{renderEmpty()}</div> : (
             <div className="location-main-grid">
               <LocationPhotoCard content={content} photo={photo} label={label} />
-              <div className="location-map-card">{embed ? <LocationMap key={embed} embed={embed} name={mapName} /> : <div className="wl-map-missing"><MapPin aria-hidden="true" size={28} /><h3>Map not available yet.</h3><p>Use View Directions to open Google Maps.</p></div>}</div>
+              <div className="location-map-card">{embed ? <LocationMap key={embed} embed={embed} name={mapName} place={hotel?.is_demo ? null : hotel?.address} directions={hotel ? hotelDirections(hotel) : null} /> : <div className="wl-map-missing"><MapPin aria-hidden="true" size={28} /><h3>Map not available yet.</h3><p>Use Get directions to open Google Maps.</p></div>}</div>
             </div>
           )}
         </div>
@@ -125,7 +126,7 @@ export function LocationSections({ content: initialContent, unavailable: initial
       {showGuide && <div className="location-guide">
         <div className="location-guide-actions">
           <button ref={guideTrigger} type="button" className="location-guide-toggle" aria-haspopup="dialog" aria-controls={guideId} onClick={openGuide}>
-            {showNearby ? "Explore Nearby Places" : "View Arrival Guides"}<ArrowRight size={20} aria-hidden="true" />
+            {showNearby ? "Explore nearby places" : "View arrival guides"}<ArrowRight size={20} aria-hidden="true" />
           </button>
         </div>
         <dialog

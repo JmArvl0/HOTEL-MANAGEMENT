@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Homepage review (2026-12-12)
+
+Homepage polish was reviewed separately on top of the guest email change.
+Phone amenities follow the page scroll. Browser checks passed at 1440, 768
+and 390px. The public availability tests now use a fixed clock. All 2,997 tests
+and the production build passed. See [[2026-12-12 - Homepage Polish Integration]].
+
 ## Guest booking confirmation and checkout receipt (2026-12-10)
 
 The email-only change adds a booking confirmation after Xendit settlement and

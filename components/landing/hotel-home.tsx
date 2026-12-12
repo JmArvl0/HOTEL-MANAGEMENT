@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Star, BadgeCheck } from "lucide-react";
+import { Star, BadgeCheck, Check, ArrowRight } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getPublishedReviews } from "@/lib/stay-reviews";
 import { getPublishedWebsiteContent } from "@/lib/website-content-server";
@@ -17,6 +17,7 @@ import { LocationLoading } from "./location-sections";
 import { HotelArrivalDecoration, HotelArrivalDivider } from "./hotel-faq";
 import { HotelScrollReveal } from "./hotel-scroll-reveal";
 import "./hotel-rooms.css";
+import "./landing-polish.css";
 
 export async function websiteHomeMetadata(): Promise<Metadata> {
   const { content } = await getPublishedWebsiteContent();
@@ -41,7 +42,7 @@ export async function HotelHome() {
         </section>
       </div>
       {website.unavailable && <p className="hotel-demo-banner" role="status">Some hotel information is temporarily unavailable.</p>}
-      <section className="hotel-section" id="stay" aria-labelledby="stays-title"><header><h2 id="stays-title">Rooms & suites</h2><p>Compare beds, space and nightly rates, then choose your exact room.</p></header>{rooms.length ? <FeaturedStays rooms={rooms} /> : <div className="coast-catalog-empty"><h3>Room availability is being updated.</h3><p>Search your dates for the latest room information.</p><Link href="/booking/search" className="coast-button">Search rooms</Link></div>}<p className="hotel-caption">Rates and availability vary by date. Photos show the room type. Choose a room to see its amenities.</p></section>
+      <section className="hotel-section" id="stay" aria-labelledby="stays-title"><header><h2 id="stays-title">Rooms & suites</h2><p>Compare beds, space and nightly rates, then choose your exact room.</p></header>{rooms.length ? <FeaturedStays rooms={rooms} /> : <div className="coast-catalog-empty"><h3>Room availability is being updated.</h3><p>Search your dates for the latest room information.</p><Link href="/booking/search" className="coast-button">Search rooms</Link></div>}<p className="hotel-caption">Rates and availability vary by date. Photos show the room type.</p></section>
     </BookingIntentProvider>
     {content.pageVisibility.amenities && <section className="hotel-section hotel-amenities-section" id="amenities" aria-labelledby="hotel-amenities-title"><HotelAmenitiesDecoration /><header><HotelAmenitiesDivider /><h2 id="hotel-amenities-title">Amenities & dining</h2><p>Comfort, convenience and dining throughout your stay.</p></header><HotelAmenities content={content} images={images} viewport /></section>}
     {content.pageVisibility.gallery && <section className="hotel-section hotel-gallery-section" id="gallery" aria-label="Inside Haven"><HotelGallery content={content} images={images} /></section>}
@@ -61,10 +62,17 @@ export async function HotelHome() {
         }
       />
     </Suspense>
-    {content.pageVisibility.faq && <section className="hotel-section hotel-arrival" id="faq" aria-labelledby="hotel-arrival-title"><HotelArrivalDecoration /><header><h2 id="hotel-arrival-title">Before you arrive.</h2><p>Arrival, family, access and booking information.</p><HotelArrivalDivider /></header><HotelFaq content={content} information={information} /></section>}
+    {content.pageVisibility.faq && <section className="hotel-section hotel-arrival" id="faq" aria-labelledby="hotel-arrival-title"><HotelArrivalDecoration /><header><HotelArrivalDivider /><h2 id="hotel-arrival-title">Before you arrive</h2><p>Check-in, breakfast, families, access and policies.</p></header><HotelFaq content={content} information={information} /></section>}
     <section className="hotel-section hotel-closing" aria-labelledby="hotel-closing-title">
-      <h2 id="hotel-closing-title">Ready to find your room?</h2>
-      <div className="hotel-actions"><a href="#book" className="coast-button">Check availability</a></div>
+      <div className="hotel-closing-copy">
+        <h2 id="hotel-closing-title">Ready to find your room?</h2>
+        <ul className="hotel-closing-points">
+          <li><Check size={16} aria-hidden="true" />Live availability for every room type</li>
+          <li><Check size={16} aria-hidden="true" />Your room is held while you submit the deposit</li>
+          <li><Check size={16} aria-hidden="true" />Front Desk help before you arrive</li>
+        </ul>
+      </div>
+      <div className="hotel-actions"><a href="#book" className="coast-button">Check availability <ArrowRight size={16} aria-hidden="true" /></a></div>
     </section>
     <WebsiteFooter content={content} />
   </HotelScrollReveal>;

@@ -48,15 +48,15 @@ describe("reference location presentation", () => {
     expect(screen.getByRole("heading", { name: "Saved district" })).toBeTruthy();
     fireEvent.error(screen.getByAltText("Saved property photo"));
     expect(screen.getByText("Photo unavailable")).toBeTruthy();
-    expect(new URL(screen.getByRole("link", { name: "View Directions" }).getAttribute("href")!).searchParams.get("destination")).toBe(testHotel.maps_label);
+    expect(new URL(screen.getByRole("link", { name: "Get directions" }).getAttribute("href")!).searchParams.get("destination")).toBe(testHotel.maps_label);
   });
   it("retains all places in the full guide and honors nearby visibility", () => {
     const { container, rerender } = render(<LocationSections content={content} />);
-    const explore = screen.getByRole("button", { name: "Explore Nearby Places" });
+    const explore = screen.getByRole("button", { name: "Explore nearby places" });
     expect(explore.getAttribute("aria-haspopup")).toBe("dialog");
     expect(screen.queryByRole("searchbox")).toBeNull();
     fireEvent.click(explore);
-    expect(screen.getByRole("dialog", { name: "Explore Nearby Places" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Explore nearby places" })).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Close guide" }));
     expect(container.querySelector(".wl-places")?.querySelectorAll("article")).toHaveLength(4);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "edited" } });
@@ -76,6 +76,6 @@ describe("reference location presentation", () => {
     rerender(<LocationSections content={content} showNearby={false} />);
     expect(container.querySelector(".location-nearby")).toBeNull();
     expect(container.querySelector("#nearby")).toBeNull();
-    expect(screen.getByRole("link", { name: "View Directions" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Get directions" })).toBeTruthy();
   });
 });

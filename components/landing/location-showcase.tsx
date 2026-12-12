@@ -77,7 +77,7 @@ export function LocationPhotoCard({ content, photo, label }: { content: Location
     <div className="location-photo-overlay" aria-hidden="true" /><span className="location-photo-arc" aria-hidden="true" />
     <div className="location-photo-content"><h3>{label || (rizalDemo ? "Ermita, Manila" : hotel.name)}</h3>
       {rizalDemo ? <ul className="location-chips" aria-label="Neighborhood features"><li><Landmark aria-hidden="true" />Historic district</li><li><Trees aria-hidden="true" />Near Rizal Park</li><li><Utensils aria-hidden="true" />Dining nearby</li></ul> : <><address>{hotel.address}</address>{hotel.entrance_notes && <p>{hotel.entrance_notes}</p>}</>}
-      {href && <a className="location-directions" href={href} target="_blank" rel="noopener noreferrer">View Directions <ArrowRight size={25} aria-hidden="true" /></a>}
+      {href && <a className="location-directions" href={href} target="_blank" rel="noopener noreferrer">Get directions <ArrowRight size={18} aria-hidden="true" /></a>}
     </div>
   </div>;
 }

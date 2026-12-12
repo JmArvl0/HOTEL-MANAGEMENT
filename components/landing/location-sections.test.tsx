@@ -14,12 +14,12 @@ beforeEach(() => {
 afterEach(cleanup);
 describe("public location sections", () => {
   it("renders an actual Google iframe, not a screenshot or custom directional controls", () => { const { container } = render(<LocationSections content={content} />); const frame = screen.getByTitle(/Interactive Google Map/); expect(frame.tagName).toBe("IFRAME"); expect(frame.getAttribute("loading")).toBe("lazy"); expect(frame.hasAttribute("allowfullscreen")).toBe(true); expect(container.querySelector("#how-to-go")).toBeTruthy(); expect(container.querySelector("#nearby")).toBeTruthy(); expect(screen.queryByRole("button", { name: /Move (up|down|left|right)/ })).toBeNull(); });
-  it("combines category and search, clears no-match results, and omits distances from a fictional hotel", () => { const { container } = render(<LocationSections content={content} />); fireEvent.click(screen.getByRole("button", { name: "Explore Nearby Places" })); const list = container.querySelector(".wl-places")!; expect(list.querySelectorAll("article").length).toBe(2); fireEvent.click(screen.getByRole("button", { name: "Dining" })); expect(list.querySelectorAll("article").length).toBe(1); fireEvent.change(screen.getByRole("searchbox"), { target: { value: "unmatched" } }); expect(within(list as HTMLElement).getByText("No places match.")).toBeTruthy(); fireEvent.click(screen.getByRole("button", { name: /Clear filters/ })); expect(list.querySelectorAll("article").length).toBe(2); expect(list.textContent).not.toContain("Sample distance"); });
-  it("selects the city guide for a verified location while every route retains its own origin", () => { const { container } = render(<LocationSections content={{ ...content, hotel: { ...content.hotel!, is_demo: false } }} />); fireEvent.click(screen.getByRole("button", { name: "Explore Nearby Places" })); fireEvent.click(screen.getByRole("button", { name: /From the city/ })); expect(container.querySelector(".wl-route-guide")?.textContent).toBe("City guide"); const links = screen.getAllByRole("link", { name: /Navigate with Google Maps/ }); expect(new URL(links[0].getAttribute("href")!).searchParams.get("origin")).toBe("NAIA Terminal 3"); expect(new URL(links[1].getAttribute("href")!).searchParams.get("origin")).toBe("Manila City Hall"); });
+  it("combines category and search, clears no-match results, and omits distances from a fictional hotel", () => { const { container } = render(<LocationSections content={content} />); fireEvent.click(screen.getByRole("button", { name: "Explore nearby places" })); const list = container.querySelector(".wl-places")!; expect(list.querySelectorAll("article").length).toBe(2); fireEvent.click(screen.getByRole("button", { name: "Dining" })); expect(list.querySelectorAll("article").length).toBe(1); fireEvent.change(screen.getByRole("searchbox"), { target: { value: "unmatched" } }); expect(within(list as HTMLElement).getByText("No places match.")).toBeTruthy(); fireEvent.click(screen.getByRole("button", { name: /Clear filters/ })); expect(list.querySelectorAll("article").length).toBe(2); expect(list.textContent).not.toContain("Sample distance"); });
+  it("selects the city guide for a verified location while every route retains its own origin", () => { const { container } = render(<LocationSections content={{ ...content, hotel: { ...content.hotel!, is_demo: false } }} />); fireEvent.click(screen.getByRole("button", { name: "Explore nearby places" })); fireEvent.click(screen.getByRole("button", { name: /From the city/ })); expect(container.querySelector(".wl-route-guide")?.textContent).toBe("City guide"); const links = screen.getAllByRole("link", { name: /Navigate with Google Maps/ }); expect(new URL(links[0].getAttribute("href")!).searchParams.get("origin")).toBe("NAIA Terminal 3"); expect(new URL(links[1].getAttribute("href")!).searchParams.get("origin")).toBe("Manila City Hall"); });
   it("loads the selected place into the guide map and can restore the area overview", () => {
     const places = content.places.map(place => ({ ...place, verified_at: null, latitude: null, longitude: null }));
     render(<LocationSections content={{ ...content, places }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Explore Nearby Places" }));
+    fireEvent.click(screen.getByRole("button", { name: "Explore nearby places" }));
     const guideMap = within(screen.getByRole("region", { name: "Area map" }));
     const cafe = screen.getByRole("button", { name: "Show on map: A local café" });
     const shopping = screen.getByRole("button", { name: "Show on map: A shopping destination" });
@@ -37,8 +37,8 @@ describe("public location sections", () => {
     const { rerender } = render(<LocationSections content={EMPTY_LOCATION} />);
     expect(screen.queryByTitle(/Interactive Google Map/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Get hotel directions/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Explore Nearby Places" }));
-    const dialog = screen.getByRole("dialog", { name: "Explore Nearby Places" });
+    fireEvent.click(screen.getByRole("button", { name: "Explore nearby places" }));
+    const dialog = screen.getByRole("dialog", { name: "Explore nearby places" });
     expect(within(dialog).getByText("Your local guide is on its way.")).toBeTruthy();
     expect(within(dialog).queryByRole("link", { name: /Google Maps/ })).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Close guide" }));
@@ -47,5 +47,5 @@ describe("public location sections", () => {
     rerender(<LocationLoading />);
     expect(screen.getByRole("status").textContent).toContain("Loading arrival");
   });
-  it("keeps a directions fallback when the configured embed URL is invalid", () => { render(<LocationSections content={{ ...content, hotel: { ...content.hotel!, embed_url: "javascript:alert(1)" } }} />); expect(screen.queryByTitle(/Interactive Google Map/)).toBeNull(); expect(screen.getByText("Map not available yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: /View Directions/ })).toBeTruthy(); });
+  it("keeps a directions fallback when the configured embed URL is invalid", () => { render(<LocationSections content={{ ...content, hotel: { ...content.hotel!, embed_url: "javascript:alert(1)" } }} />); expect(screen.queryByTitle(/Interactive Google Map/)).toBeNull(); expect(screen.getByText("Map not available yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: /Get directions/ })).toBeTruthy(); });
 });
