@@ -131,7 +131,11 @@ export function HotelAmenities({ content, images = [], preview = false, viewport
           </div>
         )}
         <article className={`hotel-dining${photo ? " hotel-dining-with-photo" : ""}`} id={preview ? undefined : "dining"} aria-label={dining.name} tabIndex={viewport ? 0 : undefined}>
-          {photo && <Image className="hotel-dining-photo" src={photo.src} alt={photo.alt} fill sizes="(min-width: 1200px) 42vw, 100vw" unoptimized={preview} />}
+          {photo && (
+            <div className="hotel-dining-media">
+              <Image className="hotel-dining-photo" src={photo.src} alt={photo.alt} fill sizes="(min-width: 1200px) 42vw, 100vw" unoptimized={preview} />
+            </div>
+          )}
           <div className="hotel-dining-intro">
             <span className="hotel-amenity-icon"><Utensils aria-hidden="true" /></span>
             <div>

@@ -672,9 +672,12 @@ explicit current-page link. A floating Top button appears after scrolling,
 clears the old fragment while preserving query/history state, and returns
 keyboard focus to the brand. Reduced motion uses instant scrolling. Homepage
 anchor margins complement the root header padding instead of doubling it.
-The header and drawer show Log in for signed-out visitors and My account for
-authenticated visitors. On Home, Plan your stay is the primary booking action.
-The drawer retains its booking shortcut, and secondary pages retain the header CTA.
+The homepage header (2026-12-12) pairs the white logo with the serif
+“Hotel & Residences” label over the hero and switches to navy on scroll.
+The hero retains the district and city. Desktop shows Log in or My account
+according to session state. At 1080px and below, Menu opens the drawer with
+the account action and booking shortcut. Plan your stay remains the primary
+booking action. Secondary pages keep the full brand and header CTA.
 
 **Homepage first screen (2026-11-13).** The hero and Plan your stay form fill a
 stage at least one viewport tall. Rooms & suites and its decorative arch start
@@ -772,26 +775,28 @@ disclosed generated breakfast concept; client profiles use their own gallery.
 Above 680px the frame fills the viewport beneath the fixed navigation. The six
 default facilities and dining fit together at common desktop/laptop sizes;
 extra or longer content scrolls inside the frame. Tablets use one scrollable
-area. On phones the page scrolls. Amenities nav clicks reset its panes
-and retain the Amenities underline; the nested Dining card takes the underline
-on explicit Dining navigation. Editor previews keep natural height. No database
+area. On phones the page scrolls. The combined Amenities & dining link
+resets its panes and stays current throughout the section, including when a
+guest follows a direct `#dining` link. Editor previews keep natural height. No database
 migration is needed. See `docs/qa/amenities-dining-2026-11-12.md` and
 `docs/qa/amenities-screen-fit-2026-11-12.md`.
 
-**Inside Haven gallery (2026-11-12).** The homepage uses the manual editorial
-carousel in `components/landing/hotel-gallery.tsx`, initially filtered to Exterior.
-See full gallery opens a native dialog over the homepage, with the complete
+**Inside Haven gallery (2026-12-12).** The homepage uses up to five expanding
+photo panels in `components/landing/hotel-gallery.tsx`. The untouched demo
+opens on the lobby. Edited galleries start with the first saved photo.
+All photos opens a native dialog over the homepage, with the complete
 ordered collection, All Photos selected initially and category filters. Its
 three-column grid shows nine demo photos at once on common viewport sizes and
 scrolls as needed for the viewport and collection. The footer gallery link
 returns to the homepage section. Direct `/gallery` links use the shared grid.
 The homepage anchor reserves the fixed nav once and the
-gallery fills the remaining viewport height, with flexible image space. Short
-phones omit optional thumbnails/flourish; short landscape windows and expanded
-photo credits use normal page flow. Photo peeks, five-photo thumbnail/position windows,
-keyboard controls and touch swipe navigate the selected category. Clicking the
-featured photo or a full-gallery tile opens a focus-contained viewer with
-Escape/focus restoration and uncropped images. The grid viewer follows its
+gallery fills the remaining viewport height, with flexible image space. Narrow
+screens stack the panels. Short windows and expanded credits allow page scroll.
+Arrows, keyboard controls and horizontal swipes navigate the photos. Clicking the
+expanded photo or a full-gallery tile opens a focus-contained Cinema viewer with
+Escape, focus restoration, a five-thumbnail window and a Fit photo control for
+uncropped images. Closing Cinema from the homepage keeps the last photo selected.
+The grid viewer follows its
 selected category. Closing it returns to the tile and collection. Closing the
 collection restores the homepage position and trigger focus. The grid includes
 photo credits and demo disclosures.

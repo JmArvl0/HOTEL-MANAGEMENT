@@ -153,7 +153,8 @@
   color: #fffdf8;
   background: #123e2f;
 }
-.hotel-dining-photo { z-index: -2; object-fit: cover; object-position: center; }
+.hotel-dining-media { position: absolute; inset: 0; z-index: -2; overflow: clip; pointer-events: none; }
+.hotel-dining-photo { object-fit: cover; object-position: center; }
 .hotel-dining-with-photo::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(13, 50, 38, .55), rgba(13, 50, 38, .55) 38%, rgba(13, 50, 38, 0) 65%), linear-gradient(90deg, rgba(13, 50, 38, .97), rgba(13, 50, 38, .88) 38%, rgba(13, 50, 38, .32) 73%, rgba(13, 50, 38, .06)); pointer-events: none; }
 .hotel-dining-intro { display: grid; gap: 16px; }
 .hotel-dining .hotel-amenity-icon { color: #f1cf84; background: transparent; border: 1px solid #d8b66b; }
@@ -436,15 +437,19 @@
 .hotel-home :is(#book, #amenities, #dining, #contact, #faq) { scroll-margin-top: 2px; }
 
 .hotel-home .landing-nav.landing-nav--hero {
+  --link-gap: clamp(24px, 2.65vw, 52px);
   position: fixed;
   min-height: 74px;
   height: 88px;
-  gap: clamp(14px, 2vw, 32px);
-  padding-inline: clamp(22px, 4.4vw, 76px);
+  gap: var(--link-gap);
+  padding-inline: clamp(22px, 1.65vw, 40px) clamp(22px, 3.8vw, 84px);
   border-bottom: 1px solid transparent;
-  background: transparent;
-  color: var(--hotel-cream);
+  color: #fff;
   transition: background-color .24s ease, color .24s ease, border-color .24s ease, box-shadow .24s ease;
+}
+.hotel-home .landing-nav--hero[data-header-state="top"] {
+  border: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, .34), transparent) no-repeat;
 }
 .hotel-home .landing-nav--hero[data-header-state="glass"] {
   color: var(--hotel-navy);
@@ -462,52 +467,42 @@
   border-color: rgba(20, 31, 48, .08);
   box-shadow: 0 8px 30px rgba(17, 26, 40, .06);
 }
-.landing-nav--hero .landing-brand-group { display: flex; align-items: center; gap: clamp(16px, 2vw, 32px); }
-.hotel-home .landing-nav--hero .brand { color: inherit; gap: 9px; font-size: clamp(21px, 1.8vw, 28px); letter-spacing: .11em; }
-.hotel-home .landing-nav--hero .brand small { color: inherit; font-size: 13px; line-height: 1.2; letter-spacing: .02em; }
+.hotel-home .landing-nav--hero .brand {
+  color: inherit;
+  gap: 14px;
+  font: 500 24px/1.1 var(--font-display), Georgia, serif;
+  letter-spacing: -.03em;
+  white-space: nowrap;
+}
 .hotel-home .landing-drawer-head .eyebrow { font-size: 13px; letter-spacing: normal; text-transform: none; }
 .hotel-home .landing-drawer-foot,
 .hotel-home .coast-review-card footer span { font-size: 13px; }
-.hotel-home .landing-nav--hero .brand-mark { width: 36px; height: 40px; color: var(--hotel-light-gold); }
-.hotel-home .landing-nav--hero .brand-mark .haven-logo-tile { background: none; border: 0; box-shadow: none; }
-.hotel-home .landing-nav--hero .brand-mark img { filter: grayscale(1) invert(1) sepia(1) saturate(1.6) brightness(.93); }
-.hotel-home .landing-nav--hero.is-scrolled .brand-mark img { filter: grayscale(1) invert(1) sepia(1) saturate(2) brightness(.66); }
-.landing-nav--hero .landing-nav-place {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding-left: clamp(16px, 2vw, 32px);
-  border-left: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-  color: inherit;
-  font-size: 13px;
-  white-space: nowrap;
+.hotel-home .landing-nav--hero .brand-mark { width: 44px; height: 48px; }
+.hotel-home .landing-nav--hero .brand-mark img { filter: brightness(0) invert(1); }
+.hotel-home .landing-nav--hero.is-scrolled .brand-mark img {
+  filter: brightness(0) invert(10%) sepia(24%) saturate(1103%) hue-rotate(176deg);
 }
-.landing-nav--hero .landing-nav-place svg { flex: none; }
-.hotel-home .landing-nav--hero .nav-links { gap: clamp(16px, 2.1vw, 34px); }
+.hotel-home .landing-nav--hero .nav-links { gap: var(--link-gap); margin-left: auto; }
 .hotel-home .landing-nav--hero .nav-links a {
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  color: inherit;
-  font-size: 13px;
   text-decoration: none;
 }
-.hotel-home .landing-nav--hero[data-header-state="top"] .nav-links a { color: #f1ece5; }
-.hotel-home .landing-nav--hero[data-header-state="top"] .nav-links a:hover { color: #fff; }
-.hotel-home .landing-nav--hero .sign-in-link {
-  gap: 6px;
+.hotel-home .landing-nav--hero .nav-links a,
+.hotel-home .landing-nav--hero .sign-in-link,
+.hotel-home .landing-nav--hero .landing-menu-btn {
+  font: 500 16px/1.4 var(--font-sans), Arial, sans-serif;
+  gap: 10px;
   min-height: 44px;
-  padding-inline: 14px;
-  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   color: inherit;
-  font-size: 13px;
-  font-weight: 600;
   white-space: nowrap;
 }
-.hotel-home .landing-nav--hero .landing-menu-btn { border-color: color-mix(in srgb, currentColor 45%, transparent); background: transparent; color: inherit; }
+.hotel-home .landing-nav--hero :is(a, button):focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
 .hotel-home .landing-drawer-panel { background: var(--hotel-cream); }
 
 .hotel-home .hotel-hero {
@@ -680,15 +675,14 @@
   .hotel-home .hotel-place { margin-bottom: 22px; }
   .hotel-home .hotel-hero-lead { margin-bottom: 18px; }
 }
-@media (max-width: 1240px) {
-  .landing-nav--hero .landing-nav-place { display: none; }
-}
 @media (min-width: 1081px) {
   .hotel-home .landing-nav--hero .nav-links { display: flex; }
 }
 @media (max-width: 1080px) {
-  .hotel-home .landing-nav--hero .nav-links { display: none; }
-  .hotel-home .landing-nav--hero .landing-menu-btn { display: grid; }
+  .hotel-home .landing-nav.landing-nav--hero { gap: 10px; padding-inline: 20px; }
+  .hotel-home .landing-nav--hero .nav-links,
+  .hotel-home .landing-nav--hero .sign-in-link { display: none; }
+  .hotel-home .landing-nav--hero .landing-menu-btn { display: flex; width: auto; align-items: center; justify-content: center; }
 }
 @media (min-width: 721px) and (max-width: 960px) {
   .hotel-home .hotel-booking { width: calc(100% - 40px); }
@@ -705,7 +699,6 @@
 }
 @media (max-width: 720px) {
   .hotel-home .landing-nav.landing-nav--hero { height: 74px; }
-  .hotel-home .landing-nav--hero .sign-in-link { display: inline-flex; }
   .hotel-home .hotel-hero { min-height: 544px; padding: 114px clamp(22px, 6vw, 48px) 112px; }
   .hotel-home .hotel-hero-image { object-position: 56% 54%; }
   .hotel-home .hotel-hero::after {
@@ -730,17 +723,12 @@
   .hero-booking-submit { grid-column: 1 / -1; }
   .hotel-home .hotel-introduction { padding-top: 24px !important; }
 }
-@media (max-width: 480px) {
-  .hotel-home .landing-nav.landing-nav--hero { padding-inline: 16px; gap: 10px; }
-  .hotel-home .landing-nav--hero .sign-in-link { padding-inline: 10px; }
-  .hotel-home .landing-nav--hero .sign-in-link svg { display: none; }
-  .hotel-home .landing-nav--hero .brand { font-size: 23px; }
-  .hotel-home .landing-nav--hero .brand small { font-size: 9px; }
-  .hotel-home .hotel-hero { min-height: 512px; padding-bottom: 96px; }
+@media (max-width: 600px) {
+  .hotel-home .landing-nav.landing-nav--hero { padding-inline: 16px; }
+  .hotel-home .landing-nav--hero .brand { gap: 8px; font-size: clamp(17px, 5vw, 20px); }
+  .hotel-home .landing-nav--hero .brand-mark { width: 30px; height: 36px; }
+  .hotel-home .landing-nav--hero .brand-mark .haven-logo-mark { max-width: 30px; max-height: 36px; }
 }
-@media (max-width: 360px) {
-  .hotel-home .landing-nav--hero .brand { gap: 6px; }
-  .hotel-home .landing-nav--hero .brand-mark { width: 28px; min-width: 28px; }
-  .hotel-home .landing-nav--hero .brand small { font-size: 8px; }
-  .hotel-home .landing-nav--hero .sign-in-link { padding-inline: 8px; font-size: 12px; }
+@media (max-width: 480px) {
+  .hotel-home .hotel-hero { min-height: 512px; padding-bottom: 96px; }
 }
