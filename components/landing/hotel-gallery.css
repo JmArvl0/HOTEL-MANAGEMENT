@@ -105,12 +105,12 @@
   background: linear-gradient(0deg, #100e0ad9, transparent 45%), linear-gradient(180deg, #100e0a80, transparent 26%);
 }
 .haven-shutter-index, .haven-shutter-title, .haven-shutter-open, .haven-shutter-error { position: absolute; z-index: 1; }
-.haven-shutter-index { top: 24px; left: 50%; transform: translateX(-50%); font: 400 24px/1.2 var(--font-display), Georgia, serif; transition: left .65s var(--gallery-ease); }
+.haven-shutter-index { top: 24px; left: 50%; transform: translateX(-50%); font: 500 24px/1.2 var(--font-display), Georgia, serif; transition: left .65s var(--gallery-ease); }
 .haven-shutter[aria-expanded="true"] .haven-shutter-index { left: 48px; }
 .haven-shutter-title, .haven-cinema-info h3, .haven-gallery-grid figcaption {
   font-family: var(--font-display), Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -.035em;
+  font-weight: 500;
+  letter-spacing: -.025em;
 }
 .haven-shutter-title {
   font-size: clamp(21px, 2.33cqw, 40px); line-height: 1.12;
