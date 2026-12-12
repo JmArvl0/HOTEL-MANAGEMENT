@@ -1,6 +1,7 @@
 import { bookingCheckoutEnabled } from "@/lib/booking-checkout-policy";
 import { BookingPolicySummary } from "@/components/landing/hotel-information";
-import { publicDepositEstimate } from "@/lib/public-booking-information";
+import { publicDepositEstimate, roomPriceTerms } from "@/lib/public-booking-information";
+import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import { getPublicBookingInformation } from "@/lib/public-booking-information-server";
 import Link from 'next/link';
 import {getServerSession} from 'next-auth';
@@ -25,8 +26,9 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  let type:string;try{type=decodeURIComponent(encodedType)}catch{notFound()}
  const information=await getPublicBookingInformation();
  const catalog=await getRoomCatalog();const room=catalog.find(r=>r.name===type);if(!room)notFound();
- const intent=parseSearchIntent(raw,hotelToday(information.operations.hotelTimezone));
+ const today=hotelToday(information.operations.hotelTimezone);const intent=parseSearchIntent(raw,today);
  const stay=intent.mode==='availability'?{checkIn:intent.checkIn,checkOut:intent.checkOut,guests:intent.guests}:null;
+ const priceTerms=roomPriceTerms(information.operations,stay?.checkIn,today);
  const correction=intent.mode==='browse'?intent.correction:undefined;
  const validation=correction && intent.mode==='browse' && intent.notice?{field:correction.field,message:intent.notice}:undefined;
  let choices:ExactRoom[]=[];let error=false;let priced=null;
@@ -68,7 +70,8 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
          <strong>{formatPeso(priced.subtotal)} estimated total</strong>
          <p>{priced.nights} {priced.nights === 1 ? "night" : "nights"} · {priced.rateVaries && "From "}{formatPeso(priced.nightlyRate)} / night</p>
          {deposit !== null && <small className="room-deposit-estimate">{formatPeso(deposit)} estimated deposit</small>}
-       </div> : <strong>From {formatPeso(room.nightlyRate)} / night</strong>}
+         <RoomPriceTerms terms={priceTerms} />
+       </div> : <div className="exact-room-price"><strong>From {formatPeso(room.nightlyRate)} / night</strong><RoomPriceTerms terms={priceTerms} /></div>}
        {available && canPay ? breakfast?.mode === "optional" ? (
          <div className="exact-breakfast-actions">
            <Link className="btn btn-accent" href={href}>Book Room {choice.number} · room only</Link>

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BedDouble, Check, Ruler, Users } from "lucide-react";
-import { publicDepositEstimate } from "@/lib/public-booking-information";
+import { publicDepositEstimate, type RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
+import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import { formatPeso } from "@/lib/format";
 import { type AvailableRoomType, type RoomTypeSummary, type DepositPolicy } from "@/lib/booking";
 import { RoomDetailsButton } from "@/components/booking/room-details";
@@ -22,6 +23,7 @@ export function RoomResults({
   hrefFor,
   focusRoomType,
   depositPolicy,
+  priceTerms,
   searched,
   checkoutOpen = true,
   contactHref = "/#contact",
@@ -32,6 +34,7 @@ export function RoomResults({
   hrefFor: (roomType: string) => string;
   focusRoomType?: string;
   depositPolicy?: DepositPolicy;
+  priceTerms?: PriceTerms;
   searched?: boolean;
   checkoutOpen?: boolean;
   contactHref?: string;
@@ -78,12 +81,13 @@ export function RoomResults({
               <em className="room-price-total">{formatPeso(room.subtotal)} estimated total</em>
               <small className="room-price-nights">{room.nights} {room.nights === 1 ? "night" : "nights"} · {room.rateVaries && "From "}<span>{formatPeso(room.nightlyRate)}</span> / night</small>
               {deposit !== null && <small className="room-deposit-estimate">{formatPeso(deposit)} estimated deposit</small>}
+              <RoomPriceTerms terms={priceTerms} />
             </span>
           ) : (
-            <span className="room-price"><small className="room-price-nights">From</small><strong className="room-price-nightly">{formatPeso(room.nightlyRate)}</strong> / night</span>
+            <span className="room-price"><small className="room-price-nights">From</small><strong className="room-price-nightly">{formatPeso(room.nightlyRate)}</strong> / night<RoomPriceTerms terms={priceTerms} /></span>
           )}
           <div className="room-actions">
-            <RoomDetailsButton room={room} bookHref={hrefFor(room.name)} />
+            <RoomDetailsButton room={room} priceTerms={priceTerms} bookHref={hrefFor(room.name)} />
             {priced ? (
               soldOut ? (
                 <button type="button" className="btn btn-accent" disabled>Unavailable</button>

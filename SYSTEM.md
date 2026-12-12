@@ -949,6 +949,11 @@ Public room search, the signed-in Find a Room page, and exact-room selection
 show the searched dates and guest count in a disclosure above results. The
 editor submits the same search intent. Priced room cards lead with the
 estimated stay total, then the nightly rate and estimated deposit.
+Guest room cards (search, portal Find a Room, and `/booking/rooms/[type]`) also say which
+inclusive charges the price contains and, once dates are chosen, the current cancellation tier
+with its last day: free cancellation, partial deposit refund, or non-refundable deposit.
+`roomPriceTerms` (`lib/public-booking-information.ts`) derives both from the operational policy;
+a tier lasts through 11:59 PM hotel time because `cancel_reservation` counts whole calendar days.
 
 Migration `20261111010000_guest_exact_rooms` is applied. `create_exact_booking_hold`
 wraps the existing pricing/policy RPC under the same type advisory lock, checks

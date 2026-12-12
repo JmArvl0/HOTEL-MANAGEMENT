@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Room card price clarity (2026-12-12, branch `task-5-room-card-price-clarity`; not merged)
+
+Guest room cards show the included taxes and service charge and the cancellation deadline for the
+chosen dates, both from the operational policy. Card total = reservation total = invoice amount,
+and receipts split VAT out of it. The Owner decided against a senior/PWD discount in online
+booking; a Front Desk version is undecided. Not yet viewed live: the signed-in Find a Room page.
+
 ## Night audit go-live prep (2026-12-12, branch `task-2-night-audit-ready`)
 
 Task 2 is prepared on a branch cut from Task 1: a local end-to-end rehearsal script, a
