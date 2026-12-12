@@ -126,6 +126,12 @@
 .booking-page .room-rate strong{font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
 .booking-page .room-price{font-size:12px}
 .booking-page .room-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+/* Buttons keep their full labels; they move under the price when the card is narrow. */
+@media(min-width:601px){
+  .booking-page .room-rate{flex-wrap:wrap}
+  .booking-page .room-price{flex:1 1 200px}
+  .booking-page .room-actions{flex:none;margin-left:auto}
+}
 .booking-page .room-actions .btn{min-height:42px;border-radius:9px;padding:10px 14px;font-size:10px;white-space:nowrap}
 .booking-page .room-actions .btn-soft{background:#fff;border:1px solid var(--search-line);color:var(--search-ink)}
 .booking-page .room-actions .btn-soft:hover{background:#f3f3f3}
