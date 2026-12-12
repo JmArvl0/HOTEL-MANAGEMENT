@@ -76,7 +76,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return decorated;
   }
   if (resource === "guest_requests") {
-    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
+    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,completed_at,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
     if (role === "housekeeping" || role === "maintenance") query = query.eq("department", role);
     const { data, error } = await query.order("created_at", { ascending: false });
     if (error) throw error;
@@ -119,13 +119,16 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     };
     const roomGroups = batches(tasks.map(item => item.room_id));
     const userGroups = batches(tasks.map(item => item.assigned_user_id));
-    const [rooms, blocks, arrivals, users, inHouse] = (await Promise.all([
+    const [rooms, blocks, arrivals, users, inHouse, policy] = (await Promise.all([
       Promise.all(roomGroups.map(ids => readAllRows(() => db.from("rooms").select("id,type,floor,status,housekeeping,readiness_task_id").in("id", ids)))).then(rows => rows.flat()),
       Promise.all(roomGroups.map(ids => readAllRows(() => db.from("maintenance_orders").select("id,room_id,priority").in("room_id", ids).in("status", ["open", "assigned", "in_progress", "waiting_parts", "deferred"]).in("serviceability_impact", ["blocked", "out_of_service"])))).then(rows => rows.flat()),
       Promise.all(roomGroups.map(ids => readAllRows(() => db.from("reservations").select("id,room_id,check_in,expected_arrival").in("room_id", ids).in("status", ["pending", "confirmed"]).gte("check_in", today).order("check_in").order("expected_arrival", { nullsFirst: false })))).then(rows => rows.flat()),
       Promise.all(userGroups.map(ids => readAllRows(() => db.from("user_accounts").select("id,name").in("id", ids)))).then(rows => rows.flat()),
       Promise.all(roomGroups.map(ids => readAllRows(() => db.from("reservations").select("id,room_id").in("room_id", ids).eq("status", "checked_in")))).then(rows => rows.flat()),
+      db.from("hotel_operational_policies").select("check_in_time").eq("key", "default").maybeSingle(),
     ]));
+    // Informational only: without the policy, an arrival is simply not flagged as early.
+    const standardCheckIn = typeof policy.data?.check_in_time === "string" ? policy.data.check_in_time.slice(0, 5) : null;
     const roomsById = new Map(rooms.map(room => [room.id, room]));
     const namesById = new Map(users.map(user => [user.id, user.name]));
     const blocksByRoom = new Map(blocks.map(order => [order.room_id, order]));
@@ -133,8 +136,8 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     for (const arrival of arrivals) if (arrival.room_id && !arrivalByRoom.has(arrival.room_id)) arrivalByRoom.set(arrival.room_id, arrival);
     const stayByRoom = new Map(inHouse.map(stay => [stay.room_id, stay.id]));
     const activeStays = new Set(inHouse.map(stay => stay.id));
-    const conditions = (await Promise.all(batches(inHouse.map(stay => stay.id)).map(ids => readAllRows(() => db.from("reservation_service_conditions").select("id,reservation_id").in("reservation_id", ids).eq("condition_type", "dnd").eq("status", "active"))))).flat();
-    const dnd = new Set(conditions.map(condition => condition.reservation_id));
+    const conditions = (await Promise.all(batches(inHouse.map(stay => stay.id)).map(ids => readAllRows(() => db.from("reservation_service_conditions").select("id,reservation_id,set_at").in("reservation_id", ids).eq("condition_type", "dnd").eq("status", "active"))))).flat();
+    const dnd = new Map(conditions.map(condition => [condition.reservation_id, condition.set_at]));
     return tasks.sort((a, b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? ""))).map(item => {
       const room = roomsById.get(item.room_id ?? "");
       const block = blocksByRoom.get(item.room_id);
@@ -154,7 +157,9 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
         room_housekeeping: room?.housekeeping ?? null, maintenance_blocked: Boolean(block),
         maintenance_priority: block?.priority ?? null, next_arrival: arrival?.check_in ?? null,
         next_arrival_time: arrival?.expected_arrival ?? null,
+        next_arrival_early: Boolean(standardCheckIn && /^\d{2}:\d{2}/.test(arrival?.expected_arrival ?? "") && arrival!.expected_arrival.slice(0, 5) < standardCheckIn),
         active_reservation_id: activeReservationId, dnd_active: activeReservationId ? dnd.has(activeReservationId) : false,
+        dnd_set_at: activeReservationId ? dnd.get(activeReservationId) ?? null : null,
       };
     }) as RecordItem[];
   }

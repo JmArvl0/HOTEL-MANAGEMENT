@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Housekeeper Home (2026-12-12, branch `task-6-housekeeper-home`; not merged)
+
+Home now explains every priority card and adds re-cleans, my guest requests, Do Not Disturb rooms
+and low supplies, each hidden when empty. Open gap: completing a guest request leaves its linked
+room task open. See [[2026-12-12 - Housekeeper Home]].
+
 ## Room card price clarity (2026-12-12, branch `task-5-room-card-price-clarity`; not merged)
 
 Guest room cards show the included taxes and service charge and the cancellation deadline for the

@@ -1496,6 +1496,15 @@ time from the arrival date.
 Housekeeping Home shows the signed-in worker’s active workload and Manila-day
 completions as task counts. The priority cards open active tasks in the room
 queue or start an eligible assigned task through the existing action handler.
+Every priority card says why it is there (next arrival and time, overdue, earlier than the
+standard check-in time, late service, re-clean, staff note). Below them, only when there is
+something to show: failed-inspection re-cleans with the inspector's reason (the worker's own and
+unclaimed ones), open guest requests whose room task is assigned to the worker (Start/Complete
+through `/api/guest-requests/[id]/progress`), stayovers held by Do Not Disturb, and supplies at or
+below reorder point (Maintenance categories left out). Rules live in `lib/housekeeping-home.ts`.
+VIP flags and early check-in approvals are not shown: the Housekeeping role cannot read them.
+Completing a request this way closes only the request, so its linked room task stays open in Tasks;
+Home counts it as finished.
 The mobile navigation provides Home, Tasks, Rooms, Requests, and More. Rooms
 uses the shared room view with operational states, search, type filters, and
 pagination. More links to the existing ancillary modules. Authorized views
