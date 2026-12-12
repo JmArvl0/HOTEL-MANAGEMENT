@@ -15,6 +15,14 @@ Deploying `main` before the first migration breaks Manager money corrections. Pu
 not deploy by itself (`vercel.json`). Steps: `docs/runbooks/night-audit-go-live.md`. Operating-day
 tracking stays off until go-live.
 
+## Homepage design (2026-12-13)
+
+The approved header retains the bedroom hero and booking bar. Amenities & dining
+shares one navigation link. The dining image zoom stays inside the card.
+Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
+dialog. Its heading and photo labels match the Rooms typography. The integration
+retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
+
 ## Housekeeper Home (2026-12-12, merged to main; migration not applied)
 
 Home now explains every priority card and adds re-cleans, my guest requests, Do Not Disturb rooms
