@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Homepage design (2026-12-13)
+
+The approved header retains the bedroom hero and booking bar. Amenities & dining
+shares one navigation link. The dining image zoom stays inside the card.
+Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
+dialog. Its heading and photo labels match the Rooms typography. The integration
+retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
+
 ## Guest booking confirmation and checkout receipt emails (2026-12-08)
 
 Added `lib/guest-stay-emails.ts`. The Xendit webhook sends a one-time booking
