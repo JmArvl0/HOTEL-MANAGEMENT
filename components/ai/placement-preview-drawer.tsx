@@ -30,13 +30,13 @@ const STATE_NAMES: Record<ResultState, string> = {
 };
 
 function sampleGuidance(module: string, role: Role, description: string) {
-  if (module === "Bookings" && role === "accounting") return "Check the payment and refund status attached to this booking; leave check-in steps with Front Desk.";
+
   if (module === "Bookings" && role === "front_desk") return "Review the reservation, room readiness, deposit, and QR context before choosing the next booking step.";
   if (module === "Guest Requests") return "Check the submitted request batch against the active catalog and eligibility rules. Any charged or uncertain item stays with staff.";
   if (module === "Approvals & Escalations" || module === "Owner Exceptions") return "Compare the stated reason, room status, policy, and exact eligible alternatives before the authorized decision.";
   if (module === "Housekeeping") return "Compare assigned work with upcoming arrivals and inspection status before choosing the next room task.";
   if (module === "Maintenance") return "Review severity, room impact, and prior work before deciding which order needs attention.";
-  if (module === "Deposit Verification") return "Compare the booking obligation with permitted payment evidence; leave verification with Accounting.";
+  if (module === "Deposit Verification") return "Compare the booking obligation with permitted payment evidence; leave verification with the Owner.";
   if (module === "Lost & Found") return "Review custody and claim steps before any authorized release decision.";
   return description;
 }

@@ -46,7 +46,7 @@ export default function OperatingDayCoverage() {
 
   return <section className="hotel-ops" aria-label="Close Day coverage">
     <h3>Close Day coverage</h3>
-    <p>Choose two active Managers who can start operating-day tracking and close an eligible day. The Owner and existing Accounting operators also keep coverage while Accounting moves to Finance.</p>
+    <p>Choose two active Managers who can start operating-day tracking and close an eligible day. They also make folio corrections within your limit, accept overpayments and reconcile cash drawers. You keep all of these with no limit.</p>
     {(failure || error) && <p role="alert">{failure || error}</p>}
     {status && <p role="status">{status}</p>}
     {loading && <p role="status">Loading coverage…</p>}

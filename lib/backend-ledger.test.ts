@@ -25,12 +25,12 @@ it("keeps old outstanding balances and all collections beyond the previous list 
     created_at: new Date(2026, 0, 1, 0, i).toISOString(),
   }));
   state.db.invoices = state.db.payments.map((row, i) => ({ id: row.id, created_at: row.created_at, balance: i === 0 ? 100 : 0 }));
-  const ledger = await getAccountingLedger("accounting");
+  const ledger = await getAccountingLedger("owner");
   expect(ledger?.metrics.grossCollected).toBe(1037);
   expect(ledger?.metrics.outstandingBalance).toBe(100);
 });
 
 it("does not report zero money when an authoritative invoice query fails", async () => {
   state.failInvoices = true;
-  await expect(getAccountingLedger("accounting")).rejects.toThrow("Invoice page unavailable");
+  await expect(getAccountingLedger("owner")).rejects.toThrow("Invoice page unavailable");
 });

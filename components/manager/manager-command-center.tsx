@@ -201,7 +201,7 @@ export default function ManagerCommandCenter({ data, error, busy, onRefresh, onN
           <div><dt><button type="button" className="hcc-link" onClick={() => onNavigate("finance")}>Settled collections</button></dt><dd className="hcc-num">{money(data?.money.data?.received)}</dd></div>
           <div><dt><button type="button" className="hcc-link" onClick={() => onNavigate("finance")}>Outstanding folio balance</button></dt><dd className="hcc-num">{money(data?.money.data?.outstanding)}</dd></div>
         </dl>
-        <p className="hcc-note"><ShieldCheck size={14} aria-hidden="true" /> Read-only here. Accounting owns collections and adjustments.</p>
+        <p className="hcc-note"><ShieldCheck size={14} aria-hidden="true" /> Front Desk owns collections. Folio corrections, overpayments and drawer reconciliation are yours within the Owner&rsquo;s limit.</p>
       </section>
     </div>
   </div>;

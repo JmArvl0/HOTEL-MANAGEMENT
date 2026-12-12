@@ -34,6 +34,23 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("price terms", () => {
+  const priceTerms = { taxes: "Taxes and service charge included", cancellation: "Free cancellation until Jan 6, 2027, 11:59 PM" };
+  it("shows both lines with the stay total, on the card and in its details", () => {
+    const { container } = render(<RoomResults rooms={[priced(4)]} priceTerms={priceTerms} hrefFor={() => "#book-form"} />);
+    const price = container.querySelector(".room-price")!;
+    expect(price.textContent).toContain(priceTerms.taxes);
+    expect(price.textContent).toContain(priceTerms.cancellation);
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
+    expect(document.querySelector(".rd-foot-rate")!.textContent).toContain(priceTerms.cancellation);
+  });
+  it("shows no deadline before dates are chosen", () => {
+    render(<RoomResults rooms={[browse]} priceTerms={{ ...priceTerms, cancellation: null }} hrefFor={() => "#book-form"} />);
+    expect(screen.getByText(priceTerms.taxes)).toBeTruthy();
+    expect(screen.queryByText(/cancellation/i)).toBeNull();
+  });
+});
+
 describe("availability badges", () => {
   it("shows the real count with correct grammar", () => {
     render(<RoomResults rooms={[priced(4)]} hrefFor={() => "#book-form"} />);

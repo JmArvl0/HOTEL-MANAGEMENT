@@ -6,6 +6,8 @@ import { Modal } from "@/components/ui/Modal";
 import { RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
 import { formatPeso } from "@/lib/format";
 import { roomPhotosFor } from "@/lib/room-images";
+import type { RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
+import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import type { AvailableRoomType, RoomTypeSummary } from "@/lib/booking";
 
 /** Shared room-type presentation: photo carousel, facts, description, amenities.
@@ -106,7 +108,7 @@ export function RoomTypeDetailsBody({ room, note, rateLine }: { room: AvailableR
 }
 
 /** "View details" trigger + room-info overlay, shared by every RoomResults card. */
-export function RoomDetailsButton({ room, bookHref }: { room: AvailableRoomType | RoomTypeSummary; bookHref: string }) {
+export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: AvailableRoomType | RoomTypeSummary; bookHref: string; priceTerms?: PriceTerms }) {
   const [open, setOpen] = useState(false);
   const priced = "availableUnits" in room;
 
@@ -115,6 +117,7 @@ export function RoomDetailsButton({ room, bookHref }: { room: AvailableRoomType 
       <span className="rd-foot-rate">
         <small>{priced ? "Estimated stay total" : "Nightly base rate"}</small>
         <strong>{formatPeso(priced ? room.subtotal : room.nightlyRate)}</strong>
+        <RoomPriceTerms terms={priceTerms} />
       </span>
       <Link href={bookHref} className="btn btn-accent" onClick={() => setOpen(false)}>
         {priced ? "Book this room" : "Choose your dates"} <ArrowRight size={16} aria-hidden="true" />

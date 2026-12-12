@@ -42,10 +42,10 @@ describe("HMS workflow forms", () => {
   fireEvent.submit(screen.getByRole("button", { name: "Close shared drawer" }).closest("form")!);
   expect(screen.getByRole("alert").textContent).toContain("Explain the cash difference");
  });
- it("restricts shared drawer closure to its opener or Accounting", () => {
+ it("restricts shared drawer closure to its opener, the Manager or the Owner", () => {
   const ledger = { cashShifts: [{ id: "shift-1", status: "open", staff_user_id: "other", opening_amount: 1000, collected: 2000 }] } as unknown as AccountingLedger;
   render(<CashCountPanel ledger={ledger} actorId="actor" role="front_desk" onSaved={() => {}} />);
   expect(screen.queryByRole("button", { name: "Close shared drawer" })).toBeNull();
-  expect(screen.getByText(/The opener or Accounting/)).toBeTruthy();
+  expect(screen.getByText(/The opener, the day-close Manager or the Owner/)).toBeTruthy();
  });
 });

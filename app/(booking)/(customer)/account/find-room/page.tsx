@@ -1,5 +1,7 @@
 import { getBookingTimezone } from "@/lib/booking";
 import { bookingCheckoutEnabled } from "@/lib/booking-checkout-policy";
+import { getOperationalPolicy } from "@/lib/hotel-policy";
+import { roomPriceTerms } from "@/lib/public-booking-information";
 import { BookingNoticeToast } from "@/components/booking/booking-notice-toast";
 import { StaySearchPanel } from "@/components/booking/stay-search-panel";
 import { RoomResults } from "@/components/booking/room-results";
@@ -20,8 +22,10 @@ export default async function FindRoomPage({ searchParams }: { searchParams: Pro
   // Intent mirrors /booking/search: valid dates → availability, otherwise the browse catalog,
   // with an optional ?roomType focus from a landing Featured Stay card.
   const timeZone = await getBookingTimezone();
-  const intent = parseSearchIntent(raw, new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()));
-  const depositPolicy = await getDepositPolicy();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  const intent = parseSearchIntent(raw, today);
+  const [depositPolicy, operationalPolicy] = await Promise.all([getDepositPolicy(), getOperationalPolicy()]);
+  const priceTerms = roomPriceTerms(operationalPolicy, intent.mode === "availability" ? intent.checkIn : undefined, today);
   let rooms: (AvailableRoomType | RoomTypeSummary)[] = [];
   let lookupError: string | undefined;
   let focusNotice: string | undefined;
@@ -67,5 +71,5 @@ export default async function FindRoomPage({ searchParams }: { searchParams: Pro
   {focusNotice && <BookingNoticeToast text={focusNotice} />}
   <StaySearchPanel className="portal-stay-search" action={FIND_ROOM_PATH} initial={formInitial} maxGuests={maxGuests} searched={availability} timeZone={timeZone} validation={validation}/>
   {focusRoomType && <RoomFocus roomType={focusRoomType} searchKey={JSON.stringify(raw)}/>}
-  <RoomResults depositPolicy={depositPolicy} rooms={rooms} error={lookupError} retryHref={`${FIND_ROOM_PATH}${retryQuery.size ? `?${retryQuery}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} contactHref="/account/help"/></>;
+  <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError} retryHref={`${FIND_ROOM_PATH}${retryQuery.size ? `?${retryQuery}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} contactHref="/account/help"/></>;
 }

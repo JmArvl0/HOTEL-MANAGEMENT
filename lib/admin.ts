@@ -10,7 +10,7 @@ export const ROLE_CAPABILITIES: Record<Role, string[]> = {
   front_desk: ["Reservations", "Room assignment", "Check-in and checkout", "Guest coordination"],
   housekeeping: ["Room-care tasks", "Inspection", "Maintenance reporting"],
   maintenance: ["Work orders", "Diagnosis", "Technical serviceability"],
-  accounting: ["Payments", "Folios", "Refunds", "Reconciliation"],
+  accounting: ["Retired role: no workspace"],
   guest: ["Own reservations", "Own payments", "Own requests"]
 };
 

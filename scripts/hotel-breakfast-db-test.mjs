@@ -104,7 +104,7 @@ try {
     assert.equal(invoice.amount, "2000.00");
     const payment = await query("select id,amount::text from payments where reservation_id=$1", [id]);
     assert.equal(payment.amount, "600.00");
-    await rpc(db, "verify_reservation_deposit", { p_payment_id: payment.id, p_staff_user_id: f.users.accounting });
+    await rpc(db, "verify_reservation_deposit", { p_payment_id: payment.id, p_staff_user_id: f.users.owner });
     assert.equal((await query("select status from reservations where id=$1", [id])).status, "confirmed");
     await assert.rejects(db.query("update reservations set check_out=check_out+1 where id=$1", [id]), /BREAKFAST_AMENDMENT_UNAVAILABLE/);
   });

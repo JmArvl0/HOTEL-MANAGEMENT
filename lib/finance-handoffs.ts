@@ -45,7 +45,7 @@ const messages: Record<string, [number, string]> = {
   IDEMPOTENCY_CONFLICT: [409, "These details differ from the earlier submission. Refresh before trying again."],
   REFUND_NOT_PENDING: [409, "This refund is no longer pending. Refresh the list."],
   REFUND_EXCEEDS_RECEIVED: [409, "The refund exceeds the payments received on this folio."],
-  REFUND_EXCEEDS_FOLIO_CREDIT: [409, "The refund exceeds the folio credit. Ask Accounting to review the folio."],
+  REFUND_EXCEEDS_FOLIO_CREDIT: [409, "The refund exceeds the folio credit. Ask the Manager to review the folio."],
   REFUND_EXCEPTION_NOT_APPROVED: [409, "The approved refund exception is no longer awaiting execution."],
   REFUND_PAYOUT_CONFLICT: [409, "A different payout was already recorded for this refund."],
   HOTEL_FORBIDDEN: [403, "Only the Owner can record Finance outcomes."],

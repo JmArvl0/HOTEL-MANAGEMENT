@@ -52,8 +52,9 @@ describe("Phase 2 module contexts", () => {
     expect(byId(maintenance.facts).get("maintenance.critical_orders")).toBe("1");
   });
 
-  it("keeps Accounting facts aggregate and Accounting-only", async () => {
-    const context = await buildPhase2Context("accounting", "accounting", at);
+  it("keeps finance review facts aggregate and limited to the Manager", async () => {
+    await expect(buildPhase2Context("accounting", "accounting", at)).rejects.toThrow("Forbidden module context");
+    const context = await buildPhase2Context("accounting", "manager", at);
     expect(byId(context.facts).get("accounting.pending_refunds")).toBe("1");
     expect(byId(context.facts).get("accounting.outstanding_balances")).toContain("1,250");
     expect(JSON.stringify(context)).not.toMatch(/guest|invoice_id|payment_id/i);
@@ -61,7 +62,7 @@ describe("Phase 2 module contexts", () => {
 
   it("fails closed when an accounting source cannot be read", async () => {
     fake.failTables = ["refund_requests"];
-    await expect(buildPhase2Context("accounting", "accounting", at)).rejects.toThrow("storage unavailable");
+    await expect(buildPhase2Context("accounting", "manager", at)).rejects.toThrow("storage unavailable");
   });
 
   it("counts inventory shortages without sending item names", async () => {

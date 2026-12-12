@@ -121,7 +121,7 @@ const tableRows = () => Array.from(document.querySelectorAll<HTMLTableRowElement
 afterEach(cleanup);
 
 describe("ManagerApprovalView", () => {
-  it("shows the queue summary cards: pending, high priority, escalations, awaiting Accounting, oldest waiting", () => {
+  it("shows the queue summary cards: pending, high priority, escalations, awaiting execution, oldest waiting", () => {
     renderView();
     const summary = screen.getByRole("group", { name: "Approvals queue summary" }).textContent ?? "";
     expect(summary).toContain("Pending");
@@ -130,8 +130,8 @@ describe("ManagerApprovalView", () => {
     expect(summary).toContain("2"); // high + critical
     expect(summary).toContain("Escalations");
     expect(summary).toContain("1"); // guest_escalation
-    expect(summary).toContain("Awaiting Accounting");
-    expect(summary).toContain("1"); // decidedComp: approved, not yet executed by Accounting
+    expect(summary).toContain("Awaiting execution");
+    expect(summary).toContain("1"); // decidedComp: approved, not yet executed
     expect(summary).toContain("Oldest waiting");
   });
 
@@ -204,12 +204,12 @@ describe("ManagerApprovalView", () => {
     fireEvent.click(within(modal).getByText("Close"));
     expect(screen.queryByRole("dialog")).toBeNull();
 
-    // Approved + awaiting execution → the accounting apply path, gated by role.
+    // Approved + awaiting execution → the financial apply path (day-close Manager or Owner), gated by role.
     fireEvent.click(screen.getByRole("button", { name: "approved" })); // status pill
     const decidedRow = tableRows().find((row) => within(row).queryByText("HV-1000"))!;
     fireEvent.click(within(decidedRow).getByText("Review"));
     const applyModal = await screen.findByRole("dialog");
-    fireEvent.click(within(applyModal).getByText("Apply as Accounting"));
+    fireEvent.click(within(applyModal).getByText("Apply credit"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 

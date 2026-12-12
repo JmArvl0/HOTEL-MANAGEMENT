@@ -31,12 +31,13 @@ describe("cash drawer financial presentation", () => {
     expect(filterCashHistory(rows, "older", "closed")).toHaveLength(1);
     expect(selectCashShifts(rows).active?.id).toBe("active");
   });
-  it("limits closure to the opener or Accounting without expanding role authority", () => {
+  it("limits closure to the opener, the Manager or the Owner without expanding role authority", () => {
     expect(canCloseDrawer(shift, "opener", "front_desk")).toBe(true);
     expect(canCloseDrawer(shift, "other", "front_desk")).toBe(false);
-    expect(canCloseDrawer(shift, "other", "accounting")).toBe(true);
-    expect(canCloseDrawer(shift, "opener", "manager")).toBe(false);
-    expect(canCloseDrawer({ ...shift, status: "closed" }, "opener", "accounting")).toBe(false);
+    expect(canCloseDrawer(shift, "other", "manager")).toBe(true);
+    expect(canCloseDrawer(shift, "other", "owner")).toBe(true);
+    expect(canCloseDrawer(shift, "other", "accounting")).toBe(false);
+    expect(canCloseDrawer({ ...shift, status: "closed" }, "opener", "manager")).toBe(false);
   });
   it("uses closure time for historical durations and rejects invalid timestamps", () => {
     expect(cashDuration({ opened_at: "2026-11-04T07:00:00+08:00", closed_at: "2026-11-04T10:30:00+08:00", status: "closed" }, 0)).toBe("Duration 3h 30m");

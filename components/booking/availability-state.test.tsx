@@ -44,5 +44,7 @@ describe("public search distinguishes failed inventory from sold out", () => {
     await show();
     expect(screen.getByText("1 room type · 1 room available")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Rooms for your dates" })).toBeTruthy();
+    expect(screen.getByText("Taxes and service charge included")).toBeTruthy();
+    expect(screen.getByText("Non-refundable deposit")).toBeTruthy(); // check-in is tomorrow
   });
 });

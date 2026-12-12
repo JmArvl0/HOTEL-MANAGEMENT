@@ -269,7 +269,7 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
      p_reference:'CHECKOUT-'+exception.tag,p_idempotency_key:randomUUID(),
      p_staff_user_id:exception.users.front_desk,p_allow_overpayment:false};
    await assert.rejects(rpc(db,'hms_collect_payment',{
-     ...tender,p_amount:101,p_staff_user_id:exception.users.accounting,p_allow_overpayment:true,
+     ...tender,p_amount:101,p_staff_user_id:exception.users.owner,p_allow_overpayment:true,
    }),/PAYMENT_EXCEEDS_BALANCE/);
    const partial=(await rpc(db,'hms_collect_payment',{...tender,p_amount:40,p_reference:tender.p_reference+'-PART'}))[0].hms_collect_payment;
    check('a partial post-departure payment issues a receipt and leaves the final folio pending',

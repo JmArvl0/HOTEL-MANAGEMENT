@@ -21,15 +21,15 @@ const dashboard = read("components/manager/manager-dashboard-client.tsx");
 // route through the Manager approval engine, and the responsible department —
 // never the Manager — executes the approved action.
 describe("D-006 refund authority split", () => {
-  it("gives routine financial operations to Accounting alone", () => {
-    expect(canProcessRefund("accounting")).toBe(true);
-    for (const role of ["manager", "front_desk", "housekeeping", "maintenance", "guest"] as const) expect(canProcessRefund(role)).toBe(false);
+  it("leaves refund payouts with Finance: no hotel role executes them", () => {
+    for (const role of ["accounting", "owner", "manager", "front_desk", "housekeeping", "maintenance", "guest"] as const) expect(canProcessRefund(role)).toBe(false);
   });
-  it("keeps exception review with the Manager and exception execution with Accounting", () => {
+  it("keeps exception review with the Manager and execution with the day-close Manager or Owner", () => {
     expect(canReviewManagerApprovals("manager")).toBe(true);
     expect(canReviewManagerApprovals("accounting")).toBe(false);
-    expect(canExecuteManagerFinancialApproval("accounting")).toBe(true);
-    expect(canExecuteManagerFinancialApproval("manager")).toBe(false);
+    expect(canExecuteManagerFinancialApproval("accounting")).toBe(false);
+    expect(canExecuteManagerFinancialApproval("manager")).toBe(true);
+    expect(canExecuteManagerFinancialApproval("owner")).toBe(true);
   });
   it("computes the normal refund from the frozen policy snapshot with no Manager step", () => {
     // cancel_reservation inserts the refund request with the policy-derived
@@ -100,16 +100,15 @@ describe("D-006 refund queue surfacing", () => {
     expect(dashboard).toContain("Manager approval required");
     expect(dashboard).toContain("Approved exception");
   });
-  it("shows the Manager how many approved financial exceptions await Accounting", () => {
+  it("shows the Manager how many approved financial exceptions await execution", () => {
     // 2026-09-23: the chip strip became a ModuleSummaryCards card — the label
     // title-cased, the derivation (and the type list below) is unchanged.
-    expect(dashboard).toContain("Awaiting Accounting");
+    expect(dashboard).toContain("Awaiting execution");
     expect(dashboard).toContain('["guest_compensation","refund_exception"]');
   });
-  it("keeps Manager off every financial mutation surface", () => {
+  it("gives the Manager review surfaces but keeps refunds, documents and transactions off it", () => {
     const managerSections = staffSections("manager");
-    for (const section of ["refunds", "cash_shifts", "reconciliation", "documents", "transactions", "folios"]) {
-      expect(managerSections, section).not.toContain(section);
-    }
+    for (const section of ["refunds", "documents", "transactions"]) expect(managerSections, section).not.toContain(section);
+    for (const section of ["cash_shifts", "reconciliation", "folios"]) expect(managerSections, section).toContain(section);
   });
 });

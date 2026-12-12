@@ -8,8 +8,8 @@ describe("placement change routing", () => {
     expect(targets).not.toContainEqual(expect.objectContaining({ role: "owner", module_name: "Transportation" }));
     expect(targets).not.toContainEqual(expect.objectContaining({ role: "manager", module_name: "HAVEN AI" }));
   });
-  it("routes booking changes without refreshing accounting-only guidance", () => {
+  it("routes booking changes and registers nothing for the retired Accounting role", () => {
     expect(targets.find((target) => target.role === "front_desk" && target.module_name === "Bookings")?.source_tables).toContain("reservations");
-    expect(targets.find((target) => target.role === "accounting" && target.module_name === "Refunds")?.source_tables).not.toContain("reservations");
+    expect(targets.filter((target) => target.role === "accounting")).toEqual([]);
   });
 });

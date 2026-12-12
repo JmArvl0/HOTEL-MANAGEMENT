@@ -211,7 +211,7 @@ try {
   });
   await test("guest success return and staff/other-provider calls cannot prove payment", async () => {
     const { f, a } = await fresh(); const id = await attach(a);
-    await assert.rejects(rpc(db, "verify_reservation_deposit", { p_payment_id: a.paymentId, p_staff_user_id: f.users.accounting }), /GATEWAY_MANUAL_VERIFY_FORBIDDEN/);
+    await assert.rejects(rpc(db, "verify_reservation_deposit", { p_payment_id: a.paymentId, p_staff_user_id: f.users.owner }), /GATEWAY_MANUAL_VERIFY_FORBIDDEN/);
     await assert.rejects(rpc(db, "confirm_gateway_payment", { p_payment_id: a.paymentId, p_gateway_ref: id, p_webhook_id: randomUUID() }), /XENDIT_WEBHOOK_REQUIRED/);
     await db.query("set role service_role");
     try { await assert.rejects(rpc(db, "hotel_confirm_xendit_payment", { p_payment_id: a.paymentId, p_gateway_ref: id, p_webhook_id: randomUUID() }), /permission denied/); }

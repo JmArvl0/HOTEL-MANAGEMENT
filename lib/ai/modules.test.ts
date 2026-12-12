@@ -16,7 +16,7 @@ describe("AI module metadata", () => {
     expect(Object.fromEntries(Object.entries(AI_MODULE_METADATA).map(([id, module]) => [id, module.roles]))).toMatchObject({
       housekeeping: ["housekeeping", "manager"],
       maintenance: ["maintenance", "manager"],
-      accounting: ["accounting"],
+      accounting: ["manager"],
       inventory: ["front_desk", "housekeeping", "maintenance", "manager"],
       guest_requests: ["front_desk", "housekeeping", "manager"],
       lost_found: ["front_desk", "housekeeping", "manager"]
@@ -32,8 +32,10 @@ describe("AI module metadata", () => {
   it("maps each operational workspace to a card only for its allowed roles", () => {
     expect(visibleModuleForSection("housekeeping_tasks", "housekeeping")).toBe("housekeeping");
     expect(visibleModuleForSection("maintenance_orders", "maintenance")).toBe("maintenance");
-    expect(visibleModuleForSection("overview", "accounting")).toBe("accounting");
-    expect(visibleModuleForSection("transactions", "accounting")).toBe("accounting");
+    expect(visibleModuleForSection("overview", "accounting")).toBeNull();
+    expect(visibleModuleForSection("folios", "manager")).toBe("accounting");
+    expect(visibleModuleForSection("reconciliation", "manager")).toBe("accounting");
+    expect(visibleModuleForSection("folios", "accounting")).toBeNull();
     expect(visibleModuleForSection("inventory", "front_desk")).toBe("inventory");
     expect(visibleModuleForSection("guest_requests", "housekeeping")).toBe("guest_requests");
     expect(visibleModuleForSection("lost_found", "front_desk")).toBe("lost_found");

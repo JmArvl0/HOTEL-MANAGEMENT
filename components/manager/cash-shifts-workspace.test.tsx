@@ -103,7 +103,7 @@ describe("Cash & Shifts workspace", () => {
     await screen.findByText(/No unresolved cash follow-up appears/);
     review(); fireEvent.change(screen.getByLabelText("Physical cash counted (PHP)"), { target: { value: "34920" } });
     fireEvent.click(screen.getByRole("button", { name: "Return without saving" }));
-    rerender(<CashShiftsWorkspace {...p} role="accounting" actorId="sara" />);
+    rerender(<CashShiftsWorkspace {...p} role="manager" actorId="sara" />);
     review(); expect((screen.getByLabelText("Physical cash counted (PHP)") as HTMLInputElement).value).toBe("");
   });
   it("labels stale ledger data without clearing the count draft on refresh failure", async () => {
@@ -135,10 +135,10 @@ describe("Cash & Shifts workspace", () => {
     expect(writes).toHaveLength(2); expect(writes[0].idempotencyKey).toBe(writes[1].idempotencyKey);
     expect(writes[0].draftVersion).toBe(1);
   });
-  it("cancels balanced reconciliation without a request and lets Accounting explicitly submit blank optional notes", async () => {
+  it("cancels balanced reconciliation without a request and lets the Manager explicitly submit blank optional notes", async () => {
     const writes: { url: string; body: Record<string, unknown> }[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (!init?.method) return reply(emptyHandovers); writes.push({ url, body: JSON.parse(String(init.body)) }); return reply({ data: { status: "reconciled" } }); }));
-    render(<CashShiftsWorkspace {...props()} role="accounting" ledger={ledger([{ ...closed, variance: 0, actual_cash: 34920 }])} />);
+    render(<CashShiftsWorkspace {...props()} role="manager" ledger={ledger([{ ...closed, variance: 0, actual_cash: 34920 }])} />);
     await screen.findByText(/No unresolved cash follow-up appears/);
     fireEvent.click(screen.getByRole("button", { name: "View shift previous-drawer details" }));
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
@@ -151,7 +151,7 @@ describe("Cash & Shifts workspace", () => {
   it("requires an explanation for reconciled variance and targets the selected historical shift", async () => {
     const writes: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (init?.method) writes.push(url); return reply(init?.method ? { data: {} } : emptyHandovers); }));
-    render(<CashShiftsWorkspace {...props()} role="accounting" />); await screen.findByText(/No unresolved cash follow-up appears/);
+    render(<CashShiftsWorkspace {...props()} role="manager" />); await screen.findByText(/No unresolved cash follow-up appears/);
     fireEvent.click(screen.getByRole("button", { name: "View shift previous-drawer details" }));
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
     fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);

@@ -9,8 +9,8 @@ import { canAccess, canViewAccountingLedger } from "@/lib/permissions";
 import type { Role } from "@/lib/types";
 import "./hotel-operations-prototype.css";
 
-type StaffRole = Extract<Role, "front_desk" | "housekeeping" | "maintenance" | "accounting" | "manager" | "owner">;
-type Source = "Bookings" | "Room discrepancies" | "Housekeeping" | "Guest requests" | "Maintenance" | "Accounting" | "Operating day" | "Identity review" | "Shift handover";
+type StaffRole = Extract<Role, "front_desk" | "housekeeping" | "maintenance" | "manager" | "owner">;
+type Source = "Bookings" | "Room discrepancies" | "Housekeeping" | "Guest requests" | "Maintenance" | "Cash review" | "Operating day" | "Identity review" | "Shift handover";
 type Queue = "all" | "mine" | "waiting";
 type WorkItem = {
   id: string;
@@ -31,10 +31,10 @@ type WorkItem = {
   done?: boolean;
 };
 
-const roles: StaffRole[] = ["front_desk", "housekeeping", "maintenance", "accounting", "manager", "owner"];
+const roles: StaffRole[] = ["front_desk", "housekeeping", "maintenance", "manager", "owner"];
 const roleName: Record<StaffRole, string> = {
   front_desk: "Front Desk", housekeeping: "Housekeeping", maintenance: "Maintenance",
-  accounting: "Accounting", manager: "Manager", owner: "Owner",
+  manager: "Manager", owner: "Owner",
 };
 
 // This preview deliberately keeps each department's source workflow as its authority.
@@ -45,9 +45,9 @@ function canPreviewSource(role: StaffRole, source: Source) {
     case "Housekeeping": return canAccess(role, "housekeeping_tasks");
     case "Guest requests": return canAccess(role, "guest_requests");
     case "Maintenance": return canAccess(role, "maintenance_orders");
-    case "Accounting": return canViewAccountingLedger(role);
+    case "Cash review": return canViewAccountingLedger(role);
     case "Room discrepancies": return ["front_desk", "manager", "owner"].includes(role);
-    case "Operating day": return ["front_desk", "accounting", "manager", "owner"].includes(role);
+    case "Operating day": return ["front_desk", "manager", "owner"].includes(role);
     case "Identity review": return ["manager", "owner"].includes(role);
     case "Shift handover": return roles.includes(role);
   }
@@ -95,16 +95,16 @@ const sampleWork: WorkItem[] = [
     handoff: "Front Desk receives the restored room status only after Maintenance clears the restriction.",
   },
   {
-    id: "cash-1", title: "Explain a closed drawer variance", source: "Accounting", reference: "CS-092", location: "Cash & Shifts",
-    urgency: "today", due: "Before day close", owner: "Accounting", visibleTo: ["accounting", "owner"], actionBy: ["accounting"],
+    id: "cash-1", title: "Explain a closed drawer variance", source: "Cash review", reference: "CS-092", location: "Cash & Shifts",
+    urgency: "today", due: "Before day close", owner: "Day-close Manager", visibleTo: ["manager", "owner"], actionBy: ["manager", "owner"],
     summary: "A closed cash drawer has a recorded variance requiring reconciliation review.",
-    nextStep: "Review the drawer count and ledger in Accounting before the operating-day assessment is cleared.",
-    sourceContext: "Accounting keeps the drawer, reconciliation and financial evidence. This preview shows no amounts.",
+    nextStep: "Review the drawer count and explanation in Drawer & Refund Review before the operating-day assessment is cleared.",
+    sourceContext: "Cash & Shifts keeps the drawer, reconciliation and financial evidence. This preview shows no amounts.",
     handoff: "The operating-day assessment reads the reconciled result; Hotel Operations does not alter the ledger.",
   },
   {
     id: "close-1", title: "Review operating-day blockers", source: "Operating day", reference: "5 Dec 2026", location: "Night audit",
-    urgency: "today", due: "After day-end checks", owner: "Accounting / designated Manager", visibleTo: ["front_desk", "accounting", "manager", "owner"], actionBy: ["accounting", "manager"],
+    urgency: "today", due: "After day-end checks", owner: "Designated Manager / Owner", visibleTo: ["front_desk", "manager", "owner"], actionBy: ["manager", "owner"],
     summary: "Arrival and departure checks remain open. A close attempt must recheck every blocker at commit time.",
     nextStep: "Review the assessment. Front Desk clears operational blockers; an eligible closer confirms the final close in the existing flow.",
     sourceContext: "The night-audit assessment exposes role-scoped information and the server decides who can close.",

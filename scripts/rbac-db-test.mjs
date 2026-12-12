@@ -48,10 +48,10 @@ try {
     p_actor: users[role], p_room_id: room,
   }))[0].hotel_dispatch_reclean;
 
-  for (const role of ["owner", "admin", "manager", "guest"]) {
+  for (const role of ["owner", "admin", "manager", "accounting", "guest"]) {
     await assert.rejects(file(role, "early_check_in"), /HOTEL_FORBIDDEN/);
   }
-  for (const role of ["housekeeping", "maintenance", "accounting"]) {
+  for (const role of ["housekeeping", "maintenance"]) {
     await assert.rejects(file(role, "early_check_in"), /APPROVAL_REQUEST_FORBIDDEN/);
   }
   const arrival = await file("front_desk", "early_check_in", { p_department: "accounting" });
@@ -59,9 +59,9 @@ try {
   await assert.rejects(review("front_desk", arrival), /FORBIDDEN/);
   await review("manager", arrival);
   assert.equal((await approval(arrival)).status, "rejected");
-  const refund = await file("accounting", "refund_exception", { p_reservation_id: cancelled, p_requested_action: { amount: 1 } });
+  const refund = await file("front_desk", "refund_exception", { p_reservation_id: cancelled, p_requested_action: { amount: 1 } });
   assert.equal((await approval(refund)).related_entity_id, cancelled);
-  await assert.rejects(file("accounting", "guest_escalation", { p_guest_request_id: cleaningRequest }), /APPROVAL_REQUEST_FORBIDDEN/);
+  await assert.rejects(file("accounting", "refund_exception", { p_reservation_id: cancelled, p_requested_action: { amount: 1 } }), /HOTEL_FORBIDDEN/);
   console.log("PASS all eight roles respect exception filing and review grants");
 
   await assert.rejects(file("maintenance", "guest_escalation", { p_guest_request_id: cleaningRequest }), /GUEST_REQUEST_NOT_FOUND/);
@@ -117,10 +117,11 @@ try {
   await assert.rejects(setRole("manager", "manager", "owner"), /ADMIN_AUTHORITY_REQUIRED/);
   await assert.rejects(setRole("admin", "admin", "owner"), /SELF_ROLE_CHANGE_FORBIDDEN/);
   await assert.rejects(setRole("admin", "housekeeping", "owner"), /PROTECTED_ROLE_FORBIDDEN/);
-  await setRole("admin", "maintenance", "accounting");
+  await assert.rejects(setRole("owner", "maintenance", "accounting"), /PROTECTED_ROLE_FORBIDDEN/, "the retired Accounting role cannot be assigned");
+  await setRole("admin", "maintenance", "manager");
   const account = (await db.query("select role,auth_version from user_accounts where id=$1", [users.maintenance])).rows[0];
-  assert.deepEqual(account, { role: "accounting", auth_version: 2 });
-  await assert.rejects(file("maintenance", "guest_escalation", { p_guest_request_id: repairRequest }), /APPROVAL_REQUEST_FORBIDDEN/);
+  assert.deepEqual(account, { role: "manager", auth_version: 2 });
+  await assert.rejects(file("maintenance", "guest_escalation", { p_guest_request_id: repairRequest }), /HOTEL_FORBIDDEN/);
   console.log("PASS protected role changes, self-escalation and immediate permission change");
 } finally {
   await close();

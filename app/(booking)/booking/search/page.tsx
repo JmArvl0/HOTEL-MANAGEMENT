@@ -1,5 +1,7 @@
 import { getBookingTimezone } from "@/lib/booking";
 import { bookingCheckoutEnabled } from "@/lib/booking-checkout-policy";
+import { getOperationalPolicy } from "@/lib/hotel-policy";
+import { roomPriceTerms } from "@/lib/public-booking-information";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -27,8 +29,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   // Intent comes from the URL (see parseSearchIntent): valid dates → availability, otherwise browse.
   const timeZone = await getBookingTimezone();
-  const intent = parseSearchIntent(raw, new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date()));
-  const depositPolicy = await getDepositPolicy();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  const intent = parseSearchIntent(raw, today);
+  const [depositPolicy, operationalPolicy] = await Promise.all([getDepositPolicy(), getOperationalPolicy()]);
+  const priceTerms = roomPriceTerms(operationalPolicy, intent.mode === "availability" ? intent.checkIn : undefined, today);
   let rooms: (AvailableRoomType | RoomTypeSummary)[] = [];
   let lookupError: string | undefined;
   let focusNotice: string | undefined;
@@ -132,7 +136,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               </span>
             </div>}
             {focusRoomType && <RoomFocus roomType={focusRoomType} searchKey={JSON.stringify(raw)} />}
-            <RoomResults depositPolicy={depositPolicy} rooms={rooms} error={lookupError} retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} />
+            <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError} retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} />
           </div>
 
           <aside className="booking-sidebar" aria-label="Booking help">

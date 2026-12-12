@@ -16,14 +16,14 @@ describe("hotel operations prototype", () => {
     fireEvent.click(screen.getByRole("button", { name: /Preview Bookings/ }));
     expect(screen.getByText(/Bookings owns the reservation/)).toBeTruthy();
 
-    fireEvent.change(account, { target: { value: "accounting" } });
+    fireEvent.change(account, { target: { value: "manager" } });
     expect(within(list).getByText("Explain a closed drawer variance")).toBeTruthy();
-    expect(screen.queryByText("Confirm arrival readiness")).toBeNull();
+    expect(screen.getByText("Review a possible duplicate guest")).toBeTruthy();
     expect(screen.queryByText(/Bookings owns the reservation/)).toBeNull();
     expect(screen.getByText("DECISION BRIEF")).toBeTruthy();
+    expect(screen.queryByRole("option", { name: "Accounting" })).toBeNull();
 
-    fireEvent.change(account, { target: { value: "manager" } });
-    expect(screen.getByText("Review a possible duplicate guest")).toBeTruthy();
+    fireEvent.change(account, { target: { value: "housekeeping" } });
     expect(screen.queryByText("Explain a closed drawer variance")).toBeNull();
   });
 

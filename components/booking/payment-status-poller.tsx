@@ -79,7 +79,7 @@ export function PaymentStatusPoller({
         ? "Updating your reservation status…"
         : state === "stopped" ? "Payment confirmation is taking longer than expected. Check your reservation or contact Front Desk before paying again."
         : connectionFailed ? "We couldn't refresh your payment status. Please check your connection, then check this reservation before paying again."
-        : underReview ? "Accounting is reviewing this payment. Please don't pay again. Contact Front Desk for an update." : "Awaiting payment verification — this page updates automatically when the provider responds."}
+        : underReview ? "The hotel is reviewing this payment. Please don't pay again. Contact Front Desk for an update." : "Awaiting payment verification — this page updates automatically when the provider responds."}
       {state === "stopped" && <button className="btn btn-soft" type="button" onClick={() => { setConnectionFailed(false); setState("watching"); }}>Check status again</button>}
     </p>
   );

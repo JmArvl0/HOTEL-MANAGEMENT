@@ -2,10 +2,11 @@ import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import { z } from "zod";
 import { guardFailed, guardFinancial } from "@/lib/financial-route";
+import { canResolveGatewayExceptions } from "@/lib/permissions";
 import { getXenditSession } from "@/lib/xendit";
 import { attachXenditSession, settleKnownXenditSession } from "@/lib/xendit-store";
 
-const accountingOnly = () => guardFinancial(role => role === "accounting", "Accounting access required.");
+const accountingOnly = () => guardFinancial(canResolveGatewayExceptions, "Gateway exceptions are handled by the Owner.");
 const requestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("check"), paymentId: z.string().uuid(), sessionId: z.string().regex(/^ps-[a-zA-Z0-9-]{1,60}$/).optional() }),
   z.object({ action: z.literal("resolve"), paymentId: z.string().uuid(), evidence: z.string().trim().min(8).max(500) }),

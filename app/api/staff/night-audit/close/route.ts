@@ -3,7 +3,7 @@ import { closeDaySchema } from "@/lib/hotel-operations";
 import { hotelBody, hotelGuard, hotelRpc } from "@/lib/hotel-operations-route";
 
 export async function POST(request: Request) {
-  const ctx = await hotelGuard(["accounting", "manager", "owner"]);
+  const ctx = await hotelGuard(["manager", "owner"]);
   if (ctx instanceof NextResponse) return ctx;
   const body = await hotelBody(request, closeDaySchema);
   if (body instanceof NextResponse) return body;

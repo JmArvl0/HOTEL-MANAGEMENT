@@ -11,7 +11,7 @@ export const occupantVerificationSchema=z.object({dateOfBirth:z.string().date().
 });
 export const occupantPresenceSchema=z.object({action:z.enum(["arrive","depart"]),expectedVersion:version,idempotencyKey:key});
 export const occupantPolicySchema=z.object({registerEffectiveFrom:z.string().date().nullable(),ageEffectiveFrom:z.string().date().nullable(),version,reason:z.string().trim().min(3).max(500)}).strict();
-export const handoverSchema=z.object({text:z.string().trim().min(3).max(2000),assignedRole:z.enum(["front_desk","housekeeping","maintenance","accounting","manager"]),assignedUser:z.string().uuid().optional(),dueAt:z.string().datetime({offset:true}).optional(),reservationId:z.string().min(1).max(60).optional(),roomId:z.string().min(1).max(60).optional(),guestId:z.string().min(1).max(60).optional(),taskId:z.string().min(1).max(60).optional(),status:z.enum(["open","in_progress","resolved"]).default("open"),archived:z.boolean().default(false),expectedVersion:version,idempotencyKey:key});
+export const handoverSchema=z.object({text:z.string().trim().min(3).max(2000),assignedRole:z.enum(["front_desk","housekeeping","maintenance","manager"]),assignedUser:z.string().uuid().optional(),dueAt:z.string().datetime({offset:true}).optional(),reservationId:z.string().min(1).max(60).optional(),roomId:z.string().min(1).max(60).optional(),guestId:z.string().min(1).max(60).optional(),taskId:z.string().min(1).max(60).optional(),status:z.enum(["open","in_progress","resolved"]).default("open"),archived:z.boolean().default(false),expectedVersion:version,idempotencyKey:key});
 export const closeDaySchema=z.object({businessDate:z.string().date(),expectedVersion:version,idempotencyKey:key});
 export const operatingDayCoverageSchema = z.object({
   primaryId: z.uuid().nullable(),
@@ -28,6 +28,14 @@ export type OperatingDayCoverage = {
   version: number;
   candidates: { id: string; name: string }[];
 };
+// The Owner's per-correction limit for the day-close Manager (folio adjustments and
+// charge reversals), in pesos with centavo precision. Enforced in the SQL RPCs.
+export const correctionLimitSchema = z.object({
+  limit: z.number().min(0).max(10000000).refine(value => Number.isInteger(Math.round(value * 100)) && Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, "Use at most two decimal places."),
+  expectedVersion: version,
+  reason: z.string().trim().min(3).max(500),
+}).strict();
+export type ManagerCorrectionLimit = { limit: number | string; version: number };
 export const feeSchema=z.object({code:z.string().regex(/^[A-Za-z0-9_-]{2,40}$/),name:z.string().trim().min(2).max(120),unitAmount:z.number().positive().max(10000000),active:z.boolean(),expectedVersion:version});
 export const feeChargeSchema=z.object({feeCode:z.string().min(2).max(40),quantity:z.number().int().min(1).max(100),catalogVersion:version,idempotencyKey:key});
 export const duplicateReviewSchema=z.object({pairKey:z.string().max(130),decision:z.enum(["dismissed","do_not_merge","needs_identity_review"]),reason:z.string().trim().min(3).max(500)});

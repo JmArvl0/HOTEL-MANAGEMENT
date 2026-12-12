@@ -10,18 +10,17 @@ import { canOperateCashShift, canReconcileFinancials, canViewAccountingLedger } 
 import type { Role } from "@/lib/types";
 import "./staff-cash-shifts-prototype.css";
 
-type StaffRole = Exclude<Role, "guest">;
+type StaffRole = Exclude<Role, "guest" | "accounting">;
 type View = "cash" | "shift";
 type HistoryFilter = "all" | "closed" | "reconciled";
 
-const roles: StaffRole[] = ["front_desk", "accounting", "housekeeping", "maintenance", "manager", "owner", "admin"];
+const roles: StaffRole[] = ["front_desk", "housekeeping", "maintenance", "manager", "owner", "admin"];
 const names: Record<StaffRole, string> = {
-  front_desk: "Front Desk", accounting: "Accounting", housekeeping: "Housekeeping",
+  front_desk: "Front Desk", housekeeping: "Housekeeping",
   maintenance: "Maintenance", manager: "Manager", owner: "Owner", admin: "System Admin",
 };
 const shiftCopy: Record<StaffRole, { heading: string; summary: string; owner: string; next: string; label: string }> = {
   front_desk: { heading: "Arrival handover", summary: "Room 312 is ready; the next desk team must confirm the guest's late arrival.", owner: "Front Desk", next: "Acknowledge in Operational Handover", label: "Needs acknowledgement" },
-  accounting: { heading: "Cash follow-up", summary: "The closed drawer variance needs an Accounting explanation before reconciliation.", owner: "Accounting", next: "Review in Cash & Shifts", label: "Needs review" },
   housekeeping: { heading: "Room turnover", summary: "Room 418 needs an independent inspection before Front Desk can use it for an arrival.", owner: "Housekeeping", next: "Inspect in Housekeeping", label: "Assigned to you" },
   maintenance: { heading: "Room repair", summary: "Room 506 remains out of service until the air-conditioning work order is resolved.", owner: "Maintenance", next: "Update the work order", label: "Assigned to you" },
   manager: { heading: "Cross-team handover", summary: "Housekeeping's inspection and the desk's arrival decision need a coordinated owner.", owner: "Manager", next: "Coordinate in Hotel Operations", label: "Needs coordination" },
@@ -100,8 +99,8 @@ export default function StaffCashShiftsPrototype() {
 
         {view === "cash" && canSeeMoney ? <div id="scs-cash-panel" role="tabpanel" aria-labelledby="scs-cash-tab">
           {role === "owner" ? <div className="scs-owner-grid">
-            <section className="scs-card scs-owner-summary"><span className="scs-eyebrow">READ-ONLY FINANCE SNAPSHOT</span><h2>Drawer review status</h2><p>The Owner can inspect financial records but cannot count, close, or reconcile a drawer.</p><div className="scs-owner-facts"><div><span>Open drawers</span><strong>1</strong></div><div><span>Awaiting Accounting</span><strong>1</strong></div><div><span>Recorded variance</span><strong>−{peso(200)}</strong></div></div></section>
-            <section className="scs-card scs-next-card"><span className="scs-eyebrow">NEXT OWNER STEP</span><h2>Review the financial picture</h2><p>Follow the accounting ledger and operating-day summary. Drawer reconciliation stays with Accounting.</p><span className="scs-status scs-status-neutral">View only</span></section>
+            <section className="scs-card scs-owner-summary"><span className="scs-eyebrow">OWNER FINANCE SNAPSHOT</span><h2>Drawer review status</h2><p>The day-close Manager reviews drawer variances. The Owner can step in on any drawer.</p><div className="scs-owner-facts"><div><span>Open drawers</span><strong>1</strong></div><div><span>Awaiting review</span><strong>1</strong></div><div><span>Recorded variance</span><strong>−{peso(200)}</strong></div></div></section>
+            <section className="scs-card scs-next-card"><span className="scs-eyebrow">NEXT OWNER STEP</span><h2>Review the financial picture</h2><p>Follow the ledger and operating-day summary. Routine drawer reconciliation stays with the day-close Manager.</p><span className="scs-status scs-status-neutral">Oversight</span></section>
           </div> : <>
             <div className="scs-cash-grid">
               <section className="scs-card scs-drawer" aria-labelledby="scs-drawer-title">
@@ -138,7 +137,7 @@ export default function StaffCashShiftsPrototype() {
           </section>
         </div> : <div id="scs-shift-panel" role="tabpanel" aria-labelledby="scs-shift-tab" className="scs-shift-grid">
           <section className="scs-card scs-shift-primary"><div className="scs-card-head"><div><span className="scs-eyebrow">SHIFT FOLLOW-UP · {names[role].toUpperCase()}</span><h2>{shiftCopy[role].heading}</h2></div><span className="scs-status scs-status-warn">{shiftCopy[role].label}</span></div><p className="scs-shift-summary">{shiftCopy[role].summary}</p><div className="scs-shift-facts"><div><span>Responsible team</span><strong>{shiftCopy[role].owner}</strong></div><div><span>Timing</span><strong>This shift</strong></div><div><span>Next step</span><strong>{shiftCopy[role].next}</strong></div></div><button type="button" className="scs-text-button" aria-expanded={handoverOpen} onClick={() => setHandoverOpen(!handoverOpen)}>{handoverOpen ? "Hide sample handover" : "Read sample handover"}<ChevronDown size={16} aria-hidden="true" /></button>{handoverOpen && <div className="scs-handover-detail"><strong>Handover note</strong><p>Confirm the source record, record the responsible owner, and acknowledge the follow-up in its authorized workflow. The sample note stays in this prototype.</p></div>}</section>
-          <aside className="scs-card scs-shift-side"><span className="scs-eyebrow">ACCOUNT BOUNDARY</span><h2>{cashOperator ? "Cash is in your workspace" : role === "owner" ? "Owner has financial read access" : "No cash drawer access"}</h2><p>{cashOperator ? "Drawer actions stay in Cash & Shifts. Operational follow-up stays in the handover module." : role === "owner" ? "Financial oversight is read only. Accounting retains reconciliation authority." : role === "admin" ? "System configuration does not grant cash handling or shift execution." : "Your account sees its operational shift work, without drawer balances or cash controls."}</p><span className="scs-lock"><LockKeyhole size={17} aria-hidden="true" /> Existing role permissions preserved</span></aside>
+          <aside className="scs-card scs-shift-side"><span className="scs-eyebrow">ACCOUNT BOUNDARY</span><h2>{cashOperator ? "Cash is in your workspace" : role === "owner" ? "Owner has full financial authority" : mayReconcile ? "You review closed drawers" : "No cash drawer access"}</h2><p>{cashOperator ? "Drawer actions stay in Cash & Shifts. Operational follow-up stays in the handover module." : role === "owner" ? "The Owner can review any drawer. Day-close Managers handle routine variance review." : mayReconcile ? "Reconcile closed drawers in Drawer & Refund Review. Front Desk keeps counting and closing its own drawer." : role === "admin" ? "System configuration does not grant cash handling or shift execution." : "Your account sees its operational shift work, without drawer balances or cash controls."}</p><span className="scs-lock"><LockKeyhole size={17} aria-hidden="true" /> Existing role permissions preserved</span></aside>
         </div>}
         <p className="scs-footer-note">Preview based on existing role permissions. Any new cross-role access would require a separate product and security decision.</p>
       </main>

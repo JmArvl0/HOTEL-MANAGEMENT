@@ -22,3 +22,24 @@ export function publicCancellationSummary(policy: OperationalPolicy) {
   const none = partial > 0 ? `Fewer than ${Math.min(partial, full)} days: no deposit refund. ` : "";
   return `Cancel ${full} or more calendar days before check-in: 100% refund of the verified deposit paid. ${middle}${none}Days use ${policy.hotelTimezone}.`;
 }
+
+const addCalendarDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+const calendarDateLabel = (date: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
+
+export type RoomPriceTerms = { taxes: string | null; cancellation: string | null };
+/** Room-card wording. Displayed rates are inclusive: the card total becomes the reservation and
+ *  invoice total, and receipts split VAT and service charge out of it.
+ *  Cancellation counts whole calendar days in the hotel timezone, like cancel_reservation, so a
+ *  tier lasts through the end of its last day. `today` is the hotel's current date. */
+export function roomPriceTerms(policy: OperationalPolicy, checkIn: string | undefined, today: string): RoomPriceTerms {
+  const tax = policy.vatRateBp > 0, service = policy.serviceChargeBp > 0;
+  const taxes = tax && service ? "Taxes and service charge included" : tax ? "Taxes included" : service ? "Service charge included" : null;
+  if (!checkIn) return { taxes, cancellation: null };
+  const lastFullDay = addCalendarDays(checkIn, -policy.cancellationFullRefundDays);
+  const lastPartialDay = addCalendarDays(checkIn, -policy.cancellationPartialRefundDays);
+  const percent = policy.cancellationPartialRefundBasisPoints / 100;
+  const cancellation = today <= lastFullDay ? `Free cancellation until ${calendarDateLabel(lastFullDay)}, 11:59 PM`
+    : today <= lastPartialDay && percent > 0 ? `${percent}% deposit refund if you cancel by ${calendarDateLabel(lastPartialDay)}, 11:59 PM`
+    : "Non-refundable deposit";
+  return { taxes, cancellation };
+}

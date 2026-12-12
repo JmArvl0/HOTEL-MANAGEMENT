@@ -452,7 +452,20 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
 .app-shell.housekeeping-shell .hk-shift-room div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .app-shell.housekeeping-shell .hk-shift-room h3 { margin: 0; font-size: 1rem; line-height: 1.25; }
 .app-shell.housekeeping-shell .hk-shift-room p { margin-block-start: 2px; }
-.app-shell.housekeeping-shell .hk-shift-arrival { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .8125rem; color: var(--hk-muted); }
+.app-shell.housekeeping-shell :is(.hk-shift-reasons, .hk-shift-supplies) { margin: 0; list-style: none; font-size: .8125rem; }
+.app-shell.housekeeping-shell .hk-shift-reasons { display: grid; gap: 3px; padding: 0; color: var(--hk-muted); overflow-wrap: anywhere; }
+.app-shell.housekeeping-shell .hk-shift-reasons [data-tone="attention"] { color: var(--hk-pending-text); font-weight: 650; }
+.app-shell.housekeeping-shell .hk-shift-reasons [data-tone="overdue"] { color: var(--hk-urgent-text); font-weight: 650; }
+.app-shell.housekeeping-shell .hk-shift-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.app-shell.housekeeping-shell .hk-shift-row > div { min-width: 0; overflow-wrap: anywhere; }
+.app-shell.housekeeping-shell .hk-shift-row h3 { margin: 0; font-size: .9375rem; line-height: 1.3; }
+.app-shell.housekeeping-shell .hk-shift-row p { margin: 2px 0 0; font-size: .8125rem; color: var(--hk-muted); }
+.app-shell.housekeeping-shell .hk-shift-row p b { color: var(--hk-text); font-weight: 650; }
+.app-shell.housekeeping-shell .hk-shift-row .table-action { min-width: 92px; min-height: 44px; }
+.app-shell.housekeeping-shell .hk-shift-supplies li { display: flex; justify-content: space-between; gap: 12px; }
+.app-shell.housekeeping-shell .hk-shift-supplies li span { min-width: 0; overflow-wrap: anywhere; }
+.app-shell.housekeeping-shell .hk-shift-supplies li b { flex: none; color: var(--hk-pending-text); font-weight: 650; font-variant-numeric: tabular-nums; }
+.app-shell.housekeeping-shell .hk-shift-supplies li[data-out="true"] b { color: var(--hk-urgent-text); }
 .app-shell.housekeeping-shell .hk-shift-primary {
   display: flex;
   width: 100%;

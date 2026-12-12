@@ -154,7 +154,7 @@ try {
     await call("hotel_process_xendit_event", event);
     assert.equal((await row("select count(*)::int n from xendit_payment_reviews where payment_id=$1 and state='open'", [a.paymentId])).n, 1);
     assert.equal((await row("select status from reservations where id=$1", [a.reservationId])).status, "cancelled");
-    await call("resolve_xendit_payment_review", { p_payment: a.paymentId, p_actor: f.users.accounting, p_evidence: "Refund evidence ref fixture-123" });
+    await call("resolve_xendit_payment_review", { p_payment: a.paymentId, p_actor: f.users.owner, p_evidence: "Refund evidence ref fixture-123" });
     await call("hotel_process_xendit_event", event);
     assert.equal((await row("select state from xendit_payment_reviews where payment_id=$1", [a.paymentId])).state, "resolved");
   });

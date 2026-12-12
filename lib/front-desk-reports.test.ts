@@ -155,7 +155,7 @@ describe("centralized reporting replaces scattered module exports", () => {
     expect(dashboard).toContain('generateDocument({documentType:"folio"');
   });
   it("gives Front Desk the Reports page and states that Export never submits", () => {
-    expect(readFileSync("config/role-navigation.ts", "utf8")).toContain('roles: ["manager", "accounting", "front_desk"]');
+    expect(readFileSync("config/role-navigation.ts", "utf8")).toContain('roles: ["manager", "front_desk"]');
     expect(dashboard).toContain("FrontDeskReportsPanel");
     expect(reportsPanel).toContain("Submit the current preview for Manager review");
     expect(reportsPanel).toContain("Submit to Manager");

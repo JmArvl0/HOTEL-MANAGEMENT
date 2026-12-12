@@ -100,7 +100,7 @@ function FolioCard({ record, emailAvailable }: { record: FinancialRecord; emailA
           <h3>Refund status</h3>
           {record.refunds.map((refund) => (
             <div className="payment-transaction" key={refund.id}>
-              <span><strong>{refund.reason}</strong><small>{refund.reference ? `Reference ${refund.reference}` : "Accounting processing reference pending"}</small></span>
+              <span><strong>{refund.reason}</strong><small>{refund.reference ? `Reference ${refund.reference}` : "Sent to Finance — reference pending"}</small></span>
               <span><b>{formatPeso(refund.eligible_amount)}</b><StatusBadge status={refund.status} label={friendlyStatus(refund.status)} size="sm" /></span>
             </div>
           ))}

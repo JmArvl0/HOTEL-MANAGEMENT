@@ -26,7 +26,7 @@ const roles = [
   ["front_desk", true, true, true, "room_rack"],
   ["housekeeping", true, false, false, "housekeeping_tasks"],
   ["maintenance", true, false, false, "maintenance_orders"],
-  ["accounting", true, false, false, "reconciliation"],
+  ["accounting", false, false, false, undefined],
   ["guest", false, false, false, undefined],
 ] as const;
 const member = (role: Role, changes: Partial<Session["user"]> = {}): Session => ({
@@ -60,7 +60,7 @@ describe("RBAC HTTP and navigation contracts", () => {
     else expect(sections).toEqual([]);
     // Predictive Analytics follows lib/analytics/access.ts; Owner and Admin use their own dashboards.
     expect(sections.includes("insights")).toBe(["manager", "front_desk", "housekeeping", "maintenance"].includes(role));
-    if (role !== "accounting") expect(sections).not.toContain("reconciliation");
+    if (role !== "manager") expect(sections).not.toContain("reconciliation");
     expect((await requestApproval(write("/api/manager/approvals", stayException))).status).toBe(exception ? 201 : 403);
     expect((await dispatch(write("/api/front-desk/rooms/record/reclean"), context)).status).toBe(reclean ? 201 : 403);
     const resource = { params: Promise.resolve({ resource: "rooms" }) };

@@ -63,7 +63,7 @@ describe("historical deposit proof storage",()=>{
 
 describe("payment proof viewing is private and narrow",()=>{
  it("serves proofs only through short-lived signed URLs",()=>{expect(proofViewRoute).toContain("createSignedUrl");expect(proofViewRoute).toContain("60");expect(proofViewRoute).not.toContain("getPublicUrl")});
- it("allows the paying guest and Accounting only",()=>{expect(proofViewRoute).toContain('session.user.role === "accounting"');expect(proofViewRoute).toContain("owner === session.user.id")});
+ it("allows the paying guest and the Owner only",()=>{expect(proofViewRoute).toContain('session.user.role === "owner"');expect(proofViewRoute).toContain("owner === session.user.id")});
  it("never lists Front Desk or Manager as proof viewers",()=>{expect(proofViewRoute).not.toContain("front_desk");expect(proofViewRoute).not.toContain("manager")});
  it("returns 404 rather than confirming existence for other guests",()=>expect(proofViewRoute).toContain('"Not found."'));
 });

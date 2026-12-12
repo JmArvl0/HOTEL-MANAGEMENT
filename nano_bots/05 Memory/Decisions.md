@@ -1530,3 +1530,16 @@ This supersedes the provider split in D-022. One server-side transport covers
 account codes, notifications, booking and stay messages, and PDF receipt copies.
 The database claim guards automatic sends. SMTP acceptance does not establish
 inbox placement or guarantee deduplication on an ambiguous retry.
+
+## D-037 — Accounting role retired; duties move to the day-close Manager and Owner
+
+Approved by the user on 2026-12-12 (Task 1). Real accounting belongs to the separate
+Finance subsystem, fed through `finance_handoffs`. Front Desk keeps cashiering. The
+designated day-close Manager makes folio corrections up to an Owner-editable limit
+(default PHP 5,000, enforced in the RPCs; over-limit attempts say the Owner must do it),
+accepts overpayments, reviews drawer variances and runs the operating day. The Owner can
+do all of it with no limit and alone sets fees, sees the ledger and exports, handles
+Xendit exceptions and records Finance refund outcomes. System Admin has no hotel
+financial authority. Refund payouts stay with Finance.
+The `accounting` value stays in the DB for history but cannot be assigned. Supersedes earlier
+Accounting duty assignments. See [[2026-12-12 - Retire Accounting Role]].

@@ -119,6 +119,19 @@ describe("hotel operation screens",()=>{
   render(<NightAuditPanel role="front_desk" />);await waitFor(()=>expect(screen.getByText(/2026-11-03/)).toBeTruthy());
   expect(screen.queryByRole("button",{name:"Close operating day"})).toBeNull();expect(screen.queryByText("Net receipts")).toBeNull();
  });
+ it("explains a close blocker in plain words and opens the booking that causes it",async()=>{
+  const assessment={active:true,canManage:true,businessDate:"2026-11-03",version:3,blockers:[{code:"UNRESOLVED_DEPARTURE",reservationId:"stay-1"},{code:"NEW_SERVER_CHECK"}],warnings:[{code:"UNRECONCILED_CASH_SHIFT"}],metrics:null,recentCloses:[]};
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValue(Response.json({data:assessment})));
+  const onReservation=vi.fn();
+  render(<NightAuditPanel role="manager" onReservation={onReservation} />);
+  await screen.findByText(/A guest due to leave is still checked in. Front Desk checks the guest out/);
+  expect(screen.getByText("new server check")).toBeTruthy();
+  expect(screen.getByText(/closed drawer still needs variance review/)).toBeTruthy();
+  expect(screen.queryByText(/Ask the Owner to assign you/)).toBeNull();
+  expect(screen.getByRole<HTMLButtonElement>("button",{name:"Close operating day"}).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("button",{name:"Open booking stay-1"}));
+  expect(onReservation).toHaveBeenCalledWith("stay-1");
+ });
  it("uses the server capability to enable a designated Manager's close action",async()=>{
   const assessment={active:true,businessDate:"2026-11-03",version:3,blockers:[],warnings:[],metrics:null,recentCloses:[]};
   const request=vi.fn()
@@ -130,6 +143,7 @@ describe("hotel operation screens",()=>{
   render(<NightAuditPanel role="manager" />);
   await screen.findByText(`Operating day ${assessment.businessDate}`);
   expect(screen.queryByRole("button",{name:"Close operating day"})).toBeNull();
+  expect(screen.getByText(/Ask the Owner to assign you/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Refresh night audit"}));
   const close=await screen.findByRole<HTMLButtonElement>("button",{name:"Close operating day"});
   expect(close.disabled).toBe(true);

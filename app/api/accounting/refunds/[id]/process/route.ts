@@ -16,7 +16,7 @@ const explicit = z.discriminatedUnion("method", [
 const schema = z.union([explicit, payout]);
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const context = await guardFinancial(canProcessRefund, "You don't have permission to perform this accounting action. Ask Accounting for help.");
+  const context = await guardFinancial(canProcessRefund, "Refund payouts are handled by Finance. The Owner records Finance outcomes.");
   if (guardFailed(context)) return context;
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return invalid("Enter a refund reference and payout method. Cash payouts require an open drawer.");
@@ -43,7 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     REFUND_EXCEEDS_RECEIVED: "A refund cannot exceed the amount actually received for this folio.",
     REFUND_NOT_PENDING: "This refund is no longer open for settlement.",
     REFUND_NOT_FOUND: "That refund request no longer exists.",
-    REFUND_PROCESSING_FORBIDDEN: "You don't have permission to perform this accounting action. Ask Accounting for help.",
+    REFUND_PROCESSING_FORBIDDEN: "Refund payouts are handled by Finance. The Owner records Finance outcomes.",
   }, "Unable to process this refund.");
   return publicJson({ data: data?.[0] ?? data ?? null });
 }

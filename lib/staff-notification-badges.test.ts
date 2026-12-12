@@ -28,10 +28,10 @@ describe("staff module badges — count definitions", () => {
 });
 
 describe("staff module badges — role gating", () => {
-  it("gates refunds to Accounting and removes the retired review badge", () => {
+  it("drops the retired Accounting refund and review badges", () => {
     expect(client).not.toContain("map.payments");
-    expect(client).toContain('user.role === "accounting" && m.pendingRefundCount');
-    expect(canAccess("accounting", "payments")).toBe(true);
+    expect(client).not.toContain('user.role === "accounting"');
+    expect(canAccess("accounting", "payments")).toBe(false);
   });
   it("gates the Approvals badge to the Manager, the only reviewing role", () => {
     expect(client).toContain('user.role === "manager" && m.pendingApprovals');

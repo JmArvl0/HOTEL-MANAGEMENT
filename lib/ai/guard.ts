@@ -9,7 +9,7 @@ import { AI_MODULE_METADATA, type AiModuleId } from "./module-metadata";
 /**
  * Server-side AI RBAC. Manager gets broad operational assistance; Owner gets
  * executive assistance; Admin per its administrative authority. No AI access
- * for Front Desk, Housekeeping, Maintenance, Accounting or Guests — enforced
+ * for Front Desk, Housekeeping, Maintenance or Guests — enforced
  * here, on the server, before any data is fetched or any Gemini call is made.
  */
 export const AI_ROLES: Role[] = ["manager", "owner", "admin"];

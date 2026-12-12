@@ -159,7 +159,7 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
     <label>Physical cash counted (PHP)<input ref={inputRef} id="physical-cash-count" type="number" required min="0" max="10000000" step="0.01" value={count} disabled={busy || loading || chooseSaved || uncertain} onChange={event => { countStarted.current = true; setCount(event.target.value); }} aria-describedby="cash-count-help" /></label>
     <dl><div><dt>Expected cash</dt><dd>{cashMoney(expected)}</dd></div><div><dt>Variance</dt><dd>{variance === null ? "Enter physical count" : cashMoney(variance)}</dd></div></dl>
     <label>Count note / variance explanation<textarea rows={3} maxLength={400} value={note} disabled={busy || loading || chooseSaved || uncertain} onChange={event => setNote(event.target.value)} required={counted !== null && variance !== 0} aria-describedby="cash-count-help" /></label>
-    <p id="cash-count-help">Explain any difference before closing. Closing ends cash collection in this drawer; Accounting reviews it afterward.</p>
+    <p id="cash-count-help">Explain any difference before closing. Closing ends cash collection in this drawer; the Manager reviews it afterward.</p>
     {error && <p role="alert">{error}</p>}
     {!renderWorkspace && <div className="btn-row">
       <button type="button" className="btn btn-secondary" disabled={busy || loading || !context || stale || chooseSaved || uncertain} onClick={() => void saveAndReturn()}>Save draft &amp; return</button>
@@ -174,6 +174,6 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
   return <section id="shared-drawer-count" className="panel hms-panel"><h3>Count &amp; close shared drawer</h3>
     {message && <p role="status">{message}</p>}
     {!shift ? <p>No drawer is open. Use Open shift to start the next drawer with a counted opening float.</p>
-      : !mayClose ? <p>The opener or Accounting can close this shared drawer. Expected cash: {cashMoney(expected)}.</p> : form}
+      : !mayClose ? <p>The opener, the day-close Manager or the Owner can close this shared drawer. Expected cash: {cashMoney(expected)}.</p> : form}
   </section>;
 }

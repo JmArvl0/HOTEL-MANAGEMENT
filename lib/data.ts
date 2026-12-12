@@ -39,23 +39,23 @@ async function getDashboardRows(role: Role, today: string) {
     readAllRows(() => orderField("reservations", `${recentStayFields},check_out,room_id`).or(reservationScope.join(",")).returns<RecordItem[]>()),
     readAllRows(() => orderField("rooms", "id,number,status,housekeeping,administratively_active").returns<RecordItem[]>()),
     role === "guest" ? [] : readAllRows(() => orderField("housekeeping_tasks", "id,status,created_at").or("status.neq.completed,status.is.null").returns<RecordItem[]>()),
-    role === "manager" || role === "accounting"
+    role === "manager"
       ? readAllRows(() => orderField("invoices", "id,reservation_id,paid,balance").returns<RecordItem[]>())
       : role === "front_desk"
         ? readAllRows(() => client.from("invoices").select("id,reservation_id,balance,reservations!inner(id)")
           .or(`check_in.eq.${today},check_out.eq.${today}`, { referencedTable: "reservations" })
           .in("reservations.status", ["confirmed", "checked_in"]).returns<RecordItem[]>())
         : [],
-    role === "accounting" ? readAllRows(() => orderField("payments", "id,status,purpose,amount,verified_at,created_at").eq("status", "paid")
+    role === "owner" ? readAllRows(() => orderField("payments", "id,status,purpose,amount,verified_at,created_at").eq("status", "paid")
       .or(`and(verified_at.gte.${startOfDay},verified_at.lt.${nextDay}),and(verified_at.is.null,created_at.gte.${startOfDay},created_at.lt.${nextDay})`).returns<RecordItem[]>()) : [],
-    role === "guest" || role === "accounting" ? [] : readAllRows(() => {
+    role === "guest" ? [] : readAllRows(() => {
       const query = orderField("guest_requests", "id,status,department,request,due_at,created_at,escalated_at,escalation_status,approval_status,batch_id");
       if (department) return query.eq("department", department).eq("approval_status", "approved").in("status", ["open", "in_progress"]).returns<RecordItem[]>();
       return query.or(`status.neq.completed,status.is.null,escalation_status.eq.escalated${operational ? ",approval_status.eq.pending" : ""}`).returns<RecordItem[]>();
     }),
     readAllRows(() => orderField("maintenance_orders", "id,room_id,room_number,status,serviceability_impact,priority,issue,created_at")
       .or(role === "manager" ? `${activeMaintenance},and(or(status.neq.resolved,status.is.null),priority.in.(urgent,critical))` : activeMaintenance).returns<RecordItem[]>()),
-    operational || role === "accounting"
+    operational
       ? orderField("reservations", recentStayFields).order("id").limit(5).returns<RecordItem[]>().then(({ data, error }) => {
         if (error) throw error;
         return data ?? [];
@@ -82,7 +82,7 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   const boardStateById = new Map(rooms.map((room) => [String(room.id), roomBoardState(room as unknown as RackRoom, rackReservations, today, blockedMaintenanceRoomIds).state]));
   const countBoardState = (state: string) => rooms.filter((room) => boardStateById.get(String(room.id)) === state).length;
   const serviceableRooms = rooms.filter((record) => record.administratively_active !== false && !blockedMaintenanceRoomIds.has(record.id)).length;
-  const financialRole = ["manager", "front_desk", "accounting"].includes(role);
+  const financialRole = ["manager", "front_desk"].includes(role);
   const operationalRole = ["manager", "front_desk"].includes(role);
   const revenue = financialRole && role !== "front_desk" ? invoices.reduce((sum, item) => sum + Number(item.paid || 0), 0) : 0;
   // Occupancy history is BOOKED occupancy — the reservations themselves, one point per
@@ -99,13 +99,14 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   const invoiceByReservation = new Map(invoices.map(invoice => [invoice.reservation_id, invoice]));
   const hasBalance = (item: { id: RecordItem["id"] }) => Number(invoiceByReservation.get(item.id)?.balance ?? 0) > 0;
   const online = reservations.filter((record) => record.source === "Website" && ["pending", "confirmed", "checked_in"].includes(String(record.status)));
-  const recentReservations = operationalRole || role === "accounting"
+  const recentReservations = operationalRole
     ? recent.map((record) => ({
         id: record.id, confirmation_number: record.confirmation_number, guest_name: record.guest_name, room_type: record.room_type,
         check_in: record.check_in, status: record.status, source: record.source, payment_status: record.payment_status
       }))
     : [];
-  const refundRole = ["accounting"].includes(role);
+  // Refund queue notifications belonged to the retired Accounting role; payouts now go to Finance.
+  const refundRole = role === "owner";
   const refunds: RecordItem[] = refundRole ? (!supabase ? demoStore.refunds : (((await supabase.from("refund_requests").select("id,reservation_id,eligible_amount,status,created_at").in("status",["pending","failed"]).order("created_at",{ascending:false})).data ?? []) as RecordItem[])) : [];
   const managerRole=["manager"].includes(role);
   const [approvalResult,policyResult]=supabase&&managerRole?await Promise.all([supabase.from("manager_approval_requests").select("id,request_type,related_entity_id,reservation_id,severity,reason,status,requested_at").order("requested_at",{ascending:false}),supabase.from("hotel_operational_policies").select("manager_arrival_risk_minutes,guest_request_overdue_minutes,housekeeping_turnover_overdue_minutes").eq("key","default").maybeSingle()]):[{data:[]},{data:null}];
@@ -178,12 +179,12 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   const transportationRequested = operationalRole && supabase ? pendingTrips.length : 0;
   const pendingRefundCount = refundRole ? refunds.length : 0;
   if (refundRole) {
-    for (const refund of refunds.slice(0, 5)) notifications.push({ id:`refund-${refund.id}`, title:refund.status==="failed"?"Refund attempt failed - retry required":"Refund awaiting Accounting", detail:`${refund.reservation_id} - ${new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP"}).format(Number(refund.eligible_amount||0))}`, section:"refunds", createdAt:typeof refund.created_at==="string"?refund.created_at:undefined });
+    for (const refund of refunds.slice(0, 5)) notifications.push({ id:`refund-${refund.id}`, title:refund.status==="failed"?"Refund attempt failed - retry required":"Refund sent to Finance", detail:`${refund.reservation_id} - ${new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP"}).format(Number(refund.eligible_amount||0))}`, section:"refunds", createdAt:typeof refund.created_at==="string"?refund.created_at:undefined });
   }  // Role-aware metric filtering: zero out metrics the role cannot see
   const forbiddenByRole: Record<Role, string[]> = {
     owner: [],
     admin: ['refunds', 'reconciliation', 'pendingRefundCount'],
-    manager: ['invoices', 'transactions', 'folios', 'payments', 'refunds', 'cash_shifts', 'reconciliation', 'documents', 'balancesAttention', 'pendingRefundCount', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances'],
+    manager: ['invoices', 'transactions', 'payments', 'refunds', 'documents', 'balancesAttention', 'pendingRefundCount', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances'],
     front_desk: ['refunds', 'reconciliation', 'staff_duty', 'room_types', 'transport_services', 'request_types', 'insights', 'ai', 'housekeeping_tasks', 'maintenance_orders', 'inventory', 'refunds', 'reconciliation', 'pendingRefundCount', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances'],
     housekeeping: ['room_rack', 'guests', 'guest_requests', 'transportation', 'maintenance_orders', 'inventory', 'reports', 'invoices', 'transactions', 'folios', 'payments', 'refunds', 'cash_shifts', 'reconciliation', 'documents', 'staff_duty', 'room_types', 'transport_services', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'openRequests', 'balancesAttention', 'openMaintenance', 'criticalMaintenance', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'transportationRequested', 'pendingRefundCount'],
     maintenance: ['room_rack', 'guests', 'guest_requests', 'transportation', 'housekeeping_tasks', 'inventory', 'reports', 'invoices', 'transactions', 'folios', 'payments', 'refunds', 'cash_shifts', 'reconciliation', 'documents', 'staff_duty', 'room_types', 'transport_services', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'openRequests', 'balancesAttention', 'roomsCleaning', 'roomsAwaitingInspection', 'overdueHousekeeping', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'transportationRequested', 'pendingRefundCount'],

@@ -28,11 +28,11 @@ import { POST as editAccount } from "@/app/api/admin/users/[id]/action/route";
 
 beforeEach(() => { state.role = "guest"; state.disabled = false; state.traces.length = 0; state.rpc.mockReset(); });
 describe("role scope at the new HTTP boundaries", () => {
-  it.each<Role>(["owner", "admin", "guest"])("denies %s the operational roster endpoint", async role => {
+  it.each<Role>(["owner", "admin", "guest", "accounting"])("denies %s the operational roster endpoint", async role => {
     state.role = role;
     expect((await operationsGET(new Request("http://localhost/api/staff/operations"))).status).toBe(403);
   });
-  it.each<Role>(["front_desk", "housekeeping", "maintenance", "accounting"])("limits %s to their own roster and department handovers", async role => {
+  it.each<Role>(["front_desk", "housekeeping", "maintenance"])("limits %s to their own roster and department handovers", async role => {
     state.role = role;
     expect((await operationsGET(new Request("http://localhost/api/staff/operations?from=2030-01-01"))).status).toBe(200);
     expect(state.traces).toContainEqual({ method: "eq", args: ["staff_user_id", "123e4567-e89b-42d3-a456-426614174000"] });
@@ -85,10 +85,10 @@ describe("role scope at the new HTTP boundaries", () => {
     expect((await assetWork(request({ action: "record_service", orderId: "EXISTING", serviceDate: "2030-01-01" }))).status).toBe(200);
     expect(state.rpc).toHaveBeenCalledWith("record_linked_asset_service", expect.objectContaining({ p_order: "EXISTING" }));
   });
-  it.each(["role", "convert"])("blocks adding Accounting authority through %s", async action => {
+  it.each(["role", "convert"])("rejects the retired Accounting role through %s", async action => {
     state.role = "admin";
     const request = new Request("http://localhost/accounts", { method: "POST", body: JSON.stringify({ action, role: "accounting", reason: "Test role scope", version: 1 }) });
-    expect((await editAccount(request, { params: Promise.resolve({ id: "target" }) })).status).toBe(403);
+    expect((await editAccount(request, { params: Promise.resolve({ id: "target" }) })).status).toBe(400);
     expect(state.rpc).not.toHaveBeenCalled();
   });
   it("rejects disabled accounts before querying staff or item records", async () => {

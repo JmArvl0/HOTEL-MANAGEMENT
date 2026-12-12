@@ -440,7 +440,7 @@ const ROLE_META: Record<string, { summary: string; Icon: React.ElementType }> = 
   front_desk: { summary: "Reservations, arrival, and departure coordination", Icon: Users },
   housekeeping: { summary: "Room care, inspection, and maintenance reporting", Icon: Sparkles },
   maintenance: { summary: "Work orders and technical serviceability", Icon: Wrench },
-  accounting: { summary: "Payments, folios, refunds, and reconciliation", Icon: CircleDollarSign },
+  accounting: { summary: "Retired role: duties moved to the Manager and Owner; refunds to Finance", Icon: CircleDollarSign },
   guest: { summary: "Self-service access to own reservations and requests", Icon: User },
 };
 export const normalizeRoleCapabilities = (data: unknown): [string, string[]][] => { if (!data || typeof data !== "object" || Array.isArray(data)) return []; return Object.entries(data).filter((entry): entry is [string, string[]] => entry[0] in ROLE_META && Array.isArray(entry[1]) && entry[1].every(value => typeof value === "string")).map(([role, values]) => [role, [...values].sort((a, b) => a.localeCompare(b))] as [string, string[]]).sort(([a], [b]) => a.localeCompare(b)) };

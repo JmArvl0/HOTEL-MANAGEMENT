@@ -280,7 +280,7 @@ export const OWNER_ROLE_META: Record<string, { summary: string; Icon: LucideIcon
   front_desk: { summary: "Reservations, arrival, and departure coordination", Icon: Users },
   housekeeping: { summary: "Room care, inspection, and maintenance reporting", Icon: Sparkles },
   maintenance: { summary: "Work orders and technical serviceability", Icon: Wrench },
-  accounting: { summary: "Payments, folios, refunds, and reconciliation", Icon: CircleDollarSign },
+  accounting: { summary: "Retired role: duties moved to the Manager and Owner; refunds to Finance", Icon: CircleDollarSign },
   guest: { summary: "Self-service access to own reservations and requests", Icon: User },
 };
 
