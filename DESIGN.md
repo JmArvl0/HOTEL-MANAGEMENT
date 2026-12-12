@@ -206,19 +206,17 @@ switch to the focused map on phones. Map reset restores the area overview.
 See `docs/qa/location-reference-2026-11-12.md` and
 `docs/qa/location-screen-fit-2026-11-12.md`.
 
-**Inside Haven gallery (2026-11-12).** The public gallery follows the supplied
-ivory/navy/gold reference: a 66% featured photo with side previews, category
-pills, five thumbnails and position controls, restrained wave linework and a
-centered full-gallery action. Exterior is selected first. The homepage gallery
-fits one viewport beneath the fixed nav; the image takes the remaining height
-after the heading and controls. At tablet widths the peeks narrow; phones use a
-taller central image, scrolling filters/thumbnails and swipe. Short phones omit
-the optional flourish/thumbnails; short landscape windows use normal page flow.
-See full gallery opens a full-screen overlay over the homepage. All Photos is
+**Inside Haven gallery (2026-12-12).** The Shutters layout places up to five
+expanding panels on ivory beneath the fixed navigation. Side titles run vertically
+on desktop. Narrow screens stack the panels and use horizontal titles. The demo
+features the lobby between the pool, room, dining and dusk photos. Uploaded
+collections follow their saved order. The expanded panel opens Cinema with
+thumbnail navigation. Short windows use normal page flow.
+All photos opens a full-screen overlay over the homepage. All Photos is
 selected initially, with three columns sized to show the nine demo photos
 together on common desktop and phone screens. The grid scrolls when more space
 is needed, and the close control stays visible. Category filters narrow the
-collection. A selected tile opens the uncropped photo viewer. Photo credits,
+collection. A selected tile opens Cinema. Fit photo shows the uncropped image. Photo credits,
 Inter/Playfair, 44px controls, keyboard navigation, reduced motion and
 the focus-contained full-screen viewer are part of the component. The untouched
 fictional seed uses disclosed local concepts; edited/published client galleries
