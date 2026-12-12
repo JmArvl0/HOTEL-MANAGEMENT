@@ -1,5 +1,11 @@
 # Current Status
 
+## Night audit go-live prep (2026-12-12, branch `task-2-night-audit-ready`; nothing applied)
+
+The go-live runbook and defense demo are in `docs/runbooks/night-audit-go-live.md`, and a local
+rehearsal passes 9/9. The panel now explains each close check in plain words. Target go-live is
+about 5 January 2027. See [[2026-12-12 - Night Audit Go-Live Prep]].
+
 ## Accounting role retired (2026-12-12, branch `task-1-remove-accounting`; migration not applied)
 
 Front Desk keeps cashiering. The designated day-close Manager handles folio corrections

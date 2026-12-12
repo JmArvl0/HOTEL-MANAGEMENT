@@ -2630,10 +2630,14 @@ staff walkthrough that preceded it.
   two active Managers as primary and backup in **Operations → Operating day & close**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
-  executing `/api/staff/night-audit/close` must still be an assigned Manager or an
-  existing Accounting operator when PostgreSQL commits. This change uses migration
-  `20261124010000`. Existing Accounting staff retain reconciliation, payout and
-  reporting authority during the Finance handoff. Closing today before its calendar day ends,
+  executing `/api/staff/night-audit/close` must still be the Owner or an assigned Manager
+  when PostgreSQL commits (migration `20261124010000`; the Accounting role was retired
+  2026-12-12, see the note at the top). **Task 2 prep (2026-12-12, branch
+  `task-2-night-audit-ready`):** the night-audit panel shows each close check in plain words
+  with who fixes it (unknown codes fall back to the code) and an **Open booking** button, and
+  tells an unassigned Manager to ask the Owner. Go-live checklist, daily routine and the
+  defense demo: `docs/runbooks/night-audit-go-live.md`; end-to-end local rehearsal:
+  `scripts/night-audit-rehearsal-db-test.mjs`. Closing today before its calendar day ends,
   unresolved arrivals/departures, unreconciled cash/ledger or missing frozen rates
   blocks close. Pending inspections and handover work carry forward as warnings;
   close never releases rooms or makes automatic no-show decisions. No force bypass.

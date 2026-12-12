@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Night audit go-live prep (2026-12-12, branch `task-2-night-audit-ready`)
+
+Task 2 is prepared on a branch cut from Task 1: a local end-to-end rehearsal script, a
+plain-English runbook with a defense demo, and clearer close messages. No production change.
+See [[2026-12-12 - Night Audit Go-Live Prep]].
+
 ## Accounting role retired (2026-12-12, branch `task-1-remove-accounting`)
 
 Accounting is removed from the product; its duties move to the designated day-close
