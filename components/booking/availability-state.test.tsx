@@ -15,10 +15,13 @@ const search = { checkIn: "2026-12-10", checkOut: "2026-12-12", guests: "2" };
 const show = async () => render(await SearchPage({ searchParams: Promise.resolve(search) }));
 beforeEach(() => {
   vi.clearAllMocks();
+  // Keep the fixture check-in valid in Manila so search runs the availability lookup.
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-09T04:00:00Z"));
   lookup.availability.mockResolvedValue([]);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("public search distinguishes failed inventory from sold out", () => {
   it("preserves the dates and offers retry without any sold-out claim on lookup failure", async () => {
