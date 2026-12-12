@@ -24,6 +24,24 @@ function drawer() {
 }
 
 describe("LandingNav", () => {
+  it("uses the compact homepage wordmark and one destination for amenities and dining", () => {
+    render(<LandingNav overHero identity={{ name: "Haven Hotel & Residences", shortName: "HAVEN", district: "Ermita", city: "Manila" }} />);
+    const primary = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(primary.getByRole("link", { name: "Haven Hotel & Residences home" }).textContent).toBe("Hotel & Residences");
+    expect(primary.queryByText("Ermita, Manila")).toBeNull();
+    expect(primary.getByRole("link", { name: "Location" }).getAttribute("href")).toBe("#how-to-go");
+    expect(primary.getByRole("link", { name: "Amenities & dining" }).getAttribute("href")).toBe("#amenities");
+    expect(primary.queryByRole("link", { name: "Dining" })).toBeNull();
+    expect(menuButton().textContent).toBe("Menu");
+  });
+
+  it("keeps the full brand and booking action on secondary pages", () => {
+    render(<LandingNav rootLinks />);
+    const primary = within(screen.getByRole("navigation", { name: "Primary" }));
+    expect(primary.getByText("HAVEN")).toBeTruthy();
+    expect(primary.getByRole("link", { name: "Check availability" }).getAttribute("href")).toBe("/#book");
+  });
+
   it("offers one Log in action per menu and leaves the homepage booking shortcut in the drawer", () => {
     render(<LandingNav overHero />);
     const primary = within(screen.getByRole("navigation", { name: "Primary" }));
@@ -140,13 +158,13 @@ describe("scroll-aware public navigation", () => {
     amenities.innerHTML = '<div class="hotel-amenities-layout"><div class="hotel-amenities-facilities"></div><article class="hotel-dining"></article></div>';
     const panes = [...amenities.querySelectorAll<HTMLElement>("div, article")];
     panes.forEach(pane => { pane.scrollTop = 120; });
-    fireEvent.click(primaryLink("Amenities"), { ctrlKey: true });
+    fireEvent.click(primaryLink("Amenities & dining"), { ctrlKey: true });
     expect(panes.every(pane => pane.scrollTop === 120)).toBe(true);
-    fireEvent.click(primaryLink("Amenities"));
+    fireEvent.click(primaryLink("Amenities & dining"));
     expect(panes.every(pane => pane.scrollTop === 0)).toBe(true);
     panes.forEach(pane => { pane.scrollTop = 80; });
     fireEvent.click(menuButton());
-    fireEvent.click(within(screen.getByRole("dialog", { name: "Navigation menu" })).getByRole("link", { name: "Amenities" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Navigation menu" })).getByRole("link", { name: "Amenities & dining" }));
     expect(panes.every(pane => pane.scrollTop === 0)).toBe(true);
     expect(drawer().style.display).toBe("none");
   });
@@ -158,14 +176,13 @@ describe("scroll-aware public navigation", () => {
     amenities.append(document.getElementById("dining")!);
     window.history.replaceState(null, "", "/#amenities");
     scrollTo(2300);
-    expect(primaryLink("Amenities").getAttribute("aria-current")).toBe("location");
-    expect(primaryLink("Dining").hasAttribute("aria-current")).toBe(false);
+    expect(primaryLink("Amenities & dining").getAttribute("aria-current")).toBe("location");
     act(() => {
       window.history.replaceState(null, "", "/#dining");
       fireEvent(window, new HashChangeEvent("hashchange"));
       vi.advanceTimersByTime(20);
     });
-    expect(primaryLink("Dining").getAttribute("aria-current")).toBe("location");
+    expect(primaryLink("Amenities & dining").getAttribute("aria-current")).toBe("location");
   });
 
   it("tracks manual scrolling down and back up without changing the URL hash", () => {
@@ -175,7 +192,7 @@ describe("scroll-aware public navigation", () => {
     scrollTo(900);
     expect(primaryLink("Rooms").getAttribute("aria-current")).toBe("location");
     scrollTo(2300);
-    expect(primaryLink("Dining").getAttribute("aria-current")).toBe("location");
+    expect(primaryLink("Amenities & dining").getAttribute("aria-current")).toBe("location");
     scrollTo(2900);
     expect(primaryLink("Gallery").getAttribute("aria-current")).toBe("location");
     expect(primaryLink("Rooms").hasAttribute("aria-current")).toBe(false);
@@ -216,7 +233,7 @@ describe("scroll-aware public navigation", () => {
 
   it("excludes disabled sections and the demo's duplicate Contact destination", () => {
     mount({ visibleSections: { gallery: false, amenities: false, faq: false }, contact: { isDemo: true, phone: "", frontDeskHours: "" } });
-    for (const label of ["Gallery", "Amenities", "Dining", "FAQ", "Contact"]) {
+    for (const label of ["Gallery", "Amenities & dining", "FAQ", "Contact"]) {
       expect(within(screen.getByRole("navigation", { name: "Primary" })).queryByRole("link", { name: label })).toBeNull();
     }
     scrollTo(5900);

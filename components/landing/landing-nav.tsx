@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { getSession } from "next-auth/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ArrowUp, MapPin, Menu, UserRound, X } from "lucide-react";
+import { ArrowUp, Menu, UserRound, X } from "lucide-react";
 import { HavenLogo } from "@/components/ui/haven-logo";
 
 const drawerLinks = [
@@ -28,16 +28,13 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
   const [signedIn, setSignedIn] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const linkList = useRef<HTMLDivElement>(null);
-  const links = useMemo(() => drawerLinks.flatMap(link => {
-    if (link.href === "#amenities") {
-      if (visibleSections?.amenities === false) return [];
-      if (overHero) return [{ href: "#amenities", label: "Amenities" }, { href: "#dining", label: "Dining" }];
-    }
-    if ((link.href === "#gallery" && visibleSections?.gallery === false) || (link.href === "#faq" && visibleSections?.faq === false)) return [];
+  const links = useMemo(() => drawerLinks.filter(link => {
+    if (link.href === "#amenities") return visibleSections?.amenities !== false;
+    if (link.href === "#gallery") return visibleSections?.gallery !== false;
+    if (link.href === "#faq") return visibleSections?.faq !== false;
     // The demo contact anchor aliases Location rather than a separate section.
-    if (link.href === "#contact" && contact?.isDemo) return [];
-    return [link];
-  }), [overHero, visibleSections?.amenities, visibleSections?.gallery, visibleSections?.faq, contact?.isDemo]);
+    return link.href !== "#contact" || !contact?.isDemo;
+  }), [visibleSections?.amenities, visibleSections?.gallery, visibleSections?.faq, contact?.isDemo]);
   const destination = (href: string) => href === "#book" ? bookingHref ?? (rootLinks ? "/#book" : "#book") : rootLinks ? `/${href}` : href;
   const current = (link: typeof drawerLinks[number]) => active === link.label ? "page" : section === link.href ? "location" : undefined;
   const accountHref = signedIn ? "/account" : "/login";
@@ -68,15 +65,12 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
       setShowBackToTop(window.scrollY > Math.max(320, window.innerHeight * .6));
       if (rootLinks) return;
 
-      // Read document order, including nested Dining, instead of the URL hash.
+      // Read section positions so the combined link stays current throughout dining.
       // The marker sits just below the fixed header, leaving anchor headings visible.
       const marker = headerHeight + Math.min(96, window.innerHeight * .12);
       const sections = links.flatMap(link => {
         const element = document.getElementById(link.href.slice(1));
         if (!element || element.tagName === "SPAN") return [];
-        // The bounded amenities frame can show Dining beside the facilities.
-        // Its nested card takes the underline only when explicitly navigated to.
-        if (link.href === "#dining" && element.closest(".hotel-amenities-section") && window.location.hash !== "#dining") return [];
         const bounds = element.getBoundingClientRect();
         return bounds.height > 0 ? [{ href: link.href, top: bounds.top }] : [];
       }).sort((a, b) => a.top - b.top);
@@ -165,17 +159,14 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
   }, [open]);
 
   const brand = <Link href="/" className="brand brand-light" aria-label={`${identity?.name ?? "Haven Hotel"} home`}>
-    <span className="brand-mark" aria-hidden="true"><HavenLogo size={40} /></span>
-    <span>{identity?.shortName ?? "HAVEN"}<small>HOTEL &amp; RESIDENCES</small></span>
+    <span className="brand-mark" aria-hidden="true"><HavenLogo size={overHero ? 44 : 40} /></span>
+    {overHero ? <span>Hotel &amp; Residences</span> : <span>{identity?.shortName ?? "HAVEN"}<small>HOTEL &amp; RESIDENCES</small></span>}
   </Link>;
 
   return (
     <>
       <nav ref={nav} className={`landing-nav${overHero ? " landing-nav--hero" : ""}${headerState !== "top" ? " is-scrolled" : ""}`} data-header-state={overHero ? headerState : undefined} aria-label="Primary">
-        {overHero ? <div className="landing-brand-group">
-          {brand}
-          {identity?.district && identity.city && <a className="landing-nav-place" href={destination("#how-to-go")}><MapPin size={15} aria-hidden="true" />{identity.district}, {identity.city}</a>}
-        </div> : brand}
+        {brand}
 
         <div className="nav-links" ref={linkList}>
           {links.filter(link => link.href !== "#book").map((l) => (
@@ -188,7 +179,7 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
 
         <div className="landing-actions">
           <Link href={accountHref} className="sign-in-link">
-            {overHero && <UserRound size={15} aria-hidden="true" />}{accountLabel}
+            {overHero && <UserRound size={21} aria-hidden="true" />}{accountLabel}
           </Link>
           {!overHero && <a href={destination("#book")} className="btn btn-cream btn-nav-cta" aria-label="Check availability" aria-current={current({ href: "#book", label: "Check availability" })}>
             <span className="nav-book-long">Check availability</span><span className="nav-book-short" aria-hidden="true">Book</span>
@@ -201,6 +192,7 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
             aria-controls="landing-drawer"
             onClick={() => setOpen((v) => !v)}
           >
+            {overHero && "Menu"}
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
