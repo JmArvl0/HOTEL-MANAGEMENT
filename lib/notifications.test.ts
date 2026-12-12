@@ -2,8 +2,8 @@
 //
 // The rule under test: a notification or email failure can NEVER surface as an
 // error to the business action that triggered it, and no email content ever
-// leaks the API key or recipient errors into responses.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// leaks the SMTP credentials or recipient errors into responses.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeDb } from "@/lib/fake-supabase";
 
 const fake = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]> }));
@@ -17,7 +17,8 @@ vi.mock("@/lib/supabase", async () => {
   const { fakeSupabase: make } = await import("@/lib/fake-supabase");
   return { supabase: make(fake.db as FakeDb) };
 });
-const fetchMock = vi.hoisted(() => vi.fn());
+const sendMail = vi.hoisted(() => vi.fn());
+vi.mock("nodemailer", () => ({ default: { createTransport: () => ({ sendMail }) } }));
 
 const { recordNotification, getCustomerNotifications, countUnreadNotifications, markAllNotificationsRead, notifyWithOptionalEmail } = await import("@/lib/notifications");
 const { sendEmail, emailConfigured, guestEmailHtml } = await import("@/lib/email");
@@ -30,16 +31,22 @@ const resetDb = () => {
 };
 
 const cleanEnv = () => {
-  delete process.env.RESEND_API_KEY;
-  delete process.env.RESEND_FROM;
+  for (const name of ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "SMTP_FROM"]) vi.stubEnv(name, "");
+  sendMail.mockReset();
 };
+const configure = () => {
+  vi.stubEnv("SMTP_HOST", "smtp.example.test");
+  vi.stubEnv("SMTP_USER", "noreply@haven.example");
+  vi.stubEnv("SMTP_PASSWORD", "fixture-only");
+  vi.stubEnv("SMTP_FROM", "Haven <noreply@haven.example>");
+  sendMail.mockImplementation(async ({ to }) => ({ accepted: [to], messageId: "fixture-receipt" }));
+};
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("recordNotification", () => {
   beforeEach(() => {
     resetDb();
     cleanEnv();
-    vi.stubGlobal("fetch", fetchMock);
-    fetchMock.mockReset();
   });
 
   it("inserts one row per guest-facing event", async () => {
@@ -101,32 +108,29 @@ describe("notifyWithOptionalEmail", () => {
   beforeEach(() => {
     resetDb();
     cleanEnv();
-    vi.stubGlobal("fetch", fetchMock);
-    fetchMock.mockReset();
   });
 
   it("records the notification but sends no email when unconfigured", async () => {
     await notifyWithOptionalEmail({ userId: A, type: "deposit_verified", title: "t" }, "guest@example.test", { subject: "s", heading: "h", bodyHtml: "<p>b</p>" });
     expect(fake.db.notifications).toHaveLength(1);
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   it("sends the email copy when configured, and skips silently without an address", async () => {
-    process.env.RESEND_API_KEY = "re_test_key";
-    fetchMock.mockResolvedValue(Response.json({ id: "fixture-receipt" }));
+    configure();
     await notifyWithOptionalEmail({ userId: A, type: "deposit_rejected", title: "t" }, "guest@example.test", { subject: "s", heading: "h", bodyHtml: "<p>b</p>" });
     expect(fake.db.notifications).toHaveLength(1);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(sendMail).toHaveBeenCalledTimes(1);
+    const body = sendMail.mock.calls[0][0];
     expect(body.to).toBe("guest@example.test");
     expect(body.subject).toBe("s");
     await notifyWithOptionalEmail({ userId: A, type: "deposit_rejected", title: "t2" }, null, { subject: "s", heading: "h", bodyHtml: "" });
-    expect(fetchMock).toHaveBeenCalledTimes(1); // no address, no call
+    expect(sendMail).toHaveBeenCalledTimes(1); // no address, no call
   });
 
   it("never throws when the provider call fails", async () => {
-    process.env.RESEND_API_KEY = "re_test_key";
-    fetchMock.mockResolvedValue({ ok: false, status: 429 });
+    configure();
+    sendMail.mockRejectedValue(new Error("failed"));
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(
       notifyWithOptionalEmail({ userId: A, type: "stay_payment_verified", title: "t" }, "guest@example.test", { subject: "s", heading: "h", bodyHtml: "" })
@@ -139,44 +143,54 @@ describe("notifyWithOptionalEmail", () => {
 describe("sendEmail (lib/email)", () => {
   beforeEach(() => {
     cleanEnv();
-    vi.stubGlobal("fetch", fetchMock);
-    fetchMock.mockReset();
   });
 
-  it("is unconfigured without a key and makes no network call", async () => {
+  it("is unconfigured without SMTP settings and makes no network call", async () => {
     expect(emailConfigured()).toBe(false);
     const result = await sendEmail({ to: "x@example.test", subject: "s", html: "" });
     expect(result).toMatchObject({ ok: false, reason: "unconfigured" });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
   it("refuses a blank recipient without calling the provider", async () => {
-    process.env.RESEND_API_KEY = "re_test_key";
+    configure();
     const result = await sendEmail({ to: "  ", subject: "s", html: "" });
     expect(result).toMatchObject({ ok: false, reason: "failed" });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
   });
 
-  it("sends to the configured sender and never leaks the key in the response", async () => {
-    process.env.RESEND_API_KEY = "re_secret_key";
-    process.env.RESEND_FROM = "Haven <noreply@haven.example>";
-    fetchMock.mockResolvedValue(Response.json({ id: "fixture-receipt" }));
-    const result = await sendEmail({ to: "x@example.test", subject: "s", html: "" });
+  it("uses the configured sender, decodes receipt attachments and returns the SMTP message ID", async () => {
+    configure();
+    const message = { to: "x@example.test", subject: "s", html: "<p>Hello</p>", idempotencyKey: "booking-confirmation:1",
+      attachments: [{ filename: "receipt.pdf", content: "JVBERg==" }] };
+    const result = await sendEmail(message);
     expect(result).toEqual({ ok: true, providerId: "fixture-receipt" });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.resend.com/emails");
-    expect(init.headers.authorization).toBe("Bearer re_secret_key");
-    const body = JSON.parse(init.body);
+    const body = sendMail.mock.calls[0][0];
     expect(body.from).toBe("Haven <noreply@haven.example>");
-    expect(JSON.stringify(result)).not.toContain("re_secret_key");
+    expect(body.attachments).toEqual([{ filename: "receipt.pdf", content: Buffer.from("%PDF") }]);
+    expect(body.messageId).toMatch(/^<[a-f0-9]{64}@haven\.example>$/);
+    await sendEmail(message);
+    expect(sendMail.mock.calls[1][0].messageId).toEqual(body.messageId);
+    expect(JSON.stringify(result)).not.toContain(process.env.SMTP_PASSWORD);
   });
 
-  it("degrades on provider errors and network failure", async () => {
-    process.env.RESEND_API_KEY = "re_test_key";
-    fetchMock.mockResolvedValue({ ok: false, status: 500 });
-    expect(await sendEmail({ to: "x@example.test", subject: "s", html: "" })).toMatchObject({ ok: false, reason: "failed" });
-    fetchMock.mockRejectedValue(new Error("network down"));
-    expect(await sendEmail({ to: "x@example.test", subject: "s", html: "" })).toMatchObject({ ok: false, reason: "failed" });
+  it("rejects multiple addresses and header injection before sending", async () => {
+    configure();
+    for (const to of ["a@example.test,b@example.test", "a@example.test\r\nBcc: b@example.test"]) {
+      expect(await sendEmail({ to, subject: "s", html: "" })).toMatchObject({ ok: false, reason: "failed" });
+    }
+    expect(sendMail).not.toHaveBeenCalled();
+  });
+
+  it("requires SMTP acceptance and a message ID and keeps connection errors private", async () => {
+    configure();
+    const message = { to: "x@example.test", subject: "s", html: "" };
+    sendMail.mockResolvedValueOnce({ accepted: [], messageId: "rejected" });
+    expect(await sendEmail(message)).toMatchObject({ ok: false, reason: "failed" });
+    sendMail.mockResolvedValueOnce({ accepted: [message.to] });
+    expect(await sendEmail(message)).toMatchObject({ ok: false, reason: "failed" });
+    sendMail.mockRejectedValueOnce(new Error("private connection details"));
+    expect(await sendEmail(message)).toEqual({ ok: false, reason: "failed", message: "Email delivery request failed." });
   });
 
   it("escapes nothing by itself but wraps the body in the branded envelope", () => {

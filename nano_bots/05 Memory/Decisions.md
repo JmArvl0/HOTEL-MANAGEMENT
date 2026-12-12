@@ -1522,3 +1522,11 @@ on ties. Missing/expired evidence leaves work unassigned. Both connection and
 automation default off pending partner contract agreement and sandbox setup.
 Preparation does not constitute partner acceptance or live activation.
 See [[2026-11-14 - Workforce Integration Preparation]].
+
+## D-036 — SMTP for account and guest mail (2026-12-12)
+
+The owner chose the existing authenticated SMTP service for all guest mail.
+This supersedes the provider split in D-022. One server-side transport covers
+account codes, notifications, booking and stay messages, and PDF receipt copies.
+The database claim guards automatic sends. SMTP acceptance does not establish
+inbox placement or guarantee deduplication on an ambiguous retry.

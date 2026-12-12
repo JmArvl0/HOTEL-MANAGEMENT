@@ -1,58 +1,47 @@
-/**
- * Server-side transactional email via Resend's HTTP API — plain fetch, no SDK.
- * Server-only: RESEND_API_KEY is read only here, never a NEXT_PUBLIC_ variable.
- *
- * Same contract as lib/ai/gemini-client: every call returns a discriminated
- * result and NEVER throws, so an email outage can only skip a notification —
- * reservations, payments and housekeeping keep working. A missing key is not
- * an error: the system is designed to run without any email provider.
- */
+/** Server-only guest email. The durable delivery claim guards automatic sends. */
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { smtpConfigured, smtpSender, smtpTransporter } from "@/lib/otp-transport";
 
 export type EmailFailureReason = "unconfigured" | "failed";
-export type EmailResult = { ok: true; providerId?: string } | { ok: false; reason: EmailFailureReason; message: string };
+export type EmailResult = { ok: true; providerId: string } | { ok: false; reason: EmailFailureReason; message: string };
 
-const blank = (value: string | undefined) => {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
-};
-
-export const emailConfigured = () => Boolean(blank(process.env.RESEND_API_KEY));
-const fromAddress = () => blank(process.env.RESEND_FROM) ?? "Haven Hotel <onboarding@resend.dev>";
-
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
-const TIMEOUT_MS = 10_000;
+export const emailConfigured = smtpConfigured;
 
 export interface EmailMessage {
   to: string;
   subject: string;
   html: string;
   idempotencyKey?: string;
-  /** Base64 file payloads (Resend's own shape). Optional — most mail has none. */
+  /** Base64-encoded files such as the guest's PDF receipt. */
   attachments?: { filename: string; content: string }[];
 }
 
+const mailbox = z.string().trim().email();
+
 export async function sendEmail(message: EmailMessage): Promise<EmailResult> {
-  const key = blank(process.env.RESEND_API_KEY);
-  if (!key) return { ok: false, reason: "unconfigured", message: "RESEND_API_KEY is not configured on the server." };
-  if (!blank(message.to)) return { ok: false, reason: "failed", message: "Add an email address before sending this email." };
   try {
-    const response = await fetch(RESEND_ENDPOINT, {
-      method: "POST",
-      headers: { authorization: `Bearer ${key}`, "content-type": "application/json",
-        ...(message.idempotencyKey ? { "idempotency-key": message.idempotencyKey } : {}) },
-      body: JSON.stringify({
-        from: fromAddress(),
-        to: message.to,
-        subject: message.subject,
-        html: message.html,
-        ...(message.attachments?.length ? { attachments: message.attachments } : {})
-      }),
-      signal: AbortSignal.timeout(TIMEOUT_MS)
+    const transport = smtpTransporter();
+    if (!transport) return { ok: false, reason: "unconfigured", message: "SMTP is not configured on the server." };
+    // Nodemailer accepts recipient lists. Only a single guest mailbox is allowed.
+    const recipient = mailbox.safeParse(message.to);
+    if (!recipient.success) return { ok: false, reason: "failed", message: "Add an email address before sending this email." };
+    const from = smtpSender();
+    const domain = from.match(/@([a-z0-9.-]+)>?$/i)?.[1];
+    const messageId = message.idempotencyKey && domain
+      ? `<${createHash("sha256").update(message.idempotencyKey).digest("hex")}@${domain}>`
+      : undefined;
+    const info = await transport.sendMail({
+      from, to: recipient.data, subject: message.subject, html: message.html, messageId,
+      attachments: message.attachments?.map(file => ({
+        filename: file.filename, content: Buffer.from(file.content, "base64"),
+      })),
+      disableFileAccess: true, disableUrlAccess: true,
     });
-    // The response body is never forwarded anywhere; only the status decides.
-    if (!response.ok) return { ok: false, reason: "failed", message: `Resend responded ${response.status}.` };
-    const body = await response.json().catch(() => null) as { id?: unknown } | null;
-    return typeof body?.id === "string" ? { ok: true, providerId: body.id } : { ok: false, reason: "failed", message: "The email provider did not return a delivery receipt." };
+    if (!info.messageId || !info.accepted?.includes(recipient.data)) {
+      return { ok: false, reason: "failed", message: "The email provider did not return a delivery receipt." };
+    }
+    return { ok: true, providerId: info.messageId };
   } catch {
     return { ok: false, reason: "failed", message: "Email delivery request failed." };
   }

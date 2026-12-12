@@ -1,5 +1,5 @@
 /**
- * Server-only OTP email delivery via Nodemailer (SMTP). Never import from
+ * Server-only account and guest email delivery via Nodemailer (SMTP). Never import from
  * client components — the transporter holds SMTP credentials.
  *
  * Contract mirrors lib/email.ts: results are discriminated, send paths never
@@ -26,7 +26,7 @@ export function smtpConfigured(): boolean {
 }
 
 export function smtpSender(): string {
-  return blank(process.env.SMTP_FROM) ?? "HAVEN Security <security@haven.example>";
+  return blank(process.env.SMTP_FROM) ?? (blank(process.env.SMTP_USER) ? `HAVEN <${blank(process.env.SMTP_USER)}>` : "HAVEN Security <security@haven.example>");
 }
 
 function smtpPort(): number {
@@ -47,7 +47,7 @@ export function resetOtpTransporter() {
   cachedTransporter = null;
 }
 
-function transporter(): Transporter | null {
+export function smtpTransporter(): Transporter | null {
   if (!smtpConfigured()) return null;
   if (!cachedTransporter) {
     cachedTransporter = nodemailer.createTransport({
@@ -68,7 +68,7 @@ function transporter(): Transporter | null {
 
 /** Live SMTP handshake (connect + authenticate). Never throws, never sends. */
 export async function verifySmtpConnection(): Promise<OtpEmailResult> {
-  const transport = transporter();
+  const transport = smtpTransporter();
   if (!transport) return { ok: false, reason: "unconfigured", message: "SMTP is not configured on the server." };
   try {
     await transport.verify();
@@ -80,7 +80,7 @@ export async function verifySmtpConnection(): Promise<OtpEmailResult> {
 
 /** Connectivity probe to the administrator's own address. No code, no session. */
 export async function sendTestEmail(input: { to: string }): Promise<OtpEmailResult> {
-  const transport = transporter();
+  const transport = smtpTransporter();
   if (!transport) return { ok: false, reason: "unconfigured", message: "SMTP is not configured on the server." };
   if (!blank(input.to)) return { ok: false, reason: "failed", message: "No recipient address." };
   const message = buildTestEmail();
@@ -94,7 +94,7 @@ export async function sendTestEmail(input: { to: string }): Promise<OtpEmailResu
 
 /** Generic account-security send (recovery links, reset codes). Never throws. */
 export async function sendAccountEmail(input: { to: string; message: OtpEmailMessage }): Promise<OtpEmailResult> {
-  const transport = transporter();
+  const transport = smtpTransporter();
   if (!transport) return { ok: false, reason: "unconfigured", message: "SMTP is not configured on the server." };
   if (!blank(input.to)) return { ok: false, reason: "failed", message: "No recipient address." };
   try {
@@ -109,7 +109,7 @@ export async function sendAccountEmail(input: { to: string; message: OtpEmailMes
 }
 
 export async function sendOtpEmail(input: { to: string; code: string; ttlMinutes: number }): Promise<OtpEmailResult> {
-  const transport = transporter();
+  const transport = smtpTransporter();
   if (!transport) return { ok: false, reason: "unconfigured", message: "SMTP is not configured on the server." };
   if (!blank(input.to)) return { ok: false, reason: "failed", message: "No recipient address." };
   const message = buildOtpEmail({ code: input.code, ttlMinutes: input.ttlMinutes });

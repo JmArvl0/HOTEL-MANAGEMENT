@@ -97,7 +97,7 @@ try {
     HAVEN_WORKFORCE_ENABLED: "true", HAVEN_WORKFORCE_CONTRACT: "haven-workforce-v1", HAVEN_WORKFORCE_INBOUND_TOKEN: token,
     HAVEN_FLEET_MODE: "off", HAVEN_BREAKFAST_ENABLED: "false", HAVEN_RESTAURANT_BREAKFAST_ENABLED: "false",
     XENDIT_SECRET_KEY: " ", XENDIT_WEBHOOK_TOKEN: " ", PAYMONGO_SECRET_KEY: " ", PAYMONGO_WEBHOOK_SECRET: " ",
-    RESEND_API_KEY: " ", SMTP_HOST: " ", SMTP_USER: " ", SMTP_PASSWORD: " ", APP_BASE_URL: origin,
+    SMTP_HOST: " ", SMTP_USER: " ", SMTP_PASSWORD: " ", APP_BASE_URL: origin,
   } });
   app.stdout.pipe(log, { end: false }); app.stderr.pipe(log, { end: false });
   await ready(`${origin}/api/auth/csrf`, app);

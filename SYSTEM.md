@@ -126,7 +126,7 @@ booking. Not a multi-property (PMS/chain) system.
 | Validation | zod — request bodies, env, schemas | ^3.25 |
 | Styling | Hand-written CSS, no framework; `Modal.css`, `haven-loader.css` + theme CSS files | — |
 | AI (innovation layer) | `@google/genai` — **server-side only**, advisory Gemini assistance (`GEMINI_API_KEY`, never `NEXT_PUBLIC_`) | ^2.21 |
-| Guest email (optional) | Resend HTTP API via native `fetch`; server-side key only (`RESEND_API_KEY`) | no SDK |
+| Guest email (optional) | Shared authenticated SMTP with TLS | Nodemailer |
 | QR (innovation layer) | `qrcode` (server-side PNG data-URL rendering) · `jsqr` (browser camera scanning) | — |
 | Migrations | `supabase/migrations/*.sql` applied with **`supabase db push`** | — |
 | Tests | vitest domain/contract tests + jsdom component tests + rollback-safe live system script | ^4.1 |
@@ -220,8 +220,8 @@ dev-only secret is used in non-production for zero-config demo runs), `NEXT_PUBL
 `SUPABASE_SERVICE_ROLE_KEY`, `DIRECT_URL` (used by maintenance and system-test scripts), and — for
 the innovation layer only — `GEMINI_API_KEY` + optional `GEMINI_MODEL` (server-side Gemini access;
 **never** a `NEXT_PUBLIC_` Gemini variable) and `CRON_SECRET` (Vercel cron bearer for
-`/api/analytics/generate`). Optional `RESEND_API_KEY` + `RESEND_FROM` enable transactional guest
-email copies. Durable in-app notifications continue to work without them.
+`/api/analytics/generate`). The server uses the same SMTP settings for account and guest email.
+Durable in-app notifications continue to work without SMTP.
 Optional server-only `FINANCE_HANDOFF_TOKEN` (≥32 characters in production) enables the Finance
 inbound placeholder route; unset, that route returns 503.
 The Xendit sandbox checkout (§7.2.2) uses server-only `XENDIT_SECRET_KEY`,
@@ -1197,7 +1197,7 @@ Self-service actions and their constraints:
   "Mark visible as read" action affects only the unread rows in the current filter result.
   Opening either surface never marks anything read by
   itself; transient ToastStack feedback stays separate from persistent history. The legacy standalone
-  `/account/notifications` page is kept for direct URLs. Optional Resend delivery is a
+  `/account/notifications` page is kept for direct URLs. Optional SMTP delivery is a
   non-blocking copy, so email failure never rolls back the completed hotel action. (The former
   manual deposit-verification confirmation email was retired with manual payment review; see
   Booking confirmation below for the current online confirmation.)
@@ -1216,9 +1216,10 @@ Self-service actions and their constraints:
   snapshot, approved early check-in, scheduled transportation) and a **pre-departure** reminder
   ~24 h before checkout (checkout time, outstanding balance when > 0, scheduled transportation).
   `guest_email_deliveries` stores delivery outcomes by reservation, reminder kind, and stay
-  date; current eligibility is rechecked before dispatch. A provider receipt is required for
-  sent status. Explicit failed-delivery retries reuse the provider idempotency key, with at
-  most three attempts inside 23 hours. Historic `guest_reminder_deliveries` remains readable;
+  date; current eligibility is rechecked before dispatch. SMTP acceptance and a message ID are required for
+  sent status. The database claim prevents ordinary duplicate sends. Explicit retries reuse
+  a hashed Message-ID, with at most three attempts inside 23 hours. SMTP cannot guarantee
+  deduplication after an ambiguous failure. Historic `guest_reminder_deliveries` remains readable;
   rescheduling a stay can generate its new dated reminder.
 - **Receipts** — the customer-facing receipt surface (2026-09-18). A payment row on
   `/account/payments` shows its settlement state and, when settled, a **View Receipt** action;
@@ -1237,7 +1238,7 @@ Self-service actions and their constraints:
   from the *Payment reference*. `GET /api/account/receipts/[paymentId]` is the only authorized
   door; `POST .../email` sends to `session.user.email` only (no address is read from the request
   body) with the PDF attached, and reports `EMAIL_UNAVAILABLE` rather than faking a send when
-  `RESEND_API_KEY` is unset. `/account/receipts/[id]` remains the canonical linkable/printable
+  SMTP is unconfigured. `/account/receipts/[id]` remains the canonical linkable/printable
   route and renders the same component. The receipt preview groups PDF, PNG and Print receipt
   in the shared Download menu. Route-level ownership and unwrapped page navigation are
   asserted in `lib/receipt-route.test.ts` and `lib/customer-ownership.test.ts`. Profile/password/
@@ -1972,7 +1973,7 @@ collapsed and mobile views); rules live in `app/sidebar-navigation.css`.
   (Unknown-first, read-only, no secrets): **Application** (environment from `NODE_ENV`,
   `package.json` version, Vercel commit short hash when present — otherwise `Unknown`),
   **Storage** (service-role `list` probe on the `room-photos` bucket — status only, never
-  keys or URLs), **Email** (`RESEND_API_KEY` presence → Configured/Not configured; delivery
+  keys or URLs), **Email** (SMTP host, user and password → Configured/Not configured; delivery
   history untracked → `Unknown`), **Scheduled automations** (the two real `vercel.json`
   crons — guest reminders daily 01:05 UTC, analytics generation daily 18:35 UTC — with a
   delivery state read from `guest_email_deliveries` (last attempt, confirmed sends,
@@ -3191,7 +3192,7 @@ Honest inventory of what is **not** wired up yet (not prescriptions). Full split
   `sync_invoice_financials`) — front desk posts restaurant/minibar charges the same way today.
   A dedicated F&B module (stock-linked menu, auto-posting) only becomes worthwhile with a real
   outlet operation.
-- **Email is optional and SMS is not integrated.** When `RESEND_API_KEY` is configured, the server
+- **Email is optional and SMS is not integrated.** When SMTP is configured, the server
   sends best-effort transactional copies for selected payment, request, and transportation events;
   durable in-app notifications remain authoritative. Email verification is off, and booking expiry
   still has no external reminder service.

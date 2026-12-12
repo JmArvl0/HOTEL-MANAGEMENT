@@ -11,7 +11,7 @@ import {
   previewNotifications,
   relativeTime,
   splitUnreadRead,
-} from "./notifications";
+} from "./notification-display";
 
 const NOW = new Date("2026-09-15T14:30:00+08:00");
 

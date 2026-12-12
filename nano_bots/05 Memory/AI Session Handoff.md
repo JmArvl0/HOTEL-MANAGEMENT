@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## SMTP guest email (2026-12-12)
+
+The server now sends guest and account email through the same SMTP service.
+The bell imports only display helpers. Admin health checks the same settings.
+Local checks passed, including all 2,998 tests and a production build. See
+[[2026-12-12 - SMTP Guest Delivery]].
+
 ## Homepage review (2026-12-12)
 
 Homepage polish was reviewed separately on top of the guest email change.

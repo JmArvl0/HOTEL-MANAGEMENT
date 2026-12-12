@@ -1,3 +1,4 @@
+import { emailConfigured } from "@/lib/email";
 import { publicJson } from "@/lib/server-errors";
 
 import { readdir, readFile } from "node:fs/promises";
@@ -88,7 +89,7 @@ async function systemHealth(db:AdminDbClient):Promise<SystemHealth>{
   try{const pkg=JSON.parse(await readFile(path.join(process.cwd(),"package.json"),"utf8")) as {version?:unknown};if(typeof pkg.version==="string"&&pkg.version)appVersion=pkg.version}catch{appVersion="Unknown"}
   const commit=process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA?.slice(0,7)??null;
   // Email reports configuration presence only — never keys or delivery claims.
-  const email:NonNullable<SystemHealth["email"]>={status:process.env.RESEND_API_KEY?"configured":"not_configured"};
+  const email:NonNullable<SystemHealth["email"]>={status:emailConfigured()?"configured":"not_configured"};
   // Automations that really exist (vercel.json crons). Last run now comes from
   // the table each job writes, so it is a real timestamp or an honest "not yet
   // run" — never invented. The labels name what the timestamp means: the

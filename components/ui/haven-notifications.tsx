@@ -20,7 +20,7 @@ import {
   relativeTime,
   resolveNotificationDay,
   splitUnreadRead,
-} from "@/lib/notifications";
+} from "@/lib/notification-display";
 
 export interface HavenNotification {
   id: string;

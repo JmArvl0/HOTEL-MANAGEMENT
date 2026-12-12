@@ -36,7 +36,7 @@ function receiptEmailBody(receipt: ReceiptDocument): string {
  * from the request body, so a customer cannot redirect their receipt (or
  * anyone else's) to an arbitrary inbox.
  *
- * When RESEND_API_KEY is unset this reports EMAIL_UNAVAILABLE rather than
+ * When SMTP is unconfigured this reports EMAIL_UNAVAILABLE rather than
  * pretending to have sent anything.
  */
 export async function POST(_request: Request, { params }: { params: Promise<{ paymentId: string }> }) {

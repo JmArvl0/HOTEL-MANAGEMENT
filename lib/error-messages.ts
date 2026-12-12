@@ -906,7 +906,6 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "Requests require a confirmed or current stay.": "You can make a request once your reservation is confirmed. Contact Front Desk if you need help before then.",
   "Requests require an upcoming or in-house reservation.": "Requests require an upcoming or in-house reservation.",
   "Resend cooldown must be 30, 60, or 120 seconds.": "Choose a wait of 30, 60 or 120 seconds between verification emails.",
-  "RESEND_API_KEY is not configured on the server.": "RESEND_API_KEY is not configured on the server.",
   "Reservation and room are required.": "Reservation and room are required.",
   "Reservation cancelled": "Reservation cancelled",
   "Reservation cancelled.": "Reservation cancelled.",

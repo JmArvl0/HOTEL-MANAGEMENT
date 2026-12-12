@@ -161,7 +161,7 @@ describe("SystemHealthView", () => {
 
   it("states a not-configured email on its card instead of repeating it as an alert", () => {
     render(<SystemHealthView data={health({ email: { status: "not_configured" } })} onRefresh={() => {}} />);
-    const card = screen.getByText("Email Service (Resend)").closest(".sys-health-card")!;
+    const card = screen.getByText("Email Service (SMTP)").closest(".sys-health-card")!;
     expect(card.textContent).toMatch(/SMTP configuration is not available — guest email copies are skipped/);
     // The card already carries both the state and its action, so restating it
     // as an alert too is exactly the triplication this page was rebuilt to
@@ -372,7 +372,7 @@ describe("SystemHealthView", () => {
 
   it("never carries secret values in the health payload", () => {
     const payload = JSON.stringify(health());
-    for (const marker of ["DATABASE_URL", "DIRECT_URL", "SERVICE_ROLE_KEY", "RESEND_API_KEY", "NEXTAUTH_SECRET", "PAYMONGO_SECRET_KEY", "sk_test_", "sk_live_", "BEGIN PRIVATE", "postgres://", "postgresql://"]) expect(payload).not.toContain(marker);
+    for (const marker of ["DATABASE_URL", "DIRECT_URL", "SERVICE_ROLE_KEY", "SMTP_PASSWORD", "NEXTAUTH_SECRET", "PAYMONGO_SECRET_KEY", "sk_test_", "sk_live_", "BEGIN PRIVATE", "postgres://", "postgresql://"]) expect(payload).not.toContain(marker);
   });
 
   it("renders migration versions as monospace code, not bold body text", () => {
