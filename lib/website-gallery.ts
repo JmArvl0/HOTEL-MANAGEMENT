@@ -38,14 +38,14 @@ export function hotelGalleryPhotos(content: WebsiteContent, images: WebsiteImage
   const room = published.find(item => item.id.startsWith("room-"));
   const bathroom = published.find(item => item.id.startsWith("bathroom-"));
   return [
-    concept("exterior", `${content.identity.shortName.charAt(0)}${content.identity.shortName.slice(1).toLowerCase()} Hotel Exterior`, `A welcoming stay in the heart of ${content.identity.district}, ${content.identity.city}.`, ["Exterior"]),
-    concept("entrance", "Your arrival at Haven", "Your stay begins here.", ["Exterior"]),
-    concept("lobby", "A warm welcome", "A moment to settle in, a space to feel at home.", ["Shared Spaces"]),
+    concept("pool", "The courtyard pool", "A little sunshine. No hurry.", ["Exterior", "Amenities"]),
     ...(room ? [{ ...room, label: "Deluxe King Room", caption: "Room to unwind, with thoughtful details throughout." }] : []),
+    concept("lobby", "The lobby", "A moment to settle in, a space to feel at home.", ["Shared Spaces"]),
     concept("dining", content.dining.name, "Gather around the table.", ["Dining"]),
-    concept("evening", "Haven after hours", "A warm welcome, from morning to evening.", ["Exterior"]),
+    concept("evening", "Haven at dusk", "A warm welcome, from morning to evening.", ["Exterior"]),
+    concept("entrance", "Your arrival at Haven", "Your stay begins here.", ["Exterior"]),
+    ...(bathroom ? [{ ...bathroom, label: "The ensuite", caption: "Thoughtfully considered, down to the last detail." }] : []),
+    concept("exterior", `${content.identity.shortName.charAt(0)}${content.identity.shortName.slice(1).toLowerCase()} Hotel Exterior`, `A welcoming stay in the heart of ${content.identity.district}, ${content.identity.city}.`, ["Exterior"]),
     concept("courtyard", "The garden courtyard", "Find a little calm between city adventures.", ["Exterior", "Shared Spaces"]),
-    concept("pool", "Poolside at Haven", "A little sunshine. No hurry.", ["Exterior", "Amenities"]),
-    ...(bathroom ? [{ ...bathroom, label: "The finer details", caption: "Thoughtfully considered, down to the last detail." }] : []),
   ];
 }

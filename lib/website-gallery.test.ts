@@ -3,11 +3,12 @@ import { DEFAULT_WEBSITE_CONTENT, websiteContentSchema, type WebsiteImage } from
 import { galleryCategory, hotelGalleryPhotos } from "./website-gallery";
 
 describe("published website gallery", () => {
-  it("starts the untouched fictional gallery at the facade with five exterior views", () => {
+  it("frames the lobby with pool, room, dining and dusk shutters in the untouched demo", () => {
     const photos = hotelGalleryPhotos(DEFAULT_WEBSITE_CONTENT, []);
-    expect(photos[0].label).toBe("Haven Hotel Exterior");
-    expect(photos[0].categories).toEqual(["Exterior"]);
-    expect(photos[0].photo.src).toBe("/website-samples/gallery/exterior.webp");
+    expect(photos.slice(0, 5).map(item => item.label)).toEqual(["The courtyard pool", "Deluxe King Room", "The lobby", "The Haven Table", "Haven at dusk"]);
+    expect(photos.find(item => item.id === "exterior")).toMatchObject({
+      label: "Haven Hotel Exterior", categories: ["Exterior"], photo: { src: "/website-samples/gallery/exterior.webp" },
+    });
     expect(photos.filter(item => item.categories.includes("Exterior"))).toHaveLength(5);
     expect(photos).toHaveLength(9);
     expect(photos.every(item => item.photo.isIllustrative)).toBe(true);
