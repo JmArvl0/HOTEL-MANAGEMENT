@@ -112,6 +112,7 @@ export function HotelGalleryCarousel({ photos, preview = false }: { photos: Hote
     role="region" aria-roledescription="carousel" aria-label="Hotel photos" onKeyDown={onKeyDown}>
     <header className="haven-shutters-heading">
       <h2>Inside Haven</h2>
+      {!preview && current && <p>Choose a photo for a closer look.</p>}
     </header>
     {current ? <>
       <div className="haven-shutters-stage" role="group" aria-label="Choose a photo" {...swipe}>
