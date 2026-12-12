@@ -146,7 +146,7 @@ export default async function ConfirmationPage({
         </p>
         {manualDepositPending && <Link className="btn btn-soft" href="/account/help">Contact Front Desk</Link>}
         {pending && !manualDepositPending && <PaymentStatusPoller reservationId={reservation.id} status={reservation.status} />}
-        {paymentUnderReview && <p role="status" className="booking-error">Accounting is reviewing your Xendit payment. Contact Front Desk with your booking reference before paying again.</p>}
+        {paymentUnderReview && <p role="status" className="booking-error">The hotel is reviewing your Xendit payment. Contact Front Desk with your booking reference before paying again.</p>}
         {xenditHold && !paymentUnderReview && <XenditCheckout holdToken={xenditHold} amount={checkoutAmount} retry />}
         {checkoutExpired && !paymentUnderReview && <Link className="btn btn-accent" href={`/account/find-room?${new URLSearchParams({ checkIn: reservation.check_in, checkOut: reservation.check_out, guests: String(reservation.guests) })}`}>Find another room</Link>}
         {gatewayPending && (

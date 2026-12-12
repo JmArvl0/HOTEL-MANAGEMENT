@@ -8,7 +8,8 @@ import { publicJson } from "@/lib/server-errors";
 import { supabase } from "@/lib/supabase";
 import type { Role } from "@/lib/types";
 
-const allowed = new Set(["front_desk", "accounting"]);
+// Front Desk collects; the day-close Manager or the Owner may record an accepted overpayment.
+const allowed = new Set(["front_desk", "manager", "owner"]);
 const schema = z.object({
   amount: pesoAmount(0.01, 10000000),
   method: z.enum(["cash", "card", "bank_transfer", "gcash"]),
@@ -31,7 +32,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const { amount, method, reference, idempotencyKey, allowOverpayment } = parsed.data;
   const overpay = allowOverpayment === true;
-  if (overpay && !canAcceptOverpayment(session.user.role as Role)) return publicJson({ error: "Accounting authorization is required to accept an overpayment." }, { status: 403 });
+  if (overpay && !canAcceptOverpayment(session.user.role as Role)) return publicJson({ error: "Only the day-close Manager or the Owner can accept an overpayment." }, { status: 403 });
+  if (!overpay && session.user.role !== "front_desk") return publicJson({ error: "Front Desk collects payments. Managers and the Owner record accepted overpayments only." }, { status: 403 });
   const isCash = method === "cash";
   const { data, error } = await supabase.rpc("hms_collect_payment", {
     p_reservation_id: (await params).id,
@@ -46,13 +48,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!isCash && error.code === "23505" && error.message.includes('"payments_manual_reference_unique"')) {
       return publicJson({
         code: "DUPLICATE_PAYMENT_REFERENCE",
-        error: "This transaction reference is already recorded for this payment method. Check this folio's payment history. If you can't find it, ask Accounting to verify the reference before collecting again.",
+        error: "This transaction reference is already recorded for this payment method. Check this folio's payment history. If you can't find it, ask the Manager to verify the reference before collecting again.",
       }, { status: 409 });
     }
     const message = error.message.includes("PAYMENT_EXCEEDS_BALANCE")
-      ? "Payment exceeds the outstanding folio balance. Collect the exact remaining balance. Accounting can accept an overpayment only before departure."
+      ? "Payment exceeds the outstanding folio balance. Collect the exact remaining balance. The day-close Manager or the Owner can accept an overpayment only before departure."
       : error.message.includes("OVERPAYMENT_FORBIDDEN")
-        ? "Accounting authorization is required to accept an overpayment."
+        ? "Only the day-close Manager or the Owner can accept an overpayment."
+        : error.message.includes("FINANCIAL_MANAGER_NOT_DESIGNATED")
+        ? "Only the Owner or an assigned day-close Manager can accept an overpayment."
         : error.message.includes("CASH_SHIFT_REQUIRED")
           ? "Open a cash shift in Cash & Shifts before collecting a cash payment."
           : error.message.includes("RESERVATION_NOT_PAYMENT_READY")

@@ -13,7 +13,7 @@ const privateResponse = { headers: { "Cache-Control": "private, no-store" } };
  * never URLs; each view mints a 60-second URL server-side.
  *
  * Access is deliberately narrower than payment listing: only the paying
- * guest (payment → reservation.user_id) and Accounting.
+ * guest (payment → reservation.user_id) and the Owner.
  * Front Desk and Manager can list payments but never see the proof image;
  * housekeeping/maintenance have no route here at all.
  */
@@ -31,7 +31,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ id: string
       .maybeSingle();
     if (paymentError) throw paymentError;
     const owner = (payment?.reservations as { user_id?: string } | null)?.user_id;
-    const allowed = session.user.role === "accounting" || (session.user.role === "guest" && owner === session.user.id);
+    const allowed = session.user.role === "owner" || (session.user.role === "guest" && owner === session.user.id);
     if (!allowed || !payment?.proof_storage_path) return publicJson({ error: "Not found." }, { ...privateResponse, status: 404 });
     const { data, error } = await supabase.storage.from(PROOF_BUCKET).createSignedUrl(payment.proof_storage_path, 60);
     if (error || !data?.signedUrl) return publicJson({ error: "Unable to load the payment proof." }, { status: 500 });

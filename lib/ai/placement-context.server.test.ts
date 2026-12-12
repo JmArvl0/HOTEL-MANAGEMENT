@@ -5,7 +5,7 @@ import { authorizedPlacementContext, fingerprintFacts } from "./placement-contex
 describe("placement fact authority", () => {
   it("gives every approved placement an explicit safe-source outcome", () => {
     const placements = allStaffPlacements();
-    expect(placements).toHaveLength(94);
+    expect(placements).toHaveLength(81);
     for (const { role, module } of placements) {
       const outcome = authorizedPlacementContext(role, module.name);
       if (role === "manager" && module.name === "HAVEN AI") {

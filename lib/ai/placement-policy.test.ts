@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { allStaffPlacements, contextIdForPlacement, liveModuleNames, placementForRole, placementModuleId, validateHotelQuestion } from "./placement-policy";
 
 describe("system-wide AI placement authority", () => {
-  it("covers the 94 approved account and module entries without granting another role's module", () => {
-    expect(allStaffPlacements()).toHaveLength(94);
+  it("covers the 81 approved account and module entries without granting another role's module", () => {
+    // 94 before the Accounting role was retired (its 13 entries were removed).
+    expect(allStaffPlacements()).toHaveLength(81);
+    expect(allStaffPlacements().some(({ role }) => role === "accounting")).toBe(false);
     expect(placementForRole("front_desk", "Bookings")?.purpose).toBe("Booking process guide");
     expect(placementForRole("housekeeping", "Deposit Verification")).toBeNull();
     expect(placementForRole("guest", "Bookings")).toBeNull();
@@ -13,8 +15,8 @@ describe("system-wide AI placement authority", () => {
   it("follows current navigation labels and excludes the retired verification queue", () => {
     expect(contextIdForPlacement("maintenance", "Hotel Supplies")).toBe("inventory");
     expect(placementForRole("manager", "Predictive Analytics")).not.toBeNull();
-    expect(contextIdForPlacement("accounting", "Guest Folios")).toBe("accounting");
-    expect(liveModuleNames("accounting")).toContain("Payment History");
+    expect(contextIdForPlacement("accounting", "Guest Folios")).toBeNull();
+    expect(liveModuleNames("accounting")).toEqual([]);
     expect(placementForRole("accounting", "Deposit Verification")).toBeNull();
     expect(placementForRole("housekeeping", "Guest Folios")).toBeNull();
     expect(placementForRole("admin", "Website Content")).not.toBeNull();
@@ -30,7 +32,7 @@ describe("system-wide AI placement authority", () => {
     expect(contextIdForPlacement("front_desk", "Dashboard")).toBe("front_desk");
     expect(contextIdForPlacement("housekeeping", "Dashboard")).toBe("housekeeping");
     expect(contextIdForPlacement("maintenance", "Dashboard")).toBe("maintenance");
-    expect(contextIdForPlacement("accounting", "Dashboard")).toBe("accounting");
+    expect(contextIdForPlacement("accounting", "Dashboard")).toBeNull();
     expect(contextIdForPlacement("owner", "Dashboard")).toBeNull();
   });
 });

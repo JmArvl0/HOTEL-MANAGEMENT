@@ -38,14 +38,14 @@ describe('department dashboard preserves actionable operational metrics', () => 
       id: 'R-PRIVATE', guest_name: 'Fixture guest', guest_email: 'guest@example.invalid',
       guest_phone: 'Fixture phone', special_requests: 'Fixture notes', status: 'confirmed',
     }];
-    for (const role of ['front_desk', 'manager', 'accounting'] as const) {
+    for (const role of ['front_desk', 'manager'] as const) {
       const { recentReservations } = await getDashboard(role);
       expect(recentReservations[0]).toMatchObject({ id: 'R-PRIVATE', guest_name: 'Fixture guest' });
       expect(recentReservations[0]).not.toHaveProperty('guest_email');
       expect(recentReservations[0]).not.toHaveProperty('guest_phone');
       expect(recentReservations[0]).not.toHaveProperty('special_requests');
     }
-    for (const role of ['housekeeping', 'maintenance'] as const) {
+    for (const role of ['housekeeping', 'maintenance', 'accounting'] as const) {
       expect((await getDashboard(role)).recentReservations).toEqual([]);
     }
   });

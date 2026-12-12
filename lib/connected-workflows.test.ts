@@ -17,7 +17,7 @@ describe("connected hotel workflow schema",()=>{
  it("enforces no-show cutoff while retaining the deposit",()=>{expect(migration).toContain("NO_SHOW_CUTOFF_NOT_REACHED");expect(migration).toContain("'depositRetained',r.deposit")});
 });
 describe("connected workflow authorization and UI",()=>{
- it("limits refunds to Owner and Accounting",()=>{for(const role of["owner","accounting"]as const)expect(canAccess(role,"refunds")).toBe(true);for(const role of["admin","manager","front_desk","housekeeping","maintenance","guest"]as const)expect(canAccess(role,"refunds")).toBe(false)});
+ it("limits refund records to the Owner",()=>{for(const role of["owner"]as const)expect(canAccess(role,"refunds")).toBe(true);for(const role of["accounting","admin","manager","front_desk","housekeeping","maintenance","guest"]as const)expect(canAccess(role,"refunds")).toBe(false)});
  it("keeps guest cancellation and modification ownership-scoped",()=>{expect(customerCancel).toMatch(/p_actor_user_id:\s*session\.user\.id/);expect(changeRequest).toMatch(/\.eq\("user_id",\s*session\.user\.id\)/);expect(changeRequest).toContain("selfServiceModificationDays")});
  it("exposes staff workflow actions without direct refund or Housekeeping-task mutation",()=>{for(const action of["Collect payment","Post charge","Complete checkout","Process refund"])expect(dashboard).toContain(action);expect(dashboard).not.toContain("Verify ID");expect(resourceRoute).toContain("return rejectWrite(request, context)")});
 });

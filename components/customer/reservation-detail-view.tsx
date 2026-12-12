@@ -296,7 +296,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
                 <dl>
                   <div><dt>Status</dt><dd>{REFUND_STATUS_LABEL[activeRefund.status] ?? friendly(activeRefund.status)}</dd></div>
                 </dl>
-                <p>Your eligible refund has been sent to Accounting for processing.</p>
+                <p>Your eligible refund has been sent to Finance for processing.</p>
                 <Link className="customer-inline-action" href="/account/payments?stay=cancelled&pay=refund"><ReceiptText size={15} />View refund status</Link>
               </>
             ) : (

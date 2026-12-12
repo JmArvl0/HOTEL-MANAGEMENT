@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { canOperateCashShift, canReconcileFinancials } from "@/lib/permissions";
+import { canCloseAnyCashShift, canOperateCashShift, canReconcileFinancials } from "@/lib/permissions";
+// The opener counts and closes their own drawer; the day-close Manager or the Owner may
+// count and close one someone else left open. The RPCs re-check both.
+const canCountDrawer = (role: Parameters<typeof canOperateCashShift>[0]) => canOperateCashShift(role) || canCloseAnyCashShift(role);
 import { guardFailed, guardFinancial, invalid, rpcFailure } from "@/lib/financial-route";
 import { pesoAmount } from "@/lib/input-validation";
 import { validationMessage } from "@/lib/errors";
@@ -29,7 +32,7 @@ const draftSchema = z.object({
 });
 
 export async function GET(_request: Request, { params }: Params) {
-  const context = await guardFinancial(canOperateCashShift, "Cash handling access required.");
+  const context = await guardFinancial(canCountDrawer, "Cash handling access required.");
   if (guardFailed(context)) return context;
   const { data, error } = await context.client.rpc("cash_count_context", { p_shift_id: (await params).id, p_staff_user_id: context.actorId });
   if (error) return rpcFailure(error, messages, "Unable to load the saved count. Retry before closing.");
@@ -37,7 +40,7 @@ export async function GET(_request: Request, { params }: Params) {
 }
 
 export async function PUT(request: Request, { params }: Params) {
-  const context = await guardFinancial(canOperateCashShift, "Cash handling access required.");
+  const context = await guardFinancial(canCountDrawer, "Cash handling access required.");
   if (guardFailed(context)) return context;
   const parsed = draftSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return invalid(validationMessage(parsed.error));
@@ -56,7 +59,7 @@ export async function PATCH(request: Request, { params }: Params) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return invalid(validationMessage(parsed.error));
   const action = parsed.data;
-  const context = await guardFinancial(action.action === "close" ? canOperateCashShift : canReconcileFinancials, "Cash handling authorization required.");
+  const context = await guardFinancial(action.action === "close" ? canCountDrawer : canReconcileFinancials, "Cash handling authorization required.");
   if (guardFailed(context)) return context;
   const id = (await params).id;
   const { data, error } = action.action === "close"

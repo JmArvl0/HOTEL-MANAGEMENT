@@ -36,14 +36,16 @@ try {
     assert.equal(created.status, "open");
     const visible = (await rpc(db, "hotel_handover_list", { p_actor: f.users.housekeeping, p_archived: false }))[0].hotel_handover_list;
     assert.ok(visible.items.some(row => row.id === created.id));
-    const other = (await rpc(db, "hotel_handover_list", { p_actor: f.users.accounting, p_archived: false }))[0].hotel_handover_list;
+    const maintenance = randomUUID();
+    await db.query("insert into user_accounts(id,email,name,role,password_hash,active,account_status) values($1,$2,'Test maintenance','maintenance','offline-test-placeholder',true,'active')", [maintenance, `${f.tag}-maintenance@example.invalid`]);
+    const other = (await rpc(db, "hotel_handover_list", { p_actor: maintenance, p_archived: false }))[0].hotel_handover_list;
     assert.ok(!other.items.some(row => row.id === created.id));
     const update = { p_id: created.id, p_version: 1, p_body: { text: created.text, assignedRole: "housekeeping", status: "resolved", archived: false }, p_key: randomUUID(), p_actor: f.users.housekeeping };
     const resolved = (await rpc(db, "hotel_handover_save", update))[0].hotel_handover_save;
     assert.equal(resolved.status, "resolved"); assert.equal(resolved.archived, false);
     const history=(await rpc(db,"hotel_handover_history",{p_id:created.id,p_actor:f.users.housekeeping}))[0].hotel_handover_history;
     assert.equal(history.length,2);
-    await assert.rejects(rpc(db,"hotel_handover_history",{p_id:created.id,p_actor:f.users.accounting}),/FORBIDDEN/);
+    await assert.rejects(rpc(db,"hotel_handover_history",{p_id:created.id,p_actor:f.users.accounting}),/FORBIDDEN/); // retired role
     await assert.rejects(rpc(db, "hotel_handover_save", { ...update, p_key: randomUUID() }), /STALE_VERSION/);
     const archive=(await rpc(db,"hotel_handover_save",{...update,p_version:resolved.version,p_key:randomUUID(),p_body:{...update.p_body,archived:true}}))[0].hotel_handover_save;
     assert.equal(archive.archived,true);assert.equal(archive.status,"resolved");
@@ -67,7 +69,7 @@ try {
     assert.ok((await db.query("select id from reservation_room_assignments where reservation_id=$1 and room_id=$2 and effective_from=hotel_today()-1 and effective_to=hotel_today()",[reservation,f.rooms[0].id])).rowCount===1);
   });
   await test("fee catalog freezes server price and rejects stale catalog versions", async () => {
-    const fee = (await rpc(db, "hotel_fee_save", { p_code: `T-${f.tag}`, p_name: "Test fee", p_amount: 125.50, p_active: true, p_version: 0, p_actor: f.users.accounting }))[0].hotel_fee_save;
+    const fee = (await rpc(db, "hotel_fee_save", { p_code: `T-${f.tag}`, p_name: "Test fee", p_amount: 125.50, p_active: true, p_version: 0, p_actor: f.users.owner }))[0].hotel_fee_save;
     const conflictingKey=randomUUID();
     await rpc(db,"post_folio_charge",{p_reservation_id:reservation,p_description:"Generic charge",p_category:"incidental",p_amount:1,p_idempotency_key:conflictingKey,p_staff_user_id:f.users.front_desk});
     await assert.rejects(rpc(db,"hotel_fee_post",{p_reservation_id:reservation,p_code:fee.code,p_quantity:1,p_version:fee.version,p_key:conflictingKey,p_actor:f.users.front_desk}),/IDEMPOTENCY_CONFLICT/);
@@ -75,13 +77,13 @@ try {
     const charge = (await rpc(db, "hotel_fee_post", args))[0].hotel_fee_post;
     assert.equal(Number(charge.amount), 251);
     assert.deepEqual((await rpc(db, "hotel_fee_post", args))[0].hotel_fee_post, charge);
-    await rpc(db, "hotel_fee_save", { p_code: fee.code, p_name: "Updated", p_amount: 150, p_active: true, p_version: fee.version, p_actor: f.users.accounting });
+    await rpc(db, "hotel_fee_save", { p_code: fee.code, p_name: "Updated", p_amount: 150, p_active: true, p_version: fee.version, p_actor: f.users.owner });
     await assert.rejects(rpc(db, "hotel_fee_post", { ...args, p_key: randomUUID() }), /STALE_FEE/);
     assert.equal(Number((await db.query("select amount from folio_charges where id=$1", [charge.chargeId])).rows[0].amount), 251);
   });
   await test("operating day activates explicitly without backfilling history", async () => {
     await assert.rejects(rpc(db, "hotel_operating_day_activate", { p_actor: f.users.front_desk }), /FORBIDDEN/);
-    const result = (await rpc(db, "hotel_operating_day_activate", { p_actor: f.users.accounting }))[0].hotel_operating_day_activate;
+    const result = (await rpc(db, "hotel_operating_day_activate", { p_actor: f.users.owner }))[0].hotel_operating_day_activate;
     assert.equal(result.active, true);
     assert.equal((await db.query("select operating_date from invoices where id=$1", [invoice])).rows[0].operating_date, null);
   });
@@ -90,7 +92,7 @@ try {
     await db.query("update cash_shifts set status='closed',closed_at=coalesce(closed_at,now()),reconciled_at=now()");
     await db.query("select sync_invoice_financials(id) from invoices");
     await db.query("update hotel_operational_policies set operating_date=hotel_today()-2 where key='default'");
-    const preview=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.accounting}))[0].hotel_night_audit_preview;
+    const preview=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.owner}))[0].hotel_night_audit_preview;
     assert.equal(preview.blockers.length,0,JSON.stringify(preview.blockers));
     const peer=await suite.connect();const peerPid=(await peer.query("select pg_backend_pid() pid")).rows[0].pid;
     let close;
@@ -99,7 +101,7 @@ try {
       await db.query("select hotel_lock_operating_day()");
       await db.query("insert into payments(invoice_id,reservation_id,amount,currency,method,reference,purpose,status,verified_at) values($1,$2,50,'PHP','manual_gcash','Isolated posting','stay_payment','paid',now())",[invoice,reservation]);
       await db.query("select sync_invoice_financials($1)",[invoice]);
-      close=rpc(peer,"hotel_night_audit_close",{p_date:preview.businessDate,p_version:preview.version,p_key:randomUUID(),p_actor:f.users.accounting});
+      close=rpc(peer,"hotel_night_audit_close",{p_date:preview.businessDate,p_version:preview.version,p_key:randomUUID(),p_actor:f.users.owner});
       // Attach a rejection handler while proving the lock wait with PostgreSQL state.
       close.catch(()=>{});
       const deadline=Date.now()+5000;
@@ -118,9 +120,9 @@ try {
     }finally{await db.query("rollback");if(close)await close.catch(()=>{});await peer.end();}
   });
   await test("a failed snapshot insert leaves both operating date and close history unchanged",async()=>{
-    const preview=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.accounting}))[0].hotel_night_audit_preview;
+    const preview=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.owner}))[0].hotel_night_audit_preview;
     await db.query("create function test_close_failure() returns trigger language plpgsql as $$begin raise exception 'ISOLATED_CLOSE_FAILURE';end$$; create trigger test_close_failure after insert on hotel_night_audits for each row execute function test_close_failure()");
-    try{await assert.rejects(rpc(db,"hotel_night_audit_close",{p_date:preview.businessDate,p_version:preview.version,p_key:randomUUID(),p_actor:f.users.accounting}),/ISOLATED_CLOSE_FAILURE/);
+    try{await assert.rejects(rpc(db,"hotel_night_audit_close",{p_date:preview.businessDate,p_version:preview.version,p_key:randomUUID(),p_actor:f.users.owner}),/ISOLATED_CLOSE_FAILURE/);
       assert.equal((await db.query("select operating_date::text operating_day from hotel_operational_policies where key='default'")).rows[0].operating_day,preview.businessDate);
       assert.equal((await db.query("select 1 from hotel_night_audits where business_date=$1",[preview.businessDate])).rowCount,0);
     }finally{await db.query("drop trigger test_close_failure on hotel_night_audits;drop function test_close_failure()");}
@@ -138,7 +140,7 @@ try {
     const current=(await db.query("select hotel_daily_metrics($1) metrics",[period.current_day])).rows[0].metrics;
     assert.equal(Number(current.received),25);assert.equal(Number(current.refunds),5);assert.equal(Number(current.netReceipts),20);assert.equal(Number(current.roomAccrual),0);
     const unknown=(await db.query("insert into reservations(guest_id,guest_name,room_type,check_in,check_out,status,total) values($1,'Unresolved rates',$2,$3,$4,'checked_out',100) returning id",[f.guest,f.type,period.current_day,period.calendar_day])).rows[0].id;
-    const broken=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.accounting}))[0].hotel_night_audit_preview;
+    const broken=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.owner}))[0].hotel_night_audit_preview;
     assert.equal(broken.metrics.roomAccrual,null);assert.ok(broken.blockers.some(b=>b.code==="FROZEN_RATES_REQUIRED"));
     await db.query("update reservations set status='cancelled' where id=$1",[unknown]);
     const frontDesk=(await rpc(db,"hotel_night_audit_preview",{p_actor:f.users.front_desk}))[0].hotel_night_audit_preview;
@@ -177,9 +179,9 @@ try {
     await db.query("update cash_shifts set reconciled_at=now() where status='closed'");
     await db.query("update hotel_operational_policies set operating_date=hotel_today()-1 where key='default'");
     await db.query("select sync_invoice_financials(id) from invoices");
-    const preview = (await rpc(db, "hotel_night_audit_preview", { p_actor: f.users.accounting }))[0].hotel_night_audit_preview;
+    const preview = (await rpc(db, "hotel_night_audit_preview", { p_actor: f.users.owner }))[0].hotel_night_audit_preview;
     assert.equal(preview.blockers.length, 0, JSON.stringify(preview.blockers));
-    const args = { p_date: preview.businessDate, p_version: preview.version, p_key: randomUUID(), p_actor: f.users.accounting };
+    const args = { p_date: preview.businessDate, p_version: preview.version, p_key: randomUUID(), p_actor: f.users.owner };
     const peer = await suite.connect();
     try {
       await test("close refuses a concurrent operational write without freezing a mixed assessment",async()=>{

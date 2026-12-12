@@ -74,7 +74,7 @@ describe("hotel operation routes keep their server actor and role boundaries",()
   expect((await staffClose.POST(request(fields))).status).toBe(200);
  });
  it.each(["STALE_OPERATING_DAY","OPERATIONS_CHANGED_RETRY"])("returns a refreshable conflict for %s without leaking database messages",async code=>{
-  vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role:"accounting"}} as never);
+  vi.mocked(getServerSession).mockResolvedValue({user:{id:"actor",role:"owner"}} as never);
   boundary.rpc.mockResolvedValue({error:{message:`${code} internal context`}});
   const response=await staffClose.POST(request({businessDate:"2026-11-03",expectedVersion:1,idempotencyKey:crypto.randomUUID()}));
   expect(response.status).toBe(409);expect((await response.json()).error).not.toContain("internal context");

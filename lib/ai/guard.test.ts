@@ -90,14 +90,14 @@ describe("guardModuleAiSession", () => {
 
   it("enforces Phase 2 module roles before loading facts", async () => {
     const cases = [
-      ["housekeeping", "housekeeping"], ["maintenance", "maintenance"], ["accounting", "accounting"],
+      ["housekeeping", "housekeeping"], ["maintenance", "maintenance"], ["accounting", "manager"],
       ["inventory", "front_desk"], ["guest_requests", "housekeeping"], ["lost_found", "front_desk"]
     ] as const;
     for (const [module, role] of cases) {
       vi.mocked(getServerSession).mockResolvedValue({ user: { id: MANAGER, role, disabled: false } } as never);
       expect(moduleGuardFailed(await guardModuleAiSession(module)), `${role}: ${module}`).toBe(false);
     }
-    for (const role of ["owner", "admin", "guest"]) {
+    for (const role of ["owner", "admin", "guest", "accounting"]) {
       vi.mocked(getServerSession).mockResolvedValue({ user: { id: MANAGER, role, disabled: false } } as never);
       for (const [module] of cases) {
         const result = await guardModuleAiSession(module);

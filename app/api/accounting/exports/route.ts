@@ -2,12 +2,13 @@ import { publicJson } from "@/lib/server-errors";
 
 import { z } from "zod";
 import { guardFailed, guardFinancial, invalid } from "@/lib/financial-route";
+import { canExportFinance } from "@/lib/permissions";
 import { buildFinanceCloseExport, financeExportContentType, renderFinanceCloseExport } from "@/lib/finance-export";
 
 const query = z.object({ date: z.string().date(), format: z.enum(["csv", "xlsx", "pdf", "json"]) });
 
 export async function GET(request: Request) {
-  const context = await guardFinancial(role => role === "accounting", "Accounting export access required.");
+  const context = await guardFinancial(canExportFinance, "Finance exports belong to the Owner.");
   if (guardFailed(context)) return context;
   const params = new URL(request.url).searchParams;
   const parsed = query.safeParse({ date: params.get("date"), format: params.get("format") });

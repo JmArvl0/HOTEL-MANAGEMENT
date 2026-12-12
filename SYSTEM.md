@@ -22,6 +22,24 @@ tests, deployment).
 
 ## 1. What this is
 
+**Accounting role retired (2026-12-12, branch `task-1-remove-accounting`; migration
+`20261212010000_retire_accounting_role` is NOT applied to hosted Supabase).** Real accounting
+belongs to the separate Finance subsystem, which the hotel feeds through `finance_handoffs`.
+Inside the hotel, Front Desk keeps cashiering (payments, receipts, folios, its own drawer). The
+designated day-close Manager (`hotel_operational_policies.day_close_primary_id` /
+`day_close_backup_id`) takes folio corrections, reversals and adjustments up to the Owner's
+per-correction limit (`manager_correction_limit`, default PHP 5,000, Owner-editable in Night
+Audit), overpayment acceptance, cash drawer variance review and reconciliation (any drawer),
+and operating-day activation and close. Over-limit Manager attempts fail with
+`MANAGER_CORRECTION_LIMIT_EXCEEDED` ("The Owner must make it"); an undesignated Manager gets
+`FINANCIAL_MANAGER_NOT_DESIGNATED`. The Owner can do all of it with no limit, and alone sets
+hotel fees, runs payment-period reconciliation and Finance exports, resolves Xendit exceptions,
+and records Finance refund outcomes. Refund payouts stay with Finance: the hotel payout routes
+(`/api/accounting/refunds/[id]/process|fail`) refuse every role. The `accounting` value stays
+in the DB role type and in historical rows, but cannot be assigned; an existing accounting login
+lands on `/role-retired` ("contact the Owner"). Older paragraphs below that describe Accounting
+duties are history and are superseded by this note and the §6 capability map.
+
 **Hotel subsystem scope (2026-11-23, local):** Front Desk opens billing from
 the selected reservation and uses `/api/front-desk/cash-drawer` for the open
 drawer, the latest shared closed drawer, and its 25 most recent own drawers.
@@ -407,7 +425,8 @@ are audit-logged with a per-account lockout threshold. Policy holds TTL
 closed. One-hour single-use recovery links are a separate, untouched flow.
 
 **The 8 roles:** `owner`, `admin`, `manager`, `front_desk`, `housekeeping`, `maintenance`,
-`accounting`, `guest`.
+`accounting` (**retired 2026-12-12** — no workspace or authority, kept for history; see the note at
+the top), `guest`.
 
 **Capability map** (`lib/permissions.ts`; route level — RPC bodies re-check):
 
@@ -415,15 +434,17 @@ closed. One-hour single-use recovery links are a separate, untouched flow.
 |---|---|
 | `canManageReservation` (check-in, room change, extend, checkout) | `front_desk` |
 | `canViewGuestContact` | `owner`, `manager`, `front_desk` |
-| `canViewReservationFinancials` | `owner`, `manager`, `front_desk`, `accounting` |
-| GCash payment-destination edit (account name, number, QR, enabled flag) | `owner` **only** — enforced in `owner_update_payment_destination` (`PAYMENT_DESTINATION_OWNER_ONLY`); System Administration is read-only, Accounting has no access |
-| `canCollectPayment` / `canOperateCashShift` / `canIssueFinancialDocument` | `front_desk`, `accounting` |
+| `canViewReservationFinancials` | `owner`, `manager`, `front_desk` |
+| GCash payment-destination edit (account name, number, QR, enabled flag) | `owner` **only** — enforced in `owner_update_payment_destination` (`PAYMENT_DESTINATION_OWNER_ONLY`); System Administration is read-only |
+| `canCollectPayment` / `canOperateCashShift` / `canIssueFinancialDocument` | `front_desk` |
 | `canPostFolioCharge` | `front_desk` |
-| `canProcessRefund` / `canAdjustFolio` / `canAcceptOverpayment` / `canReconcileFinancials` | `accounting` |
-| `canViewAccountingLedger` | `owner`, `accounting` |
-| `canRequestManagerApproval` | `front_desk`, `housekeeping`, `maintenance`, `accounting` |
+| `canProcessRefund` (hotel refund payout) | none — payouts stay with Finance (`finance_handoffs`) |
+| `canAdjustFolio` / `canAcceptOverpayment` / `canReconcileFinancials` / `canCloseAnyCashShift` | `manager`, `owner` (RPCs require the Manager to be the designated day-close Manager and apply the Owner's correction limit) |
+| `canReconcilePaymentPeriods` / `canSetHotelFees` / `canResolveGatewayExceptions` / `canExportFinance` | `owner` |
+| `canViewAccountingLedger` | `owner` (all sections), `manager` (folios, cash shifts, reconciliation, active drawer) |
+| `canRequestManagerApproval` | `front_desk`, `housekeeping`, `maintenance` |
 | `canReviewManagerApprovals` | `manager` |
-| `canExecuteManagerApproval` / `canExecuteManagerFinancialApproval` | `front_desk` / `accounting` |
+| `canExecuteManagerApproval` / `canExecuteManagerFinancialApproval` | `front_desk` / `manager`, `owner` |
 | `canCoordinateOperations` | `manager` |
 | `canPerformHousekeeping` | `housekeeping` |
 | `canViewTransportation` | `front_desk`, `manager`, `owner` |
@@ -439,7 +460,7 @@ closed. One-hour single-use recovery links are a separate, untouched flow.
 | `canDispatchReclean` (request urgent cleaning on an eligible dirty room) | `front_desk`, `manager` |
 
 **Approval filing and read boundaries (local, 2026-11-23).** Front Desk files stay
-exceptions. Accounting may file refund and compensation exceptions. Housekeeping
+exceptions, including refund and compensation exceptions. Housekeeping
 and Maintenance can escalate approved, open or in-progress requests in their
 own department. Front Desk may escalate those requests across its inbox.
 Migration `20261123020000` binds each escalation to its approved source row
@@ -1707,11 +1728,11 @@ are unchanged. Workspaces offered per role:
 
 | Role | Sections offered |
 |---|---|
-| Manager | Dashboard (risk command centre), reservations, rooms (+ **Manage rooms** roster, §6), guests, guest requests, **Transportation**, **Room Types & Photos**, **Transfer Vehicles**, housekeeping, maintenance, inventory, **Lost & Found**, **Approvals & Escalations**, **Reports** (performance center + daily-report review, §7.12) |
+| Manager | Dashboard (risk command centre), reservations, rooms (+ **Manage rooms** roster, §6), guests, guest requests, **Transportation**, **Room Types & Photos**, **Transfer Vehicles**, housekeeping, maintenance, inventory, **Lost & Found**, **Approvals & Escalations**, **Reports** (performance center + daily-report review, §7.12), **Guest Folios** (corrections within the Owner's limit), **Cash & Shifts** (review and close any drawer), **Drawer & Refund Review** (drawer variances, refunds "Sent to Finance") |
 | Front Desk | Dashboard (arrivals/departures/in-house/rooms ready), reservations with stay-level billing, rooms, guests, guest requests, **Transportation**, housekeeping, **Lost & Found**, **Cash & Shifts**, Approvals, **Reports** (daily operations report, §7.12) |
 | Housekeeping | Dashboard, rooms, guest requests, housekeeping tasks, **Lost & Found**, inventory, Approvals |
 | Maintenance | Dashboard, rooms, guest requests, maintenance orders, inventory, Approvals |
-| Accounting | Dashboard, reservations, billing, **Payment History**, Refunds, **Transactions · Folios · Cash & shifts · Reconciliation · Documents**, Reports, Approvals |
+| Accounting | **Retired (2026-12-12).** No sections; sign-in redirects to `/role-retired`. Billing, Payment History, Refunds, Transactions and Documents screens were removed with it. |
 
 **Front Office modules (2026-11-04).** Staff navigation separates Room Management
 (`room_rack`), Reservations (`reservations`), and Guest Management (`guests`).
@@ -2924,14 +2945,17 @@ cancel, reject — optimistic version).
 financial-execute | escalate-owner`, `POST housekeeping/[id]/prioritize`,
 `POST maintenance/[id]/escalate`.
 
-**Accounting** (`/api/accounting`): `GET ledger`;
+**Accounting** (`/api/accounting`, path kept; callers are now Manager/Owner/Front Desk per §6 — no
+Accounting role): `GET ledger`;
 `POST refunds/[id]/process | fail`; `POST cash-shifts` / `PATCH cash-shifts/[id]`;
 `POST reconciliations`; `POST adjustments`; `POST charges/[id]/reverse`; `POST documents`.
 
 **Admin** (`/api/admin`): `POST users`, `POST users/[id]/action`, `PATCH policy`,
 `PATCH rooms/[id]`, `GET data`.
 
-**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`.
+**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT correction-limit`
+(GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
+`manager_correction_limit_update`).
 
 **Catalog** (`/api/catalog`): `GET/POST request-types` + `PATCH/DELETE request-types/[id]`, `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `POST photos`,
 `GET/POST rooms` + `PATCH rooms/[id]` (physical-room roster and configuration, §6 — same RPCs as
@@ -3171,6 +3195,13 @@ this migration predates the initial schema.
 
 Honest inventory of what is **not** wired up yet (not prescriptions). Full split notes:
 `docs/lacking-of-the-system/`.
+
+- **Accounting retirement is unapplied (2026-12-12).** Migration
+  `20261212010000_retire_accounting_role` lives on branch `task-1-remove-accounting` and is
+  verified only on a local PostgreSQL 18 replay (`scripts/retire-accounting-db-test.mjs`). Hosted
+  Supabase still runs the Accounting RPC rules until it is applied. Existing `accounting` accounts
+  should be moved to another role by the Owner/Admin. Static prototype HTML under `public/prototypes`
+  and some historical copy still mention Accounting.
 
 - **Guest online checkout uses Xendit sandbox (§7.2.2).** Guests can choose a deposit or full stay payment
   during booking. Front Desk collects later balances. Staff record refunds with the transaction reference.

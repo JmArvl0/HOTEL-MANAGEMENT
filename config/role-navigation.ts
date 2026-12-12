@@ -14,7 +14,11 @@ export type Section = "overview" | "room_rack" | Resource | "reports" | Accounti
 //   existed); maintenance files work orders from its own queue.
 // - Payment History gives staff access to recorded payment status.
 // - Approvals & Escalations: manager command center; filing roles
-//   (front_desk/housekeeping/maintenance/accounting) see filed-by-me scope.
+//   (front_desk/housekeeping/maintenance) see filed-by-me scope.
+// - Accounting is retired. Front Desk keeps cashiering (Cash & Shifts); the
+//   Manager reviews folio corrections, drawer variances and refund status
+//   (Guest Folios, Cash & Shifts, Reconciliation). Finance exports and ledger
+//   sections the Manager does not need stay with the Owner's dashboard.
 
 export type NavGroupId = "workspace" | "front_office" | "operations" | "finance" | "management";
 
@@ -30,7 +34,7 @@ export type NavItem = { label: string; section: Section; roles?: Role[]; group: 
 
 export const NAV_ITEMS: NavItem[] = [
   { label: "Dashboard", section: "overview", group: "workspace" },
-  { label: "Hotel Operations", section: "hotel_operations", roles: ["front_desk","manager","housekeeping","maintenance","accounting"], group: "operations" },
+  { label: "Hotel Operations", section: "hotel_operations", roles: ["front_desk","manager","housekeeping","maintenance"], group: "operations" },
   { label: "Room Management", section: "room_rack", roles: ["front_desk", "manager", "owner"], group: "front_office" },
   { label: "Bookings", section: "reservations", group: "front_office" },
   // The legacy rooms route remains available for existing links; the room
@@ -39,20 +43,15 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Guest Management", section: "guests", group: "front_office" },
   { label: "Guest Requests", section: "guest_requests", roles: ["front_desk", "manager", "housekeeping"], group: "front_office" },
   { label: "Transportation", section: "transportation", roles: ["front_desk", "manager", "owner"], group: "front_office" },
-  { label: "Approvals & Escalations", section: "approvals", roles: ["manager", "front_desk", "housekeeping", "maintenance", "accounting"], group: "operations" },
+  { label: "Approvals & Escalations", section: "approvals", roles: ["manager", "front_desk", "housekeeping", "maintenance"], group: "operations" },
   { label: "Housekeeping", section: "housekeeping_tasks", group: "operations" },
   { label: "Maintenance", section: "maintenance_orders", group: "operations" },
   { label: "Hotel Supplies", section: "inventory", roles: ["manager", "housekeeping", "maintenance"], group: "operations" },
-  { label: "Reports", section: "reports", roles: ["manager", "accounting", "front_desk"], group: "operations" },
-  { label: "Billing", section: "invoices", roles: ["accounting"], group: "finance" },
-  { label: "Transactions", section: "transactions", roles: ["accounting"], group: "finance" },
-  { label: "Guest Folios", section: "folios", roles: ["accounting"], group: "finance" },
-  { label: "Payment History", section: "payments", roles: ["accounting"], group: "finance" },
-  { label: "Refunds", section: "refunds", roles: ["accounting"], group: "finance" },
-  { label: "Cash & Shifts", section: "cash_shifts", roles: ["front_desk", "accounting"], group: "finance" },
-  { label: "Reconciliation", section: "reconciliation", roles: ["accounting"], group: "finance" },
-  { label: "Financial Documents", section: "documents", roles: ["accounting"], group: "finance" },
-  { label: "Operational Handover", section: "team_operations", roles: ["manager", "front_desk", "housekeeping", "maintenance", "accounting"], group: "operations" },
+  { label: "Reports", section: "reports", roles: ["manager", "front_desk"], group: "operations" },
+  { label: "Guest Folios", section: "folios", roles: ["manager"], group: "finance" },
+  { label: "Cash & Shifts", section: "cash_shifts", roles: ["front_desk", "manager"], group: "finance" },
+  { label: "Drawer & Refund Review", section: "reconciliation", roles: ["manager"], group: "finance" },
+  { label: "Operational Handover", section: "team_operations", roles: ["manager", "front_desk", "housekeeping", "maintenance"], group: "operations" },
   { label: "Lost & Found", section: "lost_found", roles: ["manager", "front_desk", "housekeeping"], group: "operations" },
   { label: "Staff & Duty", section: "staff_duty", roles: ["manager"], group: "management" },
   { label: "Room Types & Photos", section: "room_types", roles: ["manager"], group: "management" },

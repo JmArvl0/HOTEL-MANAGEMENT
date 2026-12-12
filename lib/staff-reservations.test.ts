@@ -21,8 +21,9 @@ describe("staff reservation RBAC", () => {
     expect(canManageReservation("admin")).toBe(false);
     expect(canManageReservation("manager")).toBe(false);
   });
-  it("limits Accounting to financial reservation context without guest profiles", () => {
-    expect(canViewReservationFinancials("accounting")).toBe(true);
+  it("gives the retired Accounting role no reservation context or guest profiles", () => {
+    expect(canViewReservationFinancials("accounting")).toBe(false);
+    expect(canViewReservationFinancials("manager")).toBe(true);
     expect(canViewGuestContact("accounting")).toBe(false);
     expect(canAccess("accounting", "guests")).toBe(false);
     expect(accountingReservationFields).not.toContain("guest_email");

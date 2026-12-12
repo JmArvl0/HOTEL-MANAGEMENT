@@ -171,7 +171,7 @@ export default function OwnerCommandCenter({ data, error, busy, onRefresh, onNav
           <div><dt><button type="button" className="ocd-link" onClick={() => onNavigate("finance")}>Settled collections</button></dt><dd>{moneyText(money?.received)}</dd></div>
           <div><dt><button type="button" className="ocd-link" onClick={() => onNavigate("finance")}>Outstanding folio balance</button></dt><dd>{moneyText(money?.outstanding)}</dd></div>
         </dl>
-        <p className="ocd-note"><ShieldCheck size={14} aria-hidden="true" /> Read-only. Accounting owns collections, refunds, and reconciliation.</p>
+        <p className="ocd-note"><ShieldCheck size={14} aria-hidden="true" /> Read-only here. Front Desk collects payments; the day-close Manager corrects folios within your limit and reconciles drawers; Finance pays refunds.</p>
       </section>
     </div>
   </div>;

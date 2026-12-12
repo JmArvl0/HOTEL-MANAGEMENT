@@ -31,7 +31,8 @@ try {
   console.log("PASS only Owner can designate two eligible Managers with a versioned, audited change");
 
   assert.equal((await preview(users.front_desk)).canManage, false);
-  assert.equal((await preview(users.accounting)).canManage, true);
+  assert.equal((await preview(users.owner)).canManage, true);
+  await assert.rejects(preview(users.accounting), /HOTEL_FORBIDDEN/, "the retired Accounting role has no day-close authority");
   assert.equal((await preview(users.manager)).canManage, true);
   assert.equal((await preview(backup)).canManage, true);
   const activation = await activate(users.manager);
@@ -73,7 +74,7 @@ try {
   assert.equal((await preview(users.manager)).canManage, false);
   assert.equal((await preview(backup)).canManage, false);
   await assert.rejects(activate(backup), /OPERATING_DAY_FORBIDDEN/);
-  assert.equal((await preview(users.accounting)).canManage, true);
+  assert.equal((await preview(users.owner)).canManage, true);
   const audit = await db.query("select after_data from audit_logs where action='operating_day_coverage_update' and user_id=$1 order by created_at", [users.owner]);
   assert.equal(audit.rows.length, 2);
   assert.equal(audit.rows[1].after_data.reason, "Revoke rehearsal coverage");

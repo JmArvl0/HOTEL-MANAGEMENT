@@ -38,7 +38,9 @@ export function selectCashShifts(shifts: readonly CashRecord[]) {
   return { active: sorted.find(row => row.status === "open") ?? null, latestClosed: sorted.find(row => row.status === "closed" || row.status === "reconciled") ?? null };
 }
 export const canCloseDrawer = (shift: CashRecord, actorId: string, role: Role) =>
-  shift.status === "open" && (role === "accounting" || role === "front_desk" && shift.staff_user_id === actorId);
+  // The opener closes their own drawer; the day-close Manager or the Owner may count and
+  // close a drawer someone else left open (the RPC re-checks the Manager's designation).
+  shift.status === "open" && (role === "manager" || role === "owner" || role === "front_desk" && shift.staff_user_id === actorId);
 export function shiftCashBasis(shift: CashRecord, transactions: readonly CashRecord[]) {
   const linked = transactions.filter(row => String(row.cash_shift_id ?? "") === String(shift.id));
   const paid = linked.filter(row => row.status === "paid");

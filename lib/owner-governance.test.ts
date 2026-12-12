@@ -32,14 +32,18 @@ describe("Owner authority hierarchy", () => {
     const resources: Resource[] = ["reservations", "rooms", "guests", "guest_requests", "housekeeping_tasks", "maintenance_orders", "invoices", "payments", "refunds", "inventory", "staff"];
     for (const resource of resources) expect(canAccess("owner", resource), resource).toBe(true);
     expect(canViewAccountingLedger("owner")).toBe(true);
-    for (const capability of [canManageReservation, canCollectPayment, canPostFolioCharge, canProcessRefund, canAdjustFolio, canOperateCashShift, canIssueFinancialDocument, canReviewManagerApprovals, canRequestManagerApproval, canExecuteManagerApproval, canExecuteManagerFinancialApproval, canCoordinateOperations, canPerformHousekeeping]) expect(capability("owner")).toBe(false);
+    for (const capability of [canManageReservation, canCollectPayment, canPostFolioCharge, canProcessRefund, canOperateCashShift, canIssueFinancialDocument, canReviewManagerApprovals, canRequestManagerApproval, canExecuteManagerApproval, canCoordinateOperations, canPerformHousekeeping]) expect(capability("owner")).toBe(false);
+    // Folio corrections and financial approvals moved from the retired Accounting role to the Owner (no limit).
+    for (const capability of [canAdjustFolio, canExecuteManagerFinancialApproval]) expect(capability("owner")).toBe(true);
   });
 
   it("allows Owner to read report history without Front Desk or Maintenance execution", () => {
     const historyRoute = join("app/api/front-desk", "reports", "route.ts");
+    const overpaymentRoute = join("app/api/front-desk", "reservations", "[id]", "payment", "route.ts");
     for (const path of [...filesBelow("app/api/front-desk"), ...filesBelow("app/api/maintenance")]) {
-      if (path !== historyRoute) expect(read(path), path).not.toContain('"owner"');
+      if (path !== historyRoute && path !== overpaymentRoute) expect(read(path), path).not.toContain('"owner"');
     }
+    expect(read(overpaymentRoute)).toContain('if (!overpay && session.user.role !== "front_desk")');
     const [reportGet, reportPost] = read(historyRoute).split("export async function POST");
     expect(reportGet).toContain('role === "owner"');
     expect(reportGet).toContain("if (!canGenerateFrontDeskReport(role))");

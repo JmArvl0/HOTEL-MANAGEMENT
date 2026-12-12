@@ -20,16 +20,17 @@ describe("staff cash and shift prototype", () => {
     expect(screen.queryByText("Expected cash")).toBeNull();
   });
 
-  it("separates Front Desk count, Accounting reconciliation, and Owner read access", () => {
+  it("separates Front Desk count, Manager reconciliation, and the Owner snapshot", () => {
     render(<StaffCashShiftsPrototype />);
     fireEvent.click(screen.getByRole("button", { name: /Count drawer/ }));
     expect(screen.getByRole("spinbutton", { name: "Physical cash counted (PHP)" })).toBeTruthy();
-    fireEvent.change(account(), { target: { value: "accounting" } });
+    expect(screen.queryByRole("option", { name: "Accounting" })).toBeNull();
+    fireEvent.change(account(), { target: { value: "manager" } });
     expect(screen.queryByRole("spinbutton", { name: "Physical cash counted (PHP)" })).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: /CS-0612/ })[0]);
     expect(screen.getByRole("button", { name: "Preview review" })).toBeTruthy();
     fireEvent.change(account(), { target: { value: "owner" } });
-    expect(screen.getByText("READ-ONLY FINANCE SNAPSHOT")).toBeTruthy();
+    expect(screen.getByText("OWNER FINANCE SNAPSHOT")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Preview review" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Count drawer/ })).toBeNull();
   });

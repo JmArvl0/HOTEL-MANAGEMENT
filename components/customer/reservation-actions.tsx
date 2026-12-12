@@ -171,7 +171,7 @@ export function ReservationActions({
         title: "Reservation cancelled",
         detail:
           refund > 0
-            ? "Your reservation has been cancelled. Your eligible refund has been sent to Accounting for processing."
+            ? "Your reservation has been cancelled. Your eligible refund has been sent to Finance for processing."
             : "Your reservation has been cancelled. No refund is due under the applicable cancellation policy.",
         tone: "success",
       });
@@ -349,7 +349,7 @@ export function ReservationActions({
                 </div>
                 <div>
                   <dt>Refund processing</dt>
-                  <dd>Eligible refunds are processed by Accounting and can be tracked in Payments &amp; Folio.</dd>
+                  <dd>Eligible refunds are processed by Finance and can be tracked in Payments &amp; Folio.</dd>
                 </div>
               </dl>
               <p className="summary-note">{preview.data.policySummary}</p>

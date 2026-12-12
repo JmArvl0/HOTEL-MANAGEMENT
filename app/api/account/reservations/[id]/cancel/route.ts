@@ -102,7 +102,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       title: "Reservation cancelled",
       detail:
         eligible > 0
-          ? "Your eligible refund has been sent to Accounting for processing."
+          ? "Your eligible refund has been sent to Finance for processing."
           : "No refund is due under the policy that applied to this reservation.",
       href: `/my-reservations/${id}`,
     },
@@ -112,7 +112,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       heading: "Reservation cancelled",
       bodyHtml:
         eligible > 0
-          ? "Your reservation has been cancelled. Your eligible refund has been sent to Accounting for processing — track it in Payments & Folio."
+          ? "Your reservation has been cancelled. Your eligible refund has been sent to Finance for processing — track it in Payments & Folio."
           : "Your reservation has been cancelled. No refund is due under the policy that applied to this reservation.",
     },
   );

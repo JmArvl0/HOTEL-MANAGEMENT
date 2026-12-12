@@ -8,7 +8,6 @@ const roles = [
   ['Front Desk', 'front_desk'],
   ['Housekeeping', 'housekeeping'],
   ['Maintenance', 'maintenance'],
-  ['Accounting', 'accounting'],
   ['Manager', 'manager'],
   ['Owner', 'owner'],
   ['System Administrator', 'admin'],

@@ -51,7 +51,7 @@ export async function POST(request: Request, context: Context) {
     if (result.error?.message.includes("TRANSPORTATION_FARE_CHANGED"))
       return pickupJson({ error: "The Fleet fare changed or is awaiting confirmation. Refresh and review the fare again." }, 409);
     if (result.error?.message.includes("TRANSPORTATION_RESERVATION_NOT_READY"))
-      return pickupJson({ error: "This stay no longer accepts ride charges. Contact Accounting for help." }, 409);
+      return pickupJson({ error: "This stay no longer accepts ride charges. Contact Front Desk for help." }, 409);
     if (result.error) return pickupJson({ error: "Unable to add the fare to the guest folio. Check the folio before retrying." }, 503);
     return pickupJson(result.data);
   }

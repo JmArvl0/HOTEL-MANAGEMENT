@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { guardFailed, guardFinancial } from "@/lib/financial-route";
-import { canOperateCashShift } from "@/lib/permissions";
+import { canCloseAnyCashShift, canOperateCashShift } from "@/lib/permissions";
 import { readAllRows } from "@/lib/read-all-rows";
 
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
-  const context = await guardFinancial(canOperateCashShift, "Cash handling access required.");
+  const context = await guardFinancial(role => canOperateCashShift(role) || canCloseAnyCashShift(role), "Cash handling access required.");
   if (guardFailed(context)) return context;
   const id = (await params).id;
   try {

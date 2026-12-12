@@ -76,11 +76,13 @@ describe("refund retry semantics", () => {
 
 // ------------------------------------------------------------------- RBAC matrix (spec 6, 89, 99)
 describe("financial RBAC matrix", () => {
-  it("limits refunds, adjustments, overpayment acceptance and reconciliation to financial authority", () => {
-    for (const can of [canProcessRefund, canAdjustFolio, canAcceptOverpayment, canReconcileFinancials]) expect(allowedBy(can)).toEqual(["accounting"]);
+  it("limits adjustments, overpayment acceptance and reconciliation to the Owner and day-close Manager", () => {
+    for (const can of [canAdjustFolio, canAcceptOverpayment, canReconcileFinancials]) expect(allowedBy(can)).toEqual(["manager", "owner"]);
+    expect(allowedBy(canProcessRefund)).toEqual([]);
+    for (const can of [canAdjustFolio, canAcceptOverpayment, canReconcileFinancials]) expect(can("accounting")).toBe(false);
   });
-  it("lets any cash handler collect payments, run a shift and issue a document", () => {
-    for (const can of [canCollectPayment, canOperateCashShift, canIssueFinancialDocument]) expect(allowedBy(can)).toEqual(["accounting", "front_desk"]);
+  it("keeps cashiering (payments, drawer, documents) with Front Desk", () => {
+    for (const can of [canCollectPayment, canOperateCashShift, canIssueFinancialDocument]) expect(allowedBy(can)).toEqual(["front_desk"]);
   });
   it("keeps operational charge posting away from Accounting", () => { expect(allowedBy(canPostFolioCharge)).toEqual(["front_desk"]); expect(canPostFolioCharge("accounting")).toBe(false); });
   it("denies every financial capability to housekeeping, maintenance and guests", () => {
@@ -304,7 +306,7 @@ describe("restored shared cash-shift controls", () => {
   it("restores close controls and explains shared-drawer sign-out", () => {
     expect(dashboard).not.toContain("CASH_SHIFT_CLOSE_SUSPENDED");
     expect(dashboard).toContain("Shared drawer is open");
-    expect(dashboard).toContain("Only the opener or Accounting can close it");
+    expect(dashboard).toContain("Only the opener, the day-close Manager or the Owner can close it");
   });
   it("retains authorized close and reconciliation RPC paths", () => {
     expect(patchRoute).not.toContain("Shift closing is temporarily suspended");

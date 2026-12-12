@@ -39,8 +39,13 @@ describe("cash close follow-up reads", () => {
     expect(data.reportDate).toBe("2026-11-04"); expect(data.includesClose).toBe(false);
     expect(data.report).toEqual({ id: "report", status: "submitted", submittedAt: "2026-11-03T19:00:00Z" });
   });
-  it("never queries daily reports for Accounting", async () => {
+  it("refuses the retired Accounting role", async () => {
     state.role = "accounting";
+    expect((await read()).status).toBe(403);
+    expect(state.reads).toEqual([]);
+  });
+  it("never queries daily reports for the reviewing Manager", async () => {
+    state.role = "manager";
     const { data } = await (await read()).json();
     expect(data.handovers).toEqual([]); expect(data.report).toBeNull();
     expect(state.reads).not.toContain("front_desk_reports");
@@ -57,7 +62,7 @@ describe("cash close follow-up reads", () => {
     expect((await read()).status).toBe(503);
   });
   it("retains cash-handling authorization", async () => {
-    state.role = "owner";
+    state.role = "housekeeping";
     expect((await read()).status).toBe(403); expect(state.reads).toEqual([]);
   });
 });

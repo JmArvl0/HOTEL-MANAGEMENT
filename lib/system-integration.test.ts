@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { canAccess, canManageReservation, canPerformHousekeeping, canProcessRefund, canReviewManagerApprovals } from "@/lib/permissions";
+import { canAccess, canAdjustFolio, canManageReservation, canPerformHousekeeping, canProcessRefund, canReviewManagerApprovals } from "@/lib/permissions";
 
 const read=(path:string)=>readFileSync(path,"utf8");
 const migration=read("supabase/migrations/20260903010000_system_integration_hardening.sql");
@@ -21,8 +21,10 @@ describe("system-wide integration hardening",()=>{
     expect(canManageReservation("admin")).toBe(false);
     expect(canPerformHousekeeping("housekeeping")).toBe(true);
     expect(canPerformHousekeeping("owner")).toBe(false);
-    expect(canProcessRefund("accounting")).toBe(true);
-    expect(canProcessRefund("manager")).toBe(false);
+    expect(canProcessRefund("accounting")).toBe(false);
+    expect(canProcessRefund("owner")).toBe(false);
+    expect(canAdjustFolio("manager")).toBe(true);
+    expect(canAdjustFolio("accounting")).toBe(false);
     expect(canReviewManagerApprovals("manager")).toBe(true);
     expect(canReviewManagerApprovals("owner")).toBe(false);
     expect(canAccess("guest","reservations")).toBe(true);

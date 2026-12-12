@@ -15,7 +15,7 @@ export const workforceEventSchema = z.object({
   observedAt: timestamp,
   validUntil: timestamp,
   employmentActive: z.boolean(),
-  department: z.enum(["manager", "front_desk", "housekeeping", "maintenance", "accounting"]),
+  department: z.enum(["manager", "front_desk", "housekeeping", "maintenance"]),
   attendance: z.enum(["clocked_in", "clocked_out", "on_break", "on_leave"]),
   shift: z.object({ startsAt: timestamp, endsAt: timestamp }).strict().nullable(),
 }).strict().superRefine((event, ctx) => {

@@ -1,5 +1,13 @@
 # Current Status
 
+## Accounting role retired (2026-12-12, branch `task-1-remove-accounting`; migration not applied)
+
+Front Desk keeps cashiering. The designated day-close Manager handles folio corrections
+up to the Owner's limit (default PHP 5,000), overpayments, drawer review and the operating
+day. The Owner has no limit and alone handles fees, exports, Xendit and Finance outcomes.
+Refund payouts stay with Finance. Migration `20261212010000_retire_accounting_role` is
+verified on local PostgreSQL 18 only. See [[2026-12-12 - Retire Accounting Role]].
+
 ## Audit fixes and Finance handoff (2026-12-09, merged to main; migrations not applied)
 
 Branch `audit-fixes-finance-handoff` carries audit items A-J and six unapplied migrations

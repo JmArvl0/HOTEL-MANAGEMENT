@@ -148,9 +148,9 @@ try {
     const r = await refundFixture();
     await one("finance_record_handoff_outcome", { p_handoff_id: r.handoff.id, p_status: "accepted", p_reference: "FIN-ACK", p_note: null,
       p_idempotency_key: randomUUID(), p_actor: null, p_channel: "finance" });
-    await rpc(db, "process_refund", { p_refund_id: r.refund.id, p_staff_user_id: f.users.accounting, p_reference: "Counter refund" });
+    await rpc(db, "process_refund", { p_refund_id: r.refund.id, p_staff_user_id: f.users.owner, p_reference: "Counter refund" });
     const { rows: [h] } = await db.query("select status,decided_via,finance_reference,decided_by from finance_handoffs where id=$1", [r.handoff.id]);
-    assert.deepEqual(h, { status: "paid", decided_via: "hotel_refund", finance_reference: "Counter refund", decided_by: f.users.accounting });
+    assert.deepEqual(h, { status: "paid", decided_via: "hotel_refund", finance_reference: "Counter refund", decided_by: f.users.owner });
   });
 
   await test("Owner can preview and manage the day; unreconciled drawers warn instead of blocking", async () => {

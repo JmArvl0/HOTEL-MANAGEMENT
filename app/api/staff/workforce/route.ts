@@ -7,7 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { readWorkforceJson, workforceConfiguration } from "@/lib/workforce-contract";
 
-const readers = new Set(["owner", "admin", "manager", "front_desk", "housekeeping", "maintenance", "accounting"]);
+const readers = new Set(["owner", "admin", "manager", "front_desk", "housekeeping", "maintenance"]);
 async function context(manage = false) {
   const session = await getServerSession(authOptions);
   if (!session || session.user.disabled) return publicJson({ error: "Please sign in to continue." }, { status: 401 });

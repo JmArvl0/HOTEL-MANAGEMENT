@@ -41,7 +41,7 @@ export default function TeamOperationsPanel({ role, actorId, onOpenSource }: { r
   }
   async function handover() {
     const v = await dialogs.askForm({ title: "Submit a handover", description: "Link the existing record and assign follow-up. Keep the note within your department; omit payment credentials and guest identity documents.", fields: [
-      { key: "sourceType", label: "Source", type: "select", required: true, options: ["reservation", "guest_request", "housekeeping", "maintenance", ...(role === "front_desk" || role === "accounting" ? ["cash_shift"] : [])].map(value => ({ value, label: value.replaceAll("_", " ") })) },
+      { key: "sourceType", label: "Source", type: "select", required: true, options: ["reservation", "guest_request", "housekeeping", "maintenance", ...(role === "front_desk" ? ["cash_shift"] : [])].map(value => ({ value, label: value.replaceAll("_", " ") })) },
       { key: "sourceId", label: "Source record ID", type: "text", required: true },
       { key: "followUpId", label: "Follow-up owner", type: "select", required: true, options: (data?.staff ?? []).map(s => ({ value: s.id, label: s.name })) },
       { key: "summary", label: "What needs attention?", type: "textarea", required: true }

@@ -4,7 +4,7 @@ import type { AiModuleId } from "./module-metadata";
 import placementMap from "@/public/prototypes/haven-ai-system-preview-data.json";
 
 export type Placement = { name: string; purpose: string; description: string };
-const STAFF_ROLES = ["front_desk", "housekeeping", "maintenance", "accounting", "manager", "owner", "admin"] as const;
+const STAFF_ROLES = ["front_desk", "housekeeping", "maintenance", "manager", "owner", "admin"] as const;
 type StaffRole = (typeof STAFF_ROLES)[number];
 const placements = placementMap as Record<StaffRole, Placement[]>;
 
@@ -42,7 +42,8 @@ export function placementForRole(role: Role, moduleName: string): Placement | nu
     if (name === "payment history") return paymentHistory;
   }
   const source = Object.hasOwn(placementAliases, name) ? placementAliases[name] : name;
-  return placements[role].find(({ name }) => name.toLowerCase() === source) ?? null;
+  if (!Object.hasOwn(placements, role)) return null;
+  return placements[role as StaffRole].find(({ name }) => name.toLowerCase() === source) ?? null;
 }
 
 export function liveModuleNames(role: Role): string[] {
@@ -60,14 +61,13 @@ const directContexts: Partial<Record<string, AiModuleId>> = {
   "Bookings": "front_desk", "Room Management": "front_desk", "Transportation": "front_desk",
   "Housekeeping": "housekeeping", "Maintenance": "maintenance", "Hotel Supplies": "inventory",
   "Guest Requests": "guest_requests", "Lost & Found": "lost_found",
-  "Refunds": "accounting", "Financial Documents": "accounting", "Guest Folios": "accounting",
-  "Transactions": "accounting", "Payment History": "accounting",
+  "Guest Folios": "accounting", "Drawer & Refund Review": "accounting",
 };
 
 export function contextIdForPlacement(role: Role, moduleName: string): AiModuleId | null {
   if (!placementForRole(role, moduleName)) return null;
   if (["Dashboard", "Hotel Operations", "Operational Handover"].includes(moduleName)) {
-    return ({ front_desk: "front_desk", housekeeping: "housekeeping", maintenance: "maintenance", accounting: "accounting", manager: "front_desk" } as Partial<Record<Role, AiModuleId>>)[role] ?? null;
+    return ({ front_desk: "front_desk", housekeeping: "housekeeping", maintenance: "maintenance", manager: "front_desk" } as Partial<Record<Role, AiModuleId>>)[role] ?? null;
   }
   return directContexts[moduleName] ?? null;
 }

@@ -27,13 +27,13 @@ describe("cash action HTTP destinations", () => {
     expect(state.rpc).toHaveBeenCalledExactlyOnceWith("close_cash_count_draft", { p_shift_id: "33333333-3333-4333-8333-333333333333", p_version: 2, p_idempotency_key: key, p_staff_user_id: actor });
     expect(await res.json()).toEqual({ data: { status: "closed", expectedCash: 3000, actualCash: 2750, variance: -250 } });
   });
-  it("sends Accounting review to cash reconciliation rather than statement reconciliation", async () => {
-    state.role = "accounting";
+  it.each<Role>(["manager", "owner"])("sends %s review to cash reconciliation rather than statement reconciliation", async role => {
+    state.role = role;
     const res = await PATCH(request({ action: "reconcile", notes: "Reviewed shortage" }), params);
     expect(res.status).toBe(200);
     expect(state.rpc).toHaveBeenCalledExactlyOnceWith("accounting_reconcile_cash_shift", { p_shift_id: "33333333-3333-4333-8333-333333333333", p_staff_user_id: actor, p_notes: "Reviewed shortage" });
   });
-  it.each<Role>(["front_desk", "manager", "guest", "owner", "admin"])("rejects %s cash reconciliation before any database call", async role => {
+  it.each<Role>(["front_desk", "accounting", "guest", "housekeeping", "admin"])("rejects %s cash reconciliation before any database call", async role => {
     state.role = role;
     expect((await PATCH(request({ action: "reconcile", notes: "Review" }), params)).status).toBe(403);
     expect(state.rpc).not.toHaveBeenCalled();

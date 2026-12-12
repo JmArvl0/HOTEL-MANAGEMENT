@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Role-based Overview composition: every staff role sees the information
 // hierarchy its job needs — operational roles get actionable queues instead
-// of the occupancy chart, accounting gets financial queues, the manager keeps
+// of the occupancy chart, the retired accounting role gets none, the manager keeps
 // decisions-first analytics. KPI values come from the same DashboardData
 // payload; this test pins structure and guards, never the numbers.
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,12 +87,10 @@ describe("Overview role composition", () => {
     expect(onOpenRack.mock.calls).toEqual([["arrivals", "arrivals"], ["departures", "departures"], ["in_house", "in_house"]]);
   });
 
-  it("accounting gets financial cards and actions, no occupancy chart", () => {
-    show("accounting", ["overview", "payments", "refunds", "reconciliation", "documents", "folios", "approvals"]);
-    expect(screen.queryByText(/deposits awaiting verification/i)).toBeNull();
-    expect(screen.getByText("Pending refunds")).toBeTruthy();
-    expect(screen.getByText("Pending financial actions")).toBeTruthy();
-    expect(screen.queryByText("Booked occupancy this week")).toBeNull();
+  it("the retired accounting role gets no financial cards or actions", () => {
+    show("accounting", ["overview"]);
+    expect(screen.queryByText("Pending refunds")).toBeNull();
+    expect(screen.queryByText("Pending financial actions")).toBeNull();
   });
 
   it("housekeeping gets a task-first panel and no occupancy chart", () => {
@@ -112,10 +110,12 @@ describe("Overview role composition", () => {
   it("action items navigate to their existing module sections", () => {
     const setSection = vi.fn();
     render(
-      <Overview data={data} setSection={setSection} allowed={["overview", "payments", "refunds", "reconciliation"] as never} role="accounting" onScan={() => {}} />
+      <Overview data={data} setSection={setSection} allowed={["overview", "approvals", "reconciliation"] as never} role="manager" onScan={() => {}} />
     );
-    fireEvent.click(screen.getByText(/awaiting action/));
-    expect(setSection).toHaveBeenCalledWith("refunds");
+    fireEvent.click(screen.getByText("Drawer & refund review"));
+    expect(setSection).toHaveBeenCalledWith("reconciliation");
+    fireEvent.click(screen.getByText(/pending approvals/));
+    expect(setSection).toHaveBeenCalledWith("approvals");
   });
 
   it("front-desk queue buttons deep-link into the room reservations board tabs", () => {

@@ -24,7 +24,7 @@ export default function CashCloseNextSteps({ shift, role, onCreateHandover, onOp
   return <section className="cash-surface cash-next-steps" aria-label="Drawer closed next steps">
     <header className="cash-panel-heading"><div><h2>Drawer closed — next steps</h2><p>#{String(shift.id).slice(0, 8)} · {cashDate(shift.closed_at)} · Recorded variance {cashMoney(shift.variance)}</p></div><button className="cash-text-action" onClick={() => setRetry(value => value + 1)}>Refresh next steps</button></header>
     <div className="cash-next-steps-body">
-      <p><strong>Accounting review:</strong> {shift.status === "reconciled" ? "Reconciled" : "Awaiting reconciliation"}. The original count and variance remain recorded.</p>
+      <p><strong>Manager review:</strong> {shift.status === "reconciled" ? "Reconciled" : "Awaiting reconciliation"}. The original count and variance remain recorded.</p>
       {error ? <p role="alert">{error}</p> : !data ? <p role="status">Checking saved follow-up and report status…</p> : <>
         <div><h3>Operational follow-up</h3><p>{data.handovers.length ? data.handovers.length + " unresolved handover(s) for this drawer in your department." : "No unresolved handover for this drawer in your department."}</p>
           {data.handovers.slice(0, 3).map(handover => <p key={handover.id}><button className="cash-text-action" onClick={() => onOpenHandovers(handover.id)}>{handover.summary}</button></p>)}

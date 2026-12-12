@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Accounting role retired (2026-12-12, branch `task-1-remove-accounting`)
+
+Accounting is removed from the product; its duties move to the designated day-close
+Manager (within an Owner-set correction limit) and the Owner. One new migration,
+`20261212010000_retire_accounting_role`, is NOT applied. Typecheck is clean, 2,996 tests
+pass, and the new DB test passes 12/12 with no DB test regressions. Not merged into main.
+See [[2026-12-12 - Retire Accounting Role]].
+
 ## SMTP guest email (2026-12-12)
 
 The server now sends guest and account email through the same SMTP service.

@@ -178,7 +178,7 @@ export default function TransportationPanel({ role, initialQueue = "all" }: { ro
     if (action === "CANCEL" || action === "REJECT") {
       const reason = await dialogs.askPrompt({
         title: action === "CANCEL" ? "Cancel transportation request" : "Reject transportation request",
-        message: action === "CANCEL" ? "The request history is kept; the guest sees the cancellation and reason. Any fare already posted is reversed by Accounting." : "Rejection records why the hotel cannot take this request.",
+        message: action === "CANCEL" ? "The request history is kept; the guest sees the cancellation and reason. Any fare already posted is reversed by the Manager or Owner." : "Rejection records why the hotel cannot take this request.",
         label: "Reason", multiline: true, rows: 3, required: true, validation: required("Please enter a reason."),
       });
       if (!reason) return;

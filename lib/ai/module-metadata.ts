@@ -86,9 +86,11 @@ export const AI_MODULE_METADATA: Record<AiModuleId, ModuleMetadata> = {
     topics: [{ id: "open_work", label: "Open work" }, { id: "blockers", label: "Room blockers" }, { id: "priority", label: "Priority work" }]
   },
   accounting: {
-    id: "accounting", label: "Accounting Operations Summary",
+    // Module id kept for stored assistant history; the Accounting role is retired and the
+    // Manager now reviews folio corrections, drawers and refund status.
+    id: "accounting", label: "Finance Review Summary",
     description: "Summarizes authorized payment and refund aggregates without exposing guest records.",
-    roles: ["accounting"], enabled: true, rateLimit: { limit: 10, windowMinutes: 10 },
+    roles: ["manager"], enabled: true, rateLimit: { limit: 10, windowMinutes: 10 },
     topics: [{ id: "verification", label: "Payment verification" }, { id: "refunds", label: "Refunds" }, { id: "balances", label: "Balances" }]
   },
   inventory: {
@@ -114,13 +116,14 @@ export const AI_MODULE_METADATA: Record<AiModuleId, ModuleMetadata> = {
 const WORKSPACE_MODULES: Record<string, AiModuleId> = {
   housekeeping_tasks: "housekeeping",
   maintenance_orders: "maintenance",
-  transactions: "accounting",
+  folios: "accounting",
+  reconciliation: "accounting",
   inventory: "inventory",
   guest_requests: "guest_requests",
   lost_found: "lost_found"
 };
 
 export function visibleModuleForSection(section: string, role: Role): AiModuleId | null {
-  const id = section === "overview" && role === "accounting" ? "accounting" : WORKSPACE_MODULES[section];
+  const id = WORKSPACE_MODULES[section];
   return id && AI_MODULE_METADATA[id].enabled && AI_MODULE_METADATA[id].roles.includes(role) ? id : null;
 }

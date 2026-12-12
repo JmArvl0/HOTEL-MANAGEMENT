@@ -8,7 +8,9 @@ const { db } = suite;
 const one = async (connection, name, args) => (await rpc(connection, name, args))[0];
 try {
   const f = await hotelFixture(db);
-  const actor = f.users.accounting;
+  // Owner stands in for the retired Accounting role: closes another opener's drawer,
+  // reconciles it and closes the day. Front Desk opens drawers.
+  const actor = f.users.owner;
   await db.query("update hotel_operational_policies set operating_date=hotel_today()-1 where key='default'");
   const { accounting_open_cash_shift: { shiftId } } = await one(db, "accounting_open_cash_shift", {
     p_staff_user_id: f.users.front_desk, p_location: "Test drawer", p_opening_amount: 1000,
@@ -115,7 +117,7 @@ try {
   assert.equal((await db.query("select count(*)::int n from refund_attempts where refund_request_id in ($1,$2)", [cashId, noncashId])).rows[0].n, 2);
 
   const { accounting_open_cash_shift: { shiftId: replacement } } = await one(db, "accounting_open_cash_shift", {
-    p_staff_user_id: actor, p_location: "Replacement drawer", p_opening_amount: 0,
+    p_staff_user_id: f.users.front_desk, p_location: "Replacement drawer", p_opening_amount: 0,
   });
   await assert.rejects(one(db, "process_refund", { ...cash, p_refund_id: staleId }), /REFUND_DRAWER_CHANGED/);
   assert.equal((await db.query("select status from refund_requests where id=$1", [staleId])).rows[0].status, "pending");

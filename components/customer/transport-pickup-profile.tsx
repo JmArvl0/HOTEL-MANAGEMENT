@@ -131,10 +131,10 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
               {fleet.fare.postedAmount != null ? <>
                 <p>{fleet.fare.postedAmount === 0 ? "No charge due" : `Fare posted · ${formatPeso(fleet.fare.postedAmount)}`}</p>
                 {fleet.fare.quote && fleet.fare.quote.amountMinor !== Math.round(fleet.fare.postedAmount * 100) &&
-                  <p>Fleet now reports {formatPeso(fleet.fare.quote.amountMinor / 100)}. Ask Accounting to review the difference.</p>}
+                  <p>Fleet now reports {formatPeso(fleet.fare.quote.amountMinor / 100)}. Ask the Manager to review the difference.</p>}
               </> : fleet.fare.quote ? <>
                 <p>Fleet fare · {formatPeso(fleet.fare.quote.amountMinor / 100)}</p>
-                {fleet.fare.canPost ? <p>Confirm after agreeing the final fare with the guest.</p> : <p>Contact Accounting to review this fare.</p>}
+                {fleet.fare.canPost ? <p>Confirm after agreeing the final fare with the guest.</p> : <p>Contact the Manager to review this fare.</p>}
                 {canPrepare && fleet.fare.canPost && <button type="button" className="btn btn-soft" disabled={busy}
                   onClick={() => act({ action: "confirmFare", revision: fleet.fare?.quote?.revision })}>
                   {fleet.fare.quote.amountMinor === 0 ? "Confirm no charge" : `Confirm ${formatPeso(fleet.fare.quote.amountMinor / 100)} on folio`}

@@ -1,11 +1,11 @@
 // Navigation domain-separation contracts. config/role-navigation.ts is the
 // single structural authority; manager-dashboard-client derives icons only.
 // These tests pin the redundancy eliminations: no dead maintenance tab, one
-// room grid, accounting-only verification authority, scoped filer approvals.
+// room grid, retired Accounting role, scoped filer approvals.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { NAV_GROUPS, NAV_ITEMS, groupedNav } from "@/config/role-navigation";
+import { NAV_GROUPS, NAV_ITEMS, groupedNav, staffSections } from "@/config/role-navigation";
 import { canAccess, canReviewManagerApprovals } from "@/lib/permissions";
 import type { Resource, Role } from "@/lib/types";
 
@@ -39,9 +39,10 @@ describe("role navigation structure", () => {
     expect(item?.roles).toEqual(["manager", "front_desk", "housekeeping"]);
   });
 
-  it("keeps property payment history with Accounting", () => {
-    expect(NAV_ITEMS.find((item) => item.section === "payments")?.label).toBe("Payment History");
-    expect(canAccess("accounting", "payments")).toBe(true);
+  it("retires the property payment history screen with the Accounting role", () => {
+    expect(NAV_ITEMS.find((item) => item.section === "payments")).toBeUndefined();
+    expect(canAccess("accounting", "payments")).toBe(false);
+    expect(canAccess("owner", "payments")).toBe(true);
     expect(canAccess("front_desk", "payments")).toBe(false);
     expect(canAccess("manager", "payments")).toBe(false);
   });
@@ -49,12 +50,17 @@ describe("role navigation structure", () => {
   it("gives Front Desk the drawer and keeps property billing separate", () => {
     expect(sectionsFor("front_desk")).toContain("cash_shifts");
     for (const section of ["invoices", "transactions", "folios", "payments", "documents"]) expect(sectionsFor("front_desk")).not.toContain(section);
-    expect(sectionsFor("accounting")).toContain("invoices");
-    for (const role of ["front_desk", "manager", "housekeeping", "maintenance"] as const) {
+    expect(staffSections("accounting")).toEqual([]);
+    for (const role of ["front_desk", "manager", "housekeeping", "maintenance", "accounting"] as const) {
       expect(sectionsFor(role)).not.toContain("invoices");
       expect(canAccess(role, "invoices")).toBe(false);
     }
-    expect(canAccess("accounting", "invoices")).toBe(true);
+  });
+
+  it("moves folio corrections, drawer review and refund status to the Manager workspace", () => {
+    for (const section of ["folios", "cash_shifts", "reconciliation"]) expect(sectionsFor("manager")).toContain(section);
+    for (const section of ["payments", "transactions", "documents", "refunds"]) expect(sectionsFor("manager")).not.toContain(section);
+    expect(NAV_ITEMS.find((item) => item.section === "reconciliation")?.label).toBe("Drawer & Refund Review");
   });
 
   it("approval review authority stays with the manager", () => {

@@ -40,7 +40,7 @@ export async function POST(request: Request) {
       if (outcome.outcome === "confirmed" || outcome.outcome === "already_paid") {
         scheduleFleetDelivery(supabase, { reservationId: attempt.reservationId });
       }
-      const message = outcome.outcome === "review_required" ? "Accounting is reviewing this payment. Please avoid paying again." : undefined;
+      const message = outcome.outcome === "review_required" ? "The hotel is reviewing this payment. Please avoid paying again." : undefined;
       return publicJson({ data: { confirmationUrl }, message });
     } catch { return publicJson({ error: "We couldn't check your existing payment attempt. Try again shortly to reopen it; please don't start another payment." }, { status: 503 }); }
   }

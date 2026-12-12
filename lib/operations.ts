@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Role } from "@/lib/types";
 
-export const OPERATIONAL_ROLES: Role[] = ["manager", "front_desk", "housekeeping", "maintenance", "accounting"];
+export const OPERATIONAL_ROLES: Role[] = ["manager", "front_desk", "housekeeping", "maintenance"];
 export const LOST_FOUND_ROLES: Role[] = ["manager", "front_desk", "housekeeping"];
 const id = z.string().uuid();
 const version = z.number().int().positive();
