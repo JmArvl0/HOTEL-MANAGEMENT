@@ -76,10 +76,11 @@ describe("Housekeeper Home", () => {
     expect(screen.queryByRole("region", { name: "My guest requests" })).toBeNull();
   });
 
-  it("sends a request already started as a room task back to Tasks", async () => {
-    await show({ tasks: [requestTask({ status: "in_progress" })], requests: [request()] });
-    fireEvent.click(within(await section("My guest requests")).getByRole("button", { name: /Finish in Tasks/ }));
-    expect(onOpenTasks).toHaveBeenCalledWith("205");
+  it("offers Complete for a request already started from Tasks", async () => {
+    const fetchMock = await show({ tasks: [requestTask({ status: "in_progress" })], requests: [request()] });
+    fireEvent.click(within(await section("My guest requests")).getByRole("button", { name: "Complete: Extra towels, room 205" }));
+    expect(await screen.findByText("Request completed.")).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith("/api/guest-requests/g1/progress", expect.objectContaining({ body: JSON.stringify({ action: "complete" }) }));
   });
 
   it("lists Do Not Disturb stayovers with the time it was set", async () => {

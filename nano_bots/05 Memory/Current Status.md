@@ -3,8 +3,8 @@
 ## Housekeeper Home (2026-12-12, branch `task-6-housekeeper-home`; not merged)
 
 Home now explains every priority card and adds re-cleans, my guest requests, Do Not Disturb rooms
-and low supplies, each hidden when empty. Open gap: completing a guest request leaves its linked
-room task open. See [[2026-12-12 - Housekeeper Home]].
+and low supplies, each hidden when empty. Completing a guest request
+now also completes its room task (migration `20261212020000`, not applied to the hosted database). See [[2026-12-12 - Housekeeper Home]].
 
 ## Room card price clarity (2026-12-12, branch `task-5-room-card-price-clarity`; not merged)
 

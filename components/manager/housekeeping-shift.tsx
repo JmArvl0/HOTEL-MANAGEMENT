@@ -186,15 +186,13 @@ export default function HousekeepingShift({ userId, staffName, onOpenTasks, onSt
           </HomeSection>}
           {(requests.length > 0 || requestMessage) && <HomeSection id="hk-requests-heading" title="My guest requests">
             {requestMessage && <p role={requestMessage.error ? "alert" : "status"} className="hk-shift-status">{requestMessage.text}</p>}
-            {requests.map(({ request, taskStarted, room }) => {
-              const started = request.status === "in_progress";
+            {requests.map(({ request, started, room }) => {
               const due = homeTime(request.due_at, now);
               const name = `${String(request.request)}${room ? `, room ${room}` : ""}`;
               return <article className="hk-shift-next hk-shift-row" key={request.id}>
                 <div><h3>{String(request.request)}</h3><p>{room && `Room ${room}`}{due && ` · Due ${due}`}{started && " · In progress"}</p></div>
-                {taskStarted ? <button type="button" className="hk-shift-link" aria-label={`Finish in Tasks: ${name}`} onClick={() => onOpenTasks(room)}>Finish in Tasks <ArrowRight size={14} aria-hidden="true" /></button>
-                  : <button type="button" className="table-action" aria-label={`${started ? "Complete" : "Start"}: ${name}`} disabled={busyRequest !== null}
-                    onClick={() => void progressRequest(String(request.id), started ? "complete" : "start")}>{busyRequest === request.id ? "Saving…" : started ? "Complete" : "Start"}</button>}
+                <button type="button" className="table-action" aria-label={`${started ? "Complete" : "Start"}: ${name}`} disabled={busyRequest !== null}
+                  onClick={() => void progressRequest(String(request.id), started ? "complete" : "start")}>{busyRequest === request.id ? "Saving…" : started ? "Complete" : "Start"}</button>
               </article>;
             })}
           </HomeSection>}

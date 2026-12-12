@@ -1503,8 +1503,10 @@ unclaimed ones), open guest requests whose room task is assigned to the worker (
 through `/api/guest-requests/[id]/progress`), stayovers held by Do Not Disturb, and supplies at or
 below reorder point (Maintenance categories left out). Rules live in `lib/housekeeping-home.ts`.
 VIP flags and early check-in approvals are not shown: the Housekeeping role cannot read them.
-Completing a request this way closes only the request, so its linked room task stays open in Tasks;
-Home counts it as finished.
+Starting or completing a request also starts or completes its linked room task in the same
+transaction (migration `20261212020000`, not applied to the hosted database yet). On start the task
+waits when another worker holds it or the room already has active work. Tasks left open before the
+migration stay open; Home counts them as finished.
 The mobile navigation provides Home, Tasks, Rooms, Requests, and More. Rooms
 uses the shared room view with operational states, search, type filters, and
 pagination. More links to the existing ancillary modules. Authorized views

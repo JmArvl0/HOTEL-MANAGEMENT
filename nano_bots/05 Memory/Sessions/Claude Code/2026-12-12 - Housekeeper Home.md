@@ -1,7 +1,8 @@
 # 2026-12-12 - Housekeeper Home
 
-Branch `task-6-housekeeper-home`, cut from `task-5-room-card-price-clarity`. No migration, no
-production change, not merged.
+Branch `task-6-housekeeper-home`, cut from `task-5-room-card-price-clarity`. One
+migration, `20261212020000_guest_request_closes_room_task.sql`, not applied to the hosted database.
+Not merged.
 
 ## Work completed
 
@@ -10,6 +11,8 @@ production change, not merged.
 - `components/manager/housekeeping-shift.tsx` and `app/housekeeping-theme.css`: the new sections.
 - `lib/staff-data.ts`: request `completed_at`; task `dnd_set_at` and `next_arrival_early`.
 - Tests: `components/manager/housekeeping-shift.test.tsx` (13).
+- Follow-up approved by the Owner: `staff_progress_guest_request` starts and completes the linked
+  room task too. Checked by `scripts/guest-request-task-sync-db-test.mjs` (7).
 
 ## Decisions
 
@@ -20,6 +23,7 @@ production change, not merged.
 
 ## Unresolved
 
-- `staff_progress_guest_request` does not close the linked `housekeeping_tasks` row. This also
-  happens from the Requests page. Fixing it needs a migration.
+- Room tasks left open before the migration are not closed by it.
+- Maintenance has the same one-way link: completing a Maintenance request does not resolve its work
+  order. Left alone because resolving needs repair details.
 - Verified with mocked data at 390px and 1440px in both themes, not with a real Housekeeping login.

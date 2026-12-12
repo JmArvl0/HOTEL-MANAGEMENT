@@ -11,7 +11,7 @@ const GENERATED_NOTE = "Created from authoritative Guest Request";
 const OPEN_TASK = ["pending", "assigned", "deferred"];
 
 export type PriorityReason = { text: string; tone: "overdue" | "attention" | "info" };
-export type HomeRequest = { request: RecordItem; taskStarted: boolean; room: string };
+export type HomeRequest = { request: RecordItem; started: boolean; room: string };
 export type Reclean = { task: RecordItem; reason: string; mine: boolean };
 
 /** "9:12 AM" today, "Dec 11, 9:12 AM" otherwise; null when there is no usable time. */
@@ -49,8 +49,8 @@ export function priorityReasons(task: RecordItem, now: Date): PriorityReason[] {
   return reasons;
 }
 
-/** A linked request can move ahead of its room task (Requests closes only the request),
- *  so Home counts the more advanced of the two. */
+/** A request and its room task move together, except when the room already had active work at
+ *  start, or the request closed before migration 20261212020000. Home counts the more advanced. */
 export function withRequestProgress(tasks: RecordItem[], requests: RecordItem[]): RecordItem[] {
   const byId = new Map(requests.map(request => [String(request.id), request]));
   return tasks.map(task => {
@@ -68,7 +68,7 @@ export function myGuestRequests(tasks: RecordItem[], requests: RecordItem[], use
   return requests.flatMap(request => {
     const task = mine.get(String(request.id));
     if (!task || request.department !== "housekeeping" || request.approval_status !== "approved" || !["open", "in_progress"].includes(String(request.status))) return [];
-    return [{ request, taskStarted: task.status === "in_progress", room: String(task.room_number ?? "") }];
+    return [{ request, started: request.status === "in_progress" || task.status === "in_progress", room: String(task.room_number ?? "") }];
   }).sort((a, b) => String(a.request.created_at ?? "").localeCompare(String(b.request.created_at ?? "")));
 }
 
