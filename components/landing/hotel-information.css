@@ -153,7 +153,8 @@
   color: #fffdf8;
   background: #123e2f;
 }
-.hotel-dining-photo { z-index: -2; object-fit: cover; object-position: center; }
+.hotel-dining-media { position: absolute; inset: 0; z-index: -2; overflow: clip; pointer-events: none; }
+.hotel-dining-photo { object-fit: cover; object-position: center; }
 .hotel-dining-with-photo::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(13, 50, 38, .55), rgba(13, 50, 38, .55) 38%, rgba(13, 50, 38, 0) 65%), linear-gradient(90deg, rgba(13, 50, 38, .97), rgba(13, 50, 38, .88) 38%, rgba(13, 50, 38, .32) 73%, rgba(13, 50, 38, .06)); pointer-events: none; }
 .hotel-dining-intro { display: grid; gap: 16px; }
 .hotel-dining .hotel-amenity-icon { color: #f1cf84; background: transparent; border: 1px solid #d8b66b; }
