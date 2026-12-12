@@ -1539,6 +1539,7 @@ designated day-close Manager makes folio corrections up to an Owner-editable lim
 (default PHP 5,000, enforced in the RPCs; over-limit attempts say the Owner must do it),
 accepts overpayments, reviews drawer variances and runs the operating day. The Owner can
 do all of it with no limit and alone sets fees, sees the ledger and exports, handles
-Xendit exceptions and records Finance refund outcomes. Refund payouts stay with Finance.
+Xendit exceptions and records Finance refund outcomes. System Admin has no hotel
+financial authority. Refund payouts stay with Finance.
 The `accounting` value stays in the DB for history but cannot be assigned. Supersedes earlier
 Accounting duty assignments. See [[2026-12-12 - Retire Accounting Role]].

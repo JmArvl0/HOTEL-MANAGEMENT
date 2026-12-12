@@ -14,8 +14,9 @@
 --   closes the operating day.
 -- * The Owner can do all of that with no limit, sets hotel fees, resolves
 --   Xendit gateway exceptions, reconciles payment periods and records Finance
---   refund outcomes. Admin keeps the access it already had on the corrections,
---   refund and reconciliation RPCs.
+--   refund outcomes.
+-- * System Admin has no hotel financial authority: it keeps accounts, security
+--   and system health only.
 -- * Refund payouts stay with Finance through finance_handoffs.
 --
 -- The 'accounting' value stays in the role check constraint and in historical
@@ -42,10 +43,10 @@ exception when duplicate_object then null; end$$;
 -- Shared authority helpers
 -- ---------------------------------------------------------------------------
 
--- Returns the actor's role when they hold hotel financial authority: the Owner,
--- Admin (only where p_allow_admin) or a designated day-close Manager. A Manager
+-- Returns the actor's role when they hold hotel financial authority: the Owner
+-- or a designated day-close Manager. A Manager
 -- who is not designated gets a distinct code so the screen can explain it.
-create or replace function public.hotel_financial_actor(p_actor uuid, p_allow_admin boolean, p_forbidden text)
+create or replace function public.hotel_financial_actor(p_actor uuid, p_forbidden text)
 returns text language plpgsql stable security definer set search_path=public as $$
 declare actor text; designated boolean;
 begin
@@ -54,7 +55,7 @@ begin
     from user_accounts u cross join hotel_operational_policies p
     where p.key='default' and u.id=p_actor and u.active and u.account_status='active'
       and not coalesce(u.recovery_required,false);
-  if actor = 'owner' or (actor = 'admin' and p_allow_admin) then return actor; end if;
+  if actor = 'owner' then return actor; end if;
   if actor = 'manager' then
     if coalesce(designated,false) then return actor; end if;
     raise exception 'FINANCIAL_MANAGER_NOT_DESIGNATED';
@@ -62,8 +63,7 @@ begin
   raise exception '%', coalesce(nullif(p_forbidden,''),'FINANCIAL_ACTION_FORBIDDEN');
 end $$;
 
--- A Manager correction above the Owner's limit is refused; the Owner (and
--- Admin, where it is allowed) has no limit.
+-- A Manager correction above the Owner's limit is refused; the Owner has no limit.
 create or replace function public.hotel_assert_correction_limit(p_role text, p_amount numeric)
 returns void language plpgsql stable security definer set search_path=public as $$
 declare v_limit numeric;
@@ -106,14 +106,14 @@ begin
   return hotel_manager_correction_limit(p_actor);
 end $$;
 
-revoke all on function public.hotel_financial_actor(uuid,boolean,text),
+revoke all on function public.hotel_financial_actor(uuid,text),
   public.hotel_assert_correction_limit(text,numeric),
   public.hotel_manager_correction_limit(uuid),
   public.hotel_set_manager_correction_limit(uuid,numeric,integer,text)
   from public, anon, authenticated;
 grant execute on function public.hotel_manager_correction_limit(uuid),
   public.hotel_set_manager_correction_limit(uuid,numeric,integer,text) to service_role;
-revoke all on function public.hotel_financial_actor(uuid,boolean,text),
+revoke all on function public.hotel_financial_actor(uuid,text),
   public.hotel_assert_correction_limit(text,numeric) from service_role;
 
 alter table public.cash_count_drafts drop constraint if exists cash_count_drafts_actor_role_check;
@@ -132,7 +132,7 @@ CREATE OR REPLACE FUNCTION public.accounting_record_adjustment(p_reservation_id 
 AS $function$
 declare actor text;r reservations%rowtype;i invoices%rowtype;existing financial_adjustments%rowtype;v_aid uuid;v_amount numeric;begin
  perform public.hotel_lock_operating_day();
- actor:=hotel_financial_actor(p_staff_user_id,true,'ADJUSTMENT_FORBIDDEN');
+ actor:=hotel_financial_actor(p_staff_user_id,'ADJUSTMENT_FORBIDDEN');
  select * into existing from financial_adjustments where idempotency_key=p_idempotency_key;
  if found then select * into i from invoices where id=existing.invoice_id;return jsonb_build_object('adjustmentId',existing.id,'folioAmount',i.amount,'folioBalance',i.balance,'folioStatus',i.status,'folioCredit',i.credit_balance);end if;
  if p_transaction_type not in('adjustment','credit','write_off')then raise exception'UNSUPPORTED_ADJUSTMENT_TYPE';end if;
@@ -161,7 +161,7 @@ CREATE OR REPLACE FUNCTION public.accounting_reverse_charge(p_charge_id uuid, p_
 AS $function$
 declare actor text;c folio_charges%rowtype;i invoices%rowtype;existing financial_adjustments%rowtype;v_reversed numeric;v_amount numeric;v_aid uuid;v_status text;begin
  perform public.hotel_lock_operating_day();
- actor:=hotel_financial_actor(p_staff_user_id,true,'CHARGE_REVERSAL_FORBIDDEN');
+ actor:=hotel_financial_actor(p_staff_user_id,'CHARGE_REVERSAL_FORBIDDEN');
  select * into existing from financial_adjustments where idempotency_key=p_idempotency_key;
  if found then select * into i from invoices where id=existing.invoice_id;select status into v_status from folio_charges where id=existing.source_charge_id;
   return jsonb_build_object('adjustmentId',existing.id,'chargeStatus',v_status,'folioAmount',i.amount,'folioBalance',i.balance,'folioStatus',i.status);end if;
@@ -188,7 +188,7 @@ CREATE OR REPLACE FUNCTION public.accounting_execute_manager_financial_approval(
 AS $function$
 declare actor text;a manager_approval_requests%rowtype;i invoices%rowtype;amount numeric;result jsonb;adjustment_id uuid;begin
  perform public.hotel_lock_operating_day();
-actor:=hotel_financial_actor(p_staff_user_id,true,'ACCOUNTING_EXECUTION_FORBIDDEN');
+actor:=hotel_financial_actor(p_staff_user_id,'ACCOUNTING_EXECUTION_FORBIDDEN');
 select * into a from manager_approval_requests where id=p_approval_id for update;if not found or a.status<>'approved'or a.execution_status<>'awaiting_execution'or a.request_type<>'guest_compensation'then raise exception'APPROVAL_NOT_EXECUTABLE';end if;
 select * into i from invoices where reservation_id=a.reservation_id for update;if not found then raise exception'FOLIO_NOT_FOUND';end if;amount:=coalesce((a.requested_action->>'amount')::numeric,0);if amount<=0 or amount>i.amount then raise exception'COMPENSATION_EXCEEDS_FOLIO';end if;
 result:=accounting_record_adjustment(a.reservation_id,'credit','credit',amount,'Manager-approved service recovery: '||a.reason,a.id,p_staff_user_id);adjustment_id:=(result->>'adjustmentId')::uuid;
@@ -211,7 +211,7 @@ declare actor text;r reservations%rowtype;i invoices%rowtype;existing payments%r
  select role into actor from user_accounts where id=p_staff_user_id and active;
  if actor is null or actor not in('front_desk','manager','owner')then raise exception'PAYMENT_COLLECTION_FORBIDDEN';end if;
  -- Accepting an overpayment is a Manager/Owner decision; Front Desk collects the exact balance.
- if p_allow_overpayment then actor:=hotel_financial_actor(p_staff_user_id,false,'OVERPAYMENT_FORBIDDEN');
+ if p_allow_overpayment then actor:=hotel_financial_actor(p_staff_user_id,'OVERPAYMENT_FORBIDDEN');
  elsif actor<>'front_desk' then raise exception'PAYMENT_COLLECTION_FORBIDDEN';end if;
  if p_idempotency_key is null then raise exception 'INVALID_PAYMENT_DETAILS'; end if;
  perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key::text,0));
@@ -475,7 +475,7 @@ begin
  select role into actor from user_accounts where id=p_staff_user_id and active;
  if actor is null or actor not in('front_desk','manager','owner') then raise exception 'CASH_SHIFT_FORBIDDEN'; end if;
  -- A designated Manager or the Owner may count and close a drawer someone else opened.
- if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,false,'CASH_SHIFT_FORBIDDEN'); end if;
+ if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,'CASH_SHIFT_FORBIDDEN'); end if;
  perform pg_advisory_xact_lock(hashtextextended('cash_shift_open',0));
  select * into s from cash_shifts where id=p_shift_id;
  if not found then raise exception 'CASH_SHIFT_NOT_FOUND'; end if;
@@ -502,7 +502,7 @@ begin
  select role into actor from user_accounts where id=p_staff_user_id and active;
  if actor is null or actor not in('front_desk','manager','owner') then raise exception 'CASH_SHIFT_FORBIDDEN'; end if;
  -- A designated Manager or the Owner may count and close a drawer someone else opened.
- if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,false,'CASH_SHIFT_FORBIDDEN'); end if;
+ if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,'CASH_SHIFT_FORBIDDEN'); end if;
  perform pg_advisory_xact_lock(hashtextextended('cash_shift_open',0));
  select * into s from cash_shifts where id=p_shift_id for update;
  if not found then raise exception 'CASH_SHIFT_NOT_FOUND'; end if;
@@ -533,7 +533,7 @@ begin
  select role into actor from user_accounts where id=p_staff_user_id and active;
  if actor is null or actor not in('front_desk','manager','owner') then raise exception 'CASH_SHIFT_FORBIDDEN'; end if;
  -- A designated Manager or the Owner may count and close a drawer someone else opened.
- if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,false,'CASH_SHIFT_FORBIDDEN'); end if;
+ if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,'CASH_SHIFT_FORBIDDEN'); end if;
  perform pg_advisory_xact_lock(hashtextextended('cash_shift_open',0));
  select * into s from cash_shifts where id=p_shift_id for update;
  if not found then raise exception 'CASH_SHIFT_NOT_FOUND'; end if;
@@ -554,7 +554,7 @@ CREATE OR REPLACE FUNCTION public.accounting_close_cash_shift(p_shift_id uuid, p
 AS $function$
 declare actor text;s cash_shifts%rowtype;existing cash_shifts%rowtype;v_in numeric;v_out numeric;v_expected numeric;v_variance numeric;begin
  select role into actor from user_accounts where id=p_staff_user_id and active;if actor is null or actor not in('front_desk','manager','owner')then raise exception'CASH_SHIFT_FORBIDDEN';end if;
- if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,false,'CASH_SHIFT_FORBIDDEN'); end if;
+ if actor<>'front_desk' then actor:=hotel_financial_actor(p_staff_user_id,'CASH_SHIFT_FORBIDDEN'); end if;
  perform pg_advisory_xact_lock(hashtextextended('cash_shift_open',0));
  select * into existing from cash_shifts where close_idempotency_key=p_idempotency_key;
  if found then if existing.id<>p_shift_id or existing.actual_cash<>round(p_actual_cash,2) or (existing.staff_user_id<>p_staff_user_id and actor='front_desk') then raise exception 'IDEMPOTENCY_CONFLICT'; end if; return jsonb_build_object('shiftId',existing.id,'status',existing.status,'expectedCash',existing.expected_cash,'actualCash',existing.actual_cash,'variance',existing.variance);end if;
@@ -576,7 +576,7 @@ CREATE OR REPLACE FUNCTION public.accounting_reconcile_cash_shift(p_shift_id uui
  SET search_path TO 'public'
 AS $function$
 declare actor text;s cash_shifts%rowtype;begin
- actor:=hotel_financial_actor(p_staff_user_id,true,'RECONCILIATION_FORBIDDEN');
+ actor:=hotel_financial_actor(p_staff_user_id,'RECONCILIATION_FORBIDDEN');
  select * into s from cash_shifts where id=p_shift_id for update;if not found then raise exception'CASH_SHIFT_NOT_FOUND';end if;
  if s.status='reconciled'then return jsonb_build_object('shiftId',s.id,'status',s.status,'variance',s.variance);end if;
  if s.status<>'closed'then raise exception'CASH_SHIFT_NOT_CLOSED';end if;
@@ -593,7 +593,7 @@ CREATE OR REPLACE FUNCTION public.review_cash_exception(p_actor uuid, p_payment 
 AS $function$
 declare prior cash_exception_reviews%rowtype;
 begin
- perform hotel_financial_actor(p_actor,false,'RECONCILIATION_FORBIDDEN');
+ perform hotel_financial_actor(p_actor,'RECONCILIATION_FORBIDDEN');
  if length(trim(coalesce(p_note,''))) not between 3 and 1000 then raise exception 'REASON_REQUIRED'; end if;
  perform 1 from payments where id=p_payment and method='cash' and status='paid' and cash_shift_id is null for update;
  if not found then raise exception 'CASH_EXCEPTION_NOT_FOUND'; end if;
@@ -716,7 +716,7 @@ CREATE OR REPLACE FUNCTION public.accounting_reconcile_payments(p_period_start d
  SET search_path TO 'public'
 AS $function$
 declare actor text;existing payment_reconciliations%rowtype;v_in numeric;v_out numeric;v_expected numeric;v_variance numeric;v_status text;v_id uuid;v_method text;begin
- select role into actor from user_accounts where id=p_staff_user_id and active;if actor is null or actor not in('owner','admin')then raise exception'RECONCILIATION_FORBIDDEN';end if;
+ select role into actor from user_accounts where id=p_staff_user_id and active;if actor is null or actor<>'owner'then raise exception'RECONCILIATION_FORBIDDEN';end if;
  select * into existing from payment_reconciliations where idempotency_key=p_idempotency_key;
  if found then return jsonb_build_object('reconciliationId',existing.id,'expectedAmount',existing.expected_amount,'settledAmount',existing.settled_amount,'variance',existing.variance,'status',existing.status);end if;
  v_method:=lower(nullif(trim(p_method),''));if v_method is null then raise exception'PAYMENT_METHOD_REQUIRED';end if;
@@ -750,7 +750,7 @@ declare
 begin
   perform hotel_lock_operating_day();
   select role into actor from user_accounts where id=p_staff_user_id and active;
-  if actor is null or actor not in ('owner','admin') then
+  if actor is null or actor <> 'owner' then
     raise exception 'REFUND_PROCESSING_FORBIDDEN';
   end if;
   if (p_payout_method is not null and p_payout_method not in ('cash','noncash'))
@@ -933,7 +933,7 @@ CREATE OR REPLACE FUNCTION public.accounting_fail_refund(p_refund_id uuid, p_sta
 AS $function$
 declare actor text;rr refund_requests%rowtype;v_attempts integer;begin
  perform public.hotel_lock_operating_day();
- select role into actor from user_accounts where id=p_staff_user_id and active;if actor is null or actor not in('owner','admin')then raise exception'REFUND_PROCESSING_FORBIDDEN';end if;
+ select role into actor from user_accounts where id=p_staff_user_id and active;if actor is null or actor<>'owner'then raise exception'REFUND_PROCESSING_FORBIDDEN';end if;
  if nullif(trim(p_reason),'')is null then raise exception'REFUND_FAILURE_REASON_REQUIRED';end if;
  select * into rr from refund_requests where id=p_refund_id for update;if not found then raise exception'REFUND_NOT_FOUND';end if;
  if rr.status='processed'then raise exception'REFUND_ALREADY_PROCESSED';end if;if rr.status='cancelled'then raise exception'REFUND_NOT_PENDING';end if;
@@ -1624,5 +1624,25 @@ begin
   return jsonb_build_object('outcome',result_outcome,'replayed',false,'assigned',n);
 end $function$;
 
+
+
+-- Charge posting: Front Desk (and the Owner). System Admin has no folio authority.
+CREATE OR REPLACE FUNCTION public.post_folio_charge(p_reservation_id text, p_description text, p_category text, p_amount numeric, p_idempotency_key uuid, p_staff_user_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare actor text;r reservations%rowtype;i invoices%rowtype;v_cid uuid;v_existing uuid;begin
+ perform public.hotel_lock_operating_day();
+ if p_idempotency_key is null then raise exception 'IDEMPOTENCY_REQUIRED';end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_idempotency_key::text,1));
+ select role into actor from user_accounts where id=p_staff_user_id and active;if actor is null or actor not in('owner','front_desk')then raise exception'CHARGE_POSTING_FORBIDDEN';end if;
+ if p_amount<=0 or nullif(trim(p_description),'')is null then raise exception'INVALID_CHARGE';end if;select id into v_existing from folio_charges where idempotency_key=p_idempotency_key;if found then if not exists(select 1 from folio_charges where id=v_existing and reservation_id=p_reservation_id and posted_by=p_staff_user_id and amount=round(p_amount,2) and description=trim(p_description) and category=coalesce(nullif(trim(p_category),''),'incidental')) then raise exception 'IDEMPOTENCY_CONFLICT';end if;return v_existing;end if;
+ select * into r from reservations where id=p_reservation_id for update;if not found or r.status<>'checked_in'then raise exception'RESERVATION_NOT_IN_HOUSE';end if;select * into i from invoices where reservation_id=r.id for update;if not found then raise exception'FOLIO_NOT_FOUND';end if;
+ insert into folio_charges(invoice_id,reservation_id,description,category,amount,posted_by,idempotency_key,source,source_record_id)
+ values(i.id,r.id,trim(p_description),coalesce(nullif(trim(p_category),''),'incidental'),round(p_amount,2),p_staff_user_id,p_idempotency_key,'hotel_operations',r.id)returning id into v_cid;
+ update invoices set amount=round(amount+round(p_amount,2),2)where id=i.id;perform sync_invoice_financials(i.id);
+ insert into audit_logs(user_id,action,entity_type,entity_id,after_data)values(p_staff_user_id,'post_folio_charge','folio_charge',v_cid::text,jsonb_build_object('reservationId',r.id,'amount',round(p_amount,2),'description',trim(p_description)));return v_cid;end$function$;
 
 commit;

@@ -14,7 +14,7 @@ project thread. Not merged into main. Migration NOT applied to hosted Supabase.
     Manager within the limit; overpayment → Owner or designated Manager; Front Desk keeps
     payments, receipts, folios and its own drawer; Manager/Owner review and close any drawer;
     operating day → Owner or designated Manager; fees, Xendit review, payment reconciliation,
-    refunds and deposit verification → Owner (Admin kept where it already had access);
+    refunds and deposit verification → Owner only;
     `accounting` removed from role assignment, handovers, workforce and approval filing.
 - App: `lib/permissions.ts` capability split; navigation (Manager gets Guest Folios, Cash & Shifts,
   Drawer & Refund Review; Accounting sections removed); `/role-retired` page; Owner correction
@@ -31,7 +31,11 @@ project thread. Not merged into main. Migration NOT applied to hosted Supabase.
 - See [[Decisions#D-037 — Accounting role retired; duties move to the day-close Manager and Owner]].
 - Correction, overpayment and drawer-reconciliation RPCs require the *designated* day-close
   Manager, not any Manager.
-- Admin keeps the access it already had on corrections, refunds and reconciliation RPCs (no limit).
+- Follow-up approved the same day: System Admin has no hotel financial authority. The migration
+  also drops Admin from corrections, reversals, financial approvals, charge posting
+  (`post_folio_charge`), drawer and payment reconciliation, and refund processing/failure. Admin
+  keeps accounts, security, system health, the operational policy editor and the deposit-method
+  switch. DB test now 13/13, including an Admin refusal check.
 
 ## Verification
 

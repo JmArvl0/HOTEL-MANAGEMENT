@@ -23,9 +23,10 @@ try {
   const { manager, owner, accounting, front_desk: desk } = f.users;
   const backup = randomUUID();
   const undesignated = randomUUID();
-  for (const [id, label] of [[backup, "backup"], [undesignated, "plain"]]) {
-    await db.query("insert into user_accounts(id,email,name,role,password_hash,active,account_status) values($1,$2,$3,'manager','offline-test-placeholder',true,'active')",
-      [id, `${f.tag}-${label}-manager@example.invalid`, `Test ${label} manager`]);
+  const admin = randomUUID();
+  for (const [id, label, role] of [[backup, "backup", "manager"], [undesignated, "plain", "manager"], [admin, "system", "admin"]]) {
+    await db.query("insert into user_accounts(id,email,name,role,password_hash,active,account_status) values($1,$2,$3,$4,'offline-test-placeholder',true,'active')",
+      [id, `${f.tag}-${label}-${role}@example.invalid`, `Test ${label} ${role}`, role]);
   }
   await db.query("update hotel_operational_policies set day_close_primary_id=$1,day_close_backup_id=$2 where key='default'", [manager, backup]);
 
@@ -96,6 +97,32 @@ try {
     await refused(rpc(db, "review_cash_exception", { p_actor: accounting, p_payment: randomUUID(), p_note: "Checked", p_version: 0 }), "RECONCILIATION_FORBIDDEN");
     assert.equal((await db.query("select hotel_can_manage_operating_day($1) ok", [accounting])).rows[0].ok, false);
     assert.equal((await db.query("select hotel_can_manage_operating_day($1) ok", [manager])).rows[0].ok, true);
+  });
+
+  await test("System Admin has no hotel financial authority", async () => {
+    const s = await stay();
+    await refused(adjust(s.id, 100, admin), "ADJUSTMENT_FORBIDDEN");
+    const charge = (await db.query(`insert into folio_charges(invoice_id,reservation_id,description,category,amount,status,posted_by)
+      values($1,$2,'Minibar','minibar',100,'posted',$3) returning id`, [s.invoice, s.id, desk])).rows[0].id;
+    await refused(rpc(db, "accounting_reverse_charge", { p_charge_id: charge, p_amount: 100, p_reason: "Posted in error", p_idempotency_key: randomUUID(), p_staff_user_id: admin }), "CHARGE_REVERSAL_FORBIDDEN");
+    await refused(rpc(db, "post_folio_charge", { p_reservation_id: s.id, p_description: "Minibar", p_category: "minibar", p_amount: 100, p_idempotency_key: randomUUID(), p_staff_user_id: admin }), "CHARGE_POSTING_FORBIDDEN");
+    await refused(rpc(db, "record_staff_payment", { p_reservation_id: s.id, p_amount: 100, p_method: "gcash", p_reference: "GC-ADM",
+      p_idempotency_key: randomUUID(), p_staff_user_id: admin, p_allow_overpayment: true, p_allow_unattributed_cash: false }), "OVERPAYMENT_FORBIDDEN|PAYMENT_COLLECTION_FORBIDDEN");
+    await refused(rpc(db, "accounting_execute_manager_financial_approval", { p_approval_id: randomUUID(), p_staff_user_id: admin }), "ACCOUNTING_EXECUTION_FORBIDDEN");
+    await refused(rpc(db, "process_refund", { p_refund_id: randomUUID(), p_staff_user_id: admin, p_reference: "X" }), "REFUND_PROCESSING_FORBIDDEN");
+    await refused(rpc(db, "accounting_fail_refund", { p_refund_id: randomUUID(), p_staff_user_id: admin, p_reason: "Bank rejected" }), "REFUND_PROCESSING_FORBIDDEN");
+    await refused(rpc(db, "accounting_reconcile_payments", { p_period_start: "2026-12-01", p_period_end: "2026-12-01", p_method: "cash", p_settled_amount: 0,
+      p_notes: "Check", p_idempotency_key: randomUUID(), p_staff_user_id: admin }), "RECONCILIATION_FORBIDDEN");
+    const shift = (await one("accounting_open_cash_shift", { p_staff_user_id: desk, p_location: null, p_opening_amount: 0 })).shiftId;
+    await refused(rpc(db, "accounting_close_cash_shift", { p_shift_id: shift, p_actual_cash: 0, p_notes: "Close", p_idempotency_key: randomUUID(), p_staff_user_id: admin }), "CASH_SHIFT_FORBIDDEN");
+    await refused(rpc(db, "accounting_reconcile_cash_shift", { p_shift_id: shift, p_staff_user_id: admin, p_notes: "Ok" }), "RECONCILIATION_FORBIDDEN");
+    await one("accounting_close_cash_shift", { p_shift_id: shift, p_actual_cash: 0, p_notes: "Close", p_idempotency_key: randomUUID(), p_staff_user_id: desk });
+    await refused(rpc(db, "hotel_fee_save", { p_code: "ADM", p_name: "Admin fee", p_amount: 10, p_active: true, p_version: null, p_actor: admin }), "HOTEL_FORBIDDEN");
+    await refused(rpc(db, "resolve_xendit_payment_review", { p_payment: randomUUID(), p_actor: admin, p_evidence: "Settlement report checked" }), "ACCOUNTING_AUTHORITY_REQUIRED");
+    await refused(rpc(db, "hotel_operating_day_activate", { p_actor: admin }), "OPERATING_DAY_FORBIDDEN");
+    assert.equal((await db.query("select hotel_can_manage_operating_day($1) ok", [admin])).rows[0].ok, false);
+    const { rows: [i] } = await db.query("select amount::text a, paid::text p from invoices where id=$1", [s.invoice]);
+    assert.deepEqual(i, { a: "20000.00", p: "0.00" }, "every refused Admin action leaves the folio untouched");
   });
 
   await test("Accounting can no longer be assigned to an account", async () => {

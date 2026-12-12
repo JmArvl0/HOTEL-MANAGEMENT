@@ -34,7 +34,8 @@ and operating-day activation and close. Over-limit Manager attempts fail with
 `MANAGER_CORRECTION_LIMIT_EXCEEDED` ("The Owner must make it"); an undesignated Manager gets
 `FINANCIAL_MANAGER_NOT_DESIGNATED`. The Owner can do all of it with no limit, and alone sets
 hotel fees, runs payment-period reconciliation and Finance exports, resolves Xendit exceptions,
-and records Finance refund outcomes. Refund payouts stay with Finance: the hotel payout routes
+and records Finance refund outcomes. System Admin has no hotel financial authority (accounts, security
+and system health only). Refund payouts stay with Finance: the hotel payout routes
 (`/api/accounting/refunds/[id]/process|fail`) refuse every role. The `accounting` value stays
 in the DB role type and in historical rows, but cannot be assigned; an existing accounting login
 lands on `/role-retired` ("contact the Owner"). Older paragraphs below that describe Accounting
