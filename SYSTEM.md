@@ -672,9 +672,12 @@ explicit current-page link. A floating Top button appears after scrolling,
 clears the old fragment while preserving query/history state, and returns
 keyboard focus to the brand. Reduced motion uses instant scrolling. Homepage
 anchor margins complement the root header padding instead of doubling it.
-The header and drawer show Log in for signed-out visitors and My account for
-authenticated visitors. On Home, Plan your stay is the primary booking action.
-The drawer retains its booking shortcut, and secondary pages retain the header CTA.
+The homepage header (2026-12-12) pairs the white logo with the serif
+“Hotel & Residences” label over the hero and switches to navy on scroll.
+The hero retains the district and city. Desktop shows Log in or My account
+according to session state. At 1080px and below, Menu opens the drawer with
+the account action and booking shortcut. Plan your stay remains the primary
+booking action. Secondary pages keep the full brand and header CTA.
 
 **Homepage first screen (2026-11-13).** The hero and Plan your stay form fill a
 stage at least one viewport tall. Rooms & suites and its decorative arch start
@@ -772,9 +775,9 @@ disclosed generated breakfast concept; client profiles use their own gallery.
 Above 680px the frame fills the viewport beneath the fixed navigation. The six
 default facilities and dining fit together at common desktop/laptop sizes;
 extra or longer content scrolls inside the frame. Tablets use one scrollable
-area. On phones the page scrolls. Amenities nav clicks reset its panes
-and retain the Amenities underline; the nested Dining card takes the underline
-on explicit Dining navigation. Editor previews keep natural height. No database
+area. On phones the page scrolls. The combined Amenities & dining link
+resets its panes and stays current throughout the section, including when a
+guest follows a direct `#dining` link. Editor previews keep natural height. No database
 migration is needed. See `docs/qa/amenities-dining-2026-11-12.md` and
 `docs/qa/amenities-screen-fit-2026-11-12.md`.
 
