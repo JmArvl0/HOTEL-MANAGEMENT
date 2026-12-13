@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 
 export type EmailCode = { email: string; challengeId: string; expiresAt: string; resendAvailableAt: string };
@@ -10,7 +10,8 @@ const remaining = (until: string, now: number) => {
 };
 
 /** Both callbacks resolve to a guest-facing problem, or to nothing when they worked. */
-export function EmailCodeStep({ code, onConfirm, onResend, onBack }: {
+export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, intro, confirmLabel = "Confirm and hold room", confirmingLabel = "Holding your room…", backLabel = "Change my details" }: {
+  card?: boolean; intro?: ReactNode; confirmLabel?: string; confirmingLabel?: string; backLabel?: string;
   code: EmailCode; onConfirm: (value: string) => Promise<string | undefined>; onResend: () => Promise<string | undefined>; onBack: () => void;
 }) {
   const [value, setValue] = useState("");
@@ -43,9 +44,9 @@ export function EmailCodeStep({ code, onConfirm, onResend, onBack }: {
 
   const expired = Date.parse(code.expiresAt) <= now;
   const canResend = Date.parse(code.resendAvailableAt) <= now;
-  return <form className="booking-form-card booking-email-code" onSubmit={submit} noValidate>
+  return <form className={`${card ? "booking-form-card " : ""}booking-email-code`} onSubmit={submit} noValidate>
     <h1 ref={heading} tabIndex={-1}>Check your email.</h1>
-    <p>We sent a 6-digit code to <strong>{code.email}</strong>. Your room isn’t held until you enter it.</p>
+    <p>{intro ?? <>We sent a 6-digit code to <strong>{code.email}</strong>. Your room isn’t held until you enter it.</>}</p>
     <label htmlFor="booking-email-code">6-digit code</label>
     <input ref={input} id="booking-email-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required
       value={value} onChange={event => setValue(event.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -53,12 +54,12 @@ export function EmailCodeStep({ code, onConfirm, onResend, onBack }: {
     {error && <small className="form-field-error" role="alert" id="booking-email-code-error">{error}</small>}
     <p className="booking-email-code-note" id="booking-email-code-expiry">{expired ? "This code can’t be used anymore. Send a new one." : `Code expires in ${remaining(code.expiresAt, now)}. Not there? Check your spam folder.`}</p>
     <p className="booking-email-code-note" role="status">{notice}</p>
-    <button className="btn btn-accent" disabled={Boolean(busy) || expired}>{busy === "confirm" ? "Holding your room…" : "Confirm and hold room"}<ArrowRight size={17} aria-hidden="true" /></button>
+    <button className="btn btn-accent" disabled={Boolean(busy) || expired}>{busy === "confirm" ? confirmingLabel : confirmLabel}<ArrowRight size={17} aria-hidden="true" /></button>
     <div className="booking-email-code-actions">
       <button type="button" className="btn btn-soft" disabled={Boolean(busy) || !canResend} onClick={() => void run("resend", onResend)}>
         {busy === "resend" ? "Sending…" : canResend ? "Send a new code" : `Send a new code in ${remaining(code.resendAvailableAt, now)}`}
       </button>
-      <button type="button" className="btn btn-soft" disabled={Boolean(busy)} onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />Change my details</button>
+      <button type="button" className="btn btn-soft" disabled={Boolean(busy)} onClick={onBack}><ArrowLeft size={16} aria-hidden="true" />{backLabel}</button>
     </div>
   </form>;
 }

@@ -37,6 +37,7 @@ function table(name: string) {
   chain.select = () => { chain._op = "select"; return chain; };
   chain.eq = () => chain;
   chain.gte = () => chain;
+  chain.insert = () => chain;
   chain.update = (patch: Record<string, unknown>) => {
     chain._op = "update";
     chain._patch = patch;
@@ -87,7 +88,7 @@ beforeEach(() => {
   sendOtpEmail.mockClear();
   state.updates.length = 0;
   state.userRow = {
-    id: "u-1", email: "ada@example.com", name: "Ada", role: "admin",
+    id: "u-1", email: "ada@example.com", name: "Ada", role: "admin", password_hash: "stubbed",
     active: true, auth_version: 3, recovery_required: false,
   };
   state.policyError = null;
@@ -128,6 +129,13 @@ describe("authorize() for a guest while login OTP is disabled", () => {
     state.userRow = { ...state.userRow, role: "guest", email_verified_at: "2026-12-13T00:00:00Z" };
     expect(await authorize(creds)).toMatchObject({ id: "u-1", role: "guest", authVersion: 3 });
     expect(sendOtpEmail).not.toHaveBeenCalled();
+  });
+});
+
+describe("authorize() for a guest with no password", () => {
+  it.each([null, ""])("never signs in, even when the comparison would pass", async (password_hash) => {
+    state.userRow = { ...state.userRow, role: "guest", email_verified_at: "2026-12-13T00:00:00Z", password_hash };
+    expect(await authorize(creds)).toBeNull();
   });
 });
 

@@ -44,7 +44,7 @@ describe("asking for a booking code", () => {
     const code = /\b\d{6}\b/.exec(sent.message.text)![0];
     expect(sent.to).toBe("ava@example.invalid");
     expect(JSON.stringify([body, state.rpc.mock.calls])).not.toContain(code);
-    expect(state.rpc).toHaveBeenCalledWith("booking_email_code_issue", expect.objectContaining({ p_email: "ava@example.invalid", p_challenge_id: body.challengeId, p_ttl_seconds: 300, p_cooldown_seconds: 60 }));
+    expect(state.rpc).toHaveBeenCalledWith("guest_email_code_issue", expect.objectContaining({ p_purpose: "booking", p_email: "ava@example.invalid", p_challenge_id: body.challengeId, p_ttl_seconds: 300, p_cooldown_seconds: 60 }));
     expect(state.cookie).not.toHaveBeenCalled();
   });
 
@@ -109,7 +109,7 @@ describe("confirming a booking code", () => {
     const [name, args] = state.rpc.mock.calls[0];
     expect(name).toBe("booking_email_code_verify");
     expect(args).toMatchObject({ p_challenge_id: confirmation.challengeId, p_max_attempts: 5, p_first_name: "Ava", p_phone: "+639171234567" });
-    expect(args.p_password_hash).toHaveLength(60);
+    expect(args).not.toHaveProperty("p_password_hash");
     expect(JSON.stringify(args)).not.toMatch(/123456"|someone-else|owner-1/);
   });
 

@@ -160,5 +160,15 @@
 @media (max-width: 480px) {
   .haven-vault .haven-vault__row { grid-template-columns: minmax(0, 1fr); }
 }
+.haven-vault__or { display: flex; align-items: center; gap: 12px; margin: 0; color: var(--muted); font-size: 13px; }
+.haven-vault__or::before, .haven-vault__or::after { content: ""; flex: 1; height: 1px; background: #d1d5db; }
+.haven-vault__alternate { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 46px; padding: 11px 20px; border: 1px solid #111827; border-radius: 999px; background: #fff; color: #111827; font-weight: 700; cursor: pointer; }
+.haven-vault__alternate:hover:not(:disabled) { background: #f3f3f3; }
+.haven-vault__alternate:disabled { opacity: .65; cursor: wait; }
+.haven-vault__staff { margin: 0; color: var(--muted); font-size: 13px; text-align: center; }
+.haven-vault .booking-email-code { display: block; }
+.haven-vault .booking-email-code h1 { margin: 0 0 12px; font: 500 clamp(28px, 4.8dvh, 46px)/1.08 var(--font-display), Georgia, serif; letter-spacing: -.035em; }
+.haven-vault .booking-email-code > input { max-width: none; border-radius: 10px; }
+.haven-vault .booking-email-code > .btn-accent { width: 100%; justify-content: center; }
 .haven-vault__privacy { margin-block: 8px; line-height: 1.5; }
 .haven-vault__privacy a { text-decoration: underline; text-underline-offset: 3px; }

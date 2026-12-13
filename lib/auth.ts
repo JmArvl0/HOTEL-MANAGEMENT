@@ -39,7 +39,7 @@ export const authOptions: NextAuthOptions = {
       const email = credentials.email.trim().toLowerCase();
       if (email.length > 200 || await authRequestBudget("login", email, request?.headers) !== "allowed") return null;
       const { data } = await supabase.from("user_accounts").select("id,email,name,role,password_hash,active,auth_version,recovery_required,email_verified_at").eq("email", email).maybeSingle();
-      if (!data?.active || data.recovery_required || !(await bcrypt.compare(credentials.password, data.password_hash))) {
+      if (!data?.active || data.recovery_required || !data.password_hash || !(await bcrypt.compare(credentials.password, data.password_hash))) {
         await recordLoginFailure(email);
         return null;
       }
@@ -144,6 +144,7 @@ export const authOptions: NextAuthOptions = {
           const basis = { issuedAtSec, lastSeenAt, persistent: token.persistent === true, policy };
           if (evaluateSessionExpiry(basis) !== "active") throw new Error("Session expired");
           session.activityId = token.activityId;
+          session.signedInAt = issuedAtSec * 1000;
           session.sessionExpiresAt = sessionExpiryDeadline(basis);
         } catch {
           session.user.disabled = true; session.user.role = "guest"; session.user.id = "";

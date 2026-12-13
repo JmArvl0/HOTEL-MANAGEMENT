@@ -2,11 +2,13 @@
 
 ## WARNING: do not deploy main without its migrations (2026-12-13)
 
-`main` has migrations that are NOT applied to the hosted database. Apply both, in this order, BEFORE
+`main` has migrations that are NOT applied to the hosted database. Apply them in this order, BEFORE
 the next production deploy:
 
 1. `20261213010000_booking_email_verification`
 2. `20261213020000_guest_email_verified`
+3. `20261213030000_guest_login_code` (branch `task-7b-guest-email-code-login`; apply right before deploying it,
+   because it replaces the booking code functions the older code calls)
 
 Without the second one, **nobody can sign in, staff included**: login reads the new
 `user_accounts.email_verified_at` column. Also confirm in Vercel that `OTP_HASH_SECRET` and the SMTP
@@ -39,6 +41,12 @@ shares one navigation link. The dining image zoom stays inside the card.
 Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
 dialog. Its heading and photo labels match the Rooms typography. The integration
 retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
+
+## Guest sign-in by email code (2026-12-13, branch `task-7b-guest-email-code-login`; not merged)
+
+"Send login code" on the login page, for guests only. Accounts made by booking have no password;
+guests can create one after booking or from the profile. Staff sign-in and Forgot password are
+unchanged. See [[2026-12-13 - Guest Email Code Sign-in]].
 
 ## Booking without an account (2026-12-13, merged to main; migrations not applied)
 

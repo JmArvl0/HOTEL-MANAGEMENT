@@ -1,4 +1,4 @@
-// Behaviour checks for 20261213010000_booking_email_verification.sql and 20261213020000_guest_email_verified.sql.
+// Behaviour checks for 20261213010000_booking_email_verification.sql 20261213020000_guest_email_verified.sql and 20261213030000_guest_login_code.sql.
 // Loopback-only: uses hotel-db-test-helpers (127.0.0.1:55432), never .env or a remote project.
 // First run scripts/backend-remediation-db-test.mjs so the template holds every migration.
 import assert from "node:assert/strict";
@@ -15,13 +15,15 @@ const test = async (name, run) => {
 const row = async (sql, args) => (await db.query(sql, args)).rows[0];
 const call = async (name, args, client = db) => (await rpc(client, name, args))[0][name];
 const newEmail = () => `visitor-${randomUUID().slice(0, 8)}@example.invalid`;
-const issue = async (email, id = randomUUID()) => {
-  await call("booking_email_code_issue", { p_email: email, p_challenge_id: id, p_code_verifier: "right", p_ttl_seconds: 300, p_cooldown_seconds: 30 });
+const issue = async (email, id = randomUUID(), purpose = "booking") => {
+  await call("guest_email_code_issue", { p_purpose: purpose, p_email: email, p_challenge_id: id, p_code_verifier: "right", p_ttl_seconds: 300, p_cooldown_seconds: 30 });
   return id;
 };
 const verify = (id, code = "right", extra = {}, client = db) => call("booking_email_code_verify", {
   p_challenge_id: id, p_code_verifier: code, p_max_attempts: 3,
-  p_first_name: "Ava", p_last_name: "Visitor", p_phone: "+639171234567", p_password_hash: "x".repeat(60), ...extra }, client);
+  p_first_name: "Ava", p_last_name: "Visitor", p_phone: "+639171234567", ...extra }, client);
+const issueLogin = email => issue(email, randomUUID(), "guest_login");
+const login = (id, code = "right") => call("guest_login_code_verify", { p_challenge_id: id, p_code_verifier: code, p_max_attempts: 3 });
 const accounts = async email => Number((await row("select count(*) n from user_accounts where lower(email)=lower($1)", [email])).n);
 const cooled = id => db.query("update auth_otp_challenges set resend_available_at=now()-interval '1 second' where id=$1", [id]);
 
@@ -36,6 +38,7 @@ try {
     assert.equal(result.created, true);
     assert.equal(result.passwordRemoved, false);
     assert.ok((await row("select email_verified_at from user_accounts where email=$1", [email])).email_verified_at);
+    assert.equal((await row("select password_hash from user_accounts where email=$1", [email])).password_hash, null);
     const account = await row("select id,email,role,active,name from user_accounts where email=$1", [email]);
     assert.deepEqual(account, { id: result.userId, email, role: "guest", active: true, name: "Ava Visitor" });
     assert.equal((await row("select phone from guests where user_account_id=$1", [account.id])).phone, "+639171234567");
@@ -80,12 +83,12 @@ try {
     const claimed = await state();
     assert.deepEqual([result.userId, result.created, result.passwordRemoved, result.authVersion], [user, false, true, 2]);
     assert.ok(claimed.email_verified_at);
-    assert.equal(claimed.password_hash, "x".repeat(60));
+    assert.equal(claimed.password_hash, null);
     assert.equal(claimed.auth_version, 2);
     assert.equal(await claims(), 1);
     assert.equal((await call("auth_otp_verify_for_purpose", { p_purpose: "login", p_challenge_id: login, p_code_verifier: "right", p_max_attempts: 3 })).error, "OTP_INVALIDATED");
 
-    const again = await verify(await issue(email), "right", { p_password_hash: "z".repeat(60) });
+    const again = await verify(await issue(email));
     assert.equal(again.passwordRemoved, false);
     assert.deepEqual(await state(), claimed);
     assert.equal(await claims(), 1);
@@ -190,17 +193,76 @@ try {
     } finally { await other.end(); }
   });
 
-  await test("only the server can issue or check booking codes", async () => {
+  await test("a sign-in code opens the same account a booking made, which has no password", async () => {
+    const email = newEmail(), booked = await verify(await issue(email));
+    const result = await login(await issueLogin(email.toUpperCase()));
+    assert.deepEqual([result.userId, result.email, result.authVersion], [booked.userId, email, 1]);
+    assert.equal(await accounts(email), 1);
+    assert.equal((await row("select password_hash from user_accounts where id=$1", [booked.userId])).password_hash, null);
+  });
+
+  await test("a registered guest keeps the password after signing in by code", async () => {
+    const email = newEmail();
+    const user = await call("register_guest_account", { p_first_name: "Ava", p_last_name: "Both", p_email: email, p_phone: "+639171234567", p_password_hash: "y".repeat(60) });
+    const state = () => row("select email_verified_at,password_hash,auth_version from user_accounts where id=$1", [user]);
+    const before = await state();
+    assert.equal((await login(await issueLogin(email))).userId, user);
+    // Still unverified: the password proves nothing about the mailbox, so it keeps asking for a code.
+    assert.deepEqual(await state(), before);
+  });
+
+  await test("staff, unknown, suspended and recovery-locked emails get the dead-code answer", async () => {
+    const locked = async change => {
+      const email = newEmail();
+      await db.query("insert into user_accounts(email,name,role,password_hash) values($1,'Locked guest','guest','offline-test-placeholder')", [email]);
+      await db.query(`update user_accounts set ${change} where email=$1`, [email]);
+      return email;
+    };
+    const staff = (await db.query("select email from user_accounts where role<>'guest' and active")).rows.map(r => r.email);
+    assert.ok(staff.length > 1);
+    const unknown = newEmail();
+    for (const email of [...staff, unknown, await locked("active=false,account_status='suspended'"), await locked("recovery_required=true")]) {
+      assert.deepEqual(await login(await issueLogin(email)), { error: "OTP_NOT_FOUND" }, email);
+    }
+    assert.equal(await accounts(unknown), 0);
+  });
+
+  await test("wrong sign-in codes are limited", async () => {
+    const id = await issueLogin(guestEmail);
+    for (let i = 0; i < 3; i++) assert.equal((await login(id, "wrong")).error, "OTP_INCORRECT");
+    assert.equal((await login(id)).error, "OTP_INVALIDATED");
+  });
+
+  await test("sign-in, booking and password codes cannot replace each other", async () => {
+    const email = newEmail();
+    assert.equal((await login(await issue(email))).error, "OTP_NOT_FOUND");
+    assert.equal((await verify(await issueLogin(email))).error, "OTP_NOT_FOUND");
+    const password = randomUUID();
+    await db.query("update auth_otp_challenges set invalidated_at=now() where user_id=$1", [f.users.guest]);
+    await call("auth_otp_issue", { p_user_id: f.users.guest, p_challenge_id: password, p_code_verifier: "right", p_ttl_seconds: 300, p_cooldown_seconds: 30 });
+    assert.equal((await login(password)).error, "OTP_NOT_FOUND");
+    await assert.rejects(issue(email, randomUUID(), "login"), /INVALID_OTP_ISSUE/);
+  });
+
+  await test("only a guest can be without a password", async () => {
+    await assert.rejects(db.query("update user_accounts set password_hash=null where id=$1", [f.users.manager]), /user_accounts_staff_password_check/);
+    const { userId } = await verify(await issue(newEmail()));
+    await assert.rejects(db.query("update user_accounts set role='manager' where id=$1", [userId]), /user_accounts_staff_password_check/);
+  });
+
+  await test("only the server can issue or check guest codes", async () => {
     for (const role of ["anon", "authenticated", "service_role"]) {
-      const granted = await row(`select has_function_privilege($1,'public.booking_email_code_issue(text,uuid,text,integer,integer)','execute') issue,
-        has_function_privilege($1,'public.booking_email_code_verify(uuid,text,integer,text,text,text,text)','execute') verify`, [role]);
-      assert.deepEqual(granted, { issue: role === "service_role", verify: role === "service_role" });
+      const granted = await row(`select has_function_privilege($1,'public.guest_email_code_issue(text,text,uuid,text,integer,integer)','execute') issue,
+        has_function_privilege($1,'public.booking_email_code_verify(uuid,text,integer,text,text,text)','execute') verify,
+        has_function_privilege($1,'public.guest_login_code_verify(uuid,text,integer)','execute') login`, [role]);
+      assert.deepEqual(granted, { issue: role === "service_role", verify: role === "service_role", login: role === "service_role" });
     }
   });
   await test("booking codes have their own request budget", async () => {
     const subject = "a".repeat(64), outcomes = [];
     for (let i = 0; i < 6; i++) outcomes.push(await call("consume_auth_request_budget", { p_operation: "booking", p_subject: subject, p_network: null }));
     assert.deepEqual(outcomes, [true, true, true, true, true, false]);
+    assert.equal(await call("consume_auth_request_budget", { p_operation: "guest_login", p_subject: subject, p_network: null }), true);
     assert.equal(await call("consume_auth_request_budget", { p_operation: "password_reset", p_subject: subject, p_network: null }), true);
   });
 } finally {

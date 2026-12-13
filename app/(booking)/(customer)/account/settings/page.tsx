@@ -1,3 +1,3 @@
-import{PasswordForm}from"@/components/account/account-forms";
+import{GuestPassword}from"@/components/account/create-password";
 import{SoundToggleRow}from"@/components/ui/sound-toggle";
-export default function SettingsPage(){return <><section className="customer-page-title"><p className="eyebrow">Account security</p><h1>Protect your Haven account.</h1><p>Use a unique password that you do not reuse on another service.</p></section><section className="customer-profile-card narrow"><SoundToggleRow/><PasswordForm/></section></>}
+export default function SettingsPage(){return <><section className="customer-page-title"><p className="eyebrow">Account security</p><h1>Protect your Haven account.</h1><p>Use a unique password that you do not reuse on another service.</p></section><section className="customer-profile-card narrow"><SoundToggleRow/><GuestPassword/></section></>}

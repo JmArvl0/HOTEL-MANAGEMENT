@@ -8,6 +8,7 @@ import { useState } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn(), useSession: () => ({ update: vi.fn() }) }));
 
 import { AccountSecurityButton, AccountSecurityDialog, AccountSecurityProvider } from "./account-security-dialog";
@@ -27,6 +28,7 @@ function stubStorage() {
 
 beforeEach(() => {
   stubStorage();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ hasPassword: true, email: "ava@example.invalid" })));
 });
 
 afterEach(() => {
@@ -50,11 +52,12 @@ describe("AccountSecurityDialog", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("carries the notification-sound switch and the password form", () => {
+  it("carries the notification-sound switch and the password form", async () => {
     render(<AccountSecurityDialog isOpen onClose={() => {}} />);
 
     expect(screen.getByRole("dialog", { name: "Account security" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Notification sound on" })).toBeTruthy();
+    await screen.findByLabelText("Current password");
     for (const label of ["Current password", "New password", "Confirm new password"]) {
       expect((screen.getByLabelText(label) as HTMLInputElement).type).toBe("password");
     }

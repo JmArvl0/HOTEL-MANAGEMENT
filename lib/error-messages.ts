@@ -4,6 +4,10 @@ export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replac
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   [STAY_EXTENSION_HOLD_MESSAGE]: STAY_EXTENSION_HOLD_MESSAGE,
+  "Too many codes requested. Try again in an hour, or sign in with your password.": "Too many codes requested. Try again in an hour, or sign in with your password.",
+  "Enter a new email code to create your password.": "Enter a new email code to create your password.",
+  "We couldn't create your password. Try again.": "We couldn't create your password. Try again.",
+  "This account already has a password. Use Change password instead.": "This account already has a password. Use Change password instead.",
   [AMENDMENT_REPLACEMENT_HOLD_MESSAGE]: AMENDMENT_REPLACEMENT_HOLD_MESSAGE,
   "Could not confirm the extension. Retry with the same details to recover the result.": "Could not confirm the extension. Retry with the same details to recover the result.",
   "This extension attempt cannot be reused. Review the current checkout date and folio before trying again.": "This extension attempt cannot be reused. Review the current checkout date and folio before trying again.",
