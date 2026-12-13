@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## HTTP security headers (2026-12-13, preview branch)
+
+Global CSP is report-only on `codex/haven-security-headers`. Local Edge and image API checks passed.
+Review a week of preview console results before enforcing. Preserve both image APIs' stricter policies.
+See [[2026-12-13 - HTTP Security Headers]] for checks and the unrelated test timeout.
+
 ## NOT DEPLOYED: forecast check and 30/60/90-day outlook (2026-12-13, on main)
 
 Before the next deploy of main: apply hosted migration `20261213060000_analytics_backtests`, then deploy.
