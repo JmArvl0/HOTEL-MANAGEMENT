@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Staff reset safeguards (2026-12-13, local branch)
+
+`codex/haven-staff-reset` requires an HTTPS `NEXTAUTH_URL` for production staff reset emails.
+Pre-bcrypt checks and post-reset alerts passed the local production test with a loopback mail server.
+No new migration. See [[2026-12-13 - Staff Reset Safeguards]].
+
 ## NOT DEPLOYED: forecast check and 30/60/90-day outlook (2026-12-13, on main)
 
 Before the next deploy of main: apply hosted migration `20261213060000_analytics_backtests`, then deploy.
