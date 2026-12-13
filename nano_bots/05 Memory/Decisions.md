@@ -4,6 +4,15 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-043 — Check the occupancy forecast on past nights (2026-12-13)
+
+Status: Built on branch `task-8-forecast-backtest`; not merged or deployed
+
+Saved forecasts only start scoring once enough days have passed, so HAVEN also re-runs the forecast for the
+last 90 nights from booking history. Results use only what was known at the time, and no score is shown
+under 14 nights. The forecast model itself is unchanged. Saved forecasts remain the stronger evidence because
+nothing is rebuilt. Sample bookings are allowed only in a local database named demo, sample or test.
+
 ## D-042 — No selfie for any password reset (2026-12-13)
 
 The Owner removed the selfie from Forgot password for staff as well as guests, which supersedes the

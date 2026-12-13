@@ -169,6 +169,14 @@
 .figure { display: grid; margin-block: 11px 7px; gap: 2px; }
 .figure strong { color: var(--forecast-highlight); font-size: clamp(31px, 4.8cqw, 53px); line-height: 1; letter-spacing: -.04em; }
 .figure span { color: var(--forecast-secondary); font-size: 13px; }
+.accuracy {
+  margin: 8px 0 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+}
 .facts { margin: 13px 0 0; }
 .facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; border-top: 1px solid var(--forecast-border); padding: 8px 0; font-size: 13px; }
 .facts dt { color: var(--forecast-secondary); }

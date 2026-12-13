@@ -978,6 +978,9 @@ room-mix donut — only composition differs:
   mean for the selected item. Maintenance charts recorded weekly work
   orders for flagged issues and shows priority, evidence and a suggested
   action for the selected pattern.
+- The Occupancy **Forecast accuracy** card leads with one plain sentence ("Usually off by about
+  6 points"), then the same figure by days ahead. MAPE and the method sit in a disclosure. Without
+  enough past nights it says so and shows no score.
 - Pricing labels the effective selling rate and suggested nightly rate
   separately and identifies hotel-wide occupancy as booked or expected. A
   room-type filter scopes the nightly rate series on the secondary currency
