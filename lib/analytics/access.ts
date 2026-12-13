@@ -34,3 +34,5 @@ export const canRefreshForecasts = (role: Role) => role === "manager";
 // Managers propose nightly rates; only the Owner approves predictive proposals.
 export const canProposePredictiveRates = (role: Role) => role === "manager";
 export const canApprovePredictiveRates = (role: Role) => role === "owner";
+// Checks of the forecast on past nights are for the people who act on it.
+export const canViewBacktest = (role: Role) => role === "manager" || role === "owner";

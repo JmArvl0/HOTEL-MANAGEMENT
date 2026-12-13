@@ -2,6 +2,7 @@ import { publicJson } from "@/lib/server-errors";
 import { NextRequest } from "next/server";
 import { requirePermission } from "@/lib/authorization";
 import { generateAndPersistInsights, generationCoolingDown, generateInsights, markDemoGeneration, GENERATION_COOLDOWN_MS } from "@/lib/analytics/runner";
+import { saveBacktest } from "@/lib/analytics/backtest-data";
 import { supabase } from "@/lib/supabase";
 import { canRefreshForecasts } from "@/lib/analytics/access";
 
@@ -37,7 +38,12 @@ async function run(request: NextRequest) {
     }
     if (supabase) {
       const result = await generateAndPersistInsights();
-      return publicJson({ data: { generatedAt: result.generatedAt, persisted: true, occupancyDays: result.occupancy.days.length, inventoryShortages: result.inventory.shortageCount, maintenanceElevated: result.maintenance.elevatedCount } });
+      // The forecast is already saved. Its accuracy check may fail without failing the job.
+      const backtestSaved = await saveBacktest().then(() => true, () => {
+        console.error("[analytics] forecast accuracy check was not saved");
+        return false;
+      });
+      return publicJson({ data: { generatedAt: result.generatedAt, persisted: true, backtestSaved, occupancyDays: result.occupancy.days.length, inventoryShortages: result.inventory.shortageCount, maintenanceElevated: result.maintenance.elevatedCount } });
     }
     const demo = await generateInsights();
     markDemoGeneration();

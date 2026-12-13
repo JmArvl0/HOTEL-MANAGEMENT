@@ -13,9 +13,10 @@ import { Modal, PageHeader } from "@/components/ui";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import PredictivePricingPanel from "@/components/manager/predictive-pricing-panel";
 import ForecastEvaluationPanel, { ForecastAccuracyPreview } from "@/components/manager/forecast-evaluation-panel";
+import ForecastBacktestCard from "@/components/manager/forecast-backtest-card";
 import SeasonalOccupancyPanel from "@/components/manager/seasonal-occupancy-panel";
 import { shiftDate } from "@/lib/analytics/types";
-import { canProposePredictiveRates, canRefreshForecasts, canViewForecast } from "@/lib/analytics/access";
+import { canProposePredictiveRates, canRefreshForecasts, canViewBacktest, canViewForecast } from "@/lib/analytics/access";
 import type { Role } from "@/lib/types";
 import type { EvaluationMetric } from "@/lib/analytics/evaluation";
 import { OCCUPANCY_MODEL_VERSION, type OccupancyDay } from "@/lib/analytics/occupancy";
@@ -328,7 +329,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                   <ForecastQuality value={selectedOccupancy.dataQuality} basis={`This date’s estimate uses ${selectedOccupancy.basisObservations} matched booking snapshots.`} />
                 </> : <p className={styles.unavailable}>No active room capacity is available for this outlook.</p>}
               </ForecastCard>
-              {canSeeAccuracy && <ForecastAccuracyPreview metric="occupancy"snapshotAt={data.lastSnapshotAt} description="Past estimates compared with recorded stays." onOpen={() => viewAccuracy("occupancy")} />}
+              {canViewBacktest(role) && <ForecastBacktestCard snapshotAt={data.lastSnapshotAt} onOpen={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />}
             </div>
           </div>
           <details className={frame.details}><summary>How HAVEN estimates occupancy</summary><p>{data.occupancy.method} {data.occupancy.notes.join(" ")}</p><p>Model version {OCCUPANCY_MODEL_VERSION}</p></details>

@@ -2409,6 +2409,21 @@ Head-to-head scores require seven rows with both forecasts and a verified actual
 count is available separately. Legacy pre-evaluation snapshots lack the required evidence, and
 legacy inventory zeros without a recorded basis are unavailable for scoring.
 
+**Forecast check on past nights** (D-043, local migration `20261213060000_analytics_backtests`, not applied
+to the hosted database). `lib/analytics/backtest.ts` runs the occupancy forecast again for each of the last 90
+closed nights using only bookings known before each issue day began, then compares it with recorded
+occupancy. Bookings are dated from their first verified deposit, or creation without one. A cancelled
+or no-show booking counts until its audit-log date, and only when that entry shows it had been confirmed.
+Nights before the hotel's first recorded arrival are left out. Limits: it uses today's active room count and
+each booking's latest dates, so earlier room changes and date amendments are not rebuilt. It reports MAE in
+occupancy points, MAPE (zero-occupancy nights excluded) and bias for 1–7, 1, 2–3 and 4–7 days ahead, plus the seven-day-average
+error, and needs 14 different nights. The daily job saves it through `save_analytics_backtest` (service role
+only) after the forecast is saved; a failure leaves the forecast in place and returns `backtestSaved: false`.
+`GET /api/analytics/backtest` (Manager/Owner) feeds the **Forecast accuracy** card in the Occupancy
+Forecast view. Saved-forecast comparisons stay in the Forecast Accuracy view.
+`scripts/sample-history.mjs` creates invented bookings for a local demo or test database. It refuses any host other
+than this computer and any database name without demo, sample or test.
+
 **Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior
 year and can be changed. The reference matches either the same calendar date or the nearest
@@ -3050,7 +3065,7 @@ closeReservation), `GET rooms/[id]` (room dossier), `GET guests/[id]` (consolida
 §7.9 — guest-contact roles only, GET only); **dashboard** `GET /api/manager_dashboard`.
 
 **Analytics** (`/api/analytics`, §7.13; manager/owner/admin — front desk gets a reduced subset on
-insights): `GET /insights` (live forecast plus saved-run metadata); `GET /seasonal-occupancy`
+insights): `GET /insights` (live forecast plus saved-run metadata); `GET /backtest` (Manager/Owner, latest forecast check on past nights); `GET /seasonal-occupancy`
 (`view=month|date`, `target=YYYY-MM|YYYY-MM-DD`, `referenceYear`); `GET /evaluation`
 (saved comparisons, `metric=occupancy|housekeeping|inventory`, `days=14|30|90`);
 `POST /generate` (run the analytics engine and persist the snapshot and evaluation evidence — Vercel cron bearer
