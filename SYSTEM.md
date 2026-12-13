@@ -319,13 +319,13 @@ the document rather than clip fields. All shared logo callers, loader, app-heade
 mark and browser icons use `haven-logo-small.png`. Registration screen-fit
 verification remains pending; the recovery follow-up is verified below.
 
-**Forgot password within sign-in (2026-12-13, local).**
+**Forgot password within sign-in (live since 2026-12-13).**
 `/forgot-password` redirects to `/login?view=forgot-password`. Back to sign in keeps
 the safe callback and booking intent. After the emailed reset code is verified,
 active guests who do not require administrator assistance can set a first or
 replacement password in the same browser without a selfie or a second email link.
 The server issues a ten-minute HttpOnly cookie scoped to `/api/password-reset/complete`.
-Migration `20261213040000_guest_password_reset` must be applied before this code is deployed.
+It needs migration `20261213040000_guest_password_reset` (live since 2026-12-13).
 The service-only `complete_guest_password_reset` RPC checks the hashed proof against
 the consumed password-reset challenge, account, email, status and auth version.
 Completion consumes the grant, rotates the session version, invalidates pending
@@ -345,8 +345,7 @@ unauthenticated by design — the token is the credential). An account must be `
 `recovery_required = false` to sign in. Self-service password recovery preserves account
 governance: suspended/inactive accounts need administrator assistance. An administrator-created
 onboarding token may activate an inactive recovery-required account. No recovery needs a
-selfie (D-042, local migration `20261213050000_recovery_without_selfie`, not applied to the hosted
-database; deploy this code right after it). `complete_account_recovery` takes the token and password
+selfie (D-042, migration `20261213050000_recovery_without_selfie`, live since 2026-12-13). `complete_account_recovery` takes the token and password
 hashes plus the caller's IP address and user agent, and in one transaction consumes the link, saves the
 password, ends all sessions, writes the `account_recovery_completed` audit row and completes the
 `password_reset_logs` row, creating one for administrator-issued links. Guest reset grants are refused
@@ -360,9 +359,7 @@ the same public response and defer delivery; OTP challenges are purpose-bound so
 code cannot complete login. Public registration never claims a historical guest record by
 an unverified email match. Conflicting contact email is retained separately for verification.
 
-**Guest email verification** (local migration `20261213020000_guest_email_verified`, **not applied to
-the hosted database**; `authorize` reads the new column, so apply it before deploying or every sign-in
-fails). `user_accounts.email_verified_at` is null until someone enters a code sent to that address.
+**Guest email verification** (migration `20261213020000_guest_email_verified`, live since 2026-12-13). `user_accounts.email_verified_at` is null until someone enters a code sent to that address.
 Registration creates the account unverified, then signs in and goes to `/verify`. Any guest with a null
 value, including every account that existed before the migration, must enter a code at the next
 password sign-in even when `login_otp_enabled` is off. This fails closed without SMTP and
@@ -372,9 +369,8 @@ code reaches an existing unverified account, `booking_email_code_verify` replace
 unknown one (with no password, since D-041), rotates `auth_version` (ending all sessions), cancels pending login codes, writes an
 `unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.
 
-**Guest sign-in by email code, optional password** (D-041, local migration
-`20261213030000_guest_login_code`, **not applied to the hosted database**; apply it after the two
-above and before deploying this code). `/login` opens on "Welcome back" with **Send login code**, then
+**Guest sign-in by email code, optional password** (D-041, migration
+`20261213030000_guest_login_code`, live since 2026-12-13). `/login` opens on "Welcome back" with **Send login code**, then
 "or Sign in with password". Staff callbacks, a finished recovery and a password change open the
 password form directly. `POST /api/auth/email-code` issues a `guest_login` challenge for any address
 (own budget: 5 an hour per email, 30 per network) and always gives the same answer; the account lookup
@@ -465,8 +461,8 @@ are audit-logged with a per-account lockout threshold. Policy holds TTL
 (3/5/10 min), cooldown (30/60/120 s), and attempts (3/5/10). SMTP failure fails
 closed. One-hour single-use recovery links are a separate, untouched flow.
 
-**Booking without an account** (D-038, local migration
-`20261213010000_booking_email_verification`, **not applied to the hosted database**) adds a
+**Booking without an account** (D-038, migration
+`20261213010000_booking_email_verification`, live since 2026-12-13) adds a
 `booking` purpose to the same challenge table, verifier and policy. A booking challenge belongs to
 `contact_email` instead of `user_id`, because no account may exist yet. `POST
 /api/booking/email-code` validates the full guest form, spends the `booking` request budget
