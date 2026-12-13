@@ -1173,6 +1173,12 @@
 .customer-shell .room-price{font-size:12px}
 .customer-shell .room-price-nightly{font-family:var(--font-sans,system-ui,-apple-system,"Segoe UI",sans-serif);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:0}
 .customer-shell .room-price-total{margin-top:2px;font-weight:600;font-variant-numeric:tabular-nums}
+/* Buttons keep their full labels; they move under the price when the card is narrow. */
+@media(min-width:601px){
+  .customer-shell .room-rate{flex-wrap:wrap}
+  .customer-shell .room-price{flex:1 1 200px}
+  .customer-shell .room-actions{flex:none;margin-left:auto}
+}
 @media(max-width:600px){
   .customer-shell .available-room-copy{padding:24px 20px}
   .customer-shell .room-rate{align-items:stretch;flex-direction:column}
