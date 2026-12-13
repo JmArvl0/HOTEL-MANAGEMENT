@@ -2405,8 +2405,8 @@ Head-to-head scores require seven rows with both forecasts and a verified actual
 count is available separately. Legacy pre-evaluation snapshots lack the required evidence, and
 legacy inventory zeros without a recorded basis are unavailable for scoring.
 
-**Forecast check on past nights** (D-043, local migration `20261213060000_analytics_backtests`, not applied
-to the hosted database). `lib/analytics/backtest.ts` runs the occupancy forecast again for each of the last 90
+**Forecast check on past nights** (D-043, migration `20261213060000_analytics_backtests`, applied to the
+hosted database on 13 December 2026). `lib/analytics/backtest.ts` runs the occupancy forecast again for each of the last 90
 closed nights using only bookings known before each issue day began, then compares it with recorded
 occupancy. Bookings are dated from their first verified deposit, or creation without one. A cancelled
 or no-show booking counts until its audit-log date, and only when that entry shows it had been confirmed.
