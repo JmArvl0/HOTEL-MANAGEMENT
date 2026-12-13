@@ -9,7 +9,9 @@ current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority o
 The Owner chose "book first, manage your account later". Accounts made by booking have no password;
 guests sign in with an emailed code and may create a password after booking or from the profile.
 No generated passwords, no passwords by email, one account per email. Codes are for guests only;
-staff sign-in stays separate and unchanged. Not merged yet. See [[2026-12-13 - Guest Email Code Sign-in]].
+staff sign-in stays separate and unchanged. The Owner also removed the Forgot password selfie for
+guests only; staff and administrator recovery keep it. See [[2026-12-13 - Guest Email Code Sign-in]]
+and [[2026-12-13 - Guest Password Recovery]].
 
 ## D-040 — Shared modals and visible HAVEN AI guidance (2026-12-01)
 

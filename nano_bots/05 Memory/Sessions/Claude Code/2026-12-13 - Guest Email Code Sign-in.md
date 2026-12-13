@@ -26,3 +26,10 @@ the hosted database. The Owner asked for "book first, manage your account later"
 Codex has an uncommitted Forgot password change (guests skip the selfie, staff keep it) in its
 `codex/guest-password-reset` worktree, with migration `20261213040000_guest_password_reset`. No shared
 code files, and a trial merge of SYSTEM.md and these notes had no conflicts.
+
+## Merged to main
+
+The Owner approved merging this branch and `codex/guest-password-reset` together. After a reset, Sign
+in now opens the password form. Merged result: typecheck clean, lint 0 errors, 3,087 tests and the
+production build pass. All migrations replay with 0 failures; the database suite passes 29 of 39, with
+the same ten failures as before. Not deployed; no hosted database change.

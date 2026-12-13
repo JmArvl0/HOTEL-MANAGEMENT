@@ -7,21 +7,22 @@ the next production deploy:
 
 1. `20261213010000_booking_email_verification`
 2. `20261213020000_guest_email_verified`
-3. `20261213030000_guest_login_code` (branch `task-7b-guest-email-code-login`; apply right before deploying it,
-   because it replaces the booking code functions the older code calls)
+3. `20261213030000_guest_login_code`
+4. `20261213040000_guest_password_reset`
+
+Deploy immediately after the third one: it replaces booking code functions that the older live code
+calls, so older code cannot send booking codes once it is applied.
 
 Without the second one, **nobody can sign in, staff included**: login reads the new
 `user_accounts.email_verified_at` column. Also confirm in Vercel that `OTP_HASH_SECRET` and the SMTP
 settings exist. After the deploy, every existing guest must enter an emailed code once, so test guest
 accounts with made-up email addresses can no longer sign in.
 
-## Guest password recovery (2026-12-13, local branch only)
+## Guest password recovery (2026-12-13, merged to `main`, not deployed)
 
-On `codex/guest-password-reset`, active guests can use their emailed reset code to
+Active guests can use their emailed reset code to
 set a first or replacement password in the same browser. Staff and administrator
-recovery retain the selfie check. Before deploying this branch, also apply
-`20261213040000_guest_password_reset` after the migrations above. Recheck the ledger
-for the separate guest login change at `20261213030000`. No hosted changes made.
+recovery retain the selfie check. Needs `20261213040000_guest_password_reset`. No hosted changes made.
 See [[2026-12-13 - Guest Password Recovery]] for local checks.
 
 ## Production release: Tasks 1, 2, 5 and 6 (2026-12-12)
@@ -51,10 +52,10 @@ Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
 dialog. Its heading and photo labels match the Rooms typography. The integration
 retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
 
-## Guest sign-in by email code (2026-12-13, branch `task-7b-guest-email-code-login`; not merged)
+## Guest sign-in by email code (2026-12-13, merged to `main`, not deployed)
 
 "Send login code" on the login page, for guests only. Accounts made by booking have no password;
-guests can create one after booking or from the profile. Staff sign-in and Forgot password are
+guests can create one after booking or from the profile. Staff sign-in is
 unchanged. See [[2026-12-13 - Guest Email Code Sign-in]].
 
 ## Booking without an account (2026-12-13, merged to main; migrations not applied)

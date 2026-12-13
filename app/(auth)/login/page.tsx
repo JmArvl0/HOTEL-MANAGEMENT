@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const loginHref = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}${booking ? "&booking=1" : ""}`;
   return (
     <AuthVaultShell bookingContext={booking ? await bookingAccountContext(callbackUrl) : null} mode={recovering ? "forgot-password" : "login"} callbackUrl={callbackUrl} booking={booking}>
-      {recovering ? <ForgotPasswordForm loginHref={loginHref} /> : <LoginForm callbackUrl={callbackUrl} booking={booking} expired={expired} start={start} />}
+      {recovering ? <ForgotPasswordForm loginHref={`${loginHref}&recovered=1`} /> : <LoginForm callbackUrl={callbackUrl} booking={booking} expired={expired} start={start} />}
     </AuthVaultShell>
   );
 }
