@@ -38,7 +38,7 @@ export const authOptions: NextAuthOptions = {
       if (!credentials?.email || !credentials.password || !supabase) return null;
       const email = credentials.email.trim().toLowerCase();
       if (email.length > 200 || await authRequestBudget("login", email, request?.headers) !== "allowed") return null;
-      const { data } = await supabase.from("user_accounts").select("id,email,name,role,password_hash,active,auth_version,recovery_required").eq("email", email).maybeSingle();
+      const { data } = await supabase.from("user_accounts").select("id,email,name,role,password_hash,active,auth_version,recovery_required,email_verified_at").eq("email", email).maybeSingle();
       if (!data?.active || data.recovery_required || !(await bcrypt.compare(credentials.password, data.password_hash))) {
         await recordLoginFailure(email);
         return null;
@@ -58,11 +58,14 @@ export const authOptions: NextAuthOptions = {
       // jwt callback mints the standard session (role, authVersion,
       // persistent) exactly as the OTP verify route's upgrade does for the
       // enabled path.
-      if (!policy.loginOtpEnabled) {
+      // A guest who has never entered an emailed code must do so once, whatever the policy says:
+      // registration alone does not prove who owns the address.
+      const emailUnverified = data.role === "guest" && !data.email_verified_at;
+      if (!policy.loginOtpEnabled && !emailUnverified) {
         await supabase.from("user_accounts").update({ last_seen_at: new Date().toISOString() }).eq("id", data.id);
         return { id: data.id, email: data.email, name: data.name, role: data.role as Role, authVersion: data.auth_version, persistent };
       }
-      // Mandatory login OTP for all roles: password alone never mints a session.
+      // Login OTP: password alone never mints a session on this path.
       // Stage 1 of login OTP: password verified, but no authenticated session
       // yet. Fail closed when the delivery prerequisites are missing.
       if (otpIssuable().ok !== true || !smtpConfigured()) return null;

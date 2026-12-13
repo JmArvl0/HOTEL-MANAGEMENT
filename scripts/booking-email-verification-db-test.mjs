@@ -1,4 +1,4 @@
-// Behaviour checks for 20261213010000_booking_email_verification.sql.
+// Behaviour checks for 20261213010000_booking_email_verification.sql and 20261213020000_guest_email_verified.sql.
 // Loopback-only: uses hotel-db-test-helpers (127.0.0.1:55432), never .env or a remote project.
 // First run scripts/backend-remediation-db-test.mjs so the template holds every migration.
 import assert from "node:assert/strict";
@@ -34,13 +34,74 @@ try {
     assert.equal(await accounts(email), 0);
     const result = await verify(id);
     assert.equal(result.created, true);
+    assert.equal(result.passwordRemoved, false);
+    assert.ok((await row("select email_verified_at from user_accounts where email=$1", [email])).email_verified_at);
     const account = await row("select id,email,role,active,name from user_accounts where email=$1", [email]);
     assert.deepEqual(account, { id: result.userId, email, role: "guest", active: true, name: "Ava Visitor" });
     assert.equal((await row("select phone from guests where user_account_id=$1", [account.id])).phone, "+639171234567");
     assert.equal((await verify(id)).error, "OTP_ALREADY_USED");
   });
 
-  await test("a correct code for a known email returns that account unchanged", async () => {
+  await test("registering leaves the email unverified until its sign-in code is entered", async () => {
+    const email = newEmail(), id = randomUUID();
+    const user = await call("register_guest_account", { p_first_name: "Ava", p_last_name: "New", p_email: email, p_phone: "+639171234567", p_password_hash: "y".repeat(60) });
+    const state = () => row("select email_verified_at,password_hash,auth_version from user_accounts where id=$1", [user]);
+    assert.equal((await state()).email_verified_at, null);
+    await call("auth_otp_issue", { p_user_id: user, p_challenge_id: id, p_code_verifier: "right", p_ttl_seconds: 300, p_cooldown_seconds: 30 });
+    const login = code => call("auth_otp_verify_for_purpose", { p_purpose: "login", p_challenge_id: id, p_code_verifier: code, p_max_attempts: 3 });
+    assert.equal((await login("wrong")).error, "OTP_INCORRECT");
+    assert.equal((await state()).email_verified_at, null);
+    assert.equal((await login("right")).userId, user);
+    const after = await state();
+    assert.ok(after.email_verified_at);
+    assert.equal(after.password_hash, "y".repeat(60));
+    assert.equal(after.auth_version, 1);
+  });
+
+  await test("a password reset code alone does not mark the email verified", async () => {
+    const email = newEmail(), id = randomUUID();
+    const user = await call("register_guest_account", { p_first_name: "Ava", p_last_name: "Reset", p_email: email, p_phone: "+639171234567", p_password_hash: "y".repeat(60) });
+    await call("auth_otp_issue_for_purpose", { p_purpose: "password_reset", p_user_id: user, p_challenge_id: id, p_code_verifier: "right", p_ttl_seconds: 300, p_cooldown_seconds: 30 });
+    assert.equal((await call("auth_otp_verify_for_purpose", { p_purpose: "password_reset", p_challenge_id: id, p_code_verifier: "right", p_max_attempts: 3 })).userId, user);
+    assert.equal((await row("select email_verified_at from user_accounts where id=$1", [user])).email_verified_at, null);
+  });
+
+  await test("a booking code on an unverified account removes the old password and sessions once", async () => {
+    const email = newEmail(), login = randomUUID();
+    const user = await call("register_guest_account", { p_first_name: "Some", p_last_name: "Registrant", p_email: email, p_phone: "+639171234567", p_password_hash: "y".repeat(60) });
+    await call("auth_otp_issue", { p_user_id: user, p_challenge_id: login, p_code_verifier: "right", p_ttl_seconds: 300, p_cooldown_seconds: 30 });
+    const state = () => row("select email_verified_at,password_hash,auth_version from user_accounts where id=$1", [user]);
+    const claims = async () => Number((await row("select count(*) n from audit_logs where action='unverified_account_claimed' and entity_id=$1", [user])).n);
+
+    const first = await issue(email);
+    assert.equal((await verify(first, "wrong")).error, "OTP_INCORRECT");
+    assert.equal((await state()).password_hash, "y".repeat(60));
+    const result = await verify(first);
+    const claimed = await state();
+    assert.deepEqual([result.userId, result.created, result.passwordRemoved, result.authVersion], [user, false, true, 2]);
+    assert.ok(claimed.email_verified_at);
+    assert.equal(claimed.password_hash, "x".repeat(60));
+    assert.equal(claimed.auth_version, 2);
+    assert.equal(await claims(), 1);
+    assert.equal((await call("auth_otp_verify_for_purpose", { p_purpose: "login", p_challenge_id: login, p_code_verifier: "right", p_max_attempts: 3 })).error, "OTP_INVALIDATED");
+
+    const again = await verify(await issue(email), "right", { p_password_hash: "z".repeat(60) });
+    assert.equal(again.passwordRemoved, false);
+    assert.deepEqual(await state(), claimed);
+    assert.equal(await claims(), 1);
+  });
+
+  await test("a suspended unverified account is refused and left as it was", async () => {
+    const email = newEmail();
+    await db.query("insert into user_accounts(email,name,role,password_hash,active,account_status) values($1,'Suspended','guest','offline-test-placeholder',false,'suspended')", [email]);
+    const state = () => row("select email_verified_at,password_hash,auth_version from user_accounts where email=$1", [email]);
+    const before = await state();
+    assert.equal((await verify(await issue(email))).error, "BOOKING_ACCOUNT_UNAVAILABLE");
+    assert.deepEqual(await state(), before);
+  });
+
+  await test("a correct code for a verified account returns that account unchanged", async () => {
+    await db.query("update user_accounts set email_verified_at=now() where email=$1", [guestEmail]);
     const before = await row("select id,name,password_hash,auth_version from user_accounts where email=$1", [guestEmail]);
     const result = await verify(await issue(guestEmail));
     assert.equal(result.userId, f.users.guest);

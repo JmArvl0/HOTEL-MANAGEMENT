@@ -2,12 +2,14 @@ import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
+import { after } from "next/server";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { otpCodeVerifier } from "@/lib/auth-otp";
 import { guestDetailsSchema } from "@/lib/booking";
 import { validationBody } from "@/lib/errors";
-import { OTP_CODE_PATTERN } from "@/lib/otp-email";
+import { OTP_CODE_PATTERN, buildPasswordRemovedEmail } from "@/lib/otp-email";
+import { sendAccountEmail } from "@/lib/otp-transport";
 import { setFullSessionCookie } from "@/lib/otp-flow";
 import { getSecurityPolicy } from "@/lib/security-policy";
 import { publicJson } from "@/lib/server-errors";
@@ -55,7 +57,7 @@ export async function POST(request: Request) {
     p_password_hash: await bcrypt.hash(randomBytes(32).toString("hex"), 4),
   });
   if (error || !data) return publicJson({ error: "We couldn't check the code. Try again.", outcome: "rejected" }, { status: 503 });
-  const result = data as { error?: string; userId: string; email: string; name: string; authVersion: number | null };
+  const result = data as { error?: string; userId: string; email: string; name: string; authVersion: number | null; passwordRemoved?: boolean };
   if (result.error) {
     const failure = failures[result.error] ?? spent;
     return publicJson({ error: failure.error, code: failure.code }, { status: failure.status });
@@ -65,5 +67,6 @@ export async function POST(request: Request) {
     id: result.userId, email: result.email, name: result.name, role: "guest",
     authVersion: result.authVersion ?? 1, persistent: false, policy,
   });
+  if (result.passwordRemoved) after(() => sendAccountEmail({ to: result.email, message: buildPasswordRemovedEmail() }));
   return publicJson({ ok: true });
 }

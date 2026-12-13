@@ -350,6 +350,17 @@ the same public response and defer delivery; OTP challenges are purpose-bound so
 code cannot complete login. Public registration never claims a historical guest record by
 an unverified email match. Conflicting contact email is retained separately for verification.
 
+**Guest email verification** (local migration `20261213020000_guest_email_verified`, **not applied to
+the hosted database**; `authorize` reads the new column, so apply it before deploying or every sign-in
+fails). `user_accounts.email_verified_at` is null until someone enters a code sent to that address.
+Registration creates the account unverified, then signs in and goes to `/verify`. Any guest with a null
+value, including every account that existed before the migration, must enter a code at the next
+password sign-in even when `login_otp_enabled` is off. This fails closed without SMTP and
+`OTP_HASH_SECRET`. A correct login code sets the mark; a password-reset code does not. When a booking
+code reaches an existing unverified account, `booking_email_code_verify` replaces its password with an
+unknown one, rotates `auth_version` (ending all sessions), cancels pending login codes, writes an
+`unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.
+
 **Guest-to-staff conversion.** A guest role is never changed to staff through the generic
 `admin_change_user_role` RPC. `admin_convert_guest_to_staff` is the only supported boundary:
 it locks and matches the exact account ID + email, refuses any booking hold or reservation

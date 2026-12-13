@@ -28,7 +28,7 @@ describe("policy-gated OTP", () => {
     expect(src).toMatch(/authVersion:\s*data\.auth_version/);
     expect(src).toMatch(/role:\s*data\.role/);
     // The branch runs before any challenge is issued.
-    expect(src.indexOf("if (!policy.loginOtpEnabled)") < src.indexOf("auth_otp_issue")).toBe(true);
+    expect(src.indexOf("if (!policy.loginOtpEnabled && !emailUnverified)") < src.indexOf("auth_otp_issue")).toBe(true);
   });
   it("enabled path still mandates OTP", () => {
     const src = read("lib/auth.ts");

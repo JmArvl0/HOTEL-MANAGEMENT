@@ -63,6 +63,8 @@ vi.mock("@/lib/auth-request-budget", () => ({ authRequestBudget: vi.fn(async () 
 vi.mock("@/lib/supabase", () => ({
   supabase: { from: (name: string) => table(name), rpc: vi.fn(async () => ({ data: null, error: null })) },
 }));
+const sendOtpEmail = vi.hoisted(() => vi.fn(async () => ({ ok: true })));
+vi.mock("@/lib/otp-transport", () => ({ smtpConfigured: () => true, sendOtpEmail }));
 vi.mock("bcryptjs", () => ({ default: { compare: async () => true } }));
 
 const { authOptions } = await import("./auth");
@@ -81,6 +83,8 @@ const authorize = (
 const creds = { email: "ada@example.com", password: "correct horse" };
 
 beforeEach(() => {
+  vi.unstubAllEnvs();
+  sendOtpEmail.mockClear();
   state.updates.length = 0;
   state.userRow = {
     id: "u-1", email: "ada@example.com", name: "Ada", role: "admin",
@@ -104,6 +108,26 @@ describe("authorize() with OTP disabled", () => {
     const stamp = state.updates.find((u) => u.table === "user_accounts");
     expect(stamp).toBeTruthy();
     expect(typeof stamp?.patch.last_seen_at).toBe("string");
+  });
+});
+
+describe("authorize() for a guest while login OTP is disabled", () => {
+  it("asks for an emailed code when the email was never confirmed", async () => {
+    vi.stubEnv("OTP_HASH_SECRET", "unit-test-secret");
+    state.userRow = { ...state.userRow, role: "guest", email_verified_at: null };
+    expect(await authorize(creds)).toMatchObject({ id: "", otpPending: true, challengeId: expect.any(String) });
+    expect(sendOtpEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ada@example.com", code: expect.stringMatching(/^\d{6}$/) }));
+    expect(state.updates).toHaveLength(0);
+  });
+  it("gives no session when that code cannot be issued", async () => {
+    vi.stubEnv("OTP_HASH_SECRET", "");
+    state.userRow = { ...state.userRow, role: "guest", email_verified_at: null };
+    expect(await authorize(creds)).toBeNull();
+  });
+  it("signs in with the password alone once the email is confirmed", async () => {
+    state.userRow = { ...state.userRow, role: "guest", email_verified_at: "2026-12-13T00:00:00Z" };
+    expect(await authorize(creds)).toMatchObject({ id: "u-1", role: "guest", authVersion: 3 });
+    expect(sendOtpEmail).not.toHaveBeenCalled();
   });
 });
 

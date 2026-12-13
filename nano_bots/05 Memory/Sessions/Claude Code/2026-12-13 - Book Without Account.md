@@ -10,6 +10,13 @@ Branch `task-7-book-without-account`, cut from `main` at `8a070974`. Not merged,
   budget, `booking_email_code_issue` and `booking_email_code_verify`. Not applied to the hosted database.
 - Signed-in guests keep the prefilled form with no code step. Staff are still redirected away.
 
+## Register email gap (same branch)
+
+- Migration `20261213020000_guest_email_verified`: `user_accounts.email_verified_at`. New sign-ups and
+  all unverified guests must enter an emailed code to sign in, even with login OTP off.
+- A booking code on an unverified account removes its password, ends its sessions, writes an
+  `unverified_account_claimed` audit row and emails the owner. Verified accounts are untouched.
+
 ## Files
 
 `app/(booking)/booking/details/page.tsx`, `components/booking/guest-details-form.tsx`,
@@ -18,9 +25,9 @@ Branch `task-7-book-without-account`, cut from `main` at `8a070974`. Not merged,
 
 ## Verification
 
-- `scripts/booking-email-verification-db-test.mjs`: 12 of 12 on local PostgreSQL 18 after a clean replay.
-- Local DB suite: 27 of 38 scripts pass. Ten failures match the recorded `main` baseline;
-  `refund-drawer-db-test` also fails on `main` when run the same morning.
+- `scripts/booking-email-verification-db-test.mjs`: 16 of 16 on local PostgreSQL 18 after a clean replay.
+- Local DB suite: 28 of 38 scripts pass. The ten failures match the recorded `main` baseline;
+  `refund-drawer-db-test` fails before about 8:00 AM Manila time, on `main` too, and passed later.
 - Typecheck clean, lint 0 errors, 3,046 unit tests pass. With the default 5 s limit, one or two
   file-scanning tests time out on this machine under load; all pass with a 30 s limit.
 - `booking-review.test.tsx` now reuses one mock router; a new one per render restarted the timer effect.
@@ -31,9 +38,10 @@ Branch `task-7-book-without-account`, cut from `main` at `8a070974`. Not merged,
 
 - Sign-in pages have no "email me a code" option. A guest without a password whose session ends must
   use Forgot password (which asks for a selfie), or confirm a code again through a new booking.
-- Registration does not verify emails. Someone who registered another person's email beforehand would
-  share the account that person's booking attaches to, unless login OTP is on.
+- After the migration, every existing guest must enter an emailed code at the next sign-in. Guests who
+  book with a code before doing that lose their old password (they get an email about it). Test guest
+  accounts with made-up addresses can no longer sign in.
 
 ## Next
 
-Apply the migration, deploy, then test one booking up to the payment page with a real mailbox.
+Apply both migrations, deploy, then test one booking up to the payment page with a real mailbox.

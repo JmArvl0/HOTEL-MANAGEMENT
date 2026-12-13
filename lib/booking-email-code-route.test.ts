@@ -5,6 +5,7 @@ import { POST as verifyCode } from "@/app/api/booking/email-code/verify/route";
 const state = vi.hoisted(() => ({ auth: vi.fn(), rpc: vi.fn(), update: vi.fn(), send: vi.fn(), budget: vi.fn(), cookie: vi.fn(), smtp: true }));
 vi.mock("next-auth", () => ({ getServerSession: state.auth }));
 vi.mock("next/headers", () => ({ cookies: async () => ({}) }));
+vi.mock("next/server", async original => ({ ...await original<typeof import("next/server")>(), after: (task: () => unknown) => task() }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: state.rpc, from: () => ({ update: (value: object) => ({ eq: (_: string, id: string) => state.update(value, id) }) }) } }));
 vi.mock("@/lib/auth-request-budget", () => ({ authRequestBudget: state.budget }));
@@ -110,6 +111,16 @@ describe("confirming a booking code", () => {
     expect(args).toMatchObject({ p_challenge_id: confirmation.challengeId, p_max_attempts: 5, p_first_name: "Ava", p_phone: "+639171234567" });
     expect(args.p_password_hash).toHaveLength(60);
     expect(JSON.stringify(args)).not.toMatch(/123456"|someone-else|owner-1/);
+  });
+
+  it("tells the owner when an unconfirmed account lost its old password, and only then", async () => {
+    state.rpc.mockResolvedValue({ data: { ...account, passwordRemoved: true }, error: null });
+    await verifyCode(post(confirmation));
+    expect(state.send).toHaveBeenCalledWith({ to: "ava@example.invalid", message: expect.objectContaining({ subject: "Your HAVEN password was removed" }) });
+    state.send.mockClear();
+    state.rpc.mockResolvedValue({ data: account, error: null });
+    await verifyCode(post(confirmation));
+    expect(state.send).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -62,7 +62,7 @@ export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: st
     const result = await signIn("credentials", { email: values.email, password: values.password, callbackUrl, redirect: false });
     setLoading(false);
     if (!result || result.error) {
-      setError("Your account is ready. Please sign in to continue.");
+      setError("Account created, but we couldn't send your email code. Sign in to get a new one.");
       return;
     }
     const fresh = await getSession();
@@ -83,12 +83,12 @@ export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: st
     <>
       <div className="haven-vault__head">
         <h1>Create your account</h1>
-        <p>Your room and stay details will be waiting for you.</p>
+        <p>We’ll email you a code to confirm your address.</p>
       </div>
 
       {error && (
         <div ref={errorRef} tabIndex={-1} role="alert" className="haven-vault__error">
-          <strong>We couldn’t create your account</strong>
+          <strong>{error.startsWith("Account created") ? "One more step" : "We couldn’t create your account"}</strong>
           <span>{error}</span>
         </div>
       )}
