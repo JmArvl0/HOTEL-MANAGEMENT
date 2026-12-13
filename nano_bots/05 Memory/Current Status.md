@@ -13,6 +13,15 @@ Without the second one, **nobody can sign in, staff included**: login reads the 
 settings exist. After the deploy, every existing guest must enter an emailed code once, so test guest
 accounts with made-up email addresses can no longer sign in.
 
+## Guest password recovery (2026-12-13, local branch only)
+
+On `codex/guest-password-reset`, active guests can use their emailed reset code to
+set a first or replacement password in the same browser. Staff and administrator
+recovery retain the selfie check. Before deploying this branch, also apply
+`20261213040000_guest_password_reset` after the migrations above. Recheck the ledger
+for the separate guest login change at `20261213030000`. No hosted changes made.
+See [[2026-12-13 - Guest Password Recovery]] for local checks.
+
 ## Production release: Tasks 1, 2, 5 and 6 (2026-12-12)
 
 Live at `haven-hotel-management-ten.vercel.app` from `main` `8a070974`, deployed by the Owner in Vercel

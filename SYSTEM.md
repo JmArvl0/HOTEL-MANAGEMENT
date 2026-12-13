@@ -319,14 +319,19 @@ the document rather than clip fields. All shared logo callers, loader, app-heade
 mark and browser icons use `haven-logo-small.png`. Registration screen-fit
 verification remains pending; the recovery follow-up is verified below.
 
-**Forgot password within sign-in (2026-11-13, local).**
-`/login?view=forgot-password` replaces the sign-in form inside the same auth shell.
-The account tabs become Back to sign in, preserving the safe callback and booking
-flag. Email request, code verification and the sent state use the shared form
-styles. Recovery instructions stay visible on short windows. `/forgot-password`
-redirects to this view for existing links. Reset APIs, code/link rules and selfie
-requirements are unchanged. Browser QA verifies the switch/return and recovery
-fit at 1366×768 and 320×568 without page scrolling; no live recovery email was sent.
+**Forgot password within sign-in (2026-12-13, local).**
+`/forgot-password` redirects to `/login?view=forgot-password`. Back to sign in keeps
+the safe callback and booking intent. After the emailed reset code is verified,
+active guests who do not require administrator assistance can set a first or
+replacement password in the same browser without a selfie or a second email link.
+The server issues a ten-minute HttpOnly cookie scoped to `/api/password-reset/complete`.
+Migration `20261213040000_guest_password_reset` must be applied before this code is deployed.
+The service-only `complete_guest_password_reset` RPC checks the hashed proof against
+the consumed password-reset challenge, account, email, status and auth version.
+Completion consumes the grant, rotates the session version, invalidates pending
+login and reset codes, records the reset and verifies the email. The app then
+sends a change notification and invites the guest to sign in. Staff still receive
+the one-time recovery link and must supply the live selfie.
 
 **No Supabase Auth.** next-auth v4 `CredentialsProvider` authenticates against the app's
 `user_accounts` table; sessions use JWTs signed with `NEXTAUTH_SECRET` plus server-side
@@ -356,7 +361,8 @@ fails). `user_accounts.email_verified_at` is null until someone enters a code se
 Registration creates the account unverified, then signs in and goes to `/verify`. Any guest with a null
 value, including every account that existed before the migration, must enter a code at the next
 password sign-in even when `login_otp_enabled` is off. This fails closed without SMTP and
-`OTP_HASH_SECRET`. A correct login code sets the mark; a password-reset code does not. When a booking
+`OTP_HASH_SECRET`. A correct login code or a completed guest password reset sets the mark.
+Verifying a reset code alone leaves the mark unchanged. When a booking
 code reaches an existing unverified account, `booking_email_code_verify` replaces its password with an
 unknown one, rotates `auth_version` (ending all sessions), cancels pending login codes, writes an
 `unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.

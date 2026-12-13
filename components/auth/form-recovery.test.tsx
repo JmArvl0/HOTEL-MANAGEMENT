@@ -38,3 +38,55 @@ it("password reset releases its busy state when the network rejects the request"
   await screen.findByRole("alert");
   expect((screen.getByRole("button", { name: /Send verification code/ }) as HTMLButtonElement).disabled).toBe(false);
 });
+
+async function verifyReset(next?: string) {
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(Response.json({ ok: true, challengeId: "reset-session", masked: "a***@example.invalid" }))
+    .mockResolvedValueOnce(Response.json({ ok: true, next }));
+  vi.stubGlobal("fetch", fetch);
+  render(<ForgotPasswordForm loginHref="/login?callbackUrl=%2Fbooking&booking=1" />);
+  fireEvent.change(screen.getByLabelText("Account email"), { target: { value: "ava@example.invalid" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send verification code" }));
+  fireEvent.change(await screen.findByLabelText("Verification code"), { target: { value: "123456" } });
+  fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+  return fetch;
+}
+
+it("takes verified guests straight to a new password, keeps booking context and checks confirmation", async () => {
+  const send = await verifyReset("password");
+  const password = await screen.findByLabelText("New password");
+  expect(screen.queryByText(/selfie/i)).toBeNull();
+  const value = crypto.randomUUID();
+  fireEvent.change(password, { target: { value } });
+  fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: crypto.randomUUID() } });
+  fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+  expect(screen.getByRole("alert").textContent).toMatch(/same password/);
+  expect(send).toHaveBeenCalledTimes(2);
+  fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value } });
+  send.mockResolvedValueOnce(Response.json({ok: true}));
+  fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+  const link = await screen.findByRole("link", { name: "Sign in" });
+  expect(link.getAttribute("href")).toBe("/login?callbackUrl=%2Fbooking&booking=1");
+  expect(send.mock.calls[2][0]).toBe("/api/password-reset/complete");
+  expect(Object.keys(JSON.parse(send.mock.calls[2][1].body)).sort()).toEqual(["challengeId", "confirmPassword", "password"]);
+  expect(screen.queryByLabelText("New password")).toBeNull();
+});
+
+it("offers a fresh code without retaining passwords after the reset session expires", async () => {
+  const send = await verifyReset("password");
+  const field = await screen.findByLabelText("New password");
+  const value = crypto.randomUUID();
+  fireEvent.change(field, { target: { value } });
+  fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value } });
+  send.mockResolvedValueOnce(Response.json({error:"expired"}, {status:409}));
+  fireEvent.click(screen.getByRole("button", { name: "Save password" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/expired/);
+  expect((screen.getByLabelText("Account email") as HTMLInputElement).value).toBe("ava@example.invalid");
+  expect(screen.queryByLabelText("New password")).toBeNull();
+});
+
+it("retains the emailed link and identity proof instructions for staff", async () => {
+  await verifyReset();
+  expect((await screen.findByRole("status")).textContent).toMatch(/selfie/);
+  expect(screen.queryByLabelText("New password")).toBeNull();
+});
