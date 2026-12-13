@@ -49,6 +49,11 @@
 
 .haven-ai-placement-preview[data-open="true"] .haven-ai-placement-toggle { right: min(420px, 100vw); border-radius: 10px 0 0 10px; }
 
+/* Below 1001px the open menu slides over the page; keep the assistant from covering its items. */
+@media (max-width: 1000px) {
+  .app-shell:has(> .sidebar.open) .haven-ai-placement-preview { display: none; }
+}
+
 /* On wide staff layouts the open assistant is a flex column, like the sidebar. */
 @media (min-width: 1001px) {
   .app-shell > .haven-ai-placement-preview[data-open="true"] {
