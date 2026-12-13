@@ -228,6 +228,7 @@
 .booking-breadcrumbs,.booking-breadcrumbs span { color:var(--search-muted); }
 .booking-back { color:var(--search-ink); background:transparent; border-color:var(--search-line); margin-bottom:18px; }
 .booking-progress li { color:var(--search-muted); }
+.booking-progress li b { background:var(--search-paper); border-color:currentColor; }
 .booking-progress li[aria-current="step"] { color:var(--search-ink); }
 .booking-progress li[aria-current="step"] b { color:#fff; background:var(--search-ink); border-color:var(--search-ink); }
 .booking-search-summary { position:static; transform:none; width:100%; max-width:1220px; margin:24px auto 0; }

@@ -1301,6 +1301,31 @@ body:has(.booking-page) .toast-layer{top:96px}
 @media(prefers-reduced-motion:no-preference){.payment-status-poller{animation:haven-poller-pulse 2s ease-in-out infinite}}
 @keyframes haven-poller-pulse{0%,100%{opacity:1}50%{opacity:.65}}
 
+/* Guest details: booking steps and the emailed code for guests booking without an account. */
+.booking-page .customer-booking-stage-inner{max-width:1160px;padding:24px 24px 50px}
+@media(max-width:680px){.booking-page .customer-booking-stage-inner{padding-inline:20px}}
+.booking-stage .booking-progress{display:flex;min-width:0;margin:0 0 26px;padding:0;list-style:none}
+.booking-stage .booking-progress li{position:relative;display:grid;flex:1;min-width:0;justify-items:center;align-content:start;gap:7px;color:var(--cp-muted,var(--muted));font-size:12px;line-height:1.3;text-align:center}
+.booking-stage .booking-progress li:not(:last-child):after{content:"";position:absolute;top:14px;left:calc(50% + 18px);width:calc(100% - 36px);height:1px;background:var(--cp-line,var(--line))}
+.booking-stage .booking-progress b{display:grid;place-items:center;width:29px;height:29px;border:1px solid currentColor;border-radius:50%;background:transparent;font-size:12px}
+.booking-stage .booking-progress li[data-done]{color:var(--cp-text,var(--ink))}
+.booking-stage .booking-progress li[aria-current="step"]{color:var(--cp-text,var(--ink));font-weight:700}
+.booking-stage .booking-progress li[aria-current="step"] b{border-color:var(--cp-text,var(--ink));background:var(--cp-text,var(--ink));color:var(--cp-panel,#fff)}
+.booking-stage .booking-sign-in{margin:0 0 12px}
+.booking-stage .booking-sign-in a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.booking-form-card[hidden]{display:none}
+.booking-email-code h1:focus{outline:none}
+.booking-email-code>p{margin:0 0 18px;font-size:14px;line-height:1.6}
+.booking-email-code>p strong{overflow-wrap:anywhere}
+.booking-email-code>label{display:block;font-size:14px;font-weight:700}
+.booking-email-code>input{display:block;width:100%;max-width:260px;min-height:52px;margin-top:8px;padding:10px 14px;border:1px solid var(--muted);border-radius:6px;background:#fff;color:var(--ink);font-size:24px;letter-spacing:.3em;font-variant-numeric:tabular-nums}
+.booking-email-code>.booking-email-code-note{margin:10px 0 0;color:var(--muted);font-size:13px}
+.booking-email-code>.form-field-error{margin-top:8px}
+.booking-email-code .btn{min-height:44px}
+.booking-email-code>.btn-accent{margin-top:18px}
+.booking-email-code-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+@media(max-width:480px){.booking-email-code .btn{width:100%;justify-content:center}}
+
 /* Booking form readable type scale (system standard: 14px body, 12px meta — see the cgr
    block in app/customer-portal.css and components/customer/guest-request-type-scale.test.ts).
    Scoped to .booking-form-card rather than edited in place: .request-option /

@@ -1543,3 +1543,12 @@ Xendit exceptions and records Finance refund outcomes. System Admin has no hotel
 financial authority. Refund payouts stay with Finance.
 The `accounting` value stays in the DB for history but cannot be assigned. Supersedes earlier
 Accounting duty assignments. See [[2026-12-12 - Retire Accounting Role]].
+
+## D-038 — Guests can book without creating an account first (2026-12-13)
+
+Task 7. A visitor proves their email with a code before any hold or payment. The code reuses the
+D-022 challenge table, verifier and policy under its own purpose. A correct code attaches the booking
+to that email's existing guest account, or creates one with an unknown random password. It never
+signs in staff, inactive or recovery-locked accounts. Consequence: for guest accounts, control of the
+mailbox is enough to sign in through booking, with no password.
+See [[2026-12-13 - Book Without Account]].

@@ -4,9 +4,7 @@ import { publicDepositEstimate, roomPriceTerms } from "@/lib/public-booking-info
 import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import { getPublicBookingInformation } from "@/lib/public-booking-information-server";
 import Link from 'next/link';
-import {getServerSession} from 'next-auth';
 import {notFound} from 'next/navigation';
-import {authOptions} from '@/lib/auth';
 import {getRoomCatalog,getRoomType,parseSearchIntent, hotelToday} from '@/lib/booking';
 import {getExactRooms,type ExactRoom} from '@/lib/exact-rooms';
 import {resolveRoomAmenities} from '@/lib/room-amenities';
@@ -22,7 +20,7 @@ import '../../search/search.css';
 import './rooms.css';
 import '@/components/customer/breakfast-pass.css';
 export default async function RoomsPage({params,searchParams}:{params:Promise<{type:string}>;searchParams:Promise<Record<string,string|undefined>>}){
- const [{type:encodedType},raw,session]=await Promise.all([params,searchParams,getServerSession(authOptions)]);
+ const [{type:encodedType},raw]=await Promise.all([params,searchParams]);
  let type:string;try{type=decodeURIComponent(encodedType)}catch{notFound()}
  const information=await getPublicBookingInformation();
  const catalog=await getRoomCatalog();const room=catalog.find(r=>r.name===type);if(!room)notFound();
@@ -54,8 +52,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  const bookingLink=(offer?:string)=>{
    const params=new URLSearchParams(query);
   if(offer) params.set('breakfast',offer);
-   const details=`/booking/details?${params}`;
-   return session&&!session.user.otpPending ? details : `/login?booking=1&callbackUrl=${encodeURIComponent(details)}`;
+  return `/booking/details?${params}`;
  };
  const deposit = priced ? publicDepositEstimate(priced.subtotal, information.deposit) : null;
  const canPay = checkoutOpen && Number(deposit) > 0;

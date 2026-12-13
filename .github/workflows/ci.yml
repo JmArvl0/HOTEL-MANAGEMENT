@@ -85,3 +85,4 @@ jobs:
           node scripts/fleet-automatic-dispatch-db-test.mjs
           node scripts/hotel-breakfast-db-test.mjs
           node scripts/inventory-replenishment-db-test.mjs
+          node scripts/booking-email-verification-db-test.mjs

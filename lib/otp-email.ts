@@ -83,6 +83,34 @@ export function buildRecoveryLinkEmail(input: { link: string }): OtpEmailMessage
   ].join("\n");
   return { subject, html, text };
 }
+
+export function buildBookingOtpEmail(input: { code: string; ttlMinutes: number }): OtpEmailMessage {
+  const minutes = Math.max(1, Math.round(input.ttlMinutes));
+  const validity = `It expires in ${minutes} minute${minutes === 1 ? "" : "s"} and can be used once.`;
+  const subject = `Your HAVEN booking code: ${input.code}`;
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8f6f1;font-family:Georgia,serif;color:#103e48">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #dce4e1;border-radius:12px;padding:32px">
+<p style="letter-spacing:.2em;font-size:12px;color:#084b55;margin:0 0 16px">HAVEN HOTEL &amp; RESIDENCES</p>
+<h1 style="font-size:20px;margin:0 0 12px">Confirm your email</h1>
+<p style="font-size:14px;margin:0 0 16px">Enter this code on the booking page to hold your room. ${validity}</p>
+<p style="font-size:32px;letter-spacing:.35em;font-weight:bold;color:#084b55;margin:0 0 16px">${input.code}</p>
+<p style="font-size:13px;margin:0">If you are not booking a room at HAVEN, ignore this message. Nothing is booked without this code.</p>
+<p style="font-size:12px;color:#8a8a8a;margin:32px 0 0">Sent by HAVEN reservations. Never share this code with anyone.</p>
+</div></body></html>`;
+  const text = [
+    "HAVEN HOTEL & RESIDENCES",
+    "",
+    "Confirm your email",
+    "",
+    `Enter this code on the booking page to hold your room: ${input.code}`,
+    validity,
+    "",
+    "If you are not booking a room at HAVEN, ignore this message. Nothing is booked without this code.",
+    "Never share this code with anyone.",
+  ].join("\n");
+  return { subject, html, text };
+}
+
 export function buildOtpEmail(input: { code: string; ttlMinutes: number }): OtpEmailMessage {
   const minutes = Math.max(1, Math.round(input.ttlMinutes));
   const subject = `Your HAVEN verification code: ${input.code}`;
