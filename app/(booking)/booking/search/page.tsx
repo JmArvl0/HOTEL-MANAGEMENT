@@ -10,6 +10,7 @@ import { authOptions } from "@/lib/auth";
 import { PublicWebsiteNav } from "@/components/landing/public-website-nav";
 import { BookingNoticeToast } from "@/components/booking/booking-notice-toast";
 import { StaySearchPanel } from "@/components/booking/stay-search-panel";
+import { BookingProgress } from "@/components/booking/booking-progress";
 import { BackButton } from "@/components/booking/back-button";
 import { RoomResults } from "@/components/booking/room-results";
 import { RoomFocus } from "@/components/booking/room-focus";
@@ -106,11 +107,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
               : availability ? <><h1 id="search-title">Find your room</h1><p>Compare available rooms and rates for your stay.</p></>
               : <><h1 id="search-title">A room for your kind of stay.</h1><p>Browse HAVEN’s room types, then choose dates to see live availability.</p></>}
             </div>
-            <ol className="booking-progress" aria-label="Booking progress">
-              <li aria-current="step"><b>1</b><span>Select room</span></li>
-              <li><b>2</b><span>Guest details</span></li>
-              <li><b>3</b><span>Deposit</span></li>
-            </ol>
+            <BookingProgress current="Select room" verifyEmail />
           </div>
         </div>
         <StaySearchPanel className="booking-search-summary" initial={formInitial} maxGuests={maxGuests} searched={availability} timeZone={timeZone} validation={validation} />

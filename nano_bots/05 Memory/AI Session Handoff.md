@@ -23,6 +23,13 @@ Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
 dialog. Its heading and photo labels match the Rooms typography. The integration
 retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
 
+## Booking without an account (2026-12-13, branch `task-7-book-without-account`; migration not applied)
+
+Visitors go from a room straight to guest details, confirm an emailed code, and get the normal room
+hold. The code finds or creates the guest account. Apply
+`20261213010000_booking_email_verification` **before** deploying this code: without it, visitors
+cannot receive a code (signed-in booking is unaffected). See [[2026-12-13 - Book Without Account]].
+
 ## Housekeeper Home (2026-12-12, merged to main; migration not applied)
 
 Home now explains every priority card and adds re-cleans, my guest requests, Do Not Disturb rooms

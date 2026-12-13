@@ -17,10 +17,12 @@ import { RideLocationField } from "@/components/customer/ride-location-field";
 import { RideScheduleField } from "@/components/customer/ride-schedule-field";
 import { editableFleetRideNotes, readFleetOptions, vehicleSeatOptions } from "@/lib/fleet-pickup-input";
 import { BookingStaySummary } from "@/components/booking/booking-stay-summary";
+import { BookingProgress } from "@/components/booking/booking-progress";
+import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
 import { BOOKING_LEAVE_EVENT, canLeaveBooking } from "@/lib/booking-leave";
 import { discardGuestDetailsDraft, guestDetailsEntry, readGuestDetailsDraft, saveGuestDetailsDraft, type GuestDetailsDraft } from "@/lib/guest-details-draft";
 
-type Props = { draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary> };
+type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary> };
 
 const SERVICE_OPTIONS = [
   { value: "PICKUP", label: "Pickup to the hotel" },
@@ -48,7 +50,7 @@ export function GuestDetailsForm(props: Props) {
   return <GuestDetailsFields key={draft ? "restored" : "initial"} {...props} draft={draft} onEdit={() => { edited.current = true; }} />;
 }
 
-function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, roomType, checkIn, checkOut, guests, checkInFrom, defaults, initialRequests = [], initialArrival = "", initialTransport = null, preArrival, breakfast, initialBreakfast, intro, summary }: Props & { draft?: GuestDetailsDraft; onEdit: () => void }) {
+function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, roomId, holdToken, roomType, checkIn, checkOut, guests, checkInFrom, defaults, initialRequests = [], initialArrival = "", initialTransport = null, preArrival, breakfast, initialBreakfast, intro, summary }: Props & { draft?: GuestDetailsDraft; onEdit: () => void }) {
   const router = useRouter(); const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
   const [fields, setFields] = useState<FormFieldErrors>({});
   const values = draft?.values;
@@ -58,6 +60,12 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
   const mobileDraft = useRef(draft?.mobile);
   const pending = useRef(false);
   const attempt = useRef<{ body: string; id: string } | undefined>(undefined);
+  // Booking without an account: the form stays mounted behind the code step, so going back keeps it.
+  const [emailCode, setEmailCode] = useState<EmailCode>();
+  const [codeStep, setCodeStep] = useState(false);
+  const emailVerified = useRef(!verifyEmail);
+  const checkedDetails = useRef<Record<string, unknown>>({});
+  const errorRef = useRef<HTMLDivElement>(null);
   const prefix = "booking-field";
   const fieldProps = (field: string) => formFieldProps(fields, field, prefix);
   const fieldError = (field: string) => <FormFieldError errors={fields} field={field} prefix={prefix} />;
@@ -133,7 +141,6 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
     event.preventDefault();
     if (pending.current) return;
     const formElement = event.currentTarget;
-    const entry = guestDetailsEntry();
     const form = new FormData(formElement);
     setError(""); setFields({});
     if (!noArrival && !form.get("expectedArrival")) {
@@ -161,6 +168,60 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
         fleetOptions: readFleetOptions(form),
       } } : {}),
     };
+    if (emailVerified.current) return placeHold(formElement, payload);
+    checkedDetails.current = payload;
+    const sentCode = emailCode && emailCode.email === String(payload.email).trim().toLowerCase() && Date.parse(emailCode.expiresAt) > Date.now();
+    if (sentCode) { setCodeStep(true); return; }
+    pending.current = true; setLoading(true);
+    const result = await sendCode();
+    pending.current = false; setLoading(false);
+    if (result.verified) { emailVerified.current = true; return placeHold(formElement, payload); }
+    if (!result.error) { setCodeStep(true); return; }
+    setFields(result.fields ?? {});
+    setError(result.error);
+    focusFirstFormError(formElement, result.fields ?? {});
+  }
+
+  async function sendCode(): Promise<{ error?: string; fields?: FormFieldErrors; verified?: boolean }> {
+    const fallback = "We couldn't send the code. Check your email address and try again.";
+    try {
+      const response = await fetchPublic("/api/booking/email-code", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(checkedDetails.current) });
+      const body = await readResponse(response);
+      if (!response.ok) {
+        const issues = body.fields && typeof body.fields === "object" ? body.fields as FormFieldErrors : {};
+        return { fields: issues, error: Object.keys(issues).length ? "Please check the highlighted details." : userMessage(body.error, fallback) };
+      }
+      if (body.verified) return { verified: true };
+      if (typeof body.challengeId !== "string") return { error: fallback };
+      setEmailCode({ email: String(checkedDetails.current.email).trim().toLowerCase(), challengeId: body.challengeId,
+        expiresAt: body.expiresAt, resendAvailableAt: body.resendAvailableAt });
+      return {};
+    } catch { return { error: fallback }; }
+  }
+
+  async function confirmCode(code: string) {
+    const { firstName, lastName, mobile } = checkedDetails.current;
+    const fallback = "We couldn't check the code. Try again.";
+    try {
+      const response = await fetchPublic("/api/booking/email-code/verify", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challengeId: emailCode?.challengeId, code, firstName, lastName, mobile }) });
+      const body = await readResponse(response);
+      if (!response.ok) {
+        // A used-up code can't be entered again, so the next request must send a new one.
+        if (body.code === "CODE_SPENT" || body.code === "EMAIL_REFUSED") setEmailCode(current => current && { ...current, expiresAt: new Date(0).toISOString(), resendAvailableAt: new Date(0).toISOString() });
+        return userMessage(body.error, fallback);
+      }
+    } catch { return fallback; }
+    emailVerified.current = true;
+    if (formRef.current && !await placeHold(formRef.current, checkedDetails.current)) {
+      setCodeStep(false);
+      requestAnimationFrame(() => { if (!formRef.current?.contains(document.activeElement)) errorRef.current?.focus(); });
+    }
+  }
+
+  async function placeHold(formElement: HTMLFormElement, payload: Record<string, unknown>): Promise<boolean> {
+    const entry = guestDetailsEntry();
     pending.current = true; setLoading(true);
     try {
       const bodyKey = JSON.stringify(payload);
@@ -186,17 +247,18 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
           attempt.current = undefined;
           try { if (storedKey) sessionStorage.removeItem(storedKey); } catch { /* In-memory retry remains available. */ }
         }
-        return;
+        return false;
       }
       if (typeof body.token !== "string") throw new Error("Missing hold");
       try { if (storedKey) sessionStorage.removeItem(storedKey); } catch { /* The booking succeeded. */ }
       discardGuestDetailsDraft(entry);
       setDirty(false);
       if (formElement.isConnected) router.push(`/booking/review/${body.token}`);
-    } catch { setError("We couldn't confirm your room hold. Try again with the same details to check this booking attempt."); }
+      return true;
+    } catch { setError("We couldn't confirm your room hold. Try again with the same details to check this booking attempt."); return false; }
     finally { pending.current = false; setLoading(false); }
   }
-  const form = <form ref={formRef} className="booking-form-card" onSubmit={submit} onChange={event => {
+  const form = <form ref={formRef} className="booking-form-card" hidden={codeStep} onSubmit={submit} onChange={event => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return;
     if (input.name) recordEdit();
@@ -286,11 +348,19 @@ function GuestDetailsFields({ draftScope, draft, onEdit, roomId, holdToken, room
       </div>
     </fieldset>
     <label className="booking-form-other"><span>Anything else?</span><small>Optional — tell us more and we will pass it to the front desk.</small><textarea name="specialRequests" defaultValue={values?.specialRequests ?? defaults.specialRequests} maxLength={1000} rows={3} {...fieldProps("specialRequests")} />{fieldError("specialRequests")}</label>
-    {error && <HavenErrorAlert title="Booking needs attention" body={error} variant="customer" />}<button className="btn btn-accent" disabled={loading}>{loading ? "Securing your room…" : "Review booking"}<ArrowRight size={17}/></button>
+    {error && <div ref={errorRef} tabIndex={-1}><HavenErrorAlert title="Booking needs attention" body={error} variant="customer" /></div>}<button className="btn btn-accent" disabled={loading}>{verifyEmail && !emailVerified.current ? loading ? "Sending your code…" : "Email me a code" : loading ? "Securing your room…" : "Review booking"}<ArrowRight size={17}/></button>
   </form>;
-  if (!summary) return form;
+  const steps = <>
+    {form}
+    {codeStep && emailCode && <EmailCodeStep code={emailCode} onConfirm={confirmCode} onResend={async () => (await sendCode()).error} onBack={() => setCodeStep(false)} />}
+  </>;
+  if (!summary) return steps;
   return <>
-    <div>{intro}{form}</div>
+    <div>
+      <BookingProgress current={codeStep ? "Verify email" : "Guest details"} verifyEmail={verifyEmail} />
+      <div hidden={codeStep}>{intro}</div>
+      {steps}
+    </div>
     <BookingStaySummary {...summary}
       total={selectedBreakfast?.total ?? summary.total}
       lines={selectedBreakfast ? [{ label: "Breakfast", amount: selectedBreakfast.price }] : summary.lines}

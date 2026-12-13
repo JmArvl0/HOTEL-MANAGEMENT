@@ -113,7 +113,7 @@ serves four surfaces:
 
 | Surface | Where | Auth | Purpose |
 |---|---|---|---|
-| Public site + room catalogue | `/` and `/booking/*` | none (guest booking needs a guest login) | Marketing, photo catalogue, and the connected guest booking flow |
+| Public site + room catalogue | `/` and `/booking/*` | none (guest booking verifies the email with a code, or uses a guest login) | Marketing, photo catalogue, and the connected guest booking flow |
 | Customer self-service portal | `/my-reservations`, `/account/*` | guest | Manage reservations, submit request batches, request transportation, deposit/stay payments, receipts, notifications |
 | Staff role portals | `/manager_dashboard` | staff roles | Front Desk, Housekeeping, Maintenance, Accounting, Manager, Admin, Owner workspaces |
 | Account & auth | `/login`, `/register`, `/auth/continue`, `/recover/[token]` | varies | One login for all roles; self-service guest registration; password recovery |
@@ -350,6 +350,17 @@ the same public response and defer delivery; OTP challenges are purpose-bound so
 code cannot complete login. Public registration never claims a historical guest record by
 an unverified email match. Conflicting contact email is retained separately for verification.
 
+**Guest email verification** (local migration `20261213020000_guest_email_verified`, **not applied to
+the hosted database**; `authorize` reads the new column, so apply it before deploying or every sign-in
+fails). `user_accounts.email_verified_at` is null until someone enters a code sent to that address.
+Registration creates the account unverified, then signs in and goes to `/verify`. Any guest with a null
+value, including every account that existed before the migration, must enter a code at the next
+password sign-in even when `login_otp_enabled` is off. This fails closed without SMTP and
+`OTP_HASH_SECRET`. A correct login code sets the mark; a password-reset code does not. When a booking
+code reaches an existing unverified account, `booking_email_code_verify` replaces its password with an
+unknown one, rotates `auth_version` (ending all sessions), cancels pending login codes, writes an
+`unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.
+
 **Guest-to-staff conversion.** A guest role is never changed to staff through the generic
 `admin_change_user_role` RPC. `admin_convert_guest_to_staff` is the only supported boundary:
 it locks and matches the exact account ID + email, refuses any booking hold or reservation
@@ -424,6 +435,19 @@ per-challenge); resend rotates with a server-side cooldown; failed passwords
 are audit-logged with a per-account lockout threshold. Policy holds TTL
 (3/5/10 min), cooldown (30/60/120 s), and attempts (3/5/10). SMTP failure fails
 closed. One-hour single-use recovery links are a separate, untouched flow.
+
+**Booking without an account** (D-038, local migration
+`20261213010000_booking_email_verification`, **not applied to the hosted database**) adds a
+`booking` purpose to the same challenge table, verifier and policy. A booking challenge belongs to
+`contact_email` instead of `user_id`, because no account may exist yet. `POST
+/api/booking/email-code` validates the full guest form, spends the `booking` request budget
+(5 an hour per email, 30 per network) and emails the code; its answer is the same whether or not
+the email has an account. `POST /api/booking/email-code/verify` calls
+`booking_email_code_verify`, which checks the code and then finds or creates the guest account in one
+transaction. Staff, inactive and `recovery_required` accounts are refused after the code. Only then
+is the normal session cookie issued (never persistent). A new account gets a random password nobody
+knows; the guest can set one through Forgot password. This code step does not depend on
+`login_otp_enabled` but needs SMTP and `OTP_HASH_SECRET`; without them visitors must sign in.
 
 **The 8 roles:** `owner`, `admin`, `manager`, `front_desk`, `housekeeping`, `maintenance`,
 `accounting` (**retired 2026-12-12** — no workspace or authority, kept for history; see the note at
@@ -945,7 +969,7 @@ See `docs/integrations/RESTAURANT_BREAKFAST_HANDOFF.md`.
 the type/dates/party, then `/booking/rooms/[type]` lists that type's published
 physical rooms. Available rooms sort first; unavailable rooms stay gray and last,
 with booking disabled. The calendar supplements editable stay dates. Book Room
-preserves `roomId` through sign-in/register/OTP and into details, review, payment
+goes straight to guest details without a login and preserves `roomId` through details, review, payment
 and confirmation. Account pages show the chosen room and stay; saved registration
 mobile prefills details. Shared phone input has SVG flags, country/code search,
 default PH+63 and PH local/international normalization (eight country choices).
@@ -980,7 +1004,7 @@ older focused-type search description below is superseded for landing type links
 Implementation QA: `docs/qa/exact-room-booking-2026-11-11.md`; visual browser QA
 remains pending because Computer Use stopped on browser URL-confidence policy.
 
-A signed-in **guest** books online. Flow: **Search → Dates/Guest details → Review → Payment link →
+A **guest** books online, signed in or without an account (see step 3). Flow: **Search → Dates/Guest details → Review → Payment link →
 Confirmation**, wired through search-params → a server-issued **hold token** → reservation id.
 
 1. **Search** (`/booking/search`) — dates + guest count, zod-validated (`searchSchema`): check-in not
@@ -1039,7 +1063,11 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    arrow keys, `Photo N of M`, 100–200% zoom with clamped drag-pan and double-click toggle,
    Escape/backdrop close returning focus to the exact trigger. Presentation-only — no
    booking, availability, pricing, or auth change.
-3. **Guest details** (`/booking/details`) — names, email, mobile, address, nationality, expected
+3. **Guest details** (`/booking/details`) — visitors need no account: they fill in the form, enter the
+   emailed code (§5, Booking without an account), and the same `/api/booking/holds` request then
+   places the hold for their verified account. No hold exists before that. Signed-in guests keep
+   their prefilled form and skip the code. Expired and disabled sessions count as visitors; a URL
+   naming an existing `hold` still requires sign-in. The form collects names, email, mobile, address, nationality, expected
    arrival, **structured multi-select request options** (`request_options`, up to 12), free-text
    special requests, and an **optional transportation preference** (service type, locations, dates,
    times, passengers — see §7.11). Pre-arrival amenities shown there are Manager-linked live

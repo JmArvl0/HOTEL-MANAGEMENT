@@ -10,8 +10,10 @@ import { ReviewDepositTiles, ReviewGuestCard, ReviewStayCard } from "./booking-r
 import { roomPhotosFor } from "@/lib/room-images";
 import { HoldCountdown } from "./hold-countdown";
 
+// One router for every render, as in the app; a new one each time would restart the timer effect.
+const router = vi.hoisted(() => ({ replace: vi.fn(), push: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useRouter: () => router,
 }));
 
 afterEach(() => cleanup());
