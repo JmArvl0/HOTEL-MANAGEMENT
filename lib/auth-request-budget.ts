@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { env } from "@/lib/env";
 import { supabase } from "@/lib/supabase";
 
-type Operation = "login" | "register" | "password_reset" | "booking";
+type Operation = "login" | "register" | "password_reset" | "booking" | "guest_login";
 type IncomingHeaders = Headers | Record<string, string | string[] | undefined> | undefined;
 
 export async function authRequestBudget(operation: Operation, email: string, headers?: IncomingHeaders) {

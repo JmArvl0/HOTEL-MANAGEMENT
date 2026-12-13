@@ -37,8 +37,8 @@ export async function POST(request: Request) {
   const policy = await getSecurityPolicy();
   const challengeId = randomUUID();
   const code = generateOtpCode();
-  const { data, error } = await supabase.rpc("booking_email_code_issue", {
-    p_email: email, p_challenge_id: challengeId, p_code_verifier: otpCodeVerifier(challengeId, code),
+  const { data, error } = await supabase.rpc("guest_email_code_issue", {
+    p_purpose: "booking", p_email: email, p_challenge_id: challengeId, p_code_verifier: otpCodeVerifier(challengeId, code),
     p_ttl_seconds: policy.otpTtlSeconds, p_cooldown_seconds: policy.otpResendCooldownSeconds,
   });
   if (error || !data) {

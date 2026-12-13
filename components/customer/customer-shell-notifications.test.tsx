@@ -261,7 +261,7 @@ describe("CustomerShell account menu", () => {
   // Account security used to be a link to /account/settings, which navigated the
   // guest away mid-task. It now opens the dialog in place.
   it("opens Account security in a dialog instead of navigating to the settings page", async () => {
-    const { container } = renderShell();
+    const { container } = renderShell(seed, { data: seed, hasPassword: true, email: "ava@example.invalid" });
 
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(container.querySelector('.customer-account-popover a[href="/account/settings"]')).toBeNull();
@@ -270,7 +270,7 @@ describe("CustomerShell account menu", () => {
 
     expect(await screen.findByRole("dialog", { name: "Account security" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Notification sound on" })).toBeTruthy();
-    expect(screen.getByLabelText("Current password")).toBeTruthy();
+    expect(await screen.findByLabelText("Current password")).toBeTruthy();
     // The popover closed on the same click that opened the dialog.
     expect(container.querySelector(".customer-account-popover")).toBeNull();
   });

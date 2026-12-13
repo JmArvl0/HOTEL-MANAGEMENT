@@ -154,7 +154,7 @@ try {
       await publicPage.getByRole("main").waitFor();
       await publicPage.screenshot({ path: `${artifacts}/public-home.png` });
       await publicPage.goto("/login", { waitUntil: "domcontentloaded" });
-      await publicPage.getByRole("heading", { name: "Sign in to Haven" }).waitFor();
+      await publicPage.getByRole("heading", { name: "Welcome back" }).waitFor();
       await publicPage.screenshot({ path: `${artifacts}/login.png`, fullPage: true });
     } finally {
       await publicContext.close();

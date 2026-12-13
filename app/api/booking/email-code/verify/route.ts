@@ -1,5 +1,3 @@
-import { randomBytes } from "node:crypto";
-import bcrypt from "bcryptjs";
 import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
 import { after } from "next/server";
@@ -51,10 +49,6 @@ export async function POST(request: Request) {
   const { data, error } = await supabase.rpc("booking_email_code_verify", {
     p_challenge_id: challengeId, p_code_verifier: verifier, p_max_attempts: policy.otpMaxAttempts,
     p_first_name: firstName, p_last_name: lastName, p_phone: mobile,
-    // A new account has no usable password: this one is 256 random bits, never shown or kept.
-    // Nothing can guess it, so a cheap hash is enough and wrong codes stay cheap to refuse.
-    // The guest can choose their own through Forgot password.
-    p_password_hash: await bcrypt.hash(randomBytes(32).toString("hex"), 4),
   });
   if (error || !data) return publicJson({ error: "We couldn't check the code. Try again.", outcome: "rejected" }, { status: 503 });
   const result = data as { error?: string; userId: string; email: string; name: string; authVersion: number | null; passwordRemoved?: boolean };

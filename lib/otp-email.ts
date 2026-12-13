@@ -84,12 +84,30 @@ export function buildRecoveryLinkEmail(input: { link: string }): OtpEmailMessage
   return { subject, html, text };
 }
 
+export function buildGuestLoginOtpEmail(input: { code: string; ttlMinutes: number }): OtpEmailMessage {
+  const minutes = Math.max(1, Math.round(input.ttlMinutes));
+  const validity = `It expires in ${minutes} minute${minutes === 1 ? "" : "s"} and can be used once.`;
+  const subject = `Your HAVEN sign-in code: ${input.code}`;
+  const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8f6f1;font-family:Georgia,serif;color:#103e48">
+<div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #dce4e1;border-radius:12px;padding:32px">
+<p style="letter-spacing:.2em;font-size:12px;color:#084b55;margin:0 0 16px">HAVEN HOTEL &amp; RESIDENCES</p>
+<h1 style="font-size:20px;margin:0 0 12px">Your sign-in code</h1>
+<p style="font-size:14px;margin:0 0 16px">Enter this code on the sign-in page to open your guest account. ${validity}</p>
+<p style="font-size:32px;letter-spacing:.35em;font-weight:bold;color:#084b55;margin:0 0 16px">${input.code}</p>
+<p style="font-size:13px;margin:0">If you did not ask for this code, ignore this message. Nobody can sign in without it.</p>
+<p style="font-size:12px;color:#8a8a8a;margin:32px 0 0">Sent by HAVEN account security. Never share this code with anyone.</p>
+</div></body></html>`;
+  const text = ["HAVEN HOTEL & RESIDENCES", "", "Your sign-in code", "", `Enter this code on the sign-in page to open your guest account: ${input.code}`, validity, "",
+    "If you did not ask for this code, ignore this message. Nobody can sign in without it.", "Never share this code with anyone."].join("\n");
+  return { subject, html, text };
+}
+
 /** Sent when a booking code claims an account whose email nobody had confirmed before. */
 export function buildPasswordRemovedEmail(): OtpEmailMessage {
   const subject = "Your HAVEN password was removed";
   const lines = [
     "You confirmed this email while booking. An account already used this address, but its email had never been confirmed.",
-    "To keep the account yours, we removed its old password and signed out other devices. To set a new password, choose Forgot password on the sign-in page.",
+    "To keep the account yours, we removed its old password and signed out other devices. You can sign in with a code sent to this email, and create a new password from your profile.",
   ];
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8f6f1;font-family:Georgia,serif;color:#103e48">
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #dce4e1;border-radius:12px;padding:32px">

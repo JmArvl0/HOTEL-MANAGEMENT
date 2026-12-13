@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
 import { SoundToggleRow } from "@/components/ui/sound-toggle";
-import { PasswordForm } from "@/components/account/account-forms";
+import { GuestPassword } from "@/components/account/create-password";
 
 // Account security used to be a page (/account/settings). Opening it as a modal
 // keeps the guest's page — a half-filled booking step, an open folio — exactly
@@ -21,14 +21,14 @@ export function AccountSecurityDialog({ isOpen, onClose }: { isOpen: boolean; on
       isOpen={isOpen}
       onClose={onClose}
       title="Account security"
-      description="Change your password and choose whether Haven plays a notification sound."
+      description="Manage your password and choose whether Haven plays a notification sound."
       size="sm"
       headerVariant="branded"
     >
       <div className="settings-body">
         <SoundToggleRow />
         <h3>Password</h3>
-        <PasswordForm />
+        <GuestPassword />
       </div>
     </Modal>
   );

@@ -2,11 +2,13 @@
 
 ## WARNING: do not deploy main without its migrations (2026-12-13)
 
-`main` has migrations that are NOT applied to the hosted database. Apply both, in this order, BEFORE
+`main` has migrations that are NOT applied to the hosted database. Apply them in this order, BEFORE
 the next production deploy:
 
 1. `20261213010000_booking_email_verification`
 2. `20261213020000_guest_email_verified`
+3. `20261213030000_guest_login_code` (branch `task-7b-guest-email-code-login`; apply right before deploying it,
+   because it replaces the booking code functions the older code calls)
 
 Without the second one, **nobody can sign in, staff included**: login reads the new
 `user_accounts.email_verified_at` column. Also confirm in Vercel that `OTP_HASH_SECRET` and the SMTP
@@ -31,6 +33,12 @@ Live at `haven-hotel-management-ten.vercel.app` from `main` `8a070974`, deployed
 Open items: reset the exposed database password; designate a day-close Manager (until then only the
 Owner can make money corrections); operating-day
 tracking stays off until go-live (`docs/runbooks/night-audit-go-live.md`).
+
+## Guest sign-in by email code (2026-12-13, branch `task-7b-guest-email-code-login`; not merged)
+
+"Send login code" on the login page, for guests only. Accounts made by booking have no password;
+guests can create one after booking or from the profile. Staff sign-in and Forgot password are
+unchanged. See [[2026-12-13 - Guest Email Code Sign-in]].
 
 ## Booking without an account (2026-12-13, merged to main; migrations not applied)
 

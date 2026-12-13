@@ -11,6 +11,7 @@ import { isBookingConfirmationStatus } from "@/lib/hotel-document-data";
 import { BreakfastEntry } from "@/components/customer/breakfast-entry";
 import { CheckInQr } from "@/components/customer/check-in-qr";
 import { ProofThumbnail } from "@/components/booking/proof-thumbnail";
+import { GuestAccountCard } from "@/components/booking/guest-account-card";
 import { ConfirmationActions } from "@/components/booking/confirmation-actions";
 import { GatewayPendingActions } from "@/components/booking/gateway-pending-actions";
 import { PaymentStatusPoller } from "@/components/booking/payment-status-poller";
@@ -52,6 +53,9 @@ export default async function ConfirmationPage({
       ride?.fleetDelivery && ride.fleetDelivery !== "accepted") {
     scheduleFleetDelivery(supabase, { reservationId: reservation.id });
   }
+  const passwordless = confirmed && supabase
+    ? (await supabase.from("user_accounts").select("email").eq("id", session.user.id).is("password_hash", null).maybeSingle()).data
+    : null;
   const transportationHref = reservationTransportationHref(reservation.id);
 
   const depositPayment =
@@ -158,6 +162,7 @@ export default async function ConfirmationPage({
           />
         )}
         <p className="confirmation-number">{reservation.confirmation_number}</p>
+        {confirmed && <GuestAccountCard reservationId={reservation.id} email={passwordless?.email ?? null} />}
         <dl>
           <div>
             <dt>Room type</dt>

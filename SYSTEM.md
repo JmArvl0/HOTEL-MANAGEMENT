@@ -358,8 +358,26 @@ value, including every account that existed before the migration, must enter a c
 password sign-in even when `login_otp_enabled` is off. This fails closed without SMTP and
 `OTP_HASH_SECRET`. A correct login code sets the mark; a password-reset code does not. When a booking
 code reaches an existing unverified account, `booking_email_code_verify` replaces its password with an
-unknown one, rotates `auth_version` (ending all sessions), cancels pending login codes, writes an
+unknown one (with no password, since D-041), rotates `auth_version` (ending all sessions), cancels pending login codes, writes an
 `unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.
+
+**Guest sign-in by email code, optional password** (D-041, local migration
+`20261213030000_guest_login_code`, **not applied to the hosted database**; apply it after the two
+above and before deploying this code). `/login` opens on "Welcome back" with **Send login code**, then
+"or Sign in with password". Staff callbacks, a finished recovery and a password change open the
+password form directly. `POST /api/auth/email-code` issues a `guest_login` challenge for any address
+(own budget: 5 an hour per email, 30 per network) and always gives the same answer; the account lookup
+and the email happen after the response, and only an active guest is emailed. `POST
+/api/auth/email-code/verify` calls `guest_login_code_verify`, which refuses staff, unknown, inactive and
+recovery-locked accounts with the dead-code answer, then issues a normal non-persistent guest session.
+Staff sign-in is unchanged. `user_accounts.password_hash` may now be null, for guests only
+(`user_accounts_staff_password_check`): accounts made by booking, and unverified accounts claimed by a
+booking code, have **no** password instead of an unknown one. No password matches a null hash. A code
+sign-in to an unverified account that has a password changes neither: its password sign-in still asks
+for an emailed code. A confirmed booking shows "Your guest account is ready!" to guests without a password, and
+the profile's security dialog offers Create or Change password to match. `POST /api/account/password` creates
+the first password without a selfie when the sign-in is at most 15 minutes old (`session.signedInAt`);
+otherwise the form asks for a new emailed code. It never replaces an existing password.
 
 **Guest-to-staff conversion.** A guest role is never changed to staff through the generic
 `admin_change_user_role` RPC. `admin_convert_guest_to_staff` is the only supported boundary:
@@ -445,8 +463,8 @@ closed. One-hour single-use recovery links are a separate, untouched flow.
 the email has an account. `POST /api/booking/email-code/verify` calls
 `booking_email_code_verify`, which checks the code and then finds or creates the guest account in one
 transaction. Staff, inactive and `recovery_required` accounts are refused after the code. Only then
-is the normal session cookie issued (never persistent). A new account gets a random password nobody
-knows; the guest can set one through Forgot password. This code step does not depend on
+is the normal session cookie issued (never persistent). A new account has no password; the guest can
+create one later. This code step does not depend on
 `login_otp_enabled` but needs SMTP and `OTP_HASH_SECRET`; without them visitors must sign in.
 
 **The 8 roles:** `owner`, `admin`, `manager`, `front_desk`, `housekeeping`, `maintenance`,
