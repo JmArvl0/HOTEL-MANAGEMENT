@@ -13,7 +13,7 @@ const allRoles = ["manager", "front_desk", "owner", "admin", "guest"];
 const roles = process.argv.slice(2).length ? process.argv.slice(2) : allRoles;
 const users = Object.fromEntries(allRoles.map(role => [role, {
   id: randomUUID(), role, name: `Smoke ${role}`, email: `${role}@example.invalid`, password_hash: hash,
-  active: true, account_status: "active", recovery_required: false, auth_version: 1,
+  active: true, account_status: "active", recovery_required: false, auth_version: 1, email_verified_at: "2026-11-01T00:00:00Z",
 }]));
 const backup = { ...users.manager, id: randomUUID(), name: "Smoke backup Manager", email: "backup@example.invalid" };
 const migrationLedger = (await readdir("supabase/migrations")).filter(file => file.endsWith(".sql")).map(file => ({
