@@ -18,6 +18,12 @@ Without the second one, **nobody can sign in, staff included**: login reads the 
 settings exist. After the deploy, every existing guest must enter an emailed code once, so test guest
 accounts with made-up email addresses can no longer sign in.
 
+## Staff recovery without a selfie (2026-12-13, branch `remove-staff-reset-selfie`; not merged)
+
+No password reset needs a selfie. Every reset is still logged and old selfies are kept. When merged, add
+`20261213050000_recovery_without_selfie` as number 5 in the list above, then deploy immediately.
+See [[2026-12-13 - Recovery Without Selfie]].
+
 ## Guest password recovery (2026-12-13, merged to `main`, not deployed)
 
 Active guests can use their emailed reset code to

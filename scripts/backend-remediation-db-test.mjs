@@ -144,10 +144,10 @@ try {
   await test("B-004 self-service recovery cannot reactivate a suspended account", async () => {
     const f = await fixture();
     await db.query("update user_accounts set active=false,account_status='suspended' where id=$1", [f.users.guest]);
-    const hash = randomUUID(); const path = `recovery-selfies/${randomUUID()}.png`;
+    const hash = randomUUID();
     const tok = (await db.query("insert into account_recovery_tokens(user_id,token_hash,expires_at) values($1,$2,now()+interval '1 hour') returning id", [f.users.guest, hash])).rows[0].id;
-    await db.query("insert into password_reset_logs(user_id,token_id,email,selfie_url) values($1,$2,'audit@example.invalid',$3)", [f.users.guest, tok, path]);
-    await assert.rejects(call("complete_account_recovery", { p_token_hash: hash, p_password_hash: "x".repeat(60), p_selfie_path: path }), /RECOVERY_ACCOUNT_INACTIVE/);
+    await db.query("insert into password_reset_logs(user_id,token_id,email) values($1,$2,'audit@example.invalid')", [f.users.guest, tok]);
+    await assert.rejects(call("complete_account_recovery", { p_token_hash: hash, p_password_hash: "x".repeat(60), p_ip_address: null, p_user_agent: "Offline test" }), /RECOVERY_ACCOUNT_INACTIVE/);
   });
   await test("B-006 opening a cash shift succeeds", async () => {
     const f = await fixture();
@@ -200,11 +200,6 @@ try {
     const f = await fixture();
     await assert.rejects(call("redeem_loyalty_points", { p_guest_id: f.guest, p_points: 500, p_reservation_id: f.reservation, p_user_id: f.users.guest, p_idempotency_key: randomUUID() }), /LOYALTY_EXCEEDS_BALANCE/);
     assert.equal((await db.query("select loyalty_points from guests where id=$1", [f.guest])).rows[0].loyalty_points, 1000);
-  });
-  await test("B-022 recovery rejects a selfie staged for another token", async () => {
-    const f = await fixture(); const hash = randomUUID();
-    await db.query("insert into account_recovery_tokens(user_id,token_hash,expires_at) values($1,$2,now()+interval '1 hour')", [f.users.guest, hash]);
-    await assert.rejects(call("complete_account_recovery", { p_token_hash: hash, p_password_hash: "x".repeat(60), p_selfie_path: `recovery-selfies/${randomUUID()}.png` }), /SELFIE_REQUIRED/);
   });
   const manualSubmit = (f, hold, path) => call("submit_reservation_deposit", {
     p_token: hold, p_user_id: f.users.guest, p_payment_method: "manual_gcash",
@@ -275,15 +270,15 @@ try {
     await assert.rejects(call("staff_progress_guest_request", { p_request_id: f.requests[0], p_action: "complete", p_staff_user_id: f.users.housekeeping }), /STOCK_INSUFFICIENT/);
     assert.equal((await db.query("select status from guest_requests where id=$1", [f.requests[0]])).rows[0].status, "open");
   });
-  await test("B-004/B-022 administrator onboarding still accepts its bound selfie", async () => {
-    const f = await fixture(); const hash = randomUUID(); const path = `recovery-selfies/${randomUUID()}.png`;
+  await test("B-004 administrator onboarding link still activates the account", async () => {
+    const f = await fixture(); const hash = randomUUID();
     await db.query("update user_accounts set active=false,account_status='inactive',recovery_required=true where id=$1", [f.users.guest]);
     await db.query("insert into account_recovery_tokens(user_id,token_hash,expires_at,created_by) values($1,$2,now()+interval '1 hour',$3)", [f.users.guest, hash, f.users.admin]);
-    await call("stage_recovery_selfie", { p_token_hash: hash, p_path: path, p_ip_address: null, p_user_agent: "Offline test" });
-    await call("complete_account_recovery", { p_token_hash: hash, p_selfie_path: path, p_password_hash: "x".repeat(60) });
+    const finish = () => call("complete_account_recovery", { p_token_hash: hash, p_password_hash: "x".repeat(60), p_ip_address: null, p_user_agent: "Offline test" });
+    await finish();
     const account = (await db.query("select active,recovery_required from user_accounts where id=$1", [f.users.guest])).rows[0];
     assert.equal(account.active, true); assert.equal(account.recovery_required, false);
-    await assert.rejects(call("stage_recovery_selfie", { p_token_hash: hash, p_path: `recovery-selfies/${randomUUID()}.png`, p_ip_address: null, p_user_agent: null }), /RECOVERY_TOKEN_INVALID/);
+    await assert.rejects(finish(), /RECOVERY_TOKEN_INVALID/);
   });
   await test("B-021 invalid predictions record failure without partial completed runs", async () => {
     const before = Number((await db.query("select count(*) n from analytics_model_runs where status='completed'")).rows[0].n);

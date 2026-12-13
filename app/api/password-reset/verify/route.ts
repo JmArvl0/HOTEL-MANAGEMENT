@@ -67,7 +67,7 @@ export async function POST(request: Request) {
     return response;
   }
 
-  // Staff keep the existing emailed link and selfie requirement.
+  // Staff finish through a separately emailed one-time link.
   if (row.token_id) await supabase.from("account_recovery_tokens").delete().eq("id", row.token_id);
   const rawToken = randomBytes(32).toString("hex");
   const { data: tokenRow, error: tokenError } = await supabase.from("account_recovery_tokens")

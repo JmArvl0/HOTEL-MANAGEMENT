@@ -371,12 +371,13 @@ export function RoomsView({ rows, configure }: { rows: RecordItem[]; configure: 
       <TablePagination {...page} onPageChange={page.setPage} noun={`room${rows.length !== 1 ? "s" : ""}`} allTotal={rows.length} note="Occupancy and housekeeping state change only through their own departments." /></div></>
 }
 // Password reset audit: every self-service and link-based reset attempt with
-// its OTP state and staged identity selfie. Selfies open in a signed-URL
-// preview modal — paths never render as links and bytes never pass through JSON.
+// its OTP state. Selfies are no longer collected; ones already on file open in a
+// signed-URL preview modal — paths never render as links.
 // Exported for the jsdom render test (admin-views.test.tsx).
 export function PasswordResetAuditView({ rows, notify }: { rows: RecordItem[]; notify: (message: string, tone?: "info" | "success" | "warning" | "error") => void }) {
   const [status, setStatus] = useState("all"); const [search, setSearch] = useState("");
   const [preview, setPreview] = useState<{ email: string; url: string } | null>(null); const [previewBusy, setPreviewBusy] = useState<string | null>(null);
+  const hasSelfies = rows.some(item => item.has_selfie);
   const visible = rows.filter(item => (status === "all" || String(item.status) === status) && [item.email, item.ip_address, item.status].some(value => String(value ?? "").toLowerCase().includes(search.toLowerCase())));
   const page = useTablePagination(visible);
   const clearFilters = () => { setStatus("all"); setSearch("") };
@@ -390,18 +391,18 @@ export function PasswordResetAuditView({ rows, notify }: { rows: RecordItem[]; n
       setPreview({ email: String(item.email ?? "—"), url: String(body.data.url) });
     } finally { setPreviewBusy(null) }
   }
-  return <><PageHeader variant="band" eyebrow="Authentication & session security" title="Password reset audit" subtitle="Every reset attempt with OTP state and identity-selfie evidence. Selfies are human-reviewed proof — never automatic approval." />
+  return <><PageHeader variant="band" eyebrow="Authentication & session security" title="Password reset audit" subtitle="Every reset attempt with its email-code result and status." />
     <ModuleSummaryCards ariaLabel="Password reset summary" cards={[
       { label: "Attempts on record", value: rows.length, hint: "Most recent first", icon: KeyRound, tone: "active" },
-      { label: "Completed", value: counts.completed, hint: "Password changed with selfie proof", icon: ShieldCheck, tone: "done" },
+      { label: "Completed", value: counts.completed, hint: "New password saved", icon: ShieldCheck, tone: "done" },
       { label: "Awaiting completion", value: counts.requested + counts.verified, hint: "Link issued, reset not finished", icon: Activity, tone: counts.requested + counts.verified > 0 ? "today" : "done" },
       { label: "Failed", value: counts.failed, hint: "Expired, invalid, or undelivered", icon: KeyRound, tone: counts.failed > 0 ? "attention" : "done" },
     ]} />
     <div className="reservation-filters approval-toolbar"><div className="approval-filters"><HavenSearchInput value={search} onValueChange={setSearch} label="Search reset attempts" placeholder="Search email, IP, or status..." /><div className="haven-filter"><HavenSelect value={status} onChange={setStatus} ariaLabel="Filter by reset status" options={[{ value: "all", label: "All statuses" }, { value: "requested", label: "Requested" }, { value: "otp_verified", label: "OTP verified" }, { value: "completed", label: "Completed" }, { value: "failed", label: "Failed" }]} /></div></div></div>
-    <div className="data-panel"><div className="table-scroll"><table aria-label="Password reset attempts"><thead><tr>{["Time", "Email", "IP address", "OTP", "Status", "Selfie proof"].map(x => <th key={x}>{x}</th>)}</tr></thead><tbody>{page.rows.map(item => <tr key={item.id}><td>{stamp(item.created_at)}</td><td><strong>{label(item.email)}</strong></td><td>{label(item.ip_address)}</td><td><span className={`badge ${item.otp_verified ? "paid" : "expired"}`}>{item.otp_verified ? "Verified" : "Pending"}</span></td><td><span className={`badge ${item.status}`}>{label(item.status)}</span></td><td>{item.has_selfie ? <button className="table-action" onClick={() => inspect(item)} disabled={previewBusy !== null}>{previewBusy === String(item.id) ? "Loading…" : "Inspect selfie"}</button> : "—"}</td></tr>)}</tbody></table></div>
+    <div className="data-panel"><div className="table-scroll"><table aria-label="Password reset attempts"><thead><tr>{["Time", "Email", "IP address", "OTP", "Status", ...(hasSelfies ? ["Selfie on file"] : [])].map(x => <th key={x}>{x}</th>)}</tr></thead><tbody>{page.rows.map(item => <tr key={item.id}><td>{stamp(item.created_at)}</td><td><strong>{label(item.email)}</strong></td><td>{label(item.ip_address)}</td><td><span className={`badge ${item.otp_verified ? "paid" : "expired"}`}>{item.otp_verified ? "Verified" : "Pending"}</span></td><td><span className={`badge ${item.status}`}>{label(item.status)}</span></td>{hasSelfies && <td>{item.has_selfie ? <button className="table-action" onClick={() => inspect(item)} disabled={previewBusy !== null}>{previewBusy === String(item.id) ? "Loading…" : "Inspect selfie"}</button> : "—"}</td>}</tr>)}</tbody></table></div>
       {visible.length === 0 && <div className="empty"><Search /><h3>No reset attempts match these filters</h3><p>Try clearing the filters to see every attempt.</p><button className="table-action" onClick={clearFilters}>Clear filters</button></div>}
-      <TablePagination {...page} onPageChange={page.setPage} noun="attempts" allTotal={rows.length} note="Selfie images are staged evidence; the password change itself is the audited event." /></div>
-    {preview && <Modal isOpen onClose={() => setPreview(null)} title="Identity selfie proof" description={`Staged for ${preview.email} — compare against a known photo before trusting the reset.`} size="md" footer={<button type="button" className="btn btn-soft" onClick={() => setPreview(null)}>Close</button>}><Image unoptimized width={720} height={960} src={preview.url} alt={`Identity selfie staged for ${preview.email}`} style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }} /></Modal>}</>
+      <TablePagination {...page} onPageChange={page.setPage} noun="attempts" allTotal={rows.length} note="The audit log also records every completed password change." /></div>
+    {preview && <Modal isOpen onClose={() => setPreview(null)} title="Selfie on file" description={`Collected from ${preview.email} before selfies were removed from password reset.`} size="md" footer={<button type="button" className="btn btn-soft" onClick={() => setPreview(null)}>Close</button>}><Image unoptimized width={720} height={960} src={preview.url} alt={`Selfie on file for ${preview.email}`} style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }} /></Modal>}</>
 }
 // Audit Logs and Security share one immutable event stream; the section only
 // changes the framing. Filters and cards are client-side over the loaded page

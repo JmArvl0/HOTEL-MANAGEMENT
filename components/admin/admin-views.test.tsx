@@ -273,10 +273,16 @@ describe("PasswordResetAuditView", () => {
     expect(screen.getByText("203.0.113.7")).toBeTruthy();
     expect(screen.getAllByText("Verified")).toHaveLength(2);
     expect(screen.getByText("Pending")).toBeTruthy();
-    // Selfie inspection only where evidence was staged — never a raw path.
+    // Selfies collected before 2026-12-13 stay viewable — never as a raw path.
     expect(screen.getAllByRole("button", { name: "Inspect selfie" })).toHaveLength(2);
     expect(document.body.innerHTML).not.toContain("recovery-selfies/");
     expect(document.body.innerHTML.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u)).toBeNull();
+  });
+
+  it("has no selfie column when none are on file", () => {
+    render(<PasswordResetAuditView rows={attempts.map(row => ({ ...row, has_selfie: false }))} notify={() => {}} />);
+    expect(tableRows()).toHaveLength(3);
+    expect(document.body.textContent).not.toMatch(/selfie/i);
   });
 
   it("opens the signed-URL selfie preview on inspect", async () => {
@@ -285,8 +291,8 @@ describe("PasswordResetAuditView", () => {
     try {
       render(<PasswordResetAuditView rows={attempts} notify={() => {}} />);
       fireEvent.click(screen.getAllByRole("button", { name: "Inspect selfie" })[0]);
-      expect(await screen.findByRole("heading", { name: "Identity selfie proof" })).toBeTruthy();
-      expect(screen.getByAltText("Identity selfie staged for ada@example.com")).toBeTruthy();
+      expect(await screen.findByRole("heading", { name: "Selfie on file" })).toBeTruthy();
+      expect(screen.getByAltText("Selfie on file for ada@example.com")).toBeTruthy();
       expect(fetchMock).toHaveBeenCalledWith("/api/admin/password-resets/p1/selfie", expect.anything());
     } finally {
       vi.unstubAllGlobals();
