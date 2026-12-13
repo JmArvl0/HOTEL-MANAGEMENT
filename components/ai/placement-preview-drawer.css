@@ -1,8 +1,8 @@
 .haven-ai-placement-preview {
   --preview-paper: var(--surface-overlay, #fff);
-  --preview-ink: var(--color-ink, #111827);
-  --preview-muted: var(--color-muted, #5b6472);
-  --preview-line: var(--color-line, #d1d5db);
+  --preview-ink: var(--color-fg, #111827);
+  --preview-muted: var(--color-fg-muted, #5b6472);
+  --preview-line: var(--color-border, #d1d5db);
   --haven-ai-toggle-top: calc(var(--haven-ai-header-bottom, 60px) + 100px);
   position: fixed;
   inset: 0 0 auto auto;
