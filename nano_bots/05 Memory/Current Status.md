@@ -1,5 +1,18 @@
 # Current Status
 
+## WARNING: do not deploy main without its migrations (2026-12-13)
+
+`main` has migrations that are NOT applied to the hosted database. Apply both, in this order, BEFORE
+the next production deploy:
+
+1. `20261213010000_booking_email_verification`
+2. `20261213020000_guest_email_verified`
+
+Without the second one, **nobody can sign in, staff included**: login reads the new
+`user_accounts.email_verified_at` column. Also confirm in Vercel that `OTP_HASH_SECRET` and the SMTP
+settings exist. After the deploy, every existing guest must enter an emailed code once, so test guest
+accounts with made-up email addresses can no longer sign in.
+
 ## Production release: Tasks 1, 2, 5 and 6 (2026-12-12)
 
 Live at `haven-hotel-management-ten.vercel.app` from `main` `8a070974`, deployed by the Owner in Vercel
@@ -16,15 +29,20 @@ Live at `haven-hotel-management-ten.vercel.app` from `main` `8a070974`, deployed
   Owner, Manager and Housekeeping screens.
 
 Open items: reset the exposed database password; designate a day-close Manager (until then only the
-Owner can make money corrections); room card buttons are cut off at about 1,086px wide; operating-day
+Owner can make money corrections); operating-day
 tracking stays off until go-live (`docs/runbooks/night-audit-go-live.md`).
 
-## Booking without an account (2026-12-13, branch `task-7-book-without-account`; migration not applied)
+## Booking without an account (2026-12-13, merged to main; migrations not applied)
 
 Visitors go from a room straight to guest details, confirm an emailed code, and get the normal room
 hold. The code finds or creates the guest account. Apply
 `20261213010000_booking_email_verification` **before** deploying this code: without it, visitors
-cannot receive a code (signed-in booking is unaffected). See [[2026-12-13 - Book Without Account]].
+cannot receive a code. New sign-ups, and guests whose email was never confirmed, must also enter a
+code to sign in (`20261213020000_guest_email_verified`). See [[2026-12-13 - Book Without Account]].
+
+## Room card buttons (2026-12-13, merged to main; not deployed)
+
+Book and detail buttons no longer get cut off on narrow room cards. CSS only.
 
 ## Housekeeper Home (2026-12-12, live)
 
