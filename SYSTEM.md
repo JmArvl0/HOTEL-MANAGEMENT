@@ -2416,13 +2416,24 @@ occupancy. Bookings are dated from their first verified deposit, or creation wit
 or no-show booking counts until its audit-log date, and only when that entry shows it had been confirmed.
 Nights before the hotel's first recorded arrival are left out. Limits: it uses today's active room count and
 each booking's latest dates, so earlier room changes and date amendments are not rebuilt. It reports MAE in
-occupancy points, MAPE (zero-occupancy nights excluded) and bias for 1–7, 1, 2–3 and 4–7 days ahead, plus the seven-day-average
+occupancy points, MAPE (zero-occupancy nights excluded) and bias for 1–7, 1, 2–3, 4–7, 8–30, 31–60 and 61–90 days ahead, plus the seven-day-average
 error, and needs 14 different nights. The daily job saves it through `save_analytics_backtest` (service role
 only) after the forecast is saved; a failure leaves the forecast in place and returns `backtestSaved: false`.
 `GET /api/analytics/backtest` (Manager/Owner) feeds the **Forecast accuracy** card in the Occupancy
 Forecast view. Saved-forecast comparisons stay in the Forecast Accuracy view.
 `scripts/sample-history.mjs` creates invented bookings for a local demo or test database. It refuses any host other
 than this computer and any database name without demo, sample or test.
+
+**30, 60 and 90-day outlook** (D-044, no migration of its own). `lib/analytics/long-range.ts`
+(`occupancy-range-v1`) starts from current bookings and adds the mean change that similar nights had from
+the same distance over the past 84 nights. Friday and Saturday are one group, the other days another, and
+distances within three days are pooled. A group needs 8 nights. When at least three quarters of last year's matching 84 nights and
+all 7 nights around the matching date are recorded, the change is scaled by last year's ratio, limited to
+0.75–1.35. The range covers the 10th to 90th percentile of past changes and never narrows with distance. Nights
+1–7 keep the standard forecast; 8–30 are labelled less certain and 31–90 a rough guide. Philippine holidays are
+not modelled separately. `GET /api/analytics/long-range?days=30|60|90` (Manager/Owner) works it out on
+request from booking history, so the daily job does not save it. The daily accuracy check scores it, including the
+share of nights inside the range. The AI explanation stays limited to the first seven days.
 
 **Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior
@@ -3065,7 +3076,7 @@ closeReservation), `GET rooms/[id]` (room dossier), `GET guests/[id]` (consolida
 §7.9 — guest-contact roles only, GET only); **dashboard** `GET /api/manager_dashboard`.
 
 **Analytics** (`/api/analytics`, §7.13; manager/owner/admin — front desk gets a reduced subset on
-insights): `GET /insights` (live forecast plus saved-run metadata); `GET /backtest` (Manager/Owner, latest forecast check on past nights); `GET /seasonal-occupancy`
+insights): `GET /insights` (live forecast plus saved-run metadata); `GET /backtest` (Manager/Owner, latest forecast check on past nights); `GET /long-range?days=30|60|90` (Manager/Owner); `GET /seasonal-occupancy`
 (`view=month|date`, `target=YYYY-MM|YYYY-MM-DD`, `referenceYear`); `GET /evaluation`
 (saved comparisons, `metric=occupancy|housekeeping|inventory`, `days=14|30|90`);
 `POST /generate` (run the analytics engine and persist the snapshot and evaluation evidence — Vercel cron bearer

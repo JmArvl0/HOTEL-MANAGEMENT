@@ -169,6 +169,31 @@
 .figure { display: grid; margin-block: 11px 7px; gap: 2px; }
 .figure strong { color: var(--forecast-highlight); font-size: clamp(31px, 4.8cqw, 53px); line-height: 1; letter-spacing: -.04em; }
 .figure span { color: var(--forecast-secondary); font-size: 13px; }
+.horizons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.horizons button {
+  flex: 1 0 64px;
+  max-width: 110px;
+  min-height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--st-text-primary);
+  background: var(--st-bg-surface);
+  border: 1px solid var(--forecast-border);
+  border-radius: var(--st-radius-md);
+  cursor: pointer;
+}
+.horizons button:hover { background: var(--st-bg-surface-hover); }
+.horizons button[aria-pressed="true"] {
+  color: var(--forecast-highlight);
+  border-color: var(--forecast-highlight);
+  background: color-mix(in srgb, var(--forecast-highlight) 12%, var(--st-bg-surface));
+}
+.certainty p { margin: 10px 0 0; color: var(--forecast-secondary); font-size: 13px; line-height: 1.5; }
+.certainty { margin-bottom: 12px; }
+.card .range { margin: 6px 0 0; color: var(--forecast-secondary); font-size: 14px; line-height: 1.5; }
+.certainty strong, .range strong { color: var(--st-text-primary); }
 .accuracy {
   margin: 8px 0 0;
   font-size: 20px;
@@ -277,6 +302,12 @@
 .legend i[data-series="booked"] { border-block-start-color: var(--forecast-booked); }
 .legend i[data-series="hours"] { border-block-start-color: var(--forecast-hours); }
 .legend i[data-series="expected"] { border-block-start: 3px dashed var(--forecast-projection); }
+.legend i[data-series="range"], .tooltip i[data-series="range"] {
+  height: 10px;
+  border: 0;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--forecast-projection) 24%, transparent);
+}
 .legend i[data-series="focus"] {
   height: 10px;
   border: 1px solid color-mix(in srgb, var(--forecast-actual) 50%, transparent);

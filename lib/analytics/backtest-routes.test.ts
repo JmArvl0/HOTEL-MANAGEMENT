@@ -1,16 +1,18 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ session: vi.fn(), read: vi.fn(), save: vi.fn(), generate: vi.fn() }));
+const mocks = vi.hoisted(() => ({ session: vi.fn(), read: vi.fn(), save: vi.fn(), long: vi.fn(), generate: vi.fn() }));
 vi.mock("next-auth", () => ({ getServerSession: mocks.session }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 vi.mock("@/lib/analytics/backtest-data", () => ({ readLatestBacktest: mocks.read, saveBacktest: mocks.save }));
+vi.mock("@/lib/analytics/long-range-data", () => ({ loadLongRange: mocks.long }));
 vi.mock("@/lib/analytics/runner", () => ({
   generateAndPersistInsights: mocks.generate, generationCoolingDown: async () => false, generateInsights: vi.fn(), markDemoGeneration: vi.fn(), GENERATION_COOLDOWN_MS: 3_600_000
 }));
 
 import { GET } from "@/app/api/analytics/backtest/route";
+import { GET as getLongRange } from "@/app/api/analytics/long-range/route";
 import { GET as runDaily } from "@/app/api/analytics/generate/route";
 
 beforeEach(() => { vi.resetAllMocks(); vi.stubEnv("CRON_SECRET", "unit-test-only"); vi.spyOn(console, "error").mockImplementation(() => {}); });
@@ -29,6 +31,28 @@ describe("forecast accuracy route", () => {
       expect((await GET()).status).toBe(401);
     }
     expect(mocks.read).not.toHaveBeenCalled();
+  });
+});
+
+describe("longer outlook route", () => {
+  const ask = (days: string) => getLongRange(new Request(`http://localhost/api/analytics/long-range?days=${days}`));
+
+  it.each([["manager", 200], ["owner", 200], ["front_desk", 403], ["admin", 403], ["guest", 403]])("answers %s with %i", async (role, status) => {
+    mocks.session.mockResolvedValue({ user: { role } });
+    mocks.long.mockResolvedValue({ days: [] });
+    expect((await ask("30")).status).toBe(status);
+  });
+
+  it("offers only 30, 60 and 90 days", async () => {
+    mocks.session.mockResolvedValue({ user: { role: "owner" } });
+    for (const days of ["30", "60", "90"]) { await ask(days); expect(mocks.long).toHaveBeenLastCalledWith(Number(days)); }
+    for (const days of ["", "7", "365", "30.0", "x"]) expect((await ask(days)).status).toBe(400);
+    expect(mocks.long).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses signed-out requests", async () => {
+    mocks.session.mockResolvedValue(null);
+    expect((await ask("30")).status).toBe(401);
   });
 });
 

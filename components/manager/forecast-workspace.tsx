@@ -61,7 +61,7 @@ export function ForecastQuality({ label = "Data quality", value, basis }: { labe
   </details>;
 }
 
-type TimelinePoint = { date: string; actual?: number | null; expected?: number | null; booked?: number | null };
+type TimelinePoint = { date: string; actual?: number | null; expected?: number | null; booked?: number | null; range?: readonly [number, number] };
 
 export function ForecastTooltip({ active, label, payload = [], units, risk = false }: {
   active?: boolean;
@@ -77,7 +77,8 @@ export function ForecastTooltip({ active, label, payload = [], units, risk = fal
   }).format(date);
   return <div className={styles.tooltip}>
     <strong>{heading}</strong>
-    <dl>{payload.filter(row => typeof row.value === "number").map(row => {
+    <dl>{payload.filter(row => typeof row.value === "number" || Array.isArray(row.value)).map(row => {
+      if (Array.isArray(row.value)) return <div key="range"><dt><i data-series="range" aria-hidden="true" />{String(row.name)}</dt><dd>{row.value[0]}–{row.value[1]}{units === "%" ? units : ""}</dd></div>;
       const name = String(row.name ?? row.dataKey);
       const value = Number(row.value);
       const key = String(row.dataKey);
@@ -101,6 +102,7 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
   const hasActual = data.some(point => point.actual != null);
   const hasExpected = data.some(point => point.expected != null);
   const hasBooked = data.some(point => point.booked != null);
+  const hasRange = data.some(point => point.range);
   const focus = focusDate ? data.find(point => point.date === focusDate) : undefined;
   const actualColor = risk ? "var(--danger-fg)" : "var(--forecast-actual)";
   if (!hasActual && !hasExpected && !hasBooked) return <p className={styles.unavailable}>There are no recorded values for this chart yet.</p>;
@@ -123,12 +125,13 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
         <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
           content={props => <ForecastTooltip {...props} units={unit} risk={risk} />} />
         {today && hasExpected && <ReferenceArea x1={today} x2={data.at(-1)?.date} fill="var(--forecast-projection)" fillOpacity={0.06} />}
+        {hasRange && <Area type="monotone" dataKey="range" name="Likely range" stroke="none" fill="var(--forecast-projection)" fillOpacity={0.16} dot={false} activeDot={false} isAnimationActive={animated} />}
         {hasBooked && <Bar dataKey="booked" name="Already booked" fill="var(--forecast-booked)" maxBarSize={16} isAnimationActive={animated} />}
         {hasActual && <Area type={risk ? "linear" : "monotone"} dataKey="actual" name={actualLabel} stroke={actualColor} fill={`url(#${fillId}-actual)`} strokeWidth={2.35}
-          dot={{ r: 2.2, fill: actualColor, stroke: actualColor }}
+          dot={data.length > 40 ? false : { r: 2.2, fill: actualColor, stroke: actualColor }}
           activeDot={{ r: 5, fill: actualColor, stroke: "var(--st-bg-surface)", strokeWidth: 2 }} isAnimationActive={animated} />}
         {hasExpected && <Area type="monotone" dataKey="expected" name={expectedLabel ?? "Forecast"} stroke="var(--forecast-projection)" strokeDasharray="5 4" fill={`url(#${fillId}-expected)`} strokeWidth={2.4}
-          dot={{ r: 2.4, fill: "var(--st-bg-surface)", stroke: "var(--forecast-projection)" }}
+          dot={data.length > 40 ? false : { r: 2.4, fill: "var(--st-bg-surface)", stroke: "var(--forecast-projection)" }}
           activeDot={{ r: 5, fill: "var(--forecast-projection)", stroke: "var(--st-bg-surface)", strokeWidth: 2 }} isAnimationActive={animated} />}
         {today && <ReferenceLine x={today} stroke="var(--st-text-secondary)" strokeDasharray="4 4" label={{ value: "Today", position: "insideTopLeft", fill: "var(--st-text-primary)", fontSize: 11 }} />}
         {focus?.expected != null && <ReferenceDot x={focus.date} y={focus.expected} r={5} fill="var(--forecast-projection)" stroke="var(--st-bg-surface)" strokeWidth={2} />}
@@ -137,6 +140,6 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
   </div>;
 }
 
-export function ForecastLegend({ items }: { items: { label: string; series: "actual" | "expected" | "booked" | "rate" | "hours" | "focus" }[] }) {
+export function ForecastLegend({ items }: { items: { label: string; series: "actual" | "expected" | "booked" | "rate" | "hours" | "focus" | "range" }[] }) {
   return <div className={styles.legend}>{items.map(item => <span key={item.label}><i aria-hidden="true" data-series={item.series} />{item.label}</span>)}</div>;
 }

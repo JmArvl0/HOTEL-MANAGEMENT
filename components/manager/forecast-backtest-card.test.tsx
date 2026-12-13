@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ForecastBacktestCard from "./forecast-backtest-card";
 
 const score = (key: string, meanError: number, bias = 0) => ({
-  key, fromLead: 1, throughLead: 7, comparisons: 90, meanError, bias, percentageError: 11.2, baselineError: 12.2, averageActual: 57
+  key, fromLead: 1, throughLead: 7, comparisons: 90, meanError, bias, percentageError: 11.2, baselineError: 12.2, averageActual: 57, insideRange: null as number | null
 });
 const saved = {
   from: "2026-09-14", through: "2026-12-12", generatedAt: "2026-12-12T18:36:00Z", modelVersion: "occupancy-v2", activeRooms: 20, nightsChecked: 90,
@@ -27,6 +27,14 @@ describe("ForecastBacktestCard", () => {
     expect(screen.getByText("4 to 7 days ahead").nextSibling?.textContent).toBe("1 point");
     fireEvent.click(screen.getByRole("button", { name: "View saved comparisons" }));
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it("adds the longer distances and how often the range held", async () => {
+    respond({ ...saved, scores: [...saved.scores, { ...score("days-8-30", 8), insideRange: 86 }, { ...score("days-31-60", 9), insideRange: 90 }] });
+    render(<ForecastBacktestCard snapshotAt={null} />);
+    expect((await screen.findByText("8 to 30 days ahead")).nextSibling?.textContent).toBe("8 points");
+    expect(screen.queryByText("61 to 90 days ahead")).toBeNull();
+    expect(screen.getByText(/88% of estimates had the real occupancy inside/)).toBeTruthy();
   });
 
   it("never shows a score without enough past nights", async () => {

@@ -12,7 +12,10 @@ import styles from "./forecast-workspace.module.css";
 const RANGE_LABELS: Record<Exclude<BacktestRangeKey, "week">, string> = {
   "next-day": "Tomorrow",
   "days-2-3": "2 to 3 days ahead",
-  "days-4-7": "4 to 7 days ahead"
+  "days-4-7": "4 to 7 days ahead",
+  "days-8-30": "8 to 30 days ahead",
+  "days-31-60": "31 to 60 days ahead",
+  "days-61-90": "61 to 90 days ahead"
 };
 
 const points = (value: number) => {
@@ -45,6 +48,8 @@ export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotA
   const loading = !result || result.key !== snapshotAt;
   const backtest = loading ? null : result.backtest;
   const week = backtest?.scores.find(score => score.key === "week");
+  const withRange = backtest?.scores.filter(score => score.insideRange !== null) ?? [];
+  const insideRange = withRange.length ? Math.round(withRange.reduce((sum, score) => sum + score.insideRange! * score.comparisons, 0) / withRange.reduce((sum, score) => sum + score.comparisons, 0)) : null;
   const ranges = backtest?.scores.filter(score => score.key in RANGE_LABELS) ?? [];
 
   return <ForecastCard title="Forecast accuracy">
@@ -64,6 +69,7 @@ export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotA
             <p>HAVEN ran its forecast again for {backtest.nightsChecked} past nights ({forecastPeriod(backtest.from, backtest.through)}), using only the bookings known at that time. It then compared each estimate with the rooms actually occupied.</p>
             {week.baselineError !== null && <p>Simply repeating the average of the last 7 nights would be off by {about(week.baselineError)}.</p>}
             {week.percentageError !== null && <p>Average percentage error (MAPE): {week.percentageError}%. Average occupancy on those nights: {week.averageActual}%.</p>}
+            {insideRange !== null && <p>Beyond 7 days, {insideRange}% of estimates had the real occupancy inside the likely range.</p>}
             <p>Uses today’s number of rooms ({backtest.activeRooms}) and each booking’s latest dates.</p>
           </details>
         </>}

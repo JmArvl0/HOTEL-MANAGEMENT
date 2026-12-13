@@ -1,5 +1,6 @@
 import { closedOccupancy } from "./evaluation";
-import { DAILY_FORECAST_DAYS, forecastOccupancy, PICKUP_HISTORY_DAYS, type ClosedPickup } from "./occupancy";
+import { forecastLongRange, indexPickups, LAST_YEAR_OFFSET, LEAD_SPREAD, LONG_RANGE_MODEL_VERSION, MAX_LEAD, type OutlookDay } from "./long-range";
+import { DAILY_FORECAST_DAYS, forecastOccupancy, OCCUPANCY_MODEL_VERSION, PICKUP_HISTORY_DAYS, type ClosedPickup, type OccupancyDay } from "./occupancy";
 import { analyticsDay, shiftDate, type ReservationLike, type RoomLike } from "./types";
 
 /**
@@ -12,15 +13,22 @@ import { analyticsDay, shiftDate, type ReservationLike, type RoomLike } from "./
  * forecasts have been saved.
  */
 
+/** Names both forecasts, so changing either one starts a new set of results. */
+export const BACKTEST_VERSION = `${OCCUPANCY_MODEL_VERSION}+${LONG_RANGE_MODEL_VERSION}`;
 export const BACKTEST_NIGHTS = 90;
 export const MIN_BACKTEST_NIGHTS = 14;
+/** Booking history one check reads, including last year's weeks for the season adjustment. */
+export const BACKTEST_HISTORY_DAYS = BACKTEST_NIGHTS + MAX_LEAD + PICKUP_HISTORY_DAYS + LAST_YEAR_OFFSET;
 
 /** How far ahead each score looks. "week" is the headline. */
 export const BACKTEST_RANGES = [
   { key: "week", fromLead: 1, throughLead: 7 },
   { key: "next-day", fromLead: 1, throughLead: 1 },
   { key: "days-2-3", fromLead: 2, throughLead: 3 },
-  { key: "days-4-7", fromLead: 4, throughLead: 7 }
+  { key: "days-4-7", fromLead: 4, throughLead: 7 },
+  { key: "days-8-30", fromLead: 8, throughLead: 30 },
+  { key: "days-31-60", fromLead: 31, throughLead: 60 },
+  { key: "days-61-90", fromLead: 61, throughLead: 90 }
 ] as const;
 export type BacktestRangeKey = (typeof BACKTEST_RANGES)[number]["key"];
 
@@ -44,6 +52,8 @@ export type BacktestScore = {
   percentageError: number | null;
   baselineError: number | null;
   averageActual: number;
+  /** Share of nights that ended inside the shown range. Only the 30/60/90-day outlook shows one. */
+  insideRange: number | null;
 };
 
 export type BacktestResult = {
@@ -138,7 +148,7 @@ export function bookingHistory(records: readonly BookingRecord[], activeRooms: n
   return { firstNight, actual, pickups };
 }
 
-type Pair = { night: string; lead: number; actual: number; predicted: number; baseline: number | null };
+type Pair = { night: string; lead: number; actual: number; predicted: number; baseline: number | null; inside?: boolean };
 
 const mean = (values: readonly number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
 const tenth = (value: number) => Math.round(value * 10) / 10 || 0;
@@ -156,32 +166,36 @@ export function scoreRange(range: { key: BacktestRangeKey; fromLead: number; thr
     bias: tenth(mean(pairs.map(pair => pair.predicted - pair.actual))),
     percentageError: nonzero.length ? tenth(mean(nonzero.map(pair => Math.abs(pair.predicted - pair.actual) / pair.actual * 100))) : null,
     baselineError: withBaseline.length === pairs.length ? tenth(mean(withBaseline.map(pair => Math.abs(pair.baseline! - pair.actual)))) : null,
-    averageActual: tenth(mean(pairs.map(pair => pair.actual)))
+    averageActual: tenth(mean(pairs.map(pair => pair.actual))),
+    insideRange: pairs.every(pair => pair.inside !== undefined) ? Math.round(mean(pairs.map(pair => pair.inside ? 100 : 0))) : null
   };
 }
 
 export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIGHTS }: {
   records: readonly BookingRecord[]; activeRooms: number; today: string; nights?: number;
 }): BacktestResult {
-  const maxLead = DAILY_FORECAST_DAYS - 1;
   const from = shiftDate(today, -nights);
   const through = shiftDate(today, -1);
-  const { actual, pickups } = bookingHistory(records, activeRooms, shiftDate(from, -maxLead - PICKUP_HISTORY_DAYS), today, maxLead);
+  const { actual, pickups } = bookingHistory(records, activeRooms, shiftDate(today, -BACKTEST_HISTORY_DAYS), today, MAX_LEAD + LEAD_SPREAD);
+  const pickupIndex = indexPickups(pickups);
+  const firstWeekPickups = pickups.filter(pickup => pickup.lead < DAILY_FORECAST_DAYS);
   const rooms: RoomLike[] = Array.from({ length: activeRooms }, (_, index) => ({ id: String(index), number: String(index), status: "available" }));
   const pairs: Pair[] = [];
 
-  for (let issued = shiftDate(from, -maxLead); issued < through; issued = shiftDate(issued, 1)) {
+  for (let issued = shiftDate(from, -MAX_LEAD); issued < through; issued = shiftDate(issued, 1)) {
     const lastWeek = Array.from({ length: 7 }, (_, index) => actual.get(shiftDate(issued, -index - 1)));
     const baseline = lastWeek.every(value => value !== undefined) ? mean(lastWeek as number[]) : null;
-    const forecast = forecastOccupancy({
-      reservations: reservationsAsOf(records, issued), rooms, today: issued,
-      // pickupEstimate drops nights on or after the issue day itself.
-      pickupHistory: pickups
-    });
-    forecast.days.forEach((day, lead) => {
+    const reservations = reservationsAsOf(records, issued);
+    // Both forecasts ignore nights on or after the issue day themselves.
+    const firstWeek: (OccupancyDay & Pick<OutlookDay, "lowPct" | "highPct">)[] = forecastOccupancy({ reservations, rooms, today: issued, pickupHistory: firstWeekPickups }).days;
+    const later = forecastLongRange({ reservations, pickups: pickupIndex, actual, totalRooms: activeRooms, today: issued, horizon: MAX_LEAD + 1 }).days;
+    [...firstWeek, ...later.slice(DAILY_FORECAST_DAYS)].forEach((day, lead) => {
       const happened = actual.get(day.date);
       if (lead === 0 || day.date < from || happened === undefined || day.predictedOccupancyPct === undefined) return;
-      pairs.push({ night: day.date, lead, actual: happened, predicted: day.predictedOccupancyPct, baseline });
+      pairs.push({
+        night: day.date, lead, actual: happened, predicted: day.predictedOccupancyPct, baseline,
+        ...(day.lowPct !== undefined && day.highPct !== undefined && { inside: happened >= day.lowPct - 0.5 && happened <= day.highPct + 0.5 })
+      });
     });
   }
 

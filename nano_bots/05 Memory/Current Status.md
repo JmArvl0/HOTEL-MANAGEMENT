@@ -1,5 +1,11 @@
 # Current Status
 
+## Forecast check and 30/60/90-day outlook (2026-12-13, on branches, not merged)
+
+`task-8-forecast-backtest` checks the occupancy forecast on past nights and needs migration
+`20261213060000_analytics_backtests`. `task-9-forecast-horizon` is stacked on it and adds the longer
+outlook. No hosted changes made. See [[2026-12-13 - Forecast Check and Longer Outlook]].
+
 ## WARNING: do not deploy main without its migrations (2026-12-13)
 
 `main` has migrations that are NOT applied to the hosted database. Apply them in this order, BEFORE

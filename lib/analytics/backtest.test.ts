@@ -68,7 +68,19 @@ describe("running the forecast on past nights", () => {
   it("learns the usual late booking and gets a steady hotel right", () => {
     const result = runBacktest({ records: steady(200), activeRooms: 10, today: TODAY });
     expect(result).toMatchObject({ from: "2026-09-14", through: "2026-12-12", nightsChecked: 90, activeRooms: 10 });
-    expect(result.scores.find(score => score.key === "week")).toMatchObject({ comparisons: 630, meanError: 0, bias: 0, averageActual: 30 });
+    expect(result.scores.find(score => score.key === "week")).toMatchObject({ comparisons: 630, meanError: 0, bias: 0, averageActual: 30, insideRange: null });
+  });
+
+  it("scores each longer distance once there is enough history to learn from it", () => {
+    const short = runBacktest({ records: steady(120), activeRooms: 10, today: TODAY }).scores.map(score => score.key);
+    expect(short).toContain("days-8-30");
+    expect(short).not.toContain("days-61-90");
+    const scores = runBacktest({ records: steady(400), activeRooms: 10, today: TODAY }).scores;
+    expect(scores.map(score => score.key)).toEqual(["week", "next-day", "days-2-3", "days-4-7", "days-8-30", "days-31-60", "days-61-90"]);
+    expect(scores.find(score => score.key === "days-31-60")).toMatchObject({ comparisons: 2700, insideRange: 100 });
+    expect(scores.find(score => score.key === "days-61-90")).toMatchObject({ comparisons: 2700, meanError: 0, insideRange: 100 });
+    // Nearby distances are pooled, so the 30-day booking edge costs a little just past it.
+    expect(scores.find(score => score.key === "days-31-60")!.meanError).toBeLessThan(0.5);
   });
 
   it("does not use a surprise before it happened", () => {
