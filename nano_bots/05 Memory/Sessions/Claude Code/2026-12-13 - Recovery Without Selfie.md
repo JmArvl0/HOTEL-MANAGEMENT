@@ -1,6 +1,6 @@
 # 2026-12-13 - Recovery Without Selfie
 
-Branch `remove-staff-reset-selfie` from `main` `a6eb09b8`. Not merged, not deployed, nothing applied to
+Branch `remove-staff-reset-selfie` from `main` `a6eb09b8`, merged to `main` with the Owner's approval. Not deployed, nothing applied to
 the hosted database. The Owner asked to remove the selfie for staff too. See D-042.
 
 ## Done

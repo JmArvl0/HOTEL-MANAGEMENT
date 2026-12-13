@@ -9,26 +9,27 @@ the next production deploy:
 2. `20261213020000_guest_email_verified`
 3. `20261213030000_guest_login_code`
 4. `20261213040000_guest_password_reset`
+5. `20261213050000_recovery_without_selfie`
 
-Deploy immediately after the third one: it replaces booking code functions that the older live code
-calls, so older code cannot send booking codes once it is applied.
+Deploy immediately after the last one. The third replaces booking code functions and the fifth drops the
+selfie recovery functions, so older live code cannot send booking codes or finish a staff recovery.
 
 Without the second one, **nobody can sign in, staff included**: login reads the new
 `user_accounts.email_verified_at` column. Also confirm in Vercel that `OTP_HASH_SECRET` and the SMTP
 settings exist. After the deploy, every existing guest must enter an emailed code once, so test guest
 accounts with made-up email addresses can no longer sign in.
 
-## Staff recovery without a selfie (2026-12-13, branch `remove-staff-reset-selfie`; not merged)
+## Staff recovery without a selfie (2026-12-13, merged to `main`, not deployed)
 
-No password reset needs a selfie. Every reset is still logged and old selfies are kept. When merged, add
-`20261213050000_recovery_without_selfie` as number 5 in the list above, then deploy immediately.
+No password reset needs a selfie. Every reset is still logged and old selfies are kept. Needs
+`20261213050000_recovery_without_selfie`. No hosted changes made.
 See [[2026-12-13 - Recovery Without Selfie]].
 
 ## Guest password recovery (2026-12-13, merged to `main`, not deployed)
 
 Active guests can use their emailed reset code to
 set a first or replacement password in the same browser. Staff and administrator
-recovery retain the selfie check. Needs `20261213040000_guest_password_reset`. No hosted changes made.
+recovery use an emailed or issued one-time link. Needs `20261213040000_guest_password_reset`. No hosted changes made.
 See [[2026-12-13 - Guest Password Recovery]] for local checks.
 
 ## Production release: Tasks 1, 2, 5 and 6 (2026-12-12)
