@@ -1,35 +1,29 @@
 # AI Session Handoff
 
-## WARNING: do not deploy main without its migrations (2026-12-13)
+## Production release: email-code sign-in and password recovery (2026-12-13)
 
-`main` has migrations that are NOT applied to the hosted database. Apply them in this order, BEFORE
-the next production deploy:
+Live at `haven-hotel-management-ten.vercel.app`, deployed by the Owner from `main` (`ba5c95b5` was the
+commit to deploy; the live login page shows the new form, the commit shown in Vercel was not checked).
 
-1. `20261213010000_booking_email_verification`
-2. `20261213020000_guest_email_verified`
-3. `20261213030000_guest_login_code`
-4. `20261213040000_guest_password_reset`
-5. `20261213050000_recovery_without_selfie`
+- The five hosted migrations `20261213010000` to `20261213050000` were applied at 10:59 PHT without
+  errors. All 188 migrations match the repo. Account counts did not change.
+- No fresh data backup: the full dump needs Docker, which the release laptop does not have. The last
+  good dump is 9 December. `HAVEN-db-backups\rollback-functions-before-20261213.sql` restores the old
+  functions only, not data.
+- Every guest account from before this release must enter an emailed code once at password sign-in, so
+  test guests with made-up email addresses can no longer sign in.
+- Not checked yet: a real login code, staff sign-in and Forgot password on the live site.
 
-Deploy immediately after the last one. The third replaces booking code functions and the fifth drops the
-selfie recovery functions, so older live code cannot send booking codes or finish a staff recovery.
+## Staff recovery without a selfie (2026-12-13, live)
 
-Without the second one, **nobody can sign in, staff included**: login reads the new
-`user_accounts.email_verified_at` column. Also confirm in Vercel that `OTP_HASH_SECRET` and the SMTP
-settings exist. After the deploy, every existing guest must enter an emailed code once, so test guest
-accounts with made-up email addresses can no longer sign in.
-
-## Staff recovery without a selfie (2026-12-13, merged to `main`, not deployed)
-
-No password reset needs a selfie. Every reset is still logged and old selfies are kept. Needs
-`20261213050000_recovery_without_selfie`. No hosted changes made.
+No password reset needs a selfie. Every reset is still logged and old selfies are kept.
 See [[2026-12-13 - Recovery Without Selfie]].
 
-## Guest password recovery (2026-12-13, merged to `main`, not deployed)
+## Guest password recovery (2026-12-13, live)
 
 Active guests can use their emailed reset code to
 set a first or replacement password in the same browser. Staff and administrator
-recovery use an emailed or issued one-time link. Needs `20261213040000_guest_password_reset`. No hosted changes made.
+recovery use an emailed or issued one-time link.
 See [[2026-12-13 - Guest Password Recovery]] for local checks.
 
 ## Production release: Tasks 1, 2, 5 and 6 (2026-12-12)
@@ -59,21 +53,19 @@ Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
 dialog. Its heading and photo labels match the Rooms typography. The integration
 retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
 
-## Guest sign-in by email code (2026-12-13, merged to `main`, not deployed)
+## Guest sign-in by email code (2026-12-13, live)
 
 "Send login code" on the login page, for guests only. Accounts made by booking have no password;
 guests can create one after booking or from the profile. Staff sign-in is
 unchanged. See [[2026-12-13 - Guest Email Code Sign-in]].
 
-## Booking without an account (2026-12-13, merged to main; migrations not applied)
+## Booking without an account (2026-12-13, live)
 
 Visitors go from a room straight to guest details, confirm an emailed code, and get the normal room
-hold. The code finds or creates the guest account. Apply
-`20261213010000_booking_email_verification` **before** deploying this code: without it, visitors
-cannot receive a code. New sign-ups, and guests whose email was never confirmed, must also enter a
-code to sign in (`20261213020000_guest_email_verified`). See [[2026-12-13 - Book Without Account]].
+hold. The code finds or creates the guest account. New sign-ups, and guests whose email was never confirmed, must also enter a
+code to sign in. See [[2026-12-13 - Book Without Account]].
 
-## Room card buttons (2026-12-13, merged to main; not deployed)
+## Room card buttons (2026-12-13, live)
 
 Book and detail buttons no longer get cut off on narrow room cards. CSS only.
 
