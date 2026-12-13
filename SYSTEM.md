@@ -1014,7 +1014,7 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    reservations and unconverted active holds). Consecutive stays do not consume simultaneous
    capacity. Count only administratively active rooms and exclude
    maintenance-blocked/out-of-service rooms. Housekeeping state no longer removes a room from
-   same-day inventory (local migration `20261209050000`, not applied yet); readiness is enforced
+   same-day inventory (migration `20261209050000`); readiness is enforced
    at room assignment and check-in. Front Desk arrival room suggestions still offer only rooms that
    are clean now for a same-day arrival (local migration `20261209070000`). Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
@@ -1394,7 +1394,7 @@ amount (validated ≤ settled deposit − already refunded; the approved amount 
 approved amount. The refund queue badges each row "Within policy" vs "Approved exception" so the
 distinction is visible at settlement time.
 
-**Finance handoff (local, migration `20261209010000`, not applied yet).** Every refund
+**Finance handoff (migration `20261209010000`).** Every refund
 request, closed drawer and closed operating day writes an idempotent `finance_handoffs` row in
 the same transaction (record format and statuses: `docs/plans/2026-11-23-hotel-integration-readiness.md`).
 The hotel makes no outbound call to Finance. Staff see "Sent to Finance" on the refund queue and
@@ -1537,7 +1537,7 @@ through `/api/guest-requests/[id]/progress`), stayovers held by Do Not Disturb, 
 below reorder point (Maintenance categories left out). Rules live in `lib/housekeeping-home.ts`.
 VIP flags and early check-in approvals are not shown: the Housekeeping role cannot read them.
 Starting or completing a request also starts or completes its linked room task in the same
-transaction (migration `20261212020000`, not applied to the hosted database yet). On start the task
+transaction (migration `20261212020000`). On start the task
 waits when another worker holds it or the room already has active work. Tasks left open before the
 migration stay open; Home counts them as finished.
 The mobile navigation provides Home, Tasks, Rooms, Requests, and More. Rooms
@@ -1589,7 +1589,7 @@ prevents new automatic work and preserves existing tasks for handover.
 Admin/Owner-only reviewed configuration/mapping writes. The Admin Users & Staff,
 Manager Staff & Duty, and Housekeeping queue show this separately from operational
 activity. Both the inbound receiver and assignment default off. Migration
-`20261114030000` is local, not applied to hosted. Partner agreement, credentials
+`20261114030000` is applied to hosted. Partner agreement, credentials
 and deployment remain pending. See `docs/integrations/WORKFORCE_MANAGEMENT.md`.
 
 ### 7.6 Maintenance workflow
@@ -2667,7 +2667,7 @@ staff walkthrough that preceded it.
   existing authorized ledger workflows on the current open day, with no backdating
   or editing an immutable closed snapshot.
 - **Night audit.** Front Desk resolves operational blockers. **Local change 2026-12-09
-  (migration `20261209020000`, not applied yet):** the Owner may also start tracking and close
+  (migration `20261209020000`):** the Owner may also start tracking and close
   the day; a closed drawer awaiting reconciliation is a warning (`UNRECONCILED_CASH_SHIFT`), not a
   blocker; `OPEN_CASH_SHIFT` blocks only drawers opened on or before the business date being
   closed (a 24-hour desk keeps its live drawer open); invoices whose amount differs from
@@ -3250,11 +3250,10 @@ this migration predates the initial schema.
 Honest inventory of what is **not** wired up yet (not prescriptions). Full split notes:
 `docs/lacking-of-the-system/`.
 
-- **Accounting retirement is unapplied (2026-12-12).** Migration
-  `20261212010000_retire_accounting_role` lives on branch `task-1-remove-accounting` and is
-  verified only on a local PostgreSQL 18 replay (`scripts/retire-accounting-db-test.mjs`). Hosted
-  Supabase still runs the Accounting RPC rules until it is applied. Existing `accounting` accounts
-  should be moved to another role by the Owner/Admin. Static prototype HTML under `public/prototypes`
+- **Accounting is retired in production (2026-12-12).** Migration
+  `20261212010000_retire_accounting_role` is applied to hosted Supabase and the one Accounting
+  account is suspended. No day-close Manager is designated yet, so only the Owner can make money
+  corrections. Static prototype HTML under `public/prototypes`
   and some historical copy still mention Accounting.
 
 - **Guest online checkout uses Xendit sandbox (§7.2.2).** Guests can choose a deposit or full stay payment

@@ -1,19 +1,23 @@
 # Current Status
 
-## WARNING: do not deploy main without its migrations (2026-12-12)
+## Production release: Tasks 1, 2, 5 and 6 (2026-12-12)
 
-Tasks 1, 2, 5 and 6 are merged into `main`. Nothing is deployed and nothing is applied to the
-hosted database. In the same window as the next production deploy:
+Live at `haven-hotel-management-ten.vercel.app` from `main` `8a070974`, deployed by the Owner in Vercel
+(the new build was confirmed live; the commit shown in Vercel was not checked).
 
-1. Apply `20261212010000_retire_accounting_role` and
-   `20261212020000_guest_request_closes_room_task` to the hosted database. First check the hosted
-   ledger for earlier pending migrations; `20261209010000`-`20261209060000` were last recorded here
-   as not applied.
-2. Suspend the one Accounting account.
+- Hosted migrations `20261212010000` and `20261212020000` applied at 22:29 PHT; all 183 match the repo.
+- The one Accounting account is suspended, not deleted. At the Owner's request the suspension was
+  recorded under a temporary System Admin with no usable password, disabled in the same transaction.
+  It cannot be deleted because audit history is immutable. Leave it inactive.
+- No fresh data backup: `pg_dump` failed and the project has no managed backups. The last good dump is
+  9 December. `HAVEN-db-backups\rollback-functions-before-20261212.sql` on the release laptop restores
+  the old functions only, not data.
+- Checked live: home, room search, included-tax text, cancellation deadline. Not checked: signed-in
+  Owner, Manager and Housekeeping screens.
 
-Deploying `main` before the first migration breaks Manager money corrections. Pushing `main` does
-not deploy by itself (`vercel.json`). Steps: `docs/runbooks/night-audit-go-live.md`. Operating-day
-tracking stays off until go-live.
+Open items: reset the exposed database password; designate a day-close Manager (until then only the
+Owner can make money corrections); room card buttons are cut off at about 1,086px wide; operating-day
+tracking stays off until go-live (`docs/runbooks/night-audit-go-live.md`).
 
 ## Booking without an account (2026-12-13, branch `task-7-book-without-account`; migration not applied)
 
@@ -22,36 +26,36 @@ hold. The code finds or creates the guest account. Apply
 `20261213010000_booking_email_verification` **before** deploying this code: without it, visitors
 cannot receive a code (signed-in booking is unaffected). See [[2026-12-13 - Book Without Account]].
 
-## Housekeeper Home (2026-12-12, merged to main; migration not applied)
+## Housekeeper Home (2026-12-12, live)
 
 Home now explains every priority card and adds re-cleans, my guest requests, Do Not Disturb rooms
 and low supplies, each hidden when empty. Completing a guest request
-now also completes its room task (migration `20261212020000`, not applied to the hosted database). See [[2026-12-12 - Housekeeper Home]].
+now also completes its room task (migration `20261212020000`). See [[2026-12-12 - Housekeeper Home]].
 
-## Room card price clarity (2026-12-12, merged to main)
+## Room card price clarity (2026-12-12, live)
 
 Guest room cards show the included taxes and service charge and the cancellation deadline for the
 chosen dates, both from the operational policy. Card total = reservation total = invoice amount,
 and receipts split VAT out of it. The Owner decided against a senior/PWD discount in online
 booking; a Front Desk version is undecided. Not yet viewed live: the signed-in Find a Room page.
 
-## Night audit go-live prep (2026-12-12, merged to main; nothing applied)
+## Night audit go-live prep (2026-12-12, live; tracking off)
 
 The go-live runbook and defense demo are in `docs/runbooks/night-audit-go-live.md`, and a local
 rehearsal passes 9/9. The panel now explains each close check in plain words. Target go-live is
 about 5 January 2027. See [[2026-12-12 - Night Audit Go-Live Prep]].
 
-## Accounting role retired (2026-12-12, merged to main; migration not applied)
+## Accounting role retired (2026-12-12, live)
 
 Front Desk keeps cashiering. The designated day-close Manager handles folio corrections
 up to the Owner's limit (default PHP 5,000), overpayments, drawer review and the operating
 day. The Owner has no limit and alone handles fees, exports, Xendit and Finance outcomes.
 Refund payouts stay with Finance. Migration `20261212010000_retire_accounting_role` is
-verified on local PostgreSQL 18 only. See [[2026-12-12 - Retire Accounting Role]].
+applied to the hosted database. See [[2026-12-12 - Retire Accounting Role]].
 
-## Audit fixes and Finance handoff (2026-12-09, merged to main; migrations not applied)
+## Audit fixes and Finance handoff (2026-12-09, merged to main; hosted migrations applied)
 
-Branch `audit-fixes-finance-handoff` carries audit items A-J and six unapplied migrations
+Branch `audit-fixes-finance-handoff` carries audit items A-J and six migrations
 (`20261209010000`-`20261209060000`). Accounting payouts can now be handed to Finance through
 `finance_handoffs`; the Owner records outcomes until Finance integrates. See
 [[2026-12-09 - Audit Fixes and Finance Handoff]].
