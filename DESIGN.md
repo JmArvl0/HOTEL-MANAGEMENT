@@ -73,13 +73,13 @@ Peso values never split across lines. The surface consumes the customer light/
 dark tokens; sandbox labeling stays visible and no wallet/card credentials are
 collected on Haven. Styles are confined to Xendit and its payment-stage class.
 
-**Forgot password in sign-in (2026-11-13).** The login page swaps its form
-for the email/code/reset-link states through `?view=forgot-password`, retaining
-the photo, brand, header and compact policy footer. Back to sign in replaces the
-account tabs and preserves the callback/booking intent. Essential recovery copy
-sits outside the optional short-window description. Existing `/forgot-password`
-links redirect here. Browser fit and switch/return pass at desktop 1366×768,
-the default narrow preview and 320×568. Live email/recovery completion was not tested.
+**Forgot password in sign-in (2026-12-13).** The login page keeps its photo, brand,
+header and compact policy footer at `?view=forgot-password`. Guests enter their
+email, verify a six-digit code, choose and confirm a password, then return to
+sign-in with the original booking or callback intent. Keep the password length
+and ten-minute time limit visible. An expired reset returns to the email step.
+Staff see the emailed link and selfie instructions only after verifying their code.
+Existing `/forgot-password` links redirect here.
 
 **Account screen fit and logo (2026-11-13, local).** Login and registration
 use dynamic viewport spacing, paired name/password fields, a compact policy

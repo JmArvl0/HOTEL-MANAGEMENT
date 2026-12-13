@@ -1,3 +1,4 @@
+import { guestResetCookie } from "@/lib/guest-password-reset";
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import { createHash, randomBytes } from "node:crypto";
@@ -14,12 +15,7 @@ const schema = z.object({
   code: z.string().trim().regex(OTP_CODE_PATTERN, "Enter the 6-digit code."),
 });
 
-
-/**
- * Step 2 of self-service reset. A verified code rotates the staged recovery
- * token (the pre-verification token is discarded) and emails the one-time
- * reset link. The link alone still cannot complete without the selfie proof.
- */
+// Check the reset code before disclosing which recovery path applies.
 export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return publicJson(validationBody(parsed.error, { error: "Enter the 6-digit code." }), { status: 400 });
@@ -42,10 +38,36 @@ export async function POST(request: Request) {
     .select("id,user_id,token_id,email,status").eq("challenge_id", parsed.data.challengeId)
     .eq("status", "requested").order("created_at", { ascending: false }).limit(1).maybeSingle();
   const row = attempt as { id: string; user_id: string | null; token_id: string | null; email: string } | null;
-  if (!row?.user_id) return publicJson({ error: "Reset request not found. Request a new code." }, { status: 404 });
+  if (!row?.user_id || row.user_id !== data.userId) return publicJson({ error: "Reset request not found. Request a new code." }, { status: 404 });
 
-  // The pre-verification token never leaves the server: rotate it and email
-  // only the fresh link.
+  const { data: account, error: accountError } = await supabase.from("user_accounts")
+    .select("role,active,account_status,recovery_required,auth_version")
+    .eq("id", row.user_id).eq("email", row.email).maybeSingle();
+  if (accountError) return publicJson({ error: "Password reset is temporarily unavailable." }, { status: 503 });
+  if (!account || !account.active || account.account_status !== "active")
+    return publicJson({ error: "This account needs administrator assistance before it can be activated." }, { status: 403 });
+
+  if (account.role === "guest") {
+    if (account.recovery_required || !row.token_id)
+      return publicJson({ error: "This account needs administrator assistance before it can be activated." }, { status: 403 });
+    const proof = randomBytes(32).toString("hex");
+    const rotated = await supabase.from("account_recovery_tokens").update({
+      token_hash: createHash("sha256").update(proof).digest("hex"),
+      guest_reset_version: account.auth_version,
+      expires_at: new Date(Date.now() + guestResetCookie.maxAge * 1000).toISOString(),
+    }).eq("id", row.token_id).eq("user_id", row.user_id).is("created_by", null)
+      .is("used_at", null).gt("expires_at", new Date().toISOString()).select("id").single();
+    if (rotated.error || !rotated.data) return publicJson({ error: "Password reset is temporarily unavailable." }, { status: 503 });
+    const verified = await supabase.from("password_reset_logs")
+      .update({ otp_verified: true, status: "otp_verified" }).eq("id", row.id)
+      .eq("token_id", row.token_id).eq("status", "requested").select("id").single();
+    if (verified.error || !verified.data) return publicJson({ error: "Password reset is temporarily unavailable." }, { status: 503 });
+    const response = publicJson({ ok: true, next: "password" }, { headers: { "Cache-Control": "no-store" } });
+    response.cookies.set({ ...guestResetCookie, value: proof });
+    return response;
+  }
+
+  // Staff keep the existing emailed link and selfie requirement.
   if (row.token_id) await supabase.from("account_recovery_tokens").delete().eq("id", row.token_id);
   const rawToken = randomBytes(32).toString("hex");
   const { data: tokenRow, error: tokenError } = await supabase.from("account_recovery_tokens")
