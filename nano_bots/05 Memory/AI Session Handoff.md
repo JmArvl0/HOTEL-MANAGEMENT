@@ -1,10 +1,16 @@
 # AI Session Handoff
 
-## HTTP security headers (2026-12-13, preview branch)
+## HTTP security headers (2026-12-13, Task 1)
 
 Global CSP is report-only on `codex/haven-security-headers`. Local Edge and image API checks passed.
 Review a week of preview console results before enforcing. Preserve both image APIs' stricter policies.
 See [[2026-12-13 - HTTP Security Headers]] for checks and the unrelated test timeout.
+
+## Staff reset safeguards (2026-12-13, Task 2)
+
+`codex/haven-staff-reset` requires an HTTPS `NEXTAUTH_URL` for production staff reset emails.
+Pre-bcrypt checks and post-reset alerts passed the local production test with a loopback mail server.
+No new migration. See [[2026-12-13 - Staff Reset Safeguards]].
 
 ## NOT DEPLOYED: forecast check and 30/60/90-day outlook (2026-12-13, on main)
 

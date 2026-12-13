@@ -59,6 +59,20 @@ export function buildPasswordResetOtpEmail(input: { code: string; ttlMinutes: nu
   return { subject, html, text };
 }
 
+export function buildPasswordChangedEmail(): OtpEmailMessage {
+  const subject = "Your HAVEN password was changed";
+  const text = "Your HAVEN account password was changed. If you did not make this change, contact the hotel Front Desk immediately.";
+  return { subject, text, html: `<p>${text}</p>` };
+}
+
+export function buildPrivilegedResetEmail(email: string, role: string, changedAt: Date): OtpEmailMessage {
+  const time = changedAt.toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
+  const subject = "HAVEN security alert: password reset";
+  const text = `The password for ${email} (${role}) was reset on ${time} (Manila time). If this was not expected, suspend the account in Admin > Users.`;
+  const html = `<p>${text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")}</p>`;
+  return { subject, text, html };
+}
+
 export function buildRecoveryLinkEmail(input: { link: string }): OtpEmailMessage {
   const subject = "Your HAVEN password-reset link";
   const html = `<!doctype html><html><body style="margin:0;padding:24px;background:#f8f6f1;font-family:Georgia,serif;color:#103e48">
