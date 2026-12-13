@@ -128,8 +128,7 @@ export async function loadBacktest() {
 
 /** Same reads as lib/analytics/backtest-data.ts, over a direct connection. */
 export async function checkForecast(db, today) {
-  const { bookingRecords, runBacktest } = await loadBacktest();
-  const { OCCUPANCY_MODEL_VERSION } = await import("../lib/analytics/occupancy.ts");
+  const { BACKTEST_VERSION, bookingRecords, runBacktest } = await loadBacktest();
   const reservations = (await db.query(`select id,status,check_in::text,check_out::text,created_at,checked_in_at,checked_out_at
     from reservations where source=$1`, [SAMPLE_SOURCE])).rows;
   const endings = (await db.query(`select entity_id,created_at,before_data->>'status' was from audit_logs
@@ -141,7 +140,7 @@ export async function checkForecast(db, today) {
     [], endings.map(row => ({ reservationId: row.entity_id, at: text(row.created_at), wasConfirmed: row.was === "confirmed" })));
   const result = runBacktest({ records, activeRooms, today });
   await db.query("select save_analytics_backtest($1,$2,$3,$4,$5,$6)",
-    [OCCUPANCY_MODEL_VERSION, result.from, result.through, result.activeRooms, result.nightsChecked, JSON.stringify(result.scores)]);
+    [BACKTEST_VERSION, result.from, result.through, result.activeRooms, result.nightsChecked, JSON.stringify(result.scores)]);
   return result;
 }
 

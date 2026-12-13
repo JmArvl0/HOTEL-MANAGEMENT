@@ -978,6 +978,9 @@ room-mix donut — only composition differs:
   mean for the selected item. Maintenance charts recorded weekly work
   orders for flagged issues and shows priority, evidence and a suggested
   action for the selected pattern.
+- The occupancy chart offers 7, 30, 60 and 90 days as four 44px buttons. Longer views add a shaded
+  likely range and say in words where the estimate becomes less certain and then only a rough guide.
+  Point markers are dropped above 40 nights.
 - The Occupancy **Forecast accuracy** card leads with one plain sentence ("Usually off by about
   6 points"), then the same figure by days ahead. MAPE and the method sit in a disclosure. Without
   enough past nights it says so and shows no score.

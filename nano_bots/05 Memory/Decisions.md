@@ -4,6 +4,15 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-044 — 30, 60 and 90-day occupancy outlook (2026-12-13)
+
+Status: Built on branch `task-9-forecast-horizon` (on top of Task 8); not merged or deployed
+
+Longer outlooks use current bookings plus the usual change for similar nights, with last year's same weeks
+when recorded. The first 7 days keep the existing forecast so a night never shows two numbers. Every longer view
+shows a likely range and a plain certainty label, and its accuracy is checked by distance. It is worked out when
+opened, not saved by the daily job. Manager and Owner only; Front Desk keeps its seven nights.
+
 ## D-043 — Check the occupancy forecast on past nights (2026-12-13)
 
 Status: Built on branch `task-8-forecast-backtest`; not merged or deployed

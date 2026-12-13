@@ -106,6 +106,39 @@ describe("PredictiveInsightsPanel", () => {
     expect(screen.getByText("Already booked")).toBeTruthy();
   });
 
+  it("shows a longer outlook with its range and certainty, and can return to 7 days", async () => {
+    const day = (date: string, confidence: string, over = {}) => ({
+      date, totalRooms: 20, serviceableRooms: 20, roomsAvailableToSell: 16, overbookedRooms: 0, knownOccupied: 4, knownOccupancyPct: 20, predictedOccupied: 11, predictedOccupancyPct: 55,
+      lowPct: 40, highPct: 70, pickupRooms: 7, riskLevel: "low", dataQuality: "limited", basisObservations: 24, confidence, ...over
+    });
+    const requests = mockFetch({ "/api/analytics/insights": { data: insights }, "/api/analytics/long-range": { data: { today: "2026-09-08", usesLastYear: false,
+      days: [day("2026-09-09", "standard", { predictedOccupancyPct: 10, predictedOccupied: 2 }), day("2026-09-20", "less_certain"), day("2026-10-20", "rough")] } } });
+    render(<PredictiveInsightsPanel role="owner" />);
+    fireEvent.click(await screen.findByRole("button", { name: "60 days" }));
+    await waitFor(() => expect(requests).toHaveBeenCalledWith("/api/analytics/long-range?days=60", expect.anything()));
+    expect(await screen.findByText(/no records from last year yet/)).toBeTruthy();
+    expect(screen.getByText(/expects 16 rooms to be occupied \(80%\)/)).toBeTruthy(); // Tomorrow keeps the standard estimate.
+    fireEvent.change(screen.getByLabelText("View a hotel night"), { target: { value: "2026-10-20" } });
+    expect(screen.getByText(/Likely between 40% and 70%/).textContent).toContain("Rough guide only.");
+    expect(screen.queryByRole("button", { name: /Explain with Gemini/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
+    expect(screen.getByText("7-day occupancy outlook")).toBeTruthy();
+    expect(screen.queryByText(/Rough guide only/)).toBeNull();
+  });
+
+  it("keeps the 7-day outlook when the longer one fails, and hides the choice from Front Desk", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("long-range")
+      ? { ok: false, json: async () => ({ error: "Unavailable" }) } as Response : { ok: true, json: async () => ({ data: String(input).includes("insights") ? insights : null }) } as Response));
+    render(<PredictiveInsightsPanel role="manager" />);
+    fireEvent.click(await screen.findByRole("button", { name: "90 days" }));
+    expect(await screen.findByText(/90-day outlook couldn’t load/)).toBeTruthy();
+    expect(screen.getByText("7-day occupancy outlook")).toBeTruthy();
+    cleanup();
+    render(<PredictiveInsightsPanel role="front_desk" />);
+    await screen.findByText("7-day occupancy outlook");
+    expect(screen.queryByRole("button", { name: "90 days" })).toBeNull();
+  });
+
   it("renders inventory risk and maintenance risk detail with honest data-quality notes", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
     render(<PredictiveInsightsPanel role="manager" />);

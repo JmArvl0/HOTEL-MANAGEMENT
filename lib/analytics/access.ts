@@ -36,3 +36,5 @@ export const canProposePredictiveRates = (role: Role) => role === "manager";
 export const canApprovePredictiveRates = (role: Role) => role === "owner";
 // Checks of the forecast on past nights are for the people who act on it.
 export const canViewBacktest = (role: Role) => role === "manager" || role === "owner";
+// Front Desk works with the next seven nights; the 30, 60 and 90-night outlook is for planning.
+export const canViewLongRange = canViewBacktest;

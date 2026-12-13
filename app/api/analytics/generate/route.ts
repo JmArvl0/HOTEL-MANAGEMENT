@@ -6,6 +6,9 @@ import { saveBacktest } from "@/lib/analytics/backtest-data";
 import { supabase } from "@/lib/supabase";
 import { canRefreshForecasts } from "@/lib/analytics/access";
 
+// The accuracy check reads up to two years of bookings after the forecast is saved.
+export const maxDuration = 60;
+
 /**
  * Analytics snapshot generation. Two authorized entry paths:
  *   1. Vercel's daily cron (18:35 UTC ≈ 02:35 Manila) with `Authorization: Bearer $CRON_SECRET`.

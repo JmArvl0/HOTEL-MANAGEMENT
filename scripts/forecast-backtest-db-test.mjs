@@ -13,8 +13,8 @@ const suite = await hotelTestDatabase();
 const { db } = suite;
 try {
   const today = manilaToday();
-  const bookings = sampleBookings({ today });
-  assert.deepEqual(bookings, sampleBookings({ today }), "the same seed gives the same bookings");
+  const bookings = sampleBookings({ today, months: 26 });
+  assert.deepEqual(bookings, sampleBookings({ today, months: 26 }), "the same seed gives the same bookings");
   for (const status of ["checked_out", "checked_in", "confirmed", "cancelled", "no_show"]) assert(bookings.some(row => row.status === status), status);
   await insertSampleHistory(db, bookings, 20);
   await assert.rejects(insertSampleHistory(db, bookings, 20), /already has sample history/);
@@ -27,6 +27,10 @@ try {
   const score = key => result.scores.find(entry => entry.key === key);
   assert(score("week").meanError > 0 && score("week").meanError < 25);
   assert(score("next-day").meanError <= score("days-4-7").meanError, "tomorrow is easier than next week");
+  for (const key of ["days-8-30", "days-31-60", "days-61-90"]) {
+    assert(score(key).meanError < score(key).baselineError, `${key} beats repeating last week`);
+    assert(score(key).insideRange >= 70 && score(key).insideRange <= 100, `${key} range`);
+  }
 
   // Rerunning the same day replaces the row.
   await checkForecast(db, today);

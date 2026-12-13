@@ -1,5 +1,13 @@
 # Current Status
 
+## NOT DEPLOYED: forecast check and 30/60/90-day outlook (2026-12-13, on main)
+
+Before the next deploy of main: apply hosted migration `20261213060000_analytics_backtests`, then deploy.
+Without it the daily forecast still saves, but the accuracy card cannot load and the check is not saved.
+Both steps need the Owner's go-ahead. No hosted changes made yet. Main also has the `ws` update and two
+HAVEN AI card display fixes. See [[2026-12-13 - Forecast Check and Longer Outlook]] and
+[[2026-12-13 - Combined Test and AI Card Fixes]].
+
 ## Production release: email-code sign-in and password recovery (2026-12-13)
 
 Live at `haven-hotel-management-ten.vercel.app`, deployed by the Owner from `main` (`ba5c95b5` was the
