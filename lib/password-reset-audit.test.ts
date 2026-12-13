@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { sniffProofKind } from "@/lib/payment-proof";
 import { buildPasswordResetOtpEmail, buildRecoveryLinkEmail, maskEmail } from "@/lib/otp-email";
 
 const migration = readFileSync("supabase/migrations/20261022010000_password_reset_audit.sql", "utf8").replace(/\r\n/g, "\n");
 const recoverRoute = readFileSync("app/api/recover/[token]/route.ts", "utf8");
-const selfieRoute = readFileSync("app/api/recover/[token]/selfie/route.ts", "utf8");
+const recoverPage = readFileSync("app/recover/[token]/page.tsx", "utf8");
+const withoutSelfie = readFileSync("supabase/migrations/20261213050000_recovery_without_selfie.sql", "utf8");
 const requestRoute = readFileSync("app/api/password-reset/request/route.ts", "utf8");
 const verifyRoute = readFileSync("app/api/password-reset/verify/route.ts", "utf8");
 const adminSelfieRoute = readFileSync("app/api/admin/password-resets/[id]/selfie/route.ts", "utf8");
@@ -28,39 +28,26 @@ describe("password reset audit migration", () => {
     expect(migration).toContain("alter table public.password_reset_logs enable row level security");
     expect(migration).toContain("grant all on table public.password_reset_logs to service_role");
   });
-  it("replaces complete_account_recovery with the selfie-gated overload", () => {
-    expect(migration).toContain("complete_account_recovery(\n  p_token_hash text,\n  p_password_hash text,\n  p_selfie_path text)");
-    expect(migration).toContain("SELFIE_REQUIRED");
-    expect(migration).toContain("drop function if exists public.complete_account_recovery(text, text)");
-  });
-  it("validates the staged selfie path shape inside the database", () =>
-    expect(migration).toContain("recovery-selfies/"));
   it("marks the reset log completed from the recovery transaction", () =>
     expect(migration).toContain("update public.password_reset_logs set status = 'completed'"));
   it("shares the OTP challenge table under a reset purpose", () =>
     expect(migration).toContain("'password_reset'"));
 });
 
-describe("selfie-gated recovery routes", () => {
-  it("refuses completion without a staged selfie path", () => {
-    expect(recoverRoute).toContain("selfiePath");
-    expect(recoverRoute).toContain("SELFIE_REQUIRED");
-    expect(recoverRoute).toContain("p_selfie_path");
+describe("recovery links without a selfie", () => {
+  it("collects no new selfies", () => {
+    expect(recoverRoute + recoverPage).not.toMatch(/selfie|camera/i);
+    expect(withoutSelfie).toContain("drop function public.stage_recovery_selfie(text,text,text,text)");
+    expect(withoutSelfie).not.toMatch(/delete from|drop table|drop column/i);
   });
-  it("re-reads and re-sniffs the staged selfie before the RPC", () => {
-    expect(recoverRoute).toContain('storage.from("recovery-selfies").download');
-    expect(recoverRoute).toContain("sniffProofKind(bytes)");
+  it("logs who completed the reset", () => {
+    expect(recoverRoute).toContain("p_ip_address");
+    expect(recoverRoute).toContain("p_user_agent");
+    expect(withoutSelfie).toContain("insert into audit_logs");
+    expect(withoutSelfie).toContain("status='completed'");
   });
   it("marks the attempt failed when the link is invalid", () =>
     expect(recoverRoute).toContain('update({ status: "failed" })'));
-  it("stages selfies only for a live unused token", () => {
-    expect(selfieRoute).toContain('is("used_at", null)');
-    expect(selfieRoute).toContain("sniffProofKind(bytes)");
-    expect(selfieRoute).toContain('const BUCKET = "recovery-selfies"');
-    expect(selfieRoute).toContain(".from(BUCKET)");
-  });
-  it("stages evidence through the token-locked audit RPC", () =>
-    expect(selfieRoute).toContain('rpc("stage_recovery_selfie"'));
 });
 
 describe("self-service reset request and verification", () => {
@@ -109,13 +96,9 @@ describe("reset email content", () => {
     expect(message.subject).toContain("password-reset");
     expect(message.text).toContain("123456");
   });
-  it("builds a one-time link email stating the selfie requirement", () => {
+  it("builds a one-time link email without a selfie step", () => {
     const message = buildRecoveryLinkEmail({ link: "https://x/recover/abc" });
     expect(message.text).toContain("https://x/recover/abc");
-    expect(message.text).toContain("selfie");
-  });
-  it("sniffs selfie bytes instead of trusting upload metadata", () => {
-    expect(sniffProofKind(new Uint8Array([0xff, 0xd8, 0xff, 0x00]))).toBe("jpeg");
-    expect(sniffProofKind(new Uint8Array([1, 2, 3, 4]))).toBeNull();
+    expect(message.text + message.html).not.toMatch(/selfie/i);
   });
 });

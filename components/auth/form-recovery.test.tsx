@@ -85,8 +85,10 @@ it("offers a fresh code without retaining passwords after the reset session expi
   expect(screen.queryByLabelText("New password")).toBeNull();
 });
 
-it("retains the emailed link and identity proof instructions for staff", async () => {
+it("points staff to their emailed one-time link", async () => {
   await verifyReset();
-  expect((await screen.findByRole("status")).textContent).toMatch(/selfie/);
+  const status = (await screen.findByRole("status")).textContent;
+  expect(status).toMatch(/one-time reset link/);
+  expect(status).not.toMatch(/selfie/i);
   expect(screen.queryByLabelText("New password")).toBeNull();
 });

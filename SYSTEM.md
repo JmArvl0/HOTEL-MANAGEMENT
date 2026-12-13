@@ -330,8 +330,8 @@ The service-only `complete_guest_password_reset` RPC checks the hashed proof aga
 the consumed password-reset challenge, account, email, status and auth version.
 Completion consumes the grant, rotates the session version, invalidates pending
 login and reset codes, records the reset and verifies the email. The app then
-sends a change notification and invites the guest to sign in. Staff still receive
-the one-time recovery link and must supply the live selfie.
+sends a change notification and invites the guest to sign in. Staff receive a
+one-time recovery link by email and set the new password there.
 
 **No Supabase Auth.** next-auth v4 `CredentialsProvider` authenticates against the app's
 `user_accounts` table; sessions use JWTs signed with `NEXTAUTH_SECRET` plus server-side
@@ -344,9 +344,14 @@ mints a one-time hashed token (public `/recover/[token]` → `complete_account_r
 unauthenticated by design — the token is the credential). An account must be `active` **and**
 `recovery_required = false` to sign in. Self-service password recovery preserves account
 governance: suspended/inactive accounts need administrator assistance. An administrator-created
-onboarding token may activate an inactive recovery-required account. `stage_recovery_selfie`
-binds uploaded evidence to the recovery token under its row lock; completion accepts only
-that bound path and a consumed token cannot have its accepted proof replaced.
+onboarding token may activate an inactive recovery-required account. No recovery needs a
+selfie (D-042, local migration `20261213050000_recovery_without_selfie`, not applied to the hosted
+database; deploy this code right after it). `complete_account_recovery` takes the token and password
+hashes plus the caller's IP address and user agent, and in one transaction consumes the link, saves the
+password, ends all sessions, writes the `account_recovery_completed` audit row and completes the
+`password_reset_logs` row, creating one for administrator-issued links. Guest reset grants are refused
+there. Selfies already collected stay in the private `recovery-selfies` bucket and Admin can still open
+them; no new ones are collected.
 
 New registration, password changes, and recovery reject passwords over bcrypt's 72 UTF-8
 byte limit before hashing; existing sign-in hashes remain compatible. Public login,

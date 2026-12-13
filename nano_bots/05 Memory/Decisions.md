@@ -4,6 +4,14 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-042 — No selfie for any password reset (2026-12-13)
+
+The Owner removed the selfie from Forgot password for staff as well as guests, which supersedes the
+selfie part of D-027. Staff still need the emailed code and then the emailed one-time link. Reset logs
+and audit rows stay required and now record the IP address and device that completed a link. Existing
+selfies and records are kept. Trade-off: someone who controls a staff mailbox can reset that password.
+See [[2026-12-13 - Recovery Without Selfie]].
+
 ## D-041 — Guests sign in by email code; a password is optional (2026-12-13)
 
 The Owner chose "book first, manage your account later". Accounts made by booking have no password;
@@ -1237,7 +1245,7 @@ rather than trusting a component test.
 ## D-027 — Password reset is selfie-gated and fully audited
 
 Date: 2026-09-23
-Status: Active
+Status: Selfie requirement superseded by D-042 (Owner, 2026-12-13); the reset log stays active
 
 ### Decision
 

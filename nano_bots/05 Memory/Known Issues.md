@@ -321,7 +321,7 @@ KI-002 · KI-003 · `lib/paymongo.test.ts`
 
 ## KI-012 — `lib/password-reset-audit.test.ts` fails on a CRLF migration file
 
-Status: Open
+Status: Resolved (2026-12-13: the failing case was removed with D-042)
 Area: Tests / line endings
 
 Description:

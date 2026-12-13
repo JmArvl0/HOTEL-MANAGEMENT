@@ -65,7 +65,7 @@ export function buildRecoveryLinkEmail(input: { link: string }): OtpEmailMessage
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border:1px solid #dce4e1;border-radius:12px;padding:32px">
 <p style="letter-spacing:.2em;font-size:12px;color:#084b55;margin:0 0 16px">HAVEN HOTEL &amp; RESIDENCES</p>
 <h1 style="font-size:20px;margin:0 0 12px">Reset your password</h1>
-<p style="font-size:14px;margin:0 0 16px">Your identity code was verified. This one-time link expires after one hour and cannot be reused. You will be asked for a live identity selfie before the new password is accepted.</p>
+<p style="font-size:14px;margin:0 0 16px">Your identity code was verified. This one-time link expires after one hour and cannot be reused.</p>
 <p style="font-size:14px;margin:0 0 16px"><a href="${input.link}">Choose a new password</a></p>
 <p style="font-size:13px;margin:0">If you did not request this, ignore this message.</p>
 <p style="font-size:12px;color:#8a8a8a;margin:32px 0 0">Sent by HAVEN account security.</p>
@@ -78,7 +78,6 @@ export function buildRecoveryLinkEmail(input: { link: string }): OtpEmailMessage
     "Your identity code was verified. Open this one-time link (expires in one hour) to choose a new password:",
     input.link,
     "",
-    "You will be asked for a live identity selfie before the new password is accepted.",
     "If you did not request this, ignore this message.",
   ].join("\n");
   return { subject, html, text };

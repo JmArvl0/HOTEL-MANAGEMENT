@@ -170,7 +170,7 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
         )}
         {step === "sent" && (
           <>
-            <p className="haven-vault__recovery-copy" role="status"><KeyRound size={15} aria-hidden="true" /> If {masked || "that email"} holds a HAVEN account, a one-time reset link is on its way. The link expires after one hour, and a live identity selfie is required before a new password is accepted.</p>
+            <p className="haven-vault__recovery-copy" role="status"><KeyRound size={15} aria-hidden="true" /> If {masked || "that email"} holds a HAVEN account, a one-time reset link is on its way. The link expires after one hour and works once.</p>
             <Link href={loginHref} scroll={false} className="haven-vault__submit">Back to sign in <ArrowRight size={15} aria-hidden="true" /></Link>
           </>
         )}

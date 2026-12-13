@@ -78,7 +78,7 @@ header and compact policy footer at `?view=forgot-password`. Guests enter their
 email, verify a six-digit code, choose and confirm a password, then return to
 sign-in with the original booking or callback intent. Keep the password length
 and ten-minute time limit visible. An expired reset returns to the email step.
-Staff see the emailed link and selfie instructions only after verifying their code.
+Staff see the emailed link instructions only after verifying their code.
 Existing `/forgot-password` links redirect here.
 
 **Account screen fit and logo (2026-11-13, local).** Login and registration
