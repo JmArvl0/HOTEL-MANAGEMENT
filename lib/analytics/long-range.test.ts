@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { combineOutlook, confidenceFor, forecastLongRange, indexPickups, seasonFactor } from "./long-range";
+import { combineOutlook, confidenceFor, forecastLongRange, indexPickups, seasonFactors } from "./long-range";
 import type { ClosedPickup, OccupancyDay } from "./occupancy";
 import { shiftDate, type ReservationLike } from "./types";
 
@@ -62,12 +62,12 @@ describe("forecastLongRange", () => {
       ...Array.from({ length: 84 }, (_, index) => [shiftDate(TODAY, -364 - 84 + index), usual] as const),
       ...Array.from({ length: 7 }, (_, index) => [shiftDate(night, -364 - 3 + index), week] as const)
     ]);
-    expect(seasonFactor(lastYear(60, 50), night, TODAY)).toBeCloseTo(1.2);
-    expect(seasonFactor(lastYear(100, 20), night, TODAY)).toBe(1.35);
-    expect(seasonFactor(lastYear(0, 50), night, TODAY)).toBe(0.75);
+    expect(seasonFactors(lastYear(60, 50), TODAY)(night)).toBeCloseTo(1.2);
+    expect(seasonFactors(lastYear(100, 20), TODAY)(night)).toBe(1.35);
+    expect(seasonFactors(lastYear(0, 50), TODAY)(night)).toBe(0.75);
     const gap = lastYear(60, 50);
     gap.delete(shiftDate(night, -364));
-    expect(seasonFactor(gap, night, TODAY)).toBeNull();
+    expect(seasonFactors(gap, TODAY)(night)).toBeNull();
     const result = run({ actual: lastYear(100, 20) });
     expect(result.usesLastYear).toBe(true);
     expect(result.days.find(day => day.date === night)?.pickupRooms).toBe(3); // 2 × 1.35

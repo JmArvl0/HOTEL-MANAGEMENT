@@ -28,8 +28,8 @@ const groupOf = (event: HotelEvent) => event.type === "local_event" ? "local" : 
 
 type Change = { net: number; fresh: number | null };
 type PastEventNight = { night: string; group: "local" | "holiday"; event: string; extra: (Change | undefined)[] };
-export type EventLifts = { isEventNight: ReadonlySet<string>; past: PastEventNight[]; events: readonly HotelEvent[] };
-export const NO_EVENTS: EventLifts = { isEventNight: new Set(), past: [], events: [] };
+export type EventLifts = { isEventNight: ReadonlySet<string>; past: PastEventNight[]; byNight: ReadonlyMap<string, HotelEvent> };
+export const NO_EVENTS: EventLifts = { isEventNight: new Set(), past: [], byNight: new Map() };
 
 const average = (values: readonly number[]) => values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
 
@@ -38,7 +38,9 @@ export function learnEvents(all: readonly HotelEvent[], pickups: ReadonlyMap<str
   const events = all.filter(event => event.confirmed);
   const nights = new Map<string, HotelEvent>();
   for (const event of events) {
-    for (let night = shiftDate(event.startDate, -1); night <= event.endDate; night = shiftDate(night, 1)) nights.set(night, event);
+    for (let night = shiftDate(event.startDate, -1); night <= event.endDate; night = shiftDate(night, 1)) {
+      if (!nights.has(night)) nights.set(night, event);
+    }
   }
   const past: PastEventNight[] = [];
   for (const [night, event] of nights) {
@@ -62,7 +64,7 @@ export function learnEvents(all: readonly HotelEvent[], pickups: ReadonlyMap<str
     });
     past.push({ night, group: groupOf(event), event: `${event.name}:${event.startDate}`, extra });
   }
-  return { isEventNight: new Set(nights.keys()), past, events };
+  return { isEventNight: new Set(nights.keys()), past, byNight: nights };
 }
 
 /**
@@ -70,7 +72,7 @@ export function learnEvents(all: readonly HotelEvent[], pickups: ReadonlyMap<str
  * "net" already includes cancellations; "fresh" is new bookings only.
  */
 export function eventExtra(lifts: EventLifts, night: string, today: string, lead: number, basis: keyof Change): number | null {
-  const event = lifts.events.find(entry => coversNight(entry, night));
+  const event = lifts.byNight.get(night);
   if (!event) return null;
   const found: number[] = [], seen = new Set<string>(), names = new Set<string>();
   for (const entry of lifts.past) {

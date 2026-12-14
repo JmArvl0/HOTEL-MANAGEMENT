@@ -39,6 +39,9 @@ export async function saveBacktest(today = hotelToday()): Promise<void> {
     readHotelEvents()
   ]);
   const result = runBacktest({ records, today, events, activeRooms: rooms.filter(room => room.administratively_active !== false).length });
+  // The check above keeps the server busy for seconds, so the database may have closed the idle connection.
+  // This lets the server notice first. Otherwise the save goes out on a dead connection and fails.
+  await new Promise(resolve => setTimeout(resolve, 50));
   const { error } = await db.rpc("save_analytics_backtest", {
     p_model_version: BACKTEST_VERSION, p_from: result.from, p_through: result.through,
     p_active_rooms: result.activeRooms, p_nights: result.nightsChecked, p_scores: result.scores

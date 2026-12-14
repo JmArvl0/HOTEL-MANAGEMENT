@@ -62,13 +62,15 @@ export function indexPickups(pickups: readonly ClosedPickup[]): PickupIndex {
 }
 
 /** How busy the same week was last year, against the 12 weeks this forecast learns from. */
-export function seasonFactor(actual: ReadonlyMap<string, number>, night: string, today: string): number | null {
+export function seasonFactors(actual: ReadonlyMap<string, number>, today: string): (night: string) => number | null {
   const collect = (from: string, count: number) => Array.from({ length: count }, (_, index) => actual.get(shiftDate(from, index)))
     .filter((value): value is number => value !== undefined);
-  const week = collect(shiftDate(night, -LAST_YEAR_OFFSET - 3), 7);
   const learning = collect(shiftDate(today, -LAST_YEAR_OFFSET - PICKUP_HISTORY_DAYS), PICKUP_HISTORY_DAYS);
-  if (week.length < 7 || learning.length < PICKUP_HISTORY_DAYS * 0.75 || mean(learning) <= 0) return null;
-  return Math.min(SEASON_LIMITS[1], Math.max(SEASON_LIMITS[0], mean(week) / mean(learning)));
+  const usual = learning.length < PICKUP_HISTORY_DAYS * 0.75 ? 0 : mean(learning);
+  return night => {
+    const week = usual > 0 ? collect(shiftDate(night, -LAST_YEAR_OFFSET - 3), 7) : [];
+    return week.length < 7 ? null : Math.min(SEASON_LIMITS[1], Math.max(SEASON_LIMITS[0], mean(week) / usual));
+  };
 }
 
 export function forecastLongRange({ reservations, pickups, actual, totalRooms, serviceableRooms = totalRooms, today, horizon, events = NO_EVENTS }: {
@@ -90,6 +92,7 @@ export function forecastLongRange({ reservations, pickups, actual, totalRooms, s
     if (leads && !events.isEventNight.has(night)) similar[isWeekendNight(night) ? "weekend" : "weekday"].push(leads);
   }
 
+  const seasonFor = seasonFactors(actual, today);
   // The range may widen with distance but never narrows again.
   const widest = { weekend: [0, 0], weekday: [0, 0] };
   let usesLastYear = false;
@@ -119,7 +122,7 @@ export function forecastLongRange({ reservations, pickups, actual, totalRooms, s
 
     const extra = eventExtra(events, date, today, lead, loss ? "fresh" : "net");
     // Last year's same week held the same holiday. The weeks on either side show the season without counting it twice.
-    const weeks = (extra === null ? [0] : [-7, 7]).flatMap(shift => seasonFactor(actual, shiftDate(date, shift), today) ?? []);
+    const weeks = (extra === null ? [0] : [-7, 7]).flatMap(shift => seasonFor(shiftDate(date, shift)) ?? []);
     const season = weeks.length ? mean(weeks) : null;
     if (season !== null) usesLastYear = true;
     const usual = mean(changes);
