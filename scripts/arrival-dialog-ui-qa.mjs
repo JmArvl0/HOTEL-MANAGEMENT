@@ -77,19 +77,6 @@ async function nav(page, label) {
   }, "sidebar item " + label, 30000);
   await target.click();
 }
-// Booking detail for a reference, using the Bookings list row action (same as the turnover check).
-async function openReservation(page, reference) {
-  await nav(page, "Bookings");
-  await page.waitForTimeout(1500);
-  const view = page.locator("tr, [role=row]").filter({ hasText: reference }).first().getByText(/^\s*View( reservation)?\s*$/).first();
-  try { await view.waitFor({ state: "visible", timeout: 30000 }); }
-  catch (error) {
-    fs.writeFileSync(path.join(work, "evidence", "debug-row-" + reference + ".html"), (await page.content()).slice(0, 400000));
-    throw new Error("row action for " + reference + " not found: " + error.message.split("\n")[0]);
-  }
-  await view.click();
-  await until(async () => (await page.getByText(reference, { exact: false }).count()) >= 2, "booking detail for " + reference, 20000);
-}
 // Opens the arrival dialog through "Assign & check in" and advances to the room step.
 async function openArrivalRoomStep(page, reference, guestName) {
   // The row's next action is "Select room" for an unassigned arrival, and a detail action otherwise.

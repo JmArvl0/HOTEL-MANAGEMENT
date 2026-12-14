@@ -4,7 +4,7 @@
 // NOTHING in the app reads or writes them — an integration that doesn't exist
 // cannot pretend to exist.
 import { describe, expect, it } from "vitest";
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");

@@ -1,10 +1,12 @@
 "use client";
+
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { FormFieldError, formFieldProps, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { CarTaxiFront, Loader2, Pencil, Plus, Search } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -46,15 +48,16 @@ export default function TransportVehicleTypesPanel() {
   const fieldError = (field: string, message: string, id: string) => { setFields({ [field]: message }); requestAnimationFrame(() => document.getElementById(id)?.focus()); };
 
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) });
-  const load = async () => {
-    const response = await fetchPublic("/api/catalog/transport-vehicle-types", { cache: "no-store" });
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const response = await fetchPublic("/api/catalog/transport-vehicle-types", { cache: "no-store", signal });
     const body = await readResponse(response);
+    if (signal?.aborted) return;
     if (!response.ok) { setError(userMessage(body.error, "Unable to load the transfer vehicle rates.")); setLoading(false); return; }
     setItems(body.data ?? []);
     setError("");
     setLoading(false);
-  };
-  useEffect(() => { void load(); }, []);
+  }, []);
+  useInitialLoad(load);
 
   const visible = useMemo(() => sortTableRows(items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.toLowerCase())), (item) => item.name), [items, search]);
   const page = useTablePagination(visible);

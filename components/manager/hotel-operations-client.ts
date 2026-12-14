@@ -14,7 +14,8 @@ export async function hotelRequest<T>(url:string,body?:unknown,method="POST"):Pr
 export function useHotelResource<T>(url:string){
  const[data,setData]=useState<T|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  const sequence=useRef(0);
+ const invalidate = useCallback(() => { sequence.current++; }, []);
  const refresh=useCallback(async()=>{const request=++sequence.current;setLoading(true);setError("");try{const next=await hotelRequest<T>(url);if(request===sequence.current)setData(next);}catch(e){if(request===sequence.current)setError(userMessage(e, "Unable to load hotel operations."));}finally{if(request===sequence.current)setLoading(false);}},[url]);
- useEffect(()=>{const timer=window.setTimeout(()=>void refresh(),0);return()=>{window.clearTimeout(timer);sequence.current++;};},[refresh]);
+ useEffect(()=>{const timer=window.setTimeout(()=>void refresh(),0);return()=>{window.clearTimeout(timer);invalidate();};},[refresh,invalidate]);
  return{data,error,loading,refresh,setData};
 }

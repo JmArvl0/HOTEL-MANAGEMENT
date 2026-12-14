@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useEffect, useState } from "react";
@@ -61,7 +63,7 @@ export function CheckInQr({ reservationId, confirmationNumber }: { reservationId
   return (
     <div className="customer-checkin-qr customer-checkin-qr-strip">
       <div className="customer-checkin-qr-figure">
-        <img src={qr.dataUrl} alt={confirmationNumber ? `Reservation QR for ${confirmationNumber}` : "HAVEN reservation QR code"} width={160} height={160} />
+        <Image unoptimized loading="eager" src={qr.dataUrl} alt={confirmationNumber ? `Reservation QR for ${confirmationNumber}` : "HAVEN reservation QR code"} width={160} height={160} />
       </div>
       <div className="customer-checkin-qr-copy">
         <div className="customer-checkin-qr-head">

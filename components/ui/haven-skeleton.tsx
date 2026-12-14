@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 /**
  * Shared loading-placeholder atom (Stage 3 3c, single-home: app/ui-primitives.css §8).

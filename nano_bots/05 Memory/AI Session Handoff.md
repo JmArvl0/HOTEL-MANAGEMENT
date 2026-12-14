@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Lint cleanup (2026-12-14)
+
+Local branch `codex/haven-lint-cleanup` starts at the Task 1 and 2 merge `1480b73b`. All 3,152 tests and the production build passed.
+ESLint found only six unused names in the two protected files. Leave those files untouched.
+See [[2026-12-14 - Lint Cleanup]] for the changed files, checks and separate Supabase Preview failure.
+
 ## HTTP security headers (2026-12-13, Task 1)
 
 Global CSP is report-only on `codex/haven-security-headers`. Local Edge and image API checks passed.

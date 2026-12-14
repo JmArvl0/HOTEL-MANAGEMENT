@@ -1,9 +1,11 @@
 "use client";
+
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, ListChecks, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { PageHeader } from "@/components/ui";
@@ -37,15 +39,16 @@ export default function RequestTypesPanel() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
 
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) });
-  const load = async () => {
-    const response = await fetchPublic("/api/catalog/request-types", { cache: "no-store" });
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const response = await fetchPublic("/api/catalog/request-types", { cache: "no-store", signal });
     const body = await readResponse(response);
+    if (signal?.aborted) return;
     if (!response.ok) { setError(userMessage(body.error, "Unable to load the request types.")); setLoading(false); return; }
     setItems(body.data ?? []);
     setError("");
     setLoading(false);
-  };
-  useEffect(() => { void load(); }, []);
+  }, []);
+  useInitialLoad(load);
   // Inventory names for the pre-arrival link picker (quantities shown for context only).
   useEffect(() => {
     void fetchPublic("/api/resources/inventory", { cache: "no-store" })

@@ -1,5 +1,6 @@
 "use client";
 
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -36,33 +37,35 @@ export function useFrontOfficeRack(enabled = true) {
   const [error, setError] = useState("");
 
   const load = useCallback(
-    async (quiet = false) => {
+    async (quiet = false, signal?: AbortSignal) => {
       if (!enabled) return;
       if (!quiet) {
         setLoading(true);
         setError("");
       }
       try {
-        const res = await fetchPublic(`/api/rack?from=${from}&days=${days}`, { cache: "no-store" });
+        const res = await fetchPublic(`/api/rack?from=${from}&days=${days}`, { cache: "no-store", signal });
         const body = (await readResponse(res)) as { data?: RackSnapshot; error?: string };
+        if (signal?.aborted) return;
         if (!res.ok) throw new Error(body.error ?? "Unable to load the room rack.");
         setSnapshot(body.data ?? null);
         setError("");
       } catch (cause) {
-        if (!quiet) setError(userMessage(cause, "Unable to load the room rack."));
+        if (!quiet && !signal?.aborted) setError(userMessage(cause, "Unable to load the room rack."));
       } finally {
-        if (!quiet) setLoading(false);
+        if (!quiet && !signal?.aborted) setLoading(false);
       }
     },
     [from, days, enabled]
   );
 
+  useInitialLoad(useCallback((signal) => load(false, signal), [load]));
   useEffect(() => {
     if (!enabled) return;
-    void load();
-    const timer = window.setInterval(() => void load(true), 30000);
-    return () => window.clearInterval(timer);
-  }, [load]);
+    const controller = new AbortController();
+    const timer = window.setInterval(() => void load(true, controller.signal), 30000);
+    return () => { controller.abort(); window.clearInterval(timer); };
+  }, [enabled, load]);
 
   const shift = useCallback(
     (delta: number) => {
