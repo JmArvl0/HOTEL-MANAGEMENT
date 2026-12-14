@@ -1,11 +1,12 @@
 import { useId, type ReactNode } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, BedDouble, Boxes, CalendarDays, CalendarRange, ChartNoAxesCombined, CircleHelp, Target, TrendingUp, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, BedDouble, Boxes, CalendarDays, CalendarRange, ChartNoAxesCombined, CircleHelp, Target, TrendingUp, WalletCards, Wrench, type LucideIcon } from "lucide-react";
 import styles from "./forecast-workspace.module.css";
 
 export const FORECAST_TABS = [
   { key: "occupancy", label: "Occupancy Forecast", icon: BedDouble },
   { key: "rates", label: "Demand & Rate Forecast", icon: TrendingUp },
+  { key: "revenue", label: "Revenue Forecast", icon: WalletCards },
   { key: "housekeeping", label: "Housekeeping Workload", icon: Activity },
   { key: "inventory", label: "Inventory Consumption", icon: Boxes },
   { key: "maintenance", label: "Recurring Maintenance Risk", icon: Wrench },
@@ -61,14 +62,16 @@ export function ForecastQuality({ label = "Data quality", value, basis }: { labe
   </details>;
 }
 
+export type TimelineEvent = { date: string; label: string };
 type TimelinePoint = { date: string; actual?: number | null; expected?: number | null; booked?: number | null; range?: readonly [number, number] };
 
-export function ForecastTooltip({ active, label, payload = [], units, risk = false }: {
+export function ForecastTooltip({ active, label, payload = [], units, risk = false, events = [] }: {
   active?: boolean;
   label?: unknown;
   payload?: readonly { name?: unknown; value?: unknown; dataKey?: unknown }[];
   units: string | ((name: string, value: number) => string);
   risk?: boolean;
+  events?: readonly TimelineEvent[];
 }) {
   if (!active || typeof label !== "string") return null;
   const date = new Date(`${label}T00:00:00Z`);
@@ -77,8 +80,9 @@ export function ForecastTooltip({ active, label, payload = [], units, risk = fal
   }).format(date);
   return <div className={styles.tooltip}>
     <strong>{heading}</strong>
+    {events.filter(event => event.date === label).map(event => <span className={styles.tooltipEvent} key={event.label}>{event.label}</span>)}
     <dl>{payload.filter(row => typeof row.value === "number" || Array.isArray(row.value)).map(row => {
-      if (Array.isArray(row.value)) return <div key="range"><dt><i data-series="range" aria-hidden="true" />{String(row.name)}</dt><dd>{row.value[0]}–{row.value[1]}{units === "%" ? units : ""}</dd></div>;
+      if (Array.isArray(row.value)) return <div key="range"><dt><i data-series="range" aria-hidden="true" />{String(row.name)}</dt><dd>{typeof units === "function" ? `${units("", row.value[0])}–${units("", row.value[1])}` : `${row.value[0]}–${row.value[1]}${units === "%" ? units : ""}`}</dd></div>;
       const name = String(row.name ?? row.dataKey);
       const value = Number(row.value);
       const key = String(row.dataKey);
@@ -94,9 +98,10 @@ export function ForecastTooltip({ active, label, payload = [], units, risk = fal
   </div>;
 }
 
-export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today, maximum, focusDate, risk = false, animated = false }: {
+export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today, maximum, focusDate, risk = false, animated = false, events = [], format, formatAxis }: {
   data: TimelinePoint[]; actualLabel: string; expectedLabel?: string; unit: string; today?: string; maximum?: number;
-  focusDate?: string; risk?: boolean; animated?: boolean;
+  focusDate?: string; risk?: boolean; animated?: boolean; events?: readonly TimelineEvent[];
+  format?: (value: number) => string; formatAxis?: (value: number) => string;
 }) {
   const fillId = useId();
   const hasActual = data.some(point => point.actual != null);
@@ -121,9 +126,9 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
         </defs>
         <CartesianGrid stroke="var(--forecast-grid)" strokeDasharray="3 4" vertical={false} />
         <XAxis dataKey="date" tickFormatter={forecastDay} axisLine={false} tickLine={false} minTickGap={20} />
-        <YAxis domain={[0, maximum ?? "auto"]} unit={unit === "%" ? "%" : undefined} allowDecimals={unit !== "orders"} axisLine={false} tickLine={false} width={44} tickCount={5} />
+        <YAxis domain={[0, maximum ?? "auto"]} unit={unit === "%" ? "%" : undefined} allowDecimals={unit !== "orders"} axisLine={false} tickLine={false} width={formatAxis ? 58 : 44} tickCount={5} tickFormatter={formatAxis} />
         <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
-          content={props => <ForecastTooltip {...props} units={unit} risk={risk} />} />
+          content={props => <ForecastTooltip {...props} units={format ? (_, value) => format(value) : unit} risk={risk} events={events} />} />
         {today && hasExpected && <ReferenceArea x1={today} x2={data.at(-1)?.date} fill="var(--forecast-projection)" fillOpacity={0.06} />}
         {hasRange && <Area type="monotone" dataKey="range" name="Likely range" stroke="none" fill="var(--forecast-projection)" fillOpacity={0.16} dot={false} activeDot={false} isAnimationActive={animated} />}
         {hasBooked && <Bar dataKey="booked" name="Already booked" fill="var(--forecast-booked)" maxBarSize={16} isAnimationActive={animated} />}
@@ -133,6 +138,7 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
         {hasExpected && <Area type="monotone" dataKey="expected" name={expectedLabel ?? "Forecast"} stroke="var(--forecast-projection)" strokeDasharray="5 4" fill={`url(#${fillId}-expected)`} strokeWidth={2.4}
           dot={data.length > 40 ? false : { r: 2.4, fill: "var(--st-bg-surface)", stroke: "var(--forecast-projection)" }}
           activeDot={{ r: 5, fill: "var(--forecast-projection)", stroke: "var(--st-bg-surface)", strokeWidth: 2 }} isAnimationActive={animated} />}
+        {[...new Set(events.map(event => event.date))].map(date => <ReferenceLine key={date} x={date} stroke="var(--warning-fg)" strokeWidth={1.5} strokeDasharray="1 4" strokeLinecap="round" />)}
         {today && <ReferenceLine x={today} stroke="var(--st-text-secondary)" strokeDasharray="4 4" label={{ value: "Today", position: "insideTopLeft", fill: "var(--st-text-primary)", fontSize: 11 }} />}
         {focus?.expected != null && <ReferenceDot x={focus.date} y={focus.expected} r={5} fill="var(--forecast-projection)" stroke="var(--st-bg-surface)" strokeWidth={2} />}
       </ComposedChart>
@@ -140,6 +146,6 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
   </div>;
 }
 
-export function ForecastLegend({ items }: { items: { label: string; series: "actual" | "expected" | "booked" | "rate" | "hours" | "focus" | "range" }[] }) {
+export function ForecastLegend({ items }: { items: { label: string; series: "actual" | "expected" | "booked" | "rate" | "hours" | "focus" | "range" | "event" }[] }) {
   return <div className={styles.legend}>{items.map(item => <span key={item.label}><i aria-hidden="true" data-series={item.series} />{item.label}</span>)}</div>;
 }

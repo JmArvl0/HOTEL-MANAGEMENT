@@ -59,7 +59,7 @@ export async function buildBriefInput(insights?: InsightsResult): Promise<BriefI
     (reservation) => ["confirmed", "checked_in"].includes(reservation.status) && reservation[field] === date
   ).length;
 
-  const occupancy = insights?.occupancy ?? forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, today });
+  const occupancy = insights?.occupancy ?? forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup, today });
   const housekeeping = insights?.housekeeping ?? forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today, inspectionRequired: inputs.inspectionRequired });
   const inventory = insights?.inventory ?? forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today });
   const maintenance = insights?.maintenance ?? assessMaintenanceRisk({ orders: inputs.orders, assets: inputs.assets, today });

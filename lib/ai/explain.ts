@@ -28,7 +28,7 @@ export async function buildExplainContext(type: ExplainType, focus?: string): Pr
   const { today } = inputs;
   switch (type) {
     case "occupancy": {
-      const forecast = forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, today });
+      const forecast = forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup, today });
       return {
         label: EXPLAIN_LABELS.occupancy,
         method: forecast.method,

@@ -4,6 +4,7 @@ import { hotelToday } from "@/lib/booking";
 import { supabase } from "@/lib/supabase";
 import { hotelMidnight, shiftDate } from "./types";
 import type { ClosedPickup } from "./occupancy";
+import { loadEventPickup } from "./events-data";
 import type { MaintenanceAsset } from "./maintenance";
 import { readOccupancyPickupHistory } from "./evaluation-data";
 import type { InventoryItemLike, InventoryMovementLike, MaintenanceOrderLike, ReservationLike, RoomLike, TaskLike } from "./types";
@@ -22,6 +23,8 @@ export interface AnalyticsInputs {
   orders: MaintenanceOrderLike[];
   assets?: MaintenanceAsset[];
   pickupHistory?: ClosedPickup[];
+  /** Extra rooms on coming holiday nights. Empty until past holidays can show it. */
+  eventPickup?: Record<string, number>;
   inventoryItems: InventoryItemLike[];
   movements: InventoryMovementLike[];
   inspectionRequired: boolean;
@@ -51,7 +54,7 @@ export async function getAnalyticsInputs(): Promise<AnalyticsInputs> {
   }
 
   const [
-    reservationResult, roomResult, taskResult, orderResult, inventoryResult, movementResult, policyResult, assets, pickupHistory
+    reservationResult, roomResult, taskResult, orderResult, inventoryResult, movementResult, policyResult, assets, pickupHistory, eventPickup
   ] = await Promise.all([
     readAllRows(() => supabase!.from("reservations").select("id,status,check_in,check_out,created_at,checked_in_at,checked_out_at,room_type,guests,source").gte("check_out", shiftDate(today, -RESERVATION_HISTORY_DAYS))).then(data => ({ data, error: null })),
     readAllRows(() => supabase!.from("rooms").select("id,number,status,administratively_active,housekeeping")).then(data => ({ data, error: null })),
@@ -61,7 +64,8 @@ export async function getAnalyticsInputs(): Promise<AnalyticsInputs> {
     readAllRows(() => supabase!.from("inventory_movements").select("id,item_id,quantity,direction,created_at").gte("created_at", hotelMidnight(shiftDate(today, -MOVEMENT_HISTORY_DAYS)))).then(data => ({ data, error: null })),
     supabase.from("hotel_operational_policies").select("housekeeping_inspection_required").eq("key", "default").maybeSingle(),
     readAllRows<MaintenanceAsset>(() => supabase!.from("maintenance_assets").select("id,room_id,name,category,last_serviced_at").eq("active", true)),
-    readOccupancyPickupHistory(today)
+    readOccupancyPickupHistory(today),
+    loadEventPickup(today)
   ]);
 
   const error = [reservationResult, roomResult, taskResult, orderResult, inventoryResult, movementResult].find((result) => result.error)?.error;
@@ -80,6 +84,7 @@ export async function getAnalyticsInputs(): Promise<AnalyticsInputs> {
     orders,
     assets,
     pickupHistory,
+    eventPickup,
     inventoryItems: (inventoryResult.data ?? []) as InventoryItemLike[],
     movements: (movementResult.data ?? []) as InventoryMovementLike[],
     inspectionRequired: policyResult.data?.housekeeping_inspection_required ?? true,

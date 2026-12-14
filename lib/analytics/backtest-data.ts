@@ -2,6 +2,7 @@ import { hotelToday } from "@/lib/booking";
 import { readAllRows } from "@/lib/read-all-rows";
 import { supabase } from "@/lib/supabase";
 import { BACKTEST_HISTORY_DAYS, BACKTEST_VERSION, bookingRecords, runBacktest, type BacktestScore, type BookingRecord } from "./backtest";
+import { readHotelEvents } from "./events-data";
 import { hotelMidnight, shiftDate, type ReservationLike, type RoomLike } from "./types";
 
 export type SavedBacktest = {
@@ -32,11 +33,12 @@ export async function loadBookingRecords(from: string): Promise<{ reservations: 
 export async function saveBacktest(today = hotelToday()): Promise<void> {
   const db = supabase;
   if (!db) return;
-  const [{ records }, rooms] = await Promise.all([
+  const [{ records }, rooms, { events }] = await Promise.all([
     loadBookingRecords(shiftDate(today, -BACKTEST_HISTORY_DAYS)),
-    readAllRows<Pick<RoomLike, "id" | "administratively_active">>(() => db.from("rooms").select("id,administratively_active"))
+    readAllRows<Pick<RoomLike, "id" | "administratively_active">>(() => db.from("rooms").select("id,administratively_active")),
+    readHotelEvents()
   ]);
-  const result = runBacktest({ records, today, activeRooms: rooms.filter(room => room.administratively_active !== false).length });
+  const result = runBacktest({ records, today, events, activeRooms: rooms.filter(room => room.administratively_active !== false).length });
   const { error } = await db.rpc("save_analytics_backtest", {
     p_model_version: BACKTEST_VERSION, p_from: result.from, p_through: result.through,
     p_active_rooms: result.activeRooms, p_nights: result.nightsChecked, p_scores: result.scores

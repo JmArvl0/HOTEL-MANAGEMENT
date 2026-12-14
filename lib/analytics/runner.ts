@@ -29,7 +29,7 @@ export interface InsightsResult {
 export async function generateInsights(inputs?: AnalyticsInputs): Promise<InsightsResult> {
   const input = inputs ?? await getAnalyticsInputs();
   const [occupancy, housekeeping, inventory, maintenance] = [
-    forecastOccupancy({ reservations: input.reservations, rooms: input.rooms, today: input.today, pickupHistory: input.pickupHistory }),
+    forecastOccupancy({ reservations: input.reservations, rooms: input.rooms, today: input.today, pickupHistory: input.pickupHistory, eventPickup: input.eventPickup }),
     forecastHousekeeping({ reservations: input.reservations, tasks: input.tasks, today: input.today, inspectionRequired: input.inspectionRequired }),
     forecastInventory({ items: input.inventoryItems, movements: input.movements, today: input.today }),
     assessMaintenanceRisk({ orders: input.orders, assets: input.assets, today: input.today })

@@ -22,7 +22,9 @@ export function assertSampleTarget({ host, database }) {
   if (!/(demo|sample|test)/i.test(database ?? "")) throw new Error("Refused: the database name must contain demo, sample or test.");
 }
 
-const FIXED_HOLIDAYS = ["01-01", "04-09", "05-01", "06-12", "08-21", "10-31", "11-01", "11-30", "12-08", "12-24", "12-25", "12-30", "12-31"];
+const FIXED_HOLIDAYS = ["01-01", "04-09", "05-01", "06-12", "08-21", "10-31", "11-01", "11-02", "11-30", "12-08", "12-24", "12-25", "12-30", "12-31"];
+// Moved or declared each year (Proclamations 1006, 1189, 1264 and 1427).
+const DATED_HOLIDAYS = ["2026-02-17", "2026-03-20", "2026-05-27", "2026-08-31", "2027-02-06", "2027-08-30"];
 function easter(year) {
   const a = year % 19, b = Math.floor(year / 100), c = year % 100;
   const h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
@@ -31,10 +33,10 @@ function easter(year) {
   const n = h + l - 7 * m + 114;
   return `${year}-${String(Math.floor(n / 31)).padStart(2, "0")}-${String(n % 31 + 1).padStart(2, "0")}`;
 }
-/** Philippine holidays with fixed dates, plus Maundy Thursday to Black Saturday. */
+/** Philippine holidays with fixed dates, the declared ones above, and Maundy Thursday to Black Saturday. */
 export function isPhilippineHoliday(date) {
   const days = (Date.parse(easter(Number(date.slice(0, 4)))) - Date.parse(date)) / DAY;
-  return FIXED_HOLIDAYS.includes(date.slice(5)) || (days >= 1 && days <= 3);
+  return FIXED_HOLIDAYS.includes(date.slice(5)) || DATED_HOLIDAYS.includes(date) || (days >= 1 && days <= 3);
 }
 
 const MONTH_DEMAND = [.02, .03, .05, .10, .08, -.02, -.07, -.08, -.10, -.03, .02, .12];
@@ -43,6 +45,13 @@ function demand(date) {
   const eve = isPhilippineHoliday(date) || isPhilippineHoliday(shift(date, 1));
   return Math.min(.97, .5 + MONTH_DEMAND[Number(date.slice(5, 7)) - 1] + ([5, 6].includes(weekday) ? .24 : weekday === 0 ? .06 : 0) + (eve ? .18 : 0));
 }
+
+export const SAMPLE_RATE = 2500;
+export const SAMPLE_WEEKEND_RATE = 3000; // Friday and Saturday nights.
+const sampleNights = (checkIn, count) => Array.from({ length: count }, (_, index) => {
+  const date = shift(checkIn, index);
+  return { date, rate: [5, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()) ? SAMPLE_WEEKEND_RATE : SAMPLE_RATE };
+});
 
 /** The same seed always gives the same bookings, so results can be compared. */
 export function sampleBookings({ today, rooms = 20, months = 12, seed = 20261213, ahead = 90 }) {
@@ -76,7 +85,7 @@ export function sampleBookings({ today, rooms = 20, months = 12, seed = 20261213
       const arrived = outcome === "stayed" && date < today;
       const left = arrived && checkOut <= shift(today, -1);
       bookings.push({
-        checkIn: date, checkOut, guests: 1 + Math.floor(random() * 2),
+        checkIn: date, checkOut, guests: 1 + Math.floor(random() * 2), nightlyRates: sampleNights(date, nights),
         status: released ? outcome : left ? "checked_out" : arrived ? "checked_in" : "confirmed",
         createdAt: manila(bookedOn, 8 + random() * 5).toISOString(),
         checkedInAt: arrived ? manila(date, 14 + random() * 7).toISOString() : null,
@@ -93,15 +102,18 @@ export async function insertSampleHistory(db, bookings, roomCount) {
   await db.query("begin");
   try {
     if ((await db.query("select 1 from reservations where source=$1 limit 1", [SAMPLE_SOURCE])).rowCount) throw new Error("This database already has sample history. Use a fresh copy.");
-    await db.query("insert into room_types(name,description,max_guests,beds,base_rate) values('Sample room','Sample data',2,'Queen',2500)");
+    await db.query("insert into room_types(name,description,max_guests,beds,base_rate) values('Sample room','Sample data',2,'Queen',$1)", [SAMPLE_RATE]);
+    // Bits 4 and 5 are Friday and Saturday. The plan covers every sample night and the next 90.
+    await db.query(`insert into room_rate_plans(room_type_id,name,start_date,end_date,days_of_week,nightly_rate,status,decided_at)
+      select id,'Sample weekend rate',current_date-900,current_date+400,48,$1,'active',now() from room_types where name='Sample room'`, [SAMPLE_WEEKEND_RATE]);
     await db.query(`insert into rooms(number,floor,type,rate,status,housekeeping)
       select 'SAMPLE-'||lpad(n::text,3,'0'),1,'Sample room',2500,'available','clean' from generate_series(1,$1::int) n`, [roomCount]);
     await db.query(`with rows as (
         select 'SAMPLE-'||lpad(position::text,6,'0') id, entry from jsonb_array_elements($1::jsonb) with ordinality t(entry,position)
       ), added as (
-        insert into reservations(id,guest_name,room_type,check_in,check_out,guests,status,source,total,created_at,checked_in_at,checked_out_at)
+        insert into reservations(id,guest_name,room_type,check_in,check_out,guests,status,source,total,nightly_rates,created_at,checked_in_at,checked_out_at)
         select id,'Sample guest','Sample room',(entry->>'checkIn')::date,(entry->>'checkOut')::date,(entry->>'guests')::int,entry->>'status',$2,
-          2500*((entry->>'checkOut')::date-(entry->>'checkIn')::date),(entry->>'createdAt')::timestamptz,(entry->>'checkedInAt')::timestamptz,(entry->>'checkedOutAt')::timestamptz
+          (select sum((night->>'rate')::numeric) from jsonb_array_elements(entry->'nightlyRates') night),entry->'nightlyRates',(entry->>'createdAt')::timestamptz,(entry->>'checkedInAt')::timestamptz,(entry->>'checkedOutAt')::timestamptz
         from rows returning id
       )
       insert into audit_logs(action,entity_type,entity_id,before_data,after_data,created_at)
@@ -126,9 +138,8 @@ export async function loadBacktest() {
   return import(new URL("lib/analytics/backtest.ts", root));
 }
 
-/** Same reads as lib/analytics/backtest-data.ts, over a direct connection. */
-export async function checkForecast(db, today) {
-  const { BACKTEST_VERSION, bookingRecords, runBacktest } = await loadBacktest();
+export async function readSample(db) {
+  const { bookingRecords } = await loadBacktest();
   const reservations = (await db.query(`select id,status,check_in::text,check_out::text,created_at,checked_in_at,checked_out_at
     from reservations where source=$1`, [SAMPLE_SOURCE])).rows;
   const endings = (await db.query(`select entity_id,created_at,before_data->>'status' was from audit_logs
@@ -138,7 +149,15 @@ export async function checkForecast(db, today) {
   const records = bookingRecords(
     reservations.map(row => ({ ...row, created_at: text(row.created_at), checked_in_at: text(row.checked_in_at), checked_out_at: text(row.checked_out_at) })),
     [], endings.map(row => ({ reservationId: row.entity_id, at: text(row.created_at), wasConfirmed: row.was === "confirmed" })));
-  const result = runBacktest({ records, activeRooms, today });
+  const events = (await db.query(`select id,name,event_type as type,start_date::text "startDate",end_date::text "endDate",confirmed,note from hotel_events`)).rows;
+  return { records, reservations, activeRooms, events };
+}
+
+/** Same reads as lib/analytics/backtest-data.ts, over a direct connection. */
+export async function checkForecast(db, today) {
+  const { BACKTEST_VERSION, runBacktest } = await loadBacktest();
+  const { records, activeRooms, events } = await readSample(db);
+  const result = runBacktest({ records, activeRooms, today, events });
   await db.query("select save_analytics_backtest($1,$2,$3,$4,$5,$6)",
     [BACKTEST_VERSION, result.from, result.through, result.activeRooms, result.nightsChecked, JSON.stringify(result.scores)]);
   return result;
