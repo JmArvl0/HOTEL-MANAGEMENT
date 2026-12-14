@@ -33,7 +33,7 @@ import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import GuestFlagsPanel, {ReservationDnrOverridePanel} from "@/components/manager/guest-flags-panel";
 import HotelFeePicker from "@/components/manager/hotel-fee-picker";
 import UnifiedRoomMatrix from "@/components/shared/unified-room-matrix";
-import { FORECAST_TABS, type ForecastTab } from "@/components/manager/forecast-workspace";
+import { FORECAST_TABS, type ForecastTab } from "@/components/manager/forecast-workspace";  import { canViewForecast } from "@/lib/analytics/access";
 import forecastStyles from "@/components/manager/forecast-workspace.module.css";
 import { canAdjustFolio, canCollectPayment, canEditGuestProfile, canManageReservation, canProcessRefund, canReconcilePaymentPeriods, canRequestApprovalType } from "@/lib/permissions";
 import HousekeepingShift from "@/components/manager/housekeeping-shift";
@@ -68,9 +68,9 @@ export function countUniqueNotifications(notifications: readonly { id: unknown; 
 // the button label carries the count for screen readers.
 export function HeaderNotificationBell({ count, expanded, onToggle, buttonRef }: { count: number; expanded: boolean; onToggle: () => void; buttonRef?: React.RefObject<HTMLButtonElement | null>; }) { return <HavenNotificationBell count={count} expanded={expanded} onToggle={onToggle} buttonRef={buttonRef} className="icon-button" badgeClassName="nav-badge" />; } // Alert-id prefixes that carry operational risk or a decision waiting →
 // warning tone (longer auto-dismiss) instead of plain info.
-const ALERT_TOAST_TONES = ["manager-maintenance-", "manager-escalation-", "manager-room-risk-", "manager-approval-", "refund-", "balance-", "room-block-"]; export function ManagerSidebarNav({ items, section, onSelect, badges, forecastView, onForecastView }: {
+const ALERT_TOAST_TONES = ["manager-maintenance-", "manager-escalation-", "manager-room-risk-", "manager-approval-", "refund-", "balance-", "room-block-"]; export function ManagerSidebarNav({ items, section, onSelect, badges, forecastTabs = FORECAST_TABS, forecastView, onForecastView }: {
   items: typeof nav; section: Section; onSelect: (section: Section) => void; badges: Partial<Record<Section, number>>;
-  forecastView?: ForecastTab; onForecastView?: (tab: ForecastTab) => void;
+  forecastTabs?: readonly (typeof FORECAST_TABS)[number][]; forecastView?: ForecastTab; onForecastView?: (tab: ForecastTab) => void;
 }) {
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({}); useEffect(() => { // Collapsed/expanded categories persist like the sidebar rail toggle does.
     window.setTimeout(() => { try { const saved: unknown = JSON.parse(window.localStorage.getItem("haven-sidebar-groups") ?? "{}"); if (saved && typeof saved === "object") setOpenGroups(saved as Record<string, boolean>); } catch { } }, 0);
@@ -93,7 +93,7 @@ const ALERT_TOAST_TONES = ["manager-maintenance-", "manager-escalation-", "manag
                   {count > 0 && <i className="nav-badge">{badgeLabel(count)}</i>}
                 </button>
                 {target === "insights" && section === target && onForecastView && <div className={forecastStyles.sidebarViews} role="group" aria-label="Predictive Analytics views">
-                  {FORECAST_TABS.map(({ key, label, icon: ForecastIcon }) => <button key={key} type="button" aria-current={forecastView === key ? "page" : undefined}
+                  {forecastTabs.map(({ key, label, icon: ForecastIcon }) => <button key={key} type="button" aria-current={forecastView === key ? "page" : undefined}
                     className={forecastView === key ? "active" : undefined} onClick={() => onForecastView(key)}>
                     <ForecastIcon size={14} aria-hidden="true" /><span>{label}</span>
                   </button>)}
@@ -734,7 +734,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         </div>
       </div>
       <ManagerSidebarNav items={visibleNav} section={section} onSelect={target => { setSection(target); setMenu(false); }} badges={badges}
-        forecastView={forecastView} onForecastView={tab => { setForecastView(tab); setMenu(false); }} />
+        forecastTabs={FORECAST_TABS.filter(tab => canViewForecast(user.role, tab.key))} forecastView={forecastView} onForecastView={tab => { setForecastView(tab); setMenu(false); }} />
       {isHousekeeping && <nav className="hk-mobile-more" aria-label="More Housekeeping options">
         <h2>More</h2>
         {visibleNav.filter(item => !["overview", "housekeeping_tasks", "rooms", "guest_requests"].includes(item.section)).map(item => {

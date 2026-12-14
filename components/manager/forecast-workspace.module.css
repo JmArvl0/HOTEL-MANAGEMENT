@@ -337,7 +337,8 @@
 .sidebarViews button { text-align: start; justify-content: flex-start; min-height: 36px; white-space: normal; }
 :global(.sidebar.collapsed) .sidebarViews { display: none; }
 @media (min-width: 1001px) {
-  :global(.app-shell:not(.sidebar-collapsed)) .workspace > :global(.insights-tabs) { display: none; }
+  /* Only where the sidebar lists the forecast views. The Owner's sidebar does not. */
+  :global(.app-shell:not(.sidebar-collapsed)) .workspace[data-sidebar-views] > :global(.insights-tabs) { display: none; }
 }
 :global(.dialog).drawer { align-items: stretch; justify-content: flex-end; padding: 0; }
 .drawer :global(.modal-content) { width: min(100%, 455px); max-height: 100dvh; border-radius: var(--st-radius-xl) 0 0 var(--st-radius-xl); }

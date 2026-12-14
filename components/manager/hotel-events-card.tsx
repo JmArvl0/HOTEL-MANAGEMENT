@@ -21,7 +21,10 @@ function EventForm({ draft, onDone, onCancel }: { draft: Draft; onDone: (message
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const set = (next: Partial<Draft>) => setValue(current => ({ ...current, ...next }));
+  const set = (next: Partial<Draft>) => {
+    setValue(current => ({ ...current, ...next }));
+    setErrors(current => Object.fromEntries(Object.entries(current).filter(([field]) => !(field in next))));
+  };
 
   async function save(event: FormEvent) {
     event.preventDefault();

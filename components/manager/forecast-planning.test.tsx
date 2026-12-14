@@ -44,6 +44,7 @@ describe("HotelEventsCard", () => {
     expect(screen.getByText("Enter a name.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "City fiesta" } });
+    expect(screen.queryByText("Enter a name.")).toBeNull();
     fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: "2027-01-20" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("City fiesta was saved.")).toBeTruthy();

@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## NOT MERGED: holidays, cancellations and revenue forecast (2026-12-14, Task 10)
+
+Branch `task-10-forecast-holidays-cancel-revenue`. Waiting for the Owner's decision to merge. Before deploying, apply
+hosted migration `20261213070000_hotel_events`. Without it forecasts still run, but the holiday list cannot load.
+See D-045 and [[2026-12-13 - Holidays Cancellations Revenue Forecast]].
+
 ## HTTP security headers (2026-12-13, Task 1)
 
 Global CSP is report-only on `codex/haven-security-headers`. Local Edge and image API checks passed.

@@ -6,7 +6,9 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { canViewForecast } from "@/lib/analytics/access";
+import { FORECAST_TABS } from "./forecast-workspace";
 import { badgeLabel, groupedNav, isGroupOpen, ManagerSidebarNav, nav, NAV_GROUPS } from "./manager-dashboard-client";
 
 // The dashboard file pulls in recharts via its panel imports; jsdom has no
@@ -89,6 +91,13 @@ describe("sidebar overflow", () => {
 
 describe("sidebar dropdown interaction", () => {
   afterEach(() => { localStorage.clear(); cleanup(); });
+
+  it("lists only the forecast views this person may open", () => {
+    render(<ManagerSidebarNav items={nav} section="insights" onSelect={() => {}} badges={{}} forecastView="occupancy" onForecastView={() => {}}
+      forecastTabs={FORECAST_TABS.filter(tab => canViewForecast("front_desk", tab.key))} />);
+    expect(within(screen.getByRole("group", { name: "Predictive Analytics views" })).getAllByRole("button").map(button => button.textContent))
+      .toEqual(["Occupancy Forecast", "Inventory Consumption"]);
+  });
 
   it("toggles a category open on click and persists the choice", () => {
     render(<ManagerSidebarNav items={nav} section="overview" onSelect={() => {}} badges={{}} />);

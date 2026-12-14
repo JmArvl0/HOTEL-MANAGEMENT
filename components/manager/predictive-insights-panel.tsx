@@ -275,7 +275,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   ] : [];
   const hasTimedWork = housekeepingRows.some(day => day.estimatedLaborHours !== undefined);
   return (
-    <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab}>
+    <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab} data-sidebar-views={onViewChange ? "" : undefined}>
       <PageHeader variant="band" className="insights-title" title="Predictive Analytics" actions={<>
           <span className="insights-freshness"><Activity size={15} /><span><b>{data.databaseMode === "demo" ? "Demo outlook" : "Live forecast calculated"}</b><small>{fmtStamp(data.generatedAt)} Manila</small></span></span>
           {canRefreshForecasts(role) && <button type="button" className="btn btn-accent" onClick={refresh} disabled={refreshing}>

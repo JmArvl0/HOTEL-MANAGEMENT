@@ -2393,7 +2393,8 @@ The Occupancy Forecast chart includes up to 14 closed hotel nights from saved ev
 evidence and the existing seven-day forward outlook. Inventory charts recorded daily usage
 and the daily mean underlying its three-day forecast. The maintenance trend uses weekly
 recorded work-order counts for flagged rooms and equipment. A compact forecast selector
-supports smaller desktop workspaces.
+supports smaller desktop workspaces. Managers also switch views from the sidebar, which lists only the views their
+role may open. The Owner's sidebar has no such list, so the view tabs stay visible there.
 
 **Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
