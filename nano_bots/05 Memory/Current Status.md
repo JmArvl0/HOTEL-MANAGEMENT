@@ -1,5 +1,11 @@
 # Current Status
 
+## NOT DEPLOYED: holidays, cancellations and revenue forecast (2026-12-14, on main, Task 10)
+
+Before the next deploy of main: apply hosted migration `20261213070000_hotel_events`, then deploy. Both steps need the
+Owner's go-ahead. Without the migration forecasts still run, but the holiday list cannot load.
+See D-045 and [[2026-12-13 - Holidays Cancellations Revenue Forecast]].
+
 ## NOT DEPLOYED: forecast check and 30/60/90-day outlook (2026-12-13, on main)
 
 Before the next deploy of main: apply hosted migration `20261213060000_analytics_backtests`, then deploy.

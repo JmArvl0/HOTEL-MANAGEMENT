@@ -45,7 +45,7 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
   if (runResult.error) throw runResult.error;
 
   const roomTypes = (roomTypeResult.data ?? []) as RoomTypeRow[];
-  const occupancy = forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, today: inputs.today, pickupHistory: inputs.pickupHistory });
+  const occupancy = forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, today: inputs.today, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup });
   const events: BookingPaceEvent[] = [
     ...confirmations.map(row => ({ reservationId: row.reservation_id, at: row.verified_at, delta: 1 as const })),
     ...cancellations.map(row => ({ reservationId: row.entity_id, at: row.created_at, delta: -1 as const }))

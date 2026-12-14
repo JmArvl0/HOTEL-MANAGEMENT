@@ -1,5 +1,7 @@
 import { closedOccupancy } from "./evaluation";
-import { forecastLongRange, indexPickups, LAST_YEAR_OFFSET, LEAD_SPREAD, LONG_RANGE_MODEL_VERSION, MAX_LEAD, type OutlookDay } from "./long-range";
+import { forecastLongRange, indexPickups, LAST_YEAR_OFFSET, LONG_RANGE_MODEL_VERSION, MAX_LEAD, type OutlookDay } from "./long-range";
+import { eventPickups, learnEvents, type HotelEvent } from "./events";
+import { LEAD_SPREAD } from "./nights";
 import { DAILY_FORECAST_DAYS, forecastOccupancy, OCCUPANCY_MODEL_VERSION, PICKUP_HISTORY_DAYS, type ClosedPickup, type OccupancyDay } from "./occupancy";
 import { analyticsDay, shiftDate, type ReservationLike, type RoomLike } from "./types";
 
@@ -107,6 +109,10 @@ export function reservationsAsOf(records: readonly BookingRecord[], day: string)
   }));
 }
 
+/** Cancelled and no-show bookings never stay. Someone who left early no longer does. */
+const stayed = (record: BookingRecord, night: string) =>
+  (record.status === "checked_in" || record.status === "checked_out") && (record.endedOn === null || record.endedOn > night);
+
 type BookingHistory = {
   /** First night with a recorded arrival. Empty nights before it are not results. */
   firstNight: string | null;
@@ -142,7 +148,8 @@ export function bookingHistory(records: readonly BookingRecord[], activeRooms: n
     for (let lead = 0; lead <= maxLead; lead++) {
       const issued = shiftDate(night, -lead);
       if (issued < firstNight) break;
-      pickups.push({ night, lead, booked: staying.filter(({ record }) => heldOn(record, issued)).length, occupied });
+      const held = staying.filter(({ record }) => heldOn(record, issued));
+      pickups.push({ night, lead, booked: held.length, kept: held.filter(({ record }) => stayed(record, night)).length, occupied });
     }
   }
   return { firstNight, actual, pickups };
@@ -171,13 +178,14 @@ export function scoreRange(range: { key: BacktestRangeKey; fromLead: number; thr
   };
 }
 
-export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIGHTS }: {
-  records: readonly BookingRecord[]; activeRooms: number; today: string; nights?: number;
+export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIGHTS, events = [] }: {
+  records: readonly BookingRecord[]; activeRooms: number; today: string; nights?: number; events?: readonly HotelEvent[];
 }): BacktestResult {
   const from = shiftDate(today, -nights);
   const through = shiftDate(today, -1);
   const { actual, pickups } = bookingHistory(records, activeRooms, shiftDate(today, -BACKTEST_HISTORY_DAYS), today, MAX_LEAD + LEAD_SPREAD);
   const pickupIndex = indexPickups(pickups);
+  const lifts = learnEvents(events, pickupIndex);
   const firstWeekPickups = pickups.filter(pickup => pickup.lead < DAILY_FORECAST_DAYS);
   const rooms: RoomLike[] = Array.from({ length: activeRooms }, (_, index) => ({ id: String(index), number: String(index), status: "available" }));
   const pairs: Pair[] = [];
@@ -187,8 +195,9 @@ export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIG
     const baseline = lastWeek.every(value => value !== undefined) ? mean(lastWeek as number[]) : null;
     const reservations = reservationsAsOf(records, issued);
     // Both forecasts ignore nights on or after the issue day themselves.
-    const firstWeek: (OccupancyDay & Pick<OutlookDay, "lowPct" | "highPct">)[] = forecastOccupancy({ reservations, rooms, today: issued, pickupHistory: firstWeekPickups }).days;
-    const later = forecastLongRange({ reservations, pickups: pickupIndex, actual, totalRooms: activeRooms, today: issued, horizon: MAX_LEAD + 1 }).days;
+    const firstWeek: (OccupancyDay & Pick<OutlookDay, "lowPct" | "highPct">)[] = forecastOccupancy({ reservations, rooms, today: issued, pickupHistory: firstWeekPickups,
+      eventPickup: eventPickups(lifts, issued, DAILY_FORECAST_DAYS) }).days;
+    const later = forecastLongRange({ reservations, pickups: pickupIndex, actual, totalRooms: activeRooms, today: issued, horizon: MAX_LEAD + 1, events: lifts }).days;
     [...firstWeek, ...later.slice(DAILY_FORECAST_DAYS)].forEach((day, lead) => {
       const happened = actual.get(day.date);
       if (lead === 0 || day.date < from || happened === undefined || day.predictedOccupancyPct === undefined) return;

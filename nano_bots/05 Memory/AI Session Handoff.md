@@ -6,6 +6,12 @@ Local branch `codex/haven-lint-cleanup` starts at the Task 1 and 2 merge `1480b7
 ESLint found only six unused names in the two protected files. Leave those files untouched.
 See [[2026-12-14 - Lint Cleanup]] for the changed files, checks and separate Supabase Preview failure.
 
+## NOT DEPLOYED: holidays, cancellations and revenue forecast (2026-12-14, on main, Task 10)
+
+Before the next deploy of main: apply hosted migration `20261213070000_hotel_events`, then deploy. Both steps need the
+Owner's go-ahead. Without the migration forecasts still run, but the holiday list cannot load.
+See D-045 and [[2026-12-13 - Holidays Cancellations Revenue Forecast]].
+
 ## HTTP security headers (2026-12-13, Task 1)
 
 Global CSP is report-only on `codex/haven-security-headers`. Local Edge and image API checks passed.

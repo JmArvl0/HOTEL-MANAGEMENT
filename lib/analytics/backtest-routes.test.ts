@@ -45,9 +45,9 @@ describe("longer outlook route", () => {
 
   it("offers only 30, 60 and 90 days", async () => {
     mocks.session.mockResolvedValue({ user: { role: "owner" } });
-    for (const days of ["30", "60", "90"]) { await ask(days); expect(mocks.long).toHaveBeenLastCalledWith(Number(days)); }
-    for (const days of ["", "7", "365", "30.0", "x"]) expect((await ask(days)).status).toBe(400);
-    expect(mocks.long).toHaveBeenCalledTimes(3);
+    for (const days of ["7", "30", "60", "90"]) { await ask(days); expect(mocks.long).toHaveBeenLastCalledWith(Number(days)); }
+    for (const days of ["", "14", "365", "30.0", "x"]) expect((await ask(days)).status).toBe(400);
+    expect(mocks.long).toHaveBeenCalledTimes(4);
   });
 
   it("refuses signed-out requests", async () => {

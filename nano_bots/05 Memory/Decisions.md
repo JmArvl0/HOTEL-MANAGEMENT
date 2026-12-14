@@ -4,6 +4,14 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-045 — Holidays, cancellations and revenue in the forecast (2026-12-13)
+
+Task 10, approved by the Owner ("yes do 1 3 at 4"). A holiday changes an estimate only after 8 similar past nights from 3
+events, and only on an official date. Cancellations and no-shows are a hotel-wide rate taken off held
+bookings once; no guest is ever scored and HAVEN never overbooks. Revenue uses agreed nightly prices and
+current rates, VAT and service charge included, with no tax calculation of its own. Managers see ADR and
+RevPAR here because their reports already show both. See [[2026-12-13 - Holidays Cancellations Revenue Forecast]].
+
 ## D-044 — 30, 60 and 90-day occupancy outlook (2026-12-13)
 
 Status: Built on branch `task-9-forecast-horizon` (on top of Task 8); not merged or deployed
