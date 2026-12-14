@@ -349,8 +349,15 @@ selfie (D-042, migration `20261213050000_recovery_without_selfie`, live since 20
 hashes plus the caller's IP address and user agent, and in one transaction consumes the link, saves the
 password, ends all sessions, writes the `account_recovery_completed` audit row and completes the
 `password_reset_logs` row, creating one for administrator-issued links. Guest reset grants are refused
-there. Selfies already collected stay in the private `recovery-selfies` bucket and Admin can still open
-them; no new ones are collected.
+there. Admin and Owner can still open existing selfies from the private `recovery-selfies`
+bucket through a 60-second signed URL. No new selfies are collected.
+
+Staff reset emails use the HTTPS origin of `NEXTAUTH_URL` in production. Only development
+and tests can fall back to the request origin. Before bcrypt, the recovery route checks for
+an unused, unexpired token hash with no guest reset version. The RPC rechecks under lock.
+After success, the server uses the returned account ID to send a password change notice.
+For Owner, Admin and Manager resets, it also alerts each other active Owner and Admin
+separately with the account email, role and Manila time. Delivery runs after the response.
 
 New registration, password changes, and recovery reject passwords over bcrypt's 72 UTF-8
 byte limit before hashing; existing sign-in hashes remain compatible. Public login,
