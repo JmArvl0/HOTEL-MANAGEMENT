@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, useId } from "react";
-import { Fragment, ReactNode } from "react";
-import { X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Fragment } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ModalProps } from "./Modal";
 import { RoomTypeBadge } from "./RoomTypeBadge";
 
@@ -197,7 +197,7 @@ export function FormDialog({
         {visibleFields.map((field) => (
           <div key={field.key} className="form-field">
             {field.type === "radio" && field.options ? (
-              <fieldset className="form-fieldset">
+              <fieldset className="form-fieldset" aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}>
                 <legend className="form-label">{field.label}{field.required && <span className="required">*</span>}</legend>
                 {field.options.map((opt) => (
                   <label key={opt.value} className="radio-option">
@@ -210,7 +210,6 @@ export function FormDialog({
                       onBlur={() => handleBlur(field.key)}
                       disabled={field.disabled || loading || opt.disabled}
                       required={field.required}
-                      aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
                       aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
                     />
                     <span>{opt.label}</span>
@@ -503,7 +502,7 @@ export function MultiStepFormDialog({
         {currentStepData.fields.map((field) => (
           <div key={field.key} className="form-field">
             {field.type === "radio" && field.options ? (
-              <fieldset className="form-fieldset">
+              <fieldset className="form-fieldset" aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}>
                 <legend className="form-label">{field.label}{field.required && <span className="required">*</span>}</legend>
                 {field.options.map((opt) => (
                   <label key={opt.value} className="radio-option">
@@ -516,7 +515,6 @@ export function MultiStepFormDialog({
                       onBlur={() => handleBlur(field.key)}
                       disabled={field.disabled || loading || opt.disabled}
                       required={field.required}
-                      aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
                       aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
                     />
                     <span>{opt.label}</span>
@@ -655,7 +653,11 @@ export interface RoomSelectDialogProps {
   portal?: boolean;
 }
 
-export function RoomSelectDialog({
+export function RoomSelectDialog(props: RoomSelectDialogProps) {
+  return props.isOpen ? <OpenRoomSelectDialog key={props.currentRoom || props.rooms[0]?.number} {...props} /> : null;
+}
+
+function OpenRoomSelectDialog({
   isOpen,
   onClose,
   onSelect,
@@ -666,15 +668,8 @@ export function RoomSelectDialog({
   loading = false,
   portal = true,
 }: RoomSelectDialogProps) {
-  const [selectedRoom, setSelectedRoom] = useState(currentRoom || "");
+  const [selectedRoom, setSelectedRoom] = useState(currentRoom || rooms[0]?.number || "");
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (isOpen) {
-      setSelectedRoom(currentRoom || (rooms[0]?.number || ""));
-      setError("");
-    }
-  }, [isOpen, currentRoom, rooms]);
 
   const handleSubmit = () => {
     if (!selectedRoom) {
@@ -746,7 +741,11 @@ export interface ChecklistDialogProps {
   portal?: boolean;
 }
 
-export function ChecklistDialog({
+export function ChecklistDialog(props: ChecklistDialogProps) {
+  return props.isOpen ? <OpenChecklistDialog key={JSON.stringify(props.items.map(item => item.key))} {...props} /> : null;
+}
+
+function OpenChecklistDialog({
   isOpen,
   onClose,
   onSubmit,
@@ -758,17 +757,9 @@ export function ChecklistDialog({
   loading = false,
   portal = true,
 }: ChecklistDialogProps) {
-  const [values, setValues] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    if (isOpen) {
-      const initial: Record<string, boolean> = {};
-      items.forEach((item) => {
-        initial[item.key] = false;
-      });
-      setValues(initial);
-    }
-  }, [isOpen, items]);
+  const [values, setValues] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(items.map(item => [item.key, false]))
+  );
 
   const handleChange = (key: string, checked: boolean) => {
     setValues((prev) => ({ ...prev, [key]: checked }));

@@ -1,5 +1,7 @@
 "use client";
 
+import { useHydrated } from "@/hooks/use-hydrated";
+
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useEffect, useRef, useState } from "react";
@@ -48,17 +50,17 @@ const deadlineFromBody = (body: unknown) => {
 
 export function SessionExpiryGuard({ expiresAt }: { expiresAt?: string | null }) {
   const [deadline, setDeadline] = useState(expiresAt ?? null);
-  const [now, setNow] = useState<number | null>(null);
+  const hydrated = useHydrated();
+  const [now, setNow] = useState(Date.now);
   // Cookie-policy toggle owns the session policy: OFF suspends the countdown.
   // Null = unknown (fail open — keep counting rather than hide a live expiry).
   const [cookieOn, setCookieOn] = useState<boolean | null>(null);
   const signInRef = useRef<HTMLButtonElement>(null);
   const lastActivitySentAt = useRef(0);
-  const remaining = deadline && now !== null ? Date.parse(deadline) - now : null;
+  const remaining = deadline && hydrated ? Date.parse(deadline) - now : null;
   const expired = remaining !== null && remaining <= 0;
 
   useEffect(() => {
-    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);

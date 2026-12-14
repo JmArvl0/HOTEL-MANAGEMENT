@@ -1,10 +1,11 @@
 "use client";
 
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { CalendarDays, ClipboardCheck, FileText, Send, Sparkles, X } from "lucide-react";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
 import { downloadHotelPdf } from "@/components/ui/hotel-pdf-download";
@@ -147,18 +148,21 @@ export default function FrontDeskReportsPanel({ role, initialDate }: { role: Rol
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) });
 
-  const load = useCallback(async (nextPage = page) => {
+  const load = useCallback(async (nextPage = page, signal?: AbortSignal) => {
     try {
-      const response = await fetchPublic(`/api/front-desk/reports?page=${nextPage}`, { cache: "no-store" });
+      const response = await fetchPublic(`/api/front-desk/reports?page=${nextPage}`, { cache: "no-store", signal });
       const body = await readResponse(response);
+      if (signal?.aborted) return;
       if (!response.ok) throw new Error(body.error ?? "Unable to load report history.");
       setRows(body.data.rows ?? []); setPage(body.data.page ?? 0); setPageCount(body.data.pageCount ?? 1); setTotal(body.data.total ?? 0);
       setError("");
     } catch (cause) {
-      setError(userMessage(cause, "Unable to load report history."));
+      if (!signal?.aborted) setError(userMessage(cause, "Unable to load report history."));
+    } finally {
+      if (!signal?.aborted) setLoading(false);
     }
   }, [page]);
-  useEffect(() => { void load(); setLoading(false); }, [load]);
+  useInitialLoad(useCallback((signal) => load(undefined, signal), [load]));
 
   async function generate(reportDate = date, returnedId?: string) {
     setPreview(null);

@@ -35,7 +35,11 @@ export interface CustomerProfileModalProps {
   onProfileUpdated?: (updated: { name: string }) => void;
 }
 
-export function CustomerProfileModal({
+export function CustomerProfileModal(props: CustomerProfileModalProps) {
+  return props.isOpen ? <OpenCustomerProfileModal key={props.user.email} {...props} /> : null;
+}
+
+function OpenCustomerProfileModal({
   isOpen,
   onClose,
   user,
@@ -52,22 +56,13 @@ export function CustomerProfileModal({
   const [address, setAddress] = useState("");
 
   const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(false);
+  const [fetching, setFetching] = useState(true);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [fields, setFields] = useState<FormFieldErrors>({});
 
-  // Sync when dialog opens and fetch latest profile from database
   useEffect(() => {
-    if (!isOpen) return;
-
-    setName(user.name ?? "");
-    setEmail(user.email ?? "");
-    setMessage("");
-    setError("");
-
     let active = true;
-    setFetching(true);
 
     fetchPublic("/api/account/profile")
       .then((res) => (res.ok ? readResponse(res) : null))
@@ -88,7 +83,7 @@ export function CustomerProfileModal({
     return () => {
       active = false;
     };
-  }, [isOpen, user.name, user.email]);
+  }, []);
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

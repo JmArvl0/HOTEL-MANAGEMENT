@@ -1,5 +1,7 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+
+import { useInitialLoad } from "@/hooks/use-initial-load";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { confirmLoginCode, requestLoginCode, spentCode } from "@/components/auth/guest-login-code";
@@ -80,14 +82,15 @@ export function CreatePasswordForm({ email, onCreated, onCancel }: { email: stri
 export function GuestPassword() {
   const [account, setAccount] = useState<{ hasPassword: boolean; email: string } | "loading" | "failed">("loading");
   const [created, setCreated] = useState(false);
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetchPublic("/api/account/password", { cache: "no-store" });
+      const response = await fetchPublic("/api/account/password", { cache: "no-store", signal });
       const body = await readResponse(response);
+      if (signal?.aborted) return;
       setAccount(response.ok && typeof body.hasPassword === "boolean" ? { hasPassword: body.hasPassword, email: body.email } : "failed");
-    } catch { setAccount("failed"); }
+    } catch { if (!signal?.aborted) setAccount("failed"); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useInitialLoad(load);
 
   if (created) return <p className="account-success" role="status"><CheckCircle2 size={16} aria-hidden="true" />Password created. Next time, sign in with it or with an email code.</p>;
   if (account === "loading") return <p role="status">Loading…</p>;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type RefObject } from "react";
+import { useState, type RefObject } from "react";
 import Link from "next/link";
 import { UserRound, Settings, LogOut, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import { isSoundEnabled, setSoundEnabled } from "@/lib/notification-sound";
@@ -31,7 +31,11 @@ export interface HavenAccountModalProps {
  * Provides a modal dialog experience with a dimmed background overlay,
  * hero identity card, accessible keyboard navigation, and consistent actions.
  */
-export function HavenAccountModal({
+export function HavenAccountModal(props: HavenAccountModalProps) {
+  return props.open ? <OpenHavenAccountModal {...props} /> : null;
+}
+
+function OpenHavenAccountModal({
   open,
   onClose,
   user,
@@ -46,12 +50,6 @@ export function HavenAccountModal({
   className = "",
 }: HavenAccountModalProps) {
   const [soundOn, setSoundOn] = useState<boolean>(() => (typeof window !== "undefined" ? isSoundEnabled() : true));
-
-  useEffect(() => {
-    if (open) {
-      setSoundOn(isSoundEnabled());
-    }
-  }, [open]);
 
   const initials = avatarInitials || (user.name ?? user.email ?? "U").slice(0, 2).toUpperCase();
 

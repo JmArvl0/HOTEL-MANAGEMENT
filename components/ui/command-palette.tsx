@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { Search, ArrowRight, CornerDownLeft, Sparkles, SunMoon, QrCode, LogOut, Bell, Compass } from "lucide-react";
+import { Search, ArrowRight, CornerDownLeft } from "lucide-react";
 import "./command-palette.css";
 
 export type CommandItem = {

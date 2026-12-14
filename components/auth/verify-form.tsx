@@ -1,4 +1,6 @@
 "use client";
+
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
@@ -25,9 +27,10 @@ export default function VerifyForm({ callbackUrl = "/manager_dashboard" }: { cal
   const [now, setNow] = useState(() => Date.now());
   const errorRef = useRef<HTMLDivElement>(null);
 
-  const load = useCallback(async () => {
-    const response = await fetchPublic("/api/auth/otp/challenge", { cache: "no-store" });
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const response = await fetchPublic("/api/auth/otp/challenge", { cache: "no-store", signal });
     const body = await readResponse(response).catch(() => null);
+    if (signal?.aborted) return;
     if (response.ok && body?.data) {
       setMeta(body.data);
       setDead(null);
@@ -36,11 +39,11 @@ export default function VerifyForm({ callbackUrl = "/manager_dashboard" }: { cal
     }
   }, []);
 
+  useInitialLoad(load);
   useEffect(() => {
-    void load();
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [load]);
+  }, []);
 
   function fail(message: string) {
     setError(message);

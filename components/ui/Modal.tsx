@@ -370,7 +370,11 @@ export interface PromptDialogProps {
   className?: string;
 }
 
-export function PromptDialog({
+export function PromptDialog(props: PromptDialogProps) {
+  return props.isOpen ? <OpenPromptDialog key={props.defaultValue} {...props} /> : null;
+}
+
+function OpenPromptDialog({
   isOpen,
   onClose,
   onSubmit,
@@ -398,14 +402,6 @@ export function PromptDialog({
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (isOpen) {
-      setValue(defaultValue);
-      setError("");
-      setTimeout(() => inputRef.current?.focus(), 0);
-    }
-  }, [isOpen, defaultValue]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -508,7 +504,11 @@ export interface SelectDialogProps {
   headerVariant?: "branded" | "plain";
 }
 
-export function SelectDialog({
+export function SelectDialog(props: SelectDialogProps) {
+  return props.isOpen ? <OpenSelectDialog key={props.defaultValue} {...props} /> : null;
+}
+
+function OpenSelectDialog({
   isOpen,
   onClose,
   onSubmit,
@@ -529,14 +529,6 @@ export function SelectDialog({
   const selectRef = useRef<HTMLSelectElement>(null);
   const [value, setValue] = useState(defaultValue);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (isOpen) {
-      setValue(defaultValue);
-      setError("");
-      setTimeout(() => selectRef.current?.focus(), 0);
-    }
-  }, [isOpen, defaultValue]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 const QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -14,19 +14,14 @@ const QUERY = "(prefers-reduced-motion: reduce)";
  * kill-switch in app/design-tokens.css remains the safety net for CSS.
  */
 export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(false);
+  return useSyncExternalStore(subscribeMotion, prefersReducedMotion, () => false);
+}
 
-  useEffect(() => {
-    // jsdom and very old browsers have no matchMedia — treat as motion-allowed.
-    if (typeof window.matchMedia !== "function") return;
-    const mql = window.matchMedia(QUERY);
-    setReduced(mql.matches);
-    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  return reduced;
+function subscribeMotion(notify: () => void) {
+  if (!window.matchMedia) return () => {};
+  const query = window.matchMedia(QUERY);
+  query.addEventListener("change", notify);
+  return () => query.removeEventListener("change", notify);
 }
 
 /** Plain check for non-React call sites; false when unavailable. */

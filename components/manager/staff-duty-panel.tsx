@@ -1,9 +1,10 @@
 "use client";
 
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Activity, BedDouble, Building2, Calculator, ChevronRight, CircleDollarSign, ClipboardCheck, ClipboardList, ConciergeBell, Eye, Info, Lightbulb, RefreshCw, Search, Settings, Users, Wrench, X, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -64,21 +65,22 @@ export default function StaffDutyPanel() {
   const [duty, setDuty] = useState("all");
   const [viewing, setViewing] = useState<StaffDutyMember | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await fetchPublic("/api/manager/staff-duty", { cache: "no-store" });
+      const response = await fetchPublic("/api/manager/staff-duty", { cache: "no-store", signal });
       const body = await readResponse(response);
+      if (signal?.aborted) return;
       if (!response.ok) throw new Error(body?.error ?? "Unable to load staff duty.");
       setData(body.data);
       setError("");
     } catch (caught) {
-      setError(userMessage(caught, "Unable to load staff duty."));
+      if (!signal?.aborted) setError(userMessage(caught, "Unable to load staff duty."));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useInitialLoad(load);
 
   const filtered = useMemo(() => {
     if (!data) return [];

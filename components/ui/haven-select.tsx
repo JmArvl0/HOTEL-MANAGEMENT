@@ -69,16 +69,11 @@ export function HavenSelect({
     return () => document.removeEventListener("pointerdown", onPointer);
   }, [open ]);
 
-  useEffect(() => {
-    if (open) {
-      const idx = flat.findIndex((o) => o.value === value);
-      setActiveIndex(idx >= 0 ? idx : 0);
-      // Keep selected option visible when opened.
-      requestAnimationFrame(() => {
-        listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest" });
-      });
-    }
-  }, [open ]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openMenu = () => {
+    const selectedIndex = flat.findIndex(option => option.value === value);
+    setActiveIndex(Math.max(0, selectedIndex));
+    setOpen(true);
+  };
 
   const enabledIndices = flat.map((o, i) => (o.disabled ? -1 : i)).filter((i) => i >= 0);
   const move = (dir: 1 | -1) => {
@@ -116,11 +111,11 @@ export function HavenSelect({
         aria-controls={listboxId}
         aria-label={ariaLabel}
         disabled={disabled}
-        onClick={() => !disabled && setOpen((v) => !v)}
+        onClick={() => open ? setOpen(false) : openMenu()}
         onKeyDown={(e) => {
           if (disabled) return;
-          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!open) setOpen(true); else move(e.key === "ArrowDown" ? 1 : -1); }
-          else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!open) setOpen(true); else if (activeIndex >= 0) commit(activeIndex); }
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!open) openMenu(); else move(e.key === "ArrowDown" ? 1 : -1); }
+          else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (!open) openMenu(); else if (activeIndex >= 0) commit(activeIndex); }
           else if (e.key === "Escape" && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); }
           else if (e.key === "Tab" && open) { setOpen(false); }
           else if (e.key === "Home" && open) { e.preventDefault(); setActiveIndex(enabledIndices[0] ?? -1); }

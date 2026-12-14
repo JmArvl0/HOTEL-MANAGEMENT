@@ -1,10 +1,15 @@
 "use client";
+
+import Image from "next/image";
+import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
+
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { FormFieldError, formFieldProps, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { BedDouble, Building2, CalendarRange, Check, Eye, ImagePlus, Images, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Upload, Users, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -125,15 +130,16 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const keepCreatePhotos = useRef(false); // true after a successful create — the photos belong to the new type now
 
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { if ((tone === "error" || tone === "warning") && (draft || planType || photoType)) { setDialogError(message); return; } feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
-  const load = async () => {
-    const response = await fetchPublic("/api/catalog/room-types", { cache: "no-store" });
+  const load = useCallback(async (signal?: AbortSignal) => {
+    const response = await fetchPublic("/api/catalog/room-types", { cache: "no-store", signal });
     const body = await readResponse(response);
+    if (signal?.aborted) return;
     if (!response.ok) { setError(userMessage(body.error, "Unable to load the room catalog.")); setLoading(false); return; }
     setItems(body.data ?? []);
     setError("");
     setLoading(false);
-  };
-  useEffect(() => { void load(); }, []);
+  }, []);
+  useInitialLoad(load);
 
   const visible = useMemo(() => items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.toLowerCase())), [items, search]);
   const openEditor = (item: RoomType) => { setDialogError(""); setFields({});  setEditing(item); setDraft(draftFrom(item)); };
@@ -478,7 +484,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
               return (
                 <article className="catalog-card" key={item.id}>
                   <div className="catalog-card-media">
-                    {primary ? <img src={primary} alt="" loading="lazy"/> : <span className="catalog-card-empty"><ImagePlus size={22}/></span>}
+                    {primary ? <Image src={primary} alt="" width={480} height={270} unoptimized={roomPhotoNeedsDirectUrl(primary)} /> : <span className="catalog-card-empty"><ImagePlus size={22}/></span>}
                     <StatusBadge status={item.active ? "active" : "inactive"} label={item.archived_at ? "Archived" : item.active ? "Published" : "Unpublished"} />
                   </div>
                   <div className="catalog-card-body">
@@ -633,7 +639,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
                   {photoDraft.map((url, index) => (
                     <div className="photo-tile" key={url}>
                       {index === 0 && <span className="photo-cover-tag">Cover</span>}
-                      <img src={url} alt="" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}/>
+                      <Image src={url} width={96} height={72} unoptimized={roomPhotoNeedsDirectUrl(url)} alt="" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}/>
                       <div className="photo-tile-actions">
                         {index > 0 && <button type="button" className="table-action" onClick={() => movePhoto(index, index - 1)} aria-label="Move earlier">←</button>}
                         {index > 0 && <button type="button" className="table-action" onClick={() => movePhoto(index, 0)} aria-label="Set as cover" title="Make this the cover photo">☆</button>}
@@ -715,7 +721,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
                       {createPhotos.map((url, index) => (
                         <div className="photo-tile" key={url}>
                           {index === 0 && <span className="photo-cover-tag">Cover</span>}
-                          <img src={url} alt={`Room photo ${index + 1}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}/>
+                          <Image src={url} width={96} height={72} unoptimized={roomPhotoNeedsDirectUrl(url)} alt={`Room photo ${index + 1}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}/>
                           <div className="photo-tile-actions">
                             {index > 0 && <button type="button" className="table-action" onClick={() => moveCreatePhoto(index, index - 1)} aria-label="Move earlier">←</button>}
                             {index > 0 && <button type="button" className="table-action" onClick={() => moveCreatePhoto(index, 0)} aria-label="Set as cover" title="Make this the cover photo">☆</button>}
