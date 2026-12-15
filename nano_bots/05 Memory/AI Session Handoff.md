@@ -8,7 +8,10 @@ trend, the next 30 nights on the books, booking sources and cancellation/no-show
 uses the Owner-only `GET /api/owner/performance`; no migration. Checks: tsc 0, lint 0 errors,
 3,294 tests, build, audit 0, DB 34 pass with the known 10 failures, browser 41/41.
 Not merged or deployed. Gaps: no OTA source is recorded; Revenue/Occupancy Forecast pages are
-shared with the Manager, so they were not restyled. Next: owner review, then merge.
+shared with the Manager, so they were not restyled.
+Release: merged into main on 2026-12-15 at the Owner's request (re-checked: 3,294 tests, build,
+audit 0, DB 34 pass with the known 10 failures). No database update needed; deploy anytime. This
+deploy also carries the Front Desk Today panel, the dev audit fix and the booking flow polish.
 
 ## Booking confirmation (2026-12-15)
 
