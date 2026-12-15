@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Database security check (2026-12-15)
+
+`codex/haven-security-check` adds a SELECT-only report and a CI check on a local migration replay.
+Apply `20261215010000_restrict_public_function_execute.sql` to remove ten historical PUBLIC grants before expecting an empty permissions report. No hosted checks or changes.
+See [[2026-12-15 - Database Security Check]] and `docs/runbooks/security-check.md`.
+
 ## Development dependency audit (2026-12-14)
 
 `codex/haven-dependency-audit` starts at `c0cf8c74` separately from Tasks 3 and 4. Production audit stayed clean.
