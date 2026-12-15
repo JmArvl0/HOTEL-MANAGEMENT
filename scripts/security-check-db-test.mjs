@@ -35,6 +35,25 @@ try {
   console.log("INFO RLS disabled", rls.map(row => row.relation));
   console.log("INFO public buckets", buckets.map(row => row.bucket_name));
 
+  // The legacy procedure is absent from clean replays. Simulate its hosted
+  // grants with an inert stand-in in this disposable clone.
+  const helper = "public.haven_replace_functions(text[], text, text, integer)";
+  const exists = await db.query("select to_regprocedure($1) as helper", [helper]);
+  assert.equal(exists.rows[0].helper, null);
+  await db.query(`
+    create procedure ${helper} language plpgsql as 'begin null; end';
+    grant execute on procedure ${helper} to public, anon, authenticated;
+    revoke execute on procedure ${helper} from service_role;
+  `);
+  const [legacy] = await check();
+  assert.deepEqual(legacy.map(row => row.role_name).sort(), ["anon", "authenticated", "public"]);
+  await db.query(readFileSync("supabase/migrations/20261215020000_restrict_haven_replace_functions.sql", "utf8"));
+  const [restricted] = await check();
+  assert.deepEqual(restricted, []);
+  const service = await db.query("select has_function_privilege('service_role', $1, 'execute') as allowed", [helper]);
+  assert.equal(service.rows[0].allowed, true);
+  console.log("PASS legacy procedure restricted to owner and service role");
+
   // Intentional regressions in this disposable clone prove each report can fire.
   await db.query(`
     create function public.security_check_probe() returns integer
