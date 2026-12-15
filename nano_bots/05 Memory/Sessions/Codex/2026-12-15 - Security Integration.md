@@ -20,6 +20,10 @@ After explicit approval, all 190 existing migration versions matched the hosted 
 
 A new read-only connection verified 193 matching ledger entries, the cap, both new tables with RLS, the definer function and service permissions. The purge was never invoked on the hosted database. No app deployment was performed.
 
-## Open finding
+## Resolved maintenance procedure finding
 
-The live-only invoker function `public.haven_replace_functions` retains EXECUTE for PUBLIC, anon and authenticated. It is absent from the repository replay. Confirm its consumers before a separate permission migration. Checks 2–4 returned zero rows and only the catalog bucket was public.
+The hosted database and schema snapshot contain the invoker procedure `public.haven_replace_functions(text[], text, text, integer)`. Fresh migration replays omit it. The review found no application callers, database dependencies or calls in the available statistics.
+
+Commit `698a79a6` added `20261215020000_restrict_haven_replace_functions.sql`. The migration skips absent procedures. Both local replay variants passed, including a fixture with grants to PUBLIC, anon and authenticated.
+
+After the live transaction committed, an independent read-only connection confirmed all 194 migration versions, unchanged procedure code and EXECUTE only for its owner and service_role. Checks 1–4 returned zero rows and only the catalog bucket was public. The procedure was never invoked.

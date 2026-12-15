@@ -2,8 +2,8 @@
 
 ## Security integration (2026-12-15)
 
-The four security branches were combined and the hosted database was verified at 193 migrations.
-The app has not been deployed. Review the remaining live-only function grant before release.
+All 194 migration versions matched the hosted database after the maintenance procedure fix.
+The live read-only report returned no unexpected grants, missing search paths or tables with RLS disabled.
 See [integration and migration verification](Sessions/Codex/2026-12-15%20-%20Security%20Integration.md).
 
 ## Cron and AI security (2026-12-15)
