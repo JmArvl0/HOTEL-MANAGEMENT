@@ -60,6 +60,14 @@ export type LocationImage = { id: string; image_alt?: string; storage_key: strin
 export type LocationContent = { hotel: LocationHotel | null; categories: LocationCategory[]; places: LocationPlace[]; routes: LocationRoute[] };
 export type LocationEditorData = LocationContent & { images: LocationImage[] };
 export const EMPTY_LOCATION: LocationContent = { hotel: null, categories: [], places: [], routes: [] };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+
+export function isLocationResponse(value: unknown): value is LocationContent {
+  if (!isRecord(value) || (value.hotel !== null && !isRecord(value.hotel))) return false;
+  return [value.categories, value.places, value.routes].every(rows => Array.isArray(rows) && rows.every(isRecord));
+}
+
 type Point = Pick<LocationHotel, "latitude" | "longitude" | "maps_label" | "google_place_id">;
 export function hasCoordinates(point: Pick<Point, "latitude" | "longitude">): boolean { return point.latitude !== null && point.longitude !== null && Number.isFinite(point.latitude) && Number.isFinite(point.longitude) && Math.abs(point.latitude) <= 90 && Math.abs(point.longitude) <= 180; }
 function destination(point: Point): string | null { return hasCoordinates(point) ? point.maps_label || `${point.latitude},${point.longitude}` : null; }

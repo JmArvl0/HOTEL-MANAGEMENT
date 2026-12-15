@@ -13,6 +13,36 @@ Release: merged into main on 2026-12-15 at the Owner's request (re-checked: 3,29
 audit 0, DB 34 pass with the known 10 failures). No database update needed; deploy anytime. This
 deploy also carries the Front Desk Today panel, the dev audit fix and the booking flow polish.
 
+## Verified payment receipt (2026-12-15)
+
+Booking confirmation shows the approved receipt after Xendit settlement.
+The existing guest payment read also returns checkout amount and wallet.
+Motion is CSS-only and respects reduced motion. No migration or live charge.
+See [[2026-12-15 - Verified payment receipt]].
+
+## Footer and social links (2026-12-15)
+
+The homepage closing card and shared footer now use the approved navy
+and gold design. Website Content → Footer & social links supports ordered
+profile links through the existing publish workflow. Unconfigured demos
+start with four editable platform homepage links. Client profiles exclude
+those defaults. No live links were published during testing.
+See [[2026-12-15 - Footer and social links]].
+
+## Homepage location recovery (2026-12-15)
+
+Failed homepage guide snapshots recheck the public API once. A persistent
+outage keeps a compact retry section, with Front Desk only when contact
+details are present. See [[2026-12-15 - Homepage location recovery]].
+
+## Manage reservation (2026-12-15)
+
+Manage reservation now prioritizes stay dates, room photos and the pass.
+Charges & payments separates deposits, balance terms and final settlements.
+Build, typecheck, touched-file ESLint and 3,277 tests passed. Edge checks
+used sample bookings and a signed-out local production visit.
+See [[2026-12-15 - Manage Reservation UI]].
+
 ## Booking confirmation (2026-12-15)
 
 Confirmation shows the booking reference, scheduled times, eligible Express

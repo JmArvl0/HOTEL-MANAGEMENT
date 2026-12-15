@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { LocationLoading, LocationSections } from "./location-sections";
 import { EMPTY_LOCATION, type LocationContent } from "@/lib/location-content";
@@ -11,7 +12,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event("close")); };
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("public location sections", () => {
   it("renders an actual Google iframe, not a screenshot or custom directional controls", () => { const { container } = render(<LocationSections content={content} />); const frame = screen.getByTitle(/Interactive Google Map/); expect(frame.tagName).toBe("IFRAME"); expect(frame.getAttribute("loading")).toBe("lazy"); expect(frame.hasAttribute("allowfullscreen")).toBe(true); expect(container.querySelector("#how-to-go")).toBeTruthy(); expect(container.querySelector("#nearby")).toBeTruthy(); expect(screen.queryByRole("button", { name: /Move (up|down|left|right)/ })).toBeNull(); });
   it("combines category and search, clears no-match results, and omits distances from a fictional hotel", () => { const { container } = render(<LocationSections content={content} />); fireEvent.click(screen.getByRole("button", { name: "Explore nearby places" })); const list = container.querySelector(".wl-places")!; expect(list.querySelectorAll("article").length).toBe(2); fireEvent.click(screen.getByRole("button", { name: "Dining" })); expect(list.querySelectorAll("article").length).toBe(1); fireEvent.change(screen.getByRole("searchbox"), { target: { value: "unmatched" } }); expect(within(list as HTMLElement).getByText("No places match.")).toBeTruthy(); fireEvent.click(screen.getByRole("button", { name: /Clear filters/ })); expect(list.querySelectorAll("article").length).toBe(2); expect(list.textContent).not.toContain("Sample distance"); });
@@ -33,19 +34,54 @@ describe("public location sections", () => {
     expect(shopping.getAttribute("aria-pressed")).toBe("false");
     expect(guideMap.getByTitle(/neighborhood guide/).getAttribute("src")).toBe(content.hotel!.embed_url);
   });
-  it("supports no hotel/pin, no places, loading, and data errors without fabricated navigation", () => {
+  it("keeps unpublished locations compact without fetching, inventing a pin or opening an empty guide", () => {
+    const request = vi.fn();
+    vi.stubGlobal("fetch", request);
     const { rerender } = render(<LocationSections content={EMPTY_LOCATION} />);
     expect(screen.queryByTitle(/Interactive Google Map/)).toBeNull();
     expect(screen.queryByRole("link", { name: /Get hotel directions/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Explore nearby places" }));
-    const dialog = screen.getByRole("dialog", { name: "Explore nearby places" });
-    expect(within(dialog).getByText("Your local guide is on its way.")).toBeTruthy();
-    expect(within(dialog).queryByRole("link", { name: /Google Maps/ })).toBeNull();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Close guide" }));
-    rerender(<LocationSections content={EMPTY_LOCATION} unavailable />);
-    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Explore nearby places" })).toBeNull();
+    expect(screen.queryByText("Contact Front Desk")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+    rerender(<LocationSections content={content} />);
+    expect(request).not.toHaveBeenCalled();
     rerender(<LocationLoading />);
     expect(screen.getByRole("status").textContent).toContain("Loading arrival");
+  });
+  it("recovers a failed homepage snapshot once without waiting for a guest to retry", async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ data: content }));
+    vi.stubGlobal("fetch", request);
+    const { rerender } = render(<StrictMode><LocationSections content={EMPTY_LOCATION} unavailable /></StrictMode>);
+    expect(await screen.findByTitle(/Interactive Google Map/)).toBeTruthy();
+    rerender(<StrictMode><LocationSections content={{ ...EMPTY_LOCATION }} unavailable /></StrictMode>);
+    expect(screen.getByTitle(/Interactive Google Map/)).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith("/api/location", expect.objectContaining({ cache: "no-store" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Explore nearby places" })).toBeTruthy();
+  });
+  it("retains a safe retry for invalid responses without a dead contact link", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data: { hotel: null } })));
+    render(<LocationSections content={EMPTY_LOCATION} unavailable />);
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Contact Front Desk" })).toBeNull();
+    expect(screen.queryByTitle(/Interactive Google Map/)).toBeNull();
+  });
+  it("offers a manual retry after an outage and links only to an actual contact section", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: "Temporarily unavailable" }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ data: content }));
+    vi.stubGlobal("fetch", request);
+    render(<LocationSections content={EMPTY_LOCATION} unavailable contact={<section id="contact">Front Desk</section>} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Contact Front Desk" }).getAttribute("href")).toBe("#contact");
+    expect(screen.queryByRole("button", { name: "Explore nearby places" })).toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByTitle(/Interactive Google Map/)).toBeTruthy();
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
   it("keeps a directions fallback when the configured embed URL is invalid", () => { render(<LocationSections content={{ ...content, hotel: { ...content.hotel!, embed_url: "javascript:alert(1)" } }} />); expect(screen.queryByTitle(/Interactive Google Map/)).toBeNull(); expect(screen.getByText("Map not available yet.")).toBeTruthy(); expect(screen.getByRole("link", { name: /Get directions/ })).toBeTruthy(); });
 });

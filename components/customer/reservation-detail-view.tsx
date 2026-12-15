@@ -1,18 +1,21 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
 import { StayProgress } from "./stay-progress";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { BookingReference } from "@/components/booking/booking-reference";
+import { ReservationStay } from "@/components/booking/reservation-stay";
+import { formatArrival } from "@/lib/arrival-time-options";
+import "./reservation-detail.css";
 import {
-  ArrowLeft, BedDouble, BookOpenText, CalendarDays, CarTaxiFront,
-  Check, ChevronDown, ClipboardCheck, CreditCard, Copy,
-  FileText, HelpCircle, Info, ReceiptText, RotateCcw, Users,
+  ArrowLeft, ArrowRight, BedDouble, BookOpenText, CarTaxiFront,
+  CheckCircle2, ChevronDown, CircleAlert, ClipboardCheck, Clock3, CreditCard,
+  FileText, HelpCircle, Info, ReceiptText, RotateCcw,
 } from "lucide-react";
 import { formatPeso } from "@/lib/format";
 import { CheckInQr, CheckInQrExpired } from "@/components/customer/check-in-qr";
-import { ReservationActions, type OpenChangeRequest } from "@/components/customer/reservation-actions";
+import { ReservationActions } from "@/components/customer/reservation-actions";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import LoyaltyRedemptionSelector from "@/components/booking/loyalty-redemption-selector";
 import { Modal } from "@/components/ui/Modal";
@@ -30,6 +33,11 @@ export type ReservationDetailViewData = {
   id: string;
   confirmationNumber: string;
   roomType: string;
+  photo?: string;
+  illustrativePhoto?: boolean;
+  remainingBalanceDue?: string;
+  paymentDeadline?: string | null;
+  settlement?: { collected: number | null; fee: number | null; balance: number | null };
   amenitySnapshot?: unknown;
   checkIn: string;
   checkOut: string;
@@ -88,9 +96,6 @@ const formatStayDate = (value: string) =>
 const formatStamp = (value: string) =>
   new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(value));
 
-const STATUS_STEPS = ["pending", "confirmed", "checked_in", "checked_out"] as const;
-const STEP_LABELS: Record<string, string> = { pending: "Pending", confirmed: "Confirmed", checked_in: "Checked in", checked_out: "Checked out" };
-
 // Presentation mapping only — database statuses are never renamed for display.
 const CHANGE_STATUS_LABEL: Record<string, string> = {
   pending: "Under review",
@@ -112,7 +117,7 @@ const terminal = (status: string) => ["cancelled", "no_show"].includes(status);
 type TabKey = "stay" | "folio" | "transportation" | "policy";
 const TABS: { key: TabKey; label: string; icon: typeof BedDouble }[] = [
   { key: "stay", label: "Stay", icon: BedDouble },
-  { key: "folio", label: "Folio & activity", icon: ReceiptText },
+  { key: "folio", label: "Charges & payments", icon: ReceiptText },
   { key: "transportation", label: "Transportation", icon: CarTaxiFront },
   { key: "policy", label: "Policy", icon: FileText },
 ];
@@ -155,9 +160,7 @@ function TimelineDot({ tone }: { tone: "payment" | "refund" | "charge" | "change
 
 export function ReservationDetailView({ data, breakfast }: { data: ReservationDetailViewData; breakfast?: React.ReactNode }) {
   const [tab, setTab] = useState<TabKey>("stay");
-  const [copied, setCopied] = useState(false);
   const [refundInfoOpen, setRefundInfoOpen] = useState(false);
-  const router = useRouter();
 
   const cancellationPolicy = data.cancellationPolicy ?? {
     fullRefundDays: 14,
@@ -172,19 +175,6 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
      data.cancellationReason.toLowerCase().includes("no show"))
   );
 
-  const goBack = useCallback(() => {
-    if (typeof window !== "undefined" && window.history.length > 1) router.back();
-    else router.push("/my-reservations");
-  }, [router]);
-
-  const copyCode = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(data.confirmationNumber);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch { /* clipboard unavailable — no-op, the code remains selectable text */ }
-  }, [data.confirmationNumber]);
-
   const tabNodes = useRef<Partial<Record<TabKey, HTMLButtonElement>>>({});
   const onTabKeyDown = (event: React.KeyboardEvent, key: TabKey) => {
     const order = TABS.map((t) => t.key);
@@ -196,20 +186,31 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
     tabNodes.current[next]?.focus();
   };
 
-  const currentStep = terminal(data.status) ? -1 : STATUS_STEPS.indexOf(data.status as (typeof STATUS_STEPS)[number]);
+  const closed = terminal(data.status);
+  const hasPass = ["confirmed", "checked_in"].includes(data.status);
+  const pending = data.status === "pending";
+  const completed = data.status === "checked_out";
+  const visibleRoom = data.status === "checked_in" || completed ? data.roomNumber : null;
+  const StatusIcon = closed ? CircleAlert : pending ? Clock3 : CheckCircle2;
+
+  function viewFolio() {
+    setTab("folio");
+    const target = tabNodes.current.folio;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: "start" });
+  }
 
   const money = data.money;
-  const paidRatio = money.folioTotal > 0 ? Math.min(100, Math.round((money.paid / money.folioTotal) * 100)) : 0;
+  const balance = closed ? data.settlement?.balance : money.balance;
+  const balanceText = balance == null ? "Unavailable" : formatPeso(balance);
+  const collected = closed && data.settlement ? data.settlement.collected : money.paid;
+  const balanceTerms = data.remainingBalanceDue === "At hotel / check-in according to hotel policy"
+    ? "At the hotel on check-in"
+    : data.remainingBalanceDue;
+  const paidRatio = money.folioTotal > 0 ? Math.max(0, Math.min(100, Math.round((money.paid / money.folioTotal) * 100))) : 0;
   // Newest first from the server; the first unresolved row is the active one.
   const openRequestRow = data.changeRequests.find((request) => openChangeStatus(request.status)) ?? null;
-  const openRequest: OpenChangeRequest | null = openRequestRow
-    ? {
-        requestedCheckIn: openRequestRow.requestedCheckIn,
-        requestedCheckOut: openRequestRow.requestedCheckOut,
-        requestedRoomType: openRequestRow.requestedRoomType,
-        reason: openRequestRow.reason,
-      }
-    : null;
+  const changeHistory = data.changeRequests.filter(request => request !== openRequestRow);
   // The active refund outcome for a cancelled stay: prefer an actionable
   // request, otherwise the most recent row. Policy refunds are created
   // automatically on cancellation — the UI offers tracking, never a new claim.
@@ -219,128 +220,131 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
     null;
 
   return (
-    <div className="customer-reservation-detail">
-      <section className="customer-reservation-hero">
-        <nav className="crd-breadcrumbs" aria-label="Breadcrumb">
-          <Link href="/my-reservations">My Reservations</Link>
-          <span aria-hidden="true">›</span>
-          <Link href="/my-reservations">{data.roomType}</Link>
-          <span aria-hidden="true">›</span>
-          <span aria-current="page">{data.confirmationNumber}</span>
-        </nav>
-        <button type="button" className="customer-back customer-back-circle" onClick={goBack} aria-label="Go back to the previous page">
-          <span className="customer-back-icon" aria-hidden="true"><ArrowLeft size={17} /></span>
-          <span>Back</span>
-        </button>
-        <div className="customer-reservation-heading">
-          <div>
-            <p className="customer-reservation-reference">
-              {data.confirmationNumber}
-              <button type="button" className="crd-copy" onClick={copyCode} aria-label="Copy confirmation number" title="Copy confirmation number">
-                {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
-              </button>
-              <span className="crd-copy-status" role="status" aria-live="polite">{copied ? "Copied" : ""}</span>
-            </p>
-            <h1 className="room-title">{data.roomType}</h1>
-            <p className="customer-reservation-dates">{formatStayDate(data.checkIn)} – {formatStayDate(data.checkOut)}</p>
-            <p className="crd-hero-facts">
-              <span><CalendarDays size={14} aria-hidden="true" />{data.nights} night{data.nights !== 1 ? "s" : ""}</span>
-              <span><Users size={14} aria-hidden="true" />{data.guests} guest{data.guests !== 1 ? "s" : ""}</span>
-            </p>
-          </div>
-          <div className="customer-reservation-summary">
-            <div className="customer-title-status" aria-label="Reservation and payment status">
-              <span><small>Reservation</small><span className={`customer-status ${data.status}`}>{friendly(data.status)}</span></span>
-              <span><small>Payment</small><span className={`customer-status ${data.paymentStatus}`}>{friendly(data.paymentStatus)}</span></span>
-            </div>
-            <ReservationActions id={data.id} status={data.status} checkIn={data.checkIn} checkOut={data.checkOut} roomType={data.roomType} openRequest={openRequest} breakfastIncluded={data.breakfastIncluded} />
-            {data.canDownloadConfirmation && <HotelPdfDownload kind="booking-confirmation" id={data.id} label="Download confirmation PDF" />}
-            {openRequestRow && (
-              <section className="crd-change-status" aria-label="Reservation change request status">
-                <p className="crd-change-eyebrow">Reservation change request</p>
-                <p className="crd-change-state">{CHANGE_STATUS_LABEL[openRequestRow.status] ?? friendly(openRequestRow.status)}</p>
-                <dl>
-                  <div><dt>Requested</dt><dd>{openRequestRow.requestedCheckIn && openRequestRow.requestedCheckOut ? `${formatStayDate(openRequestRow.requestedCheckIn)} – ${formatStayDate(openRequestRow.requestedCheckOut)}` : "—"}{openRequestRow.requestedRoomType ? ` · ${openRequestRow.requestedRoomType}` : ""}</dd></div>
-                  <div><dt>Submitted</dt><dd>{formatStamp(openRequestRow.createdAt)}</dd></div>
-                  <div><dt>Reason</dt><dd>&ldquo;{openRequestRow.reason}&rdquo;</dd></div>
-                </dl>
-              </section>
-            )}
-          </div>
+    <div className="customer-reservation-detail booking-result manage-stay">
+      <nav className="manage-nav" aria-label="Reservation navigation">
+        <Link href="/my-reservations"><ArrowLeft size={16} aria-hidden="true" /> My reservations</Link>
+        <Link href="/account/stay-guide">Stay guide & directions <ArrowRight size={16} aria-hidden="true" /></Link>
+      </nav>
+      <header className="result-header customer-reservation-heading" data-tone={closed ? "attention" : pending ? "pending" : "success"}>
+        <StatusIcon className="result-icon" size={40} strokeWidth={1.6} aria-hidden="true" />
+        <div>
+          <h1>Manage reservation</h1>
+          <p>{pending ? data.pendingNotice ?? "Awaiting payment confirmation." : friendly(data.status)}
+            {closed && data.cancellationReason && <> · {data.cancellationReason}</>}
+          </p>
         </div>
-        {!terminal(data.status) && <StayProgress stage={data.status !== "pending" ? "confirmed" : data.payments.some((payment) => payment.status === "pending_verification" && ["manual_gcash", "manual_bank_transfer"].includes(payment.method)) ? "verification" : "payment"} />}
-        <Link className="customer-inline-action" href="/account/stay-guide">Stay guide & directions</Link>
-        {!terminal(data.status) && data.status !== "pending" && (
-          <ol className="crd-stepper" aria-label="Reservation progress">
-            {STATUS_STEPS.map((step, index) => (
-              <li key={step} data-state={index < currentStep ? "past" : index === currentStep ? "current" : "future"} aria-current={index === currentStep ? "step" : undefined}>
-                <i aria-hidden="true" />
-                <span>{STEP_LABELS[step]}</span>
-                {index < STATUS_STEPS.length - 1 && <em aria-hidden="true" />}
-              </li>
-            ))}
-          </ol>
-        )}
-        {terminal(data.status) && (
-          <div className="crd-terminal">
-            <span className={`customer-status ${data.status}`}>{friendly(data.status)}</span>
-            <p>{data.cancellationReason ?? "This reservation will not proceed."}</p>
-          </div>
-        )}
-        {data.status === "cancelled" && (
-          <section className="crd-refund-status" aria-label="Refund status">
-            <p className="crd-change-eyebrow">Refund</p>
-            {activeRefund ? (
-              <>
-                <p className="crd-change-state">Eligible refund {formatPeso(activeRefund.eligibleAmount)}</p>
-                <dl>
-                  <div><dt>Status</dt><dd>{REFUND_STATUS_LABEL[activeRefund.status] ?? friendly(activeRefund.status)}</dd></div>
-                </dl>
-                <p>Your eligible refund has been sent to Finance for processing.</p>
-                <Link className="customer-inline-action" href="/account/payments?stay=cancelled&pay=refund"><ReceiptText size={15} />View refund status</Link>
-              </>
-            ) : (
-              <>
-                <p className="crd-change-state">No refund due</p>
-                <p>This cancellation is not eligible for a refund under the policy that applies to this reservation.</p>
-                <button
-                  type="button"
-                  className="customer-inline-action crd-refund-more-btn"
-                  onClick={() => setRefundInfoOpen(true)}
-                  aria-label="See more details about why no refund is due"
-                >
-                  <HelpCircle size={15} aria-hidden="true" />
-                  <span>See more</span>
-                </button>
-              </>
-            )}
-          </section>
-        )}
-      </section>
-
-      {/* Digital Express Pass: its own full-width strip, in the same slot the
-          expired notice uses (the two states are mutually exclusive). */}
-      {(data.status === "confirmed" || data.status === "checked_in") && (
-        <CheckInQr reservationId={data.id} confirmationNumber={data.confirmationNumber} />
+        <BookingReference value={data.confirmationNumber} />
+      </header>
+      {pending && <Link className="btn btn-accent manage-payment" href={`/booking/confirmation/${data.id}`}>Check payment status</Link>}
+      {pending && <StayProgress stage={data.payments.some(payment => payment.status === "pending_verification" && ["manual_gcash", "manual_bank_transfer"].includes(payment.method)) ? "verification" : "payment"} />}
+      {openRequestRow && (
+        <section className="crd-change-status" aria-label="Reservation change request status">
+          <h2><span role="status">{openRequestRow.status === "pending" ? "Change request under review" : "Change approved · Update in progress"}</span></h2>
+          <p>Your current booking stays in place until the update is complete.</p>
+          <dl>
+            <div><dt>Requested</dt><dd>{[
+              openRequestRow.requestedCheckIn && openRequestRow.requestedCheckOut ? `${formatStayDate(openRequestRow.requestedCheckIn)} – ${formatStayDate(openRequestRow.requestedCheckOut)}` : null,
+              openRequestRow.requestedRoomType,
+            ].filter(Boolean).join(" · ") || "See request details"}</dd></div>
+            <div><dt>Submitted</dt><dd>{formatStamp(openRequestRow.createdAt)}</dd></div>
+            <div><dt>Reason</dt><dd>&ldquo;{openRequestRow.reason}&rdquo;</dd></div>
+          </dl>
+        </section>
       )}
-      {(data.status === "checked_out" || terminal(data.status)) && <CheckInQrExpired completed={data.status === "checked_out"} />}
-
+      {(data.status === "cancelled" || (closed && activeRefund)) && (
+        <section className="crd-refund-status" aria-label="Refund status">
+          <h2>Refund details</h2>
+          {activeRefund ? (
+            <>
+              <p className="crd-change-state">{activeRefund.status === "processed" ? "Refund issued" : "Eligible refund"} {formatPeso(activeRefund.eligibleAmount)}</p>
+              <dl>
+                <div><dt>Status</dt><dd>{REFUND_STATUS_LABEL[activeRefund.status] ?? friendly(activeRefund.status)}</dd></div>
+              </dl>
+              <p>{activeRefund.status === "processed" ? "Finance has processed your refund." : activeRefund.status === "failed" ? "Contact Front Desk for help with this refund." : "Finance is processing your refund."}</p>
+              <Link className="customer-inline-action" href="/account/payments?stay=cancelled&pay=refund"><ReceiptText size={15} />View refund status</Link>
+            </>
+          ) : (
+            <>
+              <p className="crd-change-state">No refund due</p>
+              <p>This cancellation is not eligible for a refund under the policy that applies to this reservation.</p>
+              <button
+                type="button"
+                className="customer-inline-action crd-refund-more-btn"
+                onClick={() => setRefundInfoOpen(true)}
+                aria-label="See more details about why no refund is due"
+              >
+                <HelpCircle size={15} aria-hidden="true" />
+                <span>See more</span>
+              </button>
+            </>
+          )}
+        </section>
+      )}
+      <div className="result-layout deposit-confirmation" data-pass={hasPass || closed || completed || undefined}>
+        <ReservationStay
+          className="customer-reservation-hero"
+          roomType={data.roomType}
+          roomNumber={visibleRoom}
+          photo={data.photo}
+          illustrativePhoto={data.illustrativePhoto}
+          assignmentNote={pending || data.status === "confirmed" ? "Final room assignment at check-in" : undefined}
+          checkIn={data.checkIn} checkOut={data.checkOut}
+          checkInTime={data.checkInTime} checkOutTime={data.checkOutTime}
+          nights={data.nights} guests={data.guests}
+        />
+        {hasPass && <CheckInQr reservationId={data.id} confirmationNumber={data.confirmationNumber} checkedIn={data.status === "checked_in"} />}
+        {(completed || closed) && <CheckInQrExpired completed={completed} />}
+        <div className="crd-folio-strip">
+          <section className="result-finance" aria-label="Payment summary">
+            <h2>{closed ? "Final charges" : "Payment summary"}</h2>
+            <dl>
+              <div className="result-balance">
+                <dt>{closed ? "Final balance" : pending ? "Required deposit" : "Remaining balance"}</dt>
+                <dd>{pending ? formatPeso(money.depositRequired) : balanceText}</dd>
+              </div>
+              {pending && data.paymentDeadline && (
+                <div className="manage-due"><dt>Sandbox checkout deadline</dt><dd>
+                  <time dateTime={data.paymentDeadline}>{new Date(data.paymentDeadline).toLocaleString("en-PH", {
+                    timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
+                  })} (Philippine time)</time>
+                </dd></div>
+              )}
+              {!closed && balance != null && balance > 0 && !completed && balanceTerms && (
+                <div className="manage-due"><dt>{pending ? "Remaining balance due" : "Balance due"}</dt><dd>{balanceTerms}</dd></div>
+              )}
+              {closed ? (
+                <>
+                  <DetailRow term="Original payments">{collected == null ? "Unavailable" : formatPeso(collected)}</DetailRow>
+                  {data.settlement?.fee != null && <DetailRow term={data.status === "no_show" ? "No-show fee" : "Cancellation fee"}>{formatPeso(data.settlement.fee)}</DetailRow>}
+                </>
+              ) : (
+                <>
+                  <DetailRow term="Total charges">{formatPeso(money.folioTotal)}</DetailRow>
+                  <DetailRow term="Amount paid">{formatPeso(money.paid)}</DetailRow>
+                  <DetailRow term="Payment status">{friendly(data.paymentStatus)}</DetailRow>
+                </>
+              )}
+            </dl>
+            {closed && balance == null && <p>Contact the front desk to confirm the final balance.</p>}
+            {!closed && money.folioTotal > 0 && (
+              <div className="crd-folio-bar" role="progressbar" aria-valuenow={paidRatio} aria-valuemin={0} aria-valuemax={100} aria-label="Portion of charges paid">
+                <div className="crd-folio-fill" style={{ transform: `scaleX(${paidRatio / 100})` }} />
+              </div>
+            )}
+            <button type="button" className="btn btn-soft" onClick={viewFolio}>
+              View charges & payments <ArrowRight size={16} aria-hidden="true" />
+            </button>
+          </section>
+          <div className="manage-actions">
+            <ReservationActions id={data.id} status={data.status} checkIn={data.checkIn} checkOut={data.checkOut}
+              roomType={data.roomType} openRequest={openRequestRow} breakfastIncluded={data.breakfastIncluded} />
+            {data.canDownloadConfirmation && <HotelPdfDownload kind="booking-confirmation" id={data.id} label="Download confirmation PDF" />}
+            {data.canDownloadFolio && <HotelPdfDownload kind="checkout-folio" id={data.id} label="Download folio PDF" />}
+          </div>
+        </div>
+      </div>
       {breakfast}
-
-      <section className="crd-folio-strip" aria-label="Payment summary">
-        {data.breakfastLines?.map(line => <p key={line.label}>{line.label} · {line.amount ? formatPeso(line.amount) : "Included"}</p>)}
-        <div className="crd-folio-figures">
-          <div><span>Paid</span><strong>{formatPeso(money.paid)}</strong></div>
-          <div><span>Balance{money.balance > 0 ? " due" : ""}</span><strong className={money.balance > 0 ? "crd-balance-due" : "crd-balance-clear"}>{formatPeso(money.balance)}</strong></div>
-          <div><span>Deposit required</span><strong>{formatPeso(money.depositRequired)}</strong></div>
-          <div><span>Folio total</span><strong>{formatPeso(money.folioTotal)}</strong></div>
-        </div>
-        <div className="crd-folio-bar" role="progressbar" aria-valuenow={paidRatio} aria-valuemin={0} aria-valuemax={100} aria-label="Portion of folio paid">
-          <div className={money.balance > 0 ? "crd-folio-fill partial" : "crd-folio-fill clear"} style={{ width: `${paidRatio}%` }} />
-        </div>
-      </section>
-
-      <AmenitySnapshot value={data.amenitySnapshot} /><div className="crd-tabs" role="tablist" aria-label="Reservation details">
+      <div className="crd-tabs" role="tablist" aria-label="Reservation details">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
@@ -361,19 +365,16 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
       </div>
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-stay" aria-labelledby="crd-tab-stay" hidden={tab !== "stay"}>
-        <h2>Stay details</h2>
+        <h2>Guest details</h2>
         <dl>
-          <DetailRow term="Check-in"><span>{formatStayDate(data.checkIn)} · from {data.checkInTime}</span></DetailRow>
-          <DetailRow term="Check-out"><span>{formatStayDate(data.checkOut)} · by {data.checkOutTime}</span></DetailRow>
-          {data.expectedArrival && <DetailRow term="Expected arrival">{data.expectedArrival}</DetailRow>}
-          <DetailRow term="Guests">{data.guests}</DetailRow>
           <DetailRow term="Guest">{data.guestName}</DetailRow>
           <DetailRow term="Email">{data.guestEmail}</DetailRow>
           <DetailRow term="Mobile">{data.guestPhone}</DetailRow>
-          <DetailRow term="Physical room">{["checked_in", "checked_out"].includes(data.status) && data.roomNumber ? data.roomNumber : "Assigned by Front Desk when operationally appropriate"}</DetailRow>
+          {data.expectedArrival && <DetailRow term="Expected arrival">{formatArrival(data.expectedArrival)}</DetailRow>}
           <DetailRow term="Identity check">{friendly(data.identityStatus)}</DetailRow>
           <DetailRow term="Booking source">{friendly(data.source)}</DetailRow>
         </dl>
+        <AmenitySnapshot value={data.amenitySnapshot} />
         {data.specialRequests && (
           <div className="customer-special-request"><strong>Special requests</strong><p>{data.specialRequests}</p></div>
         )}
@@ -383,20 +384,21 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
       </section>
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-folio" aria-labelledby="crd-tab-folio" hidden={tab !== "folio"}>
-        <h2>Rate &amp; folio</h2>
-        {data.canDownloadFolio && <HotelPdfDownload kind="checkout-folio" id={data.id} label="Download folio PDF" />}
+        <h2>Charges &amp; payments</h2>
         <dl>
-          <DetailRow term={`Nightly rate × ${data.nights}`}>{formatPeso(money.nightly * data.nights)}</DetailRow>
-          <DetailRow term="Original stay total">{formatPeso(money.stayTotal)}</DetailRow>
-          <DetailRow term="Current folio total">{formatPeso(money.folioTotal)}</DetailRow>
-          <DetailRow term="Refundable folio credit">{formatPeso(money.creditBalance ?? 0)}</DetailRow>
-          <DetailRow term="Net payments received">{formatPeso(money.paid)}</DetailRow>
-          <div className="detail-balance"><dt>Remaining balance</dt><dd>{formatPeso(money.balance)}</dd></div>
+          <DetailRow term={closed ? "Original stay total" : data.nights === 1 ? "Stay · 1 night" : `Nightly rate × ${data.nights} nights`}>
+            {formatPeso(closed ? money.stayTotal : money.nightly * data.nights)}
+          </DetailRow>
+          {!closed && data.breakfastLines?.map(line => <DetailRow key={line.label} term={line.label}>{line.amount ? formatPeso(line.amount) : "Included"}</DetailRow>)}
+          {money.stayTotal !== money.folioTotal && !closed && <DetailRow term="Total after adjustments">{formatPeso(money.folioTotal)}</DetailRow>}
+          {!!money.creditBalance && <DetailRow term="Refundable credit">{formatPeso(money.creditBalance)}</DetailRow>}
+          {collected != null && <DetailRow term={closed ? "Original payments" : "Amount paid"}>{formatPeso(collected)}</DetailRow>}
+          <div className="detail-balance"><dt>{closed ? "Final balance" : "Remaining balance"}</dt><dd>{balanceText}</dd></div>
         </dl>
-        <LoyaltyRedemptionSelector reservationId={data.id} folioBalance={money.balance} />
+        {!closed && <LoyaltyRedemptionSelector reservationId={data.id} folioBalance={money.balance} />}
 
         <div className="crd-activity">
-          <ActivityGroup title="Folio charges" icon={CreditCard} count={data.charges.length}>
+          <ActivityGroup title="Additional charges" icon={CreditCard} count={data.charges.length}>
             {data.charges.map((charge) => (
               <div key={charge.id} className="crd-activity-row">
                 <TimelineDot tone="charge" />
@@ -418,7 +420,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
             {data.payments.map((payment) => (
               <div key={payment.id} className="crd-activity-row">
                 <TimelineDot tone="payment" />
-                <div><b>{friendly(payment.purpose)} · {friendly(payment.method)}</b><small>{friendly(payment.status)} · {formatStamp(payment.createdAt)}</small></div>
+                <div><b>{friendly(payment.purpose)} · {payment.method === "gateway_xendit" ? "Xendit" : friendly(payment.method)}</b><small>{friendly(payment.status)} · {formatStamp(payment.createdAt)}</small></div>
                 <span>{formatPeso(payment.amount)}{payment.status === "paid" && payment.purpose !== "refund" && <> · <Link href={`/account/receipts/${payment.id}`}>Receipt</Link></>}</span>
               </div>
             ))}
@@ -432,8 +434,8 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
               </div>
             ))}
           </ActivityGroup>
-          <ActivityGroup title="Change requests" icon={ClipboardCheck} count={data.changeRequests.length}>
-            {data.changeRequests.map((request) => (
+          <ActivityGroup title="Change requests" icon={ClipboardCheck} count={changeHistory.length}>
+            {changeHistory.map((request) => (
               <div key={request.id} className="crd-activity-row">
                 <TimelineDot tone="change" />
                 <div><b>{request.reason}</b><small>{CHANGE_STATUS_LABEL[request.status] ?? friendly(request.status)} · {formatStamp(request.createdAt)}</small></div>
@@ -441,11 +443,11 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
               </div>
             ))}
           </ActivityGroup>
-          {!data.charges.length && !data.payments.length && !data.refunds.length && !data.changeRequests.length && (
-            <div className="crd-activity-empty"><ReceiptText /><p>No folio activity yet. Charges and payments will appear here.</p></div>
+          {!data.charges.length && !data.adjustments?.length && !data.payments.length && !data.refunds.length && !changeHistory.length && (
+            <div className="crd-activity-empty"><ReceiptText /><p>Your transactions will appear here.</p></div>
           )}
         </div>
-        <Link className="customer-inline-action" href="/account/payments"><ReceiptText size={15} />View payments &amp; folio</Link>
+        <Link className="customer-inline-action" href="/account/payments"><ReceiptText size={15} />View all payments</Link>
         <Link className="customer-inline-action" href="/account/requests"><BookOpenText size={15} />Submit a guest request</Link>
       </section>
 
@@ -478,17 +480,16 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
       </section>
 
       <section className="customer-policy crd-panel" role="tabpanel" id="crd-panel-policy" aria-labelledby="crd-tab-policy" hidden={tab !== "policy"}>
-        <p className="crd-policy-eyebrow">Booking policy for this reservation</p>
-        <h2>What you agreed to when booking</h2>
+        <h2>Policies for this reservation</h2>
         {data.pendingNotice && <p className="crd-policy-notice">{data.pendingNotice}</p>}
         {data.policyItems && data.policyItems.length > 0 ? (
           <ul className="crd-policy-list">
             {data.policyItems.map((item) => (
               <li key={item.title} className="crd-policy-card">
-                <header className="crd-policy-header">
-                  <h3>{item.title}</h3>
-                </header>
-                <div className="crd-policy-body">{item.body}</div>
+                <details>
+                  <summary>{item.title}<ChevronDown size={18} aria-hidden="true" /></summary>
+                  <div className="crd-policy-body">{item.body}</div>
+                </details>
               </li>
             ))}
           </ul>
@@ -526,7 +527,9 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
         }
       >
         <div className="crd-refund-modal">
-          {money.paid === 0 ? (
+          {collected == null ? (
+            <p>Payment history is unavailable. Contact the front desk to review this cancellation.</p>
+          ) : collected === 0 ? (
             <div className="crd-refund-reason-card info">
               <span className="crd-refund-reason-icon" aria-hidden="true">
                 <Info size={18} />
@@ -558,7 +561,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
               <div className="crd-refund-reason-text">
                 <h3>Non-refundable notice window</h3>
                 <p>
-                  A deposit of {formatPeso(money.paid)} was recorded for this stay. However, under the cancellation policy agreed to at booking, cancellations submitted less than {cancellationPolicy.partialRefundDays} days before scheduled arrival forfeit the reservation deposit.
+                  Under the cancellation policy agreed to at booking, cancellations submitted less than {cancellationPolicy.partialRefundDays} days before scheduled arrival forfeit the reservation deposit.
                 </p>
               </div>
             </div>
@@ -568,16 +571,16 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
             <div className="crd-refund-summary-head">Reservation financial breakdown</div>
             <div className="crd-refund-summary-grid">
               <div className="crd-refund-summary-item">
-                <span>Total stay folio</span>
-                <strong>{formatPeso(money.folioTotal)}</strong>
+                <span>Original stay total</span>
+                <strong>{formatPeso(money.stayTotal)}</strong>
               </div>
               <div className="crd-refund-summary-item">
-                <span>Amount paid</span>
-                <strong>{formatPeso(money.paid)}</strong>
+                <span>Original payments</span>
+                <strong>{collected == null ? "Unavailable" : formatPeso(collected)}</strong>
               </div>
               <div className="crd-refund-summary-item">
                 <span>Balance outstanding</span>
-                <strong>{formatPeso(0)}</strong>
+                <strong>{balanceText}</strong>
               </div>
               <div className="crd-refund-summary-item">
                 <span>Eligible refund due</span>
@@ -597,7 +600,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
                 <b>{cancellationPolicy.partialRefundPercent}% Refund</b>
                 <small>&ge; {cancellationPolicy.partialRefundDays} days before arrival</small>
               </div>
-              <div className={`crd-refund-tier-chip ${money.paid > 0 ? "active-outcome" : ""}`}>
+              <div className={`crd-refund-tier-chip ${collected != null && collected > 0 ? "active-outcome" : ""}`}>
                 <b>Non-Refundable</b>
                 <small>&lt; {cancellationPolicy.partialRefundDays} days before arrival</small>
               </div>

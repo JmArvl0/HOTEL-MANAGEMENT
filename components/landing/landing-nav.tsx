@@ -79,7 +79,9 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
       const hero = overHero ? document.querySelector(".hotel-hero-stage > .hotel-hero") : null;
       const pastHero = hero && hero.getBoundingClientRect().bottom <= (nav.current?.offsetHeight ?? 0);
       setHeaderState(window.scrollY <= 24 ? "top" : pastHero ? "ivory" : "glass");
-      setShowBackToTop(window.scrollY > Math.max(320, window.innerHeight * .6));
+      const footer = document.querySelector(".hotel-footer");
+      const inFooter = footer && footer.getBoundingClientRect().top < window.innerHeight;
+      setShowBackToTop(!inFooter && window.scrollY > Math.max(320, window.innerHeight * .6));
       if (rootLinks) return;
 
       // Read section positions so the combined link stays current throughout dining.

@@ -25,7 +25,7 @@ export function BookingReference({ value }: { value: string }) {
     <div className="booking-reference">
       <span>Booking reference</span>
       <strong>{value}</strong>
-      <button type="button" onClick={copy} aria-label="Copy booking reference">
+      <button type="button" onClick={copy} aria-label="Copy booking reference" data-copied={result === "copied" || undefined}>
         {result === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         <span aria-live="polite">{result === "copied" ? "Copied" : "Copy"}</span>
       </button>

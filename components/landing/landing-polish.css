@@ -168,9 +168,10 @@
 .hotel-home .hotel-closing-copy { display: grid; gap: 14px; }
 .hotel-home .hotel-closing-points { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; color: var(--hotel-muted, #4b5563); font-size: 15px; line-height: 1.5; }
 .hotel-home .hotel-closing-points li { display: flex; align-items: center; gap: 10px; }
-.hotel-home .hotel-closing-points svg { flex: none; color: #1f5a45; }
+.hotel-home .hotel-closing-points svg { flex: none; color: var(--polish-gold-ink); width: 19px; height: 19px; }
 @media (max-width: 720px) {
-  .hotel-home .hotel-closing-points { justify-items: center; }
+  .hotel-home .hotel-closing-points { font-size: 14px; }
+  .hotel-home .hotel-closing-points li { align-items: flex-start; }
 }
 
 /* — Phones — */

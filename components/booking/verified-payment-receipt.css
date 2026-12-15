@@ -1,0 +1,159 @@
+.booking-result .result-verified {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 35%);
+  grid-template-areas: "heading receipt" "actions receipt";
+  gap: 20px var(--result-gap);
+  margin-bottom: var(--result-gap);
+}
+.booking-result .result-verified .result-header {
+  grid-area: heading;
+  display: block;
+  align-self: end;
+}
+.booking-result .result-verified .confirmation-actions {
+  grid-area: actions;
+  align-self: start;
+  margin: 0;
+}
+.booking-result .result-verified .result-test {
+  margin: 10px 0 0;
+  color: var(--cp-muted);
+  font-size: 13px;
+}
+.verified-receipt {
+  grid-area: receipt;
+  container: receipt / inline-size;
+  min-width: 0;
+  padding: 24px 14px 0;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at -12% 85%, transparent 110px, #e7c68829 111px, transparent 112px 122px, #e7c68820 123px, transparent 124px),
+    radial-gradient(circle at 115% 0%, transparent 137px, #e7c68829 138px, transparent 139px 149px, #e7c68820 150px, transparent 151px),
+    #102339;
+}
+.receipt-slot {
+  width: min(100%, 368px);
+  height: 10px;
+  margin: auto;
+  border-radius: 10px;
+  background: #030e1c;
+  box-shadow: 0 1px 1px #ffffff38, inset 0 3px 4px #0007;
+}
+.receipt-roll {
+  position: relative;
+  overflow: hidden;
+  margin-top: -6px;
+  padding-bottom: 32px;
+}
+.receipt-roll::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  margin: auto;
+  width: min(92%, 330px);
+  height: 18px;
+  background: linear-gradient(#030e1c44, transparent);
+  pointer-events: none;
+}
+.receipt-paper {
+  --cp-text: #14243a;
+  --cp-muted: #515f70;
+  --cp-green: #11664c;
+  --cp-line: #d4d3ce;
+  --cp-panel: #fffefa;
+  position: relative;
+  box-sizing: border-box;
+  margin: auto;
+  width: min(92%, 330px);
+  padding: 24px clamp(13px, 6cqi, 26px) 20px;
+  color: var(--cp-muted);
+  background: linear-gradient(95deg, #f6f2e9, #fffefa 23%, #fdfbf5 74%, #f6f2e9);
+  box-shadow: 0 14px 16px #030f1e50;
+  text-align: center;
+  font: 500 13px/1.45 var(--font-sans), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.receipt-paper::after {
+  content: "";
+  position: absolute;
+  inset: calc(100% - 1px) 0 auto;
+  height: 9px;
+  background: inherit;
+  mask: conic-gradient(from -45deg at 50% 100%, #000 90deg, transparent 0) center top / 14px 100% repeat-x;
+}
+.receipt-brand, .receipt-stamp, .receipt-balance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.receipt-brand { color: var(--cp-text); letter-spacing: .15em; font-size: 16px; font-weight: 650; }
+.receipt-stamp {
+  margin-left: auto;
+  padding: 3px 8px;
+  border: 1.5px solid currentColor;
+  border-radius: 6px;
+  color: var(--cp-green);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  transform: rotate(-9deg);
+}
+.receipt-amount {
+  display: block;
+  width: fit-content;
+  margin: 15px auto 2px;
+  color: var(--cp-text);
+  font-size: clamp(24px, 10cqi, 40px);
+  font-weight: 600;
+  letter-spacing: -.045em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.receipt-balance { justify-content: space-between; flex-wrap: wrap; margin-top: 18px; text-align: left; }
+.receipt-balance strong { color: var(--cp-text); white-space: nowrap; }
+.receipt-paper .booking-reference {
+  margin-top: 14px;
+  padding: 14px 0 0;
+  border: 0;
+  border-top: 1px dashed #b2b3af;
+  gap: 2px 8px;
+  text-align: left;
+  color: var(--cp-text);
+}
+.receipt-paper .booking-reference strong { font-size: clamp(14px, 5cqi, 17px); }
+.receipt-paper .booking-reference button { min-width: 44px; padding: 0; border-radius: 50%; }
+.receipt-paper .booking-reference button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@container result (max-width: 770px) {
+  .booking-result .result-verified {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "heading" "receipt" "actions";
+    gap: 16px;
+  }
+}
+@container receipt (max-width: 270px) {
+  .receipt-brand { font-size: 13px; letter-spacing: .1em; }
+  .receipt-stamp { padding: 2px 5px; gap: 3px; font-size: 11px; }
+  .receipt-balance { font-size: 12px; }
+}
+/* The slot clips the moving sheet. The rest of the confirmation stays in place. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .receipt-paper { animation: haven-receipt-feed 1050ms 90ms linear backwards; }
+  .receipt-stamp { animation: haven-receipt-stamp 200ms 1180ms cubic-bezier(.23, 1, .32, 1) backwards; }
+  /* A guest tabbing directly to Copy must never focus an offscreen control. */
+  .receipt-paper:focus-within, .receipt-paper:focus-within .receipt-stamp { animation-delay: -2s; }
+  @keyframes haven-receipt-feed {
+    from { transform: translateY(-104%); }
+    85% { transform: translateY(-10%); animation-timing-function: ease-out; }
+    to { transform: translateY(0); }
+  }
+  @keyframes haven-receipt-stamp {
+    from { opacity: 0; transform: scale(1.22) rotate(-16deg); }
+  }
+}

@@ -825,11 +825,12 @@ review and publish through the existing editor. It shares the ivory background a
 tablet/phone widths without changing policy ownership or adding CMS fields.
 
 **Website Content (2026-11-11).** Owner → Catalog and System Administrator →
-Configuration expose the same versioned editor. Its eight areas cover identity,
-arrival, media, facilities, location, guest information, legal pages and section
-visibility. Saves stay private until an authorized editor reviews the diff and
-publishes with a reason. The public projection only returns published copy and
-referenced media. Uploads go to private `website-images`. Client publication
+Configuration expose the same versioned editor. Its nine areas cover identity,
+arrival, media, facilities, location, guest information, legal pages, footer
+social links and section visibility. Saves stay private until an authorized
+editor reviews the diff and publishes with a reason. The public projection
+only returns published copy and referenced media. Uploads go to private
+`website-images`. Client publication
 requires reviewed information, verified non-demo location and uploaded property
 photos for hero and gallery. The default document is explicitly fictional.
 Room types/rates still come from the catalog, deposit and operating policies from
@@ -837,6 +838,15 @@ the existing settings, and verified pin, nearby places and routes from Location 
 Places. Public `/booking-policy` and `/gallery` use these sources; legacy
 `/privacy` and `/terms` URLs now redirect to Booking policy. See
 `docs/qa/landing-audit-implementation-2026-11-11.md` and the later policy-link QA.
+
+**Footer & social links (2026-12-15).** The version 1 Website Content JSON
+stores an ordered `socialLinks` array of platform, HTTPS URL and enabled flag.
+Demo documents without the field start with Facebook, Instagram, TikTok and
+YouTube homepage links. An explicitly empty list stays empty. Client profiles
+exclude placeholder URLs and retain edited profiles. The editor and save endpoint check
+the destination against the selected platform and allow one account per
+platform. The public website filters out disabled links. The editor previews
+the current draft, with separate controls for testing a link and moving it.
 
 **Amenities & dining (2026-11-12).** The homepage and editor preview share the
 published facilities and dining card. Enabled facilities retain their saved
@@ -1221,6 +1231,14 @@ states with sandbox labeling and a transaction reference when paid. Legacy manua
 records remain intact. The Xendit checkout presents official GCash/Maya logo choices
 alongside the server-priced stay summary, which updates the amount due today and remaining balance
 as the guest selects deposit or full payment. Narrow screens stack the summary below the checkout controls.
+On a confirmed stay, the Xendit receipt appears when the guest review check
+returns clear, the deposit is paid with a verification time, a booking reference
+is present and no pending, failed or processed refund is displayed. It shows
+the verified checkout amount (the deposit amount for older deposit-only rows),
+the reported wallet when known, and the current folio balance. This summary
+does not issue a financial document or change settlement. The existing status
+watcher refreshes confirmation when a pending reservation settles.
+
 Normal provider-verified payments settle automatically. The local audit repairs add
 `xendit_payment_reviews` for uncertain session creation and captures after inventory release.
 Accounting's paginated reconciliation panel can check a provider session and record an
@@ -1243,7 +1261,14 @@ summary, stay shortcuts and recent updates. A hold never renders the no-stay
 empty state. Saved preferences remain explicitly subject to confirmation and
 are also visible from Requests before conversion. Submitted manual proofs are
 separate from verified paid money; gateway sessions awaiting payment are not
-described as verified. The booking timeline is shared with reservation details.
+described as verified. Pending reservations show the booking timeline on the
+detail page. Reservation details and booking confirmation share the booking
+reference and stay summary. Details show room numbers only after check-in.
+For checked-in stays the Express Pass remains available without a check-in
+prompt. Manage reservation uses the saved deposit policy for balance timing.
+Cancelled and no-show stays display the recorded settlement fee and invoice
+balance. If the settlement or its balance is missing, guests see an unavailable
+final balance and a Front Desk contact prompt.
 The authenticated `/account/stay-guide` uses published property/location content
 and operational policy; reservation details retain booking-time policy authority.
 Front Desk contacts are available before confirmation, with demo contacts labeled.

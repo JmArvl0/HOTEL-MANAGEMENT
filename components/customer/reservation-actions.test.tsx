@@ -197,7 +197,7 @@ describe("ReservationActions change modal", () => {
     expect(bodies[0]).toContain("11111111-1111-1111-1111-111111111111");
   });
 
-  it("shows a non-action pending state when an unresolved request exists", () => {
+  it("leaves the open request notice to the reservation page and keeps cancellation available", () => {
     render(
       <ReservationActions
         {...base}
@@ -209,9 +209,8 @@ describe("ReservationActions change modal", () => {
         }}
       />
     );
-    const pending = screen.getByRole("button", { name: /Change request under review/ });
-    expect((pending as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: /Cancel reservation/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Request a change$/ })).toBeNull();
-    expect(screen.getByRole("status").textContent).toMatch(/We received your requested changes/);
+    expect(screen.queryByText(/Change request under review/)).toBeNull();
   });
 });

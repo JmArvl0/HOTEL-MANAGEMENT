@@ -3,9 +3,9 @@
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import Image from "next/image";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, List, Map as MapIcon, MapPin, RotateCw, Search, X } from "lucide-react";
-import { EMPTY_LOCATION, hotelDirections, locationDistance, locationImageUrl, nearbyPlaceMap, placeNavigation, routeDirections, safeGoogleEmbedUrl, type LocationContent, type LocationPlace, type LocationRoute } from "@/lib/location-content";
+import { hotelDirections, isLocationResponse, locationDistance, locationImageUrl, nearbyPlaceMap, placeNavigation, routeDirections, safeGoogleEmbedUrl, type LocationContent, type LocationPlace, type LocationRoute } from "@/lib/location-content";
 import "./location-sections.css";
 import "./nearby-guide.css";
 import areaPhotos from "@/lib/website-area-photos.json";
@@ -31,9 +31,13 @@ export function LocationLoading() {
   return <div className="website-location wl-loading" aria-busy="true"><section id="how-to-go" className="coast-section"><h2>Find your way here.</h2><p role="status">Loading arrival information…</p></section><section id="nearby" className="coast-section"><h2>A little beyond your stay.</h2><p>Preparing the local guide…</p></section></div>;
 }
 export function LocationSections({ content: initialContent, unavailable: initialUnavailable = false, showHotelCard = true, showNearby = true, nearbyIntro, contact, photo, label }: { content: LocationContent; unavailable?: boolean; showHotelCard?: boolean; showNearby?: boolean; nearbyIntro?: string; contact?: ReactNode; photo?: LocationPhoto | null; label?: string }) {
-  const [recovered, setRecovered] = useState<{ original: LocationContent; content: LocationContent; unavailable: boolean } | null>(null);
-  const { content, unavailable } = recovered?.original === initialContent ? recovered : { content: initialContent, unavailable: initialUnavailable };
-  const [category, setCategory] = useState("all"), [query, setQuery] = useState(""), [selectedRoute, setSelectedRoute] = useState<string | null>(null), [retrying, setRetrying] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ attempt: number; data: LocationContent | null } | null>(null);
+  const recovery = initialUnavailable && result?.attempt === attempt ? result : null;
+  const content = recovery?.data ?? initialContent;
+  const retrying = initialUnavailable && !recovery;
+  const unavailable = recovery?.data === null;
+  const [category, setCategory] = useState("all"), [query, setQuery] = useState(""), [selectedRoute, setSelectedRoute] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [mapView, setMapView] = useState(false);
   const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
@@ -50,7 +54,7 @@ export function LocationSections({ content: initialContent, unavailable: initial
   const guideTitle = showNearby
     ? (!hotel?.is_demo && hotel?.nearby_title) || "Explore nearby places"
     : "Arrival guides";
-  const showGuide = showNearby || (hotel && !hotel.is_demo && (showHotelCard || content.routes.length > 0));
+  const showGuide = hotel && ((showNearby && content.places.length > 0) || (!hotel.is_demo && (showHotelCard || content.routes.length > 0)));
   const activeRoute = content.routes.find(route => route.id === selectedRoute) ?? content.routes[0];
   const search = query.trim().toLocaleLowerCase();
   const categories = new Map(content.categories.map(item => [item.id, item.name]));
@@ -62,7 +66,34 @@ export function LocationSections({ content: initialContent, unavailable: initial
   const selectedPlace = places.find(place => place.id === selectedPlaceId);
   const placeEmbed = selectedPlace && hotel ? nearbyPlaceMap(selectedPlace, hotel) : null;
   const guideEmbed = placeEmbed ?? embed;
-  async function retry() { setRetrying(true); try { const response = await fetchPublic("/api/location", { cache: "no-store" }); const body = await readResponse(response); if (!response.ok) throw new Error(); setRecovered({ original: initialContent, content: body.data ?? EMPTY_LOCATION, unavailable: false }); } catch { setRecovered({ original: initialContent, content: initialContent, unavailable: true }); } finally { setRetrying(false); } }
+  // A failed read can outlive the outage in the cached homepage. Recheck it once,
+  // then only on explicit retry. An unpublished guide is a valid empty result.
+  useEffect(() => {
+    if (!initialUnavailable) return;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 10000);
+    let active = true;
+    async function reload() {
+      let data: LocationContent | null = null;
+      try {
+        const response = await fetchPublic("/api/location", { cache: "no-store", signal: controller.signal });
+        const body = await readResponse(response);
+        if (response.ok && isLocationResponse(body.data)) data = body.data;
+      } catch {
+        // Leave the manual retry available for transport and parsing failures.
+      } finally {
+        window.clearTimeout(timeout);
+        if (active) setResult({ attempt, data });
+      }
+    }
+    // Let a discarded hydration mount clean up before starting a request.
+    queueMicrotask(() => { if (active) void reload(); });
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [initialUnavailable, attempt]);
   function openGuide() {
     if (!guide.current || guide.current.open) return;
     setMapView(false);
@@ -98,23 +129,29 @@ export function LocationSections({ content: initialContent, unavailable: initial
     }
   }
 
-  function renderEmpty(inGuide = false) {
-    return <div className="wl-empty">
-      <h3>{unavailable ? "The local guide is unavailable." : "Your local guide is on its way."}</h3>
-      <p>{unavailable ? "Please try again, or contact Front Desk for help with your arrival." : "Our team is preparing the location and local guide. Contact Front Desk for help with your plans."}</p>
-      <div className="wl-empty-actions">
-        <a href="#location" className="wl-text-link" onClick={inGuide ? closeGuide : undefined}>Contact Front Desk <ArrowUpRight size={16} aria-hidden="true" /></a>
-        {unavailable && <button className="wl-text-link" type="button" disabled={retrying} onClick={() => void retry()}><RotateCw size={16} aria-hidden="true" />{retrying ? "Loading…" : "Try again"}</button>}
-      </div>
-    </div>;
-  }
   return <div className="website-location">
-    <section className="location-showcase wl-arrival-section" id="how-to-go" aria-labelledby="wl-arrival-title">
+    <section className="location-showcase wl-arrival-section" data-compact={!hotel || undefined} id="how-to-go" aria-labelledby="wl-arrival-title">
       {!contact && <><span id="contact" className="location-contact-anchor" /><span id="location" /></>}
       <div className="location-intro">
         <div className="location-intro-content">
-          <header className="location-heading"><p className="location-eyebrow">Location</p><h2 id="wl-arrival-title">{hotel?.is_demo ? "Getting here" : hotel?.directions_title || "Getting here"}</h2><p className="location-subtitle">{hotel?.is_demo ? "Directions to the hotel and what's within a short walk." : hotel?.directions_description || "Directions to the hotel and what's within a short walk."}</p></header>
-          {!hotel ? <div role={unavailable ? "alert" : undefined}>{renderEmpty()}</div> : (
+          <header className="location-heading">
+            <p className="location-eyebrow">Location</p>
+            <h2 id="wl-arrival-title">{hotel?.is_demo ? "Getting here" : hotel?.directions_title || "Getting here"}</h2>
+            {hotel && <p className="location-subtitle">{hotel.is_demo ? "Directions to the hotel and what's within a short walk." : hotel.directions_description || "Directions to the hotel and what's within a short walk."}</p>}
+          </header>
+          {!hotel ? (
+            <div className="location-recovery">
+              <p role={unavailable ? "alert" : "status"}>
+                {retrying ? "Checking for directions…" : unavailable ? "We couldn’t load the map and directions." : "Directions will be available here soon."}
+              </p>
+              {(unavailable || retrying || contact) && <div className="wl-empty-actions">
+                {(unavailable || retrying) && <button type="button" className="location-guide-toggle" disabled={retrying} onClick={() => setAttempt(value => value + 1)}>
+                  <RotateCw size={16} aria-hidden="true" />{retrying ? "Loading…" : "Try again"}
+                </button>}
+                {contact && <a href="#contact" className="wl-text-link">Contact Front Desk <ArrowUpRight size={16} aria-hidden="true" /></a>}
+              </div>}
+            </div>
+          ) : (
             <div className="location-main-grid">
               <LocationPhotoCard content={content} photo={photo} label={label} />
               <div className="location-map-card">{embed ? <LocationMap key={embed} embed={embed} name={mapName} place={hotel?.is_demo ? null : hotel?.address} directions={hotel ? hotelDirections(hotel) : null} /> : <div className="wl-map-missing"><MapPin aria-hidden="true" size={28} /><h3>Map not available yet.</h3><p>Use Get directions to open Google Maps.</p></div>}</div>
@@ -171,7 +208,7 @@ export function LocationSections({ content: initialContent, unavailable: initial
                 {hotel?.is_demo && <p className="nearby-guide-map-note">Illustrative guide. Confirm your route in Google Maps.</p>}
               </div>
               <div id={`${guideId}-places`} className="nearby-guide-results" aria-label={showNearby ? "Nearby places" : "Arrival routes"} role="region">
-                {showNearby && (!hotel || !content.places.length ? renderEmpty(true) : <>
+                {showNearby && (!content.places.length ? <p className="wl-muted">Nearby places will be available here soon.</p> : <>
                   <p className="nearby-guide-count" role="status">{places.length} {places.length === 1 ? "place" : "places"}</p>
                   <div className="wl-places">
                     {places.length ? places.map(place => {
