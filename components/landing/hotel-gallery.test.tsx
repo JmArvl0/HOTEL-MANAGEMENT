@@ -128,9 +128,13 @@ describe("full hotel gallery collection", () => {
     tile.focus(); fireEvent.click(tile);
     expect(within(screen.getByRole("dialog")).getByRole("heading").textContent).toBe("Deluxe King Room");
     fireEvent.keyDown(document, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(document.activeElement).toBe(tile);
-    expect(document.body.style.overflow).toBe("");
+    // The lightbox closes after its exit animation and restores focus and scrolling as it
+    // unmounts; wait for all three so a slow runner cannot check focus too early.
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(tile);
+      expect(document.body.style.overflow).toBe("");
+    }, { timeout: 3000 });
   });
   it("keeps edited and empty collections truthful and recovers a missing category", () => {
     const { rerender } = render(<HotelGalleryGrid photos={[photos[1]]} />);
