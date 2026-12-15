@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Owner business performance (2026-12-15, branch `owner-dashboard`)
+
+The Owner home now opens with "How the business is doing": KPI cards (occupancy, ADR,
+RevPAR, room revenue; tonight or this month vs last week/month/year), a 30/90-night revenue
+trend, the next 30 nights on the books, booking sources and cancellation/no-show rates. It
+uses the Owner-only `GET /api/owner/performance`; no migration. Checks: tsc 0, lint 0 errors,
+3,294 tests, build, audit 0, DB 34 pass with the known 10 failures, browser 41/41.
+Not merged or deployed. Gaps: no OTA source is recorded; Revenue/Occupancy Forecast pages are
+shared with the Manager, so they were not restyled. Next: owner review, then merge.
+
 ## Booking confirmation (2026-12-15)
 
 Confirmation shows the booking reference, scheduled times, eligible Express
