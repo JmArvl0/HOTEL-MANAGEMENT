@@ -14,11 +14,16 @@ import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import PredictivePricingPanel from "@/components/manager/predictive-pricing-panel";
 import ForecastEvaluationPanel, { ForecastAccuracyPreview } from "@/components/manager/forecast-evaluation-panel";
 import ForecastBacktestCard from "@/components/manager/forecast-backtest-card";
+import ForecastArrivalsCard from "@/components/manager/forecast-arrivals-card";
+import HotelEventsCard from "@/components/manager/hotel-events-card";
+import RevenueForecastPanel from "@/components/manager/revenue-forecast-panel";
+import { useHotelEvents } from "@/components/manager/use-hotel-events";
 import { useLongRange } from "@/components/manager/use-long-range";
 import { combineOutlook, LONG_RANGE_HORIZONS, LONG_RANGE_MODEL_VERSION, type LongRangeHorizon, type OutlookDay } from "@/lib/analytics/long-range";
 import SeasonalOccupancyPanel from "@/components/manager/seasonal-occupancy-panel";
 import { shiftDate } from "@/lib/analytics/types";
-import { canProposePredictiveRates, canRefreshForecasts, canViewBacktest, canViewForecast, canViewLongRange } from "@/lib/analytics/access";
+import { coversNight, type HotelEvent } from "@/lib/analytics/events";
+import { canManageHotelEvents, canProposePredictiveRates, canRefreshForecasts, canViewBacktest, canViewForecast, canViewLongRange } from "@/lib/analytics/access";
 import type { Role } from "@/lib/types";
 import type { EvaluationMetric } from "@/lib/analytics/evaluation";
 import { OCCUPANCY_MODEL_VERSION, type OccupancyDay } from "@/lib/analytics/occupancy";
@@ -67,6 +72,20 @@ const percent = (value: number | undefined) => value === undefined ? "—" : `${
 const fixed = (value: number | undefined | null, unit: string) => value == null ? "—" : `${value} ${unit}`;
 const lastReported = (days: number | null) => days === null ? "—" : days <= 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
 
+const eventLabel = (event: HotelEvent) => event.confirmed ? event.name : `${event.name} (to confirm)`;
+
+/** Says what a holiday did to the estimate, or that it did nothing yet. */
+function EventNote({ day, events }: { day: OutlookDay; events: HotelEvent[] }) {
+  if (!events.length) return null;
+  const rooms = day.eventRooms;
+  const count = `${Math.abs(rooms ?? 0)} ${Math.abs(rooms ?? 0) === 1 ? "room" : "rooms"}`;
+  const effect = !events.some(event => event.confirmed) ? "The date is not official yet, so the estimate does not use it."
+    : rooms === undefined ? "Demand may be higher. There are not enough past nights like this yet to adjust the estimate."
+      : rooms === 0 ? "Similar past nights filled about as many rooms as usual."
+        : `The estimate ${rooms > 0 ? "adds" : "takes off"} about ${count}, based on similar past nights.`;
+  return <p className={styles.range}><strong>{events.map(eventLabel).join(", ")}.</strong> {effect}</p>;
+}
+
 function ExplainButton({ type, onExplain, busy, allowed }: { type: string; onExplain: (type: string) => void; busy: boolean; allowed: boolean }) {
   if (!allowed) return null;
   return (
@@ -112,7 +131,9 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   const [accuracy, setAccuracy] = useState<{ metric: EvaluationMetric; inventoryItem?: string }>({ metric: "occupancy" });
   const [occupancyDate, setOccupancyDate] = useState("");
   const [horizon, setHorizon] = useState<LongRangeHorizon | null>(null);
-  const longRange = useLongRange(canViewLongRange(role) ? horizon : null, data?.generatedAt);
+  const hotelEvents = useHotelEvents(canManageHotelEvents(role) && activeForecastTab === "occupancy");
+  const [eventChanges, setEventChanges] = useState(0);
+  const longRange = useLongRange(canViewLongRange(role) && activeForecastTab === "occupancy" ? horizon ?? 7 : null, data ? `${data.generatedAt}:${eventChanges}` : undefined);
   const [inventoryItem, setInventoryItem] = useState("");
   const [maintenanceIssue, setMaintenanceIssue] = useState("");
   const tabRefs = useRef<Partial<Record<ForecastTab, HTMLButtonElement | null>>>({});
@@ -208,10 +229,12 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   if (!data) return null;
 
   const attentionItems = inventoryRows.filter(item => item.riskBasis !== "none");
-  const outlookDays: OutlookDay[] = longRange.outlook
+  const isLongRange = horizon !== null && longRange.outlook !== null;
+  const outlookDays: OutlookDay[] = horizon !== null && longRange.outlook
     ? combineOutlook(data.occupancy.days, longRange.outlook.days)
-    : data.occupancy.days.map(day => ({ ...day, confidence: "standard" }));
-  const isLongRange = longRange.outlook !== null;
+    : data.occupancy.days.map(day => ({ ...day, confidence: "standard", arrivals: longRange.outlook?.days.find(entry => entry.date === day.date)?.arrivals }));
+  const eventsOn = (night: string) => hotelEvents.events.filter(event => event.startDate <= night && event.endDate >= night);
+  const chartEvents = outlookDays.flatMap(day => eventsOn(day.date).map(event => ({ date: day.date, label: eventLabel(event) })));
   const overbookedDay = outlookDays.find(day => day.overbookedRooms > 0);
   const housekeepingToday = housekeepingRows.find(day => day.date === data.housekeeping.today);
   const occupancyTomorrow = outlookDays.find(day => day.date === shiftDate(data.occupancy.today, 1));
@@ -252,7 +275,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   ] : [];
   const hasTimedWork = housekeepingRows.some(day => day.estimatedLaborHours !== undefined);
   return (
-    <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab}>
+    <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab} data-sidebar-views={onViewChange ? "" : undefined}>
       <PageHeader variant="band" className="insights-title" title="Predictive Analytics" actions={<>
           <span className="insights-freshness"><Activity size={15} /><span><b>{data.databaseMode === "demo" ? "Demo outlook" : "Live forecast calculated"}</b><small>{fmtStamp(data.generatedAt)} Manila</small></span></span>
           {canRefreshForecasts(role) && <button type="button" className="btn btn-accent" onClick={refresh} disabled={refreshing}>
@@ -299,15 +322,16 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
               {canViewLongRange(role) && <div className={styles.horizons} role="group" aria-label="How far ahead to look">
                 {([null, ...LONG_RANGE_HORIZONS] as const).map(option => <button key={option ?? 7} type="button" aria-pressed={horizon === option} onClick={() => setHorizon(option)}>{option ?? 7} days</button>)}
               </div>}
-              {longRange.loading && <p className={styles.description} role="status">Working out the next {horizon} days…</p>}
+              {horizon !== null && longRange.loading && <p className={styles.description} role="status">Working out the next {horizon} days…</p>}
               {horizon !== null && !longRange.loading && !isLongRange && <p className={styles.description} role="alert">The {horizon}-day outlook couldn’t load. Showing the next 7 days.</p>}
-              {occupancyToday?.totalRooms ? <ForecastTimeline data={chartData} actualLabel="Recorded occupancy" expectedLabel="Expected occupancy" today={data.occupancy.today} unit="%" maximum={100} focusDate={selectedOccupancy?.date} animated={chartAnimated} />
+              {occupancyToday?.totalRooms ? <ForecastTimeline data={chartData} actualLabel="Recorded occupancy" expectedLabel="Expected occupancy" today={data.occupancy.today} unit="%" maximum={100} focusDate={selectedOccupancy?.date} animated={chartAnimated} events={chartEvents} />
                 : <p className={styles.unavailable}>Add active rooms to get an occupancy outlook.</p>}
               <ForecastLegend items={[
                 ...(hasActualOccupancy ? [{ label: "Recorded occupancy", series: "actual" as const }] : []),
                 ...(predictedDays.length ? [{ label: "Expected occupancy", series: "expected" as const }] : []),
                 ...(outlookDays.some(day => day.lowPct !== undefined) ? [{ label: "Likely range", series: "range" as const }] : []),
-                { label: "Already booked", series: "booked" as const }
+                { label: "Already booked", series: "booked" as const },
+                ...(chartEvents.length ? [{ label: "Holiday or event", series: "event" as const }] : [])
               ]} />
               {isLongRange && <div className={styles.certainty}>
                 {firstLessCertain && <p><strong>Less certain</strong> from {fmtDay(firstLessCertain.date)}.{firstRough && <> <strong>Rough guide only</strong> from {fmtDay(firstRough.date)}.</>}</p>}
@@ -320,11 +344,11 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                 {data.occupancy.historyUnavailable && <p>Recorded occupancy is temporarily unavailable.</p>}
                 <div className={styles.table} tabIndex={0} role="region" aria-label="Daily room figures">
                   <table>
-                    <thead><tr><th scope="col">Date</th><th scope="col">Booked</th><th scope="col">Expected occupied</th>{isLongRange && <th scope="col">Likely range</th>}<th scope="col">Available to sell*</th><th scope="col">Recorded occupancy</th></tr></thead>
-                    <tbody>{history.map(day => <tr key={day.date}><th scope="row">{fmtDay(day.date)}</th><td>—</td><td>—</td>{isLongRange && <td>—</td>}<td>—</td>
+                    <thead><tr><th scope="col">Date</th><th scope="col">Booked</th>{canViewLongRange(role) && <th scope="col">Expected to arrive</th>}<th scope="col">Expected occupied</th>{isLongRange && <th scope="col">Likely range</th>}<th scope="col">Available to sell*</th><th scope="col">Recorded occupancy</th></tr></thead>
+                    <tbody>{history.map(day => <tr key={day.date}><th scope="row">{fmtDay(day.date)}</th><td>—</td>{canViewLongRange(role) && <td>—</td>}<td>—</td>{isLongRange && <td>—</td>}<td>—</td>
                       <td>{day.percent === null ? "Unrecorded" : percent(day.percent)}</td></tr>)}
                     {outlookDays.map(day => (
-                      <tr key={day.date}><th scope="row">{fmtDay(day.date)}</th><td>{day.knownOccupied} rooms</td><td>{day.predictedOccupied ?? "—"}{day.predictedOccupied !== undefined && ` rooms · ${percent(day.predictedOccupancyPct)}`}</td>{isLongRange && <td>{day.lowPct === undefined ? "—" : `${day.lowPct}–${day.highPct}%`}</td>}<td>{day.roomsAvailableToSell ?? "—"}</td><td>—</td></tr>
+                      <tr key={day.date}><th scope="row">{fmtDay(day.date)}{eventsOn(day.date).map(event => <small className={styles.eventName} key={event.id}>{eventLabel(event)}</small>)}</th><td>{day.knownOccupied} rooms</td>{canViewLongRange(role) && <td>{day.arrivals ? `${day.arrivals.expected} (${day.arrivals.low}–${day.arrivals.high})` : "—"}</td>}<td>{day.predictedOccupied ?? "—"}{day.predictedOccupied !== undefined && ` rooms · ${percent(day.predictedOccupancyPct)}`}</td>{isLongRange && <td>{day.lowPct === undefined ? "—" : `${day.lowPct}–${day.highPct}%`}</td>}<td>{day.roomsAvailableToSell ?? "—"}</td><td>—</td></tr>
                     ))}</tbody>
                   </table>
                 </div>
@@ -347,6 +371,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                   {selectedOccupancy.lowPct !== undefined && selectedOccupancy.highPct !== undefined && <p className={styles.range}>
                     Likely between {selectedOccupancy.lowPct}% and {selectedOccupancy.highPct}%.{selectedOccupancy.confidence !== "standard" && <strong> {selectedOccupancy.confidence === "rough" ? "Rough guide only." : "Less certain."}</strong>}
                   </p>}
+                  <EventNote day={selectedOccupancy} events={hotelEvents.events.filter(event => coversNight(event, selectedOccupancy.date))} />
                   <dl className={styles.facts}>
                     <div><dt>Estimated rooms available to sell</dt><dd>{selectedOccupancy.roomsAvailableToSell ?? "—"}</dd></div>
                     {low && <div><dt>Lowest expected</dt><dd>{low.expected}% · {fmtDay(low.date)}</dd></div>}
@@ -354,16 +379,24 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                   <ForecastQuality value={selectedOccupancy.dataQuality} basis={selectedOccupancy.confidence === "standard" ? `This date’s estimate uses ${selectedOccupancy.basisObservations} matched booking snapshots.` : `This date’s estimate uses ${selectedOccupancy.basisObservations} similar past nights.`} />
                 </> : <p className={styles.unavailable}>No active room capacity is available for this outlook.</p>}
               </ForecastCard>
+              {canViewLongRange(role) && <ForecastArrivalsCard day={selectedOccupancy} summary={longRange.outlook?.arrivals ?? null} loading={longRange.loading} />}
+              {canManageHotelEvents(role) && <HotelEventsCard list={hotelEvents} today={data.occupancy.today} onChanged={() => { hotelEvents.reload(); setEventChanges(current => current + 1); void load(); }} />}
               {canViewBacktest(role) && <ForecastBacktestCard snapshotAt={data.lastSnapshotAt} onOpen={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />}
             </div>
           </div>
-          <details className={frame.details}><summary>How HAVEN estimates occupancy</summary><p>{data.occupancy.method} {data.occupancy.notes.join(" ")}</p>{isLongRange && <p>After the first 7 days, HAVEN starts from current bookings and adds what similar nights (Friday and Saturday, or the other days) usually gained or lost from the same distance over the past 12 weeks.</p>}<p>Model version {OCCUPANCY_MODEL_VERSION}{isLongRange && ` and ${LONG_RANGE_MODEL_VERSION}`}</p></details>
+          <details className={frame.details}><summary>How HAVEN estimates occupancy</summary><p>{data.occupancy.method} {data.occupancy.notes.join(" ")}</p>{isLongRange && <p>After the first 7 days, HAVEN starts from current bookings and adds what similar nights (Friday and Saturday, or the other days) usually gained or lost from the same distance over the past 12 weeks. With enough history, usual cancellations and no-shows are taken off the bookings held now and new bookings are added, so nothing is counted twice.</p>}{canViewLongRange(role) && <p>The first 7 days already include usual cancellations in their average change. A holiday changes an estimate only after at least 8 similar past holiday nights.</p>}<p>Model version {OCCUPANCY_MODEL_VERSION}{isLongRange && ` and ${LONG_RANGE_MODEL_VERSION}`}</p></details>
         </article>
       )}
 
       {activeForecastTab === "rates" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-rates" aria-labelledby="forecast-tab-rates" tabIndex={0}>
           <PredictivePricingPanel key={data.generatedAt} snapshotAt={data.lastSnapshotAt} canPropose={canProposePredictiveRates(role)} onAccuracy={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />
+        </article>
+      )}
+
+      {activeForecastTab === "revenue" && (
+        <article className={styles.view} role="tabpanel" id="forecast-panel-revenue" aria-labelledby="forecast-tab-revenue" tabIndex={0}>
+          <RevenueForecastPanel refreshKey={data.generatedAt} animated={chartAnimated} />
         </article>
       )}
 

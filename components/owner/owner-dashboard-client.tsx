@@ -1,5 +1,7 @@
 "use client";
 
+import { useHydrated } from "@/hooks/use-hydrated";
+
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
@@ -7,7 +9,7 @@ import { userMessage } from "@/lib/errors";
 import HotelOperationsPanel, { OperatingDateBanner } from "@/components/manager/hotel-operations-panel";
 
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
@@ -93,7 +95,12 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const [loading, setLoading] = useState(true);
   const loadRequest = useRef(0);
   const toastController = useToasts();
-  const [collapsed, setCollapsed] = useState(false);
+  const hydrated = useHydrated();
+  const [sidebarCollapsed, setCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    try { return window.localStorage.getItem("haven-owner-sidebar-collapsed") === "true"; } catch { return false; }
+  });
+  const collapsed = hydrated && sidebarCollapsed;
   const [menu, setMenu] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const changeAiOpen = useCallback((next: boolean) => {
@@ -102,7 +109,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     setMenu(false);
     setCollapsed(true);
   }, []);
-  useEffect(() => { try { if (window.localStorage.getItem("haven-owner-sidebar-collapsed") === "true") setCollapsed(true); } catch { } }, []);
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (id: string) => setOpenGroups((prev) => { const next = { ...prev, [id]: !(prev[id] ?? false) }; window.localStorage.setItem("haven-owner-sidebar-groups", JSON.stringify(next)); return next; });
   useEffect(() => { const timer = window.setTimeout(() => { try { const saved: unknown = JSON.parse(window.localStorage.getItem("haven-owner-sidebar-groups") ?? "{}"); if (saved && typeof saved === "object") setOpenGroups(saved as Record<string, boolean>); } catch { } }, 0); return () => window.clearTimeout(timer); }, []);
@@ -121,54 +127,52 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const ownerCommandItems: CommandItem[] = useMemo(() => {
-    const navItems: CommandItem[] = nav.map(([key, text, Icon]) => ({
-      id: `nav-${key}`,
-      label: text,
-      category: "Navigation",
-      hint: `Navigate to ${text}`,
-      icon: Icon,
-      onSelect: () => {
-        setSection(key);
-        setMenu(false);
-      }
-    }));
-    const actionItems: CommandItem[] = [
-      {
-        id: "action-create-admin",
-        label: "Create Admin Account",
-        category: "Actions",
-        hint: "Create a new inactive admin account",
-        icon: Users,
-        onSelect: () => { void createAdmin(); }
-      },
-      {
-        id: "action-exceptions",
-        label: "Review Exceptions",
-        category: "Actions",
-        hint: "Jump to Owner exceptions queue",
-        icon: ClipboardCheck,
-        onSelect: () => setSection("exceptions")
-      },
-      {
-        id: "action-settings",
-        label: "Settings & Preferences",
-        category: "Actions",
-        hint: "Configure preferences & sound",
-        icon: Settings,
-        onSelect: () => setSettingsOpen(true)
-      },
-      {
-        id: "action-signout",
-        label: "Sign Out",
-        category: "Security & System",
-        hint: "End executive session securely",
-        icon: LogOut,
-        onSelect: () => { void signOut({ callbackUrl: "/" }); }
-      }
-    ];
-    return [...navItems, ...actionItems];
-  }, []);
+  const navItems: CommandItem[] = nav.map(([key, text, Icon]) => ({
+    id: `nav-${key}`,
+    label: text,
+    category: "Navigation",
+    hint: `Navigate to ${text}`,
+    icon: Icon,
+    onSelect: () => {
+      setSection(key);
+      setMenu(false);
+    }
+  }));
+  const actionItems: CommandItem[] = [
+    {
+      id: "action-create-admin",
+      label: "Create Admin Account",
+      category: "Actions",
+      hint: "Create a new inactive admin account",
+      icon: Users,
+      onSelect: createAdmin
+    },
+    {
+      id: "action-exceptions",
+      label: "Review Exceptions",
+      category: "Actions",
+      hint: "Jump to Owner exceptions queue",
+      icon: ClipboardCheck,
+      onSelect: () => setSection("exceptions")
+    },
+    {
+      id: "action-settings",
+      label: "Settings & Preferences",
+      category: "Actions",
+      hint: "Configure preferences & sound",
+      icon: Settings,
+      onSelect: () => setSettingsOpen(true)
+    },
+    {
+      id: "action-signout",
+      label: "Sign Out",
+      category: "Security & System",
+      hint: "End executive session securely",
+      icon: LogOut,
+      onSelect: () => { void signOut({ callbackUrl: "/" }); }
+    }
+  ];
+  const ownerCommandItems = [...navItems, ...actionItems];
   const load = useCallback(async () => {
     const requestedSection = section;
     const requestId = ++loadRequest.current;

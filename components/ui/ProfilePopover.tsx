@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useEffect, useRef, useState, forwardRef } from "react";
 import { ChevronRight, Settings, Volume2, VolumeX, LogOut } from "lucide-react";
 
@@ -139,7 +141,7 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
     
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [open, isSubmenuOpen]);
+  }, [open, isSubmenuOpen, onClose, triggerRef]);
 
   // Click outside to close
   useEffect(() => {
@@ -235,7 +237,7 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
         <div className="profile-popover-header">
           <div className="profile-popover-avatar" aria-hidden="true">
             {avatar || (user?.avatarUrl ? (
-              <img src={user.avatarUrl} alt="" className="profile-avatar-image" />
+              <Image width={40} height={40} unoptimized src={user.avatarUrl} alt="" className="profile-avatar-image" />
             ) : (
               <span className="profile-avatar-mark">{user?.avatarInitials || initials}</span>
             ))}

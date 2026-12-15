@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
-import type { LongRangeHorizon } from "@/lib/analytics/long-range";
+import type { OutlookHorizon } from "@/lib/analytics/long-range";
 import type { LongRangeOutlook } from "@/lib/analytics/long-range-data";
 
-/** Loads the longer outlook only when someone asks for it. */
-export function useLongRange(horizon: LongRangeHorizon | null, refreshKey: string | undefined) {
+/** Seven nights adds arrivals to the standard forecast. Longer outlooks load when someone asks. */
+export function useLongRange(horizon: OutlookHorizon | null, refreshKey: string | undefined) {
   const [result, setResult] = useState<{ key: string; outlook: LongRangeOutlook | null } | null>(null);
   const key = `${horizon}:${refreshKey}`;
   useEffect(() => {

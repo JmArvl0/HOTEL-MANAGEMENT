@@ -7,6 +7,7 @@ import type { Role } from "@/lib/types";
 export const FORECAST_VIEWS = [
   "occupancy",
   "rates",
+  "revenue",
   "housekeeping",
   "inventory",
   "maintenance",
@@ -18,6 +19,7 @@ export type ForecastView = (typeof FORECAST_VIEWS)[number];
 export const FORECAST_VIEW_ROLES: Record<ForecastView, readonly Role[]> = {
   occupancy: ["manager", "owner", "front_desk"],
   rates: ["manager", "owner"],
+  revenue: ["manager", "owner"],
   housekeeping: ["manager", "owner", "housekeeping"],
   inventory: ["manager", "owner", "front_desk", "housekeeping", "maintenance"],
   maintenance: ["manager", "owner", "maintenance"],
@@ -38,3 +40,5 @@ export const canApprovePredictiveRates = (role: Role) => role === "owner";
 export const canViewBacktest = (role: Role) => role === "manager" || role === "owner";
 // Front Desk works with the next seven nights; the 30, 60 and 90-night outlook is for planning.
 export const canViewLongRange = canViewBacktest;
+// The people who plan around holidays keep the list. The database checks this again.
+export const canManageHotelEvents = canViewBacktest;

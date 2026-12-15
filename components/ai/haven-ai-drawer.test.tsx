@@ -70,7 +70,7 @@ it("shows a truthful module peek and opens the drawer without asking Gemini", as
 });
 
 it("separates unavailable guidance from available facts in the peek", async () => {
-  const fetch = vi.fn(async (_url: string, _options?: RequestInit) => Response.json({ data: {
+  const fetch = vi.fn<(url: string, options?: RequestInit) => Promise<Response>>(async () => Response.json({ data: {
     module: "Dashboard", purpose: "Front Desk overview", description: "Current hotel activity.",
     facts: [{ id: "arrivals", label: "Arrivals", display: "0 today", basis: "FACT", source: "Bookings", asOf: "2026-12-01T09:00:00Z" }],
     state: "unavailable", recommendation: null,

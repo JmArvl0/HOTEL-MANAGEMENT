@@ -1,9 +1,10 @@
 "use client";
 
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { formatPeso } from "@/lib/format";
 import "./xendit-reconciliation-panel.css";
 
@@ -19,17 +20,19 @@ export default function XenditReconciliationPanel() {
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const endpoint = "/api/accounting/xendit-reconciliation";
-  const load = useCallback(async (nextPage = 0) => {
+  const load = useCallback(async (nextPage = 0, signal?: AbortSignal) => {
     try {
-      const response = await fetchPublic(endpoint + "?page=" + nextPage, { cache: "no-store" });
+      const response = await fetchPublic(endpoint + "?page=" + nextPage, { cache: "no-store", signal });
+      if (signal?.aborted) return;
       if (!response.ok) throw new Error();
       const body = await readResponse(response) as { data: Review[]; total: number };
+      if (signal?.aborted) return;
       setReviews(body.data);
       setTotal(body.total ?? body.data.length);
       setPage(nextPage);
-    } catch { setError("Could not load Xendit reviews."); }
+    } catch { if (!signal?.aborted) setError("Could not load Xendit reviews."); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
+  useInitialLoad(useCallback((signal) => load(undefined, signal), [load]));
 
   async function submit(event: FormEvent<HTMLFormElement>, paymentId: string, action: "check" | "resolve") {
     event.preventDefault();

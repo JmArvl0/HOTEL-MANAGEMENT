@@ -1,5 +1,20 @@
 # Current Status
 
+## Production release: holidays, cancellations and revenue forecast (2026-12-15, Task 10)
+
+Live at `haven-hotel-management-ten.vercel.app`, deployed by the Owner from `main` `f7bf5e6c`. The new forecast
+routes answer on the live site (sign-in required), so Task 10 is live. The commit shown in Vercel was not checked.
+The release also has the HTTP security headers (CSP report-only), the staff reset safeguards and the lint cleanup.
+
+- Hosted migration `20261213070000_hotel_events` was applied at 08:16 PHT on 15 December without errors. All 190
+  migrations match the repo. 40 holidays are seeded, 2 marked to confirm. Only the app server can read the table.
+  Account, reservation, payment, room, audit and saved accuracy counts did not change.
+- Checked live, signed out, at 375px and 1440px: home, login and room search load without console errors
+  (report-only CSP messages left aside).
+- Not checked yet: the forecast screens while signed in. Saved accuracy results start again with the new model
+  versions at the next daily job, about 02:35 PHT.
+See D-045 and [[2026-12-13 - Holidays Cancellations Revenue Forecast]].
+
 ## Production release: forecast check and 30/60/90-day outlook (2026-12-13)
 
 Live at `haven-hotel-management-ten.vercel.app`, deployed by the Owner (`65a6d585` was the commit to deploy).

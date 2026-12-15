@@ -1,9 +1,10 @@
 "use client";
 
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { CreditCard } from "lucide-react";
 import { PageHeader } from "@/components/ui/Navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -24,22 +25,23 @@ export default function PaymentSettingsPanel({ notify }: { notify: (message: str
   const [data, setData] = useState<PaymentSettings | null>(null);
   const [error, setError] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (signal?: AbortSignal) => {
     setError("");
     try {
-      const response = await fetchPublic("/api/owner/data?section=payments", { cache: "no-store" });
+      const response = await fetchPublic("/api/owner/data?section=payments", { cache: "no-store", signal });
       const body = await readResponse(response);
+      if (signal?.aborted) return;
       if (!response.ok) {
         setError(userMessage(body.error, "Unable to load payment settings."));
         return;
       }
       setData(body.data);
     } catch {
-      setError("Unable to load payment settings.");
+      if (!signal?.aborted) setError("Unable to load payment settings.");
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useInitialLoad(load);
 
   const active = data?.depositMethod === "xendit" && data.xenditConfigured;
 
@@ -54,7 +56,7 @@ export default function PaymentSettingsPanel({ notify }: { notify: (message: str
       {error && (
         <div className="owner-form-error" role="alert">
           <p>{error}</p>
-          <button type="button" className="btn btn-soft" onClick={load}>Retry</button>
+          <button type="button" className="btn btn-soft" onClick={() => void load()}>Retry</button>
         </div>
       )}
       {data ? (

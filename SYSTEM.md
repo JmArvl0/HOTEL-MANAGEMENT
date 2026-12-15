@@ -349,8 +349,15 @@ selfie (D-042, migration `20261213050000_recovery_without_selfie`, live since 20
 hashes plus the caller's IP address and user agent, and in one transaction consumes the link, saves the
 password, ends all sessions, writes the `account_recovery_completed` audit row and completes the
 `password_reset_logs` row, creating one for administrator-issued links. Guest reset grants are refused
-there. Selfies already collected stay in the private `recovery-selfies` bucket and Admin can still open
-them; no new ones are collected.
+there. Admin and Owner can still open existing selfies from the private `recovery-selfies`
+bucket through a 60-second signed URL. No new selfies are collected.
+
+Staff reset emails use the HTTPS origin of `NEXTAUTH_URL` in production. Only development
+and tests can fall back to the request origin. Before bcrypt, the recovery route checks for
+an unused, unexpired token hash with no guest reset version. The RPC rechecks under lock.
+After success, the server uses the returned account ID to send a password change notice.
+For Owner, Admin and Manager resets, it also alerts each other active Owner and Admin
+separately with the account email, role and Manila time. Delivery runs after the response.
 
 New registration, password changes, and recovery reject passwords over bcrypt's 72 UTF-8
 byte limit before hashing; existing sign-in hashes remain compatible. Public login,
@@ -2376,7 +2383,7 @@ back the generation and retain a failed-attempt record). Snapshots generate dail
 Vercel cron (`vercel.json` → `/api/analytics/generate`, 02:35 Manila) or on-demand by an
 authorized Manager (rate-limited ≥1 h between runs). `/api/analytics/insights` computes the outlook
 from operational inputs and returns the latest saved snapshot timestamp separately.
-Manager dashboard → **Predictive Analytics** has five dedicated views, plus Seasonal Outlook
+Manager dashboard → **Predictive Analytics** has six dedicated views, plus Seasonal Outlook
 and Forecast Accuracy. Occupancy, housekeeping, inventory and rates show previews of saved
 accuracy comparisons where applicable. Pricing and its filter keep hotel-wide occupancy
 separate from room-type rate recommendations. A Manager can select stay dates and edit rates
@@ -2386,7 +2393,8 @@ The Occupancy Forecast chart includes up to 14 closed hotel nights from saved ev
 evidence and the existing seven-day forward outlook. Inventory charts recorded daily usage
 and the daily mean underlying its three-day forecast. The maintenance trend uses weekly
 recorded work-order counts for flagged rooms and equipment. A compact forecast selector
-supports smaller desktop workspaces.
+supports smaller desktop workspaces. Managers also switch views from the sidebar, which lists only the views their
+role may open. The Owner's sidebar has no such list, so the view tabs stay visible there.
 
 **Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
@@ -2421,15 +2429,42 @@ Forecast view. Saved-forecast comparisons stay in the Forecast Accuracy view.
 than this computer and any database name without demo, sample or test.
 
 **30, 60 and 90-day outlook** (D-044, no migration of its own). `lib/analytics/long-range.ts`
-(`occupancy-range-v1`) starts from current bookings and adds the mean change that similar nights had from
+(`occupancy-range-v2`) starts from current bookings and adds the mean change that similar nights had from
 the same distance over the past 84 nights. Friday and Saturday are one group, the other days another, and
 distances within three days are pooled. A group needs 8 nights. When at least three quarters of last year's matching 84 nights and
 all 7 nights around the matching date are recorded, the change is scaled by last year's ratio, limited to
 0.75–1.35. The range covers the 10th to 90th percentile of past changes and never narrows with distance. Nights
-1–7 keep the standard forecast; 8–30 are labelled less certain and 31–90 a rough guide. Philippine holidays are
-not modelled separately. `GET /api/analytics/long-range?days=30|60|90` (Manager/Owner) works it out on
+1–7 keep the standard forecast; 8–30 are labelled less certain and 31–90 a rough guide. Holidays and
+cancellations are covered below. `GET /api/analytics/long-range?days=7|30|60|90` (Manager/Owner) works it out on
 request from booking history, so the daily job does not save it. The daily accuracy check scores it, including the
 share of nights inside the range. The AI explanation stays limited to the first seven days.
+
+**Holidays and events** (D-045, migration `20261213070000_hotel_events`, applied to the hosted database on 15 December 2026).
+`hotel_events` holds a name, type (national holiday, long weekend, local event), first and last day, an official-date
+flag and a note. It is seeded with the 2026 and 2027 dates in Proclamations 1006, 1427, 1189 and 1264. The two Eid dates for 2027
+are estimates marked to confirm. Managers and the Owner edit it in the Occupancy Forecast view through
+`/api/analytics/events`, `save_hotel_event` and `delete_hotel_event`; each change is in `audit_logs`. The service role can only
+read the table. Events are marked on the chart, the nightly table and the selected night.
+`lib/analytics/events.ts` compares each past event night, and the night before it, with ordinary nights of the same
+group in the 8 weeks before. The average extra rooms are added to a coming official event only after 8 such past nights
+from 3 different events. Public holidays and long weekends learn together; local events learn alone. Otherwise the screen says demand
+may be higher and the estimate does not change. Unofficial dates never change it. On an adjusted night, last year's ratio comes
+from the weeks on either side, so the holiday is counted once. The first seven nights (`occupancy-v3`) get the same adjustment.
+If the table cannot be read, forecasts run without events.
+
+**Cancellations and no-shows** (D-045). `lib/analytics/arrivals.ts` works out the share of held room-nights that did
+not stay, from booking history, by distance and by Friday–Saturday or other nights. A rate needs 8 nights and an average of 20 held
+room-nights. It gives "booked 12, expected to arrive about 11" with a range covering about 8 in 10 nights. Nights 8–90 take this share off the bookings
+held now and add new bookings separately. Nights 1–7 use a net change that already contains cancellations, so
+the share is shown but not applied again. Without enough history the estimate keeps the net change. Figures are hotel-wide:
+no guest is scored, and a full night only gets a note that a room may open. HAVEN does not overbook.
+
+**Revenue Forecast** (`/api/analytics/revenue`, Manager/Owner; D-045). `lib/analytics/revenue.ts` (`room-revenue-v1`) covers the next 7, 30, 60
+and 90 nights. Booked nights use the frozen `nightly_rates`, then the stay total divided by its nights, then the current rate. The
+expected amount keeps the bookings likely to stay at their agreed price and prices the other expected rooms at the active rate plans, averaged by
+active rooms per type. Amounts include VAT and service charge, as rates do; no tax is calculated. Extra charges, refunds
+and kept deposits are left out. The range adds each night's low and high, so it is wide. ADR divides by rooms sold and RevPAR by
+serviceable rooms. A period shows bookings only unless every night has an estimate. It is not saved and its accuracy is not scored yet.
 
 **Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior
@@ -2444,7 +2479,7 @@ short-term forecasts separately.
 
 **Predictive Analytics access** (`lib/analytics/access.ts` — the single role map for views and actions, approved 2026-12-08).
 Views: Occupancy (Manager, Owner, Front Desk — next seven nights only, no closed-night history);
-Demand & Rate (Manager, Owner); Housekeeping Workload (Manager, Owner, Housekeeping); Inventory
+Demand & Rate (Manager, Owner); Revenue (Manager, Owner); Housekeeping Workload (Manager, Owner, Housekeeping); Inventory
 Consumption (Manager, Owner, Front Desk, Housekeeping, Maintenance); Recurring Maintenance Risk
 (Manager, Owner, Maintenance); Seasonal Outlook (Manager, Owner); Forecast Accuracy (Manager, Owner,
 Admin). Accounting and guests have no view. `/api/analytics/insights` returns every section in the same

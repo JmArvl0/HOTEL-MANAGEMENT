@@ -217,6 +217,7 @@ describe("PredictiveInsightsPanel", () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Occupancy Forecast",
       "Demand & Rate Forecast",
+      "Revenue Forecast",
       "Housekeeping Workload",
       "Inventory Consumption",
       "Recurring Maintenance Risk",
@@ -251,6 +252,8 @@ describe("PredictiveInsightsPanel", () => {
     await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(screen.getByRole("tabpanel", { name: "Demand & Rate Forecast" })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
+    expect(screen.getByRole("tabpanel", { name: "Revenue Forecast" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(screen.getByRole("heading", { name: "Housekeeping Workload Forecast" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "End" });

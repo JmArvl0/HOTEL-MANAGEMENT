@@ -1,6 +1,6 @@
 "use client";
 
-
+import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
@@ -32,15 +32,16 @@ export default function WorkforcePanel({ compact = false }: { compact?: boolean 
     try {
       const response = await fetchPublic("/api/staff/workforce", { cache: "no-store", signal });
       const body = await readResponse(response);
+      if (signal?.aborted) return;
       if (!response.ok || !Array.isArray(body.data?.staff) || !body.data?.settings) throw new Error(body.error ?? "We couldn't load staff availability. Try again shortly.");
       setData(body.data); setNow(Date.now()); setError("");
     } catch (caught) {
       if (!signal?.aborted) setError(userMessage(caught, "We couldn't load staff availability. Try again shortly."));
     } finally { if (!signal?.aborted) setRefreshing(false); }
   }, []);
+  useInitialLoad(load);
   useEffect(() => {
     const controller = new AbortController();
-    void load(controller.signal);
     const timer = window.setInterval(() => { setNow(Date.now()); void load(controller.signal); }, 30_000);
     return () => { controller.abort(); window.clearInterval(timer); };
   }, [load]);

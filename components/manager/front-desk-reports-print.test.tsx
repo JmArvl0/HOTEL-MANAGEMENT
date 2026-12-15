@@ -35,6 +35,15 @@ function mockFetch() {
 }
 
 describe("FrontDeskReportsPanel export", () => {
+  it("keeps the loading indicator visible until history arrives", async () => {
+    let finish!: (response: Response) => void;
+    vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { finish = resolve; }));
+    render(<FrontDeskReportsPanel role="front_desk" />);
+    expect(screen.getByRole("status", { name: "Loading panel" })).toBeTruthy();
+    finish(Response.json({ data: { rows: [], page: 0, pageCount: 1, total: 0 } }));
+    await waitFor(() => expect(screen.queryByRole("status", { name: "Loading panel" })).toBeNull());
+  });
+
   it("builds a preview and prints it from the Download menu", async () => {
     mockFetch();
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);

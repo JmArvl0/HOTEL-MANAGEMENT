@@ -40,7 +40,7 @@ async function roomStatusCounts() {
 
 const occupancyForecast = async () => {
   const inputs = await getAnalyticsInputs();
-  return forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, today: inputs.today });
+  return forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup, today: inputs.today });
 };
 
 const housekeepingForecast = async () => {

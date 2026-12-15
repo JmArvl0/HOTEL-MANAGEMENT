@@ -11,9 +11,11 @@ import { analyticsDay, NIGHT_COVERING_PAST_STATUSES, NIGHT_COVERING_STATUSES, oc
  *      rooms occupied at the end of that hotel night.
  *      Requires MIN_PICKUP_OBSERVATIONS per lead; otherwise no prediction is
  *      published for that day and data quality is reported as limited.
+ *   3. EVENT adjustment: on a confirmed holiday or event night, the extra rooms
+ *      similar past nights gained (events.ts), only when there are enough of them.
  */
 
-export const OCCUPANCY_MODEL_VERSION = "occupancy-v2";
+export const OCCUPANCY_MODEL_VERSION = "occupancy-v3";
 export const PICKUP_HISTORY_DAYS = 84;
 export const FORECAST_LEADS = [1, 3, 7] as const;
 export const DAILY_FORECAST_DAYS = 8; // Tonight plus seven future hotel nights.
@@ -32,6 +34,8 @@ export interface OccupancyDay {
   predictedOccupied?: number;
   predictedOccupancyPct?: number;
   pickupRooms?: number;
+  /** Rooms added because similar past holidays or events gained more than usual. */
+  eventRooms?: number;
   riskLevel: RiskLevel;
   dataQuality: DataQuality;
   basisObservations: number;
@@ -50,6 +54,7 @@ export interface OccupancyInput {
   today: string;
   horizon?: number;
   pickupHistory?: readonly ClosedPickup[];
+  eventPickup?: Readonly<Record<string, number>>;
 }
 
 /** Count reservations covering the night of `date` (optionally only those booked on/before `knownThrough`). */
@@ -63,7 +68,8 @@ export function countNights(reservations: ReservationLike[], date: string, past:
   ).length;
 }
 
-export type ClosedPickup = { night: string; lead: number; booked: number; occupied: number };
+/** `kept` is how many of the booked rooms really stayed. Only rebuilt history knows it. */
+export type ClosedPickup = { night: string; lead: number; booked: number; occupied: number; kept?: number };
 
 /** A saved count preserves what was known at issuance, even after cancellations. */
 export function pickupEstimate(history: readonly ClosedPickup[], today: string, lead: number): { pickup: number; observations: number } {
@@ -101,11 +107,14 @@ export function forecastOccupancy(input: OccupancyInput): OccupancyForecast {
     };
 
     if (totalRooms > 0 && observations >= MIN_PICKUP_OBSERVATIONS) {
-      const predictedOccupied = Math.max(0, Math.min(totalRooms, knownOccupied + Math.round(pickup)));
+      const extra = input.eventPickup?.[date];
+      const change = Math.round(pickup + (extra ?? 0));
+      const predictedOccupied = Math.max(0, Math.min(totalRooms, knownOccupied + change));
       const predictedOccupancyPct = totalRooms ? Math.round((predictedOccupied / totalRooms) * 100) : 0;
       day.predictedOccupied = predictedOccupied;
       day.predictedOccupancyPct = predictedOccupancyPct;
-      day.pickupRooms = Math.round(pickup);
+      day.pickupRooms = change;
+      if (extra !== undefined) day.eventRooms = Math.round(extra);
       day.riskLevel = occupancyRisk(predictedOccupancyPct);
       day.dataQuality = observations >= MEDIUM_QUALITY_OBSERVATIONS ? "medium" : "limited";
     }

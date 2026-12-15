@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useState } from "react";
@@ -47,7 +49,7 @@ export function QrPlacard({
           <h1>Room {room.number}</h1>
           <p className="qr-placard-sub">Floor {room.floor} · {room.type}</p>
         </header>
-        <img className="qr-placard-code" src={current} alt={`HAVEN operations QR code for room ${room.number}`} />
+        <Image unoptimized loading="eager" width={512} height={512} className="qr-placard-code" src={current} alt={`HAVEN operations QR code for room ${room.number}`} />
         <p className="qr-placard-hint">Scan for guest services and room operations</p>
         <footer className="qr-placard-footer">
           <span>Haven Hotel · Guest Services</span>

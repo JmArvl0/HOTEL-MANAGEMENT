@@ -67,6 +67,13 @@ export async function POST(request: Request) {
     return response;
   }
 
+  // Only local development and tests may derive an emailed link from the request.
+  const production = process.env.NODE_ENV === "production";
+  const base = process.env.NEXTAUTH_URL?.trim() || (production ? "" : request.url);
+  const resetUrl = URL.parse(base);
+  if (!resetUrl || (resetUrl.protocol !== "https:" && (production || resetUrl.protocol !== "http:")))
+    return publicJson({ error: "Password reset is temporarily unavailable." }, { status: 503 });
+
   // Staff finish through a separately emailed one-time link.
   if (row.token_id) await supabase.from("account_recovery_tokens").delete().eq("id", row.token_id);
   const rawToken = randomBytes(32).toString("hex");
@@ -75,7 +82,7 @@ export async function POST(request: Request) {
     .select("id").maybeSingle();
   if (tokenError || !tokenRow) return publicJson({ error: "Password reset is temporarily unavailable." }, { status: 500 });
 
-  const link = `${new URL(request.url).origin}/recover/${rawToken}`;
+  const link = `${resetUrl.origin}/recover/${rawToken}`;
   const sent = await sendAccountEmail({ to: row.email, message: buildRecoveryLinkEmail({ link }) });
   if (!sent.ok) {
     await supabase.from("account_recovery_tokens").delete().eq("id", tokenRow.id);

@@ -1,18 +1,25 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { useHydrated } from "@/hooks/use-hydrated";
+import { useState } from "react";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { CreatePasswordForm } from "@/components/account/create-password";
 
 /** After a booking, offers a password to a guest who has none (`email` is null once they have one).
  * "Maybe later" is remembered for this booking. */
-export function GuestAccountCard({ reservationId, email }: { reservationId: string; email: string | null }) {
+type Props = { reservationId: string; email: string | null };
+
+export function GuestAccountCard(props: Props) {
+  const hydrated = useHydrated();
+  return hydrated ? <BookingOffer key={props.reservationId} {...props} /> : null;
+}
+
+function BookingOffer({ reservationId, email }: Props) {
   const key = `haven-password-later:${reservationId}`;
-  const [view, setView] = useState<"hidden" | "offer" | "form" | "created" | "later">("hidden");
-  useEffect(() => {
-    let later = false;
-    try { later = localStorage.getItem(key) === "1"; } catch { /* Private browsing can disable storage. */ }
-    if (!later) setView("offer");
-  }, [key]);
+  const [view, setView] = useState<"hidden" | "offer" | "form" | "created" | "later">(() => {
+    try { if (localStorage.getItem(key) === "1") return "hidden"; } catch { /* Storage may be disabled. */ }
+    return "offer";
+  });
 
   if (view === "hidden" || (!email && view !== "created")) return null;
   if (view === "later") return <p className="guest-account-card" role="status">No problem. You can create a password anytime from your profile.</p>;

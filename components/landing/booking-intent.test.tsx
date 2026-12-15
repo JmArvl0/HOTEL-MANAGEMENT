@@ -3,7 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { BookingIntentProvider, FeaturedStays, HeroBookingForm, type FeaturedRoom } from "./booking-intent";
 
-vi.mock("next/image", () => ({default: (props: React.ImgHTMLAttributes<HTMLImageElement>) => <img src={props.src} alt={props.alt} width={props.width} height={props.height} onError={props.onError} />}));
+vi.mock("next/image", async () => {
+  const { default: Image } = await vi.importActual<typeof import("next/image")>("next/image");
+  return { default: (props: React.ComponentProps<typeof Image>) => <Image {...props} alt={props.alt} unoptimized /> };
+});
 const photos = ["https://example.com/room.webp", "https://example.com/room-angle.webp", "https://example.com/bathroom.webp", "https://example.com/window.webp"];
 const room: FeaturedRoom = {
   id: "deluxe", name: "Deluxe King", description: "Description saved by the admin.", beds: "1 king bed",
@@ -46,9 +49,9 @@ describe("Featured Stays", () => {
   it("uses the generated whole-room and bathroom sample gallery only when uploads are absent", () => {
     const { rerender } = render(<FeaturedStays rooms={[{ ...room, photo_urls: null }]} />);
     const main = () => screen.getByRole("button", { name: "Open Deluxe King photo gallery" }).querySelector("img");
-    expect(main()?.getAttribute("src")).toBe("/room-samples/deluxe-king-room.webp");
+    expect(main()?.src).toBe(new URL("/room-samples/deluxe-king-room.webp", document.baseURI).href);
     fireEvent.click(screen.getByRole("button", { name: "View photo 3 of Deluxe King" }));
-    expect(main()?.getAttribute("src")).toBe("/room-samples/deluxe-king-bathroom.webp");
+    expect(main()?.src).toBe(new URL("/room-samples/deluxe-king-bathroom.webp", document.baseURI).href);
     rerender(<FeaturedStays rooms={[{ ...room, photo_urls: [photos[1], photos[0]] }]} />);
     expect(main()?.getAttribute("src")).toBe(photos[1]);
   });

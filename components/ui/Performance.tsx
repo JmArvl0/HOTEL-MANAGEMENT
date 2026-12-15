@@ -86,11 +86,7 @@ export function useSSE({
       setError(err as Event);
       setIsConnected(false);
     }
-  }, [url, onMessage, onError, onOpen, retryInterval, maxRetries]);
-
-  useEffect(() => {
-    connectRef.current = connect;
-  }, [connect]);
+  }, [url, onMessage, onError, onOpen, retryInterval, maxRetries, withCredentials]);
 
   const close = useCallback(() => {
     if (retryTimeoutRef.current) {
@@ -111,13 +107,9 @@ export function useSSE({
   }, [close, connect]);
 
   useEffect(() => {
-    connect();
-    return () => {
-      close();
-      if (retryTimeoutRef.current) {
-        clearTimeout(retryTimeoutRef.current);
-      }
-    };
+    connectRef.current = connect;
+    connectRef.current();
+    return close;
   }, [connect, close]);
 
   return {
@@ -146,7 +138,6 @@ export function useRealTimeData<T extends Record<string, unknown>>({
   initialData,
   keyField,
   onUpdate,
-  mergeStrategy = "merge",
 }: UseRealTimeDataOptions<T>) {
   const [data, setData] = useState<T[]>(initialData);
   const dataMapRef = useRef<Map<string, T>>(new Map());
@@ -163,7 +154,7 @@ export function useRealTimeData<T extends Record<string, unknown>>({
 
     const msg = message as { type: string; payload: unknown };
 
-    setData((prev) => {
+    setData(() => {
       const newMap = new Map(dataMapRef.current);
 
       switch (msg.type) {
@@ -243,6 +234,8 @@ export interface VirtualizedListOptions<T> {
 }
 
 export interface VirtualizedListResult<T> {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  onScroll: React.UIEventHandler<HTMLDivElement>;
   visibleItems: { index: number; item: T; style: React.CSSProperties }[];
   totalHeight: number;
   scrollToIndex: (index: number) => void;
@@ -323,6 +316,8 @@ export function useVirtualizedList<T>({
   }, [totalHeight, containerHeight, horizontal]);
 
   return {
+    containerRef,
+    onScroll: handleScroll,
     visibleItems,
     totalHeight,
     scrollToIndex,

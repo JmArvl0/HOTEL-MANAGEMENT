@@ -20,8 +20,6 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
  const retry=useRef<{body:string;key:string}|null>(null);
  const presenceRetries=useRef(new Map<string,string>()),verifyRetries=useRef(new Map<string,{body:string;key:string}>());
  const members:DraftOccupant[]=draft??(data?.members??[]);
- const registeredPrimary = members.find(member => member.role === "primary");
- const primaryMatches = Boolean(registeredPrimary && registeredPrimary.guestId === data?.primaryGuestId);
  const canVerify = editable && Boolean(data?.checkInDate) && (data?.status === "confirmed" || data?.status === "checked_in");
  const ageIssue = data?.status === "confirmed" ? data.primaryAgeIssue : null;
  async function save(){
