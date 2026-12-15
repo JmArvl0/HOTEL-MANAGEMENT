@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Security integration (2026-12-15)
+
+The four security branches were combined and the hosted database was verified at 193 migrations.
+The app has not been deployed. Review the remaining live-only function grant before release.
+See [integration and migration verification](Sessions/Codex/2026-12-15%20-%20Security%20Integration.md).
+
 ## Cron and AI security (2026-12-15)
 
 Local branch `codex/haven-security-cleanups` has the cron, concierge, rate limit and error handling changes.
