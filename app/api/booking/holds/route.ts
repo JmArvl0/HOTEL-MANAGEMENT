@@ -73,6 +73,12 @@ export async function POST(request: Request) {
       p_user: session.user.id, p_attempt: attempt.data.attemptId, p_details: bookingDetails, p_breakfast_enabled: hotelBreakfastEnabled(),
     });
     if (error) {
+      if (error.message.includes("HOLD_LIMIT_REACHED")) {
+        return publicJson({
+          error: "You already have rooms on hold. Finish or cancel one of those bookings first.",
+          code: "HOLD_LIMIT_REACHED",
+        }, { status: 429 });
+      }
       const conflicts: Record<string, string> = {
         ROOM_TYPE_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",
         EXACT_ROOM_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",

@@ -352,6 +352,19 @@ password, ends all sessions, writes the `account_recovery_completed` audit row a
 there. Admin and Owner can still open existing selfies from the private `recovery-selfies`
 bucket through a 60-second signed URL. No new selfies are collected.
 
+Admin and Owner can preview up to 100 eligible photos at a time with
+`POST /api/admin/identity-media/purge`. Only JSON `{"confirm":true}` starts deletion.
+The database waits 30 days after reset completion or, for unfinished resets, token expiry.
+The `guest-ids` bucket has no current uploader. Its old document table was dropped.
+Only a verified historical link in `legacy_guest_id_media` can qualify a guest ID, and only
+30 days after actual checkout (`reservations.checked_out_at` on a checked-out stay).
+Unlinked files stay untouched. No other bucket participates.
+
+A confirmed batch clears the source paths, records one `identity_media_purge_queued`
+audit event per object and keeps paths in `identity_media_deletions` until Storage removal
+is acknowledged. Retry pending items through the same endpoint. Historical audit records
+may contain the original path and remain immutable. Run a new preview before each batch.
+
 Staff reset emails use the HTTPS origin of `NEXTAUTH_URL` in production. Only development
 and tests can fall back to the request origin. Before bcrypt, the recovery route checks for
 an unused, unexpired token hash with no guest reset version. The RPC rechecks under lock.
@@ -1131,7 +1144,10 @@ route — the filer fills it from `hotel_operational_policies`), then calls the 
 `create_booking_hold_attempt` wrapper around `create_booking_hold`,
 which prices the stay — per-night through `room_nightly_rates` (§6 rate plans), freezing the agreed
 nightly breakdown and total onto the hold — and takes a **15-minute booking hold** (`booking_holds`,
-`expires_at now() + hold_minutes`). The deposit policy (§8) fixes the required amount. Guests pay through Xendit when checkout is enabled.
+`expires_at now() + hold_minutes`). A guest account can keep at most three active, unexpired
+holds without a reservation across all dates and room types. Replaying a successful attempt
+reuses its token. Supplying the matching hold token for the same exact room replaces the
+old hold. A fourth hold returns HTTP 429 (`HOLD_LIMIT_REACHED`). The deposit policy (§8) fixes the required amount. Guests pay through Xendit when checkout is enabled.
 Guests with an outstanding balance after booking can settle it through Front Desk.
 
 Booking dates use real calendar dates and the configured hotel-local day. New online stays
