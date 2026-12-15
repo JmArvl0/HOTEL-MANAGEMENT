@@ -30,20 +30,30 @@ try {
     create schema supabase_migrations;
     create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[]);
   `);
-  const legacyRoomIds = process.argv.includes("--legacy-room-ids");
+  // The current Preview baseline also has UUID guest IDs and reaches reviews, so it implies legacy rooms too.
+  const legacyGuestIds = process.argv.includes("--legacy-guest-ids");
+  const legacyRoomIds = legacyGuestIds || process.argv.includes("--legacy-room-ids");
   const legacyRoomId = randomUUID();
+  const legacyGuestId = randomUUID();
   if (legacyRoomIds) {
     const initialSchema = fs.readFileSync("supabase/migrations/20260826125341_initial_hotel_schema.sql", "utf8");
-    // Preview reaches maintenance_orders after skipping these existing tables.
-    const legacySchema = initialSchema.split("create table if not exists maintenance_orders (", 1)[0]
+    // Preview reaches maintenance_orders (or reviews, with legacy guests) after skipping these existing tables.
+    let legacySchema = initialSchema.split(legacyGuestIds ? "create table if not exists reviews (" : "create table if not exists maintenance_orders (", 1)[0]
       .replace("id text primary key default ('RM-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))),",
         "id uuid primary key default gen_random_uuid(),")
       .replaceAll("room_id text references rooms(id)", "room_id uuid references rooms(id)");
+    if (legacyGuestIds) {
+      legacySchema = legacySchema
+        .replace("id text primary key default ('GST-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8))),", "id uuid primary key default gen_random_uuid(),")
+        .replaceAll("guest_id text references guests(id)", "guest_id uuid references guests(id)");
+      assert.match(legacySchema, /create table if not exists guests \(\s+id uuid primary key/);
+    }
     assert.match(legacySchema, /create table if not exists rooms \(\s+id uuid primary key/);
     await db.query(legacySchema);
     await db.query("insert into rooms(id,number,floor,type,rate) values($1, '9901', 9, 'Deluxe King', 100)", [legacyRoomId]);
-    await db.query(`insert into reservations(id,guest_name,room_id,room_number,room_type,check_in,check_out)
-      values('RSV-LEGACY-ROOM-QA', 'Offline fixture', $1, '9901', 'Deluxe King', current_date+60, current_date+62)`, [legacyRoomId]);
+    if (legacyGuestIds) await db.query("insert into guests(id,name,email) values($1, 'Offline fixture', 'legacy-guest@haven.test')", [legacyGuestId]);
+    await db.query(`insert into reservations(id,guest_id,guest_name,room_id,room_number,room_type,check_in,check_out)
+      values('RSV-LEGACY-ROOM-QA', $2, 'Offline fixture', $1, '9901', 'Deluxe King', current_date+60, current_date+62)`, [legacyRoomId, legacyGuestIds ? legacyGuestId : null]);
     await db.query(`insert into housekeeping_tasks(id,room_id,room_number,task)
       values('HKT-LEGACY-ROOM-QA', $1, '9901', 'Offline fixture')`, [legacyRoomId]);
     await db.query(`create table legacy_room_links (
@@ -94,6 +104,18 @@ try {
       const { rows: [created] } = await db.query(`insert into rooms(number,floor,type,rate)
         values('9902', 9, 'Deluxe King', 100) returning id`);
       assert.match(created.id, /^RM-[0-9A-F]{8}$/);
+    });
+  }
+  if (legacyGuestIds) {
+    await test("legacy guest IDs and relationships survive a full migration replay", async () => {
+      const { rows: [row] } = await db.query(`select (select id from guests where email='legacy-guest@haven.test') as guest,
+        (select guest_id from reservations where id='RSV-LEGACY-ROOM-QA') as reservation`);
+      assert.deepEqual(row, { guest: legacyGuestId, reservation: legacyGuestId });
+      const { rows: constraints } = await db.query(`select conname from pg_constraint where confrelid='public.guests'::regclass
+        and conname in ('reservations_guest_id_fkey','guest_requests_guest_id_fkey')`);
+      assert.equal(constraints.length, 2);
+      const { rows: [created] } = await db.query("insert into guests(name) values('Offline fixture two') returning id");
+      assert.match(created.id, /^GST-[0-9A-F]{8}$/);
     });
   }
   const call = async (name, args) => {
