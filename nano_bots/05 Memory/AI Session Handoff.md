@@ -1,5 +1,10 @@
 # AI Session Handoff
 
+## Development dependency audit (2026-12-14)
+
+`codex/haven-dependency-audit` starts at `c0cf8c74` separately from Tasks 3 and 4. Production audit stayed clean.
+All high and critical development findings were resolved. Nine moderate findings remain. CI reports production findings after installation without blocking. See [[2026-12-14 - Dependency Audit]].
+
 ## Lint cleanup (2026-12-14)
 
 Local branch `codex/haven-lint-cleanup` starts at the Task 1 and 2 merge `1480b73b`. All 3,152 tests and the production build passed.
