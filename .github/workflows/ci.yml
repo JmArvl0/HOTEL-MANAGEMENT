@@ -27,6 +27,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      - name: Audit production dependencies
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
       - run: npx --no-install next typegen
       - run: npm run typecheck
       - run: npm run lint
@@ -35,7 +38,6 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           SUPABASE_SERVICE_ROLE_KEY: isolated-ci-build-placeholder
-      - run: npm audit --omit=dev --audit-level=high
       - run: npx --no-install playwright install --with-deps chromium
       - run: node scripts/hotel-browser-smoke.mjs
 

@@ -1,5 +1,10 @@
 # AI Session Handoff
 
+## Development dependency audit (2026-12-14)
+
+`codex/haven-dependency-audit` starts at `c0cf8c74` separately from Tasks 3 and 4. Production audit stayed clean.
+All high and critical development findings were resolved. Nine moderate findings remain. CI reports production findings after installation without blocking. See [[2026-12-14 - Dependency Audit]].
+
 ## Guest hold cap and identity retention (2026-12-14)
 
 Local branch `codex/haven-holds-identity-retention` from main at `c0cf8c74`. Before deploying this branch apply
