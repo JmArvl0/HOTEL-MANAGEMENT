@@ -2,8 +2,9 @@
 import Link from "next/link";
 import { getSession } from "next-auth/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ArrowUp, Menu, UserRound, X } from "lucide-react";
+import { ArrowUp, Menu, X } from "lucide-react";
 import { HavenLogo } from "@/components/ui/haven-logo";
+import { StayPlannerButton } from "./stay-planner";
 
 const drawerLinks = [
   { href: "#stay", label: "Rooms" },
@@ -178,9 +179,7 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
         </div>
 
         <div className="landing-actions">
-          <Link href={accountHref} className="sign-in-link">
-            {overHero && <UserRound size={21} aria-hidden="true" />}{accountLabel}
-          </Link>
+          {overHero ? <StayPlannerButton /> : <Link href={accountHref} className="sign-in-link">{accountLabel}</Link>}
           {!overHero && <a href={destination("#book")} className="btn btn-cream btn-nav-cta" aria-label="Check availability" aria-current={current({ href: "#book", label: "Check availability" })}>
             <span className="nav-book-long">Check availability</span><span className="nav-book-short" aria-hidden="true">Book</span>
           </a>}
@@ -192,7 +191,7 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
             aria-controls="landing-drawer"
             onClick={() => setOpen((v) => !v)}
           >
-            {overHero && "Menu"}
+            {overHero && <span>Menu</span>}
             {open ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>

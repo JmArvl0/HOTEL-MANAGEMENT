@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Homepage stay planner (2026-12-15)
+
+The homepage centers desktop links and places Book your stay on the right.
+The planner requires two guest-selected dates and picks up any dates chosen
+in the hero. The merge keeps main's phone scrolling and checkout handling.
+No migration changes. See [[2026-12-15 - Homepage Stay Planner]].
+
 ## Release batch: Front Desk Today, dev audit, Preview fix (2026-12-15)
 
 Merged into `main` with the Owner's approval: `front-desk-dashboard`, `fix-dev-audit` and
@@ -178,6 +185,8 @@ The server now sends guest and account email through the same SMTP service.
 The bell imports only display helpers. Admin health checks the same settings.
 Local checks passed, including all 2,998 tests and a production build. See
 [[2026-12-12 - SMTP Guest Delivery]].
+Production confirmation and receipt delivery were verified separately.
+See [[2026-12-12 - SMTP Production Verification]].
 
 ## Homepage review (2026-12-12)
 
@@ -202,6 +211,7 @@ palette changes, and the checkout-folio migration line-ending fix. PostgreSQL 18
 replayed the corrected migration with LF and CRLF files and passed 75 targeted
 workflow checks. Guest stay emails remain on the original local workflow checkout.
 See [[2026-12-10 - Workflow and Housekeeping Main Integration]].
+For the hosted checks and folio reconciliation see [[2026-12-10 - Production Workflow Release]].
 
 ## Audit fixes and Finance handoff (2026-12-09, branch `audit-fixes-finance-handoff`)
 

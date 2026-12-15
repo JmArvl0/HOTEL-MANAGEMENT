@@ -741,12 +741,19 @@ explicit current-page link. A floating Top button appears after scrolling,
 clears the old fragment while preserving query/history state, and returns
 keyboard focus to the brand. Reduced motion uses instant scrolling. Homepage
 anchor margins complement the root header padding instead of doubling it.
-The homepage header (2026-12-12) pairs the white logo with the serif
+The homepage header (2026-12-15) pairs the white logo with the serif
 “Hotel & Residences” label over the hero and switches to navy on scroll.
-The hero retains the district and city. Desktop shows Log in or My account
-according to session state. At 1080px and below, Menu opens the drawer with
-the account action and booking shortcut. Plan your stay remains the primary
-booking action. Secondary pages keep the full brand and header CTA.
+The hero retains the district and city. Desktop centers the section links
+between the brand and Book your stay. At 1080px and below the button stays
+visible beside the menu, which retains the account action and booking shortcut.
+Secondary pages keep the full brand, account link and header CTA.
+
+Book your stay opens the Plan your stay dialog. It reads the hero's dates and
+guest count. Both dates start empty until the guest chooses them. A new
+check-in clears check-out, and both are required for search. It uses the
+homepage room capacity limit, hotel time and the same calendar grid
+as the existing search form. Dismissing it leaves the hero unchanged. Check
+availability submits checkIn, checkOut and guests to /booking/search.
 
 **Homepage first screen (2026-11-13).** The hero and Plan your stay form fill a
 stage at least one viewport tall. Rooms & suites and its decorative arch start

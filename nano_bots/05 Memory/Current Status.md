@@ -102,6 +102,14 @@ day. The Owner has no limit and alone handles fees, exports, Xendit and Finance 
 Refund payouts stay with Finance. Migration `20261212010000_retire_accounting_role` is
 applied to the hosted database. See [[2026-12-12 - Retire Accounting Role]].
 
+## Housekeeping and homepage polish (2026-12-08 to 2026-12-10)
+
+The mobile task cards and shared staff palette were integrated with the workflow
+release. Housekeeping Tasks loaded again after the hosted migration update.
+The homepage keeps room photo labels separate and scrolls amenities with the page
+on phones. See [[2026-12-09 - Housekeeping Mobile and Palette]] and
+[[2026-12-08 - Homepage Polish Pass]].
+
 ## Audit fixes and Finance handoff (2026-12-09, merged to main; hosted migrations applied)
 
 Branch `audit-fixes-finance-handoff` carries audit items A-J and six migrations

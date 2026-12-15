@@ -1,31 +1,25 @@
 "use client";
 import Link from "next/link";
 import Image from "next/image";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { ArrowRight, Expand } from "lucide-react";
 import { BookingSearchForm } from "@/components/booking/booking-search-form";
 import { RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
 import { roomPhotosFor, roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 
-/** Landing booking intent: the hero form's live values, shared with the Featured Stays
- *  cards so a guest who picked dates and then clicks a room keeps them (TEST D).
- *  ponytail: one producer + one consumer; lift to a store if more surfaces need it. */
+import { BookingIntentContext, type BookingIntent } from "./booking-intent-context";
+export type { BookingIntent } from "./booking-intent-context";
 
-export type BookingIntent = { checkIn: string; checkOut: string; guests: number };
-
-const BookingIntentContext = createContext<{ intent: BookingIntent | null; setIntent: (intent: BookingIntent) => void }>({
-  intent: null,
-  setIntent: () => { },
-});
-
-export function BookingIntentProvider({ children }: { children: ReactNode }) {
+export function BookingIntentProvider({ children, maxGuests = 8, timeZone = "Asia/Manila" }: {
+  children: ReactNode; maxGuests?: number; timeZone?: string;
+}) {
   const [intent, setIntent] = useState<BookingIntent | null>(null);
-  return <BookingIntentContext.Provider value={{ intent, setIntent }}>{children}</BookingIntentContext.Provider>;
+  return <BookingIntentContext.Provider value={{ intent, setIntent, maxGuests, timeZone }}>{children}</BookingIntentContext.Provider>;
 }
 
 /** Hero search form wired to the intent context. Dates start empty — the guest's own choice. */
-export function HeroBookingForm({ maxGuests, timeZone }: { maxGuests?: number; timeZone?: string }) {
-  const { setIntent } = useContext(BookingIntentContext);
+export function HeroBookingForm() {
+  const { setIntent, maxGuests, timeZone } = useContext(BookingIntentContext);
   return <BookingSearchForm hero emptyDates onIntentChange={setIntent} maxGuests={maxGuests} timeZone={timeZone} />;
 }
 

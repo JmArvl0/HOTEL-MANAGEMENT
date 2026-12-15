@@ -10,6 +10,62 @@ const monthName = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numer
 const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 const utcDate = (date: string) => new Date(`${date}T00:00:00Z`);
 
+export function offsetDate(date: string, days: number) {
+  const value = utcDate(date);
+  value.setUTCDate(value.getUTCDate() + days);
+  return value.toISOString().slice(0, 10);
+}
+
+/** Shared month and date buttons for the search form and homepage planner. */
+export function StayMonth({ month, onMonth, min, max, start, end, onPick, activeDate, children }: {
+  month: string; onMonth: (month: string) => void; min: string; max?: string;
+  start: string; end: string; onPick: (date: string) => void; activeDate?: string; children?: React.ReactNode;
+}) {
+  const first = utcDate(`${month}-01`);
+  const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  const grid = useRef<HTMLDivElement>(null);
+  const tabDate = activeDate?.startsWith(month) ? activeDate : min.startsWith(month) ? min : `${month}-01`;
+  function move(offset: number) {
+    const next = new Date(first);
+    next.setUTCMonth(next.getUTCMonth() + offset);
+    onMonth(next.toISOString().slice(0, 7));
+  }
+
+  return <>
+    <header>
+      <button type="button" aria-label="Previous month" disabled={month <= min.slice(0, 7)} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
+      <strong aria-live="polite">{monthName.format(first)}</strong>
+      <button type="button" aria-label="Next month" disabled={!!max && month >= max.slice(0, 7)} onClick={() => move(1)}><ChevronRight size={18} /></button>
+    </header>
+    {children}
+    <div className="stay-calendar-grid" ref={grid}>
+      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => <span key={day} aria-hidden="true">{day}</span>)}
+      {Array.from({ length: first.getUTCDay() }, (_, i) => <span key={`blank${i}`} />)}
+      {Array.from({ length: count }, (_, i) => {
+        const date = `${month}-${String(i + 1).padStart(2, "0")}`;
+        return <button key={date} type="button" data-date={date} disabled={date < min || (!!max && date > max)}
+          tabIndex={activeDate && date !== tabDate ? -1 : undefined}
+          aria-label={dayName.format(utcDate(date))} aria-pressed={date === start || date === end}
+          className={date > start && date < end ? "in-range" : ""}
+          onKeyDown={event => {
+            const offset = offsets[event.key];
+            if (!offset) return;
+            event.preventDefault();
+            const next = offsetDate(date, offset);
+            if (next < min || (max && next > max)) return;
+            if (!next.startsWith(month)) onMonth(next.slice(0, 7));
+            requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-date="${next}"]`)?.focus());
+          }} onClick={event => {
+            onPick(date);
+            if (activeDate && event.detail === 0) {
+              requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>("button:not([tabindex])")?.focus());
+            }
+          }}>{i + 1}</button>;
+      })}
+    </div>
+  </>;
+}
+
 export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false }: {
   checkIn: string; checkOut: string; today: string; onChange: (start: string, end: string) => void; hero?: boolean;
 }) {
@@ -22,8 +78,6 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false 
   const [month, setMonth] = useState((checkIn || today).slice(0, 7));
   const [start, setStart] = useState("");
   const editingCheckout = field === "checkOut" && checkIn !== "";
-  const first = utcDate(`${month}-01`);
-  const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
 
   function openCalendar(nextField: NonNullable<typeof field>) {
     setMonth(((nextField === "checkOut" && checkOut) || checkIn || today).slice(0, 7));
@@ -36,11 +90,6 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false 
     setField(null);
     const trigger = field === "checkIn" ? checkInTrigger : field === "checkOut" ? checkOutTrigger : rangeTrigger;
     trigger.current?.focus();
-  }
-
-  function move(offset: number) {
-    first.setUTCMonth(first.getUTCMonth() + offset);
-    setMonth(first.toISOString().slice(0, 7));
   }
 
   return <>
@@ -73,31 +122,14 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false 
       if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
     }}>
       <h2 id={title}>Choose your stay</h2>
-      <header>
-        <button type="button" aria-label="Previous month" disabled={month <= (editingCheckout ? checkIn : today).slice(0, 7)} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
-        <strong aria-live="polite">{monthName.format(first)}</strong>
-        <button type="button" aria-label="Next month" onClick={() => move(1)}><ChevronRight size={18} /></button>
-      </header>
-      <p role="status">{start ? "Choose your check-out date" : "Choose your check-in date"}</p>
-      <div className="stay-calendar-grid">
-        {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => <span key={day} aria-hidden="true">{day}</span>)}
-        {Array.from({ length: first.getUTCDay() }, (_, i) => <span key={`blank${i}`} />)}
-        {Array.from({ length: count }, (_, i) => {
-          const date = `${month}-${String(i + 1).padStart(2, "0")}`;
-          return <button key={date} type="button" disabled={date < today || (editingCheckout && date <= checkIn)}
-            aria-label={dayName.format(utcDate(date))} aria-pressed={date === (start || checkIn) || ((!start || editingCheckout) && date === checkOut)}
-            className={(!start || editingCheckout) && date > checkIn && date < checkOut ? "in-range" : ""}
-            onKeyDown={event => {
-              const offset = offsets[event.key];
-              if (!offset) return;
-              event.preventDefault();
-              dialog.current?.querySelectorAll<HTMLButtonElement>(".stay-calendar-grid button")[i + offset]?.focus();
-            }} onClick={() => {
-              if (!start || date <= start) setStart(date);
-              else { onChange(start, date); close(); }
-            }}>{i + 1}</button>;
-        })}
-      </div>
+      <StayMonth month={month} onMonth={setMonth} min={editingCheckout ? offsetDate(checkIn, 1) : today}
+        start={start || checkIn} end={!start || editingCheckout ? checkOut : ""}
+        onPick={date => {
+          if (!start || date <= start) setStart(date);
+          else { onChange(start, date); close(); }
+        }}>
+        <p role="status">{start ? "Choose your check-out date" : "Choose your check-in date"}</p>
+      </StayMonth>
       <button type="button" className="stay-calendar-cancel" onClick={close}>Cancel</button>
     </dialog>, document.body)}
   </>;
