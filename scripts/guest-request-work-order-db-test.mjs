@@ -28,7 +28,7 @@ try {
   const orderOf = request => row("select * from maintenance_orders where guest_request_id=$1", [request]);
   const requestOf = id => row("select * from guest_requests where id=$1", [id]);
   const roomState = () => row("select status,housekeeping from rooms where id=$1", [f.rooms[0].id]);
-  const events = async order => (await db.query("select event_type from maintenance_order_events where order_id=$1 order by created_at,id", [order])).rows.map(event => event.event_type);
+  const events = async order => (await db.query("select event_type from maintenance_order_events where order_id=$1 order by event_type", [order])).rows.map(event => event.event_type); // events in one transaction share a time, so compare names, not order
   const audits = async order => Number((await row("select count(*) n from audit_logs where entity_type='maintenance_order' and entity_id=$1 and action='maintenance_complete_from_guest_request'", [order])).n);
   // Approval routes the request to Maintenance and opens its work order.
   const approved = async (text = "Shower is cold") => {
@@ -57,7 +57,7 @@ try {
     assert.equal(order.resolution, "Replaced the heater element; hot water tested.");
     assert.equal(order.diagnosis, "Replaced the heater element; hot water tested.");
     assert.ok(order.resolved_at && order.completed_at);
-    assert.deepEqual((await events(order.id)).slice(-2), ["resolved", "closed"]);
+    assert.deepEqual((await events(order.id)).filter(type => type === "resolved" || type === "closed"), ["closed", "resolved"]);
     assert.equal(await audits(order.id), 1);
     assert.deepEqual(await roomState(), room);
     assert.equal(Number((await row("select count(*) n from housekeeping_tasks where source_type='maintenance_order' and source_id=$1", [order.id])).n), 0);
@@ -95,7 +95,7 @@ try {
     await complete(id);
     const order = await orderOf(id);
     assert.deepEqual([order.status, order.resolution, order.completed_by], ["completed", "Tightened", tech]);
-    assert.deepEqual((await events(order.id)).slice(-1), ["closed"]);
+    assert.deepEqual((await events(order.id)).filter(type => type === "resolved" || type === "closed"), ["closed"], "no second resolved event");
   });
 
   await test("starting a request and the three-argument call still work", async () => {

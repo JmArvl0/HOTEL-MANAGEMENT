@@ -92,3 +92,4 @@ jobs:
           node scripts/booking-email-verification-db-test.mjs
           node scripts/hold-and-identity-retention-db-test.mjs
           node scripts/guest-request-work-order-db-test.mjs
+          node scripts/maintenance-request-room-db-test.mjs

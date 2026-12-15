@@ -12,7 +12,9 @@ maintenance guest request close its linked work order with a required repair not
 3,321 tests, build, audit 0, DB 35 pass with the known 10 failures, browser 72/72.
 Findings: Maintenance has no Guest Requests screen today, so the old bug was reachable only
 through the API; approving a maintenance request fails when its reservation has a room id but
-no room number (pre-existing, not fixed). Not merged or deployed.
+no room number. Fixed the same day by `20261215110000` (room number from the room record,
+null-only backfill with an audit row; `scripts/maintenance-request-room-db-test.mjs`). Still open:
+a booking with no room at all cannot open a maintenance work order. Not merged or deployed.
 
 ## Owner business performance (2026-12-15, branch `owner-dashboard`)
 

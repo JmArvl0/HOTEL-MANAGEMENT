@@ -1721,6 +1721,15 @@ it from Maintenance orders so the room checks run). Room state never changes her
 cleanup task is created. The Guest Requests screens ask Maintenance "What did you repair?"
 before completing. Orders already left open before this migration are not changed.
 
+**Maintenance request approval with a missing room number (2026-12-15, migration
+`20261215110000_maintenance_request_room_number`).** Approving a maintenance guest request
+opens its work order through `create_maintenance_for_guest_request`, which copied the
+booking's `room_number`. A booking with `room_id` but no `room_number` made the approval fail
+(the work order's room number is required). The number now comes from `rooms.number`, then the
+booking's copy. The migration also fills `reservations.room_number` from the room where it is
+empty (never overwriting) and writes one `backfill_reservation_room_number` audit row with the
+filled booking ids. A booking with no room at all still cannot open a work order.
+
 ### 7.7 Guest requests (structured, batched, approved)
 
 Chosen at booking (`request_options`) and auto-filed when a website reservation confirms
