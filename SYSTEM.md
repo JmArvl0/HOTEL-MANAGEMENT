@@ -2398,6 +2398,29 @@ departures, and a read-only Financial position. It uses the same `/api/staff/com
 payload; `lib/command-center.ts` low-stock rows now include `reorderPoint`. The Scan QR action
 is no longer on the Owner home. Prototype: `/prototypes/owner-dashboard` (development only).
 
+**Owner business performance (2026-12-15, branch `owner-dashboard`).** Above that layout the
+Owner home now shows "How the business is doing" (`components/owner/business-performance.tsx`,
+CSS module). Data comes from `GET /api/owner/performance` (Owner only; every other role gets 403;
+errors return a short 503) via `lib/analytics/performance-data.ts` and the pure
+`lib/analytics/performance.ts`. No migration; it reads `reservations` and `rooms` with the
+service-role client.
+- Room revenue per night uses the agreed nightly price (`agreedNightPrice` in
+  `lib/analytics/revenue.ts`, shared with the Revenue Forecast), else the stay total spread
+  evenly; it includes VAT and service charge. Nights up to tonight count confirmed, checked-in
+  and checked-out stays; future nights count confirmed and checked-in only.
+- KPI cards (occupancy, ADR, RevPAR, room revenue) for Tonight or This month, with change chips
+  vs the same night last week / last month / last year, or the same days last month / last year.
+  Rooms in service = rooms not administratively inactive. Periods before the first booking show
+  "No data" (not enough history), never zero.
+- Revenue trend (last 30 or 90 nights, ending last night) against the period before, with a
+  table view; Next 30 nights on the books (links to the Revenue Forecast tab); booking sources
+  by revenue share for bookings made in the period (cancelled and pending left out; a missing
+  source shows as "Not recorded"; OTA sources are not recorded today); cancellation and
+  no-show rates for bookings due to arrive in the period vs the period before (links to the
+  Occupancy tab, where the cancellation forecast card lives).
+- The old Owner snapshot title is now "Operations today" and its occupancy card reads "Guests in
+  house now", so it is not confused with rooms sold for tonight.
+
 
 ### 7.13 Innovation layer — Predictive Analytics, Gemini AI assistance, QR operations
 

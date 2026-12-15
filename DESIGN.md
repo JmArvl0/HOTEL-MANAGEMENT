@@ -946,6 +946,13 @@ room-mix donut — only composition differs:
   the Manager command center. Uses the shell tokens (`--ds/--ds2/--dl/--dt/--dm`) with §21
   severity chips; every button is at least 44px; rows stack with full-width actions at
   ≤680px; lists show four rows then "Show all n".
+- **Owner business performance (2026-12-15):** top of the Owner home. Shell tokens only, plus
+  the Owner home's existing good/watch pair (§21) for change chips, which always carry an arrow
+  and signed text. KPI cards: 16px radius, big tabular numbers, small chips. Trend chart: current
+  period `#176773` light / `#7ea4e8` dark, earlier period gray dashed (`#94a3b8` / `#5b6472`);
+  checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
+  table view). Segmented controls and links are 44px; entry motion is a short rise, off under
+  reduced motion; skeleton while loading. No new tokens.
 - **Front Desk:** arrivals/departures queue panel replaces the chart;
   compact room-mix donut kept for assignment decisions.
 - **Accounting:** financial card set (pending verifications with oldest-age

@@ -41,7 +41,7 @@ describe("OwnerCommandCenter", () => {
   it("shows occupancy and the Owner decision count from the live payload", () => {
     renderCenter();
     expect(screen.getByText("78%")).toBeTruthy();
-    expect(screen.getByText("39 of 50 serviceable rooms")).toBeTruthy();
+    expect(screen.getByText("39 of 50 rooms occupied right now")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Requires your decision" })).toBeTruthy();
     expect(screen.getByText("4 Owner-level items. Department teams keep execution.")).toBeTruthy();
   });
