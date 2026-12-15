@@ -9,7 +9,7 @@ import { buildBriefInput, formatBriefInput, getBriefIndicators, type BriefIndica
 
 /**
  * HAVEN AI daily operations brief. One Gemini call per hotel day (cached
- * per server instance); an explicit refresh is rate-limited. The brief is
+ * per server instance). All generations are limited, with a tighter refresh limit. The brief is
  * always derived from HAVEN's own analytics output.
  */
 
@@ -41,7 +41,8 @@ export async function GET(request: NextRequest) {
     return publicJson({ data: cachedBrief.brief, indicators: cachedBrief.indicators, model: cachedBrief.model, generatedAt: cachedBrief.generatedAt, cached: true });
   }
 
-  if (refresh && await aiRateLimited(session.userId, "brief", 3, 10)) {
+  if (await aiRateLimited(session.userId, "brief", 20, 60) ||
+      (refresh && await aiRateLimited(session.userId, "brief", 3, 10))) {
     await recordAiInteraction({ userId: session.userId, role: session.role, feature: "brief", toolCalls: [], status: "rate_limited" });
     return publicJson({ error: "Brief refresh limit reached. Try again in a few minutes." }, { status: 429 });
   }

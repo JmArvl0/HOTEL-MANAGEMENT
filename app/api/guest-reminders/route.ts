@@ -1,3 +1,4 @@
+import { cronSecretMatches } from "@/lib/cron-auth";
 import { logServerError, publicJson } from "@/lib/server-errors";
 
 import { reconcileXenditAttempts } from "@/lib/xendit-store";
@@ -24,8 +25,7 @@ import { scheduleFleetDelivery } from "@/lib/fleet-delivery";
 const AUTHORIZED_ROLES = new Set(["manager", "owner", "admin"]);
 
 async function authorized(request: NextRequest): Promise<boolean> {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (secret && request.headers.get("authorization") === `Bearer ${secret}`) return true;
+  if (cronSecretMatches(request)) return true;
   if (request.method === "GET") return false;
   const session = await getServerSession(authOptions);
   return Boolean(session && !session.user.disabled && !session.user.otpPending && AUTHORIZED_ROLES.has(session.user.role));

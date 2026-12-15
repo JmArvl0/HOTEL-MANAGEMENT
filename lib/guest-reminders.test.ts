@@ -136,8 +136,7 @@ describe("runGuestReminders", () => {
 // Route + migration contracts, pinned against source like tax-documents.test.ts.
 describe("guest reminder route and migration contract", () => {
   it("guards the cron route with CRON_SECRET bearer or manager/owner/admin session", () => {
-    expect(routeSource).toContain("CRON_SECRET");
-    expect(routeSource).toContain('request.headers.get("authorization")');
+    expect(routeSource).toContain("cronSecretMatches(request)");
     expect(routeSource).toContain('new Set(["manager", "owner", "admin"])');
     expect(routeSource).toContain("runGuestReminders");
   });

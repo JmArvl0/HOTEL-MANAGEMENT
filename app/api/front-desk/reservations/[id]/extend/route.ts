@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { STAY_EXTENSION_HOLD_MESSAGE } from "@/lib/error-messages";
 import { validationBody } from "@/lib/errors";
 import { roomHeldConflict } from "@/lib/front-desk-room-conflict";
-import { publicJson } from "@/lib/server-errors";
+import { logServerError, publicJson } from "@/lib/server-errors";
 import { supabase } from "@/lib/supabase";
 
 const allowed = new Set(["front_desk"]);
@@ -35,13 +35,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     switch (error.message) {
       case "EXTENSION_REQUIRES_ROOM_CHANGE":
-        return publicJson({ code: error.message, error: "The assigned room conflicts with a future stay. Coordinate a room change or choose another date." }, { status: 409 });
+        return publicJson({ code: "EXTENSION_REQUIRES_ROOM_CHANGE", error: "The assigned room conflicts with a future stay. Coordinate a room change or choose another date." }, { status: 409 });
       case "EXTENSION_INVENTORY_UNAVAILABLE":
-        return publicJson({ code: error.message, error: "No room of this type is free for the added nights. Other bookings already hold the remaining rooms; choose an earlier checkout date." }, { status: 409 });
+        return publicJson({ code: "EXTENSION_INVENTORY_UNAVAILABLE", error: "No room of this type is free for the added nights. Other bookings already hold the remaining rooms; choose an earlier checkout date." }, { status: 409 });
       case "INVALID_EXTENSION_DATE":
-        return publicJson({ code: error.message, error: "The new checkout must be later than the current checkout." }, { status: 409 });
+        return publicJson({ code: "INVALID_EXTENSION_DATE", error: "The new checkout must be later than the current checkout." }, { status: 409 });
       case "EXTENSION_IDEMPOTENCY_CONFLICT":
-        return publicJson({ code: error.message, error: "This extension attempt cannot be reused. Review the current checkout date and folio before trying again." }, { status: 409 });
+        return publicJson({ code: "EXTENSION_IDEMPOTENCY_CONFLICT", error: "This extension attempt cannot be reused. Review the current checkout date and folio before trying again." }, { status: 409 });
       case "EXTENSION_FORBIDDEN":
         return publicJson({ error: "Stay-extension access required." }, { status: 403 });
       case "RESERVATION_NOT_IN_HOUSE":
@@ -53,6 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   if (error || !data?.[0]) {
+    if (error) logServerError("front-desk.extend", error);
     return publicJson({ error: "Could not confirm the extension. Retry with the same details to recover the result." }, { status: 503 });
   }
   return publicJson({ data: data[0] });

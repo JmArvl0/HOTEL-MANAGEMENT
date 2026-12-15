@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { getAuthenticatedSession } from "@/lib/authorization";
 import { scheduleGuestStayEmail, sendCheckoutReceiptEmail } from "@/lib/guest-stay-emails";
-import { publicJson } from "@/lib/server-errors";
+import { logServerError, publicJson } from "@/lib/server-errors";
 import { supabase } from "@/lib/supabase";
 
 const checkoutRequest = z.object({ idempotencyKey: z.string().uuid() });
@@ -39,8 +39,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return publicJson({ error: "Only Front Desk can perform this action. Ask Front Desk for help." }, { status: 403 });
   }
   if (error) {
-    const message = Object.hasOwn(checkoutErrors, error.message) ? checkoutErrors[error.message] : null;
-    if (message) return publicJson({ error: message, code: error.message }, { status: 409 });
+    const code = Object.keys(checkoutErrors).find(key => key === error.message);
+    if (code) return publicJson({ error: checkoutErrors[code], code }, { status: 409 });
+    logServerError("front-desk.checkout", error);
     return publicJson({ error: "We couldn’t confirm checkout. Refresh the booking or retry this checkout.", outcome: "unknown" }, { status: 503 });
   }
   // Receipt email is sent after the response; it skips unless the folio is settled.

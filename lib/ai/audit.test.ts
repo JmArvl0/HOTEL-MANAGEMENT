@@ -54,6 +54,19 @@ describe("audit: module_assistant feature", () => {
     expect(fake.db.ai_interactions[0]).not.toHaveProperty("module_id");
   });
 
+  it("counts placement reads separately from questions on the original Ask schema", async () => {
+    await recordAiInteraction({ userId: "u1", role: "front_desk", feature: "placement_read", toolCalls: [], status: "ok" });
+    const row = fake.db.ai_interactions[0];
+    expect(row).toMatchObject({ feature: "ask", tool_calls_used: ["read_placement"] });
+    expect(row).not.toHaveProperty("module_id");
+    // The fake compares literal filter strings, unlike PostgREST's JSONB comparison.
+    row.tool_calls_used = JSON.stringify(row.tool_calls_used);
+    row.created_at = new Date().toISOString();
+    expect(await aiRateLimitStatus("u1", "placement_read", 1, 60)).toBe("limited");
+    expect(await aiRateLimitStatus("u1", "ask", 1, 10)).toBe("allowed");
+    expect(await aiRateLimitStatus("u2", "placement_read", 1, 60)).toBe("allowed");
+  });
+
   it("records module_assistant with rate_limited status", async () => {
     await recordAiInteraction({
       userId: "u1",

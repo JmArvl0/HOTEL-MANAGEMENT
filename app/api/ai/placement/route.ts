@@ -48,6 +48,11 @@ export async function GET(request: NextRequest) {
   const moduleName = request.nextUrl.searchParams.get("module") ?? "";
   const auth = await authorizedPlacement(moduleName);
   if (auth.error) return auth.error;
+  // One read budget per account across all placements, separate from paid questions.
+  const rate = await aiRateLimitStatus(auth.userId!, "placement_read", 20, 60);
+  if (rate === "limited") return NextResponse.json({ error: "HAVEN AI usage limit reached. Try again later." }, { status: 429 });
+  if (rate === "unavailable") return NextResponse.json({ error: "AI usage controls are unavailable." }, { status: 503 });
+
   const context = await buildPlacementFacts(auth.role!, moduleName);
   const result = context.kind === "supported" ? await readPlacementResult(auth.role!, moduleName) : null;
   const state = context.kind === "supported" && result ? classifyPlacementResult(result, context.sourceVersion) : "unavailable";
@@ -59,6 +64,8 @@ export async function GET(request: NextRequest) {
   const evidence = safeState === "current" && context.kind === "supported" ? context.facts.find((fact) => fact.id === validFactIds[0]) : null;
   const recommendation = action && (safeState === "current" || safeState === "stale")
     ? `${action.action}. ${evidence ? `${evidence.label}: ${evidence.display}. ` : ""}${action.rationale}` : null;
+  const audited = await recordAiInteraction({ userId: auth.userId!, role: auth.role!, feature: "placement_read", toolCalls: [], status: "ok" });
+  if (!audited.ok) return NextResponse.json({ error: "AI usage controls are unavailable." }, { status: 503 });
   const factIds = safeState === "current" ? validFactIds : [];
   return NextResponse.json({ data: {
     module: moduleName, purpose: auth.placement!.purpose, description: auth.placement!.description,

@@ -3121,19 +3121,23 @@ fires daily at 01:05 UTC (≈09:05 Manila). Sends are idempotent (§9
 `guest_reminder_deliveries`); failures mark the delivery row and never touch the reservation.
 
 **AI assistance** (`/api/ai`, §7.13; **manager/owner/admin only**, `guardAiSession`): `GET /brief`
-(cached daily brief, `?refresh=1` rate-limited); `POST /ask` (question + short history → tool-loop
+(daily cache, 20 generations per user per hour, 3 per 10 minutes for `?refresh=1`)
+and `POST /ask` (question + short history → tool-loop
 answer with tool provenance); `POST /explain` (type ∈ occupancy/housekeeping/inventory/maintenance
 — server rebuilds the forecast context); `POST /report-summary` (AI-assisted summary of a hotel
 day's report). These endpoints return tool-specific fallback responses when Gemini is down.
 
 **Staff module assistance** uses separate authorization. The drawer calls
 `GET /api/ai/placement?module=...` for the signed-in role's purpose and available
-aggregate facts. This read makes no Gemini request. `POST /api/ai/placement`
+aggregate facts. This read makes no Gemini request. Each account can make 20 reads
+per hour across modules, counted separately from questions. `POST /api/ai/placement`
 runs only after staff choose Ask, validates the hotel question, and grounds
 numeric claims in the permitted facts. The separate `POST /api/ai/module/[module]`
 uses a server-owned topic and module-specific role check. It reserves usage
 and audits through `20261118010000_ai_module_assistants.sql`. Both paths are
 advisory. The dedicated Manager HAVEN AI page and Guest concierge are separate.
+The concierge selects the signed-in guest’s earliest eligible stay by check-in date.
+Only the server attaches a reservation ID to service drafts. Guests confirm separately.
 See [AI placement](docs/ai-placement-by-account.md) for the design brief.
 
 **QR operations** (`/api/qr`, §7.13): `POST /resolve` (token → role-aware resolution with current

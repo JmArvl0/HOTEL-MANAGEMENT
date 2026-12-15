@@ -36,7 +36,7 @@ const QUICK_STARTS = [
   "I need extra towels please",
 ];
 
-export default function GuestAiConciergePanel({ reservationId }: { reservationId?: string }) {
+export default function GuestAiConciergePanel() {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -68,7 +68,6 @@ export default function GuestAiConciergePanel({ reservationId }: { reservationId
         body: JSON.stringify({
           question: q,
           history: next.slice(-6).map((t) => ({ role: t.role, text: t.text.slice(0, 600) })),
-          reservationId,
         }),
       });
       const payload = (await readResponse(response)) as { data?: Reply; message?: string; error?: string };

@@ -10,6 +10,7 @@ import { supabase } from "@/lib/supabase";
 export type AiFeature =
   | "brief"
   | "ask"
+  | "placement_read"
   | "explain"
   | "report_summary"
   | "executive_shift_summary"
@@ -52,10 +53,16 @@ function demoKey(userId: string, feature: AiFeature, moduleId?: string): string 
   return moduleId ? `${userId}:${feature}:${moduleId}` : `${userId}:${feature}`;
 }
 
+// The deployed Ask audit schema predates module_id. A server-owned tool name
+// separates drawer reads from questions without requiring the module RPC.
+const placementTools = ["read_placement"];
+
 function supabaseKey(userId: string, feature: AiFeature, moduleId?: string) {
   const client = supabase;
   if (!client) throw new Error("supabase not configured");
-  const q = client.from("ai_interactions").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("feature", feature);
+  const q = client.from("ai_interactions").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("feature", feature === "placement_read" ? "ask" : feature);
+  if (feature === "placement_read") q.eq("tool_calls_used", JSON.stringify(placementTools));
+  if (feature === "ask") q.neq("tool_calls_used", JSON.stringify(placementTools));
   if (moduleId) q.eq("module_id", moduleId);
   return q;
 }
@@ -65,7 +72,8 @@ export async function recordAiInteraction(record: AiInteractionRecord): Promise<
   if (!client) {
     const key = demoKey(record.userId, record.feature, record.moduleId);
     const now = Date.now();
-    const counts = (demoCounts.get(key) ?? []).filter((time) => now - time < 60_000);
+    // Retain the longest AI window. Each read filters to its own limit.
+    const counts = (demoCounts.get(key) ?? []).filter((time) => now - time < 60 * 60_000);
     counts.push(now);
     demoCounts.set(key, counts);
     return { ok: true };
@@ -73,8 +81,8 @@ export async function recordAiInteraction(record: AiInteractionRecord): Promise<
   const { error } = await client.from("ai_interactions").insert({
     user_id: record.userId,
     role: record.role,
-    feature: record.feature,
-    tool_calls_used: record.toolCalls,
+    feature: record.feature === "placement_read" ? "ask" : record.feature,
+    tool_calls_used: record.feature === "placement_read" ? placementTools : record.toolCalls,
     status: record.status,
     model: record.model ?? null,
     latency_ms: record.latencyMs ?? null,

@@ -1,5 +1,10 @@
 # AI Session Handoff
 
+## Cron and AI security (2026-12-15)
+
+Local branch `codex/haven-security-cleanups` has the cron, concierge, rate limit and error handling changes.
+See [verified results](Sessions/Codex/2026-12-15%20-%20Cron%20and%20AI%20Security.md). No migration or deployment.
+
 ## Lint cleanup (2026-12-14)
 
 Local branch `codex/haven-lint-cleanup` starts at the Task 1 and 2 merge `1480b73b`. All 3,152 tests and the production build passed.
