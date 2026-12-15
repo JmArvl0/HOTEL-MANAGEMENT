@@ -1,5 +1,20 @@
 # AI Session Handoff
 
+## Release batch: Front Desk Today, dev audit, Preview fix (2026-12-15)
+
+Merged into `main` with the Owner's approval: `front-desk-dashboard`, `fix-dev-audit` and
+`fix-supabase-preview-reviews`. **No database update is needed; deploy any time.**
+
+- Front Desk "Today" panel on the Front Desk and Manager home (`GET /api/front-desk/today`,
+  `lib/front-desk-today.ts`): late arrivals, payment due, VIP flags and notes, transfers, ready rooms
+  per room type with a shortage warning, stays still to check out. Manager sees no amounts. No migration.
+- Dev audit: `fix-dev-audit`'s lockfile conflicted with main's own audit, so the lockfile was rebuilt from
+  main's with `npm audit fix` (no `--force`). `npm audit` reports 0.
+- Supabase Preview: the pre-step `20260826125340_normalize_legacy_room_ids` now also converts legacy uuid
+  guest and reservation IDs to text. Production already has this version in its ledger and uses text IDs,
+  so nothing runs or changes there. CI replays the case with `--legacy-guest-ids`.
+- Not checked yet: the Today panel on the live site while signed in.
+
 ## Security integration (2026-12-15)
 
 All 194 migration versions matched the hosted database after the maintenance procedure fix.
