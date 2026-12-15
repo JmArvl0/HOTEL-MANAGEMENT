@@ -86,3 +86,4 @@ jobs:
           node scripts/hotel-breakfast-db-test.mjs
           node scripts/inventory-replenishment-db-test.mjs
           node scripts/booking-email-verification-db-test.mjs
+          node scripts/hold-and-identity-retention-db-test.mjs

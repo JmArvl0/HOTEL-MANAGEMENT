@@ -49,6 +49,18 @@ describe("breakfast through the current booking entry point", () => {
     }));
   });
 
+  it("returns a friendly 429 when this guest has three active holds", async () => {
+    state.rpc.mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "HOLD_LIMIT_REACHED" } });
+    const response = await POST(request({ ...details, userId: "someone-else" }));
+    expect(state.rpc).toHaveBeenLastCalledWith("create_booking_hold_attempt", expect.objectContaining({ p_user: "guest-1" }));
+    expect(response.status).toBe(429);
+    expect(await response.json()).toMatchObject({
+      error: "You already have rooms on hold. Finish or cancel one of those bookings first.",
+      code: "HOLD_LIMIT_REACHED",
+    });
+  });
+
   it("recovers a prior successful hold even after breakfast is disabled", async () => {
     state.enabled = false;
     state.rpc.mockResolvedValueOnce({ data: { token: "original-hold" }, error: null });

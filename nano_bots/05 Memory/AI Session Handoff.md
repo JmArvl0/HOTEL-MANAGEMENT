@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Guest hold cap and identity retention (2026-12-14)
+
+Local branch `codex/haven-holds-identity-retention` from main at `c0cf8c74`. Before deploying this branch apply
+`20261214010000_guest_hold_limit` and `20261214020000_identity_media_retention` in order. No live changes.
+The Admin/Owner cleanup defaults to preview. Guest ID files without verified historical reservation links stay untouched.
+See [[2026-12-14 - Hold Limit and Identity Retention]] for checks, paths and the private bucket inventory.
+
 ## Lint cleanup (2026-12-14)
 
 Local branch `codex/haven-lint-cleanup` starts at the Task 1 and 2 merge `1480b73b`. All 3,152 tests and the production build passed.
