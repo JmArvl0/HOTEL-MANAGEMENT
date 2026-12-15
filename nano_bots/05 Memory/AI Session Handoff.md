@@ -1,5 +1,11 @@
 # AI Session Handoff
 
+## Database security check (2026-12-15)
+
+`codex/haven-security-check` adds a SELECT-only report and a CI check on a local migration replay.
+Apply `20261215010000_restrict_public_function_execute.sql` to remove ten historical PUBLIC grants before expecting an empty permissions report. No hosted checks or changes.
+See [[2026-12-15 - Database Security Check]] and `docs/runbooks/security-check.md`.
+
 ## Lint cleanup (2026-12-14)
 
 Local branch `codex/haven-lint-cleanup` starts at the Task 1 and 2 merge `1480b73b`. All 3,152 tests and the production build passed.
