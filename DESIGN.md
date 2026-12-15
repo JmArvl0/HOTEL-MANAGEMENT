@@ -924,6 +924,10 @@ room-mix donut — only composition differs:
   visually (`order:-1`, DOM unchanged) with approvals, escalations, and a
   Predictive Insights link; occupancy-area chart retained (only role with
   one, plus Owner Reports).
+- **Front Desk Today panel (2026-12-15):** sits under the Front Desk metric cards and under
+  the Manager command center. Uses the shell tokens (`--ds/--ds2/--dl/--dt/--dm`) with §21
+  severity chips; every button is at least 44px; rows stack with full-width actions at
+  ≤680px; lists show four rows then "Show all n".
 - **Front Desk:** arrivals/departures queue panel replaces the chart;
   compact room-mix donut kept for assignment decisions.
 - **Accounting:** financial card set (pending verifications with oldest-age

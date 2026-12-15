@@ -1389,6 +1389,19 @@ previously issued legacy folios. Staff can issue the folio from the booking if
 automatic issuance fails. The migration is
 `20261201020000_automatic_checkout_folios.sql`.
 
+**Front Desk Today list (2026-12-15, branch `front-desk-dashboard`):** The Front Desk
+home and the Manager home show a "Today" panel fed by `GET /api/front-desk/today`
+(Front Desk and Manager only; `lib/front-desk-today.ts`, plain reads, no migration).
+It lists late arrivals (past their expected arrival time, most overdue first),
+arrivals that owe money or an unpaid website deposit, active guest flags (never the
+restricted note), guest notes and booking requests, today's pickups, drop-offs and
+return trips, arrivals against ready rooms per room type with a warning when a type
+is short, and stays still to check out (past check-out date first, then balance).
+Front Desk rows open check-in, payment, check-out or the room rack; the Manager sees
+the same lists without amounts and with "Open booking" only. Empty sections are
+hidden; when nothing is waiting the panel shows one "All clear" line. It reloads
+after check-in, payment or check-out and every two minutes.
+
 **Arrival room suggestions (2026-12-06, local):** For a confirmed stay that has no room, `GET /api/front-desk/reservations/[id]/arrival-rooms` (Front Desk only) calls `front_desk_arrival_room_suggestions` (migration `20261201040000`). It lists active rooms that `room_is_sellable` accepts for the arrival night and that no other active assignment occupies during any night of the stay. The reserved type is listed first, then ready-now rooms. A room that is dirty today but will be cleaned before arrival is listed as "Ready by arrival". The arrival dialog uses this list, falling back to the ready-now list when it is empty. Physical readiness is rechecked at check-in (`ROOM_NOT_READY`, `ROOM_UNDER_MAINTENANCE`, `ROOM_ALREADY_ASSIGNED`), and the in-house move picker keeps its ready-now rule. Verified by `scripts/arrival-room-suggestions-db-test.mjs` (9 checks) and `lib/arrival-room-suggestions.test.ts`.
 
 **Front Desk arrival checklist (2026-12-01, local):** The guided arrival
