@@ -946,6 +946,12 @@ room-mix donut — only composition differs:
   the Manager command center. Uses the shell tokens (`--ds/--ds2/--dl/--dt/--dm`) with §21
   severity chips; every button is at least 44px; rows stack with full-width actions at
   ≤680px; lists show four rows then "Show all n".
+- **Maintenance home (2026-12-15):** top of the Maintenance Dashboard and of the Manager's
+  Maintenance section. Same card language as the Owner business view (16px cards, big tabular
+  numbers, small chips) on the shell tokens with the Front Desk Today §21 status pairs; every
+  chip carries an icon or words. Work-order rows are full-width 64px buttons with a room badge;
+  all taps are at least 44px; empty sections are hidden and a single "All clear" line replaces
+  them. Short rise on entry, off under reduced motion; skeleton while loading. No new tokens.
 - **Owner business performance (2026-12-15):** top of the Owner home. Shell tokens only, plus
   the Owner home's existing good/watch pair (§21) for change chips, which always carry an arrow
   and signed text. KPI cards: 16px radius, big tabular numbers, small chips. Trend chart: current

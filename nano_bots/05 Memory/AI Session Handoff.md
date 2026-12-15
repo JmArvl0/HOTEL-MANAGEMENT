@@ -1,5 +1,19 @@
 # AI Session Handoff
 
+## Maintenance home and request-to-work-order fix (2026-12-15, branch `maintenance-dashboard`)
+
+Maintenance Dashboard (and the top of the Manager's Maintenance section) shows "What to fix
+first": open work orders with arriving-guest and in-room flags first, KPI cards (open, arriving,
+critical/urgent, oldest open), preventive service due from the existing equipment register (read
+only; no schedule model added because schedule creation was retired on 2026-11-23) and repeat
+problems (same room and category, 2+ in 90 days). Migration `20261215100000` makes completing a
+maintenance guest request close its linked work order with a required repair note
+(`scripts/guest-request-work-order-db-test.mjs`, also in CI). Checks: tsc 0, lint 0 errors,
+3,321 tests, build, audit 0, DB 35 pass with the known 10 failures, browser 72/72.
+Findings: Maintenance has no Guest Requests screen today, so the old bug was reachable only
+through the API; approving a maintenance request fails when its reservation has a room id but
+no room number (pre-existing, not fixed). Not merged or deployed.
+
 ## Owner business performance (2026-12-15, branch `owner-dashboard`)
 
 The Owner home now opens with "How the business is doing": KPI cards (occupancy, ADR,

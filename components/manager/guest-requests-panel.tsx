@@ -15,6 +15,7 @@ import { requestLabel } from "@/lib/request-options";
 import { requestCode } from "@/lib/request-batches";
 import type { RequestableStock } from "@/lib/inventory-request-options";
 import type { Role } from "@/lib/types";
+import { askRepairNote } from "@/components/maintenance/repair-note";
 import "./guest-requests-premerge.css";
 
 // Guest-request review workspace. Customer submissions arrive as batches (one
@@ -145,7 +146,10 @@ export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; o
     && item.department === role
     && ["housekeeping", "maintenance", "front_desk"].includes(role);
   async function progress(item: StaffRequest, action: "start" | "complete") {
-    const response = await fetchPublic(`/api/guest-requests/${item.id}/progress`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+    // Maintenance records what was repaired: it closes the request's linked work order.
+    const repairNote = action === "complete" && role === "maintenance" ? await askRepairNote(dialogs, item.request) : undefined;
+    if (repairNote === null) return;
+    const response = await fetchPublic(`/api/guest-requests/${item.id}/progress`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, repairNote }) });
     const body = await readResponse(response);
     if (!response.ok) { notify(body.error ?? "Unable to update this request.", body.outcome === "unknown" ? "warning" : "error"); return; }
     notify(action === "start" ? "Request started." : "Request completed.");

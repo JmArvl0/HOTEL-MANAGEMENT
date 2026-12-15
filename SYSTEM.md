@@ -1691,6 +1691,36 @@ preventive scheduling. The Maintenance workspace reads existing links through
 service on an existing linked order, preserving service evidence and the audit
 log. Hotel work-order diagnosis and room inspection govern room serviceability.
 
+**Maintenance home (2026-12-15, branch `maintenance-dashboard`).** The Maintenance Dashboard
+opens with "What to fix first" (`components/maintenance/maintenance-home-panel.tsx`); the
+Manager sees the same panel at the top of the Maintenance section. Data: `GET
+/api/maintenance/home` (Maintenance and Manager only, read only; other roles 403; errors a
+short 503) via `lib/maintenance-home.ts`.
+- Open work orders (open, assigned, in progress, waiting for parts, deferred) are sorted:
+  a guest arriving today in that room (pending/confirmed reservation with `check_in` today),
+  then a guest in the room now (room status occupied), then room blocked by diagnosis, then
+  priority and age. Chips say it in words.
+- KPI cards: open orders, orders in arriving rooms, critical/urgent (plus high and waiting),
+  and the oldest open order in hotel days.
+- Preventive service due: overdue or due within 7 days, read only from the existing
+  equipment register (`maintenance_assets.next_service_date`). No schedule model was added,
+  because the 2026-11-23 Hotel subsystem decision retired schedule creation in this app.
+- Repeat problems: same room and same category (case-insensitive) two or more times in 90
+  days, cancelled orders left out.
+- Empty sections are hidden; with nothing to do it shows one "All clear" line.
+
+**Completing a maintenance request closes its work order (2026-12-15, migration
+`20261215100000_guest_request_closes_work_order`).** `staff_progress_guest_request` gains an
+optional `p_repair_note` (the three-argument form is replaced; three-argument calls still work
+through the default). When Maintenance completes a request, each linked open work order is
+resolved with the note (also used as the diagnosis when none exists) and completed, with
+`resolved` and `closed` events and one `maintenance_complete_from_guest_request` audit row. It
+is refused, with nothing changed, when the note is missing (`REPAIR_NOTE_REQUIRED`), the order
+belongs to another technician, or the order blocks its room (`WORK_ORDER_BLOCKS_ROOM`: resolve
+it from Maintenance orders so the room checks run). Room state never changes here and no
+cleanup task is created. The Guest Requests screens ask Maintenance "What did you repair?"
+before completing. Orders already left open before this migration are not changed.
+
 ### 7.7 Guest requests (structured, batched, approved)
 
 Chosen at booking (`request_options`) and auto-filed when a website reservation confirms
