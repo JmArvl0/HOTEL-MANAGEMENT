@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
 import { BookingStaySummary } from "@/components/booking/booking-stay-summary";
 import { breakfastLine } from "@/lib/breakfast";
-import { HoldCountdown } from "@/components/booking/hold-countdown";
+import { HeldStayHeader } from "@/components/booking/held-stay-header";
 import { calculateNights, depositPolicyLabel, formatPeso, getOwnedHold, policyFromSnapshot, transportTotal } from "@/lib/booking";
 import { XenditCheckout, XenditPaymentBreakdown, XenditPaymentChoice } from "@/components/booking/xendit-checkout";
 import { PaymentRecovery } from "@/components/booking/payment-recovery";
@@ -28,14 +28,14 @@ const depositBody = xenditReady
   ? <XenditCheckout holdToken={token} amount={deposit} />
   : <PaymentRecovery title="Online checkout unavailable" detail="Try again or contact Front Desk for help with your reservation." />;
 const stage = (
-  <section className={`booking-stage customer-booking-stage-inner${xendit ? " payment-checkout-stage" : ""}`}>
-    <div className="booking-payment-main">
-      {!xendit && <p className="eyebrow">Reservation deposit</p>}
-      <h1>{xendit ? "Complete your reservation." : "Secure your stay."}</h1>
-      <HoldCountdown expiresAt={hold.expires_at} recoveryUrl={recovery} />
+  <section className="booking-stage customer-booking-stage-inner held-stay payment-checkout-stage">
+    <div className="booking-payment-main" id="payment-options">
+      <HeldStayHeader title="Reservation payment" expiresAt={hold.expires_at} recoveryUrl={recovery}
+        roomType={hold.room_type} roomNumber={hold.selected_room_number} />
       {depositBody}
     </div>
     <BookingStaySummary
+      id="stay-summary"
       roomNumber={hold.selected_room_number ?? undefined}
       roomType={hold.room_type}
       checkIn={hold.check_in}
@@ -56,8 +56,9 @@ const stage = (
         </p>}
         {hold.transportation_preferences && <p><strong>Transportation requested.</strong> Your ride fare will be confirmed separately and added to your stay folio.</p>}
         {(requested.length > 0 || hold.special_requests) && <p><strong>Stay requests:</strong> {[...requested, hold.special_requests].filter(Boolean).join(", ")}. Subject to availability and hotel confirmation.</p>}
-        <p>{xendit ? "Your reservation is confirmed after your payment is verified." : "Your reservation will be confirmed only after the required deposit has been verified."}</p>
+        <p>We’ll confirm your reservation after your payment is verified.</p>
         {!xenditReady && <small>The remaining balance will be settled {policy.remainingBalanceDue.toLowerCase()}.</small>}
+        <a className="held-stay-return" href="#payment-options">Back to payment</a>
       </>}
     />
   </section>

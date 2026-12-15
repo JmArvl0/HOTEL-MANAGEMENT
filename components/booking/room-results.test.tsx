@@ -34,6 +34,36 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("guest room comparison", () => {
+  it("sorts by the whole stay or capacity, keeps sold-out rooms last and preserves the stay", () => {
+    const rooms = [
+      { ...priced(0), id: "sold", name: "Sold out", subtotal: 1000 },
+      { ...priced(1), id: "twin", name: "Twin", subtotal: 9000, nightlyRate: 4200 },
+      { ...priced(3), id: "suite", name: "Suite", maxGuests: 4, subtotal: 9500, nightlyRate: 3400 },
+      { ...priced(2), subtotal: 11000, nightlyRate: 3000 },
+    ];
+    render(<RoomResults rooms={rooms} resultSummary="4 room types · 6 rooms available" searched
+      hrefFor={name => `/booking/rooms/${name}?checkIn=2027-01-04&checkOut=2027-01-06&guests=2`} />);
+    const order = () => screen.getAllByRole("article").map(card => card.dataset.roomType);
+    const sort = screen.getByRole("combobox", { name: "Sort rooms by" });
+    expect(order()).toEqual(["Twin", "Suite", "Deluxe King", "Sold out"]);
+    fireEvent.change(sort, { target: { value: "highest" } });
+    expect(order()).toEqual(["Deluxe King", "Suite", "Twin", "Sold out"]);
+    fireEvent.change(sort, { target: { value: "capacity" } });
+    expect(order()).toEqual(["Suite", "Twin", "Deluxe King", "Sold out"]);
+    expect(screen.getAllByRole("link", { name: /Choose this type/ })[0].getAttribute("href"))
+      .toBe("/booking/rooms/Suite?checkIn=2027-01-04&checkOut=2027-01-06&guests=2");
+  });
+
+  it("orders the undated catalog by starting price without claiming availability", () => {
+    render(<RoomResults rooms={[browse, { ...browse, id: "twin", name: "Twin", nightlyRate: 4000 }]}
+      resultSummary="2 room types" hrefFor={() => "#book-form"} />);
+    expect(screen.getAllByRole("article")[0].dataset.roomType).toBe("Twin");
+    expect(screen.queryByText(/estimated total/)).toBeNull();
+    expect(screen.getAllByRole("link", { name: /Choose dates/ })).toHaveLength(2);
+  });
+});
+
 describe("price terms", () => {
   const priceTerms = { taxes: "Taxes and service charge included", cancellation: "Free cancellation until Jan 6, 2027, 11:59 PM" };
   it("shows both lines with the stay total, on the card and in its details", () => {

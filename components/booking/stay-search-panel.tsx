@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronDown, UsersRound } from "lucide-react";
+import { CalendarDays, ChevronDown, Moon, UsersRound } from "lucide-react";
 import { AvailabilityGuide } from "./availability-guide";
 import { BookingSearchForm } from "./booking-search-form";
 import "./stay-search-panel.css";
@@ -15,8 +15,11 @@ type SearchFormProps = React.ComponentProps<typeof BookingSearchForm>;
 export function StaySearchPanel({
   className,
   searched,
+  nights,
   ...form
-}: Pick<SearchFormProps, "action" | "initial" | "maxGuests" | "searched" | "timeZone" | "validation"> & { className?: string }) {
+}: Pick<SearchFormProps, "action" | "initial" | "maxGuests" | "searched" | "timeZone" | "validation" | "emptyDates"> & {
+  className?: string; nights?: number;
+}) {
   return (
     <AvailabilityGuide className={className}>
       <details className="stay-search-panel" data-stay-editor open={form.validation ? true : undefined}>
@@ -27,9 +30,13 @@ export function StaySearchPanel({
               new Date(`${searched.checkIn}T00:00:00Z`),
               new Date(`${searched.checkOut}T00:00:00Z`),
             ) : "Choose stay dates"}</strong>
-            {searched && <span><UsersRound size={14} aria-hidden="true" /> {searched.guests} {searched.guests === 1 ? "guest" : "guests"}</span>}
+            {nights !== undefined && <span><Moon size={16} aria-hidden="true" /> {nights} {nights === 1 ? "night" : "nights"}</span>}
+            {searched && <span><UsersRound size={16} aria-hidden="true" /> {searched.guests} {searched.guests === 1 ? "guest" : "guests"}</span>}
           </span>
-          <span className="stay-search-edit">{searched ? "Edit stay" : "Add dates"} <ChevronDown size={16} aria-hidden="true" /></span>
+          <span className="stay-search-edit">
+            {nights !== undefined ? <><span className="stay-search-change">Change</span><span className="stay-search-close">Close</span></> : searched ? "Edit stay" : "Add dates"}
+            <ChevronDown size={16} aria-hidden="true" />
+          </span>
         </summary>
         <div id="book-form" className="stay-search-fields">
           <BookingSearchForm {...form} compact searched={searched} />

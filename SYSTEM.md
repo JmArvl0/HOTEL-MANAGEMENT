@@ -1030,6 +1030,19 @@ Public room search, the signed-in Find a Room page, and exact-room selection
 show the searched dates and guest count in a disclosure above results. The
 editor submits the same search intent. Priced room cards lead with the
 estimated stay total, then the nightly rate and estimated deposit.
+
+Exact-room selection groups the room type photo and rates above individual
+room numbers. Guests can inspect each room's amenities and return to the room
+types with the searched stay intact. The visitor details page keeps the selected
+room and stay in the sign-in return link. Its summary shows the stay total,
+estimated deposit and remaining balance.
+
+Public search adds a night count and a persistent Edit stay action. Undated
+browsing starts with blank dates and offers Add dates. Guests can sort the
+displayed room types by price or capacity without another availability lookup.
+The default is lowest estimated stay total first, or lowest starting nightly
+rate while browsing. Unavailable types stay last.
+
 Guest room cards (search, portal Find a Room, and `/booking/rooms/[type]`) also say which
 inclusive charges the price contains and, once dates are chosen, the current cancellation tier
 with its last day: free cancellation, partial deposit refund, or non-refundable deposit.
@@ -1133,9 +1146,9 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    an explicitly replaced hold is released transactionally. Flow pages share a compact back link
    (`components/booking/booking-page-frame.tsx` + `BackButton`) that pushes deterministically to
    the previous breadcrumb step (never `router.back()`), labelled "Back to <step>".
-4. **Review** (`/booking/review/[token]`) — shows the held stay and any transportation request with fare pending.
-5. **Payment link** (`/booking/payment/[token]`) — Xendit sandbox GCash or Maya with deposit and full-payment options (§7.2.2). New ride requests carry no checkout price.
-6. **Confirmation** (`/booking/confirmation/[id]`) — auto-refreshes when a gateway deposit settles. It reads the filed ride and links to the reservation's transportation page. If filing failed, the guest can arrange the ride from that page.
+4. **Review** (`/booking/review/[token]`) — shows the hold countdown, held stay, required deposit, remaining balance and any transportation request with fare pending.
+5. **Payment link** (`/booking/payment/[token]`) — Xendit sandbox GCash or Maya with deposit and full-payment options (§7.2.2). The summary and wallet action show the selected amount. New ride requests carry no checkout price.
+6. **Confirmation** (`/booking/confirmation/[id]`) — shows a copyable reference, stay times from the saved operational policy and actual folio amounts. The pending-payment watcher refreshes the page on settlement or review changes. During review, the guest sees guidance to avoid a second payment and the retry controls are hidden. It reads the filed ride and links to the reservation's transportation page. If filing failed, the guest can arrange the ride from that page.
 
 **Guest recovery.** Account overview and My Reservations show each active, unconverted room hold
 with its expiry in hotel time and a link back to Review. Guests can release their own unconverted

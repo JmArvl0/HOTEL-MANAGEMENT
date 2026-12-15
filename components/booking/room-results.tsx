@@ -9,6 +9,7 @@ import { ChooseDatesButton } from "@/components/booking/choose-dates-button";
 import { RoomPhotoTrigger } from "@/components/booking/room-photo-lightbox";
 import { roomPhotosFor, roomPrimary } from "@/lib/room-images";
 import { RoomPhoto } from "@/components/booking/room-photo";
+import { RoomOrder } from "@/components/booking/room-order";
 
 /** Max amenities shown on the card; overflow collapses to a "+N more" note. */
 const CARD_AMENITY_LIMIT = 4;
@@ -25,6 +26,7 @@ export function RoomResults({
   depositPolicy,
   priceTerms,
   searched,
+  resultSummary,
   checkoutOpen = true,
   contactHref = "/#contact",
 }: {
@@ -36,6 +38,7 @@ export function RoomResults({
   depositPolicy?: DepositPolicy;
   priceTerms?: PriceTerms;
   searched?: boolean;
+  resultSummary?: string;
   checkoutOpen?: boolean;
   contactHref?: string;
 }) {
@@ -47,8 +50,7 @@ export function RoomResults({
     </div>
   );
   if (rooms.length === 0) return <div className="booking-empty"><BedDouble/><h2>No rooms available</h2><p>Try different dates or fewer guests. Your search details have been preserved.</p></div>;
-  return <>{searched && !checkoutOpen && <p className="booking-checkout-notice" role="status">Online checkout is unavailable. <Link href={contactHref}>Contact Front Desk to book an available room.</Link></p>}
-  <div className="availability-grid">{rooms.map((room, index) => {
+  const cards = rooms.map((room, index) => {
     const priced = "availableUnits" in room;
     const deposit = priced && depositPolicy ? publicDepositEstimate(room.subtotal, depositPolicy) : null;
     const soldOut = priced && room.availableUnits <= 0;
@@ -63,7 +65,7 @@ export function RoomResults({
       data-room-type={room.name}
     >
       <div className={`available-room-image${photo ? " room-photo" : ""}`}>
-        {photo ? <RoomPhoto src={photo} alt={room.photos.length ? `${room.name} room type` : "Illustrative hotel room"} fill sizes="(max-width: 760px) 100vw, 420px" /> : null}
+        {photo ? <RoomPhoto src={photo} alt={room.photos.length ? `${room.name} room type` : "Illustrative hotel room"} fill sizes="(max-width: 820px) 100vw, 480px" /> : null}
         {photo ? <RoomPhotoTrigger photos={roomPhotosFor(room.photos, room.name)} roomName={room.name} /> : null}
         {photo && room.photos.length === 0 && <small className="room-photo-source">Illustrative photo</small>}
         <span className={`room-availability-chip${chipModifier}`}>{priced ? (soldOut ? "Unavailable" : `${room.availableUnits} available`) : "Check dates"}</span>
@@ -78,7 +80,7 @@ export function RoomResults({
         <div className="room-rate">
           {priced ? (
             <span className="room-price">
-              <em className="room-price-total">{formatPeso(room.subtotal)} estimated total</em>
+              <em className="room-price-total">{resultSummary ? <strong>{formatPeso(room.subtotal)}</strong> : formatPeso(room.subtotal)} estimated total</em>
               <small className="room-price-nights">{room.nights} {room.nights === 1 ? "night" : "nights"} · {room.rateVaries && "From "}<span>{formatPeso(room.nightlyRate)}</span> / night</small>
               {deposit !== null && <small className="room-deposit-estimate">{formatPeso(deposit)} estimated deposit</small>}
               <RoomPriceTerms terms={priceTerms} />
@@ -101,5 +103,14 @@ export function RoomResults({
         </div>
       </div>
     </article>;
-  })}</div></>;
+  });
+  return <>
+    {searched && !checkoutOpen && <p className="booking-checkout-notice" role="status">Online checkout is unavailable. <Link href={contactHref}>Contact Front Desk to book an available room.</Link></p>}
+    {resultSummary ? <RoomOrder summary={resultSummary} options={rooms.map((room, i) => ({
+      price: "availableUnits" in room ? room.subtotal : room.nightlyRate,
+      capacity: room.maxGuests,
+      soldOut: "availableUnits" in room && room.availableUnits <= 0,
+      card: cards[i],
+    }))} /> : <div className="availability-grid">{cards}</div>}
+  </>;
 }

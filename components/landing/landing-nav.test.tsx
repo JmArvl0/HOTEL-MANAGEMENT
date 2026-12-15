@@ -25,6 +25,21 @@ function drawer() {
 }
 
 describe("LandingNav", () => {
+  it.each(["Edit stay", "Add dates"] as const)("reopens the stay editor with %s from search", action => {
+    render(<><LandingNav active="Rooms" bookingHref="#book-form" rootLinks stayAction={action} />
+      <details data-stay-editor><summary>Stay</summary><button className="stay-calendar-toggle">Choose stay dates</button></details></>);
+    const editor = document.querySelector("details")!;
+    editor.scrollIntoView = vi.fn();
+    const link = screen.getByRole("link", { name: action });
+    expect(link.getAttribute("href")).toBe("#book-form");
+    fireEvent.click(link);
+    expect(editor.open).toBe(true);
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Choose stay dates" }));
+    editor.open = false;
+    fireEvent.click(link);
+    expect(editor.open).toBe(true);
+  });
+
   it("uses the compact homepage wordmark and one destination for amenities and dining", () => {
     render(<LandingNav overHero identity={{ name: "Haven Hotel & Residences", shortName: "HAVEN", district: "Ermita", city: "Manila" }} />);
     const primary = within(screen.getByRole("navigation", { name: "Primary" }));

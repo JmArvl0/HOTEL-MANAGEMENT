@@ -15,6 +15,22 @@ it("keeps payment and reservation outcomes unconfirmed when the checkout respons
   expect(screen.queryByText(/Your reservation is not confirmed/)).toBeNull();
   expect(document.body.textContent).not.toContain("private provider connection details");
 });
+
+it("shows the quoted balance with the deposit option and makes a full-only checkout unambiguous", () => {
+  const checkout = (deposit: number) => (
+    <XenditPaymentChoice key={deposit} deposit={deposit} total={5800} balanceDue="At check-in">
+      <XenditCheckout holdToken="example" amount={deposit} />
+      <dl><XenditPaymentBreakdown /></dl>
+    </XenditPaymentChoice>
+  );
+  const { rerender } = render(checkout(1740));
+  expect(screen.getByText("₱4,060 due at check-in")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Pay ₱1,740 with GCash" })).toBeTruthy();
+  rerender(checkout(5800));
+  expect(screen.queryByRole("radio", { name: "Pay deposit" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Pay ₱5,800 with GCash" })).toBeTruthy();
+  expect(screen.getByText("Remaining balance").nextElementSibling?.textContent).toBe("₱0");
+});
 it("discloses sandbox mode, sends only a hold and selected wallet, and prevents repeated clicks", async () => {
   let finish!: (value: unknown) => void;
   const fetcher = vi.fn().mockImplementation(() => new Promise(resolve => { finish = resolve; }));

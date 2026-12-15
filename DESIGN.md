@@ -61,17 +61,24 @@ secondary action. When several room photos are available, inline arrows
 sync the photo and counter with the full-screen viewer. The auth routes carry
 the booking callback through sign-in, registration, and password recovery.
 
-**Reservation checkout (2026-11-14, local).** The Xendit payment step follows the
-user's supplied two-column checkout reference and Stripe's published payment
-selector examples: a rounded Haven canvas, two logo-led GCash/Maya rows, an
-explicit selected state, exact deposit and a wallet-specific continue action.
-The existing authoritative stay summary appears alongside it at desktop widths,
-with its room photo, dates, guests, total, deposit and remaining balance. Below
-900px it stacks beneath the controls. Official locally stored wallet wordmarks,
-native keyboard radios, 78px choice rows and a 48px action preserve usability.
-Peso values never split across lines. The surface consumes the customer light/
-dark tokens; sandbox labeling stays visible and no wallet/card credentials are
-collected on Haven. Styles are confined to Xendit and its payment-stage class.
+**Reservation checkout (2026-12-15, local).** Review and payment show the hold
+timer by the heading. At desktop widths, the stay summary alongside the main
+panel shows the room photo, dates, guests, total, deposit and remaining balance.
+At 1060px and below, View stay and return links connect the stacked panels.
+Xendit shows the deposit and full-payment choices when both are available.
+The stay summary and wallet action reflect the selected amount. GCash and
+Maya sit side by side when the container has room, and stack on smaller screens.
+Keep local wallet logos, native keyboard radios, 78px choice rows, a 48px
+action and unbroken peso values. Both screens use customer light and dark
+tokens. Keep test mode visible and collect no wallet credentials on Haven.
+Shared presentation lives in held-stay.css and wallet controls in xendit-checkout.css.
+
+**Booking confirmation (2026-12-15, local).** Lead with the actual reservation
+outcome and a selectable booking reference with a copy action. Place management
+and eligible PDF actions near the heading. Show dates and check-in times beside
+the payment summary. On narrow screens put the Digital Express Pass directly
+after the dates for confirmed stays. Keep the payment summary separate from
+pre-booking estimates so it can show actual charges, refunds and fees.
 
 **Forgot password in sign-in (2026-12-13).** The login page keeps its photo, brand,
 header and compact policy footer at `?view=forgot-password`. Guests enter their
@@ -637,14 +644,16 @@ text. Extra desktop types remain scrollable inside the region; short desktop
 landscape/zoomed windows use normal flow. All image controls have visible focus
 and 44px minimum targets.
 
-The public room-discovery route (`/booking/search`) extends the landing-page identity instead of introducing a separate booking brand.
+Public room search, room selection and guest details extend the Haven landing-page identity.
 
-- Room search uses the shared landing navigation with a one-line wordmark and a short **Book** action on narrow screens. Breadcrumbs communicate location and a wide-screen indicator communicates booking progress.
+- Room search keeps the Haven wordmark and a sticky navigation bar. Center the desktop links between the brand and account/stay controls. Use **Edit stay** for a dated search and **Add dates** for browsing. Keep this action visible beside the mobile menu. Breadcrumbs communicate location and a wide-screen indicator communicates booking progress.
 - Search, exact-room selection, and My Stay's Find a Room share a compact disclosure for dates and guest count. Room photos and rates appear ahead of the date editor when it is closed. Card and navigation actions open the editor, and searched results keep the stay and rates that were last checked.
-- Room results are photo-first editorial cards. On wide screens, media and details share the card; at `820px` and below they stack. The results and support rail become one column at `1000px` and below.
-- Availability is a circular, inventory-backed marker. Hover and keyboard focus coordinate the marker, room photograph, and primary select action; reduced-motion preferences remove these transitions.
+- The summary includes the number of nights. Place the room count and sort control above the results. Wide cards align the photograph, room details and rates in three columns. Rates move below details at 960px and photos stack above them at 820px. Booking help follows the rooms.
+- Availability comes from inventory. Pair a static status dot with a readable count. Keep the photo viewer visible on touch screens and respect reduced motion.
+- Show the room type photo, shared amenities and rates once above the list of room numbers. Each row includes the floor, availability, its own amenities and the applicable booking choices. Keep unavailable rooms legible and disable their booking action.
+- Use a compact checkout header for guest details. Keep the selected room, dates, deposit and balance together alongside the form. On narrow screens, provide links between the form and the summary so guests can check the price without leaving the page.
 - Support copy must remain operationally truthful: live inventory, the configured 15-minute hold, and deposit/terms disclosed before submission. Do not add invented ratings, scarcity, guarantees, sustainability claims, or chain-wide claims.
-- `app/(booking)/booking/search/search.css` owns this route's scoped composition. Shared booking validation, availability, rates, and reservation behavior remain in their existing components and domain libraries.
+- The booking routes share search styles and scope room selection and visitor checkout in `rooms.css` and `details.css`. Shared booking validation, availability, rates, and reservation behavior remain in their existing components and domain libraries.
 
 **Express check-in.** The public kiosk has a Haven header and a visible Front
 Desk help link. Its camera states, retry action, manual QR-code entry, errors,

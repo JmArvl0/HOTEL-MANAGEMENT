@@ -24,3 +24,12 @@ it("stops repeated rejected status reads with honest guidance and a read-only re
   expect(fetcher.mock.calls.every(call => !call[1]?.method || call[1].method === "GET")).toBe(true);
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it("refreshes the available actions once when a pending payment enters review", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { status: "pending", payment_under_review: true } })));
+  render(<PaymentStatusPoller reservationId="stay-fixture" status="pending" />);
+  await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+  expect(screen.getByRole("status").textContent).toContain("don’t pay again");
+  expect(refresh).toHaveBeenCalledTimes(1);
+});

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { getSession } from "next-auth/react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
-import { ArrowUp, Menu, X } from "lucide-react";
+import { ArrowUp, CalendarDays, Menu, UserRound, X } from "lucide-react";
 import { HavenLogo } from "@/components/ui/haven-logo";
 import { StayPlannerButton } from "./stay-planner";
 
@@ -16,7 +16,8 @@ const drawerLinks = [
   { href: "#book", label: "Check availability" },
 ];
 
-export function LandingNav({ active, rootLinks = false, bookingHref, identity, contact, visibleSections, overHero = false }: {
+export function LandingNav({ active, rootLinks = false, bookingHref, identity, contact, visibleSections, overHero = false, stayAction }: {
+  stayAction?: "Edit stay" | "Add dates";
   active?: string; rootLinks?: boolean; bookingHref?: string; overHero?: boolean;
   identity?: { name: string; shortName: string; district?: string; city?: string }; contact?: { phone: string; frontDeskHours: string; isDemo: boolean };
   visibleSections?: { gallery: boolean; amenities: boolean; faq: boolean };
@@ -40,6 +41,21 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
   const current = (link: typeof drawerLinks[number]) => active === link.label ? "page" : section === link.href ? "location" : undefined;
   const accountHref = signedIn ? "/account" : "/login";
   const accountLabel = signedIn ? "My account" : "Log in";
+
+  function editStay(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const editor = document.querySelector<HTMLDetailsElement>("[data-stay-editor]");
+    if (!editor) return;
+    event.preventDefault();
+    function reveal(target: HTMLDetailsElement) {
+      target.open = true;
+      target.scrollIntoView({ block: "start" });
+      target.querySelector<HTMLButtonElement>(".stay-calendar-toggle")?.focus({ preventScroll: true });
+    }
+    // The drawer restores focus to the menu button on close.
+    if (open) requestAnimationFrame(() => reveal(editor));
+    else reveal(editor);
+  }
 
   useEffect(() => {
     let mounted = true;
@@ -179,8 +195,10 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
         </div>
 
         <div className="landing-actions">
-          {overHero ? <StayPlannerButton /> : <Link href={accountHref} className="sign-in-link">{accountLabel}</Link>}
-          {!overHero && <a href={destination("#book")} className="btn btn-cream btn-nav-cta" aria-label="Check availability" aria-current={current({ href: "#book", label: "Check availability" })}>
+          {overHero ? <StayPlannerButton /> : <Link href={accountHref} className="sign-in-link">{stayAction && <UserRound size={17} aria-hidden="true" />}{accountLabel}</Link>}
+          {stayAction ? <a href={destination("#book")} className="btn btn-nav-cta" onClick={editStay}>
+            <CalendarDays size={17} aria-hidden="true" />{stayAction}
+          </a> : !overHero && <a href={destination("#book")} className="btn btn-cream btn-nav-cta" aria-label="Check availability" aria-current={current({ href: "#book", label: "Check availability" })}>
             <span className="nav-book-long">Check availability</span><span className="nav-book-short" aria-hidden="true">Book</span>
           </a>}
           <button
@@ -215,8 +233,12 @@ export function LandingNav({ active, rootLinks = false, bookingHref, identity, c
           </div>
           <nav className="landing-drawer-links">
             {links.map((l, i) => (
-              <a key={l.href} href={destination(l.href)} aria-current={current(l)} onClick={event => { restoreAmenitiesScroll(event, l.href); setOpen(false); }} style={{ "--dr": i } as React.CSSProperties}>
-                {l.label}
+              <a key={l.href} href={destination(l.href)} aria-current={current(l)} onClick={event => {
+                restoreAmenitiesScroll(event, l.href);
+                setOpen(false);
+                if (stayAction && l.href === "#book") editStay(event);
+              }} style={{ "--dr": i } as React.CSSProperties}>
+                {l.href === "#book" && stayAction ? stayAction : l.label}
               </a>
             ))}
           </nav>

@@ -6,7 +6,7 @@ import { FormFieldError, focusFirstFormError, formFieldProps, type FormFieldErro
 import { MobileNumberField, type MobileNumberDraft } from "@/components/ui/mobile-number-field";
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CarTaxiFront } from "lucide-react";
+import { ArrowRight, CarTaxiFront, ChevronDown } from "lucide-react";
 import { preArrivalServices, type PreArrivalOptions } from "@/lib/inventory-request-options";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import type { BreakfastChoice } from "@/lib/breakfast";
@@ -281,6 +281,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       </div>
     </fieldset>}
     <input type="hidden" name="roomType" value={roomType}/><input type="hidden" name="checkIn" value={checkIn}/><input type="hidden" name="checkOut" value={checkOut}/><input type="hidden" name="guests" value={guests}/>
+    {verifyEmail && <h2 className="guest-contact-title">Contact information</h2>}
     <div className="booking-form-grid">
       <label>First name<input name="firstName" defaultValue={values?.firstName ?? defaults.firstName} autoComplete="given-name" required maxLength={80} {...fieldProps("firstName")} />{fieldError("firstName")}</label>
       <label>Last name<input name="lastName" defaultValue={values?.lastName ?? defaults.lastName} autoComplete="family-name" required maxLength={80} {...fieldProps("lastName")} />{fieldError("lastName")}</label>
@@ -298,7 +299,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
         <small id="arrival-note" className="arrival-note">Standard check-in starts at {checkInFrom}. Front Desk can confirm an earlier arrival when the room is ready.</small>
       </div>
     </div>
-    <details className="booking-optional" open={requestOptions.length > 0}><summary>Room preferences & requests (optional)</summary><div className="booking-form-options">
+    <details className="booking-optional" open={requestOptions.length > 0}><summary>Room preferences & requests (optional){verifyEmail && <ChevronDown size={18} aria-hidden="true" />}</summary><div className="booking-form-options">
       <span className="booking-form-option-heading">What can we prepare before you arrive? <small>Optional — choose up to 12 items and requests. Each will be filed with the right team once your stay is confirmed.</small></span>
       {fieldError("requestOptions")}
       <p className="request-options-subhead">Amenities &amp; items</p>
@@ -356,9 +357,9 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
   </>;
   if (!summary) return steps;
   return <>
-    <div>
+    <div className="guest-fields">
       <BookingProgress current={codeStep ? "Verify email" : "Guest details"} verifyEmail={verifyEmail} />
-      <div hidden={codeStep}>{intro}</div>
+      <div className="guest-intro" hidden={codeStep}>{intro}</div>
       {steps}
     </div>
     <BookingStaySummary {...summary}

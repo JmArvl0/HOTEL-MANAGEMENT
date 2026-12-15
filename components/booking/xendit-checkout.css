@@ -117,65 +117,53 @@
   .xendit-method-logo { width: 86px; }
 }
 
-/* The payment step uses the supplied checkout composition: method choices
-   alongside the authoritative existing stay summary. Other booking steps stay scoped out. */
-.customer-shell .payment-checkout-stage {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 350px);
-  align-items: start;
-  gap: 44px;
-  max-width: 1120px;
-  padding: 36px;
-  margin: 20px auto 48px;
-  border: 1px solid var(--cp-line-soft);
-  border-radius: 24px;
-  background: var(--cp-panel);
+/* Keep the retry panel compact elsewhere in My Stay. */
+.payment-checkout-stage .xendit-test-label {
+  background: var(--st-warn-bg);
+  color: var(--st-warn-fg);
 }
-
-.payment-checkout-stage .booking-payment-main { min-width: 0; padding: 5px 0; }
-.customer-shell .payment-checkout-stage h1 { max-width: 12ch; margin: 0 0 16px; color: var(--cp-text); font: 500 clamp(32px, 3.2vw, 46px)/1.06 var(--font-display); letter-spacing: -.025em; }
-.customer-shell .payment-checkout-stage .hold-countdown { justify-content: flex-start; width: fit-content; margin: 0 0 22px; padding: 7px 0; border: 0; background: transparent; color: var(--cp-muted); font-size: 13px; }
-.payment-checkout-stage .xendit-checkout { margin-top: 24px; padding: 0; border: 0; border-radius: 0; }
-.customer-shell .payment-checkout-stage .review-stay-card { position: sticky; top: 88px; margin: 0; border: 1px solid var(--cp-line-soft); border-radius: 16px; overflow: hidden; background: var(--cp-panel-2); box-shadow: none; color: var(--cp-text); }
-.payment-checkout-stage .review-stay-photo { height: 138px; aspect-ratio: auto; }
-.customer-shell .payment-checkout-stage .review-stay-body { padding: 23px; color: var(--cp-text); background: var(--cp-panel-2); }
-.customer-shell .payment-checkout-stage .review-stay-eyebrow { margin: 0 0 6px; color: var(--cp-muted); font-size: 12px; letter-spacing: 0; text-transform: none; }
-.customer-shell .payment-checkout-stage .review-stay-body .room-title { margin: 0 0 8px; font-size: 25px; color: var(--cp-text); }
-.customer-shell .payment-checkout-stage .review-stay-body > p { color: var(--cp-muted); font-size: 13px; }
-.customer-shell .payment-checkout-stage .review-stay-body dl { margin-top: 20px; }
-.customer-shell .payment-checkout-stage .review-stay-body dl > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 10px 0; border-color: var(--cp-line-soft); }
-.customer-shell .payment-checkout-stage .review-stay-body dt { color: var(--cp-muted); font-size: 13px; }
-.customer-shell .payment-checkout-stage .review-stay-body dt svg { color: var(--cp-muted); }
-.customer-shell .payment-checkout-stage .review-stay-body dd { min-width: max-content; margin: 0; color: var(--cp-text); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
-.customer-shell .payment-checkout-stage .review-stay-body .review-stay-total dt,
-.customer-shell .payment-checkout-stage .review-stay-body .review-stay-total dd { color: var(--cp-text); font-size: 15px; }
-.customer-shell .payment-checkout-stage .review-stay-body .review-stay-deposit { margin-block: 6px; padding-block: 15px; border-block: 1px solid var(--cp-line); }
-.customer-shell .payment-checkout-stage .review-stay-body .review-stay-deposit dt { max-width: none; color: var(--cp-text); }
-.customer-shell .payment-checkout-stage .review-stay-body .review-stay-deposit dd { color: var(--cp-green); font-size: 21px; font-weight: 650; }
-.customer-shell .payment-checkout-stage .review-stay-body small,
-.customer-shell .payment-checkout-stage .review-stay-footnote { color: var(--cp-muted); font-size: 12px; line-height: 1.6; }
-.customer-shell .payment-checkout-stage .review-stay-footnote { margin-top: 14px; border-color: var(--cp-line); }
-.customer-shell .payment-checkout-stage .review-stay-footnote p { margin: 0 0 7px; }
-
-@media (max-width: 1100px) {
-  .customer-shell .payment-checkout-stage { grid-template-columns: minmax(0, 1fr) minmax(280px, 310px); gap: 28px; padding: 28px; }
+.payment-checkout-stage .xendit-method-group legend {
+  margin-bottom: 14px;
+  font-size: 17px;
+  letter-spacing: -.02em;
 }
-
-@media (max-width: 900px) {
-  .customer-shell .payment-checkout-stage { grid-template-columns: minmax(0, 1fr); gap: 30px; max-width: 620px; padding: 26px; }
-  .customer-shell .payment-checkout-stage .review-stay-card { position: static; }
-  .customer-shell .payment-checkout-stage h1 { max-width: 18ch; }
+.payment-checkout-stage .xendit-amount-group { margin: 16px 0 26px; }
+.payment-checkout-stage .xendit-method { border-radius: 10px; }
+.payment-checkout-stage .xendit-method input { accent-color: var(--cp-green); }
+.payment-checkout-stage .xendit-method:has(input:checked) {
+  border-color: var(--cp-green);
+  outline: 0;
+  background: color-mix(in srgb, var(--cp-green) 6%, var(--cp-panel));
 }
-
-@media (max-width: 480px) {
-  .customer-shell .payment-checkout-stage { padding: 22px 18px; margin-top: 12px; border-radius: 18px; }
-  .customer-shell .payment-checkout-stage .review-stay-body { padding: 20px; }
+.payment-checkout-stage .xendit-method:has(input:focus-visible) {
+  outline: 2px solid var(--cp-green);
+  outline-offset: 3px;
 }
-
-@media (max-width: 360px) {
-  .xendit-checkout .xendit-checkout-heading h2 { font-size: 18px; }
-  .xendit-test-label { white-space: nowrap; }
+.payment-checkout-stage .xendit-amount-option { min-height: 78px; }
+.payment-checkout-stage .xendit-amount-option strong { font-size: 18px; letter-spacing: -.02em; }
+.payment-checkout-stage .xendit-amount-option small { font-size: 13px; line-height: 1.5; }
+.payment-checkout-stage .xendit-sandbox-note { margin-top: 6px; }
+.payment-checkout-stage .xendit-proceed { font-size: 15px; border-radius: 9px; margin-top: 18px; }
+.payment-checkout-stage .xendit-secure-note { font-size: 13px; }
+@container (min-width: 460px) {
+  .payment-checkout-stage .xendit-method-group:not(.xendit-amount-group) .xendit-methods {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .payment-checkout-stage .xendit-method:not(.xendit-amount-option) {
+    grid-template-columns: 16px 1fr;
+  }
+  .payment-checkout-stage .xendit-method:not(.xendit-amount-option) .xendit-method-caption {
+    display: none;
+  }
+  .payment-checkout-stage .xendit-method-logo { justify-self: center; margin-right: 24px; }
 }
-
+@container (max-width: 365px) {
+  .payment-checkout-stage .xendit-method { padding: 12px; gap: 8px; }
+  .payment-checkout-stage .xendit-amount-option { grid-template-columns: 16px minmax(0, 1fr); }
+  .payment-checkout-stage .xendit-amount-option strong { grid-column: 2; white-space: nowrap; }
+  .payment-checkout-stage .xendit-method:not(.xendit-amount-option) { grid-template-columns: 16px 1fr 85px; }
+  .payment-checkout-stage .xendit-method-logo { width: 85px; grid-column: 3; }
+}
 @media (prefers-reduced-motion: reduce) {
   .xendit-method { transition: none; }
 }

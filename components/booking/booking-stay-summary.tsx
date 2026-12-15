@@ -15,6 +15,7 @@ export type StayLine = { label: string; amount: number };
  *  Used by Guest Details, Review, Reservation Deposit (via depositDue +
  *  remainingBalance), and Confirmation. */
 export function BookingStaySummary({
+  id,
   roomNumber,
   roomType,
   checkIn,
@@ -32,6 +33,7 @@ export function BookingStaySummary({
   paymentBreakdown,
   footnote,
 }: {
+  id?: string;
   roomNumber?: string;
   roomType: string;
   checkIn: string;
@@ -57,7 +59,7 @@ export function BookingStaySummary({
   const gallery = roomPhotosFor(photos.filter((url) => url.trim() !== ""), roomType);
   const photo = gallery.length > 0 ? gallery[0] : undefined;
   return (
-    <aside className="review-stay-card" aria-label={`Your stay in the ${roomType}`}>
+    <aside id={id} className="review-stay-card" aria-label={`Your stay in the ${roomType}`}>
       <div className={`review-stay-photo${photo ? "" : " review-stay-photo--fallback"}`}>
         {photo ? (
           <>

@@ -1,5 +1,32 @@
 # AI Session Handoff
 
+## Booking confirmation (2026-12-15)
+
+Confirmation shows the booking reference, scheduled times, eligible Express
+Pass and payment summary. A pending review hides retry and refreshes the
+available actions. Build and 3,269 tests passed. Browser previews use sample
+reservation data. See [[2026-12-15 - Booking Confirmation UI]].
+
+## Reservation deposit (2026-12-15)
+
+Review and Payment share a visible countdown and a responsive stay summary.
+Guests see the amount due and balance when choosing a deposit or full payment.
+Browser QA used a sample hold and blocked payment requests.
+See [[2026-12-15 - Reservation Deposit UI]].
+
+## Room selection and visitor details (2026-12-15)
+
+Local room selection now shows shared rates once above each room's status
+and booking options. Visitor details keep the stay summary alongside the form
+with jump links on mobile. All 3,265 tests passed. No change to reservation
+or payment rules. See [[2026-12-15 - Room Selection and Guest Details]].
+
+## Public room search (2026-12-15)
+
+The local search page keeps Edit stay or Add dates visible while scrolling.
+Dates start blank in browse mode. The room list sorts by stay total, starting
+nightly price or capacity. See [[2026-12-15 - Guest Room Search]].
+
 ## Homepage stay planner (2026-12-15)
 
 The homepage centers desktop links and places Book your stay on the right.

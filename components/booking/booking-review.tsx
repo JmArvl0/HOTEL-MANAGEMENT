@@ -41,13 +41,8 @@ export function ReviewGuestCard({
   return (
     <section className="review-section review-guest-section" aria-labelledby="review-guest-heading">
       <header className="review-guest-head">
-        <span className="review-guest-avatar" aria-hidden="true">
-          <UserRound size={20} />
-        </span>
         <div className="review-guest-titles">
-          <p className="review-eyebrow">Guest profile</p>
           <h2 id="review-guest-heading">Guest details</h2>
-          <p className="review-sub">Please review your information below before continuing.</p>
         </div>
         <Link className="review-edit-link" href={detailsHref}>
           <PencilLine size={13} aria-hidden="true" />
@@ -147,7 +142,6 @@ export function ReviewGuestCard({
             </span>
             <div>
               <h3>Special request</h3>
-              <p>Tell us if there&rsquo;s anything else we should know.</p>
             </div>
           </div>
           <div className="review-values">
@@ -175,18 +169,18 @@ export function ReviewDepositTiles({
   remainingNote: string;
 }) {
   return (
-    <section className="review-section" aria-labelledby="review-deposit-heading">
+    <section className="review-section review-deposit" aria-labelledby="review-deposit-heading">
       <header className="review-section-heading">
         <h2 id="review-deposit-heading">Reservation deposit</h2>
       </header>
       <dl className="review-finance">
         <div className="review-finance--due">
           <dt>
-            <CreditCard size={14} aria-hidden="true" /> Deposit due now
+            <CreditCard size={14} aria-hidden="true" /> Required deposit
           </dt>
           <dd>{formatPeso(depositRequired)}</dd>
           <small>
-            {depositLabel} of your stay total, required before this online reservation can be confirmed.
+            {depositLabel.endsWith("%") ? `${depositLabel} of your stay total` : "Fixed deposit"}
           </small>
         </div>
         <div className="review-finance--rest">

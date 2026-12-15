@@ -1,10 +1,12 @@
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
 import { notFound, redirect } from "next/navigation";
-import { CheckCircle2, Clock3 } from "lucide-react";
+import { ArrowRight, CheckCircle2, CircleAlert, Clock3, LogIn, LogOut, Moon, Users } from "lucide-react";
 import { getAuthenticatedSession } from "@/lib/authorization";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
 import { calculateNights, formatPeso, hotelToday, policyFromSnapshot } from "@/lib/booking";
-import { folioMoney, friendlyStatus, formatStayRange, getCustomerReservationDetail } from "@/lib/customer";
+import { folioMoney, friendlyStatus, getCustomerReservationDetail } from "@/lib/customer";
+import { BookingReference } from "@/components/booking/booking-reference";
+import { displayTime, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
 import { formatStayDate } from "@/lib/format";
 import { summarizeCollections } from "@/lib/accounting";
 import { isBookingConfirmationStatus } from "@/lib/hotel-document-data";
@@ -20,6 +22,7 @@ import { supabase } from "@/lib/supabase";
 import { scheduleFleetDelivery } from "@/lib/fleet-delivery";
 import { XenditCheckout } from "@/components/booking/xendit-checkout";
 import { FLEET_RIDE_STATUS_LABELS, getCustomerTransportation, isTerminalStatus, reservationTransportationHref, SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS } from "@/lib/transportation";
+import "./confirmation.css";
 
 export default async function ConfirmationPage({
   params,
@@ -91,17 +94,33 @@ export default async function ConfirmationPage({
     (reservation.payment_method === "gateway_paymongo" ||
       depositPayment?.method === "gateway_paymongo");
 
+  const roomsHref = `/account/find-room?${new URLSearchParams({
+    checkIn: reservation.check_in,
+    checkOut: reservation.check_out,
+    guests: String(reservation.guests),
+  })}`;
   const breadcrumb = [
-    {
-      label: "Find a Room",
-      href: `/account/find-room?${new URLSearchParams({
-        checkIn: reservation.check_in,
-        checkOut: reservation.check_out,
-        guests: String(reservation.guests),
-      })}`,
-    },
+    { label: "Find a Room", href: roomsHref },
     { label: "Confirmation", current: true },
   ];
+
+  const schedule = operationalPolicyFromSnapshot(reservation.operational_policy_snapshot);
+  const nights = calculateNights(reservation.check_in, reservation.check_out);
+  const successful = fulfilled || completed;
+  const needsAttention = paymentUnderReview || manualDepositPending || gatewayPending || terminal;
+  const StatusIcon = needsAttention ? CircleAlert : successful ? CheckCircle2 : Clock3;
+  const title = confirmed ? "Your stay is confirmed"
+    : reservation.status === "checked_in" ? "You’re checked in"
+    : completed ? "Your stay is complete"
+    : reservation.status === "no_show" ? "Reservation closed as a no-show"
+    : checkoutExpired ? "Checkout expired"
+    : terminal ? "Reservation cancelled"
+    : paymentUnderReview ? "Payment under review"
+    : xendit && returned === "cancelled" ? "Checkout incomplete"
+    : xendit ? "Waiting for payment verification"
+    : gatewayPending ? "This online checkout has closed."
+    : manualDepositPending ? "Contact Front Desk about your deposit"
+    : "Awaiting payment";
 
   return (
     <BookingPageFrame
@@ -109,50 +128,31 @@ export default async function ConfirmationPage({
       step={checkoutExpired ? "Checkout expired" : pending ? "Payment" : friendlyStatus(reservation.status)}
       breadcrumb={breadcrumb}
     >
-      <section className="confirmation-card deposit-confirmation">
-        {fulfilled || completed ? <CheckCircle2 /> : <Clock3 />}
-        {xendit && pending && <p>Xendit sandbox · Test mode · No real money</p>}
-        <h1>
-          {confirmed
-            ? "Your Haven stay is reserved."
-            : reservation.status === "checked_in"
-            ? "You’re checked in."
-            : reservation.status === "checked_out"
-            ? "Your Haven stay is complete."
-            : reservation.status === "no_show"
-            ? "This reservation was closed as a no-show."
-            : terminal
-            ? checkoutExpired ? "This checkout has expired." : "This reservation was cancelled."
-            : xendit && returned === "cancelled"
-            ? "Checkout was not completed."
-            : xendit
-            ? "Waiting for payment verification."
-            : gatewayPending
-            ? "This online checkout has closed."
-            : manualDepositPending ? "Contact Front Desk about your deposit." : "Your reservation is awaiting payment."}
-        </h1>
-        <p>
-          {confirmed
-            ? paidInFull ? "Haven verified your full stay payment." : "Haven verified your reservation deposit."
-            : checkoutExpired
-            ? "Your reservation is not confirmed and its temporary room hold has been released. Choose an available room to try again. Contact the hotel if you completed a simulated payment."
-            : terminal
-            ? "View your reservation for its cancellation and payment details."
-            : fulfilled || completed
-            ? "Manage your stay or review your booking and payment details."
-            : xendit
-            ? "Returning from checkout does not confirm payment. This page updates after Haven verifies Xendit’s notification. You can safely retry to reopen an existing checkout."
-            : gatewayPending
-            ? "If you attempted payment, ask Front Desk to check the transaction before paying again."
-            : manualDepositPending
-            ? "Have your original payment reference ready so Front Desk can look up the transaction before you pay again."
-            : "Check your reservation for the latest payment status and available actions."}
-        </p>
-        {manualDepositPending && <Link className="btn btn-soft" href="/account/help">Contact Front Desk</Link>}
-        {pending && !manualDepositPending && <PaymentStatusPoller reservationId={reservation.id} status={reservation.status} />}
-        {paymentUnderReview && <p role="status" className="booking-error">The hotel is reviewing your Xendit payment. Contact Front Desk with your booking reference before paying again.</p>}
-        {xenditHold && !paymentUnderReview && <XenditCheckout holdToken={xenditHold} amount={checkoutAmount} retry />}
-        {checkoutExpired && !paymentUnderReview && <Link className="btn btn-accent" href={`/account/find-room?${new URLSearchParams({ checkIn: reservation.check_in, checkOut: reservation.check_out, guests: String(reservation.guests) })}`}>Find another room</Link>}
+      <section className="booking-result" aria-labelledby="result-title">
+        <header className="result-header" data-tone={needsAttention ? "attention" : successful ? "success" : "pending"}>
+          <StatusIcon className="result-icon" size={40} strokeWidth={1.6} aria-hidden="true" />
+          <div>
+            <h1 id="result-title">{title}</h1>
+            <p>{confirmed
+              ? paidInFull ? "We’ve received your full stay payment." : "Keep your booking reference handy for check-in."
+              : checkoutExpired ? "Your room hold has ended. If you completed a test payment, contact Front Desk before trying again."
+              : terminal ? "Review your payment details below or contact Front Desk with your booking reference."
+              : completed ? "Thank you for staying at Haven. You can review your final charges below."
+              : fulfilled ? "You can manage your reservation and review charges during your stay."
+              : paymentUnderReview ? "Contact Front Desk with your booking reference before paying again."
+              : xendit ? "Your stay will be confirmed once Haven verifies your payment."
+              : gatewayPending ? "If you attempted payment, ask Front Desk to check the transaction before paying again."
+              : manualDepositPending ? "Have your original payment reference ready so Front Desk can check the transaction before you pay again."
+              : "Check your reservation for the latest payment status and available actions."}</p>
+          </div>
+          {reservation.confirmation_number && <BookingReference value={reservation.confirmation_number} />}
+        </header>
+
+        {xendit && pending && <p className="result-test">Xendit sandbox · Test mode · No real money</p>}
+        {pending && !manualDepositPending && <PaymentStatusPoller reservationId={reservation.id} status={reservation.status} initialReview={paymentUnderReview} />}
+        {paymentUnderReview && !pending && <p role="status" className="result-alert">The hotel is reviewing your Xendit payment. Please don’t pay again.</p>}
+        {(manualDepositPending || paymentUnderReview) && <Link className="btn btn-soft" href="/account/help">Contact Front Desk</Link>}
+        {checkoutExpired && !paymentUnderReview && <Link className="btn btn-accent" href={roomsHref}>Find another room</Link>}
         {gatewayPending && (
           <GatewayPendingActions
             reservationId={reservation.id}
@@ -161,108 +161,133 @@ export default async function ConfirmationPage({
             guests={reservation.guests}
           />
         )}
-        <p className="confirmation-number">{reservation.confirmation_number}</p>
-        {confirmed && <GuestAccountCard reservationId={reservation.id} email={passwordless?.email ?? null} />}
-        <dl>
-          <div>
-            <dt>Room type</dt>
-            <dd>{reservation.room_type}{reservation.room_number ? ` · Room ${reservation.room_number}` : ""}</dd>
-          </div>
-          <div>
-            <dt>Dates</dt>
-            <dd>
-              {formatStayRange(reservation.check_in, reservation.check_out)}
-            </dd>
-          </div>
-          <div>
-            <dt>Nights / guests</dt>
-            <dd>
-              {calculateNights(reservation.check_in, reservation.check_out)} / {reservation.guests}
-            </dd>
-          </div>
-          <div>
-            <dt>Folio total</dt>
-            <dd>{formatPeso(finance.total)}</dd>
-          </div>
-          {!terminal && <div>
-            <dt>Required reservation deposit</dt>
-            <dd>{formatPeso(reservation.deposit_required ?? 0)}</dd>
-          </div>}
-          {manualDepositPending && <div><dt>Previously submitted</dt><dd>{formatPeso(depositPayment.amount)}</dd></div>}
-          <div>
-            <dt>{terminal ? "Original payments collected" : xendit ? "Amount paid" : "Deposit paid"}</dt>
-            <dd>{collectionAvailable ? formatPeso(collected) : "Unavailable in guest records"}</dd>
-          </div>
-          {terminal && typeof settlement?.feeAmount === "number" && <div>
-            <dt>{reservation.status === "no_show" ? "No-show fee assessed" : "Cancellation fee assessed"}</dt>
-            <dd>{formatPeso(settlement.feeAmount)}</dd>
-          </div>}
-          {terminal && refunds.map((refund) => <div key={refund.id}>
-            <dt>{refund.status === "processed" ? "Refund issued" : "Eligible refund"}</dt>
-            <dd>{formatPeso(refund.eligible_amount)} · {refund.status === "processed" ? "Processed" : refund.status === "failed" ? "Needs review" : "Refund in process"}</dd>
-          </div>)}
-          <div>
-            <dt>Remaining balance</dt>
-            <dd>{formatPeso(finance.balance)}</dd>
-          </div>
-          <div>
-            <dt>Reservation</dt>
-            <dd>{friendlyStatus(reservation.status)}</dd>
-          </div>
-          <div>
-            <dt>Payment</dt>
-            <dd>{manualDepositPending ? "Unsettled legacy payment" : friendlyStatus(reservation.invoice?.status ?? reservation.payment_status)}</dd>
-          </div>
-          {xendit && depositPayment && <div><dt>{depositPayment.status === "paid" ? "Transaction reference" : "Payment reference"}</dt><dd>{depositPayment.reference}</dd></div>}
-          {xendit && pending && reservation.payment_due_at && <div><dt>Sandbox checkout deadline</dt><dd>{new Date(reservation.payment_due_at).toLocaleString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" })} (Philippine time)</dd></div>}
-          {depositPayment?.proof_original_name && (
-            <div>
-              <dt>Payment proof</dt>
-              <dd>
-                <ProofThumbnail
-                  paymentId={depositPayment.id}
-                  alt={depositPayment.proof_original_name}
-                />
-              </dd>
+        <ConfirmationActions reservationId={reservation.id} canDownload={fulfilled} />
+
+        <div className="result-layout" data-pass={confirmed || undefined}>
+          <section className="result-stay" aria-label="Stay details">
+            <div className="result-room">
+              <h2>{reservation.room_type}</h2>
+              {reservation.room_number && <span>Room {reservation.room_number}</span>}
+            </div>
+            <div className="result-dates">
+              <div>
+                <span><LogIn size={16} aria-hidden="true" /> Check-in</span>
+                <strong>{formatStayDate(reservation.check_in)}</strong>
+                <small>From {displayTime(schedule.checkInTime)}</small>
+              </div>
+              <ArrowRight size={18} aria-hidden="true" />
+              <div>
+                <span><LogOut size={16} aria-hidden="true" /> Check-out</span>
+                <strong>{formatStayDate(reservation.check_out)}</strong>
+                <small>By {displayTime(schedule.checkOutTime)}</small>
+              </div>
+            </div>
+            <div className="result-party">
+              <span><Moon size={16} aria-hidden="true" />{nights} {nights === 1 ? "night" : "nights"}</span>
+              <span><Users size={16} aria-hidden="true" />{reservation.guests} {reservation.guests === 1 ? "guest" : "guests"}</span>
+            </div>
+          </section>
+
+          {confirmed && (
+            <div className="result-pass deposit-confirmation">
+              <CheckInQr reservationId={reservation.id} confirmationNumber={reservation.confirmation_number} />
             </div>
           )}
-        </dl>
-        {confirmed && (ride || rideRequests === null || reservation.transportation_preferences || canArrangeRide) ? (
-          <section className="confirmation-transportation" aria-label="Transportation">
-            {ride ? <>
-              <h2>{ride.status === "REQUESTED" ? "Transportation request submitted" : "Transportation"}</h2>
-              <p><strong>{SERVICE_TYPE_LABELS[ride.service_type]}</strong>{!ride.rideUpdates.length && ` · ${TRANSPORTATION_STATUS_LABELS[ride.status]}`}</p>
-              <p>{ride.pickup_location} → {ride.dropoff_location} · {formatStayDate(ride.pickup_date)} at {ride.pickup_time}</p>
-              {ride.return_location && ride.return_date && <p>{ride.dropoff_location} → {ride.return_location} · {formatStayDate(ride.return_date)} at {ride.return_time}</p>}
-              {ride.rideUpdates.map(({ leg, status }) => <p key={leg}>{leg === "RETURN" ? "Return ride" : "Outbound ride"} · {FLEET_RIDE_STATUS_LABELS[status]}</p>)}
-              {ride.status === "REQUESTED" && <p>{ride.fleetDelivery === "pending"
-                ? "We’re sending your request to Fleet. The confirmed fare will appear on your folio."
-                : ride.fleetDelivery === "attention"
-                  ? "We saved your request. Front Desk can help check Fleet delivery."
-                  : "The confirmed fare will appear on your folio."}</p>}
-              <Link className="btn btn-soft" href={transportationHref}>View transportation</Link>
-            </> : rideRequests === null ? <>
-              <h2>Transportation</h2>
-              <p>Your stay is confirmed. We couldn&apos;t check your ride details right now.</p>
-              <Link className="btn btn-soft" href={transportationHref}>Check transportation</Link>
-            </> : <>
-              <h2>{reservation.transportation_preferences ? "Transportation request needs attention" : "Getting to the hotel?"}</h2>
-              <p>{reservation.transportation_preferences
-                ? "Your stay is confirmed. We couldn’t submit your ride request automatically."
-                : "Request a pickup or drop-off for this stay."}</p>
-              {canArrangeRide && <Link className="btn btn-soft" href={reservationTransportationHref(reservation.id, true)}>Arrange transportation</Link>}
-            </>}
+
+          <section className="result-finance" aria-labelledby="payment-summary">
+            <h2 id="payment-summary">Payment summary</h2>
+            {xendit && pending && reservation.payment_due_at && (
+              <p className="result-deadline">Sandbox checkout deadline<br />
+                <time dateTime={reservation.payment_due_at}>{new Date(reservation.payment_due_at).toLocaleString("en-PH", {
+                  timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short",
+                })} (Philippine time)</time>
+              </p>
+            )}
+            <dl>
+              <div>
+                <dt>Folio total</dt>
+                <dd>{formatPeso(finance.total)}</dd>
+              </div>
+              {!terminal && <div>
+                <dt>Required deposit</dt>
+                <dd>{formatPeso(reservation.deposit_required ?? 0)}</dd>
+              </div>}
+              {manualDepositPending && <div><dt>Previously submitted</dt><dd>{formatPeso(depositPayment.amount)}</dd></div>}
+              <div>
+                <dt>{terminal ? "Original payments collected" : xendit ? "Amount paid" : "Deposit paid"}</dt>
+                <dd>{collectionAvailable ? formatPeso(collected) : "Unavailable in guest records"}</dd>
+              </div>
+              {terminal && typeof settlement?.feeAmount === "number" && <div>
+                <dt>{reservation.status === "no_show" ? "No-show fee assessed" : "Cancellation fee assessed"}</dt>
+                <dd>{formatPeso(settlement.feeAmount)}</dd>
+              </div>}
+              {terminal && refunds.map((refund) => <div key={refund.id}>
+                <dt>{refund.status === "processed" ? "Refund issued" : "Eligible refund"}</dt>
+                <dd>{formatPeso(refund.eligible_amount)} · {refund.status === "processed" ? "Processed" : refund.status === "failed" ? "Needs review" : "Refund in process"}</dd>
+              </div>)}
+              <div className="result-balance">
+                <dt>Remaining balance</dt>
+                <dd>{formatPeso(finance.balance)}</dd>
+              </div>
+              <div>
+                <dt>Reservation status</dt>
+                <dd>{friendlyStatus(reservation.status)}</dd>
+              </div>
+              <div>
+                <dt>Payment status</dt>
+                <dd>{paymentUnderReview ? "Under review" : manualDepositPending ? "Awaiting Front Desk review" : friendlyStatus(reservation.invoice?.status ?? reservation.payment_status)}</dd>
+              </div>
+              {xendit && depositPayment && <div><dt>{depositPayment.status === "paid" ? "Transaction reference" : "Payment reference"}</dt><dd>{depositPayment.reference}</dd></div>}
+              {depositPayment?.proof_original_name && (
+                <div>
+                  <dt>Payment proof</dt>
+                  <dd>
+                    <ProofThumbnail
+                      paymentId={depositPayment.id}
+                      alt={depositPayment.proof_original_name}
+                    />
+                  </dd>
+                </div>
+              )}
+            </dl>
+            {!terminal && !pending && finance.balance > 0 && <p>Balance due · {policy.remainingBalanceDue}</p>}
+            <p>Rates include VAT. Your receipt and folio show the VAT and service charge separately.</p>
           </section>
-        ) : null}
-        {!terminal && finance.balance > 0 && <p className="remaining-policy">Remaining balance due: {policy.remainingBalanceDue}.</p>}
-        <p className="remaining-policy">
-          Rates are VAT-inclusive — service charge and VAT are itemised on your official receipt and folio statement.
-        </p>
-        {confirmed && (
-          <CheckInQr reservationId={reservation.id} confirmationNumber={reservation.confirmation_number} />
-        )}
-        <BreakfastEntry id={reservation.id} snapshot={reservation.breakfast_snapshot} status={reservation.status} />
-        <AmenitySnapshot value={reservation.amenity_snapshot} /><ConfirmationActions reservationId={reservation.id} canDownload={fulfilled} />
+
+          <div className="result-extras">
+            {xenditHold && !paymentUnderReview && <XenditCheckout holdToken={xenditHold} amount={checkoutAmount} retry />}
+            <BreakfastEntry id={reservation.id} snapshot={reservation.breakfast_snapshot} status={reservation.status} />
+            {confirmed && (ride || rideRequests === null || reservation.transportation_preferences || canArrangeRide) ? (
+              <section className="confirmation-transportation" aria-label="Transportation">
+                {ride ? <>
+                  <h2>{ride.status === "REQUESTED" ? "Transportation request submitted" : "Transportation"}</h2>
+                  <p><strong>{SERVICE_TYPE_LABELS[ride.service_type]}</strong>{!ride.rideUpdates.length && ` · ${TRANSPORTATION_STATUS_LABELS[ride.status]}`}</p>
+                  <p>{ride.pickup_location} → {ride.dropoff_location} · {formatStayDate(ride.pickup_date)} at {ride.pickup_time}</p>
+                  {ride.return_location && ride.return_date && <p>{ride.dropoff_location} → {ride.return_location} · {formatStayDate(ride.return_date)} at {ride.return_time}</p>}
+                  {ride.rideUpdates.map(({ leg, status }) => <p key={leg}>{leg === "RETURN" ? "Return ride" : "Outbound ride"} · {FLEET_RIDE_STATUS_LABELS[status]}</p>)}
+                  {ride.status === "REQUESTED" && <p>{ride.fleetDelivery === "pending"
+                    ? "We’re sending your request to Fleet. The confirmed fare will appear on your folio."
+                    : ride.fleetDelivery === "attention"
+                      ? "We saved your request. Front Desk can help check Fleet delivery."
+                      : "The confirmed fare will appear on your folio."}</p>}
+                  <Link className="btn btn-soft" href={transportationHref}>View transportation</Link>
+                </> : rideRequests === null ? <>
+                  <h2>Transportation</h2>
+                  <p>Your stay is confirmed. We couldn&apos;t check your ride details right now.</p>
+                  <Link className="btn btn-soft" href={transportationHref}>Check transportation</Link>
+                </> : <>
+                  <h2>{reservation.transportation_preferences ? "Transportation request needs attention" : "Getting to the hotel?"}</h2>
+                  <p>{reservation.transportation_preferences
+                    ? "Your stay is confirmed. We couldn’t submit your ride request automatically."
+                    : "Request a pickup or drop-off for this stay."}</p>
+                  {canArrangeRide && <Link className="btn btn-soft" href={reservationTransportationHref(reservation.id, true)}>Arrange transportation</Link>}
+                </>}
+              </section>
+            ) : null}
+            <AmenitySnapshot value={reservation.amenity_snapshot} />
+            {confirmed && <GuestAccountCard reservationId={reservation.id} email={passwordless?.email ?? null} />}
+          </div>
+        </div>
       </section>
     </BookingPageFrame>
   );

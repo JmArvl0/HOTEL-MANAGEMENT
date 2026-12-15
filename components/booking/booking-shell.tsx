@@ -2,7 +2,7 @@ import Link from "next/link";
 import { UserRound, BedDouble } from "lucide-react";
 import { HavenLogo } from "@/components/ui/haven-logo";
 
-export function BookingHeader({ step }: { step?: string }) {
+export function BookingHeader({ step, signInHref }: { step?: string; signInHref?: string }) {
   const normalizedStep = step === "Choose a room" ? "Select your room · Step 1 of 3" : step;
   return (
     <header className="booking-header checkout-header">
@@ -15,9 +15,11 @@ export function BookingHeader({ step }: { step?: string }) {
           <BedDouble size={13} aria-hidden="true" /> {normalizedStep}
         </span>
       )}
-      <Link className="checkout-account-link" href="/account" aria-label="Go to My account — view your bookings and profile" title="My account — your bookings & profile">
+      {signInHref ? <Link className="checkout-account-link" href={signInHref}>
+        <UserRound size={17} aria-hidden="true" /> Sign in
+      </Link> : <Link className="checkout-account-link" href="/account" aria-label="Go to My account — view your bookings and profile" title="My account — your bookings & profile">
         <UserRound size={14} aria-hidden="true" /> My account
-      </Link>
+      </Link>}
     </header>
   );
 }

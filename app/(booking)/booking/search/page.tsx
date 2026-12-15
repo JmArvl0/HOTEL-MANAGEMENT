@@ -5,7 +5,7 @@ import { roomPriceTerms } from "@/lib/public-booking-information";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, Check, ChevronRight, Clock3, Headphones, ShieldCheck } from "lucide-react";
+import { ArrowRight, ChevronRight, Headphones } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { PublicWebsiteNav } from "@/components/landing/public-website-nav";
 import { BookingNoticeToast } from "@/components/booking/booking-notice-toast";
@@ -14,7 +14,7 @@ import { BookingProgress } from "@/components/booking/booking-progress";
 import { BackButton } from "@/components/booking/back-button";
 import { RoomResults } from "@/components/booking/room-results";
 import { RoomFocus } from "@/components/booking/room-focus";
-import { bookingGuestCapacity, getDepositPolicy, getAvailability, getRoomCatalog, parseSearchIntent, type AvailableRoomType, type RoomTypeSummary } from "@/lib/booking";
+import { calculateNights, bookingGuestCapacity, getDepositPolicy, getAvailability, getRoomCatalog, parseSearchIntent, type AvailableRoomType, type RoomTypeSummary } from "@/lib/booking";
 import "./search.css";
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -89,79 +89,50 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     ? { ...availability, roomType: focusRoomType }
     : { checkIn: correction?.checkIn, checkOut: correction?.checkOut, guests: Math.min(99, Math.max(1, Math.trunc(Number(raw.guests)) || 2)), roomType: focusRoomType };
 
+  const count = `${rooms.length} room type${rooms.length !== 1 ? "s" : ""}`;
+  const resultSummary = availability
+    ? `${count} · ${totalUnits} room${totalUnits !== 1 ? "s" : ""} available`
+    : count;
+
   return (
     <main className="booking-page room-search-page">
-      <PublicWebsiteNav bookingHref="#book-form" active="Rooms" rootLinks />
+      <PublicWebsiteNav bookingHref="#book-form" active="Rooms" rootLinks stayAction={availability ? "Edit stay" : "Add dates"} />
       <section className="booking-hero--search" aria-labelledby="search-title">
-        <div className="booking-search-hero-shade" />
-        <div className="booking-search-hero-inner">
-          <nav className="booking-breadcrumbs" aria-label="Breadcrumb">
-            <Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true" />
-            <Link href="/#stay">Rooms &amp; Suites</Link><ChevronRight size={13} aria-hidden="true" />
-            <span aria-current="page">Select your room</span>
-          </nav>
-          <BackButton />
-          <div className="booking-search-heading">
-            <div>
-              {focusRoomType && !availability ? <><h1 id="search-title" className="room-title">{focusRoomType}</h1><p>Explore this room, or compare it with the rest of the HAVEN collection.</p></>
-              : availability ? <><h1 id="search-title">Find your room</h1><p>Compare available rooms and rates for your stay.</p></>
-              : <><h1 id="search-title">A room for your kind of stay.</h1><p>Browse HAVEN’s room types, then choose dates to see live availability.</p></>}
-            </div>
-            <BookingProgress current="Select room" verifyEmail />
-          </div>
+        <nav className="booking-breadcrumbs" aria-label="Breadcrumb">
+          <BackButton label="Back" />
+          <Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true" />
+          <Link href="/#stay">Rooms &amp; suites</Link><ChevronRight size={13} aria-hidden="true" />
+          <span aria-current="page">Select room</span>
+        </nav>
+        <div className="booking-search-heading">
+          <h1 id="search-title">{!availability ? "Rooms & suites" : lookupError || !totalUnits ? "Room availability" : "Rooms for your dates"}</h1>
+          <BookingProgress current="Select room" verifyEmail />
         </div>
-        <StaySearchPanel className="booking-search-summary" initial={formInitial} maxGuests={maxGuests} searched={availability} timeZone={timeZone} validation={validation} />
+        <StaySearchPanel className="booking-search-summary" initial={formInitial} maxGuests={maxGuests} searched={availability}
+          nights={availability ? calculateNights(availability.checkIn, availability.checkOut) : undefined}
+          emptyDates timeZone={timeZone} validation={validation} />
       </section>
 
       <div className="booking-content--premium">
         {raw.expired && availability && <BookingNoticeToast text="Your hold expired. Please pick from today’s live rooms." />}
         {raw.changed && availability && <BookingNoticeToast text="Rates or availability changed — here are the latest results." />}
         {focusNotice && <BookingNoticeToast text={focusNotice} />}
+        {focusRoomType && <RoomFocus roomType={focusRoomType} searchKey={JSON.stringify(raw)} />}
+        {lookupError && <p className="booking-results__count">{availability ? "Availability unavailable" : "Room catalog unavailable"}</p>}
+        <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError}
+          retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details}
+          resultSummary={resultSummary} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} />
 
-        <div className="booking-layout">
-          <div className="booking-results">
-            {(!availability || totalUnits > 0 || lookupError) && <div className="booking-results__head">
-              <h2>
-                {lookupError ? "Unable to load rooms" : availability
-                  ? rooms.length ? "Rooms for your dates" : "Choose different dates"
-                  : focusRoomType ? `${focusRoomType} and every room type` : "All rooms & suites"}
-              </h2>
-              <span className="booking-results__count">
-                {lookupError ? "Availability unavailable" : availability
-                  ? rooms.length ? `${rooms.length} room type${rooms.length !== 1 ? "s" : ""} · ${totalUnits} room${totalUnits !== 1 ? "s" : ""} available` : "No rooms available for these dates"
-                  : `${rooms.length} room type${rooms.length !== 1 ? "s" : ""}`}
-              </span>
-            </div>}
-            {focusRoomType && <RoomFocus roomType={focusRoomType} searchKey={JSON.stringify(raw)} />}
-            <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError} retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} />
+        <aside className="booking-help" aria-label="Booking help">
+          <div>
+            <h2>Before you book</h2>
+            <p>{availability ? "Your room is held only after you submit guest details. You’ll see the deposit and payment terms before you submit." : "Choose your dates and guest count to see available rooms, stay totals and estimated deposits."}</p>
           </div>
-
-          <aside className="booking-sidebar" aria-label="Booking help">
-            <div className="booking-sidebar__card">
-              <ShieldCheck size={22} aria-hidden="true" />
-              <h3>Booked with clarity</h3>
-              <ul className="booking-sidebar__list">
-                <li><Check size={14} aria-hidden="true" /> Availability is calculated from live room inventory.</li>
-                <li><Check size={14} aria-hidden="true" /> Your room hold begins after you submit guest details.</li>
-                <li><Check size={14} aria-hidden="true" /> Your required deposit and payment terms appear before submission.</li>
-              </ul>
-            </div>
-            <div className="booking-sidebar__card">
-              <Headphones size={22} aria-hidden="true" />
-              <h3>Need a hand choosing?</h3>
-              <p>Review the booking questions or contact Front Desk for help with your stay.</p>
-              <Link href="/booking-policy" className="booking-sidebar__link">Read deposit &amp; cancellation terms <ArrowRight size={14} aria-hidden="true" /></Link>
-              <Link href="/#contact" className="booking-sidebar__link">Contact Front Desk <ArrowRight size={14} aria-hidden="true" /></Link>
-            </div>
-            {!availability && (
-              <div className="booking-sidebar__card">
-                <Clock3 size={22} aria-hidden="true" />
-                <h3>Planning ahead?</h3>
-                <p>Choose your check-in and check-out dates above to see live availability and exact rates for your stay.</p>
-              </div>
-            )}
-          </aside>
-        </div>
+          <div>
+            <Link href="/booking-policy">Deposit &amp; cancellation terms <ArrowRight size={16} aria-hidden="true" /></Link>
+            <Link href="/#contact"><Headphones size={17} aria-hidden="true" /> Contact Front Desk</Link>
+          </div>
+        </aside>
       </div>
     </main>
   );

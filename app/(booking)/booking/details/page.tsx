@@ -2,7 +2,7 @@ import { z } from "zod";
 import { bookingCheckoutEnabled } from "@/lib/booking-checkout-policy";
 import { PaymentRecovery } from "@/components/booking/payment-recovery";
 import { getServerSession } from "next-auth";
-import Link from "next/link";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
@@ -14,6 +14,7 @@ import { getPreArrivalOptions } from "@/lib/inventory-request-options";
 import { getBreakfastChoice } from "@/lib/breakfast-server";
 import { breakfastOfferId } from "@/lib/breakfast";
 import "@/components/customer/breakfast-pass.css";
+import "./details.css";
 export default async function DetailsPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
  const raw=await searchParams;const search=searchSchemaFor(hotelToday(await getBookingTimezone())).safeParse({checkIn:raw.checkIn,checkOut:raw.checkOut,guests:raw.guests});if(!search.success)redirect("/booking/search");
  const roomType=raw.roomType??"";
@@ -50,8 +51,8 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
   const draftOwner = session ? session.activityId : "visitor";
   const draftScope = draftOwner ? JSON.stringify([draftOwner, returnPath, usableHold?.token, breakfast?.id]) : undefined;
  const breadcrumb=[{label:"Find a Room",href:`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({checkIn:search.data.checkIn,checkOut:search.data.checkOut,guests:String(search.data.guests)})}`},{label:"Guest details",current:true}];
- return <BookingPageFrame session={session} breadcrumb={breadcrumb}>
-   <section className="booking-stage customer-booking-stage-inner">
+ return <BookingPageFrame session={session} breadcrumb={breadcrumb} signInHref={signInPath}>
+   <section id="guest-details" className="booking-stage customer-booking-stage-inner">
      <GuestDetailsForm
        key={draftScope} draftScope={draftScope} draftExpiresAt={session?.sessionExpiresAt}
        verifyEmail={!session}
@@ -61,18 +62,22 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
        initialArrival={initialArrival} initialTransport={initialTransport} preArrival={preArrival} breakfast={breakfast}
        initialBreakfast={Boolean(usableHold?.breakfast_snapshot || (offerFromSearch && offerFromSearch === breakfast?.id))}
        intro={<>
-         <h1>Tell us about your stay.</h1>
-         {selectedRoom && <p><strong>Room {selectedRoom.number} · {room.name}</strong></p>}
+         <h1>Guest details</h1>
+         {session && selectedRoom && <p><strong>Room {selectedRoom.number} · {room.name}</strong></p>}
          {session ? <p>Select Review booking to save your details and start your room hold.</p> : <>
-           <p>No account needed. We’ll email you a code to confirm.</p>
-           <p className="booking-sign-in">Already have an account? <Link href={signInPath}>Sign in</Link></p>
+           <p>Book without an account. We’ll send a verification code to your email.</p>
+           <a href="#stay-summary" className="guest-stay-jump">
+             <span>{room.name}{selectedRoom && ` · Room ${selectedRoom.number}`}</span>
+             <span>View stay <ArrowDown size={15} aria-hidden="true" /></span>
+           </a>
          </>}
          {breakfastChanged && <p role="status">The breakfast offer changed. Review the options below.</p>}
        </>}
-       summary={{ roomNumber: selectedRoom?.number, roomType: room.name, checkIn: search.data.checkIn, checkOut: search.data.checkOut,
+       summary={{ id: "stay-summary", roomNumber: selectedRoom?.number, roomType: room.name, checkIn: search.data.checkIn, checkOut: search.data.checkOut,
          guests: search.data.guests, nights: room.nights, rate: room.nightlyRate, rateVaries: room.rateVaries,
          total: room.subtotal, photos: room.photos, depositDue: { label: "Estimated deposit", amount: quote.requiredDeposit },
-         remainingBalance: Math.max(0, room.subtotal - quote.requiredDeposit) }}
+         remainingBalance: Math.max(0, room.subtotal - quote.requiredDeposit),
+         footnote: !session ? <a className="guest-stay-jump" href="#guest-details">Back to guest details <ArrowUp size={15} aria-hidden="true" /></a> : undefined }}
      />
    </section>
  </BookingPageFrame>;

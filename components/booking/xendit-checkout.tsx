@@ -73,23 +73,23 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
   }
   const wallet = channel === "GCASH" ? "GCash" : "Maya";
   const due = payment?.choice === "full" ? payment.total : amount;
+  const canChooseAmount = payment && payment.deposit < payment.total;
   return <section className="xendit-checkout" aria-label="Reservation payment">
       <header className="xendit-checkout-heading">
-        <h2>Payment details</h2>
+        <h2 id="xendit-payment-heading">{canChooseAmount ? "Choose an amount" : "Payment details"}</h2>
         <span className="xendit-test-label">Test mode</span>
       </header>
-      {payment && payment.deposit < payment.total ? (
-        <fieldset className="xendit-method-group xendit-amount-group" disabled={busy}>
-          <legend>How much would you like to pay?</legend>
+      {canChooseAmount ? (
+        <fieldset className="xendit-method-group xendit-amount-group" aria-labelledby="xendit-payment-heading" disabled={busy}>
           <div className="xendit-methods">
             <label className="xendit-method xendit-amount-option">
               <input type="radio" name="xendit-amount" value="deposit" aria-labelledby="xendit-deposit-label" aria-describedby="xendit-deposit-amount xendit-deposit-details" checked={payment.choice === "deposit"} onChange={() => payment.setChoice("deposit")} />
-              <span><span className="xendit-method-caption" id="xendit-deposit-label">Pay deposit</span><small id="xendit-deposit-details">Pay the balance {payment.balanceDue.toLowerCase()}</small></span>
+              <span><span className="xendit-method-caption" id="xendit-deposit-label">Pay deposit</span><small id="xendit-deposit-details">{formatPeso(payment.total - payment.deposit)} due {payment.balanceDue.toLowerCase()}</small></span>
               <strong id="xendit-deposit-amount">{formatPeso(payment.deposit)}</strong>
             </label>
             <label className="xendit-method xendit-amount-option">
               <input type="radio" name="xendit-amount" value="full" aria-labelledby="xendit-full-label" aria-describedby="xendit-full-amount xendit-full-details" checked={payment.choice === "full"} onChange={() => payment.setChoice("full")} />
-              <span><span className="xendit-method-caption" id="xendit-full-label">Pay in full</span><small id="xendit-full-details">Settle the entire stay now</small></span>
+              <span><span className="xendit-method-caption" id="xendit-full-label">Pay in full</span><small id="xendit-full-details">No remaining room balance</small></span>
               <strong id="xendit-full-amount">{formatPeso(payment.total)}</strong>
             </label>
           </div>
@@ -99,7 +99,7 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
         <strong>{formatPeso(due)}</strong>
       </div>}
       <fieldset className="xendit-method-group" disabled={busy}>
-        <legend>Choose a payment method</legend>
+        <legend>Choose a wallet</legend>
         <div className="xendit-methods">
           <label className="xendit-method">
             <input type="radio" name="xendit-channel" value="GCASH" aria-label="GCash" checked={channel === "GCASH"} onChange={() => setChannel("GCASH")} />
@@ -113,10 +113,10 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
           </label>
         </div>
       </fieldset>
-      <p className="xendit-method-explanation">Continue to Xendit to authorize your {wallet} test payment.{retry && " An existing checkout keeps its original wallet."}</p>
+      <p className="xendit-method-explanation">You’ll open Xendit to approve your {wallet} payment.{retry && " An existing checkout keeps its original wallet."}</p>
       <p className="xendit-sandbox-note"><FlaskConical size={16} aria-hidden="true" /><span>Test mode — no real money will be charged.</span></p>
       <button className="btn btn-accent xendit-proceed" type="button" disabled={busy} aria-busy={busy} onClick={() => void checkout()}>
-        {busy ? "Opening checkout…" : retry ? "Retry payment" : payment ? `Pay ${formatPeso(due)} with ${wallet}` : `Continue with ${wallet}`}<ArrowRight size={17} aria-hidden="true" />
+        <span aria-live="polite" aria-atomic="true">{busy ? "Opening checkout…" : retry ? "Retry payment" : payment ? `Pay ${formatPeso(due)} with ${wallet}` : `Continue with ${wallet}`}</span><ArrowRight size={17} aria-hidden="true" />
       </button>
       <p className="xendit-secure-note"><LockKeyhole size={13} aria-hidden="true" />Secure checkout by Xendit</p>
     {notice && <p className="xendit-checkout-notice" role="status">{notice}</p>}
