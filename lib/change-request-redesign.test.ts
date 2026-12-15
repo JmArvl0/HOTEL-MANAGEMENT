@@ -83,8 +83,8 @@ describe("one unresolved request per reservation", () => {
     expect(rpc).toContain("where idempotency_key=p_idempotency_key");
   });
   it("replaces the action button with a non-action pending state", () => {
-    expect(actions).toContain("Change request under review");
-    expect(actions).toContain("aria-disabled");
+    expect(detailView).toContain("Change request under review");
+    expect(actions).toContain("!openRequest &&");
   });
   it("derives the pending state from unresolved statuses only", () => {
     expect(detailView).toContain('["pending", "approved"]');

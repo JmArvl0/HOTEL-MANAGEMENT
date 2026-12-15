@@ -80,6 +80,21 @@ the payment summary. On narrow screens put the Digital Express Pass directly
 after the dates for confirmed stays. Keep the payment summary separate from
 pre-booking estimates so it can show actual charges, refunds and fees.
 
+For verified Xendit bookings, the navy receipt panel holds the booking
+reference beside the confirmation heading and actions. On phones it sits
+between the heading and actions. The paper feeds down in 1.05 seconds,
+then the Paid stamp appears. Reserve the full panel height, keep the heading
+and actions usable throughout, and show the finished receipt immediately
+with reduced motion. This animation belongs only on booking confirmation.
+
+**Manage reservation (2026-12-15, local).** Use the same booking reference,
+dates and type as confirmation. Pair the room with a small catalog image and
+label illustrative fallbacks. Keep the pass immediately after the dates on
+mobile. Put eligible change, cancellation and PDF controls below the payment
+summary. Its shortcut moves keyboard focus to Charges & payments. Emphasize
+the deposit for pending bookings and the remaining balance for active stays.
+Keep motion subtle and respect reduced motion.
+
 **Forgot password in sign-in (2026-12-13).** The login page keeps its photo, brand,
 header and compact policy footer at `?view=forgot-password`. Guests enter their
 email, verify a six-digit code, choose and confirm a password, then return to
@@ -201,6 +216,16 @@ doorway outlines frame the room and gallery photography. Gallery linework can
 cross section boundaries while the carousel stays clipped horizontally. The
 closing availability panel overlaps the navy footer, echoing the hero booking
 bar. Background accents are decorative and never capture pointer events.
+
+**Public footer (2026-12-15).** The closing card pairs live text and a navy
+availability action with a decorative gold courtyard illustration. The shared
+footer groups the hotel identity, Explore, Your stay and contact information
+on navy. Compact screens collapse navigation groups and keep contact actions
+visible. Demo profiles show guest information instead of fictional contact
+details. Social icons use a 44px circular target with gold hover and focus.
+Default demo icons link to platform homepages. Their tooltips, accessible
+names and editor labels identify them as demo destinations.
+The footer replaces the floating Top button while it is in view.
 
 **Location section (2026-11-12).** The supplied reference owns this scoped
 ivory/green/gold editorial layout: centered Inter/Playfair header, a 1.52:1

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import seed from "./website-content-defaults.json";
+import { demoSocialLinks, isDemoSocialLink, socialLinksSchema } from "./website-social";
 
 const copy = z.string().trim().min(1).max(1000);
 const short = z.string().trim().min(1).max(150);
@@ -11,6 +12,7 @@ export const websiteContentSchema = z.object({
   schemaVersion: z.literal(1),
   isDemo: z.boolean(),
   clientInformationReviewed: z.boolean(),
+  socialLinks: socialLinksSchema.optional(),
   identity: z.object({ name: short, shortName: z.string().trim().min(1).max(10), city: short, district: short, headline: short, heroLead: short, introduction: copy, metaTitle: short }),
   contact: z.object({ phone: z.string().trim().min(3).max(50), email: z.string().trim().email().max(150), frontDeskHours: short }),
   location: z.object({ demoAddress: copy, entranceNotes: copy, localGuide: copy }),
@@ -23,7 +25,13 @@ export const websiteContentSchema = z.object({
   legal: z.object({ privacyDraft: z.string().trim().min(20).max(8000), termsDraft: z.string().trim().min(20).max(8000) }),
   customFaq: z.array(z.object({ question: short, answer: copy })).max(20),
   pageVisibility: z.object({ introduction: z.boolean(), gallery: z.boolean(), amenities: z.boolean(), nearby: z.boolean(), faq: z.boolean() }),
-});
+}).transform(content => ({
+  ...content,
+  // Only a missing field gets defaults. An empty list is an explicit owner decision.
+  socialLinks: content.isDemo
+    ? content.socialLinks ?? demoSocialLinks()
+    : (content.socialLinks ?? []).filter(link => !isDemoSocialLink(link)),
+}));
 
 export type WebsiteContent = z.infer<typeof websiteContentSchema>;
 export const DEFAULT_WEBSITE_CONTENT = websiteContentSchema.parse(seed);

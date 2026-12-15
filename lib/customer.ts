@@ -331,7 +331,7 @@ export async function getCustomerReservationDetail(userId:string,id:string){
  }
  const {data:invoice}=invoiceResult,{data:guest}=guestResult;
  const [payments,charges,adjustments] = invoice ? await Promise.all([
-  readAllRows(() => client.from("payments").select("id,amount,method,reference,purpose,status,submitted_at,verified_at,proof_original_name,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
+  readAllRows(() => client.from("payments").select("id,amount,method,reference,purpose,status,submitted_at,verified_at,proof_original_name,created_at,gateway_checkout_amount,gateway_channel").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
   readAllRows(() => client.from("folio_charges").select("id,description,category,amount,status,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
   readAllRows(() => client.from("financial_adjustments").select("id,reason,direction,amount,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
  ]) : [[], [], []];

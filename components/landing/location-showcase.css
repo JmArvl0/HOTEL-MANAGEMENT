@@ -256,3 +256,16 @@
   .hotel-home #how-to-go .location-intro-content { flex: none; }
   .hotel-home #how-to-go .location-main-grid { flex: none; height: 280px; }
 }
+
+/* Only the populated photo/map overview needs the full viewport. */
+.hotel-home #how-to-go.location-showcase[data-compact] {
+  height: auto;
+  min-height: 0;
+  padding-block: clamp(32px, 6svh, 64px);
+}
+.hotel-home #how-to-go[data-compact] :is(.location-intro, .location-intro-content) { flex: none; }
+.location-recovery { text-align: center; color: var(--hotel-muted, #4b5563); font: 400 16px/1.55 var(--font-sans), Inter, sans-serif; }
+.hotel-home #how-to-go .location-recovery > p { max-width: none; margin: 6px auto 0; text-align: center; text-wrap: balance; }
+.location-recovery .wl-empty-actions { justify-content: center; margin-top: 18px; gap: 8px 20px; }
+.hotel-home #how-to-go .location-recovery .location-guide-toggle { gap: 9px; min-width: 140px; justify-content: center; }
+.location-recovery button:disabled { cursor: progress; }

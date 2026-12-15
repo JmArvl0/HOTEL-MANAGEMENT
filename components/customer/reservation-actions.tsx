@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { HavenErrorAlert, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarClock, Clock3, MessageSquareText, XCircle } from "lucide-react";
+import { CalendarClock, MessageSquareText, XCircle } from "lucide-react";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { useCustomerToast } from "@/components/customer/customer-toast";
@@ -261,25 +261,18 @@ export function ReservationActions({
   return (
     <div className="customer-reservation-actions">
       <div className="customer-reservation-action-buttons">
-        {openRequest ? (
-          <button className="btn btn-soft" type="button" disabled aria-disabled="true" title="Your change request is under review">
-            <Clock3 size={16} aria-hidden="true" /> Change request under review
-          </button>
-        ) : breakfastIncluded ? (
+        {!openRequest && (breakfastIncluded ? (
           <Link className="btn btn-soft" href="/account/help">Contact Front Desk about changes</Link>
         ) : (
-          <button className="btn btn-accent" disabled={busy} onClick={openChange}>
+          <button className="btn btn-soft" disabled={busy} onClick={openChange}>
             <CalendarClock size={16} aria-hidden="true" /> Request a change
           </button>
-        )}
-        <button className="btn btn-soft danger-action" disabled={busy} onClick={openCancel}>
+        ))}
+        <button className="btn btn-soft manage-cancel" disabled={busy} onClick={openCancel}>
           <XCircle size={16} aria-hidden="true" /> Cancel reservation
         </button>
       </div>
       {breakfastIncluded && !openRequest && <p>Your booking includes breakfast. Front Desk can help change the dates or room and check whether breakfast is available for the updated stay.</p>}
-      {openRequest && (
-        <p role="status">We received your requested changes. You&apos;ll be notified when there&apos;s an update.</p>
-      )}
 
       {/* Cancellation review: consequences and required reason before the final confirmation. */}
       <Modal

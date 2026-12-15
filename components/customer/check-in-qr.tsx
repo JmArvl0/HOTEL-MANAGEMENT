@@ -21,7 +21,7 @@ import { HavenSkeleton } from "@/components/ui/haven-skeleton";
  * Validity follows the stay lifecycle, not a countdown: it stays usable until
  * the stay is completed or the reservation is otherwise closed.
  */
-export function CheckInQr({ reservationId, confirmationNumber }: { reservationId: string; confirmationNumber?: string }) {
+export function CheckInQr({ reservationId, confirmationNumber, checkedIn = false }: { reservationId: string; confirmationNumber?: string; checkedIn?: boolean }) {
   const [qr, setQr] = useState<{ dataUrl: string } | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -36,7 +36,7 @@ export function CheckInQr({ reservationId, confirmationNumber }: { reservationId
 
   if (failed) return <aside className="customer-checkin-qr" role="status">
     <h3>Digital Express Pass unavailable</h3>
-    <p className="customer-checkin-qr-note">Refresh to try again, or bring your booking confirmation to Front Desk for check-in.</p>
+    <p className="customer-checkin-qr-note">Refresh to try again, or show your booking reference at the front desk.</p>
   </aside>;
   if (!qr) {
     return (
@@ -70,13 +70,13 @@ export function CheckInQr({ reservationId, confirmationNumber }: { reservationId
           <h3><QrCode size={13} aria-hidden="true" /> Digital Express Pass</h3>
           <p className="customer-checkin-qr-hotel">HAVEN Hotel &amp; Residences</p>
         </div>
-        <p className="customer-checkin-qr-scan">Scan at front desk or kiosk</p>
-        <p className="customer-checkin-qr-note">Valid until checkout or closure — the same code on every visit. Identification and any balance due are still verified in person.</p>
+        <p className="customer-checkin-qr-scan">{checkedIn ? "Show at the front desk" : "Scan at front desk or kiosk"}</p>
+        <p className="customer-checkin-qr-note">{checkedIn ? "Your pass stays active until checkout or closure." : "Keep this code for your stay. Staff verify ID and any balance due in person."}</p>
       </div>
       <div className="customer-checkin-qr-action">
-        <p className="customer-checkin-qr-status"><i aria-hidden="true" /> Ready for Express Check-In</p>
+        <p className="customer-checkin-qr-status"><i aria-hidden="true" /> {checkedIn ? "Stay in progress" : "Ready for Express Check-In"}</p>
         <DownloadMenu label="Download QR" actions={[{ value: "png", label: "PNG image", run: download }]} />
-        <a className="btn btn-soft" href="/checkin/kiosk">Use Express kiosk</a>
+        {!checkedIn && <a className="btn btn-soft" href="/checkin/kiosk">Use Express kiosk</a>}
       </div>
     </div>
   );

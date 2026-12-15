@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Star, BadgeCheck, Check, ArrowRight } from "lucide-react";
@@ -64,16 +65,17 @@ export async function HotelHome() {
     </Suspense>
     {content.pageVisibility.faq && <section className="hotel-section hotel-arrival" id="faq" aria-labelledby="hotel-arrival-title"><HotelArrivalDecoration /><header><HotelArrivalDivider /><h2 id="hotel-arrival-title">Before you arrive</h2><p>Check-in, breakfast, families, access and policies.</p></header><HotelFaq content={content} information={information} /></section>}
     <section className="hotel-section hotel-closing" aria-labelledby="hotel-closing-title">
+      <Image className="hotel-closing-art" src="/decor/haven-courtyard.webp" width={1344} height={517} alt="" sizes="(max-width: 720px) 94vw, (max-width: 1400px) 56vw, 800px" />
       <div className="hotel-closing-copy">
         <h2 id="hotel-closing-title">Ready to find your room?</h2>
         <ul className="hotel-closing-points">
           <li><Check size={16} aria-hidden="true" />Live availability for every room type</li>
           <li><Check size={16} aria-hidden="true" />Your room is held while you submit the deposit</li>
-          <li><Check size={16} aria-hidden="true" />Front Desk help before you arrive</li>
+          <li><Check size={16} aria-hidden="true" />Front Desk help before you book</li>
         </ul>
       </div>
       <div className="hotel-actions"><a href="#book" className="coast-button">Check availability <ArrowRight size={16} aria-hidden="true" /></a></div>
     </section>
-    <WebsiteFooter content={content} />
+    <WebsiteFooter content={content} hotel={location.content.hotel} />
   </HotelScrollReveal>;
 }

@@ -3,7 +3,9 @@ import { requireCustomerSession } from "@/lib/customer-auth";
 import { getCustomerReservationDetail } from "@/lib/customer";
 import { displayTime, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
 import { getCustomerTransportation } from "@/lib/transportation";
-import { hotelToday } from "@/lib/booking";
+import { hotelToday, policyFromSnapshot } from "@/lib/booking";
+import { summarizeCollections } from "@/lib/accounting";
+import { roomPrimary } from "@/lib/room-images";
 import { supabase } from "@/lib/supabase";
 import { ReservationDetailView } from "@/components/customer/reservation-detail-view";
 import { StayReviewCard } from "@/components/customer/stay-review-card";
@@ -17,9 +19,17 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   const [reservation, transportation] = await Promise.all([getCustomerReservationDetail(session.user.id, id), getCustomerTransportation(session.user.id, id)]);
   if (!reservation) notFound();
 
-  const checkoutFolio = reservation.status === "checked_out" ? await findCheckoutFolio(id, reservation.checked_out_at).catch(() => null) : null;
+  const [checkoutFolio, room] = await Promise.all([
+    reservation.status === "checked_out" ? findCheckoutFolio(id, reservation.checked_out_at).catch(() => null) : null,
+    supabase?.from("room_types").select("photo_urls").eq("name", reservation.room_type).eq("active", true).maybeSingle(),
+  ]);
+  const photos = Array.isArray(room?.data?.photo_urls) ? room.data.photo_urls.map(String).filter((url: string) => url.trim()) : [];
 
   const invoice = reservation.invoice;
+  const closed = ["cancelled", "no_show"].includes(reservation.status);
+  const settlement = invoice?.terminal_settlement as { feeAmount?: number } | null;
+  const collections = closed ? summarizeCollections(reservation.payments) : null;
+  const { remainingBalanceDue } = policyFromSnapshot(reservation.deposit_policy_snapshot);
   const stayTotal = Number(reservation.total || 0);
   const folioTotal = Number(invoice?.amount ?? stayTotal);
   const paid = Number(invoice?.paid ?? reservation.deposit ?? 0) + Number(invoice?.credit_balance ?? 0);
@@ -76,7 +86,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             <span className={`crd-spec-badge ${policy.validIdRequired ? "positive" : "neutral"}`}>
               {policy.validIdRequired ? "Required at check-in" : "Not required"}
             </span>
-            <span className="crd-spec-desc">Original government-issued photo ID is required for verification at reception.</span>
+            {policy.validIdRequired && <span className="crd-spec-desc">Bring an original government-issued photo ID for verification at reception.</span>}
           </div>
           <div className="crd-policy-spec-row">
             <span className="crd-spec-label">Minimum Age</span>
@@ -91,9 +101,13 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
       body: (
         <div className="crd-policy-spec-list">
           <div className="crd-policy-spec-row">
-            <span className="crd-spec-label">Settlement</span>
+            <span className="crd-spec-label">Stay balance</span>
+            <span className="crd-spec-desc">{remainingBalanceDue}</span>
+          </div>
+          <div className="crd-policy-spec-row">
+            <span className="crd-spec-label">Incidentals</span>
             <span className="crd-spec-badge neutral">Due {policy.incidentalsDue.toLowerCase()}</span>
-            <span className="crd-spec-desc">Remaining stay balance and any incidental charges incurred are finalized upon departure.</span>
+            <span className="crd-spec-desc">This applies to incidental charges during your stay.</span>
           </div>
         </div>
       ),
@@ -181,7 +195,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             <span className="crd-rule-icon" aria-hidden="true">{policy.earlyCheckInAllowed ? "✓" : "—"}</span>
             <div className="crd-rule-info">
               <strong>Early Check-in {policy.earlyCheckInAllowed ? "Offered" : "Not Offered"}</strong>
-              <small>{policy.earlyCheckInAllowed ? "Available upon advance request" : "Standard 3:00 PM check-in schedule applies"}</small>
+              <small>{policy.earlyCheckInAllowed ? "Available upon advance request" : `Standard check-in starts at ${displayTime(policy.checkInTime)}`}</small>
             </div>
           </div>
         </div>
@@ -196,6 +210,15 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         id: reservation.id,
         confirmationNumber: String(reservation.confirmation_number ?? reservation.id),
         roomType: reservation.room_type,
+        photo: roomPrimary(photos, reservation.room_type),
+        illustrativePhoto: !photos.length,
+        remainingBalanceDue,
+        paymentDeadline: reservation.status === "pending" && reservation.payment_method === "gateway_xendit" ? reservation.payment_due_at : null,
+        settlement: collections ? {
+          collected: collections.grossCollected || (settlement ? 0 : null),
+          fee: settlement?.feeAmount ?? null,
+          balance: settlement && invoice?.balance != null ? Number(invoice.balance) : null,
+        } : undefined,
         amenitySnapshot: reservation.amenity_snapshot,
         checkIn: reservation.check_in,
         checkOut: reservation.check_out,
@@ -224,7 +247,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
             ? "Contact Front Desk with your original deposit reference before paying again."
             : "This reservation is awaiting payment confirmation."
           : null,
-        policyText: `Valid government ID is ${policy.validIdRequired ? "required" : "not required by the current configuration"} at check-in. The remaining balance and incidental charges are due ${policy.incidentalsDue.toLowerCase()}. Deposit refund: 100% at least ${policy.cancellationFullRefundDays} days before arrival, ${policy.cancellationPartialRefundBasisPoints / 100}% at least ${policy.cancellationPartialRefundDays} days before arrival, otherwise non-refundable. Special requests are recorded but ${policy.specialRequestsGuaranteed ? "guaranteed" : "not guaranteed"}.`,
+        policyText: `Valid government ID is ${policy.validIdRequired ? "required" : "not required by the current configuration"} at check-in. Stay balance: ${remainingBalanceDue}. Incidental charges are due ${policy.incidentalsDue.toLowerCase()}. Deposit refund: 100% at least ${policy.cancellationFullRefundDays} days before arrival, ${policy.cancellationPartialRefundBasisPoints / 100}% at least ${policy.cancellationPartialRefundDays} days before arrival, otherwise non-refundable. Special requests are recorded but ${policy.specialRequestsGuaranteed ? "guaranteed" : "not guaranteed"}.`,
         policyItems,
         cancellationPolicy: {
           fullRefundDays: policy.cancellationFullRefundDays,

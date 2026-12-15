@@ -3,7 +3,7 @@
 // full-width pass strip directly below the reservation hero — never inside the
 // hero's heading grid — and collapses to a centred card on mobile. Terminal
 // states render the expired band instead, never a live pass.
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReservationDetailView, type ReservationDetailViewData } from "./reservation-detail-view";
 
@@ -63,6 +63,75 @@ const stubFetch = () =>
       Promise.resolve({ ok: true, json: () => Promise.resolve({ data: { dataUrl: "data:image/png;base64,QR", points: 0 } }) })
     )
   );
+
+describe("Manage reservation", () => {
+  it("moves from the balance to the right folio and keeps keyboard navigation working", async () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, expectedArrival: "16:00", canDownloadConfirmation: true }} />);
+    await screen.findByText("Digital Express Pass");
+    expect(screen.getByText("4:00 PM")).toBeTruthy();
+    expect(screen.queryByText("Room 123")).toBeNull();
+    const summary = screen.getByRole("region", { name: "Payment summary" });
+    expect(within(summary).getByText("Remaining balance").nextElementSibling?.textContent).toBe("₱0");
+    fireEvent.click(within(summary).getByRole("button", { name: "View charges & payments" }));
+    const folio = screen.getByRole("tab", { name: "Charges & payments", selected: true });
+    expect(document.activeElement).toBe(folio);
+    fireEvent.keyDown(folio, { key: "ArrowRight" });
+    expect(screen.getByRole("tabpanel", { name: "Transportation" })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "End" });
+    expect(screen.getByRole("tabpanel", { name: "Policy" })).toBeTruthy();
+  });
+
+  it("routes pending guests to their own payment status without displaying a pass", () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, status: "pending", paymentStatus: "unpaid", paymentDeadline: "2026-09-12T03:00:00Z",
+      money: { ...data.money, balance: 15000, paid: 0 } }} />);
+    expect(screen.getByText("Required deposit").nextElementSibling?.textContent).toBe("₱5,000");
+    expect(screen.getByText(/Philippine time/).getAttribute("datetime")).toBe("2026-09-12T03:00:00Z");
+    expect(screen.getByRole("link", { name: "Check payment status" }).getAttribute("href")).toBe("/booking/confirmation/rsv-1");
+    expect(screen.queryByText("Digital Express Pass")).toBeNull();
+    expect(screen.queryByText("QR expired")).toBeNull();
+  });
+
+  it("distinguishes room selection from assignment and displays the saved balance terms", async () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, remainingBalanceDue: "On arrival", photo: "/room-samples/deluxe-king-room.webp",
+      illustrativePhoto: true, money: { ...data.money, paid: 5000, balance: 10000 } }} />);
+    await screen.findByText("Digital Express Pass");
+    expect(screen.getByText("Final room assignment at check-in")).toBeTruthy();
+    expect(screen.getByText("Illustrative")).toBeTruthy();
+    expect(screen.getByText("On arrival")).toBeTruthy();
+    expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("33");
+  });
+
+  it("keeps the pass and room number during the stay without suggesting a second check-in", async () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, status: "checked_in" }} />);
+    await screen.findByText("Stay in progress");
+    expect(screen.getByText("Room 123")).toBeTruthy();
+    expect(screen.queryByText("Use Express kiosk")).toBeNull();
+    expect(screen.queryByText("Ready for Express Check-In")).toBeNull();
+  });
+
+  it.each([0, 250, null])("uses the recorded final balance (%s) instead of a cancelled stay estimate", balance => {
+    render(<ReservationDetailView data={{ ...data, status: "cancelled", settlement: { balance, collected: 5000, fee: 250 },
+      money: { ...data.money, balance: 10000 } }} />);
+    const summary = within(screen.getByRole("region", { name: "Payment summary" }));
+    expect(summary.getByText("Final balance").nextElementSibling?.textContent).toBe(balance == null ? "Unavailable" : "₱" + balance);
+    expect(summary.getByText("Cancellation fee")).toBeTruthy();
+    expect(screen.queryByText("₱10,000")).toBeNull();
+  });
+
+  it("gives the guest one active change notice without offering another request", async () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, changeRequests: [{ id: "a", status: "pending", reason: "Flight delayed",
+      requestedCheckIn: null, requestedCheckOut: null, requestedRoomType: "Deluxe King", createdAt: "2026-09-12", executionStatus: "pending" }] }} />);
+    await screen.findByText("Digital Express Pass");
+    expect(screen.getByText("Change request under review")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Request a change/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Cancel reservation/ })).toBeTruthy();
+  });
+});
 
 describe("Digital Express Pass layout (Scenario A)", () => {
   it("renders the pass as its own strip directly below the hero, outside the heading grid", async () => {
