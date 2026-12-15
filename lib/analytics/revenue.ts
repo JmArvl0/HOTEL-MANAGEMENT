@@ -25,6 +25,14 @@ export type RevenuePeriod = {
 export type RevenueForecast = { today: string; periods: RevenuePeriod[]; nights: RevenueNight[]; withoutNightlyPrice: number };
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+
+/** A stay's price per night in centavos: the agreed nightly price, else the stay total spread evenly. */
+export function agreedNightPrice(booking: RevenueBooking) {
+  const agreed = new Map(parseFrozenRates(booking.nightly_rates).map(night => [night.date, toCentavos(night.rate)]));
+  const nights = daysBetween(booking.check_in, booking.check_out);
+  const perNight = booking.total !== null && Number(booking.total) > 0 && nights > 0 ? toCentavos(Number(booking.total)) / nights : null;
+  return { at: (date: string) => agreed.get(date), perNight };
+}
 const peso = (centavos: number) => fromCentavos(Math.round(centavos));
 const per = (centavos: number, count: number) => count > 0 ? peso(centavos / count) : null;
 
@@ -44,12 +52,10 @@ export function forecastRevenue({ days, bookings, roomTypes, plans, serviceableR
   const held = new Map<string, { rooms: number; revenue: number }>();
   let withoutNightlyPrice = 0;
   for (const booking of bookings) {
-    const agreed = new Map(parseFrozenRates(booking.nightly_rates).map(night => [night.date, toCentavos(night.rate)]));
-    const nights = daysBetween(booking.check_in, booking.check_out);
-    const perNight = booking.total !== null && Number(booking.total) > 0 && nights > 0 ? toCentavos(Number(booking.total)) / nights : null;
+    const { at, perNight } = agreedNightPrice(booking);
     let estimated = false;
     for (let date = booking.check_in > today ? booking.check_in : today; date < booking.check_out && date < end; date = shiftDate(date, 1)) {
-      const price = agreed.get(date);
+      const price = at(date);
       if (price === undefined) estimated = true;
       const entry = held.get(date) ?? { rooms: 0, revenue: 0 };
       entry.rooms++;

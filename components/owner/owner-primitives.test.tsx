@@ -186,7 +186,8 @@ describe("owner redesign consolidation contracts", () => {
   });
 
   it("opens the shared overview and reporting views with Owner access", () => {
-    expect(dashboard).toContain('section === "overview" ? <HotelCommandCenter role="owner"');
+    expect(dashboard).toContain('section === "overview" ? <><BusinessPerformancePanel');
+    expect(dashboard).toContain('<HotelCommandCenter role="owner" onNavigate={commandNavigate} /></>');
     expect(dashboard).toContain('section === "reports" ? <HotelReports role="owner"');
   });
 

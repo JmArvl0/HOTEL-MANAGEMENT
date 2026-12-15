@@ -53,7 +53,7 @@ export default function OwnerCommandCenter({ data, error, busy, onRefresh, onNav
     <header className="ocd-band">
       <div>
         <p className="ocd-eyebrow">Owner · Executive overview</p>
-        <h3>Hotel performance today</h3>
+        <h3>Operations today</h3>
         <p className="ocd-sub"><Clock3 size={14} aria-hidden="true" /> {data ? `${prettyDate(data.today)} · ${zone}${latest ? ` · Updated ${clock(latest, zone)}` : ""} · Read-only` : "Today’s hotel operations · Read-only"}</p>
       </div>
       <div className="ocd-actions">
@@ -67,10 +67,10 @@ export default function OwnerCommandCenter({ data, error, busy, onRefresh, onNav
 
     <section className="ocd-kpis" aria-label="Hotel snapshot">
       <article className="ocd-kpi">
-        <div className="ocd-kpi-top"><span className="ocd-chip ocd-chip-ink"><BedDouble size={15} aria-hidden="true" /></span><span>Occupancy</span></div>
+        <div className="ocd-kpi-top"><span className="ocd-chip ocd-chip-ink"><BedDouble size={15} aria-hidden="true" /></span><span>Guests in house now</span></div>
         <strong>{occupancy === null ? "—" : `${occupancy}%`}</strong>
         <div className="ocd-meter" aria-hidden="true"><i style={{ width: `${occupancy ?? 0}%` }} /></div>
-        <small>{!board ? "Unavailable" : board.serviceable === 0 ? "No serviceable rooms configured" : `${board.occupied} of ${board.serviceable} serviceable rooms`}</small>
+        <small>{!board ? "Unavailable" : board.serviceable === 0 ? "No serviceable rooms configured" : `${board.occupied} of ${board.serviceable} rooms occupied right now`}</small>
       </article>
       <article className="ocd-kpi">
         <div className="ocd-kpi-top"><span className="ocd-chip ocd-chip-green"><CircleDollarSign size={15} aria-hidden="true" /></span><span>Settled collections</span></div>
