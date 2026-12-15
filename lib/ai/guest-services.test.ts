@@ -13,11 +13,11 @@ import { GuestActionDraftSchema, GuestConciergeReplySchema } from "./guest-conci
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
 describe("guest smart-request drafting (via guest concierge)", () => {
-  it("draft schema carries request types + description + reservation, zod-validated", () => {
+  it("draft schema accepts request details and discards model reservation IDs", () => {
     const draft = GuestActionDraftSchema.parse({ requestTypes: ["extra_towels"], description: "2 please", reservationId: "RSV-1" });
     expect(draft.requestTypes).toEqual(["extra_towels"]);
     expect(() => GuestActionDraftSchema.parse({ requestTypes: [], reservationId: "RSV-1" })).toThrow();
-    expect(() => GuestActionDraftSchema.parse({ requestTypes: ["x"], reservationId: "" })).toThrow();
+    expect(draft).not.toHaveProperty("reservationId");
     const reply = GuestConciergeReplySchema.parse({ replyText: "Here you go." });
     expect(reply.actionDraft).toBeUndefined();
   });
@@ -26,7 +26,8 @@ describe("guest smart-request drafting (via guest concierge)", () => {
     const route = read("app/api/account/ai/concierge/route.ts");
     expect(route).toContain('role !== "guest"');
     expect(route).toContain("Please sign in with a guest account to continue.");
-    expect(route).toContain(".eq(\"user_id\", session.user.id)"); // reservation ownership
+    expect(route).toContain("buildGuestConciergeContext(session.user.id)");
+    expect(route).not.toContain("parsed.data.reservationId");
     expect(route).toContain('aiRateLimited(session.user.id, "guest_concierge"');
     expect(route).toContain('feature: "guest_concierge"');
     expect(route).toContain("{ data: null, message:"); // graceful degradation, never 5xx

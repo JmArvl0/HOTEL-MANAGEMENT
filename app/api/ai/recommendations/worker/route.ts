@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cronSecretMatches } from "@/lib/cron-auth";
 import { runRecommendationWorker } from "@/lib/ai/placement-worker.server";
 
 export const maxDuration = 60;
 
 /** Server scheduler only. Opening a module or drawer never invokes this route. */
 export async function GET(request: NextRequest) {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!cronSecretMatches(request)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   try {

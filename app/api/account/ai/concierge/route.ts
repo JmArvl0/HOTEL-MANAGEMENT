@@ -4,7 +4,6 @@ import { getServerSession } from "next-auth";
 
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { supabase } from "@/lib/supabase";
 import { aiConfigured, geminiModel } from "@/lib/ai/gemini-client";
 import { aiRateLimited, recordAiInteraction } from "@/lib/ai/audit";
 import {
@@ -20,7 +19,6 @@ const BodySchema = z.object({
     .array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(600) }))
     .max(6)
     .default([]),
-  reservationId: z.string().min(1).max(80).optional(),
 });
 
 export async function POST(request: Request) {
@@ -40,17 +38,6 @@ export async function POST(request: Request) {
   if (!parsed.success)
     return publicJson(validationBody(parsed.error, { error: "Please enter a question with 3 to 600 characters." }), { status: 400 });
 
-  // Ownership isolation: reservationId must belong to the caller.
-  if (parsed.data.reservationId && supabase) {
-    const { data } = await supabase
-      .from("reservations")
-      .select("id")
-      .eq("id", parsed.data.reservationId)
-      .eq("user_id", session.user.id)
-      .maybeSingle();
-    if (!data) return publicJson({ error: "Reservation not found." }, { status: 403 });
-  }
-
   if (!aiConfigured())
     return publicJson({ data: null, message: GUEST_CONCIERGE_UNAVAILABLE_MESSAGE }, { status: 200 });
 
@@ -64,7 +51,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const context = await buildGuestConciergeContext(session.user.id, parsed.data.reservationId);
+  const context = await buildGuestConciergeContext(session.user.id);
   const result = await askGuestConcierge(context, parsed.data.question, parsed.data.history);
   if (!result.ok) {
     console.error(`[ai] guest_concierge fallback — reason=${result.reason}`);
@@ -78,10 +65,11 @@ export async function POST(request: Request) {
 
   // Drafts are advisory: restrict to live catalog values so Confirm always submits.
   const allowed = new Set(context.catalog.map((c) => c.value));
-  const data = result.data.actionDraft &&
-    !result.data.actionDraft.requestTypes.every((t) => allowed.has(t))
-    ? { ...result.data, actionDraft: undefined }
-    : result.data;
+  const { actionDraft, ...reply } = result.data;
+  const reservationId = context.stay.reservationId;
+  const data = actionDraft && reservationId && actionDraft.requestTypes.every(type => allowed.has(type))
+    ? { ...reply, actionDraft: { ...actionDraft, reservationId } }
+    : { ...reply, actionDraft: undefined };
 
   await recordAiInteraction({
     userId: session.user.id, role: "guest", feature: "guest_concierge",

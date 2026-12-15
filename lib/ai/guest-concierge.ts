@@ -25,7 +25,6 @@ export const GUEST_LOCAL_GUIDE =
 export const GuestActionDraftSchema = z.object({
   requestTypes: z.array(z.string().min(1).max(60)).min(1).max(3),
   description: z.string().trim().max(500).default(""),
-  reservationId: z.string().min(1).max(80),
 });
 export type GuestActionDraft = z.infer<typeof GuestActionDraftSchema>;
 
@@ -46,9 +45,8 @@ export const GuestConciergeResponseSchema: Schema = {
       properties: {
         requestTypes: { type: Type.ARRAY, items: { type: Type.STRING } },
         description: { type: Type.STRING },
-        reservationId: { type: Type.STRING },
       },
-      required: ["requestTypes", "reservationId"],
+      required: ["requestTypes"],
     },
   },
   required: ["replyText"],
@@ -71,10 +69,7 @@ export interface GuestConciergeContext {
 }
 
 /** PII-safe context: policy + own stay dates/type + amenities + catalog. No contact, payment, or folio data. */
-export async function buildGuestConciergeContext(
-  userId: string,
-  reservationId?: string
-): Promise<GuestConciergeContext> {
+export async function buildGuestConciergeContext(userId: string): Promise<GuestConciergeContext> {
   const policy = await getOperationalPolicy();
   const policyText =
     `Check-in ${policy.checkInTime}, check-out ${policy.checkOutTime} (${policy.hotelTimezone}). ` +
@@ -101,12 +96,9 @@ export async function buildGuestConciergeContext(
       .eq("user_id", userId)
       .in("status", ["pending", "confirmed", "checked_in"])
       .order("check_in", { ascending: true })
-      .limit(5);
+      .limit(1);
     const { data } = await query;
-    const rows = (data ?? []) as Record<string, unknown>[];
-    const pick = reservationId
-      ? rows.find((r) => String(r.id) === reservationId) ?? null
-      : rows[0] ?? null;
+    const pick = data?.[0];
     if (pick) {
       stay.reservationId = String(pick.id);
       stay.roomType = (pick.room_type as string) ?? null;
@@ -137,7 +129,7 @@ export function guestConciergeContents(
   history: { role: "user" | "assistant"; text: string }[]
 ): string {
   const stayLine = context.stay.reservationId
-    ? `Stay: ${context.stay.roomType ?? "?"} ${context.stay.checkIn ?? ""} to ${context.stay.checkOut ?? ""} (${context.stay.status ?? ""}${context.stay.roomNumber ? `, room ${context.stay.roomNumber}` : ""}), reservation ${context.stay.reservationId}.`
+    ? `Stay: ${context.stay.roomType ?? "?"} ${context.stay.checkIn ?? ""} to ${context.stay.checkOut ?? ""} (${context.stay.status ?? ""}${context.stay.roomNumber ? `, room ${context.stay.roomNumber}` : ""}).`
     : "Stay: none on record.";
   const transcript = history.map((t) => `${t.role === "user" ? "Guest" : "Concierge"}: ${t.text}`).join("\n");
   return [
@@ -149,7 +141,7 @@ export function guestConciergeContents(
     transcript ? `HISTORY:\n${transcript}` : "",
     `GUEST QUESTION: ${question}`,
     context.stay.reservationId
-      ? `If the guest wants a service, set actionDraft with requestTypes from REQUESTABLE and reservationId "${context.stay.reservationId}".`
+      ? "If the guest wants a service, set actionDraft with requestTypes from REQUESTABLE."
       : "No stay on record: do not set actionDraft; direct the guest to their reservations.",
   ]
     .filter(Boolean)

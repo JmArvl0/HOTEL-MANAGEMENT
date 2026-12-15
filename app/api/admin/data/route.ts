@@ -1,5 +1,5 @@
 import { emailConfigured } from "@/lib/email";
-import { publicJson } from "@/lib/server-errors";
+import { logServerError, publicJson } from "@/lib/server-errors";
 
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -42,8 +42,15 @@ type AdminDbClient=Awaited<ReturnType<typeof guardAdmin>> extends infer C?C exte
 async function systemHealth(db:AdminDbClient):Promise<SystemHealth>{
  const checkedAt=new Date().toISOString();const started=Date.now();
  let live=true,latencyMs:number|null=null,dbError:string|undefined;
- try{const{error}=await db.from("hotel_operational_policies").select("key").limit(1);if(error)throw new Error(error.message);latencyMs=Date.now()-started}
- catch(error){live=false;dbError=error instanceof Error?error.message:"Database probe failed."}
+ try {
+   const { error } = await db.from("hotel_operational_policies").select("key").limit(1);
+   if (error) throw error;
+   latencyMs = Date.now() - started;
+ } catch (error) {
+   live = false;
+   dbError = "This service is temporarily unavailable. Please try again shortly.";
+   logServerError("admin.database-health", error);
+ }
   let lastAuditAt:string|null=null,auditEvents24h=0,pendingApprovals=0,applied:SystemHealth["migrations"]["applied"]=[],appliedCount=0,localCount:number|null=null;
   // Last-run facts for the scheduled jobs, read from the table each job already
   // writes — no separate run ledger. Kept null/unknown until a row exists.

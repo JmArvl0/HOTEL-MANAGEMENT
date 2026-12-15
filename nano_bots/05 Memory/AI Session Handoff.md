@@ -1,5 +1,10 @@
 # AI Session Handoff
 
+## Cron and AI security (2026-12-15)
+
+Local branch `codex/haven-security-cleanups` has the cron, concierge, rate limit and error handling changes.
+See [verified results](Sessions/Codex/2026-12-15%20-%20Cron%20and%20AI%20Security.md). No migration or deployment.
+
 ## Database security check (2026-12-15)
 
 `codex/haven-security-check` adds a SELECT-only report and a CI check on a local migration replay.

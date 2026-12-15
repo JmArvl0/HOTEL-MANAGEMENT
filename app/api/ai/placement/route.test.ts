@@ -17,8 +17,6 @@ vi.mock("@/lib/ai/gemini-client", () => ({
 }));
 vi.mock("@/lib/ai/audit", () => ({
   aiRateLimitStatus: vi.fn(async () => "allowed"),
-  reserveModuleAiInteraction: vi.fn(async () => ({ status: "allowed", interactionId: "audit-1" })),
-  finishModuleAiInteraction: vi.fn(async () => true),
   recordAiInteraction: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/ai/modules.server", () => ({ getModuleAssistant: () => null }));
@@ -34,7 +32,7 @@ vi.mock("@/lib/ai/placement-results.server", () => ({
 
 const { GET, POST } = await import("./route");
 const { generateJson } = await import("@/lib/ai/gemini-client");
-const { aiRateLimitStatus } = await import("@/lib/ai/audit");
+const { aiRateLimitStatus, recordAiInteraction } = await import("@/lib/ai/audit");
 
 const get = (module: string) => new NextRequest(`http://localhost/api/ai/placement?module=${encodeURIComponent(module)}`);
 const post = (module: string, question: string) => new NextRequest("http://localhost/api/ai/placement", {
@@ -50,9 +48,28 @@ beforeEach(() => {
 });
 
 describe("live AI placement route", () => {
+  it("limits reads across modules to twenty per hour for the signed-in user", async () => {
+    vi.mocked(aiRateLimitStatus).mockResolvedValueOnce("limited");
+    expect((await GET(get("Bookings"))).status).toBe(429);
+    expect(aiRateLimitStatus).toHaveBeenCalledWith("u1", "placement_read", 20, 60);
+    expect(generateJson).not.toHaveBeenCalled();
+    expect(recordAiInteraction).not.toHaveBeenCalled();
+  });
+
+  it("blocks placement reads when usage storage is unavailable", async () => {
+    vi.mocked(aiRateLimitStatus).mockResolvedValueOnce("unavailable");
+    expect((await GET(get("Bookings"))).status).toBe(503);
+  });
+
+  it("withholds results if a read cannot be counted", async () => {
+    vi.mocked(recordAiInteraction).mockResolvedValueOnce({ ok: false });
+    expect((await GET(get("Bookings"))).status).toBe(503);
+  });
+
   it("returns grounded stored guidance without a Gemini call", async () => {
     state.result = { kind: "found", actionId: "review_arrivals", factIds: ["front_desk.arrivals_today"], sourceVersion: "v1", analyzedAt: "2026-11-29T00:00:00Z", expiresAt: "2026-11-30T00:00:00Z" };
     const body = (await (await GET(get("Bookings"))).json()).data;
+    expect(recordAiInteraction).toHaveBeenCalledWith(expect.objectContaining({ userId: "u1", feature: "placement_read" }));
     expect(body.state).toBe("current");
     expect(body.recommendation).toContain("Review arrivals");
     expect(body.factIds).toEqual(["front_desk.arrivals_today"]);
