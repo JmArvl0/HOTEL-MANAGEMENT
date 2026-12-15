@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { getSession } from "next-auth/react";
 import { LandingNav } from "./landing-nav";
+import { BookingIntentProvider, HeroBookingForm } from "./booking-intent";
 
 vi.mock("next-auth/react", () => ({ getSession: vi.fn() }));
 beforeEach(() => {
   vi.mocked(getSession).mockResolvedValue(null);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 // scope to the primary nav: the open drawer also exposes "Close menu" buttons
 function menuButton() {
@@ -42,10 +43,11 @@ describe("LandingNav", () => {
     expect(primary.getByRole("link", { name: "Check availability" }).getAttribute("href")).toBe("/#book");
   });
 
-  it("offers one Log in action per menu and leaves the homepage booking shortcut in the drawer", () => {
+  it("puts Book your stay in the homepage header and keeps Log in in the drawer", () => {
     render(<LandingNav overHero />);
     const primary = within(screen.getByRole("navigation", { name: "Primary" }));
-    expect(primary.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/login");
+    expect(primary.queryByRole("link", { name: "Log in" })).toBeNull();
+    expect(primary.getByRole("button", { name: "Book your stay" }).getAttribute("aria-haspopup")).toBe("dialog");
     expect(primary.queryByRole("link", { name: "Check availability" })).toBeNull();
     fireEvent.click(menuButton());
     const menu = within(screen.getByRole("dialog", { name: "Navigation menu" }));
@@ -64,9 +66,66 @@ describe("LandingNav", () => {
     });
     await act(async () => { render(<LandingNav overHero />); });
     const primary = within(screen.getByRole("navigation", { name: "Primary" }));
-    expect(primary.getByRole("link", { name: label }).getAttribute("href")).toBe(href);
+    expect(primary.getByRole("button", { name: "Book your stay" })).toBeTruthy();
     fireEvent.click(menuButton());
     expect(within(screen.getByRole("dialog")).getByRole("link", { name: label }).getAttribute("href")).toBe(href);
+  });
+
+  it("waits for both dates, uses hotel time and respects room capacity", () => {
+    vi.setSystemTime(new Date("2026-12-14T17:00:00Z"));
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    render(<BookingIntentProvider maxGuests={3}><LandingNav overHero /></BookingIntentProvider>);
+    const trigger = screen.getByRole("button", { name: "Book your stay" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const modal = screen.getByRole("dialog", { name: "Plan your stay" });
+    const planner = within(modal);
+    const button = (name: string) => planner.getByRole<HTMLButtonElement>("button", { name });
+    expect(planner.getAllByText("Select date")).toHaveLength(2);
+    expect(modal.querySelector(".stay-calendar-grid [aria-pressed=true]")).toBeNull();
+    expect(button("Check availability").disabled).toBe(true);
+    expect(button("Monday, December 14, 2026").disabled).toBe(true);
+    fireEvent.click(button("Wednesday, December 16, 2026"));
+    expect(planner.getByText("Select date")).toBeTruthy();
+    expect(button("Check availability").disabled).toBe(true);
+    fireEvent.click(button("Friday, December 18, 2026"));
+    expect(button("Check availability").disabled).toBe(false);
+    expect(planner.getByRole("status").textContent).toBe("2 nights · 2 guests");
+    expect(button("Wednesday, December 16, 2026").getAttribute("aria-pressed")).toBe("true");
+    expect(button("Thursday, December 17, 2026").classList.contains("in-range")).toBe(true);
+    expect(button("Friday, December 18, 2026").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(button("Thursday, December 31, 2026"));
+    expect(button("Check availability").disabled).toBe(true);
+    expect(planner.getByText("January 2027")).toBeTruthy();
+    fireEvent.click(button("Friday, January 1, 2027"));
+    fireEvent.click(button("Remove a guest"));
+    expect(button("Remove a guest").disabled).toBe(true);
+    expect(planner.getByRole("status").textContent).toBe("1 night · 1 guest");
+    fireEvent.click(button("Add a guest"));
+    fireEvent.click(button("Add a guest"));
+    expect(button("Add a guest").disabled).toBe(true);
+    const form = button("Check availability").form!;
+    expect(form.getAttribute("action")).toBe("/booking/search");
+    expect(Object.fromEntries(new FormData(form))).toEqual({ checkIn: "2026-12-31", checkOut: "2027-01-01", guests: "3" });
+    fireEvent(modal, new Event("close"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("uses the hero dates and guest count when opening the top planner", () => {
+    vi.setSystemTime(new Date("2026-12-15T04:00:00Z"));
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+    render(<BookingIntentProvider maxGuests={4}><LandingNav overHero /><HeroBookingForm /></BookingIntentProvider>);
+    fireEvent.click(screen.getByRole("button", { name: /Check in/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Sunday, December 20, 2026" }));
+    fireEvent.click(screen.getByRole("button", { name: "Wednesday, December 23, 2026" }));
+    fireEvent.change(screen.getByLabelText("Guests"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Book your stay" }));
+    const modal = within(screen.getByRole("dialog", { name: "Plan your stay" }));
+    expect(modal.getByRole("status").textContent).toBe("3 nights · 4 guests");
+    expect(modal.getByText("Dec 20, 2026")).toBeTruthy();
+    expect(modal.getByText("Dec 23, 2026")).toBeTruthy();
   });
 
   it("shows the drawer closed by default", () => {

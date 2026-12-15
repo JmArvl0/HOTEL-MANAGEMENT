@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Homepage stay planner (2026-12-15)
+
+Local changes center the desktop links and replace the homepage account
+button with Book your stay. The planner opens with empty dates unless the
+guest already chose them in the hero. Both dates are required to search.
+See [[2026-12-15 - Homepage Stay Planner]] for verification and scope.
+
 ## Homepage design (2026-12-13)
 
 The approved header retains the bedroom hero and booking bar. Amenities & dining
@@ -7,6 +14,26 @@ shares one navigation link. The dining image zoom stays inside the card.
 Inside Haven uses expanding Shutters, a Cinema viewer and a filtered All photos
 dialog. Its heading and photo labels match the Rooms typography. The integration
 retains the mobile scrolling rules from main. See [[2026-12-12 - Landing Page Proposal]].
+
+## Production SMTP verification (2026-12-12)
+
+GitHub main 6031fc64 reached Vercel Production. The live sandbox booking
+confirmation and settled checkout receipt each reached Gmail once. The test
+accounts and inventory are inactive. The custom domain still returned 503.
+See [[2026-12-12 - SMTP Production Verification]].
+
+## Production workflow release (2026-12-10)
+
+GitHub main at `0b9383c4` is Ready in Vercel Production. Production Supabase
+matched all 181 migration versions. The Vercel alias serves Haven; the HorecaOS
+custom domain returned a HostForge 503. Seeded signed-in QA passed Front Desk
+same-day booking, sold-out extension refusal and the Owner synthetic refund.
+Hosted rollback-only tests passed after-midnight check-in and Owner day close.
+The seven legacy cancelled test folios were repaired and the hosted ledger
+now reports zero mismatches. A December 9 rehearsal cleared nine overdue
+arrivals and one departure and closed the day as Owner. That transaction,
+including three test refund requests, rolled back. See
+[[2026-12-10 - Production Workflow Release]].
 
 ## Guest booking confirmation and checkout receipt emails (2026-12-08)
 

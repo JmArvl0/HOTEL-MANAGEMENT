@@ -33,12 +33,12 @@ export async function HotelHome() {
   const rooms = result?.error ? [] : result?.data ?? [];
   const maxGuests = rooms.length ? Math.min(8, Math.max(...rooms.map(room => Number(room.max_guests)))) : 4;
   return <HotelScrollReveal>
-    <PublicWebsiteNav rootLinks={false} bookingHref="#book" overHero />
-    <BookingIntentProvider>
+    <BookingIntentProvider maxGuests={maxGuests} timeZone={information.operations.hotelTimezone}>
+      <PublicWebsiteNav rootLinks={false} bookingHref="#book" overHero />
       <div className="hotel-hero-stage">
         <HotelHero content={content} images={images} />
         <section className="hotel-booking" id="book" aria-labelledby="booking-title">
-          <HeroBookingForm maxGuests={maxGuests} timeZone={information.operations.hotelTimezone} />
+          <HeroBookingForm />
         </section>
       </div>
       {website.unavailable && <p className="hotel-demo-banner" role="status">Some hotel information is temporarily unavailable.</p>}

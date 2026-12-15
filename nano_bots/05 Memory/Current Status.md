@@ -1,5 +1,18 @@
 # Current Status
 
+## Housekeeping mobile and palette (2026-12-09, local, uncommitted)
+
+The Housekeeper screens now use the shared staff palette instead of the warm
+ivory/champagne theme. Urgent is amber per DESIGN.md §21, and queue cards have no
+colored border bars (Front Desk/Manager share that queue). Phone task cards are
+shorter and all targets are 44px. Typecheck, lint and all 2,997 tests pass;
+mocked-data browser checks at 390px/1440px passed. A signed-in check on the hosted
+database found Tasks returns 500 there: `rooms.readiness_task_id` is missing
+(migration `20261201010000` not applied remotely). 25 migrations are unapplied on
+the hosted database; a schema-only dry run passes all 25 after a CRLF fix to
+`20261201020000`. Applied to the hosted DB on 2026-12-09 at the user's request (ledger now 181/181) after a pg_dump backup at `C:/Users/Mark Rowell/HAVEN-db-backups/hosted-before-25-migrations-20261209.dump`; Housekeeper Tasks page loads again. See
+[[2026-12-09 - Housekeeping Mobile and Palette]].
+
 ## Homepage polish pass (2026-12-08, local)
 
 Room cards no longer overlap their photo labels. Buttons use one navy, outline and

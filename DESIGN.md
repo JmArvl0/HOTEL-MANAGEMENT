@@ -155,8 +155,17 @@ FAQ; the drawer uses the same current-location state. The demo omits its
 duplicate Contact shortcut. A navy Top button appears after scrolling and
 returns focus to the brand, with instant scrolling for reduced motion. All
 homepage nav targets reserve the header once through the root scroll padding.
-The homepage header pairs its section links with Log in or My account. Plan
-your stay carries the primary Check availability button.
+The homepage header centers its desktop section links and places Book your
+stay on the right. The button stays visible beside the mobile menu, where
+guests can still log in or open their account.
+
+**Header planner (2026-12-15).** Book your stay opens a compact ivory dialog
+with a Playfair heading, a live nights and guests summary, paired date buttons,
+one month and a guest stepper. Forest green marks the active field, range
+endpoints and Check availability action. The interior dates use a pale green
+wash. Unselected dates show Select date. Check availability becomes active
+only after both dates are chosen. Short windows allow scrolling, and reduced motion skips the entrance.
+The separate hero booking bar retains its original layout and empty dates.
 
 **Before you arrive FAQ (2026-11-12).** The supplied reference is adapted to
 the existing ivory canvas, with a centered Playfair heading, gold sprout divider,
