@@ -37,7 +37,9 @@ progress, next action, verified payments and saved preferences. Small linked row
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
-Narrow layouts stack the room/photo, use a two-column booking timeline and
+Room search results on phones use compact cards (108px photo beside the
+name and facts) under a sticky results bar with 44px bed and availability
+filter chips. Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.
 Unsaved guest details use a confirmation on in-app departure and the browser
