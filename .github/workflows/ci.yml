@@ -72,6 +72,13 @@ jobs:
       - run: node scripts/backend-remediation-db-test.mjs --legacy-guest-ids
       - run: node scripts/backend-remediation-db-test.mjs
       - run: node scripts/security-check-db-test.mjs
+      - name: Build a fresh schema snapshot from the migrations
+        run: PG_DUMP="docker run --rm --network host postgres:18 pg_dump" node scripts/schema-snapshot.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: schema-sql
+          path: supabase/schema.sql
+          retention-days: 14
       - name: Verify protected Hotel and partner workflows
         run: |
           node scripts/rbac-db-test.mjs

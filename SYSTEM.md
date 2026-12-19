@@ -3463,6 +3463,12 @@ bearer (§7.13, §11); mid-day prediction refresh happens through the Manager's
 dependencies, generates Next.js route types, and runs typecheck, lint, tests, and
 build on push and pull request.
 
+**Schema snapshot (Task 40, 2026-12-19).** `supabase/schema.sql` is from 2026-09-06 and is
+stale. `scripts/schema-snapshot.mjs` rebuilds it from the repository migrations on the disposable
+CI database, and the CI database job uploads the result as the `schema-sql` artifact. The squash
+into one baseline migration is planned in `docs/plans/2026-12-19-migration-squash.md` and waits for
+the owner because it needs `supabase migration repair` on the production ledger.
+
 The database CI job replays migrations on an empty database and on a legacy
 Preview fixture with UUID room IDs. `20260826125340_normalize_legacy_room_ids.sql`
 runs before the initial hotel schema so its foreign keys can target text room
