@@ -3466,7 +3466,7 @@ build on push and pull request.
 **Database backups (Task 36, 2026-12-19; owner decision pending).** The Supabase Free plan
 takes no automatic backups; Pro keeps 7 days of daily backups and offers Point-in-Time Recovery as
 a paid add-on (Supabase docs, checked 2026-12-19). Until the project owner turns those on, run
-`node scripts/db-backup.mjs` (uses `DIRECT_URL`) for roles, schema and data dumps in the
+`node scripts/db-backup.mjs` (uses `DIRECT_URL`; needs Docker Desktop for the Supabase CLI dump) for roles, schema and data dumps in the
 git-ignored `backups/` folder, and keep them encrypted and off the repository because they hold
 guest data. Restore into a new project first, since a restore replaces the current database.
 Storage objects (photos, proofs) are not in database backups.

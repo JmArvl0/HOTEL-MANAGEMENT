@@ -8,6 +8,7 @@
 //
 // On the Pro plan, Supabase keeps 7 days of daily backups automatically; this
 // script is then an extra off-site copy, not the primary backup.
+// Needs Docker Desktop running: the Supabase CLI runs pg_dump in a container.
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
