@@ -9,7 +9,7 @@ import { HavenDataToolbar, HavenSearchInput } from "@/components/ui/haven-data-c
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
-import "./housekeeping-premerge.css";
+import "./housekeeping-queue.css";
 
 // Operational queue for the housekeeping workflow. Renders the same
 // authoritative housekeeping_tasks rows the previous table showed (same

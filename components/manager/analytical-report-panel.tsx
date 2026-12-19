@@ -11,7 +11,7 @@ import FrontDeskReportsPanel from "./front-desk-reports-panel";
 import ForecastEvaluationPanel from "./forecast-evaluation-panel";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./phase-two.module.css";
-import "./manager-reports-premerge.css";
+import "./manager-reports.css";
 
 const dateLabel = (date: string) => new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });

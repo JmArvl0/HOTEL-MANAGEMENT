@@ -17,7 +17,7 @@ import { formatPeso } from "@/lib/format";
 import { SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS, isTerminalStatus, type TransportationAction, type TransportationStatus } from "@/lib/transportation-display";
 import type { Role } from "@/lib/types";
 import { FrontDeskRideBooking } from "@/components/manager/front-desk-ride-booking";
-import "./transportation-premerge.css";
+import "./transportation-workspace.css";
 
 // Staff Transportation workspace. Front Desk executes the whole operational path;
 // Manager supervises (view + cancel/reject with reason); Owner is read-only.
