@@ -1,18 +1,24 @@
 # Current Status
 
-## NOT DEPLOYED: Maintenance home and work-order fixes (2026-12-19, on main `2eef7250`)
+## Production release: Owner, Front Desk Today and Maintenance home (2026-12-19)
 
-Before the next deploy of main, apply the hosted migrations in this order, then deploy:
-1. `20261215100000_guest_request_closes_work_order` (completing a maintenance request closes its
-   work order with a repair note)
-2. `20261215110000_maintenance_request_room_number` (approval no longer fails when a booking has a
-   room but no room number; fills empty booking room numbers from the room, with an audit row)
+Live at `haven-hotel-management-ten.vercel.app`: the Owner deployed main `31ca7927` (Vercel production
+deployment for `31ca7927` at 01:56 UTC, 09:56 PHT). This brings live everything merged since the 15 Dec
+production deploy `6b1e7063`: Owner business performance, Front Desk Today, guest reservation and receipt
+updates, and the Maintenance home with its work-order fixes.
 
-Both steps need the Owner's go-ahead. Read-only check on 2026-12-19: the live site still runs the
-15 Dec 01:10 UTC production deploy (`6b1e7063`); `/api/owner/performance`, `/api/front-desk/today`
-and `/api/maintenance/home` return 404 there, so the Owner and Front Desk dashboards (`37074073`)
-were never deployed either. Open: `npm audit` reports a moderate `semver` advisory (new, not from
-this merge; `npm audit fix` is available).
+- Hosted migrations applied at 09:52 PHT with the Owner's go-ahead, in order, without errors:
+  `20261215100000_guest_request_closes_work_order`, then `20261215110000_maintenance_request_room_number`.
+  All 196 migrations match the repo.
+- Before applying: 0 bookings had a room but no room number, so the fill-in changed nothing and wrote no
+  audit row; 0 work orders were left open after their request was completed.
+- Counts unchanged (accounts 66, reservations 47, payments 55, rooms 17, work orders 2, guest requests 60,
+  audit logs 510). Both replaced functions stay service-role only.
+- Rollback for the two functions: `HAVEN-db-backups\rollback-functions-before-20261219.sql`.
+- Read-only live check after deploy: `/api/owner/performance`, `/api/front-desk/today` and
+  `/api/maintenance/home` answer 401 (sign-in needed) instead of 404; home, /login and /booking/search load
+  at 375px and desktop with no console errors and no sideways scroll. Signed-in screens not checked by me.
+- Open: `npm audit` reports a moderate `semver` advisory (build and lint tools only; `npm audit fix`).
 
 ## NOT DEPLOYED: holidays, cancellations and revenue forecast (2026-12-14, on main, Task 10)
 
