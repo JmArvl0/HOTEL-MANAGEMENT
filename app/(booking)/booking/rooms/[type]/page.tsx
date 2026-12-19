@@ -21,6 +21,7 @@ import {PublicWebsiteNav} from '@/components/landing/public-website-nav';
 import { getBreakfastChoice } from '@/lib/breakfast-server';
 import '../../search/search.css';
 import './rooms.css';
+import '@/components/booking/booking-a11y.css';
 import '@/components/customer/breakfast-pass.css';
 export default async function RoomsPage({params,searchParams}:{params:Promise<{type:string}>;searchParams:Promise<Record<string,string|undefined>>}){
  const [{type:encodedType},raw]=await Promise.all([params,searchParams]);

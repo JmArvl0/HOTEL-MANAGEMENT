@@ -37,6 +37,11 @@ progress, next action, verified payments and saved preferences. Small linked row
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
+Booking flow accessibility floor (2026-12-19): `components/booking/booking-a11y.css`
+is loaded by every booking page; it stops motion under reduced motion and keeps
+header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
+(axe WCAG 2.2 AA, 44px targets, focus rings, reduced motion; first pass found
+no axe violations).
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.

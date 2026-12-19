@@ -1,3 +1,4 @@
+import "@/components/booking/booking-a11y.css";
 import type { Session } from "next-auth";
 import { Breadcrumb, type BreadcrumbItem } from "@/components/ui/Navigation";
 import { BackButton } from "@/components/booking/back-button";

@@ -1,0 +1,21 @@
+/* Booking-flow accessibility floor (Task 17): every page from room search to
+   confirmation. Page styles keep their own look; this only guarantees the
+   minimums. */
+
+/* 44px tap targets for header and navigation links that were shorter. */
+.guest-entry .checkout-header .brand,
+.booking-header .brand { min-height: 44px; align-items: center; }
+.guest-entry .booking-flow-navigation .breadcrumb a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* Reduced motion: no slides, zooms or fades anywhere in the flow. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.booking-page, .guest-entry, .customer-booking-flow, .stay-calendar-panel, .room-lightbox),
+  :is(.booking-page, .guest-entry, .customer-booking-flow, .stay-calendar-panel, .room-lightbox) *,
+  :is(.booking-page, .guest-entry, .customer-booking-flow, .stay-calendar-panel, .room-lightbox) *::before,
+  :is(.booking-page, .guest-entry, .customer-booking-flow, .stay-calendar-panel, .room-lightbox) *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
