@@ -984,6 +984,14 @@ room-mix donut — only composition differs:
   checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
   table view). Segmented controls and links are 44px; entry motion is a short rise, off under
   reduced motion; skeleton while loading. No new tokens.
+- **Manager week ahead (2026-12-19):** under the Manager command center and Today list. Same
+  card language and chart pair as the Owner business view (booked line `#176773` / `#7ea4e8`,
+  expected line gray dashed, legend plus table view). Cleaning rows pair a "needed" bar (accent)
+  with a "scheduled" bar (gray) on one scale and always end in a worded chip (Covered, Tight,
+  Short, No shifts, Hours unknown, No cleaning) from the §21 good/watch/danger pairs. Reviews use
+  amber stars with an "n out of 5 stars" label; ratings of 2 or less get an amber outline. Three
+  columns at ≥1200px, chart full width over two columns to 720px, one column below. 44px taps,
+  short rise on entry, off under reduced motion. No new tokens.
 - **Front Desk:** arrivals/departures queue panel replaces the chart;
   compact room-mix donut kept for assignment decisions.
 - **Accounting:** financial card set (pending verifications with oldest-age
