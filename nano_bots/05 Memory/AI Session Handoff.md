@@ -1,5 +1,27 @@
 # AI Session Handoff
 
+## Front Desk refinement (2026-12-19, local)
+
+2A–2C now share a guest-first header, compact folio and explicit checkout review.
+Payment drafts are per method. Receipt balances use the issued snapshot, and
+settlement uses the refreshed balance. Check-in preserves guest edits between
+steps and prioritizes ready rooms. Build, typecheck, targeted ESLint, 3,391
+tests and the final 75 focused checks passed. See [[2026-12-19 - Front Desk refinement]].
+
+## Front Desk check-in (2026-12-19, local)
+
+Phase 2C reuses the shared guest register, folio and payment surfaces. The arrival
+checklist separates room selection from readiness and guides final review.
+Typecheck, touched-file lint, production build and all 3386 tests passed.
+Browser coverage and limits in [[2026-12-19 - Front Desk check-in]].
+
+## Front Desk billing and checkout (2026-12-19, local)
+
+2A and 2B implemented in the reservation workspace. Shared payment sheet and receipt,
+balance-aware review and explicit departure confirmation. No database changes.
+Build, lint and typecheck passed. One suite failure cleared on focused rerun.
+Browser fixture scope and verification in [[2026-12-19 - Front Desk billing and checkout]].
+
 ## Guest experience (2026-12-19, local)
 
 Five guest workspaces polished. Shared Password options disclosure in guest and staff settings.

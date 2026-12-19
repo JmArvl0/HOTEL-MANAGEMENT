@@ -13,6 +13,8 @@ import type { ReservationQueue } from "@/lib/reservation-workspace";
 import CashExceptionsPanel from "@/components/manager/cash-exceptions-panel";
 import PaymentDetailsDialog from "@/components/manager/payment-details-dialog";
 import TeamOperationsPanel from "@/components/manager/operational-handover-panel";
+import { DepartureReview, FolioSummary, deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
+import { FolioLedger } from "@/components/front-desk/folio-ledger";
 import PaymentCollectionDialog from "@/components/manager/payment-collection-dialog";
 import CashShiftsWorkspace from "@/components/manager/cash-shifts-workspace";
 import StockIntegrityPanel from "@/components/manager/stock-integrity-panel";
@@ -164,6 +166,8 @@ const required = (message = "This field is required.") => (v: string | number | 
   const pendingTaskScroll = useRef<number | null>(null);
   const pendingRoomActions = useRef(new Set<string>());
   const retryRoomActions = useRef(new Map<string, Record<string, unknown>>());
+  const [deskView, setDeskView] = useState<"overview" | "payments" | "checkout" | "departed">("overview");
+  const [departureBusy, setDepartureBusy] = useState(false);
   const checkoutAttempts = useRef(new Map<string, string>());
   const pendingDepartures = useRef(new Set<string>());
   const [queueStale, setQueueStale] = useState(false);
@@ -458,44 +462,29 @@ const required = (message = "This field is required.") => (v: string | number | 
 
   async function checkOut(item: RecordItem) {
     const id = String(item.id);
-    if (pendingDepartures.current.has(id)) return;
+    if (pendingDepartures.current.has(id) || detail?.reservation.id !== id ||
+        detail.reservation.status !== "checked_in" || folioAmount(detail.invoice?.balance) !== 0) return;
     pendingDepartures.current.add(id);
+    setDepartureBusy(true);
     try {
-      let key = checkoutAttempts.current.get(id);
-      if (!key) {
-        const balance = detail?.reservation.id === item.id ? detail.invoice?.balance : item.balance;
-        const balanceDue = typeof balance === "number" || typeof balance === "string" ? Number(balance) : NaN;
-        const confirmed = await dialogs.askConfirm({
-          title: "Check out guest",
-          message: balanceDue > 0
-            ? `The folio shows ${pesoExact(balanceDue)} due. Settle it or use the manager-approved checkout exception for this booking.`
-            : "Confirm the guest has departed. Haven will release the room assignment and record the turnover task.",
-          confirmText: balanceDue > 0 ? "Review folio" : "Check out",
-          variant: "danger",
-        });
-        if (!confirmed) return;
-        if (balanceDue > 0) {
-          await viewReservation(item);
-          return;
-        }
-        key = crypto.randomUUID();
-        checkoutAttempts.current.set(id, key);
-      }
-
+      const key = checkoutAttempts.current.get(id) ?? crypto.randomUUID();
+      checkoutAttempts.current.set(id, key);
       const { ok, body } = await post(`/api/front-desk/reservations/${id}/checkout`, { idempotencyKey: key });
       if (!ok) {
         const uncertain = body.outcome === "unknown";
         if (!uncertain) checkoutAttempts.current.delete(id);
         notify(body.error ?? "Unable to complete checkout.", uncertain ? "warning" : "error");
-        if (uncertain || body.code === "FOLIO_BALANCE_REQUIRED") await viewReservation(item);
+        if (uncertain || body.code === "FOLIO_BALANCE_REQUIRED") await refreshDeparture(item);
         return;
       }
       checkoutAttempts.current.delete(id);
+      setDetail(null);
       notifyDeparture(body.data ?? {});
       setTodayVersion(value => value + 1);
-      await Promise.all([viewReservation(item), load(true)]);
+      await Promise.all([viewReservation(item, "departed"), load(true)]);
     } finally {
       pendingDepartures.current.delete(id);
+      setDepartureBusy(false);
     }
   }
 
@@ -648,13 +637,46 @@ const required = (message = "This field is required.") => (v: string | number | 
     notify(`Suggestion applied: Room ${suggestion.roomNumber} → ${self ? "you" : suggestion.staffName}.`);
     await Promise.all([load(true), refreshSuggestions()]);
   }
-  async function viewReservation(item: RecordItem) {
-    const requestSection = sectionRef.current;
+  async function readReservation(item: RecordItem): Promise<ReservationDetail | null> {
     const res = await fetchPublic(`/api/staff/reservations/${item.id}`, { cache: "no-store" });
     const body = await readResponse(res);
-    if (!res.ok) { notify(body.error ?? "Unable to load reservation.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    if (sectionRef.current === requestSection) setDetail(body.data);
+    if (!res.ok || body.data?.reservation?.id !== item.id) {
+      notify(body.error ?? "Unable to load reservation.", body.outcome === "unknown" ? "warning" : "error");
+      return null;
+    }
+    return body.data;
   }
+
+  async function viewReservation(item: RecordItem, view?: typeof deskView) {
+    const requestSection = sectionRef.current;
+    const next = await readReservation(item);
+    if (!next || sectionRef.current !== requestSection) return;
+    setDeskView(view ?? (detail?.reservation.id === item.id ? deskView : "overview"));
+    setDetail(next);
+  }
+
+  // Never reuse a pre-payment balance when a refresh fails.
+  async function refreshDeparture(item: RecordItem) {
+    setDepartureBusy(true);
+    try {
+      const next = await readReservation(item);
+      setDetail(current => current?.reservation.id === item.id ? next ?? { ...current, invoice: null } : current);
+      return next;
+    } finally {
+      setDepartureBusy(false);
+    }
+  }
+
+  async function paymentSaved() {
+    setTodayVersion(value => value + 1);
+    void load(true);
+    void refreshShiftStatus();
+    if (!detail) return null;
+    const updated = await refreshDeparture(detail.reservation);
+    if (!updated) throw new Error("Folio refresh failed");
+    return folioAmount(updated.invoice?.balance);
+  }
+
   async function receivePo(order: PoOrder, items: PoReceiptLine[]) {
     if (!items.length) { notify("Enter a received quantity for at least one item.", "warning"); return; }
     const { ok, body } = await post(`/api/inventory/purchase-orders/${order.id}/receive`, { version: order.version ?? 1, items });
@@ -721,7 +743,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     setSection(target);
   }
   const todayPanel = user.role === "front_desk"
-    ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onCheckIn: item => void openArrival(item), onPayment: item => void collectPayment(item), onCheckOut: item => void checkOut(item), onOpenReservation: id => void viewReservation({ id }), onAssignRoom: () => { setRackEntry({ view: "board", tab: "arrivals" }); setSection("room_rack"); }, onOpenTransportation: () => setSection("transportation") }} />
+    ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onCheckIn: item => void openArrival(item), onPayment: item => void collectPayment(item), onCheckOut: item => void viewReservation(item, "checkout"), onOpenReservation: id => void viewReservation({ id }), onAssignRoom: () => { setRackEntry({ view: "board", tab: "arrivals" }); setSection("room_rack"); }, onOpenTransportation: () => setSection("transportation") }} />
     : user.role === "manager" ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onOpenReservation: id => commandNavigate("arrivals", id), onAssignRoom: () => commandNavigate("rooms"), onOpenTransportation: () => commandNavigate("transport") }} /> : null;
   const maintenanceHome = user.role === "maintenance" || user.role === "manager"
     ? <MaintenanceHomePanel title={user.role === "manager" ? "Maintenance: what to fix first" : "What to fix first"} actions={{ onOpenOrder: id => { setSearchForSection("maintenance_orders", id); setSection("maintenance_orders"); }, onOpenOrders: () => setSection("maintenance_orders") }} />
@@ -831,7 +853,10 @@ const required = (message = "This field is required.") => (v: string | number | 
       </header>
       <OperatingDateBanner />
       {historyOpen && <NotificationHistoryModal open onClose={() => setHistoryOpen(false)} density="internal" items={(dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) }))} onOpenItem={(item) => { markStaffRead([item.id]); const target = (dashboard?.notifications ?? []).find((entry) => String(entry.id) === item.id); setHistoryOpen(false); if (target) { if (target.section === "reports") setReportEntry("operational"); setSection(target.section); setMenu(false); } }} onMarkAllRead={(ids) => markStaffRead(ids)} returnFocusRef={staffBellBtn} />}
-      {paymentTarget && <PaymentCollectionDialog reservation={paymentTarget} role={user.role} onClose={() => setPaymentTarget(null)} onSaved={() => { setTodayVersion(value => value + 1); void load(true); void refreshShiftStatus(); if(detail) void viewReservation(detail.reservation); }} />}
+      {paymentTarget && <PaymentCollectionDialog reservation={paymentTarget} role={user.role}
+        suggestedAmount={detail?.reservation.id === paymentTarget.id ? folioAmount(detail.invoice?.balance) ?? undefined : undefined}
+        returnToCheckout={deskView === "checkout" && detail?.reservation.id === paymentTarget.id}
+        onClose={() => setPaymentTarget(null)} onSaved={paymentSaved} />}
       <ToastStack controller={toastController} />
       <div className={`workspace-body${section === "transportation" ? " transportation-body" : ""}`}>
         {section === "reconciliation" && financialAuthority && <CashExceptionsPanel />}
@@ -842,7 +867,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         </> : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={commandTransport ? "today" : "all"} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView} onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAiPanel userName={user.name} onOpenQueue={(queue) => setSection(queue)} /> : section === "staff_duty" ? <StaffDutyPanel /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? request => escalateGuestRequest(request as unknown as RecordItem) : undefined} /> : section === "overview" && user.role === "manager" ? <><HotelCommandCenter role="manager" onNavigate={commandNavigate} onScan={() => setScanOpen(true)} />{todayPanel}</> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id })} /> : loading ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingShift userId={user.id} staffName={user.name} onStartTask={task => operateHousekeeping(task, "start")} onOpenTasks={room => {
           if (room !== undefined) setSearchForSection("housekeeping_tasks", room);
           setSection("housekeeping_tasks");
-        }} readiness={overview} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} initialTab={commandFinance ? "audit" : "handover"} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id })} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void checkOut(item) : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={filtered} search={search} setSearch={setSearch} review={reviewManagerApproval} execute={executeManagerApproval} recordAcceptance={recordUpgradeAcceptance} financialExecute={executeManagerFinancialApproval} escalateOwner={escalateOwner} executeException={executeException} canReview={user.role === "manager"} canExecute={operational} canFinancialExecute={financialAuthority} actorId={user.id} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={canReconcilePaymentPeriods(user.role)} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)} /> : <>{section === "maintenance_orders" && user.role === "manager" && maintenanceHome}<ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} createMaintenance={createMaintenance} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} coordinateMaintenance={coordinateMaintenance} housekeepingAction={operateHousekeeping} maintenanceAction={operateMaintenance} createReservation={createReservation} openWalkIn={openWalkInDialog} canMaintain={user.role === "maintenance"} canAssignOthers={false} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
+        }} readiness={overview} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} initialTab={commandFinance ? "audit" : "handover"} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={filtered} search={search} setSearch={setSearch} review={reviewManagerApproval} execute={executeManagerApproval} recordAcceptance={recordUpgradeAcceptance} financialExecute={executeManagerFinancialApproval} escalateOwner={escalateOwner} executeException={executeException} canReview={user.role === "manager"} canExecute={operational} canFinancialExecute={financialAuthority} actorId={user.id} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={canReconcilePaymentPeriods(user.role)} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)} /> : <>{section === "maintenance_orders" && user.role === "manager" && maintenanceHome}<ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} createMaintenance={createMaintenance} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} coordinateMaintenance={coordinateMaintenance} housekeepingAction={operateHousekeeping} maintenanceAction={operateMaintenance} createReservation={createReservation} openWalkIn={openWalkInDialog} canMaintain={user.role === "maintenance"} canAssignOthers={false} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
       </div>
     {section === "maintenance_orders" && (user.role === "maintenance" || user.role === "manager") && <PreventiveWorkPanel role={user.role} actorId={user.id} />}
     </main>
@@ -866,7 +891,12 @@ const required = (message = "This field is required.") => (v: string | number | 
     {paymentDetails && <PaymentRecordDialog item={paymentDetails} onClose={() => setPaymentDetails(null)} />}
     {scanOpen && <QrScannerModal onClose={() => setScanOpen(false)} onCta={scanCta} />}
     {roster && <RoomRosterPanel onClose={() => { setRoster(false); void load(true); }} />}
-    {detail && <ReservationDetailModal key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => setDetail(null)} checkIn={openArrival} closeReservation={closeReservation} collectPayment={collectPayment} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={checkOut} recoverTurnover={recoverTurnover} canRecoverTurnover={user.role === "front_desk"} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />}
+    {detail && !paymentTarget && (deskView === "checkout" && operational && detail.reservation.status === "checked_in"
+      ? <DepartureReview reservation={detail.reservation} invoice={detail.invoice} charges={detail.charges} busy={departureBusy}
+          onClose={() => setDeskView("payments")} onRefresh={() => void refreshDeparture(detail.reservation)}
+          onCollect={cashHandling ? () => void collectPayment(detail.reservation) : undefined}
+          onConfirm={() => void checkOut(detail.reservation)} />
+      : <ReservationDetailModal initialPayments={deskView !== "overview"} justDeparted={deskView === "departed"} key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => setDetail(null)} checkIn={openArrival} closeReservation={closeReservation} collectPayment={item => { setDeskView("payments"); void collectPayment(item); }} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={item => void viewReservation(item, "checkout")} recoverTurnover={recoverTurnover} canRecoverTurnover={user.role === "front_desk"} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />)}
     {guestProfile && <GuestProfileModal profile={guestProfile} role={user.role} close={() => setGuestProfile(null)} onViewReservation={id => { setGuestProfile(null); viewReservation({ id }); }} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
     {arrival && <FrontDeskArrivalDialog key={arrivalKey} reservationId={String(arrival.item.id)} guestName={String(arrival.item.guest_name ?? "Guest")} exceptionType={arrival.exceptionType} askForm={dialogs.askForm} resume={arrivalResume[arrivalKey] ?? null} onProgress={handleArrivalProgress} onClose={() => setArrival(null)} onCheckedIn={handleCheckedIn} />}
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
@@ -1343,9 +1373,9 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
       </small>
     </span>)}
   </div>;
-} function ReservationDetailModal({ detail, refresh, close, checkIn, closeReservation, collectPayment, postCharge, assignRoom, changeRoom, extendStay, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
+} function ReservationDetailModal({ initialPayments, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, postCharge, assignRoom, changeRoom, extendStay, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { initialPayments: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
   const [roomConflict, setRoomConflict] = useState<string>();
-  const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = Number(detail.invoice?.balance ?? Number(reservation.total || 0) - Number(reservation.deposit || 0));
+  const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = folioAmount(detail.invoice?.balance) ?? NaN;
   const checkoutFolio = reservation.status === "checked_out" && detail.documents.find(document =>
     document.document_type === "folio" && (!document.folio_stage || document.folio_stage === "checkout") &&
     (!reservation.checked_out_at || Date.parse(String(document.created_at)) >= Date.parse(String(reservation.checked_out_at)))
@@ -1364,11 +1394,15 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
     : checkInDate.slice(0, 7) === checkOutDate.slice(0, 7) ? `${fmtDate(checkInDate)}–${Number(checkOutDate.slice(8, 10))}, ${checkOutDate.slice(0, 4)}`
     : checkInDate.slice(0, 4) === checkOutDate.slice(0, 4) ? `${fmtDate(checkInDate)} – ${fmtDate(checkOutDate)}, ${checkOutDate.slice(0, 4)}`
     : `${fmtDate(checkInDate)}, ${checkInDate.slice(0, 4)} – ${fmtDate(checkOutDate)}, ${checkOutDate.slice(0, 4)}`;
-  const [activeTab, setActiveTab] = useState<"overview" | "payments" | "requests" | "history">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "payments" | "requests" | "history">(initialPayments ? "payments" : "overview");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const toolsToggle = useRef<HTMLButtonElement>(null);
   const tabId = useId();
+  const canCollect = canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0;
+  const primaryCollection = canManage && activeTab === "payments" && canCollect;
+  const closeTools = () => { setToolsOpen(false); toolsToggle.current?.focus(); };
   const tabs = ["overview", "payments", "requests", "history"] as const;
-  const hasTools = Boolean((viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
+  const hasTools = Boolean((viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canCollect && !primaryCollection) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
   const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let next = index;
     if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
@@ -1380,26 +1414,48 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
     setActiveTab(tabs[next]);
     event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
   };
-  return <Modal isOpen onClose={close} title={label(reservation.confirmation_number || reservation.id)} titleSuffix={<span className="rd-header-status"><StatusBadge status={String(reservation.status)} label={label(reservation.status)} /></span>} description={`${label(reservation.source)} reservation`} size="xl" headerVariant="branded" className="reservation-detail-modal" footer={<div className="room-action-footer">
+  const reference = label(reservation.confirmation_number || reservation.id);
+  const source = `${label(reservation.source)} reservation`;
+  return <Modal isOpen onClose={toolsOpen ? closeTools : close}
+    title={canManage ? String(reservation.guest_name || "Guest") : reference}
+    titleSuffix={<span className="rd-header-status"><StatusBadge status={String(reservation.status)} label={label(reservation.status)} /></span>}
+    description={canManage ? `${reference} · ${source}` : source}
+    headerBrand={canManage && <div className="arrival-stay">
+      <strong>{reservation.room_number ? `Room ${reservation.room_number}` : "Room unassigned"} · {label(reservation.room_type)}</strong>
+      <span>{stayRange} · {label(reservation.guests)} {Number(reservation.guests) === 1 ? "guest" : "guests"}</span>
+      {(arrivalToday || departureToday) && <span className="desk-today">{arrivalToday ? "Arrival today" : "Departure today"}</span>}
+    </div>}
+    size="xl" headerVariant="branded" className={canManage ? "reservation-detail-modal desk-reservation" : "reservation-detail-modal"} footer={<div className="room-action-footer">
     {roomConflict && <HavenErrorAlert title={roomConflict} />}
     <div className="reservation-detail-actions">
-    {hasTools && <div className="rd-footer-tools">
-      <button type="button" className="btn btn-soft rd-tools-toggle" aria-expanded={toolsOpen} aria-controls={`${tabId}-tools`} onClick={() => setToolsOpen(open => !open)}>Reservation tools <ChevronDown size={15} aria-hidden="true" /></button>
-      {toolsOpen && <div id={`${tabId}-tools`} className="rd-tools-actions">
-        {viewGuestProfile && reservation.guest_id && <button type="button" className="btn btn-soft" onClick={() => viewGuestProfile(String(reservation.guest_id))}>Guest profile</button>}
-        {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={async () => { setRoomConflict(undefined); setRoomConflict(await assignRoom(reservation)); }}>{reservation.room_number ? "Reassign room" : "Pre-assign room"}</button>}
-        {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => updateGuest(reservation)}>Update guest details</button>}
-        {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => routeRequest(reservation)}>Route request</button>}
-        {canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0 && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Collect payment</button>}
-        {canAdjust && !canFinancial && ["confirmed", "checked_in"].includes(String(reservation.status)) && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Accept overpayment</button>}
-        {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => postCharge(reservation)}>Post charge</button>}
-        {canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled") && <button type="button" className="btn btn-soft" title="This departure has no active housekeeping turnover." onClick={() => recoverTurnover(reservation)}>Create room turnover</button>}
-        {canAdjust && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => recordAdjustment(String(reservation.id))}>Adjust folio</button>}
-        {canIssueDocument && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>{checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}</button>}
-        {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
-        {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={async () => { const conflict = await changeRoom(reservation); if (conflict !== null) setRoomConflict(conflict); }}>{roomConflict ? "Refresh eligible rooms" : "Change room"}</button>}
-        {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => extendStay(reservation)}>Extend stay</button>}
-        {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={() => closeReservation("no_show")}>Mark no-show</button>}
+    {hasTools && <div className="rd-footer-tools" onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false);
+    }}>
+      <button ref={toolsToggle} type="button" className="btn btn-soft rd-tools-toggle" aria-expanded={toolsOpen}
+        aria-controls={`${tabId}-tools`} onClick={() => setToolsOpen(open => !open)}>Reservation tools <ChevronDown size={15} aria-hidden="true" /></button>
+      {toolsOpen && <div id={`${tabId}-tools`} className="rd-tools-actions" onClick={event => {
+        if ((event.target as HTMLElement).closest("button")) closeTools();
+      }}>
+        <section aria-label="Guest"><strong>Guest</strong>
+          {viewGuestProfile && reservation.guest_id && <button type="button" className="btn btn-soft" onClick={() => viewGuestProfile(String(reservation.guest_id))}>Guest profile</button>}
+          {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => updateGuest(reservation)}>Update guest details</button>}
+          {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => routeRequest(reservation)}>Route request</button>}
+        </section>
+        <section aria-label="Stay"><strong>Stay</strong>
+          {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={async () => { setRoomConflict(undefined); setRoomConflict(await assignRoom(reservation)); }}>{reservation.room_number ? "Reassign room" : "Pre-assign room"}</button>}
+          {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={async () => { const conflict = await changeRoom(reservation); if (conflict !== null) setRoomConflict(conflict); }}>{roomConflict ? "Refresh eligible rooms" : "Change room"}</button>}
+          {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => extendStay(reservation)}>Extend stay</button>}
+          {canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled") && <button type="button" className="btn btn-soft" title="This departure has no active housekeeping turnover." onClick={() => recoverTurnover(reservation)}>Create room turnover</button>}
+          {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={() => closeReservation("no_show")}>Mark no-show</button>}
+        </section>
+        <section aria-label="Billing"><strong>Billing</strong>
+          {canCollect && !primaryCollection && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Collect payment</button>}
+          {canAdjust && !canFinancial && ["confirmed", "checked_in"].includes(String(reservation.status)) && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Accept overpayment</button>}
+          {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => postCharge(reservation)}>Post charge</button>}
+          {canAdjust && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => recordAdjustment(String(reservation.id))}>Adjust folio</button>}
+          {canIssueDocument && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>{checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}</button>}
+          {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
+        </section>
       </div>}
     </div>}
     <button type="button" className="btn btn-soft rd-action-close" onClick={close}>Close</button>
@@ -1411,20 +1467,22 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
     {canManage && confirmed && <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkIn(reservation)}>
       Assign & check in
     </button>}
-    {canManage && inHouse && <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkOut(reservation)}>
-      Complete checkout
+    {primaryCollection
+      ? <button type="button" className="btn desk-primary rd-action-primary" onClick={() => collectPayment(reservation)}>Collect payment</button>
+      : canManage && inHouse && <button type="button" className="btn desk-primary rd-action-primary" onClick={() => checkOut(reservation)}>
+      Review checkout
     </button>}
     </div>
   </div>}>
-    <div className="rd-stay-strip" aria-label="Reservation at a glance">
+    {!canManage && <div className="rd-stay-strip" aria-label="Reservation at a glance">
       <div><span>Guest</span><strong>{label(reservation.guest_name)}</strong></div>
       <div><span>Room</span><strong>{label(reservation.room_type)}{reservation.room_number ? ` · ${label(reservation.room_number)}` : " · Not assigned"}</strong></div>
       <div><span>Stay</span><strong>{stayRange}</strong></div>
       <div><span>Guests</span><strong>{label(reservation.guests)}</strong></div>
       {(arrivalToday || departureToday) && <div className="rd-stay-alerts">{arrivalToday && <span className="arrival-chip warn">Arrival today</span>}{departureToday && <span className="arrival-chip warn">Departure today</span>}</div>}
-    </div>
+    </div>}
     <div className="rd-tabs" role="tablist" aria-label="Reservation details">
-      {tabs.map((tab, index) => <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)} onKeyDown={event => onTabKeyDown(event, index)}>{tab === "overview" ? "Overview" : tab === "payments" ? "Payments" : tab === "requests" ? "Requests" : "History"}</button>)}
+      {tabs.map((tab, index) => <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)} onKeyDown={event => onTabKeyDown(event, index)}>{tab === "overview" ? "Overview" : tab === "payments" ? (canManage ? "Billing & folio" : "Payments") : tab === "requests" ? "Requests" : "History"}</button>)}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-overview`} aria-labelledby={`${tabId}-tab-overview`} hidden={activeTab !== "overview"} className="rd-tab-panel">
     <div className="reservation-detail-grid rd-grid">
@@ -1502,7 +1560,14 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           </div>
         </dl>
       </section>}
-      <section className="rd-card rd-payment-card">
+      {canManage ? <FolioSummary reservation={reservation} invoice={detail.invoice}>
+        <button type="button" className="btn btn-soft" onClick={event => {
+          setActiveTab("payments");
+          const tab = document.getElementById(`${tabId}-tab-payments`);
+          tab?.focus();
+          event.currentTarget.closest(".modal-body")?.scrollTo?.(0, 0);
+        }}>View billing &amp; folio</button>
+      </FolioSummary> : <section className="rd-card rd-payment-card">
         <h3><Wallet size={15} aria-hidden="true" /> Payment summary</h3>
         <dl>
           <div>
@@ -1523,7 +1588,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           </div>
           <div>
             <dt>Balance</dt>
-            <dd>{peso(balance)}</dd>
+            <dd>{deskMoney(balance)}</dd>
           </div>
           <div>
             <dt>Folio credit</dt>
@@ -1536,7 +1601,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
             </dd>
           </div>
         </dl>
-      </section>
+      </section>}
       <section className="rd-card rd-requests-card">
         <h3><ClipboardCheck size={15} aria-hidden="true" /> Requests and notes</h3>
         {requestOptions.length > 0 && <div className="detail-request-chips">
@@ -1570,7 +1635,23 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
     {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-payments`} aria-labelledby={`${tabId}-tab-payments`} hidden={activeTab !== "payments"} className="rd-tab-panel rd-tab-list">
-    {canManage && inHouse && <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />}
+    {canManage && justDeparted && reservation.status === "checked_out" && <div role="status" className="desk-success">
+      <CheckCircle2 size={19} aria-hidden="true" /> Checkout complete
+      {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
+    </div>}
+    <div className={canManage ? "desk-folio" : undefined}>
+    {canManage && <FolioSummary reservation={reservation} invoice={detail.invoice} compact>
+      <button type="button" className="btn btn-soft" onClick={refresh}>Refresh folio</button>
+    </FolioSummary>}
+    <div className={canManage ? "desk-activity" : undefined}>
+    {canManage && <FolioLedger detail={detail}
+      onReceipt={canIssueDocument ? paymentId => generateDocument({ documentType: "receipt", paymentId }) : undefined}
+      onReverse={canAdjust ? reverseCharge : undefined} />}
+    {canManage && inHouse && <details className="desk-fees">
+      <summary>Add a hotel fee</summary>
+      <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />
+    </details>}
+    {!canManage && <>
     {!detail.charges.length && !detail.adjustments.length && !detail.payments.length && !detail.refunds.length && !detail.documents.length && <p className="rd-empty">No financial activity recorded for this reservation.</p>}
     {detail.charges.length > 0 && <section className="reservation-payment-history rd-list">
       <h3><ReceiptText size={15} aria-hidden="true" /> Folio charges</h3>
@@ -1579,7 +1660,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           <span className="rd-row-title">
             {label(charge.description)} <span className="rd-row-sub">· {label(charge.category)}</span>
           </span>
-          <strong className="rd-amount">{peso(charge.amount)}</strong>
+          <strong className="rd-amount">{pesoExact(charge.amount)}</strong>
         </div>
         <div className="rd-row-foot">
           <StatusBadge status={String(charge.status ?? "posted")} label={label(charge.status ?? "posted")} />
@@ -1614,7 +1695,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           </span>
           <strong className="rd-amount">
             {payment.purpose === "refund" ? "-" : ""}
-            {peso(payment.amount)}
+            {pesoExact(payment.amount)}
           </strong>
         </div>
         <div className="rd-row-foot">
@@ -1632,7 +1713,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
           <span className="rd-row-title">
             {label(refund.reference || "Sent to Finance")}
           </span>
-          <strong className="rd-amount">{peso(refund.eligible_amount)}</strong>
+          <strong className="rd-amount">{pesoExact(refund.eligible_amount)}</strong>
         </div>
         <div className="rd-row-foot">
           <StatusBadge status={String(refund.status)} label={label(refund.status)} />
@@ -1650,6 +1731,7 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
       </div>)}
     </section>}
+    </>}
     {detail.documents.length > 0 && <section className="reservation-payment-history rd-list rd-docs">
       <h3><FileText size={15} aria-hidden="true" /> Financial documents</h3>
       {detail.documents.map(document => <div className="rd-row rd-doc-row" key={document.id}>
@@ -1661,6 +1743,8 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
         </div>
       </div>)}
     </section>}
+    </div>
+    </div>
     </div>
     <div role="tabpanel" id={`${tabId}-panel-requests`} aria-labelledby={`${tabId}-tab-requests`} hidden={activeTab !== "requests"} className="rd-tab-panel rd-tab-list">
     {!detail.changeRequests.length && !detail.requests.length && !(oversight && canViewTransportation && detail.transportation?.length) && <p className="rd-empty">No guest request activity recorded. Booking notes remain in Overview.</p>}

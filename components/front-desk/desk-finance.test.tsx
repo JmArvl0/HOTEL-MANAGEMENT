@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import PaymentCollectionDialog from "@/components/manager/payment-collection-dialog";
+import { DepartureReview, folioAmount } from "./desk-finance";
+import { FolioLedger } from "./folio-ledger";
+
+const reservation = { id: "stay-1", guest_name: "Ava Cruz", room_number: "305", total: 1000, deposit_required: 300 };
+const invoice = { id: "invoice-1", amount: "1000.25", paid: 300, credit_balance: 0 };
+const actions = { onClose: vi.fn(), onRefresh: vi.fn(), onCollect: vi.fn(), onConfirm: vi.fn() };
+const props = { ...actions, reservation, busy: false };
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+it.each([undefined, null, false, " ", "unknown", "-10", -1, NaN, Infinity])("never treats %s as a settled balance", balance => {
+  expect(folioAmount(balance)).toBeNull();
+});
+
+it("only offers checkout for a verified zero, including after a partial collection", () => {
+  const view = render(<DepartureReview {...props} invoice={null} />);
+  expect(screen.getByText("Balance unavailable")).toBeTruthy();
+  fireEvent.click(screen.getByText("Refresh folio"));
+  expect(actions.onRefresh).toHaveBeenCalledOnce();
+  expect(screen.queryByText("Confirm checkout")).toBeNull();
+  view.rerender(<DepartureReview {...props} invoice={{ ...invoice, balance: "700.25" }} />);
+  expect(screen.getByText("₱700.25")).toBeTruthy();
+  fireEvent.click(screen.getByText("Collect payment"));
+  expect(actions.onCollect).toHaveBeenCalledOnce();
+  view.rerender(<DepartureReview {...props} invoice={{ ...invoice, balance: "0.25" }} />);
+  expect(screen.queryByText("Confirm checkout")).toBeNull();
+  view.rerender(<DepartureReview {...props} invoice={{ ...invoice, balance: "0.00" }} />);
+  expect(actions.onConfirm).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Confirm checkout"));
+  expect(actions.onConfirm).toHaveBeenCalledOnce();
+  view.rerender(<DepartureReview {...props} busy invoice={{ ...invoice, balance: 0 }} />);
+  fireEvent.click(screen.getByText("Please wait…"));
+  expect(actions.onConfirm).toHaveBeenCalledOnce();
+});
+
+it("requires a reference for GCash and only shows a receipt after recording succeeds", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ data: {
+    receipt: { documentNumber: "RCP-TEST", snapshot: { balance: 0 } },
+  } }));
+  vi.stubGlobal("fetch", fetcher);
+  const onSaved = vi.fn();
+  render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={700.25}
+    returnToCheckout onClose={actions.onClose} onSaved={onSaved} />);
+  expect((screen.getByLabelText("Amount (PHP)") as HTMLInputElement).value).toBe("700.25");
+  fireEvent.click(screen.getByLabelText("GCash"));
+  fireEvent.click(screen.getByText("Record ₱700.25 via GCash"));
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Verified payment receipt")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Transaction reference"), { target: { value: "TEST-012" } });
+  fireEvent.click(screen.getByText("Record ₱700.25 via GCash"));
+  expect(await screen.findByText("RCP-TEST")).toBeTruthy();
+  expect(fetcher).toHaveBeenCalledOnce();
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({
+    amount: 700.25, method: "gcash", reference: "TEST-012", allowOverpayment: false,
+  });
+  expect(onSaved).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByText("Return to checkout"));
+  expect(actions.onClose).toHaveBeenCalledOnce();
+});
+
+it("keeps the same key for an uncertain retry and never invents a receipt or zero balance", async () => {
+  const fetcher = vi.fn().mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(Response.json({ data: { receipt: { documentNumber: "RCP-RETRY" } } }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={75}
+    onClose={actions.onClose} onSaved={vi.fn()} />);
+  fireEvent.click(screen.getByText("Record ₱75.00 via Cash"));
+  await screen.findByRole("alert");
+  expect(screen.queryByLabelText("Verified payment receipt")).toBeNull();
+  fireEvent.click(screen.getByText("Record ₱75.00 via Cash"));
+  await screen.findByText("RCP-RETRY");
+  expect(fetcher.mock.calls[0][1].body).toBe(fetcher.mock.calls[1][1].body);
+  expect(screen.queryByText("₱0.00")).toBeNull();
+});
+
+it("retains each tender reference, blocks excess and records only the selected method", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ data: {
+    receipt: { documentNumber: "PARTIAL", snapshot: { balance: 10180 } },
+  } }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={12180}
+    onClose={actions.onClose} onSaved={async () => 10180} />);
+  const amount = screen.getByLabelText("Amount (PHP)");
+  fireEvent.change(amount, { target: { value: "12500" } });
+  expect(screen.getByRole("alert").textContent).toContain("₱12,180.00");
+  fireEvent.submit(amount.closest("form")!);
+  expect(fetcher).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Pay in full"));
+  expect(screen.getByText("₱0.00")).toBeTruthy();
+  fireEvent.change(amount, { target: { value: "2000" } });
+  expect(screen.getByText("₱10,180.00")).toBeTruthy();
+  fireEvent.click(screen.getByLabelText("GCash"));
+  const reference = () => screen.getByLabelText("Transaction reference") as HTMLInputElement;
+  fireEvent.change(reference(), { target: { value: "GC-1" } });
+  fireEvent.click(screen.getByLabelText("Card"));
+  expect(reference().value).toBe("");
+  fireEvent.change(reference(), { target: { value: "CARD-1" } });
+  fireEvent.click(screen.getByLabelText("GCash"));
+  expect(reference().value).toBe("GC-1");
+  fireEvent.click(screen.getByText("Record ₱2,000.00 via GCash"));
+  expect(await screen.findByText("₱10,180.00 still due")).toBeTruthy();
+  expect(screen.queryByText(/^(Paid|Folio settled)$/i)).toBeNull();
+  expect(JSON.parse(fetcher.mock.calls[0][1].body)).toMatchObject({ amount: 2000, method: "gcash", reference: "GC-1" });
+});
+
+it("keeps the receipt snapshot separate from the current balance on a replay", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ data: {
+    receipt: { documentNumber: "REPLAY", snapshot: { balance: 45 } },
+  } })));
+  render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={25}
+    onClose={actions.onClose} onSaved={async () => 10} />);
+  fireEvent.click(screen.getByText("Record ₱25.00 via Cash"));
+  expect(await screen.findByText("₱10.00 still due")).toBeTruthy();
+  expect(screen.getByLabelText("Verified payment receipt").textContent).toContain("₱45.00");
+});
+
+it("allows an authorized credit and shows settlement only after a confirmed zero", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ data: { receipt: { documentNumber: "CREDIT" } } }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<PaymentCollectionDialog reservation={reservation} role="owner" suggestedAmount={99.99}
+    onClose={actions.onClose} onSaved={async () => 0} />);
+  fireEvent.change(screen.getByLabelText("Amount (PHP)"), { target: { value: "100" } });
+  expect(screen.getByText("Additional folio credit")).toBeTruthy();
+  expect(screen.getByText("₱0.01")).toBeTruthy();
+  fireEvent.click(screen.getByText("Record ₱100.00 via Cash"));
+  expect(await screen.findByText("Folio settled")).toBeTruthy();
+  expect(JSON.parse(fetcher.mock.calls[0][1].body).allowOverpayment).toBe(true);
+});
+
+it("sorts all activity together with signed credits, filters and preserves receipt permissions", () => {
+  const detail = {
+    payments: [{ id: "P", amount: 250, status: "paid", method: "gcash", submitted_at: "2026-01-04" }],
+    charges: [{ id: "C", description: "Dinner", amount: 500, created_at: "2026-01-03" }],
+    adjustments: [{ id: "A", transaction_type: "credit", direction: "credit", amount: 100, created_at: "2026-01-02" }],
+    refunds: [{ id: "R", status: "pending", eligible_amount: 100, created_at: "2026-01-01" }], refundAttempts: [],
+  };
+  const onReceipt = vi.fn();
+  const view = render(<FolioLedger detail={detail} />);
+  const summaries = view.container.querySelectorAll("summary");
+  expect(summaries[0].textContent).toContain("−₱250.00");
+  expect(summaries[1].textContent).toContain("Dinner");
+  expect(summaries[2].textContent).toContain("−₱100.00");
+  expect(summaries[3].textContent).toContain("Refund request");
+  expect(screen.queryByText("View receipt")).toBeNull();
+  view.rerender(<FolioLedger detail={detail} onReceipt={onReceipt} />);
+  fireEvent.change(screen.getByLabelText("Filter transactions"), { target: { value: "Payment" } });
+  expect(view.container.querySelectorAll("summary")).toHaveLength(1);
+  fireEvent.click(screen.getByText("View receipt"));
+  expect(onReceipt).toHaveBeenCalledWith("P");
+});

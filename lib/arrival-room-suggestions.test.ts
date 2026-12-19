@@ -25,6 +25,6 @@ describe("arrival room suggestions", () => {
 
   it("the arrival dialog lists suggestions and labels rooms that are not yet ready", () => {
     expect(dialog).toContain("/arrival-rooms`");
-    expect(dialog).toContain('"Ready by arrival" : "Ready"');
+    expect(dialog).toContain('room.readyNow === false ? waitingLabel(room) : "Ready"');
   });
 });
