@@ -1,0 +1,36 @@
+/* Guest reviews, rating badges and ways to pay in the booking flow.
+   Uses the search shell's tokens (--search-ink / -muted / -line / -pine). */
+.trust-stars { display: inline-flex; gap: 2px; color: #b45309; }
+.trust-rating { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; line-height: 1.4; color: var(--search-muted, #565f69); }
+.trust-rating svg { color: #b45309; flex: none; }
+.trust-rating b { color: var(--search-ink, #0c1b31); font-weight: 650; }
+.trust-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.trust-reviews { margin-top: 34px; padding-top: 26px; border-top: 1px solid var(--search-line, #dfdfda); }
+.trust-reviews > header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px 24px; flex-wrap: wrap; }
+.trust-reviews h2 { margin: 0; font: 500 24px/1.2 var(--font-display), Georgia, serif; letter-spacing: -.03em; color: var(--search-ink, #0c1b31); }
+.trust-reviews header p { margin: 6px 0 0; font-size: 14px; color: var(--search-muted, #565f69); }
+.trust-score { display: flex; align-items: center; gap: 12px; }
+.trust-score strong { font: 500 40px/1 var(--font-display), Georgia, serif; color: var(--search-ink, #0c1b31); font-variant-numeric: tabular-nums; }
+.trust-score > span { display: grid; gap: 3px; }
+.trust-score small { font-size: 13px; color: var(--search-muted, #565f69); }
+.trust-reviews ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; margin: 18px 0 0; padding: 0; list-style: none; }
+.trust-reviews li { display: flex; flex-direction: column; gap: 10px; padding: 18px; border: 1px solid var(--search-line, #dfdfda); border-radius: 12px; background: #fff; }
+.trust-reviews li p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--search-ink, #0c1b31); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.trust-reviews li footer { margin-top: auto; display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--search-muted, #565f69); }
+.trust-reviews li footer b { font-size: 13px; color: var(--search-ink, #0c1b31); }
+.trust-verified { display: inline-flex; align-items: center; gap: 5px; color: #047857; font-weight: 600; }
+
+.trust-payments { display: flex; flex-wrap: wrap; gap: 12px 28px; margin-top: 14px; }
+.trust-payments > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.trust-pay-label { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--search-muted, #565f69); }
+.trust-payments ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.trust-payments li { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--search-line, #dfdfda); border-radius: 6px; background: #fff; font-size: 13px; font-weight: 550; color: var(--search-ink, #0c1b31); }
+.trust-payments li img { display: block; height: 17px; width: auto; }
+.trust-payments li svg { color: var(--search-pine, #143d32); }
+
+@media (max-width: 640px) {
+  .trust-score strong { font-size: 32px; }
+  .trust-reviews li { padding: 16px; flex: 0 0 84%; scroll-snap-align: start; }
+  .trust-reviews ul { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; padding-bottom: 6px; }
+}

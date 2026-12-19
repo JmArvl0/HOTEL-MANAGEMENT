@@ -37,6 +37,10 @@ progress, next action, verified payments and saved preferences. Small linked row
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
+Guest reviews in the booking flow use `components/booking/booking-trust`: amber
+stars (#b45309), a Playfair score, white 12px cards, a sideways snap row on
+phones. Ways to pay sit under the booking terms as small bordered chips with the
+GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.

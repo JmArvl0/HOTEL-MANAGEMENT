@@ -1093,7 +1093,11 @@ Confirmation**, wired through search-params â†’ a server-issued **hold token** â
    at room assignment and check-in. Front Desk arrival room suggestions still offer only rooms that
    are clean now for a same-day arrival (local migration `20261209070000`). Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
-   Unavailable with booking disabled (details page redirects them back to search). The
+   Unavailable with booking disabled (details page redirects them back to search). Search
+   and room pages show completed-stay reviews (`lib/stay-reviews.getBookingReviews`: newest 500,
+   average per room type and hotel-wide, newest three comments, names masked, low ratings not
+   filtered out; nothing shown when there are no reviews) and the ways to pay: GCash/Maya for the
+   online deposit (hidden when deposits are off) and card or cash at the hotel. The
    hotel day for the same-day rule comes from the `hotel_timezone` policy, matching
    `hotel_today(policy)`. **The SQL gates apply the same four
    predicates**: every inventory count in Postgres goes through `room_is_sellable(room_id,

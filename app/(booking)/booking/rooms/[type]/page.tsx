@@ -19,14 +19,16 @@ import {RoomPhoto} from '@/components/booking/room-photo';
 import {ChooseDatesButton} from '@/components/booking/choose-dates-button';
 import {PublicWebsiteNav} from '@/components/landing/public-website-nav';
 import { getBreakfastChoice } from '@/lib/breakfast-server';
+import { GuestReviews, PaymentMethods, RatingBadge } from '@/components/booking/booking-trust';
+import { getBookingReviews } from '@/lib/stay-reviews';
 import '../../search/search.css';
 import './rooms.css';
 import '@/components/customer/breakfast-pass.css';
 export default async function RoomsPage({params,searchParams}:{params:Promise<{type:string}>;searchParams:Promise<Record<string,string|undefined>>}){
  const [{type:encodedType},raw]=await Promise.all([params,searchParams]);
  let type:string;try{type=decodeURIComponent(encodedType)}catch{notFound()}
- const [information, catalog, session] = await Promise.all([
-   getPublicBookingInformation(), getRoomCatalog(), getServerSession(authOptions),
+ const [information, catalog, session, reviews] = await Promise.all([
+   getPublicBookingInformation(), getRoomCatalog(), getServerSession(authOptions), getBookingReviews(),
  ]);
  const room=catalog.find(r=>r.name===type);if(!room)notFound();
  const today=hotelToday(information.operations.hotelTimezone);const intent=parseSearchIntent(raw,today);
@@ -78,6 +80,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
        <RoomGallery photos={photos} roomName={room.name} illustrative={illustrative} />
        <div className="exact-type-info">
          <h1 id="type-name">{room.name}</h1>
+         <RatingBadge summary={reviews.byType[room.name]} />
          <p>{room.description}</p>
          <div className="room-facts">
            <span><Users size={16} aria-hidden="true" />Up to {room.maxGuests} guests</span>
@@ -149,6 +152,10 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
        {!error && !stay && !choices.length && <p>No rooms are currently published for this type.</p>}
      </section>
 
+     {reviews.byType[room.name]?.count
+       ? <GuestReviews id="type-reviews" title={`Guests on ${room.name}`} summary={reviews.byType[room.name]} reviews={reviews.latestByType[room.name] ?? []} />
+       : <GuestReviews id="type-reviews" title="What guests say" scope="No reviews for this room type yet. These are from stays across the hotel." summary={reviews.hotel} reviews={reviews.latest} />}
+
      <section className="exact-room-policy" aria-label="Booking terms">
        <Clock3 size={20} aria-hidden="true" />
        <div>
@@ -158,6 +165,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
            : "Online deposits are unavailable. Contact Front Desk for assistance."}</p>
          <p>Rates include {operations.vatRateBp / 100}% VAT and {operations.serviceChargeBp / 100}% service charge.</p>
          <p>Balance due · {policy.remainingBalanceDue}</p>
+         <PaymentMethods online={policy.enabled} />
        </div>
        <Link href="/booking-policy">Booking policy <ArrowRight size={16} aria-hidden="true" /></Link>
      </section>
