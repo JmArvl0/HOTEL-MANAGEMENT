@@ -13,12 +13,12 @@ import Link from "next/link";
 import { authDestination } from "@/lib/auth-destination";
 
 export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: string; booking?: boolean }) {
-  const checks = usePasswordChecks();
   const router = useRouter();
   const [fields, setFields] = useState<FormFieldErrors>({});
   const pending = useRef(false);
   const [error, setError] = useState("");
   const [passwordError, setPasswordError] = useState<{ field: "password" | "confirmPassword"; message: string } | null>(null);
+  const checks = usePasswordChecks(passwordError?.field === "confirmPassword" ? passwordError.message : undefined);
   const [loading, setLoading] = useState(false);
   const [show, setShow] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
@@ -132,16 +132,16 @@ export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: st
               {show ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </label>
-          <label className="haven-vault__field">
-            Confirm password
-            <input name="confirmPassword" type={show ? "text" : "password"} {...checks.input} required autoComplete="new-password" placeholder="Repeat password"
-              aria-invalid={passwordError?.field === "confirmPassword" || undefined}
-              aria-describedby={checks.id + (passwordError?.field === "confirmPassword" ? " register-confirm-password-error" : "")}
-              onChange={event => { checks.update(event); setPasswordError(null); }}
-            />
-            {passwordError?.field === "confirmPassword" && <small id="register-confirm-password-error" role="alert" className="haven-vault__field-error">{passwordError.message}</small>}
-          </label>
-          {checks.feedback}
+          <div className="password-confirmation">
+            <label className="haven-vault__field">
+              Confirm password
+              <input name="confirmPassword" type={show ? "text" : "password"} {...checks.confirmInput} required autoComplete="new-password" placeholder="Repeat password"
+                onChange={event => { checks.update(event); setPasswordError(null); }}
+              />
+            </label>
+            {checks.matchFeedback}
+          </div>
+          {checks.requirements}
         </div>
 
         <p className="haven-vault__privacy">Read how Haven uses your information in the <Link href="/privacy">guest privacy notice</Link>.</p>

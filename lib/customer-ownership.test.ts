@@ -159,6 +159,18 @@ describe("customer data ownership", () => {
     expect(JSON.stringify(notifications)).not.toContain("BRAVO");
   });
 
+  it("offers a receipt only for the guest's own eligible payment on a completed stay", async () => {
+    fake.db.reservations[1].status = "checked_out";
+    expect((await getCustomerOverview(A)).recentReceipt).toBeNull();
+    fake.db.reservations[0].status = "checked_out";
+    expect((await getCustomerOverview(A)).recentReceipt).toMatchObject({ paymentId: "pay-alfa", reference: "HVN-alfa" });
+    fake.db.payments[0].status = "pending_verification";
+    expect((await getCustomerOverview(A)).recentReceipt).toBeNull();
+    fake.db.payments[0].status = "paid";
+    fake.db.payments[0].purpose = "refund";
+    expect((await getCustomerOverview(A)).recentReceipt).toBeNull();
+  });
+
   it("returns nothing at all for a customer with no records", async () => {
     await expect(getCustomerFinancialSummary("99999999-9999-9999-9999-999999999999")).resolves.toEqual([]);
     await expect(getCustomerRequests("99999999-9999-9999-9999-999999999999")).resolves.toEqual([]);

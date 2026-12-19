@@ -30,23 +30,29 @@ workspaces show one pane at a time, and Back restores focus to the selected row.
 The detail pane shows release readiness and custody history. Scoped
 `.lost-found` styles use the shared staff surface, text, focus, and status tokens.
 
-**Guest My Stay (2026-11-14, local).** The guest account uses warm ivory, navy ink
+**Guest My Stay (2026-12-20, local).** The guest account uses warm ivory, navy ink
 and restrained brass accents. Compact page headings replace the navy banners.
-One photo-led booking surface carries the actual room, dates, guests, booking
-progress, next action, verified payments and saved preferences. Small linked rows
+One photo-led booking surface carries the room, dates, guests and next action.
+Keep the booking timeline for unfinished stays. Confirmed guests can open the
+arrival pass. For checked-in guests, lead with Request service and keep Stay
+details and View bill nearby. Concierge belongs in the header. Small linked rows
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
 The five guest workspaces share heading, reference, folio and service styles in
 `components/customer/guest-experience.css`. Payments pairs the remaining balance with an
-icon and text instead of a percentage. Rewards uses static metallic tier faces,
-checkmarked benefits and a collapsible program guide. Guest dialogs use ivory
-headers and a soft navy backdrop. Profile and Security use full-page navigation.
+icon and text instead of a percentage. Show the latest eligible receipt before
+the expandable activity list. Rewards shows the current benefit first, then
+static metallic tier faces, checkmarked benefits and a collapsible program guide.
+Guest task sheets follow the selected portal theme with a soft navy backdrop.
+Profile and Security use full-page tabs. Keep unsaved edits, discard and save
+feedback together. Group notification sound separately from password changes.
 Guest service, ride, pickup and reservation change forms use a centered bottom
 sheet on desktop and a full-width bottom sheet on mobile. Keep cancellation
 confirmation centered. Use anchored quantity controls for towels and pillows.
-Password creation shows criteria met and confirmation separately. The count
-describes rule completion only.
+Show password requirements with the new password. Put live match feedback
+directly below the confirmation input and keep space for it while typing.
+The count describes rule completion only.
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.

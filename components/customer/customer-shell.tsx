@@ -6,6 +6,7 @@ import "./my-stay.css";
 import "./guest-experience.css";
 import "@/app/sidebar-navigation.css";
 import "./notification-history.css";
+import "./guest-navigation.css";
 import "@/components/auth/session-expiry.css";
 import "@/components/ui/haven-account-modal.css";
 import "@/components/ui/profile-popover.css";
@@ -49,9 +50,58 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   function markHistoryRead(ids: string[]) { const pending = new Set(historyItems.filter((item) => ids.includes(item.id) && !item.readAt).map((item) => item.id)); if (!pending.size) return; const stamped = new Date().toISOString(); setHistoryItems((prev) => prev.map((item) => pending.has(item.id) ? { ...item, readAt: stamped } : item)); setUnreadCount((count) => Math.max(0, count - pending.size)); fetchPublic("/api/account/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [...pending] }) }).then((res) => res.ok ? readResponse(res) : null).then((body) => { if (typeof body?.unreadCount === "number") setUnreadCount(body.unreadCount) }).catch(() => startHistoryFetch(true)) }
   function markAllHistoryRead() { if (!unreadCount) return; const stamped = new Date().toISOString(); setHistoryItems((prev) => prev.map((item) => item.readAt ? item : { ...item, readAt: stamped })); setUnreadCount(0); fetchPublic("/api/account/notifications/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ all: true }) }).then((res) => res.ok ? readResponse(res) : null).then((body) => { if (typeof body?.unreadCount === "number") setUnreadCount(body.unreadCount) }).catch(() => startHistoryFetch(true)) }
   useEffect(() => { const frame = requestAnimationFrame(() => setCollapsed(parseSidebarCollapsed(localStorage.getItem(CUSTOMER_SIDEBAR_KEY)))); return () => cancelAnimationFrame(frame) }, []);
-  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setCmdOpen((v) => !v) } }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown) }, []);
+  useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setMobile(false); setCmdOpen((v) => !v) } }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown) }, []);
   useEffect(() => { if (!bellPinned) return; const outside = (event: Event) => { if (bell.current && !bell.current.contains(event.target as Node)) setBellPinned(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setBellPinned(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [bellPinned]);
   useEffect(() => { if (!accountOpen) return; const outside = (event: Event) => { if (account.current && !account.current.contains(event.target as Node)) setAccountOpen(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountOpen(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [accountOpen]);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuClose = useRef<HTMLButtonElement>(null);
+  const [shortcut, setShortcut] = useState("Ctrl K");
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘ K");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    if (!mobile) return;
+    const opener = menuButton.current;
+    const screen = window.matchMedia("(max-width: 900px)");
+    const closeOnDesktop = () => { if (!screen.matches) setMobile(false); };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setMobile(false);
+    };
+    screen.addEventListener("change", closeOnDesktop);
+    document.addEventListener("keydown", closeOnEscape);
+    // Let the narrow sidebar become visible before moving focus off the opener.
+    const frame = requestAnimationFrame(() => menuClose.current?.focus({ preventScroll: true }));
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", closeOnEscape);
+      screen.removeEventListener("change", closeOnDesktop);
+      if (screen.matches) opener?.focus({ preventScroll: true });
+    };
+  }, [mobile]);
+
+  function handleDrawerKey(event: React.KeyboardEvent<HTMLElement>) {
+    if (!mobile) return;
+    if (event.key === "Tab") {
+      const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>("a[href], button:not(:disabled)"))
+        .filter(item => item.getClientRects().length > 0);
+      const first = items[0];
+      const last = items.at(-1);
+      if (event.shiftKey && event.target === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && event.target === last) {
+        event.preventDefault();
+        first?.focus();
+      }
+    }
+  }
+
   function toggle() { if (window.matchMedia("(max-width: 900px)").matches) { setMobile(false); return } const next = !collapsed; setCollapsed(next); localStorage.setItem(CUSTOMER_SIDEBAR_KEY, String(next)) }
   function toggleBell() { const next = !bellPinned; setBellPinned(next); if (next) startHistoryFetch() }
   const initials = (user.name ?? user.email ?? "G").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(); const helpActive = isCustomerNavActive(pathname, HELP.href); const notificationsActive = isCustomerNavActive(pathname, "/account/notifications");
@@ -59,7 +109,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
     const labels = getGuestNavLabels();
     const navigate = (href: string) => { if (canLeaveBooking()) router.push(href); };
     return [
-      { id: "overview", label: "Dashboard", category: "Navigation", hint: "Your stay & guest dashboard", icon: Home, onSelect: () => navigate("/account") },
+      { id: "overview", label: "My Stay", category: "Navigation", hint: "Your reservations and next steps", icon: Home, onSelect: () => navigate("/account") },
       { id: "find-room", label: "Find a Room", category: "Navigation", hint: "Browse and book rooms", icon: Compass, onSelect: () => navigate("/account/find-room") },
       { id: "reservations", label: "My Reservations", category: "Navigation", hint: "View your bookings and stays", icon: CalendarDays, onSelect: () => navigate("/my-reservations") },
       { id: "transportation", label: "Transportation", category: "Navigation", hint: "Airport transfers and rides", icon: CarTaxiFront, onSelect: () => navigate("/account/transportation") },
@@ -74,5 +124,73 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
     ];
   }
   const commandItems = buildCommands();
-  return <div className={`customer-shell${collapsed ? " customer-collapsed" : ""}${isBookingFlow(pathname) ? " customer-booking-flow" : ""}`}><ConciergeFloat /><button className="customer-mobile-menu" onClick={() => setMobile(true)} aria-label="Open customer navigation"><Menu /></button>{mobile && <button className="customer-drawer-backdrop" onClick={() => setMobile(false)} aria-label="Close customer navigation" />}<aside id="customer-navigation" className={`customer-sidebar${mobile ? " mobile-open" : ""}${collapsed ? " collapsed" : ""}`}><div className="customer-sidebar-top"><div className="customer-brand"><button className="brand-mark" onClick={toggle} aria-label={collapsed ? "Expand customer navigation" : "Collapse customer navigation"} aria-controls="customer-navigation" aria-expanded={!collapsed} title={collapsed ? "Expand navigation" : "Collapse navigation"}><HavenLogo size={48} small /></button><Link href="/" className="customer-brand-copy">HAVEN<small>HOTEL &amp; RESIDENCES</small></Link><button className="customer-sidebar-collapse" onClick={toggle} aria-label="Collapse customer navigation" aria-controls="customer-navigation" aria-expanded={!collapsed} title="Collapse navigation"><PanelLeftClose size={16} /></button></div>{mobile && <button className="customer-mobile-close" onClick={() => setMobile(false)} aria-label="Close navigation"><X size={18} /></button>}</div><p className="customer-nav-label">Your stay</p><button type="button" className="customer-mobile-search btn btn-soft" onClick={() => { setMobile(false); setCmdOpen(true); }}><Search size={16} aria-hidden="true" />Search portal</button><nav>{NAV.map(({ href, label, icon: Icon, exact }) => { const active = isCustomerNavActive(pathname, href, exact) || (href === "/account/find-room" && isBookingFlow(pathname)); return <Link href={href} key={href} className={active ? "active" : ""} onClick={() => setMobile(false)} title={collapsed ? label : undefined} aria-current={active ? "page" : undefined}><Icon size={18} /><span>{label}</span></Link> })}</nav><div className="customer-sidebar-bottom"><Link href={HELP.href} className={helpActive ? "customer-bottom-link active" : "customer-bottom-link"} onClick={() => setMobile(false)} title={collapsed ? HELP.label : undefined} aria-current={helpActive ? "page" : undefined}><CircleHelp size={18} /><span>{HELP.label}</span></Link></div></aside><main className="customer-main"><header className="customer-content-header"><div><span>Your stay</span><strong>{TITLES.find((item) => isCustomerNavActive(pathname, item.href, "exact" in item && Boolean(item.exact)))?.label ?? "Your stay"}</strong></div><div className="customer-header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard showCountdown={false} expiresAt={sessionExpiresAt} /><ThemeToggle className="customer-header-theme" /><div className="customer-identity customer-notifications" ref={bell}><HavenNotificationBell ref={bellBtn} count={unreadCount} expanded={bellOpen} onToggle={toggleBell} className={`customer-header-link${notificationsActive ? " active" : ""}`} badgeClassName="customer-bell-badge" />{bellOpen && <div className="customer-popover-gap"><HavenNotificationPopover items={historyItems} unreadCount={unreadCount} loading={historyLoading} error={historyError} density="customer" onOpenItem={(item) => { closeBell(); markHistoryRead([item.id]) }} onMarkAllRead={markAllHistoryRead} onViewAll={openHistory} onRetry={() => startHistoryFetch(true)} /></div>}</div><div className="customer-identity" ref={account}><button type="button" onClick={() => setAccountOpen((value) => !value)} aria-expanded={accountOpen} aria-haspopup="menu" aria-label="Account menu"><b>{initials}</b><span>{user.name ?? "Haven guest"}</span><ChevronDown size={14} /></button>{accountOpen && <div className="customer-account-popover"><p><strong>{user.name ?? "Haven guest"}</strong><small>{user.email ?? "Signed in"}</small></p><Link href="/account/profile" className="haven-account-row-item" onClick={() => setAccountOpen(false)}><span className="haven-account-row-icon" aria-hidden="true"><UserRound size={16} /></span><div className="haven-account-row-copy"><span className="haven-account-row-title">My account</span><small className="haven-account-row-hint" aria-hidden="true">Profile, security &amp; sound</small></div><ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" /></Link><button type="button" className="haven-account-row-item haven-account-row-danger" onClick={() => { if (canLeaveBooking()) void signOut({ callbackUrl: "/" }); }}><span className="haven-account-row-icon" aria-hidden="true"><LogOut size={16} /></span><div className="haven-account-row-copy"><span className="haven-account-row-title">Sign Out</span><small className="haven-account-row-hint" aria-hidden="true">End your current session</small></div><ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" /></button></div>}</div></div></header><CustomerToastProvider><div className="customer-content">{children}</div></CustomerToastProvider><HavenNotificationModal open={historyOpen} onClose={() => setHistoryOpen(false)} items={historyItems} loading={historyLoading} onLoadMore={loadMoreHistory} hasMore={!historyExhausted} onOpenItem={(item) => { markHistoryRead([item.id]); setHistoryOpen(false) }} onMarkRead={markHistoryRead} returnFocusRef={bellBtn} density="customer" /><CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} /></main></div>
+  const title = TITLES.find((item) => isCustomerNavActive(pathname, item.href, "exact" in item && Boolean(item.exact)))?.label ?? "Your stay";
+  return (
+    <div className={`customer-shell${collapsed ? " customer-collapsed" : ""}${isBookingFlow(pathname) ? " customer-booking-flow" : ""}`}>
+      <button type="button" ref={menuButton} className="customer-mobile-menu" onClick={() => setMobile(true)}
+        aria-label="Open customer navigation" aria-expanded={mobile} aria-controls="customer-navigation" inert={mobile}>
+        <Menu aria-hidden="true" />
+      </button>
+      {mobile && <div className="customer-drawer-backdrop" aria-hidden="true" onClick={() => setMobile(false)} />}
+      <aside id="customer-navigation" className={`customer-sidebar${mobile ? " mobile-open" : ""}${collapsed && !mobile ? " collapsed" : ""}`}
+        role={mobile ? "dialog" : undefined} aria-modal={mobile || undefined} aria-label="Guest navigation" onKeyDown={handleDrawerKey}>
+        <div className="customer-sidebar-top">
+        <div className="customer-brand">{mobile ? <HavenLogo size={44} small /> : <button className="brand-mark" onClick={toggle} aria-label={collapsed ? "Expand customer navigation" : "Collapse customer navigation"} aria-controls="customer-navigation" aria-expanded={!collapsed} title={collapsed ? "Expand navigation" : "Collapse navigation"}>
+        <HavenLogo size={48} small /></button>}<Link href="/" className="customer-brand-copy" onClick={() => setMobile(false)}>HAVEN<small>HOTEL &amp; RESIDENCES</small></Link>
+        <button className="customer-sidebar-collapse" onClick={toggle} aria-label="Collapse customer navigation" aria-controls="customer-navigation" aria-expanded={!collapsed} title="Collapse navigation">
+        <PanelLeftClose size={16} /></button>
+        </div>{mobile && <button ref={menuClose} className="customer-mobile-close" onClick={() => setMobile(false)} aria-label="Close navigation">
+        <X size={18} /></button>}</div>
+        <p className="customer-nav-label">Your stay</p>
+        <button type="button" className="customer-mobile-search btn btn-soft" onClick={() => { setMobile(false); setCmdOpen(true); }}>
+        <Search size={16} aria-hidden="true" />Search portal</button>
+        <nav>{NAV.map(({ href, label, icon: Icon, exact }) => { const active = isCustomerNavActive(pathname, href, exact) || (href === "/account/find-room" && isBookingFlow(pathname)); return <Link href={href} key={href} className={active ? "active" : ""} onClick={() => setMobile(false)} title={collapsed ? label : undefined} aria-current={active ? "page" : undefined}>
+        <Icon size={18} /><span>{label}</span></Link> })}</nav>
+        <div className="customer-sidebar-bottom">
+        <Link href={HELP.href} className={helpActive ? "customer-bottom-link active" : "customer-bottom-link"} onClick={() => setMobile(false)} title={collapsed ? HELP.label : undefined} aria-current={helpActive ? "page" : undefined}>
+        <CircleHelp size={18} /><span>{HELP.label}</span></Link>
+        </div>
+      </aside>
+      <main className="customer-main" inert={mobile}>
+        <header className="customer-content-header">
+          <div className="guest-page-context"><strong>{title}</strong></div>
+          <div className="customer-header-actions">
+            <ConciergeFloat />
+            <button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)}
+              aria-label={`Search portal (${shortcut})`} title={`Search portal (${shortcut})`}>
+              <Search size={15} aria-hidden="true" /><span>Search portal</span><kbd className="saas-kbd">{shortcut}</kbd>
+            </button>
+            <SessionExpiryGuard showCountdown={false} expiresAt={sessionExpiresAt} />
+            <ThemeToggle className="customer-header-theme" />
+            <div className="customer-identity customer-notifications" ref={bell}>
+            <HavenNotificationBell ref={bellBtn} count={unreadCount} expanded={bellOpen} onToggle={toggleBell} className={`customer-header-link${notificationsActive ? " active" : ""}`} badgeClassName="customer-bell-badge" />{bellOpen && <div className="customer-popover-gap">
+            <HavenNotificationPopover items={historyItems} unreadCount={unreadCount} loading={historyLoading} error={historyError} density="customer" onOpenItem={(item) => { closeBell(); markHistoryRead([item.id]) }} onMarkAllRead={markAllHistoryRead} onViewAll={openHistory} onRetry={() => startHistoryFetch(true)} />
+            </div>}</div>
+            <div className="customer-identity" ref={account}>
+            <button type="button" onClick={() => setAccountOpen((value) => !value)} aria-expanded={accountOpen} aria-haspopup="menu" aria-label="Account menu">
+            <b>{initials}</b><span>{user.name ?? "Haven guest"}</span>
+            <ChevronDown size={14} /></button>{accountOpen && <div className="customer-account-popover">
+            <p><strong>{user.name ?? "Haven guest"}</strong><small>{user.email ?? "Signed in"}</small>
+            </p>
+            <Link href="/account/profile" className="haven-account-row-item" onClick={() => setAccountOpen(false)}><span className="haven-account-row-icon" aria-hidden="true">
+            <UserRound size={16} /></span>
+            <div className="haven-account-row-copy"><span className="haven-account-row-title">My account</span><small className="haven-account-row-hint" aria-hidden="true">Profile, security &amp; sound</small>
+            </div>
+            <ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" /></Link>
+            <button type="button" className="haven-account-row-item haven-account-row-danger" onClick={() => { if (canLeaveBooking()) void signOut({ callbackUrl: "/" }); }}><span className="haven-account-row-icon" aria-hidden="true">
+            <LogOut size={16} /></span>
+            <div className="haven-account-row-copy"><span className="haven-account-row-title">Sign Out</span><small className="haven-account-row-hint" aria-hidden="true">End your current session</small>
+            </div>
+            <ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" /></button>
+            </div>}</div>
+            </div>
+        </header>
+        <CustomerToastProvider>
+        <div className="customer-content">{children}</div>
+        </CustomerToastProvider>
+        <HavenNotificationModal open={historyOpen} onClose={() => setHistoryOpen(false)} items={historyItems} loading={historyLoading} onLoadMore={loadMoreHistory} hasMore={!historyExhausted} onOpenItem={(item) => { markHistoryRead([item.id]); setHistoryOpen(false) }} onMarkRead={markHistoryRead} returnFocusRef={bellBtn} density="customer" />
+        <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
+      </main>
+    </div>
+  );
 }

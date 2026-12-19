@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Guest portal 1A–1E (2026-12-20, local)
+
+Checked-in guests go straight to Request service for their stay. Billing,
+services, account and rewards now share the guest layout and status rules.
+Password match feedback now sits below confirmation, separate from the checklist.
+Incorrect current passwords get a focused inline error. The local preview only
+checks sample inputs. Typecheck, lint, 3,418 tests and production build passed.
+Edge used sample data. This local checkpoint follows Front Desk `03ceeb96`.
+See [[2026-12-20 - Guest portal 1A to 1E]].
+
 ## Front Desk refinement (2026-12-19, local)
 
 2A–2C now share a guest-first header, compact folio and explicit checkout review.

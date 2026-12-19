@@ -45,8 +45,11 @@ export default function RecoverPage() {
         <p>This one-time link expires after one hour and cannot be reused.</p>
         <form onSubmit={submit}>
           <label>New password<input name="password" type="password" {...checks.input} required autoComplete="new-password" /></label>
-          <label>Confirm password<input name="confirmPassword" type="password" {...checks.input} required autoComplete="new-password" /></label>
-          {checks.feedback}
+          <div className="password-confirmation">
+            <label>Confirm password<input name="confirmPassword" type="password" {...checks.confirmInput} required autoComplete="new-password" /></label>
+            {checks.matchFeedback}
+          </div>
+          {checks.requirements}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="btn btn-accent" disabled={busy} aria-busy={busy}>{busy ? "Securing account…" : "Set password and activate"}</button>
         </form>

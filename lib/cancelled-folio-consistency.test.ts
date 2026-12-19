@@ -17,8 +17,13 @@ const folio = (overrides: Partial<Parameters<typeof financialPaymentState>[0]>) 
 });
 
 describe("cancelled folio never shows Awaiting Verification", () => {
-  it("settles a cancelled stay with a stale pending deposit row (the ₱19,140 case)", () => {
-    expect(financialPaymentState(folio({ payments: [{ status: "pending_verification" }] }))).toBe("settled");
+  it("ignores a stale pending deposit and only claims settlement with a recorded final balance", () => {
+    const cancelled = folio({ payments: [{ status: "pending_verification" }] });
+    expect(financialPaymentState(cancelled)).toBe("unavailable");
+    const invoice = { amount: 0, paid: 0, balance: 0, status: "cancelled", terminal_settlement: { feeAmount: 0 } };
+    expect(financialPaymentState({ ...cancelled, invoice })).toBe("settled");
+    expect(financialPaymentState({ ...cancelled, invoice: { ...invoice, balance: null } })).toBe("unavailable");
+    expect(financialPaymentState({ ...cancelled, status: "no_show", invoice: { ...invoice, balance: 300 } })).toBe("due");
   });
 
   it("keeps a cancelled stay with an eligible refund in the refund bucket", () => {

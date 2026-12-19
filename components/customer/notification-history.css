@@ -847,13 +847,20 @@
   color: currentColor;
   pointer-events: none !important;
   transform-origin: 50% 15% !important;
-  transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), color 0.18s ease !important;
+  transition: transform .16s ease-out, color .16s ease !important;
 }
 
 .haven-notification-bell:hover .haven-bell-icon,
 .haven-notification-bell:hover svg.lucide-bell,
 .haven-notification-bell:hover svg {
   transform: translate(-50%, -50%) rotate(14deg) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-shell .haven-notification-bell svg {
+    transition: none !important;
+    transform: translate(-50%, -50%) !important;
+  }
 }
 
 /* Standardized root notification badge */

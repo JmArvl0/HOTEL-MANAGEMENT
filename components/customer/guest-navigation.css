@@ -1,0 +1,82 @@
+/* The launcher shares the header so help never covers a guest action. */
+.customer-shell .customer-content-header .guest-page-context strong {
+  font: 600 14px/1.4 var(--font-sans);
+  color: var(--cp-muted);
+}
+.customer-shell .customer-header-actions .saas-header-search-btn,
+.customer-shell .customer-header-actions .saas-header-search-btn span,
+.customer-shell .customer-header-actions .concierge-float-launcher span {
+  text-transform: none;
+  letter-spacing: normal;
+  font: 520 13px/1.35 var(--font-sans);
+  color: inherit;
+}
+.customer-shell .customer-header-actions .saas-header-search-btn {
+  min-height: 44px;
+  color: var(--cp-muted);
+}
+.customer-shell .concierge-form label.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.customer-shell .concierge-form input { width: 0; }
+.customer-shell .customer-header-actions :is(.customer-header-theme,.customer-identity > button,.concierge-close-btn),
+.customer-shell .customer-sidebar .customer-mobile-close {
+  min-height: 44px;
+  min-width: 44px;
+}
+.customer-shell .customer-header-actions .customer-identity > button.haven-notification-bell {
+  min-height: 44px !important;
+  min-width: 44px !important;
+}
+.customer-shell .customer-sidebar :is(nav a,.customer-bottom-link) { min-height: 44px; }
+.customer-shell :is(.customer-mobile-menu,.customer-sidebar button,.customer-header-actions button,.customer-sidebar a):focus-visible {
+  outline: 2px solid var(--cp-gold);
+  outline-offset: 2px;
+}
+@media (max-width: 1080px) {
+  .customer-shell .guest-page-context { display: none; }
+  .customer-shell .customer-content-header .customer-header-actions { width: 100%; }
+  .customer-shell .customer-content-header .concierge-float { margin-right: auto; }
+}
+@media (max-width: 900px) {
+  html:has(.customer-sidebar.mobile-open) { overflow: hidden; }
+  .customer-shell .customer-sidebar:not(.mobile-open) { display: none; }
+  @starting-style {
+    .customer-shell .customer-sidebar.mobile-open { transform: translateX(-100%); }
+  }
+  .customer-shell .customer-sidebar.mobile-open {
+    height: 100dvh;
+    max-width: calc(100vw - 32px);
+    width: 296px;
+    overscroll-behavior: contain;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .customer-shell .customer-drawer-backdrop { background: rgb(12 26 43 / 42%); }
+  .customer-shell .customer-mobile-menu { min-width: 44px; min-height: 44px; }
+  .customer-shell .customer-content-header { padding-inline: 68px 14px; }
+  .customer-shell .customer-content-header .customer-header-actions { gap: 6px; }
+  .customer-shell .customer-header-actions .concierge-float-launcher { padding: 0; }
+  .customer-shell .concierge-float-card {
+    position: fixed;
+    top: 72px;
+    left: 12px;
+    max-width: calc(100% - 24px);
+    max-height: min(530px,calc(100dvh - 94px));
+  }
+}
+@media (max-width: 680px) {
+  .customer-shell.customer-booking-flow .customer-content-header .guest-page-context { display: block; }
+  .customer-shell.customer-booking-flow .customer-content-header .customer-header-actions { width: auto; }
+  .customer-shell .concierge-float-body :is(input, textarea) { font-size: 16px; }
+}
+@media (max-width: 359px) {
+  .customer-shell .concierge-float-launcher span { display: none; }
+  .customer-shell .customer-content-header .customer-header-actions { gap: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer-shell .customer-sidebar { transition: none; }
+}

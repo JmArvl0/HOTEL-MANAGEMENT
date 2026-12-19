@@ -60,7 +60,7 @@ export function ReservationHistoryToolbar({
           value={query}
           onValueChange={changeQuery}
           label="Search reservations"
-          placeholder="Reference, room, or status"
+          placeholder="Reference, room, or guest"
           variant="customer"
         />
       }
@@ -80,7 +80,7 @@ export function ReservationHistoryToolbar({
             onChange={changeSort}
             ariaLabel="Sort reservations"
             options={[
-              { value: "recommended", label: "All bookings" },
+              { value: "recommended", label: "Current stay first" },
               { value: "stay-oldest", label: "Stay date: oldest first" },
               { value: "stay-newest", label: "Stay date: newest first" },
               { value: "booked-newest", label: "Recently booked" },

@@ -1268,12 +1268,23 @@ at one each. The request form includes the selected counts in the existing
 shared description alongside the guest's note, within the 500-character limit.
 The original request keys still determine routing and Front Desk review.
 
-**Guest experience (2026-12-19, local).** My Stay counts days to confirmed arrivals
+**Guest experience (2026-12-20, local).** My Stay counts days to confirmed arrivals
 using the hotel date. The guest menu links to My account with Profile and Security
 sections on the existing profile and settings routes. Payments shows the folio
 state alongside the remaining balance. My Stay and My Reservations reuse the booking reference copy
 control. Account security and staff settings mount the password form only after
 the user opens Password options. Required credential flows are unchanged.
+
+My Stay links confirmed guests to the Express Pass. Once checked in, Request
+service opens the sheet for that reservation. Guest request and ride links
+preserve the owned stay through submission and history. A change of stay
+clears ride details and consent. Without an active stay or hold, recent
+activity can surface a receipt for an eligible payment on a completed stay.
+Receipt access still requires the existing ownership and eligibility checks.
+My Stay, My Reservations and Payments use the same guest folio amounts.
+Applied credits are separate from verified payments. A search with no results
+does not imply settlement. Missing final balances are excluded from settlement
+claims and shown as unavailable.
 
 **My Stay (2026-11-14, deployed guest release `0f81105`).** The account overview leads with the current/upcoming
 reservation or active owned room holds, then the next action, verified payment

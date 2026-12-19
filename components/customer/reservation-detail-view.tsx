@@ -187,7 +187,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
   };
 
   const closed = terminal(data.status);
-  const hasPass = ["confirmed", "checked_in"].includes(data.status);
+  const activeStay = ["confirmed", "checked_in"].includes(data.status);
   const pending = data.status === "pending";
   const completed = data.status === "checked_out";
   const visibleRoom = data.status === "checked_in" || completed ? data.roomNumber : null;
@@ -280,7 +280,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
           )}
         </section>
       )}
-      <div className="result-layout deposit-confirmation" data-pass={hasPass || closed || completed || undefined}>
+      <div className="result-layout deposit-confirmation" data-pass={activeStay || closed || completed || undefined}>
         <ReservationStay
           className="customer-reservation-hero"
           roomType={data.roomType}
@@ -292,7 +292,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
           checkInTime={data.checkInTime} checkOutTime={data.checkOutTime}
           nights={data.nights} guests={data.guests}
         />
-        {hasPass && <CheckInQr reservationId={data.id} confirmationNumber={data.confirmationNumber} checkedIn={data.status === "checked_in"} />}
+        {activeStay && <CheckInQr reservationId={data.id} confirmationNumber={data.confirmationNumber} checkedIn={data.status === "checked_in"} />}
         {(completed || closed) && <CheckInQrExpired completed={completed} />}
         <div className="crd-folio-strip">
           <section className="result-finance" aria-label="Payment summary">
@@ -448,7 +448,9 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
           )}
         </div>
         <Link className="customer-inline-action" href="/account/payments"><ReceiptText size={15} />View all payments</Link>
-        <Link className="customer-inline-action" href="/account/requests"><BookOpenText size={15} />Submit a guest request</Link>
+        <Link className="customer-inline-action" href={`/account/requests?reservation=${encodeURIComponent(data.id)}${activeStay ? "&arrange=1" : ""}`}>
+          <BookOpenText size={15} />{activeStay ? "Submit a guest request" : "View guest requests"}
+        </Link>
       </section>
 
       <section className="customer-detail-card crd-panel" role="tabpanel" id="crd-panel-transportation" aria-labelledby="crd-tab-transportation" hidden={tab !== "transportation"}>

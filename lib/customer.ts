@@ -31,6 +31,10 @@ export function filterReservationHistory<T extends ReservationHistoryRecord>(rec
  const query=filters.query?.trim().toLocaleLowerCase()??"";
  const category=status==="completed"?"past":status;
  const result=records.filter((record)=>(category==="all"||reservationCategory(record,today)===category)&&(!query||[record.confirmation_number,record.room_type,record.guest_name].some((value)=>value?.toLocaleLowerCase().includes(query))));
+ if (sort === "recommended") {
+  const { current, upcoming, past, cancelled } = groupReservations(result, today);
+  return [...current, ...upcoming, ...past, ...cancelled];
+ }
  return result.sort((a,b)=>{
   if(sort==="stay-oldest")return a.check_in.localeCompare(b.check_in);
   if(sort==="stay-newest")return b.check_in.localeCompare(a.check_in);
@@ -41,23 +45,58 @@ export function filterReservationHistory<T extends ReservationHistoryRecord>(rec
 
 /* Payments & folio filter derivation (Customer Portal): presentation-only.
    folioMoney mirrors the page's invoice-fallback math so the two never drift. */
-export type FolioPaymentState="pending"|"due"|"refund"|"settled";
+export type FolioPaymentState="pending"|"due"|"refund"|"settled"|"unavailable";
 export const FOLIO_STAY_FILTERS:ReservationCategory[]=["current","upcoming","past","cancelled"];
-export const FOLIO_PAY_FILTERS:FolioPaymentState[]=["pending","due","refund","settled"];
-export type FolioMoneyInput={total:string|number;deposit?:string|number|null;invoice:{amount:string|number;paid:string|number;balance:string|number;status:string;credit_balance?:string|number;terminal_settlement?:unknown}|null};
+export const FOLIO_PAY_FILTERS:FolioPaymentState[]=["pending","due","refund","settled","unavailable"];
+export type FolioMoneyInput={total:string|number;deposit?:string|number|null;invoice:{amount:string|number;paid:string|number;balance:string|number|null;status:string;credit_balance?:string|number|null;terminal_settlement?:unknown}|null};
 export type FolioStateInput=FolioMoneyInput&{status:string;check_in:string;check_out:string;payments:{status:string}[];refunds:unknown[]};
 export function folioMoney(record:FolioMoneyInput){const total=Number(record.invoice?.amount??record.total);const paid=Number(record.invoice?.paid??record.deposit??0)+Number(record.invoice?.credit_balance??0);const balance=Number(record.invoice?.balance??Math.max(total-paid,0));return{total,paid,balance}}
-// Precedence: a terminal reservation is never an actionable payment state.
-// A stale pending_verification row on a cancelled/no-show stay (cancelled
-// before 20261024080000 backfilled it to expired) must not bucket as
-// "Awaiting Verification"; the row itself stays visible in the folio card so
-// nothing is hidden, but the bucket follows the reservation's final state.
-// Live flow: a live balance outranks refund bookkeeping.
-export function financialPaymentState(record:FolioStateInput):FolioPaymentState{if(["cancelled","no_show"].includes(record.status)){if(record.invoice?.terminal_settlement&&folioMoney(record).balance>0)return"due";if(record.refunds.length>0)return"refund";return"settled"}if(record.payments.some((payment)=>payment.status==="pending_verification")||record.invoice?.status==="pending_verification")return"pending";if(folioMoney(record).balance>0)return"due";if(record.refunds.length>0)return"refund";return"settled"}
+// The original quote cannot stand in for the final amount after cancellation
+// or a no-show. Keep all three guest views aligned with Manage Reservation.
+export function guestFolioAmounts(record: FolioMoneyInput & { status: string }) {
+  const closed = record.status === "cancelled" || record.status === "no_show";
+  const confirmed = ["confirmed", "checked_in", "checked_out"].includes(record.status);
+  const deposit = confirmed ? record.deposit : 0;
+  const { total, balance } = folioMoney({ ...record, deposit });
+  // folioMoney includes refundable credit in the amount covered. Expose
+  // the invoice's verified amount and that credit as separate figures.
+  const paid = Number(record.invoice?.paid ?? deposit ?? 0);
+  const credit = Number(record.invoice?.credit_balance ?? 0);
+  const missing = closed && (!record.invoice?.terminal_settlement || record.invoice.balance == null);
+  return {
+    closed,
+    total: missing ? null : total,
+    paid,
+    credit,
+    balance: missing ? null : balance,
+  };
+}
+
+export function financialPaymentState(record: FolioStateInput): FolioPaymentState {
+  const { closed, balance } = guestFolioAmounts(record);
+  // Stale pending payments on a closed stay must never trigger another payment.
+  if (!closed && (record.invoice?.status === "pending_verification" ||
+    record.payments.some(payment => payment.status === "pending_verification"))) return "pending";
+  if (balance != null && balance > 0) return "due";
+  if (record.refunds.length > 0) return "refund";
+  return balance == null ? "unavailable" : "settled";
+}
 export function filterFinancialRecords<T extends FolioStateInput>(records:T[],filters:{stay?:string|null;pay?:string|null},today=hotelToday()):T[]{const stay=FOLIO_STAY_FILTERS.includes(filters.stay as ReservationCategory)?(filters.stay as ReservationCategory):null;const pay=FOLIO_PAY_FILTERS.includes(filters.pay as FolioPaymentState)?(filters.pay as FolioPaymentState):null;return records.filter((record)=>(!stay||reservationCategory(record,today)===stay)&&(!pay||financialPaymentState(record)===pay))}
 
 const financialColumns="id,confirmation_number,room_type,room_number,check_in,check_out,guests,status,total,deposit,deposit_required,deposit_policy_snapshot,operational_policy_snapshot,amenity_snapshot,payment_due_at,payment_status,cancellation_reason,identity_status";
 const invoiceColumns = "id,reservation_id,amount,paid,balance,credit_balance,terminal_settlement,status,method,due_date,created_at";
+
+/** Read only the signed-in guest's visible history page. */
+export async function getGuestHistoryInvoices(userId: string, reservationIds: string[]) {
+  const client = supabase;
+  if (!client || !reservationIds.length) return new Map<string, FolioMoneyInput["invoice"]>();
+  const { data, error } = await client.from("invoices")
+    .select(`${invoiceColumns},reservations!inner()`)
+    .eq("reservations.user_id", userId)
+    .in("reservation_id", reservationIds);
+  if (error) throw new Error("Could not load the balances for your stays.", { cause: error });
+  return new Map((data ?? []).map(invoice => [invoice.reservation_id, invoice] as const));
+}
 
 export async function getGuestSubmittedDeposits(userId: string, reservationIds: string[]) {
   const deposits = new Map<string, number>();
@@ -226,7 +265,7 @@ async function latest<T>(query: RecentQuery<T>, date = "created_at") {
 async function getRecentStayUpdates(client: NonNullable<typeof supabase>, userId: string) {
   const stayRef = "id,room_type,status,confirmation_number";
   const payments = () => client.from("payments")
-    .select("id,method,purpose,status,verified_at,submitted_at,created_at,invoices!inner(reservations!inner(id,confirmation_number))")
+    .select("id,method,purpose,status,verified_at,submitted_at,created_at,invoices!inner(reservations!inner(id,status,room_type,check_out,confirmation_number))")
     .eq("invoices.reservations.user_id", userId);
   const refunds = () => client.from("refund_requests")
     .select("id,reservation_id,status,eligible_amount,processed_at,created_at,reservations!inner(confirmation_number)")
@@ -262,15 +301,24 @@ async function getRecentStayUpdates(client: NonNullable<typeof supabase>, userId
       detail: `${stay.room_type} - ${stay.confirmation_number ?? stay.id}`, createdAt, href: `/my-reservations/${stay.id}`,
     });
   }
+  // Reuse the owned activity rows. A receipt is for one payment, not the entire bill.
+  let recentReceipt: { paymentId: string; room: string; reference: string; purpose: string; departure: string; timestamp: string } | null = null;
   for (const payment of [...verified, ...submitted, ...entered]) {
     const stay = relatedRow(relatedRow(payment.invoices)?.reservations);
     if (!stay) continue;
+    const timestamp = payment.verified_at ?? payment.submitted_at ?? payment.created_at;
+    if (stay.status === "checked_out" && receiptEligible(payment) && (!recentReceipt || timestamp > recentReceipt.timestamp)) {
+      recentReceipt = {
+        paymentId: payment.id, room: stay.room_type, reference: stay.confirmation_number ?? stay.id,
+        purpose: friendlyStatus(payment.purpose), departure: stay.check_out, timestamp,
+      };
+    }
     let title = `${friendlyStatus(payment.purpose)} ${friendlyStatus(payment.status)}`;
     if (payment.purpose === "reservation_deposit" && payment.status === "paid") title = "Reservation deposit verified";
     if (payment.purpose === "reservation_deposit" && payment.status === "pending_verification") title = "Deposit awaiting verification";
     updates.push({
       id: `payment-${payment.id}`, title, detail: `${friendlyStatus(payment.method)} - ${stay.confirmation_number ?? stay.id}`,
-      createdAt: payment.verified_at ?? payment.submitted_at ?? payment.created_at, href: "/account/payments",
+      createdAt: timestamp, href: "/account/payments?q=" + encodeURIComponent(stay.confirmation_number ?? stay.id),
     });
   }
   for (const refund of [...processed, ...requested]) {
@@ -299,18 +347,19 @@ async function getRecentStayUpdates(client: NonNullable<typeof supabase>, userId
       detail: `${trip.pickup_location} → ${trip.dropoff_location}`, createdAt: trip.created_at, href: "/account/transportation",
     });
   }
-  return updates.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)).slice(0, RECENT_UPDATES);
+  const notifications = updates.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id)).slice(0, RECENT_UPDATES);
+  return { notifications, recentReceipt };
 }
 
 export async function getCustomerOverview(userId: string) {
   const client = supabase;
-  if (!client) return { primary: null, notifications: [] };
+  if (!client) return { primary: null, notifications: [], recentReceipt: null };
   await client.rpc("expire_booking_holds");
-  const [primary, notifications] = await Promise.all([
+  const [primary, activity] = await Promise.all([
     getPrimaryStay(client, userId),
     getRecentStayUpdates(client, userId),
   ]);
-  return { primary, notifications };
+  return { primary, ...activity };
 }
 
 

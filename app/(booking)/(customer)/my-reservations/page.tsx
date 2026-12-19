@@ -1,22 +1,19 @@
-import { BookingReference } from "@/components/booking/booking-reference";
-import Image from "next/image";
+import { GuestReservationCard } from "@/components/customer/guest-reservation-card";
 import Link from "next/link";
-import { ArrowRight, CalendarDays, Search, Users } from "lucide-react";
-import { HavenEmptyState, StatusBadge } from "@/components/ui";
+import { CalendarDays, Search } from "lucide-react";
+import { HavenEmptyState } from "@/components/ui";
 import { ReservationHistoryFooter } from "@/components/customer/reservation-history-footer";
 import { ReservationHistoryToolbar } from "@/components/customer/reservation-history-toolbar";
-import { calculateFinancialState, calculateNights, formatPeso, getGuestReservations } from "@/lib/booking";
+import { getGuestReservations, getRoomCatalog } from "@/lib/booking";
 import {
   filterReservationHistory,
-  formatStayRange,
+  getGuestHistoryInvoices,
   getGuestSubmittedDeposits,
   groupReservations,
-  reservationCategory,
   type ReservationCategory,
   type ReservationHistoryStatus,
 } from "@/lib/customer";
 import { requireCustomerSession } from "@/lib/customer-auth";
-import { roomPrimary } from "@/lib/room-images";
 import { BookingHoldsSection } from "@/components/customer/booking-holds-section";
 import { paginateTableRows } from "@/lib/table-pagination";
 
@@ -24,8 +21,8 @@ const statusFilters: { value: ReservationHistoryStatus; label: string; heading: 
   { value: "all", label: "All reservations", heading: "All reservations" },
   { value: "current", label: "Current stay", heading: "Current stay", category: "current" },
   { value: "upcoming", label: "Upcoming", heading: "Upcoming reservations", category: "upcoming" },
-  { value: "completed", label: "Completed", heading: "Completed reservations", category: "past" },
-  { value: "cancelled", label: "Cancelled", heading: "Cancelled reservations", category: "cancelled" },
+  { value: "completed", label: "Past stays", heading: "Past stays", category: "past" },
+  { value: "cancelled", label: "Cancelled", heading: "Cancelled stays & no-shows", category: "cancelled" },
 ];
 
 const first = (value: string | string[] | undefined) => Array.isArray(value) ? value[0] : value;
@@ -36,9 +33,10 @@ export default async function MyReservationsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await requireCustomerSession();
-  const [reservations, raw] = await Promise.all([
+  const [reservations, raw, catalog] = await Promise.all([
     getGuestReservations(session.user.id),
     searchParams,
+    getRoomCatalog().catch(() => []),
   ]);
   const query = first(raw.q)?.trim() ?? "";
   const requestedStatus = first(raw.status) ?? "all";
@@ -47,15 +45,22 @@ export default async function MyReservationsPage({
   const sort = ["recommended", "stay-oldest", "stay-newest", "booked-newest"].includes(requestedSort) ? requestedSort : "recommended";
   const visible = filterReservationHistory(reservations, { query, status, sort });
   const { rows: pageRows, ...pagination } = paginateTableRows(visible, Number(first(raw.page) ?? 1), 6);
-  const submittedDeposits = await getGuestSubmittedDeposits(session.user.id, pageRows.filter((row) => row.status === "pending").map((row) => row.id));
+  const [submittedDeposits, invoices] = await Promise.all([
+    getGuestSubmittedDeposits(session.user.id, pageRows.filter(row => row.status === "pending").map(row => row.id)),
+    getGuestHistoryInvoices(session.user.id, pageRows.map(row => row.id)),
+  ]);
   const totals = groupReservations(reservations);
   const hasActiveFilters = Boolean(query || status !== "all" || sort !== "recommended");
   const activeFilter = statusFilters.find((filter) => filter.value === status)!;
+  const groupedRows = groupReservations(pageRows);
+  const sections = status === "all" && sort === "recommended"
+    ? statusFilters.flatMap(({ heading, category }) => category && groupedRows[category].length
+      ? [{ heading, rows: groupedRows[category] }] : [])
+    : [{ heading: activeFilter.heading, rows: pageRows }];
   return (
     <div className="customer-reservations-page">
       <section className="customer-page-title split">
         <div>
-          <p className="eyebrow">My reservations</p>
           <h1>My reservations</h1>
           <p>Review your dates, manage a stay or find a past booking.</p>
         </div>
@@ -96,73 +101,29 @@ export default async function MyReservationsPage({
             />
           ) : (
             <div className="customer-reservation-groups">
-              <section className="reservation-history-section">
-                <header>
-                  <div>
-                    <h2>{activeFilter.heading}</h2>
+              {sections.map(({ heading, rows }) => (
+                <section className="reservation-history-section" key={heading}>
+                  <header><h2>{heading}</h2></header>
+                  <div className="reservation-history-list">
+                    {rows.map(reservation => (
+                      <GuestReservationCard
+                        key={reservation.id}
+                        reservation={reservation}
+                        invoice={invoices.get(reservation.id) ?? null}
+                        submittedDeposit={submittedDeposits.get(reservation.id)}
+                        photos={catalog.find(room => room.name === reservation.room_type)?.photos}
+                      />
+                    ))}
                   </div>
-                  <span>{visible.length}</span>
-                </header>
-                <div className="reservation-history-list">
-                  {pageRows.map((reservation) => {
-                      // Cancelled stays settle to a zero balance at cancel time
-                      // (invoice zeroed, pendings expired), so the card must not
-                      // recompute a balance from the frozen total/deposit pair.
-                      const money = reservation.status === "cancelled"
-                        ? { total: reservation.total, paid: reservation.deposit ?? 0, balance: 0 }
-                        : calculateFinancialState(reservation.total, reservation.deposit ?? 0);
-                      const photo = roomPrimary(undefined, reservation.room_type);
-                      const nights = calculateNights(reservation.check_in, reservation.check_out);
-                      const submittedDeposit = submittedDeposits.get(reservation.id);
-                      return (
-                        <article className="customer-reservation-card" key={reservation.id}>
-                          {photo && (
-                            <div className="customer-reservation-photo">
-                              <Image
-                                src={photo}
-                                alt={`${reservation.room_type} at Haven`}
-                                fill
-                                sizes="(max-width: 700px) 100vw, 220px"
-                              />
-                            </div>
-                          )}
-                          <div className="reservation-card-copy">
-                            <div className="reservation-card-badges">
-                              <StatusBadge status={reservation.status} size="sm" />
-                              {submittedDeposit === undefined
-                                ? <StatusBadge status={reservation.payment_status} size="sm" />
-                                : <StatusBadge status="pending_verification" label="Deposit awaiting verification" size="sm" />}
-                            </div>
-                            <BookingReference value={reservation.confirmation_number ?? reservation.id} />
-                            <h3 className="room-title">{reservation.room_type}</h3>
-                            <div className="reservation-card-facts">
-                              <span><CalendarDays size={15} />{formatStayRange(reservation.check_in, reservation.check_out)}</span>
-                              <span><Users size={15} />{reservation.guests} guest{reservation.guests !== 1 ? "s" : ""} · {nights} night{nights !== 1 ? "s" : ""}</span>
-                            </div>
-                            {submittedDeposit !== undefined && <p className="reservation-card-submission">{formatPeso(submittedDeposit)} submitted for verification</p>}
-                          </div>
-                          <div className="reservation-card-finance">
-                            <small>Stay total</small>
-                            <strong>{formatPeso(money.total)}</strong>
-                            <p>Paid {formatPeso(money.paid)}</p>
-                            <p>Balance {formatPeso(money.balance)}</p>
-                            <Link className="reservation-card-action" href={`/my-reservations/${reservation.id}`}>
-                              {["current", "upcoming"].includes(reservationCategory(reservation)) ? "Manage stay" : "View reservation"}
-                              <ArrowRight size={15} />
-                            </Link>
-                          </div>
-                        </article>
-                      );
-                    })}
-                </div>
-                <ReservationHistoryFooter
-                  query={query}
-                  status={status}
-                  sort={sort}
-                  {...pagination}
-                  hasActiveFilters={hasActiveFilters}
-                />
-              </section>
+                </section>
+              ))}
+              <ReservationHistoryFooter
+                query={query}
+                status={status}
+                sort={sort}
+                {...pagination}
+                hasActiveFilters={hasActiveFilters}
+              />
             </div>
           )}
         </>
