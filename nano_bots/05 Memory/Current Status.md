@@ -18,21 +18,36 @@ updates, and the Maintenance home with its work-order fixes.
 - Read-only live check after deploy: `/api/owner/performance`, `/api/front-desk/today` and
   `/api/maintenance/home` answer 401 (sign-in needed) instead of 404; home, /login and /booking/search load
   at 375px and desktop with no console errors and no sideways scroll. Signed-in screens not checked by me.
-- Open: `npm audit` reports a moderate `semver` advisory (build and lint tools only; `npm audit fix`).
+- `npm audit`: the moderate `semver` advisory was cleared the same day by a lockfile-only `npm audit fix`.
 
-## NOT DEPLOYED: holidays, cancellations and revenue forecast (2026-12-14, on main, Task 10)
+## Production release: holidays, cancellations and revenue forecast (2026-12-15, Task 10)
 
-Before the next deploy of main: apply hosted migration `20261213070000_hotel_events`, then deploy. Both steps need the
-Owner's go-ahead. Without the migration forecasts still run, but the holiday list cannot load.
+Live at `haven-hotel-management-ten.vercel.app`, deployed by the Owner from `main` `f7bf5e6c`. The new forecast
+routes answer on the live site (sign-in required), so Task 10 is live. The commit shown in Vercel was not checked.
+The release also has the HTTP security headers (CSP report-only), the staff reset safeguards and the lint cleanup.
+
+- Hosted migration `20261213070000_hotel_events` was applied at 08:16 PHT on 15 December without errors. All 190
+  migrations match the repo. 40 holidays are seeded, 2 marked to confirm. Only the app server can read the table.
+  Account, reservation, payment, room, audit and saved accuracy counts did not change.
+- Checked live, signed out, at 375px and 1440px: home, login and room search load without console errors
+  (report-only CSP messages left aside).
+- Not checked yet: the forecast screens while signed in. Saved accuracy results start again with the new model
+  versions at the next daily job, about 02:35 PHT.
 See D-045 and [[2026-12-13 - Holidays Cancellations Revenue Forecast]].
 
-## NOT DEPLOYED: forecast check and 30/60/90-day outlook (2026-12-13, on main)
+## Production release: forecast check and 30/60/90-day outlook (2026-12-13)
 
-Before the next deploy of main: apply hosted migration `20261213060000_analytics_backtests`, then deploy.
-Without it the daily forecast still saves, but the accuracy card cannot load and the check is not saved.
-Both steps need the Owner's go-ahead. No hosted changes made yet. Main also has the `ws` update and two
-HAVEN AI card display fixes. See [[2026-12-13 - Forecast Check and Longer Outlook]] and
-[[2026-12-13 - Combined Test and AI Card Fixes]].
+Live at `haven-hotel-management-ten.vercel.app`, deployed by the Owner (`65a6d585` was the commit to deploy).
+The two new forecast routes answer on the live site, so Tasks 8 and 9 are live. The commit shown in Vercel
+was not checked. The release also has the `ws` update and two HAVEN AI card display fixes.
+
+- Hosted migration `20261213060000_analytics_backtests` was applied at 17:22 PHT without errors. All 189
+  migrations match the repo. Account, reservation, payment, room and audit counts did not change.
+- Checked live, signed out, at 375px and 1440px: home, login and room search load without console errors.
+- Not checked yet: the forecast screens and the AI card fixes while signed in, and the first saved accuracy
+  check. The daily job runs about 02:35 PHT.
+
+See [[2026-12-13 - Forecast Check and Longer Outlook]] and [[2026-12-13 - Combined Test and AI Card Fixes]].
 
 ## Production release: email-code sign-in and password recovery (2026-12-13)
 
