@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect } from "react";
+import { reportClientError } from "@/lib/report-client-error";
 
 export default function Error({
   error,
   reset,
 }: {
-  error: Error;
+  error: Error & { digest?: string };
   reset: () => void;
 }) {
   useEffect(() => {
     console.error("Haven reservation page error:", error);
+    reportClientError(error);
   }, [error]);
 
   return (

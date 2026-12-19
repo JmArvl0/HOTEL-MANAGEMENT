@@ -3463,6 +3463,16 @@ bearer (§7.13, §11); mid-day prediction refresh happens through the Manager's
 dependencies, generates Next.js route types, and runs typecheck, lint, tests, and
 build on push and pull request.
 
+**Error monitoring and uptime (Task 35, 2026-12-19).** `instrumentation.ts`
+(`onRequestError`) sends every server request error, and the browser error boundaries
+(`app/error.tsx`, `app/global-error.tsx`, the booking/account boundaries) send theirs through
+`POST /api/monitoring/client-error`, to `lib/monitoring.reportError`. Each event is logged as
+one `[haven-error]` JSON line (Vercel logs) with emails, phone numbers, tokens and ids masked,
+repeats dropped for a minute, and posted to `ERROR_WEBHOOK_URL` (Slack/Discord/any JSON webhook)
+when that variable is set. `GET /api/health` is public and returns only status, database
+reachability and timing (200 or 503). `.github/workflows/uptime.yml` polls it every 10 minutes
+once the repository variable `HAVEN_HEALTH_URL` is set; a failed run is the alert.
+
 The database CI job replays migrations on an empty database and on a legacy
 Preview fixture with UUID room IDs. `20260826125340_normalize_legacy_room_ids.sql`
 runs before the initial hotel schema so its foreign keys can target text room
