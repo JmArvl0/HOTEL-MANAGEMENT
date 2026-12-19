@@ -1016,6 +1016,9 @@ room-mix donut — only composition differs:
 
 ## 19. Predictive Analytics workspace (2026-11-22)
 
+- **Analytics "How to read this" (2026-12-19):** a 44px disclosure under every forecast header,
+  closed by default (summary ends in Show / Hide). Three columns (What it shows, How to read it,
+  What to do with it) that stack at ≤860px. Shell tokens only, no motion.
 - Occupancy Forecast, Demand & Rate Forecast, Housekeeping Workload,
   Inventory Consumption and Recurring Maintenance Risk share the Manager
   shell, staff theme tokens and workspace tabs. Seasonal Outlook and

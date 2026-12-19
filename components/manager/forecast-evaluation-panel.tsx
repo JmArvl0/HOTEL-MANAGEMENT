@@ -10,6 +10,7 @@ import { shiftDate } from "@/lib/analytics/types";
 import { ForecastCard, ForecastLegend, ForecastTooltip } from "./forecast-workspace";
 import styles from "./forecast-evaluation-panel.module.css";
 import workspace from "./forecast-workspace.module.css";
+import ForecastHelp from "./forecast-help";
 
 type Evidence = { from: string; through: string; databaseMode: string; rows: EvaluationRow[] };
 
@@ -175,6 +176,7 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
         </div>
         <button type="button" className="btn btn-soft" disabled={!rows.length} onClick={() => data && exportEvidence(rows, metric, data)}><Download size={16} aria-hidden="true" /> Export CSV</button>
       </header>
+      <ForecastHelp view="evaluation" />
 
       <div className={styles.filters}>
         <div className={styles.field}><label htmlFor={`${filterId}-metric`}>Forecast</label><select id={`${filterId}-metric`} value={metric} onChange={event => { setMetric(event.target.value as EvaluationMetric); setModel(""); setLead(1); }}>
