@@ -31,7 +31,7 @@ export async function generateInsights(inputs?: AnalyticsInputs): Promise<Insigh
   const [occupancy, housekeeping, inventory, maintenance] = [
     forecastOccupancy({ reservations: input.reservations, rooms: input.rooms, today: input.today, pickupHistory: input.pickupHistory, eventPickup: input.eventPickup }),
     forecastHousekeeping({ reservations: input.reservations, tasks: input.tasks, today: input.today, inspectionRequired: input.inspectionRequired }),
-    forecastInventory({ items: input.inventoryItems, movements: input.movements, today: input.today }),
+    forecastInventory({ items: input.inventoryItems, movements: input.movements, today: input.today, reservations: input.reservations }),
     assessMaintenanceRisk({ orders: input.orders, assets: input.assets, today: input.today })
   ];
   return { generatedAt: new Date().toISOString(), persisted: false, occupancy, housekeeping, inventory, maintenance };

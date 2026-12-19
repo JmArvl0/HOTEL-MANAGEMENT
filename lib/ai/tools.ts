@@ -50,7 +50,7 @@ const housekeepingForecast = async () => {
 
 const inventoryRisk = async () => {
   const inputs = await getAnalyticsInputs();
-  return forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today: inputs.today });
+  return forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today: inputs.today, reservations: inputs.reservations });
 };
 
 const maintenanceRisk = async () => {
