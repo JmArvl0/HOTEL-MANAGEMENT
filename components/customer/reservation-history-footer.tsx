@@ -14,6 +14,7 @@ export function ReservationHistoryFooter({
   total,
   hasActiveFilters = false,
   noun = "reservations",
+  reservationId,
 }: {
   query?: string;
   status?: string;
@@ -25,12 +26,14 @@ export function ReservationHistoryFooter({
   total: number;
   hasActiveFilters?: boolean;
   noun?: string;
+  reservationId?: string;
 }) {
   const router = useRouter();
   const pathname = usePathname();
 
   const goToPage = (next: number) => {
     const params = new URLSearchParams();
+    if (reservationId) params.set("reservation", reservationId);
     if (query.trim()) params.set("q", query.trim());
     if (status !== "all") params.set("status", status);
     if (sort !== "recommended") params.set("sort", sort);

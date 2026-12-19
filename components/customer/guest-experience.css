@@ -20,7 +20,7 @@
   color: var(--cp-gold);
   font: 600 13px/1.5 var(--font-sans);
 }
-.my-stay-card .my-stay-next { border-inline-start: 3px solid var(--cp-gold); }
+.customer-shell :is(#front-desk, #express-pass) { scroll-margin-top: 90px; }
 .customer-shell .my-stay-payment dd { font-variant-numeric: tabular-nums; }
 @media (min-width: 760px) {
   .my-stay-card .my-stay-room:has(.my-stay-image) {
@@ -31,11 +31,12 @@
   .my-stay-card .my-stay-room h2 { font-size: clamp(28px, 2.5vw, 36px); }
   .my-stay-overview .my-stay-shortcuts > div {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 4px;
-    padding-block: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 24px;
   }
-  .my-stay-shortcuts a { padding-inline: 12px; border-radius: 8px; }
+  .my-stay-shortcuts a { min-height: 62px; padding-inline: 10px; font-size: 14px; font-weight: 550; }
+  .my-stay-shortcuts a:nth-child(n + 3) { border-top: 1px solid var(--cp-line-soft); }
+  .my-stay-shortcuts a > svg:last-child { margin-left: auto; }
   .my-stay-shortcuts a:is(:hover, :focus-visible) { background: var(--cp-panel-2); }
 }
 .customer-shell .booking-reference {
@@ -229,29 +230,29 @@
     box-shadow: 0 22px 70px rgb(16 32 52 / 20%);
   }
   .customer-shell .dialog .modal-branded {
-    --modal-header-branded-bg: #f6f4ed;
-    --modal-header-branded-border: #e2dfd6;
-    --modal-header-branded-fg: #172639;
-    --modal-header-branded-muted: #536172;
-    --modal-header-branded-close-border: #d8d5cd;
-    --modal-header-branded-close-bg: #fffefa;
-    --modal-header-branded-close-hover: #ebe7dc;
+    --modal-header-branded-bg: var(--cp-panel-2);
+    --modal-header-branded-border: var(--cp-line);
+    --modal-header-branded-fg: var(--cp-text);
+    --modal-header-branded-muted: var(--cp-muted);
+    --modal-header-branded-close-border: var(--cp-line);
+    --modal-header-branded-close-bg: var(--cp-panel);
+    --modal-header-branded-close-hover: color-mix(in srgb,var(--cp-gold) 10%,var(--cp-panel));
   }
   .customer-shell .dialog .modal-content {
-    border: 1px solid #d9dfe4; border-radius: 18px; overflow: hidden;
+    border: 1px solid var(--cp-line); border-radius: 18px; overflow: hidden;
     box-shadow: 0 22px 70px rgb(16 32 52 / 20%);
-    background: #fffefa; color: #172639;
+    background: var(--cp-panel); color: var(--cp-text);
   }
   .customer-shell .dialog .modal-content .modal-header {
-    background: #f6f4ed; border-bottom: 1px solid #e2dfd6;
-    padding: 20px clamp(16px, 3vw, 28px); color: #172639;
+    background: var(--cp-panel-2); border-bottom: 1px solid var(--cp-line);
+    padding: 20px clamp(16px, 3vw, 28px); color: var(--cp-text);
   }
   .customer-shell .dialog .modal-header .modal-title {
-    font: 500 clamp(23px, 2.2vw, 30px)/1.2 var(--font-display); letter-spacing: -.025em; color: #172639;
+    font: 500 clamp(23px, 2.2vw, 30px)/1.2 var(--font-display); letter-spacing: -.025em; color: var(--cp-text);
   }
-  .customer-shell .dialog .modal-header .modal-description { font-size: 14px; line-height: 1.5; color: #536172; }
+  .customer-shell .dialog .modal-header .modal-description { font-size: 14px; line-height: 1.5; color: var(--cp-muted); }
   .customer-shell .dialog .modal-header .modal-close {
-    background: #fffefa; color: #172639; border: 1px solid #d8d5cd;
+    background: var(--cp-panel); color: var(--cp-text); border: 1px solid var(--cp-line);
     border-radius: 50%; width: 44px; height: 44px; flex-shrink: 0;
   }
   .customer-shell .dialog .modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -263,17 +264,17 @@
   }
   .haven-modal-portal.customer-shell .dialog .modal-body .ctr-grid { align-items: start; }
   .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option {
-    padding: 16px; gap: 6px; background: #fffefa; border-color: #d8d5cd;
+    padding: 16px; gap: 6px; background: var(--cp-panel); border-color: var(--cp-line);
   }
   .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option.picked {
-    background: #f8f2e4; border-color: #88632d; color: #172639;
+    background: color-mix(in srgb,var(--cp-gold) 10%,var(--cp-panel)); border-color: var(--cp-gold); color: var(--cp-text);
   }
   .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option input[type=radio] {
     inset: 0; margin: 0; padding: 0; box-sizing: border-box;
   }
   .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option :is(b, strong) { font-size: 15px; }
-  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option small { font-size: 13px; color: #536172; }
-  .customer-shell .dialog .modal-footer { background: #fffefa; border-color: #e2dfd6; }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option small { font-size: 13px; color: var(--cp-muted); }
+  .customer-shell .dialog .modal-footer { background: var(--cp-panel); border-color: var(--cp-line); }
 }
 @media screen and (max-width: 600px) {
   .haven-modal-portal.customer-shell .dialog {
@@ -343,6 +344,27 @@
     box-shadow: 0 -14px 52px #15283b21;
     animation: guest-panel-enter 240ms cubic-bezier(.2,.8,.2,1);
   }
+  /* Staff modals pin light tokens. Guest tasks follow the selected portal theme. */
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
+    --cp-panel: inherit; --cp-panel-2: inherit; --cp-line: inherit;
+    --cp-text: inherit; --cp-muted: inherit; --cp-green: inherit; --cp-accent: inherit;
+    --ink: var(--cp-text); --text: var(--cp-text); --muted: var(--cp-muted);
+    --line: var(--cp-line); --surface: var(--cp-panel); --floor: var(--cp-panel-2);
+    --btn-primary-bg: inherit; --btn-primary-fg: inherit; --btn-primary-hover: inherit;
+    --btn-secondary-bg: var(--cp-panel); --btn-secondary-fg: var(--cp-text);
+    --btn-secondary-border: var(--cp-line); --btn-secondary-hover-bg: var(--cp-panel-2);
+    --btn-secondary-hover-fg: var(--cp-text); --btn-secondary-hover-border: var(--cp-muted);
+    --modal-fact-bg: var(--cp-panel-2); --modal-fact-shadow: none;
+    background: var(--cp-panel); color: var(--cp-text);
+  }
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content :is(.modal-body,.modal-footer) {
+    background: var(--cp-panel); color: var(--cp-text); border-color: var(--cp-line);
+  }
+  :root:not(.theme-light) .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
+    color-scheme: dark;
+    --danger-fg: var(--cp-danger); --warning-fg: var(--cp-warning);
+    --success-fg: var(--cp-positive); --info-fg: var(--cp-info);
+  }
   .customer-shell .customer-transportation-dialog { --sheet-width: 880px; }
   .customer-shell .customer-guest-request-dialog { --sheet-width: 840px; }
   .customer-shell .dialog.guest-task-panel .modal-body {
@@ -352,7 +374,16 @@
     flex: none; padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
   }
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body .cgr-form textarea {
-    background: white; border-radius: 10px; padding: 12px; resize: vertical;
+    background: var(--cp-panel); border-radius: 10px; padding: 12px; resize: vertical;
+  }
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body :is(input,textarea)::placeholder {
+    color: var(--cp-muted); opacity: 1;
+  }
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body select {
+    background-color: var(--cp-panel-2);
+    color: var(--cp-text);
+    border-color: var(--cp-line);
+    min-height: 44px;
   }
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body .cgr-form fieldset.customer-request-options {
     background: transparent; box-shadow: none; border: 0; padding: 0; min-width: 0;
@@ -362,38 +393,39 @@
   }
   .service-choice {
     display: flex; align-items: center; min-width: 0; gap: 6px;
-    background: #fff; color: #172639; border: 1px solid #dadde1; border-radius: 10px;
+    background: var(--cp-panel); color: var(--cp-text); border: 1px solid var(--cp-line); border-radius: 10px;
   }
-  .service-choice:has(input:checked) { background: #faf6ed; border-color: #ae8954; }
+  .service-choice:has(input:checked) { background: color-mix(in srgb,var(--cp-gold) 10%,var(--cp-panel)); border-color: var(--cp-gold); }
   .customer-shell .customer-guest-request-dialog .service-choice .request-option {
     display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 48px;
     padding: 12px; margin: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer;
   }
   .customer-shell .guest-task-panel .service-choice .request-option span { flex: 1; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-  .service-choice .request-option svg { flex: none; color: #806135; }
-  .service-choice .request-option input[type=checkbox] { accent-color: #172639; margin-left: auto; width: 17px; height: 17px; flex: none; }
+  .service-choice .request-option svg { flex: none; color: var(--cp-gold); }
+  .service-choice .request-option input[type=checkbox] { accent-color: var(--cp-text); margin-left: auto; width: 17px; height: 17px; flex: none; }
   .request-quantity { position: relative; margin-right: 4px; }
   .request-quantity button {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     min-height: 44px; min-width: 44px; padding: 0 10px; font: 600 14px var(--font-sans);
-    background: transparent; border: 0; border-radius: 8px; color: #172639; cursor: pointer;
+    background: transparent; border: 0; border-radius: 8px; color: var(--cp-text); cursor: pointer;
   }
-  .request-quantity button:is(:hover,:focus-visible,[aria-expanded=true]) { background: #ede6d6; }
+  .request-quantity button:is(:hover,:focus-visible,[aria-expanded=true]) { background: color-mix(in srgb,var(--cp-gold) 10%,var(--cp-panel)); }
   .request-quantity button[aria-disabled=true] { opacity: .4; cursor: default; }
   .quantity-popover {
     display: flex; align-items: center; width: max-content; position: absolute; inset: calc(100% + 5px) 0 auto auto;
-    z-index: 5; gap: 4px; padding: 6px; border: 1px solid #ddd9d1; border-radius: 14px;
-    background: #fffefa; box-shadow: 0 12px 30px #17263925;
+    z-index: 5; gap: 4px; padding: 6px; border: 1px solid var(--cp-line); border-radius: 14px;
+    background: var(--cp-panel); box-shadow: 0 12px 30px #17263925;
     --entry: translateY(-5px); animation: guest-panel-enter 150ms ease-out;
   }
   .quantity-popover output { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
-  .quantity-popover button:last-child { min-width: 66px; white-space: nowrap; background: #172639; color: white; }
+  .quantity-popover button:last-child { min-width: 66px; white-space: nowrap; background: var(--cp-accent); color: var(--cp-panel); }
 }
 @keyframes guest-panel-enter { from { opacity: .4; transform: var(--entry,translateY(100%)); } }
 @media screen and (min-width: 761px) {
   .customer-shell .customer-guest-request-dialog .request-options-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
 }
 @media screen and (max-width: 700px) {
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body :is(input,select,textarea) { font-size: 16px; }
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
     width: 100%; max-height: 92dvh;
   }

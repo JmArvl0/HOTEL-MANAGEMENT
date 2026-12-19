@@ -1,6 +1,6 @@
 "use client";
 import { userMessage } from "@/lib/errors";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {AlertTriangle, CheckCircle2, Info, Plus, RefreshCw, UsersRound, X} from "lucide-react";
 import type {Occupant,Party} from "@/lib/hotel-operations";
 import {hotelRequest,useHotelResource} from "./hotel-operations-client";
@@ -10,7 +10,7 @@ type Verification = { occupantId: string; checkInDate: string; version: number }
 const arrivalDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" });
 const ageGroupLabel:Record<Occupant["occupantType"],string>={adult:"Adult",child:"Child",infant:"Infant",unknown:"Age group not provided"};
 const attendanceLabel:Record<Occupant["attendanceStatus"],string>={expected:"Expected arrival",present:"Present",departed:"Departed",unknown:"Presence not recorded",removed:"Removed"};
-export default function ReservationPartyPanel({reservationId,editable=false,canSetDnd=false,variant="default",onChanged}:{reservationId:string;editable?:boolean;canSetDnd?:boolean;variant?:"default"|"review";onChanged?:()=>void}){
+export default function ReservationPartyPanel({reservationId,editable=false,canSetDnd=false,variant="default",onChanged,onEditState}:{reservationId:string;editable?:boolean;canSetDnd?:boolean;variant?:"default"|"review";onChanged?:()=>void;onEditState?:(state:"idle"|"editing"|"saving")=>void}){
  const url=`/api/staff/reservations/${encodeURIComponent(reservationId)}/guests`;
  const{data,error:loadError,loading,refresh,setData}=useHotelResource<Party>(url);
  const[draft,setDraft]=useState<DraftOccupant[]|null>(null),[name,setName]=useState(""),[newType,setNewType]=useState<Occupant["occupantType"]>("unknown");
@@ -19,6 +19,10 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
  const[error,setError]=useState(""),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[completeRegister,setCompleteRegister]=useState(false);
  const retry=useRef<{body:string;key:string}|null>(null);
  const presenceRetries=useRef(new Map<string,string>()),verifyRetries=useRef(new Map<string,{body:string;key:string}>());
+ const editing = Boolean(draft || verification || (showCompanionForm && (name.trim() || newType !== "unknown")));
+ useEffect(() => {
+   onEditState?.(busy ? "saving" : editing ? "editing" : "idle");
+ }, [busy, editing, onEditState]);
  const members:DraftOccupant[]=draft??(data?.members??[]);
  const canVerify = editable && Boolean(data?.checkInDate) && (data?.status === "confirmed" || data?.status === "checked_in");
  const ageIssue = data?.status === "confirmed" ? data.primaryAgeIssue : null;
@@ -88,7 +92,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
   const registered=(data?.members??[]).filter(member=>member.occupantId||member.name.trim()).length;
   const primary=members.some(member=>member.role==="primary");
   const savedPrimary=Boolean(data?.members.some(member=>member.role==="primary"));
-  const canAddCompanion=Boolean(editable&&savedPrimary&&!draft&&data&&members.length<data.capacity&&!busy);
+  const canAddCompanion=Boolean(editable&&savedPrimary&&!draft&&!verification&&data&&members.length<data.capacity&&!busy);
   const showCompanionRow=Boolean(data&&(members.length===0||(!savedPrimary&&primary)||(savedPrimary&&!draft&&members.length<data.capacity)));
   const orderedMembers=members.map((member,index)=>({member,index})).sort((a,b)=>Number(b.member.role==="primary")-Number(a.member.role==="primary"));
   return <section className="hotel-ops rd-party-panel rd-party-register" aria-label="Staying guests">
@@ -115,7 +119,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
      <div className="rd-party-person"><strong>{member.role==="primary"?"Primary guest":"Companion"}</strong><small>{member.name||"Name needed"} · {ageGroupLabel[member.occupantType]} · {attendanceLabel[member.attendanceStatus]}</small></div>
      <span className={`rd-party-row-status${member.idVerified?" is-verified":""}`}>{member.occupantId?member.idVerified?"ID verified":"ID not verified":"Pending save"}</span>
      <div className="rd-party-row-actions">
-      {canVerify&&!draft&&member.occupantId&&(!member.idVerified || (member.role==="primary" && Boolean(ageIssue)))&&<button type="button" className="btn btn-soft" disabled={busy} onClick={()=>{openVerification(member.occupantId!);}}>{member.idVerified?"Verify age again":"Verify ID"}</button>}
+      {canVerify&&!draft&&member.occupantId&&(!member.idVerified || (member.role==="primary" && Boolean(ageIssue)))&&<button type="button" className="btn btn-soft" disabled={busy||editing} onClick={()=>{openVerification(member.occupantId!);}}>{member.idVerified?"Verify age again":"Verify ID"}</button>}
       {editable&&!draft&&data.status==="checked_in"&&member.occupantId&&<><button type="button" className="btn btn-soft" disabled={busy||member.attendanceStatus==="present"} onClick={()=>void presence(member,"arrive")}>{member.attendanceStatus==="unknown"?"Confirm present":"Record arrival"}</button>{member.attendanceStatus==="present"&&<button type="button" className="btn btn-soft" disabled={busy} onClick={()=>void presence(member,"depart")}>Record departure</button>}{member.attendanceStatus==="unknown"&&<button type="button" className="btn btn-soft" disabled={busy} onClick={()=>void presence(member,"depart")}>Confirm absent</button>}</>}
      </div>
      {editable&&draft&&<div className="hotel-ops-fields rd-party-inline-form">
@@ -159,7 +163,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
    </div>}
    <div className="rd-party-bottom">
     <p><Info size={17} aria-hidden="true"/> Companions are recorded for this stay and do not need permanent guest profiles.</p>
-    <div className="rd-party-bottom-actions">{editable&&!draft&&registered>0&&<button type="button" className="btn btn-soft" disabled={busy||loading} onClick={()=>{setDraft(members.map(member=>({...member})));setCompleteRegister(Boolean(data?.complete));setVerification(null);setError("");setNotice("");retry.current=null;}}>Edit staying guests</button>}<button type="button" className="btn btn-soft" disabled={loading||busy} onClick={()=>void refresh()}><RefreshCw size={15} aria-hidden="true"/> Refresh</button></div>
+    <div className="rd-party-bottom-actions">{editable&&!draft&&registered>0&&<button type="button" className="btn btn-soft" disabled={busy||loading||editing} onClick={()=>{setDraft(members.map(member=>({...member})));setCompleteRegister(Boolean(data?.complete));setVerification(null);setError("");setNotice("");retry.current=null;}}>Edit staying guests</button>}<button type="button" className="btn btn-soft" disabled={loading||busy||editing} onClick={()=>void refresh()}><RefreshCw size={15} aria-hidden="true"/> Refresh</button></div>
    </div>
   </section>;
  }

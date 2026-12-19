@@ -33,8 +33,49 @@
 .my-stay-image img { object-fit:cover; }
 .my-stay-room-copy { align-self:center; padding:22px 28px; min-width:0; }
 .my-stay-status { display:inline-flex; padding:5px 9px; margin-bottom:10px; border:1px solid var(--cp-line); border-radius:4px; font-size:12px; font-weight:600; color:var(--cp-gold); }
-.my-stay-room h2 { font:500 28px/1.2 var(--font-display); }
-.my-stay-room h2 small { display:block; font:500 14px/1.5 var(--font-sans); margin-top:5px; }
+.my-stay-room h2 { font:500 28px/1.2 var(--font-display); overflow-wrap:anywhere; }
+.stay-identity, .stay-actions, .stay-dates, .stay-bill-row, .stay-bill dl {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap;
+}
+.stay-identity { justify-content:space-between; margin-bottom:10px; gap:0 12px; }
+.stay-identity .my-stay-status {
+  margin:0; align-items:center; gap:5px; border:0; border-radius:6px;
+  color:var(--cp-success,#92dbb3); background:color-mix(in srgb,currentColor 10%,transparent);
+}
+.theme-light .stay-identity .my-stay-status { color:#236048; }
+.customer-shell .stay-identity .booking-reference { margin:0; gap:4px; min-width:0; font-size:12px; }
+.customer-shell .stay-identity .booking-reference strong { color:var(--cp-muted); font-weight:550; }
+.customer-shell .stay-identity .booking-reference > span,
+.customer-shell .stay-identity .booking-reference button:not([data-copied]) span {
+  position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;
+}
+.customer-shell .stay-identity .booking-reference button { min-width:44px; }
+.my-stay-room .stay-facts { color:var(--cp-muted); }
+.my-stay-card .my-stay-room .stay-arrival { margin:8px 0 0; }
+.stay-dates {
+  align-items:flex-start;
+  border-block:1px solid var(--cp-line-soft); padding:14px 0; margin:18px 0;
+  gap:clamp(16px,3vw,40px); color:var(--cp-muted); font-size:13px; line-height:1.55;
+}
+.stay-dates > div { display:grid; gap:1px; }
+.stay-dates time { color:var(--cp-text); font-size:15px; font-weight:600; }
+.stay-dates svg { color:var(--cp-gold); align-self:center; }
+.customer-shell .stay-actions .btn { min-height:46px; border-radius:6px; padding-inline:16px; }
+.customer-shell .stay-actions .btn-soft { background:var(--cp-panel); color:var(--cp-text); border:1px solid var(--cp-line); }
+.customer-shell .stay-actions .btn-soft:hover { background:var(--cp-panel-2); }
+.stay-bill {
+  padding:18px 28px; background:color-mix(in srgb,var(--cp-panel-2) 64%,var(--cp-panel));
+  border-top:1px solid var(--cp-line-soft);
+}
+.stay-bill-row { justify-content:space-between; }
+.stay-bill dl { margin:0; gap:18px 30px; }
+.stay-bill dl div + div { padding-inline-start:30px; border-inline-start:1px solid var(--cp-line); }
+.stay-bill dt,.stay-bill p { color:var(--cp-muted); font-size:13px; line-height:1.5; }
+.stay-bill dd { margin:2px 0 0; font-size:18px; font-weight:580; font-variant-numeric:tabular-nums; }
+.stay-bill dl div:first-child dd { font-size:21px; font-weight:650; }
+.stay-bill p { margin:8px 0 0; }
+.stay-bill a,.stay-bill-link { display:inline-flex; align-items:center; gap:7px; min-height:44px; font-size:14px; font-weight:600; color:var(--cp-gold); }
+.stay-bill a:hover,.stay-bill-link:hover { text-decoration:underline; text-underline-offset:4px; }
 .my-stay-room p { margin:8px 0 0; font-size:14px; overflow-wrap:anywhere; }
 .my-stay-room p:last-child { color:var(--cp-muted); font-size:13px; }
 .my-stay-progress { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; list-style:none; margin:0; padding:18px 24px; border-block:1px solid var(--cp-line-soft); }
@@ -108,6 +149,18 @@
   .my-stay-lower { grid-template-columns:minmax(0,1fr); gap:24px; }
 }
 @media(max-width:680px) {
+  .my-stay-overview { gap:18px; }
+  .my-stay-room:has(.stay-identity) .my-stay-image { min-height:clamp(132px,38vw,186px); }
+  .my-stay-room:has(.stay-identity) .my-stay-room-copy { padding:10px 17px 18px; }
+  .stay-identity { margin-bottom:6px; }
+  .stay-actions { gap:8px; }
+  .customer-shell .stay-actions .btn { flex:1 1 auto; padding-inline:10px; font-size:13px; }
+  .stay-dates { flex-wrap:nowrap; justify-content:space-between; gap:6px; margin:14px 0; padding:12px 0; font-size:12px; }
+  .stay-dates time { font-size:14px; }
+  .stay-bill { padding:14px 17px; }
+  .stay-bill dl div:not(:first-child) { display:none; }
+  .stay-bill p { font-size:12px; }
+  .stay-bill dd { overflow-wrap:anywhere; }
   .my-stay-greeting { align-items:flex-start; }
   .my-stay-greeting h1 { font-size:28px; }
   .my-stay-greeting>a { font-size:12px; }

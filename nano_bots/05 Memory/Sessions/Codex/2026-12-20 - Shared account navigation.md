@@ -1,0 +1,6 @@
+# Shared account navigation
+
+- Replaced four role-specific menu implementations with one AccountSidebar. Staff, Owner, System Administrator and Guest supply their existing permitted entries. Retained command palettes, counts, forecast views, Housekeeping More, and guest links.
+- Added per-account, per-role browser preferences, shortcuts, All pages, Expanded, Compact and Auto-hide. Temporary hover changes only mounted layer visibility and keyboard access. The theme toggle uses one soft ink wash with reduced motion, constrained-device and interruption fallbacks.
+- Edge used the dashboard clients and CustomerShell in an isolated local harness with sample identities and intercepted data requests. Tested the three desktop layouts and phone drawer on seven roles. Verified menu continuity, settings, shortcut pinning, keyboard dismissal, rapid theme clicks and reduced motion. The Maintenance hover retest at 4x CPU slowdown recorded zero content movement and no long tasks in three runs. These checks exercised navigation, not authenticated backend operations. Removed the temporary harness.
+- Passed npm run typecheck, touched-file ESLint, npm test excluding sibling .worktrees (3,423 tests in 365 files), npm run build and git diff --check. Updated SYSTEM.md, DESIGN.md and the installed premium-ui-ux reference. Local working tree only. No migrations or deployment.

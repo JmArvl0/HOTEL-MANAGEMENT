@@ -1,0 +1,106 @@
+.customer-shell .customer-rewards-page .customer-rewards-hero { margin-bottom: 0; }
+.customer-shell .customer-rewards-page .customer-rewards-hero .customer-rewards-cta {
+  min-height: 44px;
+  border-radius: 6px;
+}
+.customer-rewards-page .loyalty-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+  border: 1px solid var(--cp-line);
+  border-radius: 12px;
+  background: var(--cp-panel);
+  overflow: hidden;
+}
+.loyalty-summary-loading .haven-skeleton { width: 100%; height: 202px; }
+.loyalty-summary .tier-surface, .loyalty-credit {
+  padding: clamp(18px, 2.2vw, 30px);
+  align-content: center;
+  min-width: 0;
+}
+.loyalty-summary .tier-surface { gap: 6px; }
+.loyalty-summary .tier-surface h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  font: 500 clamp(25px, 2.35vw, 34px)/1.2 var(--font-display);
+  letter-spacing: -.025em;
+  margin: 0 0 10px;
+}
+.loyalty-summary .tier-surface strong { font-size: 15px; font-weight: 600; }
+.loyalty-summary p { margin: 0; font-size: 14px; color: inherit; line-height: 1.5; }
+.loyalty-credit {
+  display: grid;
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+  color: var(--cp-text);
+}
+.loyalty-credit dl { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; margin: 0; }
+.loyalty-credit dt, .loyalty-credit dd { margin: 0; color: var(--cp-muted); font-size: 13px; }
+.loyalty-credit dd:first-of-type {
+  color: var(--cp-text);
+  margin: 4px 0;
+  font: 600 clamp(19px, 1.75vw, 25px)/1.3 var(--font-sans);
+  letter-spacing: -.025em;
+  overflow-wrap: anywhere;
+}
+.loyalty-credit p { margin-bottom: 9px; font-size: 13px; }
+.loyalty-credit p svg { margin-right: 6px; color: var(--cp-gold); vertical-align: middle; }
+.loyalty-credit .loyalty-progress { height: 6px; margin: 0; }
+.loyalty-credit .loyalty-progress > span { background: var(--cp-gold); }
+.customer-rewards-page :is(.loyalty-comparison header p, .loyalty-ledger-card header p,
+  .loyalty-tier-detail p, .loyalty-tier-detail-meta, .loyalty-ledger-table, .loyalty-ledger-table td small) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.loyalty-ledger-card .loyalty-ledger-head-left { display: flex; align-items: center; gap: 12px; }
+.loyalty-ledger-card .loyalty-ledger-count { margin-inline-start: auto; white-space: nowrap; font-size: 13px; }
+.loyalty-ledger-card .loyalty-activity-cell { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.loyalty-ledger-card .loyalty-ledger-table th, .loyalty-ledger-card .loyalty-ledger-table td::before { font-size: 11px; }
+.loyalty-ledger-card .loyalty-ledger-table td:not(:last-child) { color: var(--cp-text); }
+.loyalty-ledger-card .loyalty-reference { overflow-wrap: anywhere; }
+.loyalty-ledger-card .table-pagination, .loyalty-ledger-card .table-pagination-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--cp-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.loyalty-ledger-card .table-pagination-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 12px;
+  color: var(--cp-text);
+  background: var(--cp-panel);
+  border: 1px solid var(--cp-line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.loyalty-ledger-card .table-pagination-button:disabled {
+  color: var(--cp-muted);
+  background: var(--cp-panel-2);
+  cursor: default;
+}
+.loyalty-ledger-card .table-pagination-button:enabled:hover { border-color: var(--cp-gold); }
+.loyalty-ledger-card .table-pagination-button:focus-visible { outline: 2px solid var(--cp-gold); outline-offset: 2px; }
+@media (max-width: 500px) {
+  .loyalty-ledger-card .loyalty-section-icon { display: none; }
+  .customer-rewards-page .loyalty-ledger-card > header { padding: 18px; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .loyalty-ledger-card .loyalty-ledger-head-left h2 { font-size: 21px; }
+  .loyalty-ledger-card .loyalty-ledger-table td { grid-template-columns: 92px minmax(0, 1fr); }
+  .loyalty-ledger-card .table-pagination-controls { width: 100%; }
+  .loyalty-ledger-card .table-pagination-button span { display: none; }
+}
+@media (max-width: 760px), (min-width: 901px) and (max-width: 1050px) {
+  .customer-rewards-page .loyalty-summary { grid-template-columns: minmax(0, 1fr); }
+  .loyalty-summary-loading .haven-skeleton { height: 330px; }
+  .loyalty-credit dl { gap: 12px; }
+  .loyalty-summary .tier-surface h2 { margin-bottom: 4px; }
+}

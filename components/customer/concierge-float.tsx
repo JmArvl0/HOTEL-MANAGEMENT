@@ -1,29 +1,26 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Sparkles, X } from "lucide-react";
+import { MessageCircle, Sparkles, X } from "lucide-react";
 import GuestAiConciergePanel from "@/components/customer/guest-ai-concierge-panel";
 
 /**
- * Floating virtual-concierge widget. Mounted once in CustomerShell so it
+ * Header concierge. Mounted once in CustomerShell so it
  * follows the guest across every module. Opening mounts a fresh
  * GuestAiConciergePanel; closing unmounts it, resetting the thread.
  */
 export default function ConciergeFloat() {
   const [open, setOpen] = useState(false);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const widget = useRef<HTMLDivElement>(null);
   const panelId = useId();
 
   useEffect(() => {
     if (!open) return;
-    const timer = window.setTimeout(() => {
-      document.querySelector<HTMLElement>(`#${CSS.escape(panelId)} input`)?.focus();
-    }, 60);
-    return () => window.clearTimeout(timer);
-  }, [open, panelId]);
-
-  useEffect(() => {
-    if (!open) return;
+    widget.current?.querySelector<HTMLElement>("input, textarea")?.focus({ preventScroll: true });
+    const outside = (event: Event) => {
+      if (!widget.current?.contains(event.target as Node)) setOpen(false);
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
@@ -31,11 +28,17 @@ export default function ConciergeFloat() {
       }
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("focusin", outside);
+    };
   }, [open]);
 
   return (
-    <div className="concierge-float">
+    <div className="concierge-float" ref={widget}>
       {open && (
         <section aria-label="HAVEN virtual concierge" aria-modal="false" className="concierge-float-card" id={panelId} role="dialog">
           <header className="concierge-float-head">
@@ -68,7 +71,8 @@ export default function ConciergeFloat() {
         aria-label={open ? "Close concierge chat" : "Chat with HAVEN concierge"}
         onClick={() => setOpen((value) => !value)}
       >
-        {open ? <X size={22} aria-hidden="true" /> : <Sparkles size={22} aria-hidden="true" />}
+        {open ? <X size={18} aria-hidden="true" /> : <MessageCircle size={18} aria-hidden="true" />}
+        <span>Concierge</span>
       </button>
     </div>
   );

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as requestCode } from "@/app/api/auth/email-code/route";
 import { POST as verifyCode } from "@/app/api/auth/email-code/verify/route";
-import { GET as passwordStatus, POST as createPassword } from "@/app/api/account/password/route";
+import { GET as passwordStatus, PATCH as changePassword, POST as createPassword } from "@/app/api/account/password/route";
+import { hash } from "bcryptjs";
 
 const state = vi.hoisted(() => ({
   session: vi.fn(), rpc: vi.fn(), send: vi.fn(), budget: vi.fn(), cookie: vi.fn(), smtp: true,
@@ -15,6 +16,7 @@ vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: state.rpc, from: (table: string) => {
   let writing = false;
   const chain: Record<string, unknown> = {
+    single: async () => ({ data: state.account, error: null }),
     maybeSingle: async () => ({ data: writing ? state.updated : state.account, error: null }),
     then: (done: (value: unknown) => unknown) => Promise.resolve({ error: null }).then(done),
   };
@@ -128,6 +130,17 @@ describe("signing in with the code", () => {
     expect(JSON.stringify(await failed.json())).not.toContain("private SQL");
     expect(state.cookie).not.toHaveBeenCalled();
   });
+});
+
+it("identifies an incorrect current password and leaves the account unchanged", async () => {
+  signIn(1);
+  state.account = { ...guest, password_hash: await hash(crypto.randomUUID(), 4) };
+  const response = await changePassword(new Request("https://hotel.example.invalid/api/account/password", {
+    method: "PATCH", body: JSON.stringify({ ...passwords, currentPassword: crypto.randomUUID() }),
+  }));
+  expect(response.status).toBe(400);
+  expect((await response.json()).fields).toEqual({ currentPassword: "Current password is incorrect." });
+  expect(state.calls.some(([, method]) => method === "update")).toBe(false);
 });
 
 describe("creating the first password", () => {

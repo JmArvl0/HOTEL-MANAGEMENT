@@ -6,8 +6,14 @@ import { SoundToggleRow } from "@/components/ui/sound-toggle";
 export default function SettingsPage() {
   return (
     <GuestAccount section="settings">
-      <SoundToggleRow />
-      <PasswordOptions><GuestPassword /></PasswordOptions>
+      <section className="customer-profile-card guest-security" aria-labelledby="signin-heading">
+        <h2 id="signin-heading">Sign-in security</h2>
+        <PasswordOptions><GuestPassword guestPage /></PasswordOptions>
+      </section>
+      <section className="customer-profile-card guest-notifications" aria-labelledby="notifications-heading">
+        <h2 id="notifications-heading">Notifications</h2>
+        <SoundToggleRow />
+      </section>
     </GuestAccount>
   );
 }

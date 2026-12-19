@@ -1,0 +1,45 @@
+/* Capture the page once. The small, soft-edged wash fades independently. */
+html[data-theme-transition="ink"]::view-transition { pointer-events:none }
+html[data-theme-transition="ink"]::view-transition-group(*),
+html[data-theme-transition="ink"]::view-transition-image-pair(*),
+html[data-theme-transition="ink"]::view-transition-old(*),
+html[data-theme-transition="ink"]::view-transition-new(*) {
+  animation:none;
+  mix-blend-mode:normal;
+}
+html[data-theme-transition="ink"] :is(.app-shell,.customer-shell) * { transition:none!important }
+@media (prefers-reduced-motion:no-preference) {
+  .theme-ink-wash {
+    --paper:#17212d;
+    --shade:#10161e;
+    position:fixed;
+    pointer-events:none;
+    z-index:1000;
+    width:260px;
+    height:224px;
+    margin:-112px 0 0 -130px;
+    view-transition-name:haven-ink;
+    background:
+      radial-gradient(ellipse 36% 31% at 48% 49%,var(--paper) 2%,transparent),
+      radial-gradient(ellipse 31% 28% at 60% 44%,var(--shade),transparent),
+      radial-gradient(ellipse 32% 32% at 34% 54%,var(--paper),transparent),
+      radial-gradient(ellipse 34% 34% at 52% 61%,var(--shade),transparent);
+  }
+  .theme-light .theme-ink-wash { --paper:#fffefa; --shade:#f7f6f2 }
+  html[data-theme-transition="ink"]::view-transition-new(root) {
+    animation:theme-fade 360ms cubic-bezier(.45,0,.22,1) both;
+  }
+  html[data-theme-transition="ink"]::view-transition-new(haven-ink) {
+    animation:ink-fade 510ms both;
+  }
+  @keyframes theme-fade { from {opacity:0} to {opacity:1} }
+  @keyframes ink-fade {
+    0% {opacity:0; transform:scale(.13); animation-timing-function:ease-out}
+    20% {opacity:.5; transform:scale(1.06); animation-timing-function:cubic-bezier(.2,.55,.28,1)}
+    100% {opacity:0; transform:scale(2.38) rotate(-8deg)}
+  }
+  @media(max-width:767px) {
+    html[data-theme-transition="ink"]::view-transition-new(root) {animation-duration:315ms}
+    html[data-theme-transition="ink"]::view-transition-new(haven-ink) {animation-duration:440ms}
+  }
+}

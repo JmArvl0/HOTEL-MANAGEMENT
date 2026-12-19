@@ -13,7 +13,9 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 
 /** First password for a guest who signs in with emailed codes. An older sign-in needs a new code first. */
-export function CreatePasswordForm({ email, onCreated, onCancel }: { email: string; onCreated: () => void; onCancel?: () => void }) {
+export function CreatePasswordForm({ email, onCreated, onCancel, guestPage }: {
+  email: string; onCreated: () => void; onCancel?: () => void; guestPage?: boolean;
+}) {
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const [fields, setFields] = useState<FormFieldErrors>({});
@@ -64,7 +66,7 @@ export function CreatePasswordForm({ email, onCreated, onCancel }: { email: stri
   return <>
     <form ref={form} className="account-form" onChange={() => { setFields({}); setError(""); }} onSubmit={submit} hidden={Boolean(code)}>
       <div className="account-form-grid single">
-        <NewPasswordFields fields={fields} prefix="create-password" />
+        <NewPasswordFields fields={fields} prefix="create-password" guestPage={guestPage} />
       </div>
       {error && <p className="booking-error" role="alert">{error}</p>}
       <div className="create-password-actions">
@@ -79,7 +81,7 @@ export function CreatePasswordForm({ email, onCreated, onCancel }: { email: stri
 }
 
 /** "Create password" or "Change password", whichever fits the signed-in guest. */
-export function GuestPassword() {
+export function GuestPassword({ guestPage = false }: { guestPage?: boolean }) {
   const [account, setAccount] = useState<{ hasPassword: boolean; email: string } | "loading" | "failed">("loading");
   const [created, setCreated] = useState(false);
   const load = useCallback(async (signal?: AbortSignal) => {
@@ -95,9 +97,9 @@ export function GuestPassword() {
   if (created) return <p className="account-success" role="status"><CheckCircle2 size={16} aria-hidden="true" />Password created. Next time, sign in with it or with an email code.</p>;
   if (account === "loading") return <p role="status">Loading…</p>;
   if (account === "failed") return <><p role="alert">We couldn’t load your password settings.</p><button type="button" className="btn btn-soft" onClick={() => { setAccount("loading"); void load(); }}>Try again</button></>;
-  if (account.hasPassword) return <PasswordForm />;
+  if (account.hasPassword) return <PasswordForm guestPage={guestPage} />;
   return <>
     <p>You sign in with a code sent to your email. A password is optional.</p>
-    <CreatePasswordForm email={account.email} onCreated={() => setCreated(true)} />
+    <CreatePasswordForm email={account.email} onCreated={() => setCreated(true)} guestPage={guestPage} />
   </>;
 }

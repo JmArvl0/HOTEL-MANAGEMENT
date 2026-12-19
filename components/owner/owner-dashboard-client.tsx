@@ -1,6 +1,6 @@
 "use client";
+import { AccountSidebar, governanceGroups } from "@/components/ui/account-sidebar";
 
-import { useHydrated } from "@/hooks/use-hydrated";
 
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -8,12 +8,11 @@ import { userMessage } from "@/lib/errors";
 
 import HotelOperationsPanel, { OperatingDateBanner } from "@/components/manager/hotel-operations-panel";
 
-
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { signOut } from "next-auth/react";
-import Link from "next/link";
-import { Activity, BarChart3, BedDouble, Bell, Building2, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, ClipboardCheck, Clock, Eye, FileText, Globe, Image, KeyRound, LogOut, Mail, MapPin, PanelLeftClose, Percent, Pencil, QrCode, Receipt, Search, Settings, ShieldCheck, Star, Tag, Timer, Users } from "lucide-react";
+
+import { Activity, BarChart3, BedDouble, Bell, Building2, CalendarDays, CarTaxiFront, ChevronDown, CircleDollarSign, CircleDot, ClipboardCheck, Clock, Eye, FileText, Globe, Image, KeyRound, LogOut, Mail, MapPin, Percent, Pencil, QrCode, Receipt, Search, Settings, ShieldCheck, Star, Tag, Timer, Users } from "lucide-react";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
@@ -98,23 +97,15 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const [loading, setLoading] = useState(true);
   const loadRequest = useRef(0);
   const toastController = useToasts();
-  const hydrated = useHydrated();
-  const [sidebarCollapsed, setCollapsed] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try { return window.localStorage.getItem("haven-owner-sidebar-collapsed") === "true"; } catch { return false; }
-  });
-  const collapsed = hydrated && sidebarCollapsed;
+
   const [menu, setMenu] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const changeAiOpen = useCallback((next: boolean) => {
     setAiOpen(next);
     if (!next) return;
     setMenu(false);
-    setCollapsed(true);
   }, []);
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
-  const toggleGroup = (id: string) => setOpenGroups((prev) => { const next = { ...prev, [id]: !(prev[id] ?? false) }; window.localStorage.setItem("haven-owner-sidebar-groups", JSON.stringify(next)); return next; });
-  useEffect(() => { const timer = window.setTimeout(() => { try { const saved: unknown = JSON.parse(window.localStorage.getItem("haven-owner-sidebar-groups") ?? "{}"); if (saved && typeof saved === "object") setOpenGroups(saved as Record<string, boolean>); } catch { } }, 0); return () => window.clearTimeout(timer); }, []);
+
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
   const dialogs = useActionDialogs();
 
@@ -198,7 +189,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     }
   }, [section]);
   useEffect(() => { const timer = window.setTimeout(load, 0); return () => window.clearTimeout(timer); }, [load]);
-
 
   async function send(url: string, payload: Row, method = "POST") {
     const response = await fetchPublic(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -300,22 +290,19 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
 
   const rows = Array.isArray(data) ? data as Row[] : [];
   const contentLoading = loading || loadedSection !== section;
-  const toggleSidebar = () => { if (window.matchMedia("(max-width: 1000px)").matches) setMenu(false); else { const next = !collapsed; if (!next) setAiOpen(false); setCollapsed(next); window.localStorage.setItem("haven-owner-sidebar-collapsed", String(next)); } };
+
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [soundOn, setSoundOn] = useNotificationSound();
   const profileBtn = useRef<HTMLButtonElement>(null);
-  return <div className={`app-shell owner-workspace${collapsed ? " sidebar-collapsed" : ""}`}>
-    <aside id="owner-navigation" className={`sidebar${menu ? " open" : ""}${collapsed ? " collapsed" : ""}`}>
-      <div className="sidebar-top"><div className="brand"><button className="brand-mark sidebar-brand-toggle" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} aria-controls="owner-navigation" aria-expanded={!collapsed} title={collapsed ? "Expand navigation" : "Collapse navigation"}><HavenLogo size={48} small /></button><Link href="/" className="brand-copy" aria-label="Hotel homepage" title="Hotel homepage">HAVEN<small>OWNER GOVERNANCE</small></Link><button className="sidebar-collapse-button" onClick={toggleSidebar} aria-label="Collapse navigation" aria-controls="owner-navigation" aria-expanded={!collapsed} title="Collapse navigation"><PanelLeftClose size={16} /></button></div></div>
-      <nav aria-label="Modules">{NAV_GROUPS.map((group) => {
-        const open = (openGroups[group.id] ?? false) || group.sections.includes(section); return <div className="nav-group-wrap" key={group.id}>
-          <button className="nav-caption nav-group-header" aria-expanded={open} aria-controls={`nav-group-${group.id}`} onClick={() => toggleGroup(group.id)}><span className="nav-group-label">{group.label}</span><ChevronRight size={13} className="nav-group-chevron" aria-hidden="true" /></button>
-          <div className={`nav-group${open ? " open" : ""}`} id={`nav-group-${group.id}`}><div className="nav-group-items">{nav.filter(([key]) => group.sections.includes(key)).map(([key, text, Icon]) => <button key={key} className={section === key ? "active" : ""} onClick={() => { setSection(key); setMenu(false); }} title={text}><Icon size={18} /><span className="nav-label">{text}</span></button>)}</div></div>
-        </div>;
-      })}</nav>
-    </aside>
-    <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-label="Open navigation"><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><small>Provisional Owner / Super Admin Governance Baseline</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span suppressHydrationWarning>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><OperatingDateBanner /><ToastStack controller={toastController} />
+  return <div className="app-shell owner-workspace">
+    <AccountSidebar id="owner-navigation" role="owner" roleLabel="Owner" userId={user.id}
+      groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
+      mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
+      assistantOpen={aiOpen} onExpand={() => setAiOpen(false)} />
+    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
+
+    <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><small>Provisional Owner / Super Admin Governance Baseline</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span suppressHydrationWarning>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><OperatingDateBanner /><ToastStack controller={toastController} />
       <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <><BusinessPerformancePanel onOpen={tab => { setForecastTab(tab); setSection("insights"); }} /><HotelCommandCenter role="owner" onNavigate={commandNavigate} /></> : section === "reports" ? <HotelReports role="owner" /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "operations" ? <><Operations data={data as { metrics: Record<string, number>; departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]>; trend: Row[] }} /><HotelOperationsPanel role="owner" /></> : section === "financial" ? <Financial data={data as Row} /> : section === "departments" ? <Departments data={data as { departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]> }} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "exceptions" ? <Exceptions rows={rows} review={reviewException} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
     </main><AiDrawerEntry role="owner" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;

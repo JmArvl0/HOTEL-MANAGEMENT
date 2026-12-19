@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { BadgeCheck, Files, WalletCards, X } from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { HavenDataToolbar, HavenSearchInput, HavenSelect } from "@/components/ui";
-import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { formatPeso } from "@/lib/format";
 import type { FolioPaymentState, ReservationCategory } from "@/lib/customer";
@@ -17,7 +16,8 @@ const STAY_LABELS: Record<ReservationCategory, string> = {
 };
 
 const PAYMENT_LABELS: Record<FolioPaymentState, string> = {
-  pending: "Awaiting Verification",
+  pending: "Pending payment",
+  unavailable: "Balance unavailable",
   due: "Balance Due",
   refund: "Refunds",
   settled: "Settled",
@@ -34,7 +34,7 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
   stayCounts: Record<FolioFilters["stay"], number>;
   paymentCounts: Record<FolioFilters["payment"], number>;
   pagination: { page: number; pageCount: number; start: number; end: number; total: number };
-  outstanding: number;
+  outstanding: number | null;
   paidToDate: number;
   children: ReactNode;
 }) {
@@ -49,6 +49,13 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
   }
   const hasActiveFilters = filters.stay !== "all" || filters.payment !== "all" || Boolean(filters.query);
   const total = pagination.total;
+  const filterId = useId();
+  const [showFilters, setShowFilters] = useState(total > 1 && !hasActiveFilters);
+  const selected = [
+    filters.query,
+    filters.stay !== "all" && STAY_LABELS[filters.stay],
+    filters.payment !== "all" && PAYMENT_LABELS[filters.payment],
+  ].filter(Boolean).join(" · ");
 
   const navigate = (next: FolioFilters, page = 1) => {
     const params = new URLSearchParams();
@@ -74,33 +81,47 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
 
   return (
     <>
-      <div aria-label="Filtered financial summary" aria-live="polite" aria-atomic="true">
-        <ModuleSummaryCards
-          cards={[
-            { label: "Total folios", value: total, hint: `${total} stay record${total === 1 ? "" : "s"}`, icon: Files, tone: "today" },
-            { label: "Outstanding balance", value: formatPeso(outstanding), hint: outstanding > 0 ? "Payment remains due" : "All balances settled", icon: WalletCards, tone: outstanding > 0 ? "attention" : "done" },
-            { label: "Total paid to date", value: formatPeso(paidToDate), hint: "Verified payments received", icon: BadgeCheck, tone: "done" },
-          ]}
-          ariaLabel="Financial summary"
+      <button
+        className="guest-bill-filters btn btn-soft"
+        type="button"
+        aria-expanded={showFilters}
+        aria-controls={filterId}
+        onClick={() => setShowFilters(value => !value)}
+      >
+        <SlidersHorizontal size={16} aria-hidden="true" />Filters
+      </button>
+      {total > 1 && (
+        <div className="guest-bill-totals" aria-label="Financial summary" aria-live="polite" aria-atomic="true">
+          <span>{total} {hasActiveFilters ? "matching stays" : "stay records"}</span>
+          <span>Outstanding <strong>{outstanding == null ? "Unavailable" : formatPeso(outstanding)}</strong></span>
+          <span>Verified payments <strong>{formatPeso(paidToDate)}</strong></span>
+        </div>
+      )}
+      <div className="guest-bill-toolbar" id={filterId} hidden={!showFilters}>
+        <HavenDataToolbar
+          variant="customer"
+          label="Filter payment and folio records"
+          filtersLayout="compact"
+          search={<HavenSearchInput value={active.query} onValueChange={(query) => navigate({ ...active, query })} label="Search folios" placeholder="Booking reference or room" variant="customer" />}
+          advancedFilters={
+            <>
+              <div className="haven-filter folio-filter-control">
+                <HavenSelect value={active.stay} onChange={(stay) => navigate({ ...active, stay: stay as FolioFilters["stay"] })} ariaLabel="Stay status" options={stayOptions} />
+              </div>
+              <div className="haven-filter folio-filter-control">
+                <HavenSelect value={active.payment} onChange={(payment) => navigate({ ...active, payment: payment as FolioFilters["payment"] })} ariaLabel="Payment status" options={paymentOptions} />
+              </div>
+            </>
+          }
         />
       </div>
-      <HavenDataToolbar
-        variant="customer"
-        label="Filter payment and folio records"
-        filtersLayout="compact"
-        search={<HavenSearchInput value={active.query} onValueChange={(query) => navigate({ ...active, query })} label="Search folios" placeholder="Booking reference or room" variant="customer" />}
-        advancedFilters={
-          <>
-            <div className="haven-filter folio-filter-control">
-              <HavenSelect value={active.stay} onChange={(stay) => navigate({ ...active, stay: stay as FolioFilters["stay"] })} ariaLabel="Stay status" options={stayOptions} />
-            </div>
-            <div className="haven-filter folio-filter-control">
-              <HavenSelect value={active.payment} onChange={(payment) => navigate({ ...active, payment: payment as FolioFilters["payment"] })} ariaLabel="Payment status" options={paymentOptions} />
-            </div>
-          </>
-        }
-      />
-      <div aria-busy={pending}>
+      {hasActiveFilters && (
+        <div className="guest-bill-selection">
+          <span>{selected}</span>
+          <button type="button" onClick={clearFilters}><X size={14} aria-hidden="true" />Clear filters</button>
+        </div>
+      )}
+      <div className="guest-bill-results" aria-busy={pending}>
         {total === 0 ? (
           <div className="customer-empty folio-empty">
             <h2>No folios match these filters</h2>
@@ -110,15 +131,11 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
         ) : (
           <>
             <div className="customer-financial-list">{children}</div>
-            <div className="reservation-history-footer folio-footer">
-              {hasActiveFilters && (
-                <button type="button" className="btn btn-soft" onClick={clearFilters}>
-                  <X size={14} aria-hidden="true" />
-                  Clear filters
-                </button>
-              )}
-              <TablePagination {...pagination} onPageChange={(page) => navigate(active, page)} noun="folios" />
-            </div>
+            {pagination.pageCount > 1 && (
+              <div className="reservation-history-footer folio-footer">
+                <TablePagination {...pagination} onPageChange={(page) => navigate(active, page)} noun="folios" />
+              </div>
+            )}
           </>
         )}
       </div>

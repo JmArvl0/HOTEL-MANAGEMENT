@@ -136,7 +136,7 @@ describe("System Administrator timezone authority (Q1)", () => {
 
 describe("System Administrator display name (Q3)", () => {
   it("presents the admin role as System Administrator in user-facing labels", () => {
-    expect(dashboard).toContain("SYSTEM ADMINISTRATION");
+    expect(dashboard).toContain('roleLabel="System Administrator"');
     expect(dashboard).toContain("System Administrator");
     expect(dashboard).toContain("System Administration");
     expect(dashboard).toContain("roleLabel");

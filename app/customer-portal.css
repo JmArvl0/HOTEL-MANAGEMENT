@@ -861,9 +861,10 @@
 }
 
 /* Floating virtual-concierge widget — bottom-right, every guest module. */
-.customer-shell .concierge-float{position:fixed;right:max(20px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:60;display:grid;justify-items:end;gap:12px}
-.customer-shell .concierge-float-launcher{width:56px;height:56px;display:grid;place-items:center;border:1px solid var(--cp-line);border-radius:50%;background:var(--cp-panel);color:var(--cp-accent);box-shadow:0 12px 32px rgba(0,0,0,.28);cursor:pointer}
-.customer-shell .concierge-float-launcher:hover{border-color:var(--cp-accent)}
+.customer-shell .concierge-float{position:relative}
+.customer-shell .concierge-float-launcher{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;gap:7px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--cp-text);font:550 13px/1.4 var(--font-sans);cursor:pointer}
+.customer-shell .concierge-float-launcher:hover,.customer-shell .concierge-float-launcher[aria-expanded=true]{background:var(--cp-panel-2)}
+.customer-shell .concierge-float-card{position:absolute;top:calc(100% + 10px);left:0;z-index:60;text-align:left;text-transform:none;letter-spacing:normal}
 .customer-shell .concierge-float-card{width:min(380px,calc(100vw - 40px));max-height:min(540px,calc(100dvh - 120px));display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--cp-line);border-radius:16px;background:var(--cp-panel);box-shadow:0 24px 64px rgba(0,0,0,.35);animation:concierge-pop .18s ease-out}
 @keyframes concierge-pop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
 .customer-shell .concierge-float-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;border-bottom:1px solid var(--cp-line)}
@@ -908,9 +909,7 @@
 .customer-shell .concierge-form button:disabled{opacity:.55;cursor:default}
 .customer-shell .concierge-disclosure{margin:0;font-size:10.5px;line-height:1.5;color:var(--cp-muted)}
 @media(max-width:680px){
-  .customer-shell .concierge-float{right:12px;left:12px;justify-items:stretch}
-  .customer-shell .concierge-float-card{width:100%}
-  .customer-shell .concierge-float-launcher{justify-self:end}
+  .customer-shell .concierge-float-card{width:calc(100vw - 24px)}
 }
 @media(prefers-reduced-motion:reduce){
   .customer-shell .concierge-float-card{animation:none}

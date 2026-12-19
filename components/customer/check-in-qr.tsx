@@ -34,13 +34,13 @@ export function CheckInQr({ reservationId, confirmationNumber, checkedIn = false
     return () => { cancelled = true; };
   }, [reservationId]);
 
-  if (failed) return <aside className="customer-checkin-qr" role="status">
+  if (failed) return <aside id="express-pass" tabIndex={-1} className="customer-checkin-qr" role="status">
     <h3>Digital Express Pass unavailable</h3>
     <p className="customer-checkin-qr-note">Refresh to try again, or show your booking reference at the front desk.</p>
   </aside>;
   if (!qr) {
     return (
-      <div className="customer-checkin-qr customer-checkin-qr-strip" aria-busy="true">
+      <div id="express-pass" tabIndex={-1} className="customer-checkin-qr customer-checkin-qr-strip" aria-busy="true">
         <div className="customer-checkin-qr-figure customer-checkin-qr-skeleton">
           <HavenSkeleton width={176} height={176} radius={12} />
         </div>
@@ -61,7 +61,7 @@ export function CheckInQr({ reservationId, confirmationNumber, checkedIn = false
   };
 
   return (
-    <div className="customer-checkin-qr customer-checkin-qr-strip">
+    <div id="express-pass" tabIndex={-1} className="customer-checkin-qr customer-checkin-qr-strip">
       <div className="customer-checkin-qr-figure">
         <Image unoptimized loading="eager" src={qr.dataUrl} alt={confirmationNumber ? `Reservation QR for ${confirmationNumber}` : "HAVEN reservation QR code"} width={160} height={160} />
       </div>

@@ -24,6 +24,13 @@ vi.mock("next/link", () => ({
 afterEach(() => cleanup());
 
 describe("ConciergeFloat", () => {
+  it("focuses chat on open and dismisses it when another header control is used", () => {
+    render(<><ConciergeFloat /><button>Account menu</button></>);
+    fireEvent.click(screen.getByRole("button", { name: "Chat with HAVEN concierge" }));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Ask the concierge" }));
+    fireEvent.pointerDown(screen.getByText("Account menu"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
   it("opens the chat card from the launcher with an expanded state", () => {
     render(<ConciergeFloat />);
     const launcher = screen.getByRole("button", { name: "Chat with HAVEN concierge" });

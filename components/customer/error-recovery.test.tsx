@@ -69,10 +69,10 @@ it("keeps a confirmed payment receipt when refreshing the ledger fails", async (
   vi.stubGlobal("fetch", fetcher);
   render(<PaymentCollectionDialog reservation={{ id: "stay-fixture", guest_name: "Ava Reyes" }} role="front_desk" onClose={() => {}} onSaved={async () => { throw new Error("private refresh exception"); }} />);
   fireEvent.change(screen.getByLabelText("Amount (PHP)"), { target: { value: "100" } });
-  fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+  fireEvent.click(screen.getByRole("button", { name: "Record ₱100.00 via Cash" }));
   expect(await screen.findByText("RCPT-FIXTURE")).toBeTruthy();
   expect(await screen.findByText("Payment recorded. We couldn't refresh the balance. Refresh the folio to check it.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Record payment" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Record / })).toBeNull();
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(document.body.textContent).not.toContain("private refresh exception");
 });

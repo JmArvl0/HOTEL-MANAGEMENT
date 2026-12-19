@@ -49,7 +49,7 @@ describe("guest requests type scale", () => {
       "utf8"
     );
     expect(page).toContain("cgr-status-${");
-    expect(page).toContain('item.approval_status==="rejected"?"cancelled"');
+    expect(page).toMatch(/item\.approval_status\s*===\s*"rejected"\s*\?\s*"cancelled"/);
     const item = ".customer-shell .customer-requests-page .cgr-batch-items li";
     expect(css).toContain(`${item}{position:relative;padding-left:20px}`);
     expect(css).toContain(`${item}::before{content:"";position:absolute;left:2px;top:20px;`);

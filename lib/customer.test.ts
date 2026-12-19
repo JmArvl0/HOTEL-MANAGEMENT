@@ -5,7 +5,7 @@ describe("customer portal presentation rules",()=>{it("derives reservation categ
 const folio=(overrides:Partial<Parameters<typeof financialPaymentState>[0]>)=>({total:10000,deposit:0,invoice:{amount:10000,paid:0,balance:10000,status:"unpaid"},status:"confirmed",check_in:"2026-09-01",check_out:"2026-09-03",payments:[]as{status:string}[],refunds:[]as unknown[],...overrides});
 describe("payments folio filters",()=>{it("derives the payment-state bucket from live record fields",()=>{expect(financialPaymentState(folio({invoice:{amount:10000,paid:0,balance:10000,status:"unpaid"},payments:[{status:"pending_verification"}]}))).toBe("pending");expect(financialPaymentState(folio({invoice:{amount:10000,paid:2500,balance:7500,status:"partial"}}))).toBe("due");expect(financialPaymentState(folio({invoice:{amount:10000,paid:10000,balance:0,status:"paid"},refunds:[{reason:"late cancellation"}]}))).toBe("refund");expect(financialPaymentState(folio({invoice:{amount:10000,paid:10000,balance:0,status:"paid"}}))).toBe("settled")});
 it("an in-flight payment outranks the balance it covers",()=>{expect(financialPaymentState(folio({invoice:{amount:10000,paid:10000,balance:0,status:"pending_verification"},payments:[{status:"pending_verification"}]}))).toBe("pending")});
-it("a cancelled reservation with a residual balance is not due",()=>{expect(financialPaymentState(folio({status:"cancelled",invoice:{amount:10000,paid:0,balance:10000,status:"unpaid"}}))).toBe("settled")});
+it("a cancelled reservation without a final settlement is unavailable",()=>{expect(financialPaymentState(folio({status:"cancelled",invoice:{amount:10000,paid:0,balance:10000,status:"unpaid"}}))).toBe("unavailable")});
 it("falls back to invoice-less reservation money the same way the page does",()=>{expect(folioMoney({total:"12000",deposit:"3000",invoice:null})).toEqual({total:12000,paid:3000,balance:9000})});
 it("filters folios by stay, payment state, and both",()=>{const records=[folio({status:"checked_in",check_in:"2026-08-25",check_out:"2026-08-28",invoice:{amount:10000,paid:10000,balance:0,status:"paid"}}),folio({}),folio({status:"cancelled",check_in:"2026-08-20",check_out:"2026-08-22",invoice:{amount:10000,paid:0,balance:10000,status:"unpaid"}})];const today="2026-08-26";expect(filterFinancialRecords(records,{stay:"current"},today)).toHaveLength(1);expect(filterFinancialRecords(records,{pay:"due"},today)).toHaveLength(1);expect(filterFinancialRecords(records,{stay:"current",pay:"settled"},today)).toHaveLength(1);expect(filterFinancialRecords(records,{},today)).toHaveLength(3)});
 it("invalid or missing filter values mean all folios",()=>{const records=[folio({})];expect(filterFinancialRecords(records,{stay:"bogus",pay:"nope"})).toHaveLength(1);expect(filterFinancialRecords(records,{stay:null,pay:undefined})).toHaveLength(1)})});
@@ -32,8 +32,8 @@ describe("reservation history filters",()=>{
     expect(filterReservationHistory(records,{sort:"stay-oldest"},"2026-09-10").map((item)=>item.id)).toEqual(["completed","current","upcoming","cancelled"]);
     expect(records.map((item)=>item.id)).toEqual(original);
   });
-  it("defaults to a flat list with the latest stay date first",()=>{
-    expect(filterReservationHistory(records,{},"2026-09-10").map((item)=>item.id)).toEqual(["cancelled","upcoming","current","completed"]);
+  it("defaults to the active stay, next arrival, then history",()=>{
+    expect(filterReservationHistory(records,{},"2026-09-10").map((item)=>item.id)).toEqual(["current","upcoming","completed","cancelled"]);
   });
   it("treats unsupported URL filters as the default view",()=>{
     expect(filterReservationHistory(records,{status:"unknown",sort:"unknown"},"2026-09-10")).toHaveLength(4);

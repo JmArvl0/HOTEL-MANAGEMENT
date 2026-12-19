@@ -16,7 +16,8 @@ const titles = {
 };
 
 export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
-  const checks = usePasswordChecks();
+  const [confirmationError, setConfirmationError] = useState("");
+  const checks = usePasswordChecks(confirmationError);
   const [step, setStep] = useState<keyof typeof titles>("email");
   const [show, setShow] = useState(false);
   const [email, setEmail] = useState("");
@@ -73,6 +74,7 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
 
   function restart() {
     checks.reset();
+    setConfirmationError("");
     setStep("email");
     setCode("");
     setChallengeId("");
@@ -87,7 +89,7 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
     const password = String(fields.get("password") ?? "");
     const confirmPassword = String(fields.get("confirmPassword") ?? "");
     if (password !== confirmPassword) {
-      setError("Please enter the same password in both fields.");
+      setConfirmationError("Please enter the same password in both fields.");
       return;
     }
     setBusy(true);
@@ -144,7 +146,7 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
         {step === "password" && (
           <>
             <p className="haven-vault__recovery-copy">Email verified. You have 10 minutes to finish.</p>
-            <form onSubmit={savePassword}>
+            <form onSubmit={savePassword} onChange={() => { setConfirmationError(""); setError(""); }}>
               <div className="haven-vault__field">
                 <label htmlFor="reset-password">
                   <span><KeyRound size={12} aria-hidden="true" /> New password</span>
@@ -155,11 +157,14 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
                   {show ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
-              <label className="haven-vault__field">
-                <span>Confirm new password</span>
-                <input name="confirmPassword" type={show ? "text" : "password"} autoComplete="new-password" {...checks.input} required />
-              </label>
-              {checks.feedback}
+              <div className="password-confirmation">
+                <label className="haven-vault__field">
+                  <span>Confirm new password</span>
+                  <input name="confirmPassword" type={show ? "text" : "password"} autoComplete="new-password" {...checks.confirmInput} required />
+                </label>
+                {checks.matchFeedback}
+              </div>
+              {checks.requirements}
               {error && <p className="haven-vault__error" role="alert">{error}</p>}
               <button className="haven-vault__submit" disabled={busy} aria-busy={busy}>{busy ? "Saving…" : "Save password"} <ArrowRight size={15} aria-hidden="true" /></button>
             </form>

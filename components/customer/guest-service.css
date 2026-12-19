@@ -1,0 +1,163 @@
+/* Reservation context shared by guest service and ride requests. */
+.customer-shell .guest-service-scope {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-top: 6px;
+  color: var(--cp-muted);
+  font-size: 14px;
+}
+
+.guest-service-scope a {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+  color: inherit;
+}
+.guest-service-scope a:last-child {
+  color: var(--cp-gold);
+  margin-left: auto;
+  font-weight: 600;
+}
+.guest-service-scope a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.guest-service-scope svg, .guest-service-stay svg { color: var(--cp-gold); flex: none; }
+.customer-shell :is(.customer-transportation-page, .customer-requests-page) .customer-page-title {
+  margin-bottom: 4px;
+}
+.customer-shell :is(.customer-transportation-page, .customer-requests-page) .guest-history-title {
+  scroll-margin-top: 100px;
+  font: 600 17px/1.4 var(--font-sans);
+  margin: 10px 0 0;
+}
+.customer-shell :is(.customer-transportation-page, .customer-requests-page) :is(.ctr-request-invitation, .cgr-request-invitation) {
+  background: var(--cp-panel);
+  box-shadow: none;
+}
+.customer-shell :is(.customer-transportation-page, .customer-requests-page) :is(.ctr-invitation-icon, .cgr-invitation-icon) {
+  background: var(--cp-panel-2);
+  color: var(--cp-gold);
+}
+.customer-shell :is(.cgr-batch, .ctr-card) { min-width: 0; overflow-wrap: anywhere; }
+.customer-shell .cgr-batch .cgr-batch-header { padding: 18px 22px; }
+.customer-shell .cgr-batch .cgr-batch-heading small,
+.customer-shell .ctr-card .ctr-card-header small,
+.customer-shell .ctr-card .ctr-route-stops small,
+.customer-shell .ctr-card .ctr-note,
+.customer-shell .ctr-card .ctr-card-meta {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--cp-muted);
+}
+.customer-shell .cgr-batch .cgr-batch-submitted { font-weight: 450; }
+.customer-shell .ctr-card .ctr-card-header b { font: 600 17px/1.35 var(--font-sans); }
+.customer-shell .ctr-card .ctr-route-stops b { font: 560 14px/1.45 var(--font-sans); }
+.customer-shell .ctr-card .ctr-route svg { color: var(--cp-gold); }
+.customer-shell .ctr-card .ctr-stepper span { font-size: 12px; }
+.customer-shell .ctr-card .ctr-stepper li { flex: auto; }
+.customer-shell .ctr-card .ctr-stepper li:last-child { flex: none; }
+.customer-shell .customer-transportation-page .ctr-list { margin-top: 0; }
+.customer-shell .ctr-list .ctr-filters button {
+  min-height: 44px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 560;
+  padding: 8px 12px;
+}
+.customer-shell .ctr-list .ctr-filters button b { font-size: 12px; }
+.customer-shell :is(.ctr-card-header-meta, .cgr-batch-items, .ctr-filter-empty, .ctr-request-invitation, .cgr-request-invitation) .btn {
+  min-height: 44px;
+}
+.customer-shell .ctr-filter-empty .btn { margin-top: 8px; }
+.customer-shell .ctr-card-meta time { margin-left: auto; }
+.customer-shell .ctr-card .ctr-terminal-notice { white-space: normal; }
+
+.customer-shell .guest-service-stay {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--cp-line);
+  margin: 0 0 18px;
+  text-align: left;
+  font: 500 14px/1.55 var(--font-sans);
+  overflow-wrap: anywhere;
+  color: var(--cp-text);
+}
+.customer-shell .guest-stay-identity { min-width: 0; overflow-wrap: anywhere; }
+.customer-shell .guest-stay-identity strong {
+  color: var(--cp-text);
+  font: 600 14px/1.45 var(--font-sans);
+}
+.customer-shell .guest-stay-identity small {
+  display: flex;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  color: var(--cp-muted);
+  font: 450 13px/1.45 var(--font-sans);
+  margin-top: 3px;
+}
+.guest-stay-identity small span + span { font-variant-numeric: tabular-nums; }
+.guest-service-sent .guest-stay-identity small { justify-content: center; }
+.customer-shell .guest-task-panel .guest-service-choice {
+  min-width: 0;
+  margin-bottom: 16px;
+}
+.customer-shell .guest-task-panel .guest-service-choice select {
+  min-height: 46px;
+  width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.customer-shell .guest-task-panel .guest-service-selected { display: none; }
+.customer-shell .guest-task-panel .guest-service-sent {
+  gap: 12px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.customer-shell .guest-task-panel .guest-service-sent p { font-size: 14px; }
+
+@media (max-width: 700px) {
+  .customer-shell :is(.customer-transportation-page, .customer-requests-page) :is(.ctr-request-invitation, .cgr-request-invitation) {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .customer-shell :is(.ctr-invitation-icon, .cgr-invitation-icon) { display: none; }
+  .customer-shell :is(.ctr-request-invitation, .cgr-request-invitation) .btn { width: 100%; }
+  .customer-shell .cgr-batch .cgr-batch-header { padding: 16px; align-items: stretch; flex-direction: column; gap: 10px; }
+  .customer-shell .cgr-batch .cgr-batch-meta { justify-content: flex-start; flex-wrap: wrap; }
+  .customer-shell .cgr-batch .cgr-batch-chevron { margin-left: auto; }
+  .customer-shell .ctr-list .ctr-filters { display: grid; grid-template-columns: 1fr auto; }
+  .customer-shell .ctr-list .ctr-filters button { justify-content: space-between; padding: 7px 9px; white-space: normal; }
+  .customer-shell .ctr-card-meta time { margin-left: 0; }
+  .customer-shell .ctr-card .ctr-stepper {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px;
+  }
+  .customer-shell .ctr-card .ctr-stepper em { display: none; }
+  .customer-shell .guest-task-panel .guest-service-stay { font-size: 13px; }
+  .customer-shell .guest-task-panel .guest-service-choice select { font-size: 16px; }
+  .customer-shell .guest-task-panel .guest-service-selected {
+    display: block;
+    overflow-wrap: anywhere;
+    color: var(--cp-muted);
+    margin-top: 4px;
+    line-height: 1.5;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 420px) {
+  .customer-shell .guest-service-scope { flex-wrap: nowrap; gap: 12px; }
+  .guest-service-scope a:last-child { flex-shrink: 0; }
+  .customer-shell .guest-stay-identity small { gap: 1px 8px; }
+  .customer-shell .guest-service-scope .guest-stay-identity small { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-shell .ctr-card { animation: none; }
+  .customer-shell .cgr-batch :is(.cgr-batch-header, .cgr-batch-chevron) { transition: none; }
+}

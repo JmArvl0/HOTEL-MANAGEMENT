@@ -29,6 +29,14 @@ function parse(raw: string, selected: Country = countries[0]) {
   return { country: selected, text, international: false };
 }
 
+function toDraft({ country, text, international }: ReturnType<typeof parse>): MobileNumberDraft {
+  return { countryCode: country[0], text, international };
+}
+
+export function mobileDraftFromValue(value: string) {
+  return toDraft(parse(value));
+}
+
 export function MobileNumberField({ name, required = true, defaultValue = "", className = "", error, errorId, draft, onDraftChange }: {
   name: string; required?: boolean; defaultValue?: string; className?: string; error?: string; errorId?: string;
   draft?: MobileNumberDraft; onDraftChange?: (draft: MobileNumberDraft) => void;
@@ -49,7 +57,7 @@ export function MobileNumberField({ name, required = true, defaultValue = "", cl
   const matching = countries.filter(item => item.join(" ").toLowerCase().includes(query.toLowerCase().replace("+", "")));
   const changeNumber = (value: typeof number) => {
     setNumber(value);
-    onDraftChange?.({ countryCode: value.country[0], text: value.text, international: value.international });
+    onDraftChange?.(toDraft(value));
   };
 
   return <div className={`mobile-number-field ${className}`} onBlur={event => {

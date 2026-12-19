@@ -30,23 +30,29 @@ workspaces show one pane at a time, and Back restores focus to the selected row.
 The detail pane shows release readiness and custody history. Scoped
 `.lost-found` styles use the shared staff surface, text, focus, and status tokens.
 
-**Guest My Stay (2026-11-14, local).** The guest account uses warm ivory, navy ink
+**Guest My Stay (2026-12-20, local).** The guest account uses warm ivory, navy ink
 and restrained brass accents. Compact page headings replace the navy banners.
-One photo-led booking surface carries the actual room, dates, guests, booking
-progress, next action, verified payments and saved preferences. Small linked rows
+One photo-led booking surface carries the room, dates, guests and next action.
+Keep the booking timeline for unfinished stays. Confirmed guests can open the
+arrival pass. For checked-in guests, lead with Request service and keep Stay
+details and View bill nearby. Concierge belongs in the header. Small linked rows
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
 The five guest workspaces share heading, reference, folio and service styles in
 `components/customer/guest-experience.css`. Payments pairs the remaining balance with an
-icon and text instead of a percentage. Rewards uses static metallic tier faces,
-checkmarked benefits and a collapsible program guide. Guest dialogs use ivory
-headers and a soft navy backdrop. Profile and Security use full-page navigation.
+icon and text instead of a percentage. Show the latest eligible receipt before
+the expandable activity list. Rewards shows the current benefit first, then
+static metallic tier faces, checkmarked benefits and a collapsible program guide.
+Guest task sheets follow the selected portal theme with a soft navy backdrop.
+Profile and Security use full-page tabs. Keep unsaved edits, discard and save
+feedback together. Group notification sound separately from password changes.
 Guest service, ride, pickup and reservation change forms use a centered bottom
 sheet on desktop and a full-width bottom sheet on mobile. Keep cancellation
 confirmation centered. Use anchored quantity controls for towels and pillows.
-Password creation shows criteria met and confirmation separately. The count
-describes rule completion only.
+Show password requirements with the new password. Put live match feedback
+directly below the confirmation input and keep space for it while typing.
+The count describes rule completion only.
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.
@@ -403,18 +409,21 @@ Evidence: `docs/qa/cash-delivery-ui-qa-2026-11-06.md` (CD-02–05).
 
 ## 1. How CSS is loaded (what wins)
 
-**Navigation update (2026-11-03):** The table below is historical; current
-`app/layout.tsx` loads `staff-theme.css` near the end, followed by
-`sidebar-navigation.css` as the final shared navigation layer. It owns sidebar
-metrics for Manager/operational staff, Admin, Owner, and Guest: 280px expanded,
-80px collapsed, 48px targets, 22px expanded / 24px collapsed icons, and 48px
-cropped transparent logo marks. Mobile drawers retain labels even when a desktop
-collapse preference is saved. Staff property pills have been removed. The shared
-small logo uses its original colors in light mode and a white silhouette in dark
-mode; public/auth large logo tiles retain their existing presentation.
-Sidebar scrollbars are hidden with `scrollbar-width:none` and WebKit scrollbar
-rules in that same layer, including staff outer/nav containers, Guest, and the
-reusable navigation shells. Existing overflow, focus and scrolling behavior remain.
+**Account navigation (2026-12-20).** The table below is historical.
+`components/ui/account-sidebar.tsx` renders the shared role menu. The staff
+layout and Guest shell import `app/sidebar-navigation.css`. Expanded uses
+232px with 40px rows. Compact and Auto-hide use a 72px navy rail with
+44px targets. The temporary list overlays the page after 200ms of hover and
+retracts 350ms after pointer exit. Its controls also work by click and keyboard.
+Keep sibling rows stationary when changing the active link. The list scrolls
+natively without a visible scrollbar. Guest drawers use the existing 900px
+breakpoint and staff drawers use 1000px. Housekeeping retains the bottom tabs.
+
+The shared theme toggle uses a brief crossfade with a soft ink wash at the
+control. Animate transform and opacity only. Skip the effect for reduced
+motion, unsupported browsers and constrained devices. Repeated input cancels
+pending motion while preserving the latest theme.
+
 
 `app/layout.tsx` imports, in order — later files win at equal specificity:
 

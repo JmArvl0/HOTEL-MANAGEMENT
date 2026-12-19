@@ -1,9 +1,7 @@
-import { Check } from "lucide-react";
-import Image from "next/image";
+import { ReceiptPaper } from "@/components/ui/receipt-paper";
 import { formatPeso } from "@/lib/format";
 import { receiptEligible } from "@/lib/receipt";
 import { BookingReference } from "./booking-reference";
-import "./verified-payment-receipt.css";
 
 type CheckoutPayment = {
   purpose: string;
@@ -42,21 +40,9 @@ export function VerifiedPaymentReceipt({ receipt }: {
   receipt: NonNullable<ReturnType<typeof verifiedReceipt>>;
 }) {
   return (
-    <section className="verified-receipt" aria-label="Verified payment receipt">
-      <div className="receipt-slot" aria-hidden="true" />
-      <div className="receipt-roll">
-        <div className="receipt-paper">
-          <div className="receipt-brand">
-            <Image src="/haven-logo-small.png" width={28} height={28} alt="" unoptimized />
-            HAVEN
-            <span className="receipt-stamp"><Check size={15} strokeWidth={3} aria-hidden="true" /> Paid</span>
-          </div>
-          <strong className="receipt-amount">{formatPeso(receipt.amount)}</strong>
-          <span>{receipt.full ? "Full payment" : "Deposit"} via {receipt.wallet}</span>
-          <div className="receipt-balance">Remaining balance <strong>{formatPeso(receipt.balance)}</strong></div>
-          <BookingReference value={receipt.reference} />
-        </div>
-      </div>
-    </section>
+    <ReceiptPaper amount={formatPeso(receipt.amount)} balance={formatPeso(receipt.balance)}
+      caption={`${receipt.full ? "Full payment" : "Deposit"} via ${receipt.wallet}`}>
+      <BookingReference value={receipt.reference} />
+    </ReceiptPaper>
   );
 }

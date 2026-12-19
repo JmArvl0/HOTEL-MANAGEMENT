@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, BookOpenText, CalendarDays, CarTaxiFront, MapPin, ReceiptText } from "lucide-react";
+import { ArrowRight, BookOpenText, CalendarDays, CarTaxiFront, MapPin, MessageCircle, ReceiptText } from "lucide-react";
 import { requireCustomerSession } from "@/lib/customer-auth";
 import { calculateNights, hotelToday, getActiveGuestHolds, getRoomCatalog, policyFromSnapshot } from "@/lib/booking";
-import { formatStayRange, friendlyStatus, getCustomerOverview } from "@/lib/customer";
-import { formatHotelDateTime } from "@/lib/format";
-import { getOperationalPolicy } from "@/lib/hotel-policy";
+import { formatStayRange, getCustomerOverview, guestFolioAmounts } from "@/lib/customer";
+import { formatHotelDateTime, formatStayDate } from "@/lib/format";
+import { emailConfigured } from "@/lib/email";
+import { ReceiptAction } from "@/components/customer/receipt-action";
+import { getOperationalPolicy, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
 import { roomPrimary } from "@/lib/room-images";
 import { requestLabel } from "@/lib/request-options";
 import { ActiveBookingHolds } from "@/components/customer/active-booking-holds";
@@ -19,25 +21,45 @@ export default async function CustomerOverviewPage() {
   ]);
   const photo = (roomType: string) => roomPrimary(catalog.find((room) => room.name === roomType)?.photos, roomType);
   const stay = data.primary;
-  const total = Number(stay?.invoice?.amount ?? stay?.total ?? 0);
-  const verifiedPaid = Number(stay?.invoice?.paid ?? (stay?.status === "confirmed" || stay?.status === "checked_in" ? stay.deposit : 0) ?? 0);
-  const credit = Number(stay?.invoice?.credit_balance ?? 0);
-  const financial = stay ? { total, paid: verifiedPaid, balance: Number(stay.invoice?.balance ?? Math.max(0, total - verifiedPaid - credit)) } : null;
+  const financial = stay ? guestFolioAmounts(stay) : null;
+  const receipt = data.recentReceipt;
   const verification = stay?.payments.some((payment) => payment.purpose === "reservation_deposit" && payment.status === "pending_verification" && ["manual_gcash", "manual_bank_transfer"].includes(payment.method));
-  const stage = stay?.status === "confirmed" || stay?.status === "checked_in" ? "confirmed" : verification ? "verification" : "payment";
   const detailHref = stay ? `/my-reservations/${stay.id}` : "/my-reservations";
-  const primary: MyStayCardData | null = stay && financial ? {
-    roomType: stay.room_type, roomNumber: stay.room_number, credit, photo: photo(stay.room_type), arrivalDays: stay.status === "confirmed" ? calculateNights(hotelToday(), stay.check_in) : undefined,
+  const inHouse = stay?.status === "checked_in";
+  const active = inHouse || stay?.status === "confirmed";
+  const reservationQuery = active ? "?reservation=" + encodeURIComponent(stay.id) : "";
+  const requestsHref = "/account/requests" + reservationQuery;
+  const times = operationalPolicyFromSnapshot(stay?.operational_policy_snapshot);
+  const primary: MyStayCardData | null = stay && financial?.balance != null && financial.total != null ? {
+    roomType: stay.room_type, credit: financial.credit, photo: photo(stay.room_type),
     dates: formatStayRange(stay.check_in, stay.check_out),
     guests: stay.guests, reference: stay.confirmation_number ?? stay.id,
-    status: stage === "verification" ? "Unsettled legacy payment" : stage === "payment" ? "Awaiting payment" : friendlyStatus(stay.status), stage,
     total: financial.total, paid: financial.paid, balance: financial.balance, deposit: Number(stay.deposit_required ?? 0),
-    submitted: stay.payments.filter((payment) => payment.status === "pending_verification" && ["manual_gcash", "manual_bank_transfer"].includes(payment.method)).reduce((sum, payment) => sum + Number(payment.amount), 0),
-    due: financial.balance === 0 ? "Your stay balance is settled." : stay.payment_due_at && stage === "payment" ? `Pay by ${formatHotelDateTime(stay.payment_due_at, policy.hotelTimezone)} (hotel time).` : `Remaining balance due ${policyFromSnapshot(stay.deposit_policy_snapshot).remainingBalanceDue.toLowerCase()}.`,
-    nextTitle: stage === "verification" ? "Contact Front Desk about your deposit" : stage === "payment" ? "Complete your reservation payment" : stay.status === "checked_in" ? "Make yourself at home" : "Get ready for your arrival",
-    nextDetail: stage === "verification" ? "Have your payment reference ready so Front Desk can look up the transaction before you pay again." : stage === "payment" ? "Your reservation is not confirmed yet. Open your booking to check or retry payment." : stay.status === "checked_in" ? "Your requests, transportation and hotel information are a click away." : "Review your arrival details, check-in QR and booking-time policies.",
-    action: stage === "payment" ? "Continue payment" : stage === "verification" ? "View booking status" : "Manage stay",
-    href: stage === "payment" ? `/booking/confirmation/${stay.id}` : detailHref,
+    submitted: stay.payments.reduce((sum, payment) => sum + Number(payment.amount), 0),
+    due: financial.balance === 0 ? "Your stay balance is settled."
+      : !active && stay.payment_due_at && !verification ? `Pay by ${formatHotelDateTime(stay.payment_due_at, policy.hotelTimezone)} (hotel time).`
+      : inHouse ? "Contact Front Desk to settle your remaining balance."
+      : `Remaining balance due ${policyFromSnapshot(stay.deposit_policy_snapshot).remainingBalanceDue.toLowerCase()}.`,
+    ...(active ? {
+      stage: inHouse ? "checked_in" : "confirmed",
+      status: inHouse ? "Checked in" : "Confirmed",
+      roomNumber: inHouse ? stay.room_number : null,
+      checkIn: stay.check_in, checkOut: stay.check_out,
+      arrivalTime: times.checkInTime, departureTime: times.checkOutTime,
+      arrivalDays: inHouse ? undefined : calculateNights(hotelToday(), stay.check_in),
+      nights: calculateNights(stay.check_in, stay.check_out),
+      detailsHref: detailHref, requestsHref,
+    } : verification ? {
+      stage: "verification", status: "Payment needs review",
+      nextTitle: "Check with Front Desk about your deposit",
+      nextDetail: "Have your payment reference ready so Front Desk can check it before you pay again.",
+      action: "View booking status", href: detailHref,
+    } : {
+      stage: "payment", status: "Awaiting payment",
+      nextTitle: "Complete your reservation payment",
+      nextDetail: "Your reservation is not confirmed yet. Open your booking to check or retry payment.",
+      action: "Continue payment", href: `/booking/confirmation/${stay.id}`,
+    }),
   } : null;
   const activeHolds = holds.map((hold) => {
     const expiryLabel = formatHotelDateTime(hold.expires_at, policy.hotelTimezone);
@@ -60,14 +82,26 @@ export default async function CustomerOverviewPage() {
     <header className="my-stay-greeting"><div><h1>My Stay</h1><p>Welcome back, {(session.user.name ?? "Guest").split(" ")[0]}.</p></div><Link href="/my-reservations">All reservations <ArrowRight size={16} aria-hidden="true" /></Link></header>
     {primary && <MyStayCard stay={primary} />}
     {activeHolds.length > 0 && <ActiveBookingHolds holds={activeHolds} featured={!primary} />}
-    {!primary && !activeHolds.length && <section className="my-stay-empty"><div><h2>Your next stay starts here.</h2><p>Choose your dates and find a room. Your booking and next steps will appear here.</p></div><Link className="btn btn-accent" href="/account/find-room">Find a room <ArrowRight size={16} aria-hidden="true" /></Link></section>}
+    {!primary && !activeHolds.length && (receipt ? (
+      <section className="my-stay-empty">
+        <div>
+          <h2>Thanks for staying with us</h2>
+          <p>{receipt.room} · Checked out {formatStayDate(receipt.departure)}</p>
+          <p>{receipt.purpose} · {receipt.reference}</p>
+          <Link className="stay-bill-link" href={"/account/payments?q=" + encodeURIComponent(receipt.reference)}>View full bill</Link>
+        </div>
+        <ReceiptAction paymentId={receipt.paymentId} emailAvailable={emailConfigured()} />
+      </section>
+    ) : <section className="my-stay-empty"><div><h2>Your next stay starts here.</h2><p>Choose your dates and find a room. Your booking and next steps will appear here.</p></div><Link className="btn btn-accent" href="/account/find-room">Find a room <ArrowRight size={16} aria-hidden="true" /></Link></section>)}
     <nav className="my-stay-shortcuts" aria-label="Stay shortcuts">
-      <h2>Stay shortcuts</h2><div>
-        <Link href={detailHref}><CalendarDays size={19} aria-hidden="true" />Reservation details<ArrowRight size={15} aria-hidden="true" /></Link>
-        <Link href="/account/payments"><ReceiptText size={19} aria-hidden="true" />Payments & receipts<ArrowRight size={15} aria-hidden="true" /></Link>
-        <Link href="/account/requests"><BookOpenText size={19} aria-hidden="true" />Guest requests<ArrowRight size={15} aria-hidden="true" /></Link>
-        <Link href="/account/transportation"><CarTaxiFront size={19} aria-hidden="true" />Transportation<ArrowRight size={15} aria-hidden="true" /></Link>
+      <h2>{inHouse ? "During your stay" : "Stay shortcuts"}</h2>
+      <div>
+        {!active && <Link href={detailHref}><CalendarDays size={19} aria-hidden="true" />Reservation details<ArrowRight size={15} aria-hidden="true" /></Link>}
+        {!active && <Link href="/account/payments"><ReceiptText size={19} aria-hidden="true" />Payments & receipts<ArrowRight size={15} aria-hidden="true" /></Link>}
+        <Link href={"/account/transportation" + reservationQuery}><CarTaxiFront size={19} aria-hidden="true" />Transportation<ArrowRight size={15} aria-hidden="true" /></Link>
         <Link href="/account/stay-guide"><MapPin size={19} aria-hidden="true" />Stay guide & directions<ArrowRight size={15} aria-hidden="true" /></Link>
+        <Link href={requestsHref}><BookOpenText size={19} aria-hidden="true" />My requests<ArrowRight size={15} aria-hidden="true" /></Link>
+        {active && <a href="#front-desk"><MessageCircle size={19} aria-hidden="true" />Contact Front Desk<ArrowRight size={15} aria-hidden="true" /></a>}
       </div>
     </nav>
     <div className="my-stay-lower"><section className="my-stay-updates"><div className="my-stay-section-heading"><h2>Recent updates</h2><Link href="/account/notifications">View all</Link></div>

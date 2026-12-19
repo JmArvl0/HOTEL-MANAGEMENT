@@ -31,7 +31,7 @@ import {
 } from "@/lib/loyalty";
 import { formatHotelDateTime } from "@/lib/format";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
-import { ModuleSummaryCards, type ModuleSummaryCard } from "@/components/manager/module-summary-cards";
+import "./loyalty-summary.css";
 import { HavenSkeleton } from "@/components/ui/haven-skeleton";
 
 type LedgerType = "earned" | "redeemed" | "adjusted" | "expired";
@@ -145,8 +145,8 @@ function transactionLabel(type: LedgerType) {
 function LoyaltyLoading() {
   return (
     <div className="loyalty-loading" aria-label="Loading loyalty rewards" aria-busy="true">
-      <div className="mod-kpis" aria-hidden="true">
-        {[0, 1, 2, 3].map((item) => <HavenSkeleton key={item} size="tile" height={132} />)}
+      <div className="loyalty-summary-loading" aria-hidden="true">
+        <HavenSkeleton size="tile" />
       </div>
       <HavenSkeleton size="sm" width={240} height={28} />
       <div className="loyalty-tier-grid" aria-hidden="true">
@@ -158,81 +158,56 @@ function LoyaltyLoading() {
   );
 }
 
+function RewardSummary({ data }: { data: LoyaltyData }) {
+  const TierIcon = data.tier === "platinum" ? Crown : Award;
+  const next = data.nextTierLabel;
+  return (
+    <section className={`loyalty-summary tier-${data.tier}`} aria-label="Rewards summary">
+      <div className="tier-surface">
+        <h2><TierIcon aria-hidden="true" size={24} />{data.tierLabel} member</h2>
+        <strong>{TIER_MULTIPLIERS[data.tier]}× points on eligible stays</strong>
+        <p>{TIER_DETAILS[data.tier].perk}</p>
+      </div>
+      <div className="loyalty-credit">
+        <dl>
+          <div>
+            <dt>Available discount</dt>
+            <dd>{peso(data.points * POINTS_TO_PESO)}</dd>
+            <dd>{data.points.toLocaleString("en-PH")} {data.points === 1 ? "point" : "points"}</dd>
+          </div>
+          <div>
+            <dt>Lifetime settled spend</dt>
+            <dd>{peso(data.lifetimeSpend)}</dd>
+          </div>
+        </dl>
+        <div>
+          {next
+            ? <p><strong>{peso(data.spendToNext)}</strong> more in settled spend to reach {next}</p>
+            : <p><Check size={16} aria-hidden="true" />You’ve reached the highest tier.</p>}
+          <div className="loyalty-progress" role="progressbar" aria-valuenow={Math.round(data.progress * 100)}
+            aria-valuemin={0} aria-valuemax={100} aria-label={next ? "Progress to " + next : "Top loyalty tier reached"}>
+            <span style={{ transform: `scaleX(${data.progress})` }} />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function LoyaltyContent({ data }: { data: LoyaltyData }) {
   const [selectedTier, setSelectedTier] = useState<LoyaltyTier | null>(null);
   const selected = selectedTier ?? data.tier;
-  const progressPercent = Math.round(data.progress * 100);
   const pagination = useTablePagination(data.ledger, 8);
-
-  const kpis: ModuleSummaryCard[] = [
-    {
-      label: "Active tier & balance",
-      value: `${data.points.toLocaleString("en-PH")} points`,
-      hint: `${data.tierLabel} · ${TIER_MULTIPLIERS[data.tier]}× points for every ₱100 in settled stay spend`,
-      icon: data.tier === "platinum" ? Crown : Award,
-      tone: "gold",
-    },
-    {
-      label: "Lifetime settled spend",
-      value: peso(data.lifetimeSpend),
-      hint: "Total verified folio spend establishing your tier milestone",
-      icon: Coins,
-      tone: "gold",
-    },
-    {
-      label: "Tier progress",
-      value: data.nextTier ? peso(data.spendToNext) : "Top tier unlocked",
-      hint: data.nextTier ? "more to reach " + data.nextTierLabel : "Platinum privileges are active",
-      icon: TrendingUp,
-      tone: "attention",
-      extra: (
-        <div
-          className="loyalty-progress"
-          role="progressbar"
-          aria-valuenow={progressPercent}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-label={data.nextTier ? "Progress to " + data.nextTierLabel : "Top loyalty tier reached"}
-        >
-          <span style={{ transform: "scaleX(" + data.progress + ")" }} />
-        </div>
-      ),
-    },
-    {
-      label: "Reward purchasing power",
-      value: peso(data.points * POINTS_TO_PESO),
-      hint: "Available stay discount · 1 point equals ₱1.00 off",
-      icon: WalletCards,
-      tone: "today",
-    },
-  ];
 
   return (
     <>
-      {/* Guest surface: customer tokens (--cp-*) paint the shared card via
-          ui-primitives fallback chains. Executive gradients + badges retired
-          (fully unified per reference-design Stage 2). */}
-      <ModuleSummaryCards cards={kpis} ariaLabel="Rewards summary" />
-
+      <RewardSummary data={data} />
       <section className="loyalty-comparison" aria-labelledby="loyalty-tiers-heading">
         <header>
           <div>
-            <span className="loyalty-section-eyebrow">Tier Privileges</span>
             <h2 id="loyalty-tiers-heading">Compare membership tiers</h2>
-            <p>Choose a tier to review how lifetime settled spend unlocks additional privileges.</p>
+            <p>Select a tier to see its benefits and how to qualify.</p>
           </div>
-          <span className="loyalty-lifetime-spend" aria-label={`Lifetime spend: ${peso(data.lifetimeSpend)}`}>
-            <span className="loyalty-lifetime-spend-icon" aria-hidden="true">
-              <Coins size={18} />
-            </span>
-            <span className="loyalty-lifetime-spend-details">
-              <span className="loyalty-lifetime-spend-label">Lifetime spend</span>
-              <strong className="loyalty-lifetime-spend-amount">{peso(data.lifetimeSpend)}</strong>
-            </span>
-            <span className={"loyalty-lifetime-tier-pill tier-" + data.tier}>
-              {data.tierLabel} unlocked
-            </span>
-          </span>
         </header>
 
         <div className="loyalty-tier-grid" role="group" aria-label="Membership tiers">
@@ -291,16 +266,14 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
           </div>
           <div className="loyalty-tier-detail-copy">
             <p>
-              <strong>{tierLabel(selected)} privileges:</strong> {TIER_DETAILS[selected].perk}. Earn {TIER_MULTIPLIERS[selected]}× points on eligible settled stay spend.
+              <strong>{tierLabel(selected)} privileges:</strong> {TIER_DETAILS[selected].perk}. Earn {TIER_MULTIPLIERS[selected]}× points on eligible stays.
             </p>
             <span className="loyalty-tier-detail-meta">
               {selected === data.tier
-                ? "You are currently enjoying these benefits on every stay."
-                : selected === "gold" && data.tier === "silver"
-                  ? `₱${data.spendToNext.toLocaleString("en-PH")} more settled spend required to unlock Gold status.`
-                  : selected === "platinum"
-                    ? `₱${TIER_THRESHOLDS.platinum.toLocaleString("en-PH")} in lifetime settled spend required to achieve Platinum status.`
-                    : "Base membership tier automatically included with every guest profile."}
+                ? "This is your current tier."
+                : TIER_THRESHOLDS[selected] > data.lifetimeSpend
+                  ? `${peso(TIER_THRESHOLDS[selected] - data.lifetimeSpend)} more in settled spend to reach ${tierLabel(selected)}.`
+                  : `Your lifetime spend meets the ${tierLabel(selected)} threshold.`}
             </span>
           </div>
         </div>
@@ -308,7 +281,6 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
 
       <section className="loyalty-how-it-works" aria-labelledby="loyalty-how-heading">
         <header className="loyalty-how-header">
-          <span className="loyalty-section-eyebrow">Program Guide</span>
           <h2 id="loyalty-how-heading">How Haven Rewards works</h2>
         </header>
         <div className="reward-guide">
@@ -322,7 +294,7 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
           </details>
           <details>
             <summary><WalletCards size={20} aria-hidden="true" />What are my points worth?<ChevronDown size={18} aria-hidden="true" /></summary>
-            <p>Each point takes {peso(POINTS_TO_PESO)} off eligible charges at checkout. Your {data.points.toLocaleString("en-PH")} points are worth {peso(data.points * POINTS_TO_PESO)}.</p>
+            <p>Each point takes {peso(POINTS_TO_PESO)} off eligible charges at checkout. Your balance is worth {peso(data.points * POINTS_TO_PESO)}.</p>
           </details>
         </div>
       </section>
@@ -332,8 +304,8 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
           <div className="loyalty-ledger-head-left">
             <span className="loyalty-section-icon"><History aria-hidden="true" size={20} /></span>
             <div>
-              <h2 id="loyalty-history-heading">Points transaction history</h2>
-              <p>A clear record of points earned, redeemed, adjusted, or expired.</p>
+              <h2 id="loyalty-history-heading">Points history</h2>
+              <p>Most recent activity first.</p>
             </div>
           </div>
           {data.ledger.length > 0 && (
@@ -384,7 +356,7 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
                 </tbody>
               </table>
             </div>
-            <TablePagination
+            {pagination.pageCount > 1 && <TablePagination
               page={pagination.page}
               pageCount={pagination.pageCount}
               start={pagination.start}
@@ -392,8 +364,7 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
               total={pagination.total}
               noun="transactions"
               onPageChange={pagination.setPage}
-              note="Newest activity first"
-            />
+            />}
           </>
         )}
       </section>

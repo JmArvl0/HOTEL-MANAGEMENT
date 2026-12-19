@@ -12,6 +12,7 @@ const BRANDED_UI = [
   "components/manager/manager-dashboard-client.tsx",
   "components/owner/owner-dashboard-client.tsx",
   "components/admin/admin-dashboard-client.tsx",
+  "components/ui/account-sidebar.tsx",
   "components/customer/check-in-qr.tsx",
   "lib/email.ts",
 ];
@@ -32,9 +33,11 @@ describe("single-property branding", () => {
   });
   it("retains the primary HAVEN brand in every staff shell", () => {
     for (const path of BRANDED_UI.slice(0, 3)) {
-      expect(read(path), path).toMatch(/className="brand-copy"/);
-      expect(read(path), path).toMatch(/HAVEN/);
+      expect(read(path), path).toContain("<AccountSidebar");
     }
+    const sidebar = read("components/ui/account-sidebar.tsx");
+    expect(sidebar).toContain("<HavenLogo");
+    expect(sidebar).toContain(">HAVEN<");
   });
 });
 

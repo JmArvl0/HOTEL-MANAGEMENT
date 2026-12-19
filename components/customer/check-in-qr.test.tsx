@@ -65,6 +65,22 @@ const stubFetch = () =>
   );
 
 describe("Manage reservation", () => {
+  it.each(["confirmed", "checked_in"])("opens the service sheet for the displayed %s stay", async status => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, status }} />);
+    await screen.findByText("Digital Express Pass");
+    fireEvent.click(screen.getByRole("tab", { name: "Charges & payments" }));
+    expect(screen.getByRole("link", { name: "Submit a guest request" }).getAttribute("href"))
+      .toBe("/account/requests?reservation=rsv-1&arrange=1");
+  });
+
+  it("offers only the selected stay's request history after checkout", () => {
+    render(<ReservationDetailView data={{ ...data, status: "checked_out" }} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Charges & payments" }));
+    expect(screen.getByRole("link", { name: "View guest requests" }).getAttribute("href"))
+      .toBe("/account/requests?reservation=rsv-1");
+  });
+
   it("moves from the balance to the right folio and keeps keyboard navigation working", async () => {
     stubFetch();
     render(<ReservationDetailView data={{ ...data, expectedArrival: "16:00", canDownloadConfirmation: true }} />);

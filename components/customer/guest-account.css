@@ -1,0 +1,190 @@
+/* Keep both account pages aligned even when the desktop rail is collapsed. */
+.guest-account { container: account / inline-size; max-width: 1100px; }
+.customer-shell .guest-account .customer-page-title { margin-bottom: 12px; }
+.guest-account .guest-account-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(16px, 2.2cqi, 24px);
+}
+.guest-account .guest-account-layout nav {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: clamp(16px, 3cqi, 32px);
+  border-bottom: 1px solid var(--cp-line);
+}
+.guest-account .guest-account-layout nav a {
+  padding: 0 4px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.guest-account .guest-account-layout nav a:is(:hover, [aria-current]) {
+  background: transparent;
+  color: var(--cp-text);
+  border-color: var(--cp-text);
+}
+.guest-account .guest-account-layout :is(a, button):focus-visible {
+  outline: 2px solid var(--cp-gold);
+  outline-offset: 3px;
+}
+.guest-account .guest-account-layout .customer-profile-card {
+  width: 100%;
+  max-width: none;
+  padding: clamp(16px, 3cqi, 30px);
+  box-shadow: none;
+  border-radius: 12px;
+}
+.guest-account .guest-account-layout .customer-profile-card h2 {
+  font: 620 18px/1.35 var(--font-sans);
+  letter-spacing: -.02em;
+}
+.guest-account .guest-account-layout .customer-profile-card > p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.guest-account .profile-fields {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.guest-account .profile-fields textarea { min-height: 48px; field-sizing: content; }
+.guest-account .profile-fields .mobile-country-search input::placeholder { color: var(--cp-muted); opacity: 1; }
+.guest-account .profile-email {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--cp-panel-2);
+  padding: 14px 16px;
+  margin-top: 20px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.guest-account .profile-email svg, .guest-account .profile-actions svg { flex: none; }
+.guest-account .profile-email strong { font-size: 14px; font-weight: 600; }
+.guest-account .profile-email small, .guest-password-note {
+  display: block;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--cp-muted);
+}
+.guest-account .profile-actions, .guest-account .profile-actions > div,
+.guest-account .profile-actions [role=status] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guest-account .profile-actions {
+  justify-content: space-between;
+  margin-top: 22px;
+  border-top: 1px solid var(--cp-line);
+  padding-top: 18px;
+  flex-wrap: wrap;
+}
+.guest-account .profile-actions > div { margin-left: auto; }
+.guest-account .profile-actions [role=status] { color: var(--cp-gold); font-size: 13px; }
+.guest-account .profile-actions [role=status]:empty { display: none; }
+.guest-account .profile-actions .btn { min-height: 46px; border-radius: 6px; }
+.guest-account .profile-actions .btn:disabled { cursor: default; }
+.guest-account .guest-security .account-form { margin-top: 0; }
+.guest-account .guest-security h2 { margin-bottom: 14px; }
+.guest-account .guest-security .account-form-grid.single { row-gap: 16px; }
+.guest-account .guest-password-note { margin: 0 0 16px; }
+.guest-account .account-form-grid .guest-password-field > div { position: relative; margin-top: 8px; }
+.guest-account .account-form-grid .guest-password-field input:not([type=hidden]) { margin: 0; padding-right: 50px; }
+/* The guest field already has an accessible visibility button. */
+.guest-password-field input::-ms-reveal { display: none; }
+.guest-password-field button {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  color: var(--cp-text);
+  background: transparent;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.guest-password-field button:hover { background: var(--cp-panel-2); }
+.guest-security .password-checks {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px 12px;
+  padding: 12px 14px;
+  margin-top: -7px;
+  background: var(--cp-panel-2);
+  border: 0;
+  border-radius: 8px;
+}
+.guest-security .password-checks > span { grid-column: span 2; }
+@container (max-width: 490px) {
+  .guest-security .password-checks > span { grid-column: span 3; }
+  .guest-security .password-checks > span:first-of-type { grid-column: 1/-1; }
+}
+@container (max-width: 264px) {
+  .guest-security .password-checks > span { grid-column: 1/-1; }
+}
+.guest-security .password-checks .checks-heading {
+  color: var(--cp-text);
+  padding-bottom: 0;
+  border: 0;
+}
+.guest-security .password-checks .checks-heading[data-met=true] { color: var(--check-ok); }
+.guest-security .guest-password-field:has([aria-invalid=true]) { --password-field-color: var(--cp-danger); }
+.guest-security .password-confirmation:has([data-state=matched]) { --password-field-color: var(--check-ok); }
+.guest-account .guest-security .guest-password-field input:not([type=hidden]) {
+  border-color: var(--password-field-color, var(--cp-line));
+}
+.guest-account .guest-security .guest-password-field input:focus-visible {
+  outline: 2px solid var(--password-field-color, var(--cp-gold));
+  outline-offset: -1px;
+}
+.guest-security .guest-password-field .form-field-error {
+  margin-top: 6px;
+  font: 500 13px/1.5 var(--font-sans, sans-serif);
+}
+.guest-account .guest-security .account-form-grid:has(.checks-match) + .btn {
+  margin-top: 12px;
+}
+.guest-account .guest-notifications .settings-theme-row {
+  padding: 16px 0 0;
+  border: 0;
+  background: transparent;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.guest-notifications .settings-theme-row > div { flex: 1 1 120px; }
+.guest-account .guest-notifications .settings-theme-row b { font-size: 14px; font-weight: 600; }
+.guest-account .guest-notifications .settings-theme-row small {
+  color: var(--cp-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.guest-account .guest-notifications .settings-theme-row button {
+  min-height: 44px;
+  min-width: 70px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+@container account (min-width: 810px) {
+  .guest-account .guest-account-layout[data-section=settings] {
+    grid-template-columns: minmax(0, 1fr) minmax(292px, 32%);
+  }
+}
+@container account (max-width: 610px) {
+  .guest-account .guest-account-layout .profile-fields { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .guest-account .guest-account-layout .customer-profile-card > p:first-of-type { margin-bottom: 12px; }
+  .guest-account .guest-account-layout .account-form { margin-top: 0; }
+  .guest-account .profile-actions { margin-top: 16px; padding-top: 14px; }
+  .guest-account .profile-email { margin-top: 16px; }
+}
+@container account (max-width: 430px) {
+  .guest-account .profile-actions > div { width: 100%; justify-content: flex-end; flex-wrap: wrap; }
+  .guest-account .profile-actions .btn { flex: 1 1 auto; padding-inline: 10px; }
+  .guest-account .profile-email { align-items: flex-start; padding: 12px; }
+  .guest-account .profile-email svg { margin-top: 2px; }
+}

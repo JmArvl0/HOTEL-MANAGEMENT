@@ -372,3 +372,120 @@ describe("FrontDeskArrivalDialog — resume across close/reopen", () => {
     expect(radio.checked).toBe(true);
   });
 });
+
+describe("Front Desk check-in decisions", () => {
+  const inventory = baseRoute(() => jsonResponse({ data: [reservedRoom("101"), reservedRoom("104")] }));
+  const readiness = (codes: (url: string) => string[]): Route => ({
+    match: url => url.includes("/readiness"),
+    respond: url => jsonResponse({ data: { checkIn: codes(url) } }),
+  });
+
+  it("keeps the cleaning state on a preassigned room and lets staff switch to a ready room", async () => {
+    serve([
+      readiness(url => url.includes("roomId=104") ? [] : ["ROOM_NOT_READY"]),
+      { match: url => url.endsWith("/arrival-rooms"), respond: () => jsonResponse({
+        data: [{ ...reservedRoom("101"), readyNow: false, housekeeping: "dirty" }, { ...reservedRoom("104"), readyNow: true }],
+      }) },
+      { match: url => url.endsWith("/res-1"), respond: () => jsonResponse({
+        data: { ...detailBody.data, reservation: { ...detailBody.data.reservation, room_number: "101" } },
+      }) },
+      ...standardRoutes(inventory),
+    ]);
+    renderDialog();
+    const room = await screen.findByRole("radio", { name: /Room 101.*Assigned room.*Needs cleaning/ });
+    expect((room as HTMLInputElement).checked).toBe(true);
+    expect(screen.getAllByRole("radio")[0].getAttribute("value")).toBe("104");
+    expect(await screen.findByText(/Complete room preparation.*Choose another room/)).toBeTruthy();
+    const review = screen.getByRole("button", { name: "Review & check in" }) as HTMLButtonElement;
+    expect(review.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /Room 104/ }));
+    await waitFor(() => expect(review.disabled).toBe(false));
+    fireEvent.click(review);
+    expect(await screen.findByText("Ready for check-in")).toBeTruthy();
+    expect(screen.getByText("Room 104", { selector: "dd" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit room" }));
+    expect(await screen.findByText("Choose the physical room")).toBeTruthy();
+  });
+
+  it("preserves unsaved guest edits between steps and requires explicit discard before closing", async () => {
+    let loaded = false;
+    serve([
+      readiness(() => ["OCCUPANT_REGISTER_REQUIRED"]),
+      { match: url => url.endsWith("/res-1"), respond: () => {
+        if (loaded) return jsonResponse({}, false);
+        loaded = true;
+        return jsonResponse({ data: { ...detailBody.data, invoice: null } });
+      } },
+      { match: url => url.endsWith("/guests"), respond: () => jsonResponse({ data: {
+        members: [{ occupantId: "one", role: "primary", name: "Ana Cruz", occupantType: "adult", attendanceStatus: "expected" }],
+        declaredCount: 1, capacity: 2, version: 1, status: "confirmed",
+      } }) },
+      ...standardRoutes(inventory),
+    ]);
+    const close = vi.fn();
+    render(<FrontDeskArrivalDialog reservationId="res-1" guestName="Ana Cruz" askForm={askForm} onClose={close} onCheckedIn={vi.fn()} />);
+    fireEvent.click(await screen.findByText("Edit staying guests"));
+    fireEvent.change(screen.getByLabelText("Occupant name"), { target: { value: "Revised name" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Payment/ }));
+    expect(screen.getByText("Financial readiness")).toBeTruthy();
+    fireEvent.click(screen.getByText("Refresh folio"));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByText("Review guest edits"));
+    expect(screen.getByDisplayValue("Revised name")).toBeTruthy();
+    fireEvent.click(screen.getByText("Close"));
+    expect(close).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Return to edits"));
+    expect(screen.getByDisplayValue("Revised name")).toBeTruthy();
+    fireEvent.click(screen.getByText("Close"));
+    fireEvent.click(screen.getByText("Discard and close"));
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a saved receipt after a refresh failure without offering the old amount again", async () => {
+    let saved = false;
+    serve([
+      readiness(() => saved ? [] : ["BALANCE_DUE"]),
+      { match: url => url.endsWith("/payment"), respond: () => {
+        saved = true;
+        return jsonResponse({ data: { receipt: { documentNumber: "RCP-EXAMPLE", snapshot: { balance: 0 } } } });
+      } },
+      { match: url => url.endsWith("/res-1"), respond: () => saved ? jsonResponse({}, false) : jsonResponse({
+        data: { ...detailBody.data, invoice: { amount: 5000, paid: 4900, balance: 100 } },
+      }) },
+      ...standardRoutes(inventory),
+    ]);
+    renderDialog();
+    fireEvent.click(await screen.findByRole("button", { name: /Collect.*100.00/ }));
+    fireEvent.click(await screen.findByText("Record ₱100.00 via Cash"));
+    expect(await screen.findByText(/Payment recorded.*refresh the balance/i)).toBeTruthy();
+    expect(screen.getByText("RCP-EXAMPLE")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByRole("button", { name: "Refresh folio" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Collect/ })).toBeNull();
+  });
+
+  it("shows a review blocker and submits only after a clear assessment and explicit confirmation", async () => {
+    let allowed = false;
+    const requests = serve([
+      readiness(url => !url.includes("roomId") ? ["ROOM_REQUIRED"] : allowed ? [] : ["EARLY_APPROVAL_REQUIRED"]),
+      { match: url => url.endsWith("/check-in"), respond: () => jsonResponse({ data: {} }) },
+      ...standardRoutes(inventory),
+    ]);
+    renderDialog();
+    fireEvent.click(await screen.findByRole("radio", { name: /Room 104/ }));
+    const review = screen.getByRole("button", { name: "Review & check in" }) as HTMLButtonElement;
+    await waitFor(() => expect(review.disabled).toBe(false));
+    fireEvent.click(review);
+    expect(await screen.findByText(/Wait for the arrival time/)).toBeTruthy();
+    const confirm = screen.getByRole("button", { name: "Confirm check-in" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    allowed = true;
+    fireEvent.click(screen.getByRole("button", { name: "Refresh readiness" }));
+    await screen.findByText("Ready for check-in");
+    const submitted = () => requests.mock.calls.filter(([url]) => String(url).endsWith("/check-in"));
+    expect(submitted()).toHaveLength(0);
+    fireEvent.click(confirm);
+    await waitFor(() => expect(submitted()).toHaveLength(1));
+    expect(JSON.parse(String(submitted()[0][1]?.body))).toEqual({ reservationId: "res-1", room: "104" });
+  });
+});

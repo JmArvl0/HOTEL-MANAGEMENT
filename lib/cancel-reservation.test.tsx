@@ -12,6 +12,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { guestFolioAmounts } from "@/lib/customer";
 import {
   cancellationWindowsFromSnapshot,
   previewCancellationRefund,
@@ -390,8 +391,10 @@ describe("cancel settles pending state (20261024080000)", () => {
   it("shows a zero balance for cancelled stays on the history card", () => {
     // Regression: the card recomputed total-deposit math (₱63,800 "owed")
     // while detail/folio read the zeroed invoice.
-    const page = read("app/(booking)/(customer)/my-reservations/page.tsx");
-    expect(page).toContain('reservation.status === "cancelled"');
-    expect(page).toContain("balance: 0");
+    const row = { status: "cancelled", total: 63800, deposit: 0 };
+    const invoice = { amount: 0, paid: 0, balance: 0, status: "cancelled", terminal_settlement: { feeAmount: 0 } };
+    expect(guestFolioAmounts({ ...row, invoice }).balance).toBe(0);
+    expect(guestFolioAmounts({ ...row, invoice: null }).balance).toBeNull();
+    expect(read("components/customer/guest-reservation-card.tsx")).toContain("guestFolioAmounts(");
   });
 });

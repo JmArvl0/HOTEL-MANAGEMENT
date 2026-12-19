@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
-// Pure-function tests for the grouped sidebar navigation (nav / groupedNav /
-// isGroupOpen). RBAC itself lives in the access map + lib/permissions and is
-// unchanged — these pin the grouping layer's presentation contracts: one
-// category per module, empty categories hidden, active category forced open.
+// Role-authorized navigation and the shared sidebar presentation.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { canViewForecast } from "@/lib/analytics/access";
-import { FORECAST_TABS } from "./forecast-workspace";
-import { badgeLabel, groupedNav, isGroupOpen, ManagerSidebarNav, nav, NAV_GROUPS } from "./manager-dashboard-client";
+import { AccountSidebar } from "@/components/ui/account-sidebar";
+import { badgeLabel, groupedNav, ForecastLinks, nav, NAV_GROUPS } from "./manager-dashboard-client";
+
+function renderNav(section: (typeof nav)[number]["section"], badges = {}) {
+  return render(<AccountSidebar id="staff-navigation" userId="test" role="manager" roleLabel="Manager"
+    groups={groupedNav(nav)} section={section} badges={badges} onSelect={() => {}}
+    onClose={() => {}} onSearch={() => {}} mobile={false}
+    detail={section === "insights" && <ForecastLinks role="front_desk" view="occupancy" onSelect={() => {}} />} />);
+}
 
 // The dashboard file pulls in recharts via its panel imports; jsdom has no
 // ResizeObserver or layout. (Same stubs as approvals-view.test.tsx.)
@@ -68,49 +71,29 @@ describe("sidebar category grouping", () => {
     expect(groupedNav(visible).map((group) => group.id)).toEqual(["workspace", "front_office", "operations"]);
     expect(groupedNav([item("folios", "finance")]).map((group) => group.id)).toEqual(["finance"]);
   });
-  it("opens the active module's category even when it was collapsed", () => {
-    const operations = groupedNav(nav).find((group) => group.id === "operations")!;
-    expect(isGroupOpen({}, operations, "overview")).toBe(false);
-    expect(isGroupOpen({ operations: true }, operations, "overview")).toBe(true);
-    expect(isGroupOpen({ operations: false }, operations, "overview")).toBe(false);
-    // The active module's category can never be collapsed away.
-    expect(isGroupOpen({ operations: false }, operations, "housekeeping_tasks")).toBe(true);
-  });
-});
-
-describe("sidebar overflow", () => {
-  it("keeps vertical navigation scrolling without exposing a horizontal scrollbar", () => {
-    const theme = readFileSync(resolve(process.cwd(), "app/staff-theme.css"), "utf8");
-
-    expect(theme).toMatch(/\.app-shell \.sidebar nav\{[^}]*overflow-x:hidden[^}]*overflow-y:auto[^}]*\}/);
-    // 2026-10-06 rewrite: the tailadmin full-width header won over the old
-    // manager calc rule at equal specificity, so the merge keeps width:100%.
-    expect(theme).toMatch(/\.app-shell \.sidebar \.nav-group-header\{[^}]*width:\s*100%[^}]*\}/);
-  });
 });
 
 describe("sidebar dropdown interaction", () => {
   afterEach(() => { localStorage.clear(); cleanup(); });
 
   it("lists only the forecast views this person may open", () => {
-    render(<ManagerSidebarNav items={nav} section="insights" onSelect={() => {}} badges={{}} forecastView="occupancy" onForecastView={() => {}}
-      forecastTabs={FORECAST_TABS.filter(tab => canViewForecast("front_desk", tab.key))} />);
+    renderNav("insights");
     expect(within(screen.getByRole("group", { name: "Predictive Analytics views" })).getAllByRole("button").map(button => button.textContent))
       .toEqual(["Occupancy Forecast", "Inventory Consumption"]);
   });
 
   it("toggles a category open on click and persists the choice", () => {
-    render(<ManagerSidebarNav items={nav} section="overview" onSelect={() => {}} badges={{}} />);
+    renderNav("overview", {});
     const header = screen.getByRole("button", { name: "Operations" });
     expect(header.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(header);
     expect(header.getAttribute("aria-expanded")).toBe("true");
-    expect(JSON.parse(localStorage.getItem("haven-sidebar-groups") ?? "{}")).toEqual({ operations: true });
+    expect(JSON.parse(localStorage.getItem("haven:nav:v1:manager:test") ?? "{}").group).toBe("operations");
   });
 
   it("keeps the active module's category open even when stored collapsed", () => {
     localStorage.setItem("haven-sidebar-groups", JSON.stringify({ operations: false }));
-    render(<ManagerSidebarNav items={nav} section="housekeeping_tasks" onSelect={() => {}} badges={{ housekeeping_tasks: 2 }} />);
+    renderNav("housekeeping_tasks", { housekeeping_tasks: 2 });
     expect(screen.getByRole("button", { name: "Operations" }).getAttribute("aria-expanded")).toBe("true");
     // The housekeeping module button carries the open-task count badge.
     expect(screen.getByTitle("Housekeeping").textContent).toContain("2");
@@ -121,11 +104,11 @@ describe("sidebar module badges", () => {
   afterEach(() => { localStorage.clear(); cleanup(); });
 
   it("renders a badge only for modules with pending work", () => {
-    render(<ManagerSidebarNav items={nav} section="overview" onSelect={() => {}} badges={{ guest_requests: 3, housekeeping_tasks: 0 }} />);
+    renderNav("overview", { guest_requests: 3, housekeeping_tasks: 0 });
     expect(screen.getByTitle("Guest Requests").textContent).toContain("3");
     // Zero pending = no badge element at all, never a "0".
     const housekeeping = screen.getByTitle("Housekeeping");
-    expect(housekeeping.querySelectorAll(".nav-badge")).toHaveLength(0);
+    expect(housekeeping.querySelectorAll(".sn-count")).toHaveLength(0);
     expect(housekeeping.textContent).not.toContain("0");
   });
 
@@ -138,15 +121,15 @@ describe("sidebar module badges", () => {
 
   it("sums module badges on a collapsed category header", () => {
     // Operations stays collapsed (active section is elsewhere).
-    render(<ManagerSidebarNav items={nav} section="overview" onSelect={() => {}} badges={{ housekeeping_tasks: 2, maintenance_orders: 1 }} />);
+    renderNav("overview", { housekeeping_tasks: 2, maintenance_orders: 1 });
     const header = screen.getByRole("button", { name: /^Operations/ });
     expect(header.textContent).toContain("3");
   });
 
   it("shows no category badge when the category has no pending work", () => {
-    render(<ManagerSidebarNav items={nav} section="overview" onSelect={() => {}} badges={{ guest_requests: 3 }} />);
+    renderNav("overview", { guest_requests: 3 });
     const header = screen.getByRole("button", { name: /^Operations/ });
-    expect(header.querySelectorAll(".nav-badge")).toHaveLength(0);
+    expect(header.querySelectorAll(".sn-count")).toHaveLength(0);
   });
 });
 

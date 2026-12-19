@@ -10,11 +10,11 @@ import { CarTaxiFront, Hotel, MapPin, Users, X } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/Modal";
 import { TransportPickupProfile } from "@/components/customer/transport-pickup-profile";
 import { FleetRideSafety } from "@/components/customer/fleet-ride-safety";
-import { formatPeso } from "@/lib/format";
+import { formatHotelDateTime, formatPeso, formatStayDate } from "@/lib/format";
+import { stayLabel } from "./service-stay";
 import { FLEET_RIDE_STATUS_LABELS, isAssignmentVisible, isCustomerCancellable, isTerminalStatus, SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS, type CustomerTransportationRequest, type TransportationStatus } from "@/lib/transportation-display";
 
-const formatDate = (value: string) => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
-const formatTime = (value: string) => new Date(`2000-01-01T${value}:00`).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
+const formatTime = (value: string) => new Date(`2000-01-01T${value.slice(0, 5)}:00`).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
 
 // Journey steps shown on the stepper — terminal states render a notice instead.
 const STEPS: { key: TransportationStatus; label: string }[] = [
@@ -31,7 +31,7 @@ const TERMINAL_COPY: Record<string, string> = {
 };
 
 type FilterKey = "all" | "active" | "completed" | "closed";
-const ACTIVE_STATUSES = ["REQUESTED", "REVIEWED", "SCHEDULED", "ASSIGNED", "IN_PROGRESS"];
+const activeRide = (request: CustomerTransportationRequest) => !isTerminalStatus(request.status);
 
 function RouteLeg({ from, to, fromHotel, caption }: { from: string; to: string; fromHotel: boolean; caption?: string }) {
   return (
@@ -57,7 +57,7 @@ export function TransportationRequestList({ requests }: { requests: CustomerTran
 
   const counts = {
     all: requests.length,
-    active: requests.filter((request) => ACTIVE_STATUSES.includes(request.status)).length,
+    active: requests.filter(activeRide).length,
     completed: requests.filter((request) => request.status === "COMPLETED").length,
     closed: requests.filter((request) => request.status === "CANCELLED" || request.status === "REJECTED").length,
   };
@@ -69,7 +69,7 @@ export function TransportationRequestList({ requests }: { requests: CustomerTran
   ];
   const visible = requests.filter((request) =>
     filter === "all" ? true
-      : filter === "active" ? ACTIVE_STATUSES.includes(request.status)
+      : filter === "active" ? activeRide(request)
         : filter === "completed" ? request.status === "COMPLETED"
           : request.status === "CANCELLED" || request.status === "REJECTED");
 
@@ -109,7 +109,7 @@ export function TransportationRequestList({ requests }: { requests: CustomerTran
               <header className="ctr-card-header">
                 <div>
                   <b>{SERVICE_TYPE_LABELS[request.service_type]}</b>
-                  <small>Reservation {request.reservation?.confirmation_number ?? request.reservation_id}</small>
+                  <small>{request.reservation ? stayLabel({ ...request.reservation, id: request.reservation_id }) : request.reservation_id}</small>
                 </div>
                 <div className="ctr-card-header-meta">
                   {!request.rideUpdates.length && <span className={`customer-status ${request.status.toLowerCase()}`}>
@@ -132,13 +132,14 @@ export function TransportationRequestList({ requests }: { requests: CustomerTran
                   ? <RouteLeg from={request.pickup_location} to={request.dropoff_location} fromHotel={false} />
                   : <>
                       <RouteLeg from={request.pickup_location} to={request.dropoff_location} fromHotel={false} caption="Arrival" />
-                      {request.return_location && <RouteLeg from={request.dropoff_location} to={request.return_location} fromHotel caption={`Return · ${formatDate(request.return_date!)} ${formatTime(request.return_time!)}`} />}
+                      {request.return_location && <RouteLeg from={request.dropoff_location} to={request.return_location} fromHotel
+                        caption={request.return_date && request.return_time ? `Return · ${formatStayDate(request.return_date)} ${formatTime(request.return_time)}` : "Return"} />}
                     </>}
 
               <p className="ctr-card-meta">
-                <span>{formatDate(request.pickup_date)} · {formatTime(request.pickup_time)}</span>
+                <span>{formatStayDate(request.pickup_date)} · {formatTime(request.pickup_time)} Manila time</span>
                 <span><Users size={12} aria-hidden="true" />{request.passenger_count} passenger{request.passenger_count !== 1 ? "s" : ""}</span>
-                <time>{new Date(request.created_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</time>
+                <time dateTime={request.created_at}>Requested {formatHotelDateTime(request.created_at)}</time>
               </p>
 
               {isAssignmentVisible(request.status) && (request.driver_name || request.vehicle_type) && (
@@ -170,7 +171,10 @@ export function TransportationRequestList({ requests }: { requests: CustomerTran
           );
         })}
         {!visible.length && (
-          <div className="crd-activity-empty ctr-filter-empty"><CarTaxiFront /><p>No requests in this view.</p></div>
+          <div className="crd-activity-empty ctr-filter-empty">
+            <CarTaxiFront aria-hidden="true" /><p>No rides match this filter.</p>
+            <button type="button" className="btn btn-soft" onClick={() => setFilter("all")}>Show all rides</button>
+          </div>
         )}
       </div>
 
