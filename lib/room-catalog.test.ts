@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { roomPhotosFor } from "./room-images";
 import { describe, expect, it } from "vitest";
 
 const panel = readFileSync("components/catalog/room-catalog-panel.tsx", "utf8");
@@ -11,7 +12,7 @@ const photosRoute = readFileSync("app/api/catalog/photos/route.ts", "utf8");
 const badgeLib = readFileSync("lib/room-type-badge.ts", "utf8");
 const badgeMigration = readFileSync("supabase/migrations/20260925010000_room_type_badge_colors.sql", "utf8");
 const governanceMigration = readFileSync("supabase/migrations/20260927010000_badge_color_governance.sql", "utf8");
-const landing = readFileSync("components/landing/hotel-home.tsx", "utf8") + readFileSync("app/(landing-page)/page.tsx", "utf8");
+const landing = readFileSync("lib/homepage-server.ts", "utf8") + readFileSync("components/landing/hotel-home.tsx", "utf8") + readFileSync("app/(landing-page)/page.tsx", "utf8");
 const lifecycle=readFileSync("supabase/migrations/20261111020000_room_type_lifecycle_amenities.sql","utf8");
 const landingIntent = readFileSync("components/landing/booking-intent.tsx", "utf8");
 const searchPage = readFileSync("app/(booking)/booking/search/page.tsx", "utf8");
@@ -191,6 +192,20 @@ describe("catalog GET aggregates physical-room counts in one pass", () => {
 });
 
 describe("landing page room cards are DB-driven", () => {
+  it("ships every illustrative gallery locally and preserves managed photo URLs", () => {
+    const covers = new Set<string>();
+    for (const type of ["Garden Twin", "Deluxe King", "Ocean Suite", "Executive Suite"]) {
+      const photos = roomPhotosFor([], type, { localSamples: true });
+      covers.add(photos[0]);
+      for (const photo of photos) {
+        expect(photo).toMatch(/^\/room-samples\//);
+        expect(existsSync(`public${photo}`)).toBe(true);
+      }
+    }
+    expect(covers.size).toBe(4);
+    const uploads = ["https://example.com/room.webp"];
+    expect(roomPhotosFor(uploads, "Garden Twin", { localSamples: true })).toEqual(uploads);
+  });
   it("reads active room types with live rates instead of hardcoded prices", () => {
     expect(landing).toContain('from("room_types")');
     expect(landing).toContain('.eq("active", true)');
@@ -201,7 +216,7 @@ describe("landing page room cards are DB-driven", () => {
     expect(landingIntent).not.toContain("base_rate: 5");
   });
   it("renders an empty state instead of hardcoded rooms when the catalog is unavailable", () => {
-    expect(landing).toContain("coast-catalog-empty");
+    expect(landingIntent).toContain("coast-catalog-empty");
     expect(landing).toContain("revalidate = 300");
   });
 });

@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { LandingImage as Image } from "./landing-image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, CarFront, Coins, ConciergeBell, Dumbbell, Mail, MapPin, Phone, Plane, Sprout, Utensils, WashingMachine, Waves, Wifi } from "lucide-react";
 import type { WebsiteContent, WebsiteImage, WebsiteSamplePhoto } from "@/lib/website-content";

@@ -731,9 +731,22 @@ gallery, including bathroom photos, with keyboard navigation and zoom. The hero'
 selected dates/guest count remain on room-search links. Existing Admin/Owner
 Room types & photos controls manage this content; no separate landing catalog or
 schema was added. Successful create/edit/photo saves and approved rate proposals
-invalidate `/` for the next visit. Uploaded `photo_urls` always override the
-illustrative fallback; Deluxe King's fallback now uses three approved generated
-whole-room/alternate-angle/bathroom samples in `public/room-samples/`.
+invalidate `/` for the next visit. The homepage prefers working uploads in saved
+order. If none load, it labels the room type's sample gallery as illustrative.
+`public/room-samples/` includes the three approved Deluxe King concepts and
+local copies of the eight existing stock photos. The homepage retries a failed
+optimized image from its original URL before switching photos. The location
+card can use a published featured place photo if the property image fails.
+
+**Homepage recovery (2026-12-20).** `lib/homepage-server.ts` caches the active
+catalog, published guide and published website separately for the homepage.
+Each refreshes after five minutes. Failed refreshes keep the last successful
+value. A successful empty list or unpublished guide clears the previous data.
+With no usable cache the server retries each failed read once, allowing five
+seconds per attempt. If rooms or directions still fail, the browser rechecks
+that section once via `/api/featured-rooms` or `/api/location` and offers manual
+retry. The room endpoint returns only active catalog fields, with no date
+availability. Booking search and checkout still use their own live reads.
 
 The **Guest experiences** section renders only when `stay_reviews` returns verified
 stays. It shows rating, comment, guest first name and last initial, room type and

@@ -48,9 +48,12 @@ export function roomPrimaryPhoto(name: string): string | undefined {
 }
 
 /** Room photos for a type: DB-backed gallery wins; falls back to the stock map by room name. */
-export function roomPhotosFor(photos?: string[], name?: string): string[] {
+export function roomPhotosFor(photos?: string[], name?: string, { localSamples = false } = {}): string[] {
   const managed = photos?.filter(url => url.trim());
-  return managed?.length ? managed : roomPhotos(name ?? "");
+  if (managed?.length) return managed;
+  const samples = roomPhotos(name ?? "");
+  // Only the built-in sample catalog has local copies. Emails still need absolute URLs.
+  return localSamples ? samples.map(src => src.startsWith("/") ? src : `/room-samples${new URL(src).pathname}.webp`) : samples;
 }
 
 /** Primary display image for a room type, honouring DB photos first. */

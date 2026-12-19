@@ -43,10 +43,17 @@ describe("reference location presentation", () => {
     expect(screen.getByText("A saved museum update")).toBeTruthy();
     expect(screen.queryByText("5 min walk")).toBeNull();
   });
-  it("uses the supplied property photo and district and exposes a failed-image state", () => {
+  it("retries the original property photo then a published area photo without losing directions", () => {
     render(<LocationPhotoCard content={content} photo={{ src: "/api/website/images/saved-image", alt: "Saved property photo" }} label="Saved district" />);
     expect(screen.getByRole("heading", { name: "Saved district" })).toBeTruthy();
+    expect(screen.getByAltText("Saved property photo").getAttribute("src")).toContain("/_next/image");
     fireEvent.error(screen.getByAltText("Saved property photo"));
+    expect(screen.getByAltText<HTMLImageElement>("Saved property photo").src).toBe(new URL("/api/website/images/saved-image", document.baseURI).href);
+    fireEvent.error(screen.getByAltText("Saved property photo"));
+    const areaPhoto = () => screen.getByAltText(testPlace.image_alt);
+    expect(areaPhoto().getAttribute("src")).toContain("rizal.webp");
+    fireEvent.error(areaPhoto());
+    fireEvent.error(areaPhoto());
     expect(screen.getByText("Photo unavailable")).toBeTruthy();
     expect(new URL(screen.getByRole("link", { name: "Get directions" }).getAttribute("href")!).searchParams.get("destination")).toBe(testHotel.maps_label);
   });

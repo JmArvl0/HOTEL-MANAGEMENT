@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { LandingImage as Image } from "./landing-image";
 import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";

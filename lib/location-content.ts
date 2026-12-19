@@ -64,8 +64,17 @@ export const EMPTY_LOCATION: LocationContent = { hotel: null, categories: [], pl
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
 export function isLocationResponse(value: unknown): value is LocationContent {
-  if (!isRecord(value) || (value.hotel !== null && !isRecord(value.hotel))) return false;
-  return [value.categories, value.places, value.routes].every(rows => Array.isArray(rows) && rows.every(isRecord));
+  if (!isRecord(value)) return false;
+  const { hotel, categories, places, routes } = value;
+  if (!Array.isArray(categories) || !Array.isArray(places) || !Array.isArray(routes)) return false;
+  if (hotel === null) return !categories.length && !places.length && !routes.length;
+  const published = (row: unknown): row is Record<string, unknown> =>
+    isRecord(row) && row.status === "published" && typeof row.id === "string";
+  return published(hotel) && typeof hotel.is_demo === "boolean" && typeof hotel.maps_label === "string" &&
+    typeof hotel.name === "string" && typeof hotel.address === "string" &&
+    categories.every(row => published(row) && typeof row.name === "string") &&
+    places.every(row => published(row) && typeof row.name === "string" && typeof row.maps_search === "string") &&
+    routes.every(row => published(row) && typeof row.origin_name === "string");
 }
 
 type Point = Pick<LocationHotel, "latitude" | "longitude" | "maps_label" | "google_place_id">;

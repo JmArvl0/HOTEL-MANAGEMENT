@@ -1,5 +1,16 @@
 # Illustrative room sample photos
 
+## Homepage stock photos
+
+The eight `photo-*.webp` files are the existing Unsplash samples in
+`lib/room-images.ts`, requested as WebP at 1600px on 20 December 2026.
+Each filename retains the source identifier. Its public source URL is
+`https://images.unsplash.com/<filename without .webp>?q=80&w=1600&auto=format&fit=crop`.
+Keep these files in sync with the Garden Twin, Ocean Suite and default
+galleries. The homepage labels them as illustrative and prefers hotel uploads.
+
+## Deluxe King
+
 Three AI-generated Deluxe King concepts approved in the room-card design review
 on 7 November 2026: complete room, alternate angle, and complete bathroom. These
 are samples for the fictional Haven property, not verified hotel photographs.

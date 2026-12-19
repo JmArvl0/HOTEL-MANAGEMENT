@@ -1,9 +1,9 @@
 "use client";
 
-import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { usePublicRecovery } from "./use-public-recovery";
 
-import Image from "next/image";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { LandingImage } from "./landing-image";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ArrowUpRight, List, Map as MapIcon, MapPin, RotateCw, Search, X } from "lucide-react";
 import { hotelDirections, isLocationResponse, locationDistance, locationImageUrl, nearbyPlaceMap, placeNavigation, routeDirections, safeGoogleEmbedUrl, type LocationContent, type LocationPlace, type LocationRoute } from "@/lib/location-content";
 import "./location-sections.css";
@@ -17,7 +17,7 @@ function Photo({ record, sizes = "(max-width: 680px) 90vw, 24vw" }: { record: Pi
   if (!src) return null;
   const key = record.sample_image === "manila-transit" ? "transport" : record.sample_image === "transport" ? null : record.sample_image;
   const credit = key && key in areaPhotos ? areaPhotos[key as keyof typeof areaPhotos] : null;
-  return <div className="wl-photo-with-credit"><div className="wl-photo">{failed === src ? <span>Photo unavailable</span> : <Image src={src} alt={record.image_alt} fill sizes={sizes} onError={() => setFailed(src)} />}</div>{credit && <PhotoCredit photo={credit} />}</div>;
+  return <div className="wl-photo-with-credit"><div className="wl-photo">{failed === src ? <span>Photo unavailable</span> : <LandingImage src={src} alt={record.image_alt} fill sizes={sizes} onError={() => setFailed(src)} />}</div>{credit && <PhotoCredit photo={credit} />}</div>;
 }
 function LocationMap({ embed, name, place, directions }: { embed: string; name: string; place?: string | null; directions?: string | null }) {
   const [loaded, setLoaded] = useState(false);
@@ -31,12 +31,7 @@ export function LocationLoading() {
   return <div className="website-location wl-loading" aria-busy="true"><section id="how-to-go" className="coast-section"><h2>Find your way here.</h2><p role="status">Loading arrival information…</p></section><section id="nearby" className="coast-section"><h2>A little beyond your stay.</h2><p>Preparing the local guide…</p></section></div>;
 }
 export function LocationSections({ content: initialContent, unavailable: initialUnavailable = false, showHotelCard = true, showNearby = true, nearbyIntro, contact, photo, label }: { content: LocationContent; unavailable?: boolean; showHotelCard?: boolean; showNearby?: boolean; nearbyIntro?: string; contact?: ReactNode; photo?: LocationPhoto | null; label?: string }) {
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ attempt: number; data: LocationContent | null } | null>(null);
-  const recovery = initialUnavailable && result?.attempt === attempt ? result : null;
-  const content = recovery?.data ?? initialContent;
-  const retrying = initialUnavailable && !recovery;
-  const unavailable = recovery?.data === null;
+  const { content, retrying, unavailable, retry } = usePublicRecovery(initialContent, initialUnavailable, "/api/location", isLocationResponse);
   const [category, setCategory] = useState("all"), [query, setQuery] = useState(""), [selectedRoute, setSelectedRoute] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   const [mapView, setMapView] = useState(false);
@@ -66,34 +61,6 @@ export function LocationSections({ content: initialContent, unavailable: initial
   const selectedPlace = places.find(place => place.id === selectedPlaceId);
   const placeEmbed = selectedPlace && hotel ? nearbyPlaceMap(selectedPlace, hotel) : null;
   const guideEmbed = placeEmbed ?? embed;
-  // A failed read can outlive the outage in the cached homepage. Recheck it once,
-  // then only on explicit retry. An unpublished guide is a valid empty result.
-  useEffect(() => {
-    if (!initialUnavailable) return;
-    const controller = new AbortController();
-    const timeout = window.setTimeout(() => controller.abort(), 10000);
-    let active = true;
-    async function reload() {
-      let data: LocationContent | null = null;
-      try {
-        const response = await fetchPublic("/api/location", { cache: "no-store", signal: controller.signal });
-        const body = await readResponse(response);
-        if (response.ok && isLocationResponse(body.data)) data = body.data;
-      } catch {
-        // Leave the manual retry available for transport and parsing failures.
-      } finally {
-        window.clearTimeout(timeout);
-        if (active) setResult({ attempt, data });
-      }
-    }
-    // Let a discarded hydration mount clean up before starting a request.
-    queueMicrotask(() => { if (active) void reload(); });
-    return () => {
-      active = false;
-      window.clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [initialUnavailable, attempt]);
   function openGuide() {
     if (!guide.current || guide.current.open) return;
     setMapView(false);
@@ -141,11 +108,12 @@ export function LocationSections({ content: initialContent, unavailable: initial
           </header>
           {!hotel ? (
             <div className="location-recovery">
+              {(unavailable || retrying) && label && <strong>{label}</strong>}
               <p role={unavailable ? "alert" : "status"}>
-                {retrying ? "Checking for directions…" : unavailable ? "We couldn’t load the map and directions." : "Directions will be available here soon."}
+                {retrying ? "Checking for directions…" : unavailable ? "Try again for the map and directions." : "Directions will be available here soon."}
               </p>
               {(unavailable || retrying || contact) && <div className="wl-empty-actions">
-                {(unavailable || retrying) && <button type="button" className="location-guide-toggle" disabled={retrying} onClick={() => setAttempt(value => value + 1)}>
+                {(unavailable || retrying) && <button type="button" className="location-guide-toggle" disabled={retrying} onClick={retry}>
                   <RotateCw size={16} aria-hidden="true" />{retrying ? "Loading…" : "Try again"}
                 </button>}
                 {contact && <a href="#contact" className="wl-text-link">Contact Front Desk <ArrowUpRight size={16} aria-hidden="true" /></a>}
