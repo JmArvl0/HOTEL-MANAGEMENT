@@ -76,3 +76,22 @@ it("keeps a confirmed payment receipt when refreshing the ledger fails", async (
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(document.body.textContent).not.toContain("private refresh exception");
 });
+
+it("keeps towel and pillow quantities distinct in the shared Front Desk note", async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({ data: [] }));
+  vi.stubGlobal("fetch", fetcher);
+  render(<GuestRequestForm reservations={[{ id: "stay-fixture", confirmation_number: null, room_type: "Garden Twin" }]}
+    options={[{ value: "extra_towels", label: "Extra towels" }, { value: "extra_pillows", label: "Extra pillows" }]} />);
+  fireEvent.click(screen.getByRole("button", { name: "Make a request" }));
+  fireEvent.click(screen.getByLabelText("Extra towels"));
+  fireEvent.click(screen.getByRole("button", { name: "Extra towels quantity, 1" }));
+  const increase = screen.getByRole("button", { name: "Increase quantity" });
+  fireEvent.click(increase);
+  fireEvent.keyDown(increase, { key: "Escape" });
+  expect(screen.queryByRole("button", { name: "Increase quantity" })).toBeNull();
+  fireEvent.click(screen.getByLabelText("Extra pillows"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "After lunch" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
+  await screen.findByText(/Submitted — Front Desk/);
+  expect(JSON.parse(fetcher.mock.calls[0][1].body).description).toBe("Extra towels × 2, Extra pillows × 1\nAfter lunch");
+});

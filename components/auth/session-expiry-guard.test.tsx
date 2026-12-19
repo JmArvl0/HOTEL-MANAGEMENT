@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   formatSessionCountdown,
   SessionExpiryGuard,
@@ -36,6 +36,15 @@ describe("SessionExpiryGuard", () => {
     expect(timer.textContent).toBe("24:35");
     expect(screen.queryByText(/Session:|remaining|Time left/i)).toBeNull();
     expect(sessionCountdownLabel((24 * 60 + 35) * 1000)).toBe("Session expires in 24 minutes and 35 seconds.");
+  });
+
+  it("hides the guest timer but still blocks access on expiry", () => {
+    vi.useFakeTimers();
+    const { container } = render(<SessionExpiryGuard showCountdown={false} expiresAt={new Date(Date.now() + 1800000).toISOString()} />);
+    expect(container.querySelector(".session-countdown")).toBeNull();
+    act(() => vi.advanceTimersByTime(1800000));
+    expect(screen.getByText("Session expired")).toBeTruthy();
+    expect(container.querySelector(".session-countdown")).toBeNull();
   });
 
   it("blocks the application after expiry and offers only sign-in recovery", () => {

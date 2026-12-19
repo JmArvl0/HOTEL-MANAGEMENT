@@ -37,6 +37,16 @@ progress, next action, verified payments and saved preferences. Small linked row
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
+The five guest workspaces share heading, reference, folio and service styles in
+`components/customer/guest-experience.css`. Payments pairs the remaining balance with an
+icon and text instead of a percentage. Rewards uses static metallic tier faces,
+checkmarked benefits and a collapsible program guide. Guest dialogs use ivory
+headers and a soft navy backdrop. Profile and Security use full-page navigation.
+Guest service, ride, pickup and reservation change forms use a centered bottom
+sheet on desktop and a full-width bottom sheet on mobile. Keep cancellation
+confirmation centered. Use anchored quantity controls for towels and pillows.
+Password creation shows criteria met and confirmation separately. The count
+describes rule completion only.
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.

@@ -258,35 +258,6 @@ describe("CustomerShell notification bell", () => {
 });
 
 describe("CustomerShell account menu", () => {
-  // Account security used to be a link to /account/settings, which navigated the
-  // guest away mid-task. It now opens the dialog in place.
-  it("opens Account security in a dialog instead of navigating to the settings page", async () => {
-    const { container } = renderShell(seed, { data: seed, hasPassword: true, email: "ava@example.invalid" });
-
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    expect(container.querySelector('.customer-account-popover a[href="/account/settings"]')).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Account security" }));
-
-    expect(await screen.findByRole("dialog", { name: "Account security" })).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Notification sound on" })).toBeTruthy();
-    expect(await screen.findByLabelText("Current password")).toBeTruthy();
-    // The popover closed on the same click that opened the dialog.
-    expect(container.querySelector(".customer-account-popover")).toBeNull();
-  });
-
-  it("closes the dialog with Escape and leaves the page content mounted", async () => {
-    renderShell();
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    fireEvent.click(screen.getByRole("button", { name: "Account security" }));
-    await screen.findByRole("dialog", { name: "Account security" });
-
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Account security" })).toBeNull());
-    expect(screen.getByText("Stay content")).toBeTruthy();
-  });
-
   it("renders the account menu as an undimmed dropdown popover, not a modal", () => {
     const { container } = renderShell();
 
@@ -304,43 +275,10 @@ describe("CustomerShell account menu", () => {
     expect(document.querySelector(".dialog-backdrop")).toBeNull();
   });
 
-  it("opens My Profile in a modal dialog when My Profile row is clicked, without navigating away", async () => {
-    const { container } = renderShell();
-
-    fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    const profileRow = screen.getByRole("link", { name: /My Profile/ });
-    expect(profileRow.getAttribute("href")).toBe("/account/profile");
-
-    // Click My Profile row
-    fireEvent.click(profileRow);
-
-    // Popover closes
-    expect(container.querySelector(".customer-account-popover")).toBeNull();
-
-    // Modal dialog opens
-    const dialog = await screen.findByRole("dialog", { name: "My Profile" });
-    expect(dialog).toBeTruthy();
-    expect(dialog.getAttribute("aria-modal")).toBe("true");
-
-    // Backdrop exists for modal viewing
-    expect(document.querySelector(".dialog-backdrop")).toBeTruthy();
-
-    // Contains editable profile fields
-    expect(screen.getByLabelText(/Full Name/)).toBeTruthy();
-    expect(screen.getByLabelText(/Email Address/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Save Changes/ })).toBeTruthy();
-  });
-
-  it("closes the My Profile dialog with Escape and leaves the page content mounted", async () => {
+  it("links to the full account workspace without a dialog", () => {
     renderShell();
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
-    fireEvent.click(screen.getByRole("link", { name: /My Profile/ }));
-    await screen.findByRole("dialog", { name: "My Profile" });
-
-    fireEvent.keyDown(document, { key: "Escape" });
-
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "My Profile" })).toBeNull());
-    expect(screen.getByText("Stay content")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/account/profile");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
-

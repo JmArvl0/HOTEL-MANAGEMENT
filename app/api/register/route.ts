@@ -1,9 +1,9 @@
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import { authRequestBudget } from "@/lib/auth-request-budget";
-import { bcryptPassword, phoneInput } from "@/lib/input-validation";
+import { newPasswordSchema, confirmPasswordSchema, phoneInput } from "@/lib/input-validation";
 import bcrypt from"bcryptjs";import{z}from"zod";import{supabase}from"@/lib/supabase";
-const schema=z.object({firstName:z.string().trim().min(1).max(80),lastName:z.string().trim().min(1).max(80),phone:phoneInput,email:z.string().trim().email().max(200),password:bcryptPassword(8),confirmPassword:z.string().min(8,"Repeat your password in the Confirm password field.").max(128,"Use no more than 128 characters to confirm your password.")}).refine((value)=>value.password===value.confirmPassword,{message:"Please enter the same password in both fields.",path:["confirmPassword"]});
+const schema=z.object({firstName:z.string().trim().min(1).max(80),lastName:z.string().trim().min(1).max(80),phone:phoneInput,email:z.string().trim().email().max(200),password:newPasswordSchema,confirmPassword: confirmPasswordSchema}).refine((value)=>value.password===value.confirmPassword,{message:"Please enter the same password in both fields.",path:["confirmPassword"]});
 export async function POST(request:Request){
  if(!supabase)return publicJson({error:"Registration is unavailable."},{status:503});
  // Named so an operator can locate a failure from the platform log alone.

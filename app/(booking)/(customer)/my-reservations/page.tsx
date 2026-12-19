@@ -1,3 +1,4 @@
+import { BookingReference } from "@/components/booking/booking-reference";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Search, Users } from "lucide-react";
@@ -55,8 +56,8 @@ export default async function MyReservationsPage({
       <section className="customer-page-title split">
         <div>
           <p className="eyebrow">My reservations</p>
-          <h1>Your stay history, clearly arranged.</h1>
-          <p>Find an upcoming visit, manage your current stay, or revisit completed and cancelled reservations.</p>
+          <h1>My reservations</h1>
+          <p>Review your dates, manage a stay or find a past booking.</p>
         </div>
         <Link className="btn btn-accent" href="/account/find-room">Book another stay</Link>
       </section>
@@ -132,7 +133,7 @@ export default async function MyReservationsPage({
                                 ? <StatusBadge status={reservation.payment_status} size="sm" />
                                 : <StatusBadge status="pending_verification" label="Deposit awaiting verification" size="sm" />}
                             </div>
-                            <p className="reservation-card-reference">{reservation.confirmation_number ?? reservation.id}</p>
+                            <BookingReference value={reservation.confirmation_number ?? reservation.id} />
                             <h3 className="room-title">{reservation.room_type}</h3>
                             <div className="reservation-card-facts">
                               <span><CalendarDays size={15} />{formatStayRange(reservation.check_in, reservation.check_out)}</span>

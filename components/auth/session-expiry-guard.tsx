@@ -48,7 +48,7 @@ const deadlineFromBody = (body: unknown) => {
   return typeof data?.expiresAt === "string" && Number.isFinite(Date.parse(data.expiresAt)) ? data.expiresAt : null;
 };
 
-export function SessionExpiryGuard({ expiresAt }: { expiresAt?: string | null }) {
+export function SessionExpiryGuard({ expiresAt, showCountdown = true }: { expiresAt?: string | null; showCountdown?: boolean }) {
   const [deadline, setDeadline] = useState(expiresAt ?? null);
   const hydrated = useHydrated();
   const [now, setNow] = useState(Date.now);
@@ -129,7 +129,7 @@ export function SessionExpiryGuard({ expiresAt }: { expiresAt?: string | null })
     };
   }, [expired]);
 
-  if (!deadline) return null;
+  if (!deadline || (!showCountdown && (!expired || cookieOn === false))) return null;
   // Session policy suspended by the admin: subtle text-style indicator in the
   // countdown slot — never a dialog, never a block.
   if (cookieOn === false) return (
@@ -148,10 +148,10 @@ export function SessionExpiryGuard({ expiresAt }: { expiresAt?: string | null })
   }
   const tone = sessionCountdownTone(remaining);
   return <>
-    <span className={`session-countdown session-countdown--${tone}`} aria-label={sessionCountdownLabel(remaining)} aria-live="off">
+    {showCountdown && <span className={`session-countdown session-countdown--${tone}`} aria-label={sessionCountdownLabel(remaining)} aria-live="off">
       <Clock3 size={14} aria-hidden="true" />
       <span aria-hidden="true">{formatSessionCountdown(remaining)}</span>
-    </span>
+    </span>}
     {expired ? createPortal(
       <div className="session-expired-backdrop">
         <section className="session-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-description">

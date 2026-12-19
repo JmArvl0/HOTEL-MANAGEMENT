@@ -1,5 +1,6 @@
 "use client";
 
+import { PasswordOptions } from "@/components/account/password-options";
 import { Modal } from "./Modal";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SoundToggleRow } from "@/components/ui/sound-toggle";
@@ -14,7 +15,7 @@ export function SettingsDialog({ isOpen, onClose }: { isOpen: boolean; onClose: 
       isOpen={isOpen}
       onClose={onClose}
       title="Settings"
-      description="Appearance and password for your account."
+      description="Manage appearance, notification sound and security."
       size="sm"
       headerVariant="branded"
     >
@@ -24,8 +25,7 @@ export function SettingsDialog({ isOpen, onClose }: { isOpen: boolean; onClose: 
           <ThemeToggle />
         </div>
         <SoundToggleRow />
-        <h3>Password</h3>
-        <PasswordForm />
+        <PasswordOptions><PasswordForm /></PasswordOptions>
       </div>
     </Modal>
   );

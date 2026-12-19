@@ -1,4 +1,5 @@
 "use client";
+import { PasswordOptions } from "@/components/account/password-options";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { Modal } from "@/components/ui/Modal";
@@ -21,14 +22,13 @@ export function AccountSecurityDialog({ isOpen, onClose }: { isOpen: boolean; on
       isOpen={isOpen}
       onClose={onClose}
       title="Account security"
-      description="Manage your password and choose whether Haven plays a notification sound."
+      description="Manage notification sound and sign-in settings."
       size="sm"
       headerVariant="branded"
     >
       <div className="settings-body">
         <SoundToggleRow />
-        <h3>Password</h3>
-        <GuestPassword />
+        <PasswordOptions><GuestPassword /></PasswordOptions>
       </div>
     </Modal>
   );

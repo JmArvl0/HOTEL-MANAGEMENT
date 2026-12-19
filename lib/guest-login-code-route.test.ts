@@ -35,7 +35,7 @@ vi.mock("@/lib/security-policy", () => ({
 const post = (body: object) => new Request("https://hotel.example.invalid/api", { method: "POST", body: JSON.stringify(body) });
 const guest = { email: "ava@example.invalid", role: "guest", active: true, recovery_required: false };
 const finishLater = async () => { for (const task of state.later.splice(0)) await task(); };
-const passwords = { newPassword: "a long passphrase", confirmPassword: "a long passphrase" };
+const passwords = { newPassword: "Example-Guest42", confirmPassword: "Example-Guest42" };
 const signIn = (minutesAgo: number, user = {}) => state.session.mockResolvedValue({ signedInAt: Date.now() - minutesAgo * 60_000, user: { id: "guest-1", role: "guest", ...user } });
 
 beforeEach(() => {

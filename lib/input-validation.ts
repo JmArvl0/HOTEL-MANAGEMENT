@@ -1,3 +1,4 @@
+import { passwordProblem, PASSWORD_MIN } from "./password-policy";
 import parsePhoneNumber from "libphonenumber-js/min";
 import { z } from "zod";
 
@@ -29,10 +30,11 @@ export function pesoAmount(min: number, max: number) {
     .refine(value => /^-?[0-9]+(?:\.[0-9]{1,2})?$/.test(String(value)), "Use an amount with at most two decimal places."));
 }
 
-export const bcryptPassword = (minimum: number) => z.string()
-  .min(minimum, `Use at least ${minimum} characters for your password.`)
-  .refine(password => new TextEncoder().encode(password).length <= 72,
-    "This password is too long. Use a shorter password; some characters take more space.");
+export const newPasswordSchema = z.string().superRefine((value, ctx) => {
+  const message = passwordProblem(value);
+  if (message) ctx.addIssue({ code: "custom", message });
+});
+export const confirmPasswordSchema = z.string().min(PASSWORD_MIN).max(128);
 
 export function normalizePhone(value: string): string | null {
   const raw = value.trim();

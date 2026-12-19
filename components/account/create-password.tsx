@@ -5,9 +5,10 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { confirmLoginCode, requestLoginCode, spentCode } from "@/components/auth/guest-login-code";
+import { NewPasswordFields } from "./guest-password-fields";
 import { PasswordForm } from "@/components/account/account-forms";
 import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
-import { FormFieldError, focusFirstFormError, formFieldProps, type FormFieldErrors } from "@/components/ui/form-field-errors";
+import { focusFirstFormError, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 
@@ -61,10 +62,9 @@ export function CreatePasswordForm({ email, onCreated, onCancel }: { email: stri
   }
 
   return <>
-    <form ref={form} className="account-form" onSubmit={submit} hidden={Boolean(code)}>
+    <form ref={form} className="account-form" onChange={() => { setFields({}); setError(""); }} onSubmit={submit} hidden={Boolean(code)}>
       <div className="account-form-grid single">
-        <label>New password<input name="newPassword" type="password" minLength={8} maxLength={128} autoComplete="new-password" required aria-describedby="create-password-hint" {...formFieldProps(fields, "newPassword", "create-password")} /><small id="create-password-hint">At least 8 characters.</small><FormFieldError errors={fields} field="newPassword" prefix="create-password" /></label>
-        <label>Confirm new password<input name="confirmPassword" type="password" minLength={8} maxLength={128} autoComplete="new-password" required {...formFieldProps(fields, "confirmPassword", "create-password")} /><FormFieldError errors={fields} field="confirmPassword" prefix="create-password" /></label>
+        <NewPasswordFields fields={fields} prefix="create-password" />
       </div>
       {error && <p className="booking-error" role="alert">{error}</p>}
       <div className="create-password-actions">

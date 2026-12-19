@@ -3,7 +3,7 @@ import { buildPasswordChangedEmail, buildPrivilegedResetEmail } from "@/lib/otp-
 import { sendAccountEmail } from "@/lib/otp-transport";
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
-import { bcryptPassword } from "@/lib/input-validation";
+import { newPasswordSchema, confirmPasswordSchema } from "@/lib/input-validation";
 import { createHash } from "node:crypto";
 
 import bcrypt from "bcryptjs";
@@ -11,8 +11,8 @@ import { z } from "zod";
 import { supabase } from "@/lib/supabase";
 
 const schema = z.object({
-  password: bcryptPassword(12),
-  confirmPassword: z.string().min(12).max(128),
+  password: newPasswordSchema,
+  confirmPassword: confirmPasswordSchema,
 }).refine((v) => v.password === v.confirmPassword, { message: "Please enter the same password in both fields.", path: ["confirmPassword"] });
 
 /** Set a new password from a one-time recovery link. The RPC logs every completion. */

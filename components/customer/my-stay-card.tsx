@@ -1,3 +1,4 @@
+import { BookingReference } from "@/components/booking/booking-reference";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
@@ -8,7 +9,7 @@ import { StayProgress } from "./stay-progress";
 export type MyStayCardData = {
   roomType: string; roomNumber?: string | null; photo?: string; dates: string;
   guests: number; status: string; stage: "held" | "payment" | "verification" | "confirmed";
-  reference?: string; nextTitle: string; nextDetail: string; action: string; href: string;
+  arrivalDays?: number; reference?: string; nextTitle: string; nextDetail: string; action: string; href: string;
   total: number; paid: number; balance: number; deposit: number; due: string;
   preferences?: string[]; submitted?: number; credit?: number;
 };
@@ -16,11 +17,13 @@ export type MyStayCardData = {
 export function MyStayCard({ stay, children }: { stay: MyStayCardData; children?: React.ReactNode }) {
   return <article className="my-stay-card" aria-label={stay.status === "Room held" ? "Booking in progress" : "My next stay"}>
     <div className="my-stay-room">
-      {stay.photo && <div className="my-stay-image"><Image src={stay.photo} alt={`${stay.roomType} representative room photo`} fill sizes="(max-width: 680px) 100vw, 280px" unoptimized={roomPhotoNeedsDirectUrl(stay.photo)} /></div>}
+      {stay.photo && <div className="my-stay-image"><Image src={stay.photo} alt={`${stay.roomType} representative room photo`} fill sizes="(max-width: 680px) 100vw, 420px" unoptimized={roomPhotoNeedsDirectUrl(stay.photo)} /></div>}
       <div className="my-stay-room-copy">
         <span className="my-stay-status">{stay.status}</span>
+        {stay.arrivalDays != null && stay.arrivalDays >= 0 && <span className="stay-arrival">{stay.arrivalDays === 0 ? "Check-in today" : stay.arrivalDays === 1 ? "Check-in tomorrow" : "Arriving in " + stay.arrivalDays + " days"}</span>}
         <h2>{stay.roomType}{stay.roomNumber && <small>Room {stay.roomNumber}</small>}</h2>
-        <p>{stay.dates}</p><p>{stay.guests} guest{stay.guests === 1 ? "" : "s"}{stay.reference && <> · {stay.reference}</>}</p>
+        <p>{stay.dates}</p><p>{stay.guests} guest{stay.guests === 1 ? "" : "s"}</p>
+        {stay.reference && <BookingReference value={stay.reference} />}
       </div>
     </div>
     <StayProgress stage={stay.stage} />
