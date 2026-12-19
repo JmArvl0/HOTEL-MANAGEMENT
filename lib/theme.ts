@@ -32,45 +32,70 @@ if (typeof window !== "undefined" && window.matchMedia) {
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { apply(storedMode()); emit(); });
 }
 
-export function setMode(next: ThemeMode, event?: { clientX?: number; clientY?: number; currentTarget?: EventTarget | null }) {
-  const from = currentTheme();
+type ThemeTrigger = { currentTarget?: EventTarget | null; clientX?: number; clientY?: number; timeStamp?: number };
+let active: ViewTransition | undefined;
+let pending: ThemeMode | undefined;
+let slowCapture = false;
+
+export function setMode(next: ThemeMode, event?: ThemeTrigger) {
   const to = effectiveTheme(next, osDark());
   const commit = () => {
-    try { window.localStorage.setItem(THEME_KEY, next); } catch { /* private mode: theme still applies for this session */ }
+    pending = undefined;
+    try { window.localStorage.setItem(THEME_KEY, next); } catch { /* Storage can be unavailable. */ }
     apply(next);
     emit();
   };
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => { ready: Promise<void>; updateCallbackDone: Promise<void>; finished: Promise<void> } };
-  const canAnimate = typeof doc.startViewTransition === "function" && !doc.hidden && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  if (!canAnimate || from === to) { commit(); return; }
-
-  // Ripple origin: the pointer, else the button's centre, else the viewport centre.
-  let x = window.innerWidth / 2, y = window.innerHeight / 2;
+  // A second activation always wins, even if the browser still owes us the
+  // first snapshot callback. Never queue animations or replay a stale theme.
+  if (active) {
+    active.skipTransition?.();
+    commit();
+    return;
+  }
+  const device = navigator as Navigator & { deviceMemory?: number; connection?: { saveData?: boolean } };
+  const start = performance.now();
   const target = event?.currentTarget;
-  if (event?.clientX || event?.clientY) { x = event.clientX ?? x; y = event.clientY ?? y; }
-  else if (target instanceof Element) { const r = target.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
-  const radius = Math.ceil(Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y)));
+  if (!document.startViewTransition || document.hidden || currentTheme() === to || slowCapture ||
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || device.connection?.saveData ||
+      (device.deviceMemory ?? 8) <= 2 || navigator.hardwareConcurrency <= 2 ||
+      window.innerWidth * window.innerHeight * window.devicePixelRatio ** 2 > 5_000_000 ||
+      (event?.timeStamp && start - event.timeStamp > 50)) {
+    commit();
+    return;
+  }
 
   const root = document.documentElement;
-  root.style.setProperty("--theme-x", `${Math.round(x)}px`);
-  root.style.setProperty("--theme-y", `${Math.round(y)}px`);
-  root.style.setProperty("--theme-r", `${radius}px`);
-  root.dataset.themeTransition = to === "dark" ? "expand" : "shrink";
+  const ink = document.createElement("div");
+  ink.className = "theme-ink-wash";
+  ink.setAttribute("aria-hidden", "true");
+  const rect = target instanceof Element ? target.getBoundingClientRect() : null;
+  ink.style.left = (rect ? rect.left + rect.width / 2 : event?.clientX ?? window.innerWidth / 2) + "px";
+  ink.style.top = (rect ? rect.top + rect.height / 2 : event?.clientY ?? window.innerHeight / 2) + "px";
+  root.dataset.themeTransition = "ink";
+  pending = next;
+  const cleanup = () => {
+    if (pending) commit();
+    active = undefined;
+    ink.remove();
+    delete root.dataset.themeTransition;
+  };
   try {
-    const transition = doc.startViewTransition!(commit);
-    // Chrome rejects EVERY lifecycle promise on abort (hidden tab, snapshot
-    // capture failure, superseded transition) — an unhandled one surfaces as
-    // a global InvalidStateError even though the theme already applied.
-    transition.ready.catch(() => {});
-    transition.updateCallbackDone.catch(() => {});
-    transition.finished.catch(() => {}).finally(() => {
-      delete root.dataset.themeTransition;
-      for (const prop of ["--theme-x", "--theme-y", "--theme-r"]) root.style.removeProperty(prop);
+    const transition = document.startViewTransition(() => {
+      if (!pending) return;
+      commit();
+      document.body.append(ink);
     });
+    active = transition;
+    transition.ready.then(() => {
+      if (performance.now() - start > 90) {
+        slowCapture = true;
+        transition.skipTransition();
+      }
+    }).catch(() => {});
+    transition.updateCallbackDone.catch(() => {});
+    transition.finished.then(cleanup, cleanup);
   } catch {
-    // Browser refused to start the transition (document not fully active,
-    // navigation in flight, etc.) — apply the theme without animation.
-    commit();
+    cleanup();
   }
 }
 
@@ -79,5 +104,5 @@ export function useTheme() {
   // the pre-paint script in app/layout.tsx has already added .theme-light for every
   // account without an explicit dark choice, and the store re-reads right after hydration.
   const theme = useSyncExternalStore(subscribe, currentTheme, () => "dark" as Theme);
-  return { theme, setMode, toggle: (event?: Parameters<typeof setMode>[1]) => setMode(currentTheme() === "dark" ? "light" : "dark", event) };
+  return { theme, setMode, toggle: (event?: Parameters<typeof setMode>[1]) => setMode((pending ? effectiveTheme(pending, osDark()) : currentTheme()) === "dark" ? "light" : "dark", event) };
 }

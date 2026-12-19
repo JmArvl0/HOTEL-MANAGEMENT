@@ -268,16 +268,6 @@ Where a rule does not carry a family prefix it is base shell furniture
 .app-shell .sidebar-backdrop{position:fixed;inset:0;z-index:19;border:0;background:#00000059;display:none}
 @media(max-width:1000px){.app-shell .sidebar-backdrop{display:block}}
 html:not(.theme-light) body{background:#111827}
-::view-transition-old(root){animation:none;mix-blend-mode:normal}
-::view-transition-new(root){animation:none;mix-blend-mode:normal}
-html[data-theme-transition="expand"]::view-transition-old(root){z-index:1}
-html[data-theme-transition="expand"]::view-transition-new(root){z-index:9999;animation:theme-expand 500ms cubic-bezier(.4,0,.2,1) forwards}
-html[data-theme-transition="shrink"]::view-transition-old(root){z-index:9999;animation:theme-shrink 500ms cubic-bezier(.4,0,.2,1) forwards}
-html[data-theme-transition="shrink"]::view-transition-new(root){z-index:1}
-.theme-toggle-btn{view-transition-name:theme-toggle-btn}
-::view-transition-group(theme-toggle-btn){z-index:10000}
-::view-transition-old(theme-toggle-btn){display:none}
-::view-transition-new(theme-toggle-btn){animation:none;mix-blend-mode:normal}
 .app-shell .theme-toggle{color:#fcd34d;transition:color .3s ease,transform .15s ease}
 .app-shell .theme-toggle:active{transform:scale(.9)}
 .theme-toggle-icon{transition:transform .5s ease}
@@ -2509,8 +2499,6 @@ tr:last-child td{border-bottom: none}
 .table-scroll{border-radius: 12px;border: 1px solid var(--line);background: var(--surface)}
 tbody tr:hover{background: var(--surface-hover)}
 @keyframes havenToastIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
-@keyframes theme-expand{from{clip-path:circle(0px at var(--theme-x,50%) var(--theme-y,50%))}to{clip-path:circle(var(--theme-r,150vmax) at var(--theme-x,50%) var(--theme-y,50%))}}
-@keyframes theme-shrink{from{clip-path:circle(var(--theme-r,150vmax) at var(--theme-x,50%) var(--theme-y,50%))}to{clip-path:circle(0px at var(--theme-x,50%) var(--theme-y,50%))}}
 @keyframes arrival-approval-in{from{opacity:0;transform:translateY(4px)}}
 @keyframes proof-spin{to{transform:rotate(360deg)}}
 @keyframes insightsTabIn{from{opacity:0}to{opacity:1}}

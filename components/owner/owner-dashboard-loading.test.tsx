@@ -26,6 +26,8 @@ describe("Owner dashboard section loading", () => {
     render(<OwnerDashboardClient user={{ id: "owner-1", name: "Owner", role: "owner" }} />);
 
     await waitFor(() => expect(screen.getByText("Owner overview")).toBeTruthy());
+    const executive = screen.getByRole("button", { name: "Executive" });
+    if (executive.getAttribute("aria-expanded") === "false") fireEvent.click(executive);
     fireEvent.click(screen.getByRole("button", { name: "Executive Operations" }));
     expect(screen.getByText("Loading executive records…")).toBeTruthy();
     await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/owner/data?section=operations", { cache: "no-store" }));
@@ -42,6 +44,8 @@ describe("Owner dashboard section loading", () => {
     render(<OwnerDashboardClient user={{ id: "owner-1", name: "Owner", role: "owner" }} />);
 
     await waitFor(() => expect(screen.getByText("Owner overview")).toBeTruthy());
+    const executive = screen.getByRole("button", { name: "Executive" });
+    if (executive.getAttribute("aria-expanded") === "false") fireEvent.click(executive);
     fireEvent.click(screen.getByRole("button", { name: "Executive Operations" }));
     await waitFor(() => expect(screen.getByText("Executive data unavailable")).toBeTruthy());
     expect(screen.queryByText("0%")).toBeNull();
@@ -61,6 +65,8 @@ describe("Owner dashboard section loading", () => {
     render(<OwnerDashboardClient user={{ id: "owner-1", name: "Owner", role: "owner" }} />);
 
     await waitFor(() => expect(screen.getByText("Owner overview")).toBeTruthy());
+    const executive = screen.getByRole("button", { name: "Executive" });
+    if (executive.getAttribute("aria-expanded") === "false") fireEvent.click(executive);
     fireEvent.click(screen.getByRole("button", { name: "Executive Operations" }));
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: "Departments" }));

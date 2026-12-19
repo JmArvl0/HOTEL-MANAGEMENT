@@ -626,8 +626,9 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-queue-group > header p, .hk-queue-main small) { font-size: .75rem; }
   .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-routine-priority, .hk-task-timing) { display: none; }
   .app-shell.housekeeping-shell .hk-worker-queue .hk-mobile-timing { display: block; }
-  .app-shell.housekeeping-shell .sidebar.open .hk-mobile-more {
+  .app-shell.housekeeping-shell .account-sidebar[data-mobile] .hk-mobile-more {
     display: grid;
+    overflow-y: auto;
     gap: 6px;
     align-content: start;
     padding: 12px;

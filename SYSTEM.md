@@ -1945,12 +1945,11 @@ A single route renders the right client by role: `owner` → OwnerDashboardClien
 AdminDashboardClient, everything else (manager, front_desk, housekeeping, maintenance, accounting)
 → ManagerDashboardClient. The operational client is one screen whose **navigation is gated per role**
 (client-side mirror of permissions) and organized into **collapsible sidebar categories** —
-Workspace, Front Office, Operations, Finance, Management (manager-only; it auto-hides for every
-other role, as does any category RBAC empties). The active module's category is always expanded
-(its page can never be hidden inside a collapsed group); a category's open/closed choice persists
-per browser in `localStorage["haven-sidebar-groups"]`, alongside the rail toggle
-`haven-sidebar-collapsed`. Grouping is presentational — the `access` map and per-module role gates
-are unchanged. Workspaces offered per role:
+Workspace, Front Office, Operations, Cashiering and Management. Empty groups are
+omitted and single destinations can appear directly in the list. The active page
+opens its group on navigation unless already visible as a shortcut. The user can
+collapse the group. Grouping does not grant access or replace per-module gates.
+Workspaces offered per role:
 
 | Role | Sections offered |
 |---|---|
@@ -2055,7 +2054,7 @@ share the same visual notification component family as the customer portal. Owne
 Administrator retain shared transient toasts but have no persistent notification source; audit,
 health, and governance records are not repurposed as notifications.
 
-1. **Sidebar module badge = pending actionable workload.** A compact amber pill (`nav-badge`,
+1. **Sidebar module badge = pending actionable workload.** A compact amber pill (`sn-count`,
    capped `99+`, absent at 0) on a module whose queue holds work the *current role can act on*:
    Guest Requests (front desk/manager: pending submission batches, i.e. distinct `batch_id` with
    `approval_status='pending'`, matching the panel's "Awaiting approval" card; housekeeping/
@@ -2110,20 +2109,20 @@ Admin and Owner get dedicated governance screens (§7.10).
 
 Both governance clients use the same collapsible category sidebar as the operational client
 (§7.9): Admin groups its modules into Workspace · Accounts · Configuration · Governance, Owner into
-Executive · Governance · Catalog. The active module's category is always expanded and each client
-persists its own open/closed choices (`localStorage["haven-admin-sidebar-groups"]` /
-`["haven-owner-sidebar-groups"]`). Grouping is presentational — every module stays reachable.
+Executive · Governance · Catalog. The Guest shell keeps its links and the staff shells
+retain their own selection handlers. All seven roles use `components/ui/account-sidebar.tsx`.
+Each shell passes only the pages that it permits. Pinned, Recent, All pages and the
+compact category menus resolve stored IDs against that same list. The search
+button uses the existing command palette. Housekeeping keeps its mobile More menu.
 
-All account sidebars share navigation metrics through `app/sidebar-navigation.css`
-(last root stylesheet): 280px expanded / 80px collapsed on desktop, 48px logo and
-click targets, 22px expanded / 24px collapsed module icons. Manager and operational
-roles, Admin, Owner, and the separate Guest shell all use these metrics. Staff
-shells no longer repeat the brand in a property pill. Small logo marks use a cropped
-transparent asset with a white silhouette in dark mode. Mobile drawers retain
-labels regardless of the saved desktop collapse preference.
-Shared account sidebars hide scrollbar tracks/thumbs while preserving their native
-overflow behavior, mouse/trackpad scrolling and keyboard access (including expanded,
-collapsed and mobile views); rules live in `app/sidebar-navigation.css`.
+Expanded reserves 232px. Compact and Auto-hide reserve 72px. The temporary
+Auto-hide panel overlays the workspace. Open the panel from the logo or hover,
+then select a page, move away or press Escape to dismiss it. Assistant use can
+temporarily compact the menu without replacing the saved preference. Desktop
+layout, pins, the six most recent destinations and a group choice are browser
+preferences scoped by role and account under `haven:nav:v1:<role>:<user-id>`.
+The previous collapse and group keys seed the initial preference. Turning off
+Remember stops persisting the layout. Mobile keeps labelled navigation.
 
 - **System Administrator** (internal role `admin`, displayed as "System Administrator" /
   "System Administration" in the UI; `AdminDashboardClient`, `/api/admin/*`): HAVEN's

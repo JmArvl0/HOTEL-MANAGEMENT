@@ -409,18 +409,21 @@ Evidence: `docs/qa/cash-delivery-ui-qa-2026-11-06.md` (CD-02–05).
 
 ## 1. How CSS is loaded (what wins)
 
-**Navigation update (2026-11-03):** The table below is historical; current
-`app/layout.tsx` loads `staff-theme.css` near the end, followed by
-`sidebar-navigation.css` as the final shared navigation layer. It owns sidebar
-metrics for Manager/operational staff, Admin, Owner, and Guest: 280px expanded,
-80px collapsed, 48px targets, 22px expanded / 24px collapsed icons, and 48px
-cropped transparent logo marks. Mobile drawers retain labels even when a desktop
-collapse preference is saved. Staff property pills have been removed. The shared
-small logo uses its original colors in light mode and a white silhouette in dark
-mode; public/auth large logo tiles retain their existing presentation.
-Sidebar scrollbars are hidden with `scrollbar-width:none` and WebKit scrollbar
-rules in that same layer, including staff outer/nav containers, Guest, and the
-reusable navigation shells. Existing overflow, focus and scrolling behavior remain.
+**Account navigation (2026-12-20).** The table below is historical.
+`components/ui/account-sidebar.tsx` renders the shared role menu. The staff
+layout and Guest shell import `app/sidebar-navigation.css`. Expanded uses
+232px with 40px rows. Compact and Auto-hide use a 72px navy rail with
+44px targets. The temporary list overlays the page after 200ms of hover and
+retracts 350ms after pointer exit. Its controls also work by click and keyboard.
+Keep sibling rows stationary when changing the active link. The list scrolls
+natively without a visible scrollbar. Guest drawers use the existing 900px
+breakpoint and staff drawers use 1000px. Housekeeping retains the bottom tabs.
+
+The shared theme toggle uses a brief crossfade with a soft ink wash at the
+control. Animate transform and opacity only. Skip the effect for reduced
+motion, unsupported browsers and constrained devices. Repeated input cancels
+pending motion while preserving the latest theme.
+
 
 `app/layout.tsx` imports, in order — later files win at equal specificity:
 

@@ -1,4 +1,5 @@
 "use client";
+import "./theme-toggle.css";
 import { useId } from "react";
 import { useTheme } from "@/lib/theme";
 

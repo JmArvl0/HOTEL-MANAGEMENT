@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Shared account navigation (2026-12-20, local)
+
+All seven roles now use AccountSidebar with three desktop layouts, a mobile
+drawer, per-account shortcuts and shared ink-fade theme feedback. The
+production build, typecheck, lint and 3,423 tests passed. Edge used sample
+data in a temporary harness. No migration or deployment. See [[2026-12-20 - Shared account navigation]].
+
 ## Guest portal 1A–1E (2026-12-20, local)
 
 Checked-in guests go straight to Request service for their stay. Billing,
