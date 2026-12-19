@@ -97,7 +97,7 @@ export function BookingSearchForm({
     setSubmitting(true);
   }
 
-  const calendar = <StayCalendar hero={hero} checkIn={checkIn} checkOut={checkOut} today={today} onChange={(start, end) => {
+  const calendar = <StayCalendar hero={hero} guests={guests} checkIn={checkIn} checkOut={checkOut} today={today} onChange={(start, end) => {
     setCheckIn(start);
     setCheckOut(end);
     setDateError("");

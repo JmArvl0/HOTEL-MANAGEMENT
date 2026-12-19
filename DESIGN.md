@@ -37,6 +37,9 @@ progress, next action, verified payments and saved preferences. Small linked row
 replace repeated empty metric cards. Controls retain the shared six-pixel radius
 and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
 `components/customer/my-stay.css`; semantic status colors remain independent.
+The stay calendar shows each day's lowest nightly rate under the date (10.5px,
+pine green) and “Full” in amber with the date struck through; day cells grow to
+50px rounded squares when prices are on and a one-line legend sits above Cancel.
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.
