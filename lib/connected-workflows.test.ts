@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import{readFileSync}from"node:fs";import{describe,expect,it}from"vitest";import{canAccess}from"@/lib/permissions";
 const migration=readFileSync("supabase/migrations/20260828050000_connected_hotel_workflows.sql","utf8");
 const confirmationMigration=readFileSync("supabase/migrations/20260828060000_preserve_hold_policy_on_confirmation.sql","utf8");
@@ -6,7 +7,7 @@ const customerCancel=readFileSync("app/api/account/reservations/[id]/cancel/rout
 const changeRequest=readFileSync("app/api/account/reservations/[id]/change-request/route.ts","utf8");
 const resourceRoute=readFileSync("app/api/resources/[resource]/route.ts","utf8");
 const maintenanceActions=readFileSync("app/api/maintenance/orders/[id]/[action]/route.ts","utf8");
-const dashboard=readFileSync("components/manager/manager-dashboard-client.tsx","utf8");
+const dashboard=managerDashboardSource();
 describe("connected hotel workflow schema",()=>{
  it("freezes configurable operational policy on holds and reservations",()=>{expect(migration).toContain("hotel_operational_policies");expect(migration).toContain("booking_holds_policy_snapshot");expect(migration).toContain("reservations_policy_snapshot");expect(migration).toContain("where operational_policy_snapshot is null");expect(confirmationMigration).toContain("h.operational_policy_snapshot")});
  it("gates check-in on confirmation, deposit, hotel-local date, ID, balance, room readiness, and overlap",()=>{for(const gate of["RESERVATION_NOT_CHECKIN_READY","RESERVATION_DEPOSIT_REQUIRED","OUTSIDE_CHECKIN_WINDOW","IDENTITY_VERIFICATION_REQUIRED","REMAINING_BALANCE_REQUIRED","ROOM_NOT_READY","ROOM_UNDER_MAINTENANCE","ROOM_ALREADY_ASSIGNED"])expect(migration).toContain(gate);expect(checkIn).toContain('p_staff_user_id:session.user.id')});

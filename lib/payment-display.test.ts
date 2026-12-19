@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
@@ -62,10 +63,7 @@ describe("Staff payment history", () => {
   });
 
   it("keeps status badges with a read-only details action", () => {
-    const source = readFileSync(
-      "components/manager/manager-dashboard-client.tsx",
-      "utf8",
-    );
+    const source = managerDashboardSource();
     expect(source).toContain("Reservation / guest");
     expect(source).toContain(
       "Search by guest name, reservation code, or reference number...",

@@ -6,6 +6,7 @@
 //
 // NOTE: every non-ASCII value below is written as a unicode escape so this
 // file stays pure ASCII and can never carry the bytes it guards against.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -71,7 +72,7 @@ describe("utf-8 mojibake guard", () => {
   });
 
   it("the repaired files carry proper single-codepoint punctuation", () => {
-    const dashboard = readFileSync(join(process.cwd(), "components/manager/manager-dashboard-client.tsx"), "utf8");
+    const dashboard = managerDashboardSource();
     const detail = readFileSync(join(process.cwd(), "components/customer/reservation-detail-view.tsx"), "utf8");
     for (const text of [dashboard, detail]) {
       expect(text).toContain(MIDDOT);

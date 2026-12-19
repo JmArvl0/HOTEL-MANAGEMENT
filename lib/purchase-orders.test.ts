@@ -3,6 +3,7 @@
 // for: a draft means draft — the route can only ever write status 'draft',
 // unit costs are re-read server-side, an audit row records creation, and no
 // code path submits or sends anything to a vendor.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -158,7 +159,7 @@ describe("action route contracts", () => {
 
 describe("surface contracts", () => {
   it("keeps Hotel delivery history and receiving in the Inventory section", () => {
-    const ui = read("components/manager/manager-dashboard-client.tsx");
+    const ui = managerDashboardSource();
     expect(ui).toContain("<PurchaseOrderList");
     expect(ui).not.toContain("Create draft PO");
     expect(ui).toContain('await refreshReplenishment()');

@@ -180,7 +180,10 @@ components/
               Performance, DataTable (unused), action-dialogs (promise-based dialog bridge),
               haven-loader, index
   landing/  auth/  booking/  customer/  account/     per-surface components
-  manager/    manager-dashboard-client  (operational workspace for 5 staff roles),
+  manager/    manager-dashboard-client  (operational workspace shell for 5 staff roles; split
+              2026-12-19 into manager-overview, manager-resource-view, reservation-detail-modal,
+              manager-approvals, accounting-view, guest-profile-modal and manager-dashboard-shared;
+              source-contract tests read them together via lib/testing/manager-dashboard-source),
               transportation-panel, front-desk-reports-panel, guest-requests-panel,
               room-roster-panel            (physical-room configuration)
               predictive-insights-panel    (Predictive Analytics workspace, §7.13)

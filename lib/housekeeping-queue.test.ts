@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { groupQueueTask, queueTaskOrder } from "@/components/manager/housekeeping-queue-panel";
@@ -5,7 +6,7 @@ import { summarizeDailyActivity } from "@/lib/front-desk-reports";
 import type { RecordItem } from "@/lib/types";
 
 const panel = readFileSync("components/manager/housekeeping-queue-panel.tsx", "utf8");
-const dashboard = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const dashboard = managerDashboardSource();
 const reportsPanel = readFileSync("components/manager/front-desk-reports-panel.tsx", "utf8");
 const resourcesRoute = readFileSync("app/api/resources/[resource]/route.ts", "utf8");
 

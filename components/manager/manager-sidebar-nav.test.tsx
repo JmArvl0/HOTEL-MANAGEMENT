@@ -3,6 +3,7 @@
 // isGroupOpen). RBAC itself lives in the access map + lib/permissions and is
 // unchanged — these pin the grouping layer's presentation contracts: one
 // category per module, empty categories hidden, active category forced open.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -152,7 +153,7 @@ describe("sidebar module badges", () => {
 
 describe("Housekeeping overview boundaries", () => {
   it("shows room-readiness activity instead of linking to forbidden reservations", () => {
-    const dashboard = readFileSync(resolve(process.cwd(), "components/manager/manager-dashboard-client.tsx"), "utf8");
+    const dashboard = managerDashboardSource();
 
     expect(dashboard).toContain('allowed.includes("reservations")?<article className="panel arrivals"');
     expect(dashboard).toContain("Room readiness activity");
