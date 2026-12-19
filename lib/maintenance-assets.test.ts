@@ -4,7 +4,7 @@
 // (no fake assets are ever seeded), and a due service NEVER blocks a room —
 // no code path in the migration, routes, or UI touches room state.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assetDueWindow, daysUntil } from "./maintenance-assets";
 
@@ -73,27 +73,27 @@ describe("migration contract (20260932010000_maintenance_assets.sql)", () => {
 });
 
 describe("route contracts", () => {
-  const list = read("app/api/maintenance/assets/route.ts");
-  const actions = read("app/api/maintenance/assets/[id]/[action]/route.ts");
   const linked = read("app/api/maintenance/asset-work/route.ts");
 
-  it("gates the registry to maintenance and manager — Owner/Admin supervise, never operate", () => {
-    expect(list).toMatch(/\["maintenance",\s*"manager"\]/);
-    expect(actions).toContain('role === "maintenance" || role === "manager"');
-    expect(list).not.toContain('"owner"');
-    expect(list).not.toContain('"admin"');
-    expect(actions).not.toContain('"owner"');
-    expect(actions).not.toContain('"admin"');
-    expect(list).toContain("Asset registry access required.");
-    expect(actions).toContain("Equipment history access required.");
+  it("has no Hotel equipment-register routes left (Facilities owns the register)", () => {
+    expect(existsSync("app/api/maintenance/assets/route.ts")).toBe(false);
+    expect(existsSync("app/api/maintenance/assets/[id]/[action]/route.ts")).toBe(false);
+    expect(linked).not.toContain('"create"');
   });
 
   it("keeps only the audited linked service mutation", () => {
-    for (const rpc of ["maintenance_register_asset", "maintenance_record_asset_service", "maintenance_apply_asset_change"]) {
-      expect(list + actions + linked).not.toContain(`"${rpc}"`);
+    for (const rpc of ["maintenance_register_asset", "maintenance_record_asset_service", "maintenance_apply_asset_change", "create_asset_work"]) {
+      expect(linked).not.toContain(`"${rpc}"`);
     }
     expect(linked).toContain('rpc("record_linked_asset_service"');
-    expect(list + actions + linked).not.toMatch(/from\("(?:maintenance_assets|rooms)"\)\.(insert|update|delete)/);
+    expect(linked).not.toMatch(/from\("(?:maintenance_assets|rooms)"\)\.(insert|update|delete)/);
+  });
+
+  it("drops the retired database functions and keeps the linked service path", () => {
+    const drop = read("supabase/migrations/20261219010000_retire_purchase_order_and_asset_writes.sql");
+    for (const fn of ["maintenance_register_asset", "maintenance_update_asset", "maintenance_deactivate_asset", "maintenance_apply_asset_change", "create_asset_work"]) expect(drop).toContain(`'${fn}'`);
+    expect(drop).not.toContain("'maintenance_record_asset_service'");
+    expect(drop).not.toContain("'record_linked_asset_service'");
   });
 });
 
