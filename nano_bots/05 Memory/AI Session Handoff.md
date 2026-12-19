@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Homepage rooms and location (2026-12-20, local)
+
+The homepage keeps each section's last good public data during failed refreshes.
+Rooms and location recover on cold reads. Sample room photos ship locally.
+Build, typecheck, touched-file lint, 3,433 tests and Edge outage checks passed.
+No deployment or migration. See [[2026-12-20 - Homepage room and location recovery]].
+
 ## Shared account navigation (2026-12-20, local)
 
 All seven roles now use AccountSidebar with three desktop layouts, a mobile

@@ -19,7 +19,7 @@ export function WebsiteFooter({ content, hotel }: { content: WebsiteContent; hot
       <div className="hf-columns">
         <div className="hf-identity">
           <Link className="hf-brand" href="/" aria-label={identity.name}>
-            <Image src="/haven-logo-small.png" width={56} height={58} alt="" />
+            <Image src="/haven-logo-small.png" width={56} height={58} alt="" unoptimized />
             <span>{identity.shortName}{descriptor && <span>{descriptor}</span>}</span>
           </Link>
           <p><MapPin size={17} aria-hidden="true" />{identity.district}, {identity.city}</p>

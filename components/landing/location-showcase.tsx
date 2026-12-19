@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { LandingImage } from "./landing-image";
 import { useState } from "react";
 import { ArrowRight, Footprints, Landmark, Trees, Utensils } from "lucide-react";
 import { hotelDirections, locationDistance, locationImageUrl, placeNavigation, type LocationContent, type LocationPlace } from "@/lib/location-content";
@@ -10,10 +10,11 @@ import "./location-showcase.css";
 
 export type LocationPhoto = { src: string; alt: string };
 
-function ShowcasePhoto({ photo, sizes, fill = true }: { photo: LocationPhoto; sizes: string; fill?: boolean }) {
+function ShowcasePhoto({ photo, sizes, fill = true, fallback }: { photo: LocationPhoto; sizes: string; fill?: boolean; fallback?: LocationPhoto | null }) {
   const [failed, setFailed] = useState(false);
+  if (failed && fallback && fallback.src !== photo.src) return <ShowcasePhoto photo={fallback} sizes={sizes} fill={fill} />;
   return failed ? <span className="location-photo-error">Photo unavailable</span> :
-    <Image src={photo.src} alt={photo.alt} {...(fill ? { fill: true } : { width: 1860, height: 846 })} sizes={sizes} onError={() => setFailed(true)} />;
+    <LandingImage src={photo.src} alt={photo.alt} {...(fill ? { fill: true } : { width: 1860, height: 846 })} sizes={sizes} onError={() => setFailed(true)} />;
 }
 function referencePlace(place: LocationPlace) {
   const originalDescriptions: Record<string, string> = {
@@ -69,11 +70,12 @@ export function LocationPhotoCard({ content, photo, label }: { content: Location
   if (!hotel) return null;
   const href = hotelDirections(hotel);
   const rizalDemo = hotel.is_demo && hotel.maps_label.includes("Rizal Park");
-  const featured = content.places.find(place => place.featured && locationImageUrl(place));
+  const featured = content.places.find(place => place.featured && locationImageUrl(place) && locationImageUrl(place) !== photo?.src);
   const src = featured && locationImageUrl(featured);
-  const image = photo ?? (rizalDemo ? { src: "/website-samples/location/rizal-sunset.webp", alt: "Illustrative sunset view of the Rizal Monument and gardens in Manila" } : src && featured ? { src, alt: featured.image_alt } : null);
+  const areaPhoto = src && featured ? { src, alt: featured.image_alt } : null;
+  const image = photo ?? (rizalDemo ? { src: "/website-samples/location/rizal-sunset.webp", alt: "Illustrative sunset view of the Rizal Monument and gardens in Manila" } : areaPhoto);
   return <div className="location-photo-card">
-    {image && <ShowcasePhoto key={image.src} photo={image} fill={false} sizes="(max-width: 1100px) 100vw, 58vw" />}
+    {image && <ShowcasePhoto key={image.src} photo={image} fallback={areaPhoto} fill={false} sizes="(max-width: 1100px) 100vw, 58vw" />}
     <div className="location-photo-overlay" aria-hidden="true" /><span className="location-photo-arc" aria-hidden="true" />
     <div className="location-photo-content"><h3>{label || (rizalDemo ? "Ermita, Manila" : hotel.name)}</h3>
       {rizalDemo ? <ul className="location-chips" aria-label="Neighborhood features"><li><Landmark aria-hidden="true" />Historic district</li><li><Trees aria-hidden="true" />Near Rizal Park</li><li><Utensils aria-hidden="true" />Dining nearby</li></ul> : <><address>{hotel.address}</address>{hotel.entrance_notes && <p>{hotel.entrance_notes}</p>}</>}

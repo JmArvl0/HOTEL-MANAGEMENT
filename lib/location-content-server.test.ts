@@ -19,6 +19,7 @@ describe("published location response boundary", () => {
     { caseName: "empty object", data: {} },
     { caseName: "missing collection", data: { hotel: null, places: [], routes: [] } },
     { caseName: "null collection member", data: { ...EMPTY_LOCATION, routes: [null] } },
+    { caseName: "missing map label", data: { ...EMPTY_LOCATION, hotel: { id: "hotel", name: "Test", status: "published", is_demo: true, address: "Manila" } } },
   ])(
     "reports an unavailable guide for a $caseName result", async ({ data }) => {
       rpc.mockResolvedValue({ data, error: null });

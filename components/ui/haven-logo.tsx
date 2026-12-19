@@ -6,6 +6,7 @@ export function HavenLogo({ size = 29 }: { size?: number; small?: boolean }) {
     <span className="haven-logo-tile haven-logo-mark" style={{ width: size, height: size }} aria-hidden="true">
       <Image
         src="/haven-logo-small.png"
+        unoptimized
         alt=""
         width={size}
         height={size}

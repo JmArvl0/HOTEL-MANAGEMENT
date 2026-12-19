@@ -9,6 +9,9 @@
   scroll-margin-top: 2px;
 }
 .hotel-home #stay > header { flex-shrink: 0; margin-bottom: clamp(12px, 1.6svh, 18px); }
+.hotel-home .hotel-section#stay:has(.coast-catalog-empty) { height: auto; min-height: 0; padding-block: 48px; }
+.hotel-home #stay .coast-catalog-empty { background: transparent; text-align: center; padding: 12px; }
+.hotel-home #stay .coast-catalog-empty .hotel-actions { justify-content: center; }
 .hotel-home #stay > header p { margin-top: 6px; }
 .hotel-home #stay > .hotel-caption { flex-shrink: 0; max-width: none; margin-top: 10px; line-height: 1.5; }
 .hotel-home #stay .coast-room-grid {

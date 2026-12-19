@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import Image from "next/image";
+import { LandingImage } from "./landing-image";
 import { useContext, useState, type ReactNode } from "react";
 import { ArrowRight, Expand } from "lucide-react";
 import { BookingSearchForm } from "@/components/booking/booking-search-form";
 import { RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
 import { roomPhotosFor, roomPhotoNeedsDirectUrl } from "@/lib/room-images";
+import { isFeaturedRoomList, type FeaturedRoom } from "@/lib/featured-rooms";
+import { usePublicRecovery } from "./use-public-recovery";
 
 import { BookingIntentContext, type BookingIntent } from "./booking-intent-context";
 export type { BookingIntent } from "./booking-intent-context";
@@ -23,11 +25,29 @@ export function HeroBookingForm() {
   return <BookingSearchForm hero emptyDates onIntentChange={setIntent} maxGuests={maxGuests} timeZone={timeZone} />;
 }
 
-export type FeaturedRoom = {
-  id: string; name: string; max_guests: number; beds: string;
-  base_rate: number | string; photo_urls: string[] | null;
-  description: string; size_sqm: number | null; amenities: unknown;
-};
+export type { FeaturedRoom } from "@/lib/featured-rooms";
+
+export function HomeBooking({ children, rooms: initialRooms, unavailable: failed, timeZone }: {
+  children: ReactNode; rooms: FeaturedRoom[]; unavailable: boolean; timeZone: string;
+}) {
+  const { content: rooms, retrying, unavailable, retry } = usePublicRecovery(initialRooms, failed, "/api/featured-rooms", isFeaturedRoomList);
+  const maxGuests = rooms.length ? Math.min(8, Math.max(...rooms.map(room => room.max_guests))) : 4;
+  return <BookingIntentProvider maxGuests={maxGuests} timeZone={timeZone}>
+    {children}
+    <section className="hotel-section" id="stay" aria-labelledby="stays-title">
+      <header><h2 id="stays-title">Rooms & suites</h2><p>Compare beds, space and nightly rates, then choose your exact room.</p></header>
+      {rooms.length ? <FeaturedStays rooms={rooms} /> : <div className="coast-catalog-empty">
+        <h3 role="status">{retrying ? "Loading room types…" : "Find a room for your stay"}</h3>
+        <p>Search your dates for the latest room information.</p>
+        <div className="hotel-actions">
+          <Link href="/booking/search" className="coast-button">Search rooms</Link>
+          {unavailable && <button type="button" className="coast-button" onClick={retry}>Try again</button>}
+        </div>
+      </div>}
+      {rooms.length > 0 && <p className="hotel-caption">Rates and availability vary by date. Photos show the room type.</p>}
+    </section>
+  </BookingIntentProvider>;
+}
 
 /** Every active catalog type is visible in the grid. Room links retain the hero's
  * dates/guests; the shared photo viewer never navigates away from that intent. */
@@ -52,9 +72,10 @@ function FeaturedStayCard({ room, href }: { room: FeaturedRoom; href: string }) 
   const [selected, setSelected] = useState<string | null>(null);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [failed, setFailed] = useState<ReadonlySet<string>>(new Set());
-  const illustrative = !Array.isArray(room.photo_urls) || !room.photo_urls.some(url => url.trim());
-  const photos = roomPhotosFor(Array.isArray(room.photo_urls) ? room.photo_urls : undefined, room.name)
-    .filter((photo) => !failed.has(photo));
+  const working = (photo: string) => !failed.has(photo);
+  const uploads = room.photo_urls?.filter(url => url.trim() && working(url)) ?? [];
+  const illustrative = !uploads.length;
+  const photos = roomPhotosFor(uploads, room.name, { localSamples: true }).filter(working);
   const index = Math.max(0, photos.indexOf(selected ?? ""));
   const src = photos[index];
   const highlights = Array.isArray(room.amenities)
@@ -65,7 +86,7 @@ function FeaturedStayCard({ room, href }: { room: FeaturedRoom; href: string }) 
   return <article className="coast-room">
     {src ? <RoomPhotoFigure photos={photos} roomName={room.name} index={index} onOpen={setLightbox}
       className="coast-room-photo" label={`Open ${room.name} photo gallery`}>
-      <Image
+      <LandingImage
         src={src}
         alt={illustrative ? "Illustrative hotel room" : `${room.name} — room photo ${index + 1}`}
         fill
@@ -85,7 +106,7 @@ function FeaturedStayCard({ room, href }: { room: FeaturedRoom; href: string }) 
       {photos.length > 1 && <div className="coast-room-thumbs" role="group" aria-label={`${room.name} photos`}>
         {photos.slice(0, 3).map((photo, i) => <button key={photo} type="button" aria-label={`View photo ${i + 1} of ${room.name}`}
           aria-pressed={index === i} onClick={() => setSelected(photo)}>
-          <Image src={photo} alt="" width={88} height={60} sizes="(min-width: 701px) and (max-width: 900px) 130px, 100px" unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={() => onPhotoError(photo)} />
+          <LandingImage src={photo} alt="" width={88} height={60} sizes="(min-width: 701px) and (max-width: 900px) 130px, 100px" unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={() => onPhotoError(photo)} />
           {i === 2 && photos.length > 3 && <span>+{photos.length - 3}</span>}
         </button>)}
       </div>}

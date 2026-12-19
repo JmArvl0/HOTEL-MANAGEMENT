@@ -73,8 +73,9 @@ describe("public location sections", () => {
       .mockResolvedValueOnce(Response.json({ error: "Temporarily unavailable" }, { status: 503 }))
       .mockResolvedValueOnce(Response.json({ data: content }));
     vi.stubGlobal("fetch", request);
-    render(<LocationSections content={EMPTY_LOCATION} unavailable contact={<section id="contact">Front Desk</section>} />);
+    render(<LocationSections content={EMPTY_LOCATION} unavailable label="Published district, Manila" contact={<section id="contact">Front Desk</section>} />);
     expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("Published district, Manila")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Contact Front Desk" }).getAttribute("href")).toBe("#contact");
     expect(screen.queryByRole("button", { name: "Explore nearby places" })).toBeNull();
     expect(request).toHaveBeenCalledTimes(1);
