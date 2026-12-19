@@ -29,8 +29,8 @@ function parse(raw: string, selected: Country = countries[0]) {
   return { country: selected, text, international: false };
 }
 
-export function MobileNumberField({ name, defaultValue = "", className = "", error, errorId, draft, onDraftChange }: {
-  name: string; defaultValue?: string; className?: string; error?: string; errorId?: string;
+export function MobileNumberField({ name, required = true, defaultValue = "", className = "", error, errorId, draft, onDraftChange }: {
+  name: string; required?: boolean; defaultValue?: string; className?: string; error?: string; errorId?: string;
   draft?: MobileNumberDraft; onDraftChange?: (draft: MobileNumberDraft) => void;
 }) {
   const id = useId();
@@ -44,7 +44,7 @@ export function MobileNumberField({ name, defaultValue = "", className = "", err
   const { country, text, international } = number;
   const candidate = international ? text : `+${country[2]}${text}`;
   const canonical = text ? normalizePhone(candidate) : null;
-  const validity = !text ? "Enter your mobile number." : !canonical ? "Check the number and country code." : "";
+  const validity = !text ? (required ? "Enter your mobile number." : "") : !canonical ? "Check the number and country code." : "";
   const visibleError = error || (touched ? validity : "");
   const matching = countries.filter(item => item.join(" ").toLowerCase().includes(query.toLowerCase().replace("+", "")));
   const changeNumber = (value: typeof number) => {
@@ -63,7 +63,7 @@ export function MobileNumberField({ name, defaultValue = "", className = "", err
         {international ? <Globe2 size={18} aria-hidden="true" /> : <><Flag code={country[0]} /><span>+{country[2]}</span></>}
         <ChevronDown size={13} aria-hidden="true"/>
       </button>
-      <input id={id} type="tel" inputMode="tel" autoComplete={international ? "tel" : "tel-national"} required maxLength={40}
+      <input id={id} type="tel" inputMode="tel" autoComplete={international ? "tel" : "tel-national"} required={required} maxLength={40}
         data-error-field={name} value={text} placeholder={international ? "+49 151 2345 6789" : "917 000 0000"}
         aria-describedby={`${id}-hint${error && errorId ? " " + errorId : ""}`} aria-invalid={Boolean(visibleError) || undefined}
         ref={node => node?.setCustomValidity(validity)} onInvalid={() => setTouched(true)} onBlur={() => setTouched(true)}

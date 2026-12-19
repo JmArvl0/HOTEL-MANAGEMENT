@@ -135,7 +135,7 @@ describe("staff recovery routes", () => {
     method: "POST", headers: { "x-vercel-forwarded-for": "192.0.2.12" }, body: JSON.stringify(body),
   });
   const finish = () => {
-    const password = randomUUID();
+    const password = "Aa9!" + randomUUID();
     return recover(post({ password, confirmPassword: password, email: "other@example.invalid" }),
       { params: Promise.resolve({ token }) });
   };

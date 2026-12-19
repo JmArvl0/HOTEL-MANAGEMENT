@@ -6,6 +6,7 @@ import { userMessage } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ChevronDown,
   Award,
   Check,
   Coins,
@@ -247,6 +248,7 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
                 aria-pressed={chosen}
                 onClick={() => setSelectedTier(tier)}
               >
+                <div className="tier-surface">
                 <div className="loyalty-tier-option-top">
                   <span className={"loyalty-tier-mark tier-" + tier}>
                     {tier === "platinum" ? <Crown aria-hidden="true" size={18} /> : <Award aria-hidden="true" size={18} />}
@@ -265,14 +267,15 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
                   <strong>{tierLabel(tier)}</strong>
                   <span className="loyalty-tier-spend-range">{details.range}</span>
                 </div>
-                <div className="loyalty-tier-multiplier-banner">
+                <div>
                   <b>{TIER_MULTIPLIERS[tier]}× points multiplier</b>
+                </div>
                 </div>
                 <small className="loyalty-tier-lead-perk">{details.perk}</small>
                 <ul className="loyalty-tier-perks-list" aria-label={`${tierLabel(tier)} key privileges`}>
-                  {details.perks.map((item, index) => (
-                    <li key={index}>
-                      <Check aria-hidden="true" size={13} className="loyalty-perk-check" />
+                  {details.perks.map((item) => (
+                    <li key={item}>
+                      <Check aria-hidden="true" size={16} className="loyalty-perk-check" />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -307,30 +310,20 @@ function LoyaltyContent({ data }: { data: LoyaltyData }) {
         <header className="loyalty-how-header">
           <span className="loyalty-section-eyebrow">Program Guide</span>
           <h2 id="loyalty-how-heading">How Haven Rewards works</h2>
-          <p>A transparent, automated loyalty program designed to reward your return to Haven.</p>
         </header>
-        <div className="loyalty-steps-grid">
-          <div className="loyalty-step-card">
-            <span className="loyalty-step-number">01</span>
-            <div className="loyalty-step-content">
-              <h3>Stay &amp; Earn</h3>
-              <p>Earn 1× to 1.5× points on every ₱100 in settled folio spend. Points credit automatically to your ledger upon checkout.</p>
-            </div>
-          </div>
-          <div className="loyalty-step-card">
-            <span className="loyalty-step-number">02</span>
-            <div className="loyalty-step-content">
-              <h3>Ascend Tiers</h3>
-              <p>Unlock Gold at ₱20,000 and Platinum at ₱50,000 lifetime spend for boosted multipliers and VIP room privileges.</p>
-            </div>
-          </div>
-          <div className="loyalty-step-card">
-            <span className="loyalty-step-number">03</span>
-            <div className="loyalty-step-content">
-              <h3>Redeem 1:1</h3>
-              <p>Redeem your points directly during checkout for ₱1.00 off per point against room charges and stay folios.</p>
-            </div>
-          </div>
+        <div className="reward-guide">
+          <details>
+            <summary><Coins size={20} aria-hidden="true" />How do I earn points?<ChevronDown size={18} aria-hidden="true" /></summary>
+            <p>Earn points for every ₱100 of eligible settled spend. Your {data.tierLabel} rate is {TIER_MULTIPLIERS[data.tier]}×. Points appear after checkout.</p>
+          </details>
+          <details>
+            <summary><TrendingUp size={20} aria-hidden="true" />How do I move up a tier?<ChevronDown size={18} aria-hidden="true" /></summary>
+            <p>Lifetime settled spend unlocks Gold at {peso(TIER_THRESHOLDS.gold)} and Platinum at {peso(TIER_THRESHOLDS.platinum)}.</p>
+          </details>
+          <details>
+            <summary><WalletCards size={20} aria-hidden="true" />What are my points worth?<ChevronDown size={18} aria-hidden="true" /></summary>
+            <p>Each point takes {peso(POINTS_TO_PESO)} off eligible charges at checkout. Your {data.points.toLocaleString("en-PH")} points are worth {peso(data.points * POINTS_TO_PESO)}.</p>
+          </details>
         </div>
       </section>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bcryptPassword, calendarDate, integerInput, normalizePhone, pesoAmount } from "@/lib/input-validation";
+import { newPasswordSchema, calendarDate, integerInput, normalizePhone, pesoAmount } from "@/lib/input-validation";
 import { guestDetailsSchema, searchSchemaFor, transportationPreferencesSchema } from "@/lib/booking";
 
 describe("audit input boundaries", () => {
@@ -37,10 +37,10 @@ describe("audit input boundaries", () => {
     expect(normalizePhone(value)).toBeNull();
   });
   it("accepts the exact bcrypt byte limit and rejects multibyte overflow", () => {
-    expect(bcryptPassword(8).safeParse("a".repeat(72)).success).toBe(true);
-    expect(bcryptPassword(8).safeParse("a".repeat(73)).success).toBe(false);
-    expect(bcryptPassword(8).safeParse("界".repeat(24)).success).toBe(true);
-    expect(bcryptPassword(8).safeParse("界".repeat(25)).success).toBe(false);
+    expect(newPasswordSchema.safeParse("Aa9!" + "a".repeat(68)).success).toBe(true);
+    expect(newPasswordSchema.safeParse("Aa9!" + "a".repeat(69)).success).toBe(false);
+    expect(newPasswordSchema.safeParse("Aa9!" + "ab" + "界".repeat(22)).success).toBe(true);
+    expect(newPasswordSchema.safeParse("Aa9!" + "ab" + "界".repeat(23)).success).toBe(false);
   });
   it("accepts conditional drop-off and rejects a same-day reversed round trip", () => {
     const common = { pickupDate: "2026-12-01", pickupTime: "18:00", passengerCount: 2 };

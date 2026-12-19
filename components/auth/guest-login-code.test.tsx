@@ -83,7 +83,7 @@ describe("login page", () => {
 });
 
 describe("optional password", () => {
-  const fill = () => { type(/^New password/, "a long passphrase"); type(/^Confirm new password/, "a long passphrase"); };
+  const fill = () => { type(/^New password/, "Example-Guest42"); type(/^Confirm new password/, "Example-Guest42"); };
 
   it("offers Create or Change depending on the account", async () => {
     replies = { "GET /api/account/password": [{ body: { hasPassword: true, email: "ava@example.invalid" } }, { body: { hasPassword: false, email: "ava@example.invalid" } }] };
@@ -106,7 +106,7 @@ describe("optional password", () => {
     type("6-digit code", "123456"); click(/Confirm and create password/);
     await screen.findByText(/Password created/);
     expect(sentTo("/api/auth/email-code")).toEqual([{ email: "ava@example.invalid" }]);
-    expect(sentTo("/api/account/password")[1]).toEqual({ newPassword: "a long passphrase", confirmPassword: "a long passphrase" });
+    expect(sentTo("/api/account/password")[1]).toEqual({ newPassword: "Example-Guest42", confirmPassword: "Example-Guest42" });
   });
 
   it("shows the booking card only without a password, and keeps the success message after refresh", async () => {

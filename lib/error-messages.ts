@@ -1611,6 +1611,8 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "Use a valid, single-frame image no larger than 6000 × 6000 pixels (24 megapixels).": "Choose a still image up to 6000 pixels wide and high, with no more than 24 million pixels in total.",
   "Use a website path starting with /.": "Use a website path starting with /.",
   "Use an amount with at most two decimal places.": "Use an amount with at most two decimal places.",
+  "Use at least 12 characters for your password.": "Use at least 12 characters for your password.",
+  "Include an uppercase letter, a lowercase letter, a number and a special character.": "Include an uppercase letter, a lowercase letter, a number and a special character.",
   "Use at least 8 characters for your password.": "Use at least 8 characters for your password.",
   "Use Inventory movements to record a stock change.": "Use Inventory movements to record a stock change.",
   "Use Inventory movements to update stock balances and their derived status.": "Use Inventory movements to record a stock change.",

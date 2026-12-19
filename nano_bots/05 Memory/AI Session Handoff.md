@@ -1,5 +1,17 @@
 # AI Session Handoff
 
+## Guest experience (2026-12-19, local)
+
+Five guest workspaces polished. Shared Password options disclosure in guest and staff settings.
+Build, lint and typecheck passed. Full suite failures cleared on targeted reruns.
+Guest account now uses page navigation. Guest countdown hidden, expiry enforced.
+Profile reuses the sign-up phone picker. Theme icons fixed. New passwords now
+require 12 characters, both letter cases, a number and a special character.
+Login unchanged. Guest task forms use bottom sheets at both widths, quantity
+popovers for towels and pillows, and a separate centered cancellation confirmation.
+Build and 3,341 tests passed. Prototype and review screenshots removed.
+Rewards, folio and guest dialogs updated. Browser coverage and gaps in [[2026-12-19 - Guest experience]].
+
 ## Maintenance home and request-to-work-order fix (2026-12-15, branch `maintenance-dashboard`)
 
 Maintenance Dashboard (and the top of the Manager's Maintenance section) shows "What to fix

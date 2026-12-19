@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ReceiptText } from "lucide-react";
+import { CircleCheck, Clock3, ReceiptText, Undo2, Wallet } from "lucide-react";
 import { ReceiptAction } from "@/components/customer/receipt-action";
 import { PaymentsFolioPanel, type FolioFilters } from "@/components/customer/payments-folio-panel";
 import { requireCustomerSession } from "@/lib/customer-auth";
@@ -26,11 +26,19 @@ import { paginateTableRows } from "@/lib/table-pagination";
 
 type FinancialRecord = Awaited<ReturnType<typeof getCustomerFolioDetails>>[number];
 
+const paymentIndicators = {
+  due: { icon: Wallet, label: "Balance due" },
+  pending: { icon: Clock3, label: "Awaiting verification" },
+  settled: { icon: CircleCheck, label: "No balance due" },
+  refund: { icon: Undo2, label: "Refund activity" },
+} satisfies Record<FolioPaymentState, { icon: typeof Wallet; label: string }>;
+
 function FolioCard({ record, emailAvailable }: { record: FinancialRecord; emailAvailable: boolean }) {
   const invoice = record.invoice;
   const { total, paid, balance } = folioMoney(record);
   const policy = operationalPolicyFromSnapshot(record.operational_policy_snapshot);
-  const progress = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+  const state = financialPaymentState(record);
+  const { icon: Indicator, label } = paymentIndicators[state];
   return (
     <article>
       <header>
@@ -41,13 +49,13 @@ function FolioCard({ record, emailAvailable }: { record: FinancialRecord; emailA
         </div>
         <StatusBadge status={invoice?.status ?? record.payment_status} size="sm" className={`customer-folio-status ${invoice?.status ?? record.payment_status}`} />
       </header>
-      <div className="folio-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={`Paid ${formatPeso(paid)} of ${formatPeso(total)} stay total`}>
-        <div className={`folio-progress-fill ${progress >= 100 ? "clear" : "partial"}`} style={{ width: `${progress}%` }} />
-      </div>
       <div className="folio-summary">
         <div><span>Stay total</span><strong>{formatPeso(total)}</strong></div>
         <div><span>Paid</span><strong>{formatPeso(paid)}</strong></div>
-        <div className="folio-balance"><span>Remaining balance</span><strong>{formatPeso(balance)}</strong></div>
+        <div className="folio-balance" data-state={state}>
+          <span>Remaining balance</span><strong>{formatPeso(balance)}</strong>
+          <div className="folio-indicator"><Indicator size={17} aria-hidden="true" />{label}</div>
+        </div>
       </div>
       {total !== Number(record.total) && <p className="folio-note">Includes incidentals and corrections on your stay total of {formatPeso(record.total)}.</p>}
       {record.charges.length > 0 && (
@@ -171,7 +179,7 @@ export default async function PaymentsPage({
     <div className="customer-content--payments">
       <section className="customer-page-title">
         <p className="eyebrow">Payments &amp; folio</p>
-        <h1>A clear view of every stay.</h1>
+        <h1>Payments &amp; folio</h1>
         <p>Stay totals, verified payments, remaining balances, and refunds from Haven&apos;s live billing records.</p>
       </section>
       {records.length === 0 ? (

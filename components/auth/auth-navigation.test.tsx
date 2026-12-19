@@ -17,9 +17,10 @@ describe("credentials sign-in at an alternate local origin", () => {
     const { container } = render(mode === "register" ? <RegisterForm callbackUrl={callbackUrl} /> : <LoginForm callbackUrl={callbackUrl} start="password" />);
     fireEvent.change(screen.getByLabelText(mode === "register" ? "Email" : /Email address/), { target: { value: "guest@example.test" } });
     if (mode === "register") {
-      fireEvent.change(container.querySelector('[name="password"]')!, { target: { value: "example-passphrase" } });
-      fireEvent.change(container.querySelector('[name="confirmPassword"]')!, { target: { value: "example-passphrase" } });
+      fireEvent.change(container.querySelector('[name="password"]')!, { target: { value: "Example-passphrase9" } });
+      fireEvent.change(container.querySelector('[name="confirmPassword"]')!, { target: { value: "Example-passphrase9" } });
     } else {
+      expect(container.querySelector(".password-checks")).toBeNull();
       fireEvent.change(screen.getByLabelText("Password", { exact: true }), { target: { value: "example-passphrase" } });
     }
     fireEvent.submit(container.querySelector("form")!);

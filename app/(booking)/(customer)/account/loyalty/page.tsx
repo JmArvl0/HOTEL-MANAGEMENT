@@ -11,12 +11,12 @@ export default async function LoyaltyPage() {
       <section className="customer-page-title split customer-rewards-hero">
         <div>
           <p className="eyebrow">Haven Rewards</p>
-          <h1>Earn points &amp; unlock VIP privileges.</h1>
-          <p>Earn points on every stay — spend points for ₱1 off per point on future folios. Points land here automatically at checkout.</p>
+          <h1>Haven Rewards</h1>
+          <p>Track your points, compare tiers and see what you can redeem.</p>
         </div>
         <Link href="/account/find-room" className="btn btn-accent customer-rewards-cta">
           <Sparkles size={14} aria-hidden="true" />
-          <span>Book stay to earn</span>
+          <span>Book a stay</span>
         </Link>
       </section>
       <LoyaltyCardPanel />

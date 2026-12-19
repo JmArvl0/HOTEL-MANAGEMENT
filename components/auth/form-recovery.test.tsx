@@ -15,7 +15,7 @@ it("registration recovers from a rejected fetch and associates the next server e
   vi.stubGlobal("fetch", fetch);
   const { container } = render(<RegisterForm callbackUrl="/account" />);
   for (const [name, value] of Object.entries({ firstName: "Ava", lastName: "Reyes", email: "ava@example.invalid",
-    password: "fixture-password", confirmPassword: "fixture-password" })) {
+    password: "Fixture-example9", confirmPassword: "Fixture-example9" })) {
     fireEvent.change(container.querySelector('[name="' + name + '"]')!, { target: { value } });
   }
   fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "09171234567" } });
@@ -56,7 +56,7 @@ it("takes verified guests straight to a new password, keeps booking context and 
   const send = await verifyReset("password");
   const password = await screen.findByLabelText("New password");
   expect(screen.queryByText(/selfie/i)).toBeNull();
-  const value = crypto.randomUUID();
+  const value = "Aa9!" + crypto.randomUUID();
   fireEvent.change(password, { target: { value } });
   fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: crypto.randomUUID() } });
   fireEvent.click(screen.getByRole("button", { name: "Save password" }));
@@ -75,7 +75,7 @@ it("takes verified guests straight to a new password, keeps booking context and 
 it("offers a fresh code without retaining passwords after the reset session expires", async () => {
   const send = await verifyReset("password");
   const field = await screen.findByLabelText("New password");
-  const value = crypto.randomUUID();
+  const value = "Aa9!" + crypto.randomUUID();
   fireEvent.change(field, { target: { value } });
   fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value } });
   send.mockResolvedValueOnce(Response.json({error:"expired"}, {status:409}));

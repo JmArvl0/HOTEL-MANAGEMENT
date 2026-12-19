@@ -13,7 +13,7 @@ const { canAccess } = await import("@/lib/permissions");
 const migration = readFileSync("supabase/migrations/20260830020000_repoint_legacy_user_account_fks.sql", "utf8");
 const guestWorkflows = readFileSync("supabase/migrations/20260829041000_customer_guest_workflows.sql", "utf8");
 
-const PASSWORD = "haven guest passphrase";
+const PASSWORD = "Example-Guest42";
 const valid = {
   firstName: "Maria", lastName: "Santos", phone: "+639171234567",
   email: "Maria.Santos@Example.com", password: PASSWORD, confirmPassword: PASSWORD,
@@ -71,7 +71,8 @@ describe("registration rejects bad input without a 500", () => {
   const cases: [string, Record<string, string>][] = [
     ["a malformed email", { ...valid, email: "not-an-email" }],
     ["a phone number below the accepted length", { ...valid, phone: "12" }],
-    ["a password under eight characters", { ...valid, password: "short", confirmPassword: "short" }],
+    ["a long password without a number", { ...valid, password: "Example-Guest", confirmPassword: "Example-Guest" }],
+    ["a password under twelve characters", { ...valid, password: "short", confirmPassword: "short" }],
     ["a missing first name", { ...valid, firstName: "  " }],
   ];
   for (const [label, body] of cases) {
@@ -91,7 +92,7 @@ describe("registration rejects bad input without a 500", () => {
 
   it("identifies the password field in the minimum-length error", async () => {
     const response = await post({ ...valid, password: "abc" });
-    await expect(response.json()).resolves.toMatchObject({ error: "Use at least 8 characters for your password.", field: "password", fields: { password: "Use at least 8 characters for your password." } });
+    await expect(response.json()).resolves.toMatchObject({ error: "Use at least 12 characters for your password.", field: "password", fields: { password: "Use at least 12 characters for your password." } });
   });
 
   it("treats an RPC-side validation refusal as 400, not a server fault", async () => {

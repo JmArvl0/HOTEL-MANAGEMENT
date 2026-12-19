@@ -389,6 +389,7 @@ export function ReservationActions({
       <Modal
         isOpen={changeOpen}
         onClose={() => setChangeOpen(false)}
+        className="customer-change-dialog guest-task-panel"
         title="Request a reservation change"
         description="Choose the changes you'd like us to review."
         size="md"

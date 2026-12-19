@@ -1,4 +1,5 @@
 "use client";
+import { usePasswordChecks } from "@/components/auth/password-checks";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
@@ -12,6 +13,7 @@ import Link from "next/link";
 import { authDestination } from "@/lib/auth-destination";
 
 export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: string; booking?: boolean }) {
+  const checks = usePasswordChecks();
   const router = useRouter();
   const [fields, setFields] = useState<FormFieldErrors>({});
   const pending = useRef(false);
@@ -115,13 +117,10 @@ export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: st
         <div className="haven-vault__row">
           <label className="haven-vault__field">
             Password
-            <input name="password" type={show ? "text" : "password"} minLength={8} maxLength={128} required autoComplete="new-password" placeholder="At least 8 characters"
+            <input name="password" type={show ? "text" : "password"} {...checks.input} required autoComplete="new-password" placeholder="Choose a password"
               aria-invalid={passwordError?.field === "password" || undefined}
-              aria-describedby={passwordError?.field === "password" ? "register-password-error" : undefined}
-              onInvalid={(event) => {
-                if (event.currentTarget.validity.tooShort) setPasswordError({ field: "password", message: "Use at least 8 characters for your password." });
-              }}
-              onChange={() => setPasswordError(null)}
+              aria-describedby={checks.id + (passwordError?.field === "password" ? " register-password-error" : "")}
+              onChange={event => { checks.update(event); setPasswordError(null); }}
             />
             {passwordError?.field === "password" && <small id="register-password-error" role="alert" className="haven-vault__field-error">{passwordError.message}</small>}
             <button
@@ -135,13 +134,14 @@ export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: st
           </label>
           <label className="haven-vault__field">
             Confirm password
-            <input name="confirmPassword" type={show ? "text" : "password"} maxLength={128} required autoComplete="new-password" placeholder="Repeat password"
+            <input name="confirmPassword" type={show ? "text" : "password"} {...checks.input} required autoComplete="new-password" placeholder="Repeat password"
               aria-invalid={passwordError?.field === "confirmPassword" || undefined}
-              aria-describedby={passwordError?.field === "confirmPassword" ? "register-confirm-password-error" : undefined}
-              onChange={() => setPasswordError(null)}
+              aria-describedby={checks.id + (passwordError?.field === "confirmPassword" ? " register-confirm-password-error" : "")}
+              onChange={event => { checks.update(event); setPasswordError(null); }}
             />
             {passwordError?.field === "confirmPassword" && <small id="register-confirm-password-error" role="alert" className="haven-vault__field-error">{passwordError.message}</small>}
           </label>
+          {checks.feedback}
         </div>
 
         <p className="haven-vault__privacy">Read how Haven uses your information in the <Link href="/privacy">guest privacy notice</Link>.</p>

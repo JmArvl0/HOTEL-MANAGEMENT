@@ -463,8 +463,9 @@ Authenticated shells receive `sessionExpiresAt`, the earliest idle or absolute
 server deadline. Background dashboard polling and non-mutating
 `GET /api/auth/session-status` checks never extend inactivity; only the throttled
 `POST` made after explicit pointer or keyboard activity updates
-the current device's `auth_session_activity.last_seen_at`. Customer and staff headers display the deadline as a
-compact countdown. On expiry, the server neutralizes the session before the client
+the current device's `auth_session_activity.last_seen_at`. Staff headers display the deadline as a
+compact countdown. The guest header hides the countdown and keeps the same session guard.
+On expiry, the server neutralizes the session before the client
 shows a blocking Session Expired dialog whose only recovery is **Sign in again**.
 
 **Email login OTP** (D-022, migration `20261010010000`, Nodemailer SMTP,
@@ -493,6 +494,13 @@ transaction. Staff, inactive and `recovery_required` accounts are refused after 
 is the normal session cookie issued (never persistent). A new account has no password; the guest can
 create one later. This code step does not depend on
 `login_otp_enabled` but needs SMTP and `OTP_HASH_SECRET`; without them visitors must sign in.
+
+**New passwords (local, 2026-12-19).** Registration, first password, password
+change, guest reset and recovery links share `lib/password-policy.ts` and the
+server schema in `lib/input-validation.ts`. Require at least 12 characters,
+uppercase and lowercase letters, a number and a symbol or punctuation mark.
+The bcrypt limit is 72 UTF-8 bytes. Login and current-password verification
+continue to accept existing credentials without applying the creation policy.
 
 **The 8 roles:** `owner`, `admin`, `manager`, `front_desk`, `housekeeping`, `maintenance`,
 `accounting` (**retired 2026-12-12** — no workspace or authority, kept for history; see the note at
@@ -1254,6 +1262,18 @@ repairs and their six migrations remain local pending rollout. See
 and the existing versioned `admin_update_deposit_method` RPC with a required audit reason.
 Legacy modes show checkout unavailable. Previously selected Xendit continues to use its
 configured credentials and webhook.
+
+**Guest requests (2026-12-19, local).** Selected extra towels and pillows start
+at one each. The request form includes the selected counts in the existing
+shared description alongside the guest's note, within the 500-character limit.
+The original request keys still determine routing and Front Desk review.
+
+**Guest experience (2026-12-19, local).** My Stay counts days to confirmed arrivals
+using the hotel date. The guest menu links to My account with Profile and Security
+sections on the existing profile and settings routes. Payments shows the folio
+state alongside the remaining balance. My Stay and My Reservations reuse the booking reference copy
+control. Account security and staff settings mount the password form only after
+the user opens Password options. Required credential flows are unchanged.
 
 **My Stay (2026-11-14, deployed guest release `0f81105`).** The account overview leads with the current/upcoming
 reservation or active owned room holds, then the next action, verified payment

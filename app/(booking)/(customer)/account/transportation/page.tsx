@@ -48,6 +48,7 @@ export default async function TransportationPage({
       {(!requestedStay || eligible.length > 0) &&
         <TransportationRequestForm key={`${requestedStay?.id ?? "all"}:${openRideForm ? "arrange" : "list"}`} reservations={eligible} hotelLabel={hotelLabel}
           today={today} reservationSelected={Boolean(requestedStay)} openInitially={openRideForm} />}
+      {requests.length > 0 && <h2 className="guest-history-title">Your rides</h2>}
       <TransportationRequestList requests={requests} />
     </div>
   );

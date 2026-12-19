@@ -57,6 +57,8 @@ describe("AccountSecurityDialog", () => {
 
     expect(screen.getByRole("dialog", { name: "Account security" })).toBeTruthy();
     expect(screen.getByRole("switch", { name: "Notification sound on" })).toBeTruthy();
+    expect(screen.queryByLabelText("Current password")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Password options/ }));
     await screen.findByLabelText("Current password");
     for (const label of ["Current password", "New password", "Confirm new password"]) {
       expect((screen.getByLabelText(label) as HTMLInputElement).type).toBe("password");

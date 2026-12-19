@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { after, type NextRequest } from "next/server";
 import { z } from "zod";
-import { bcryptPassword } from "@/lib/input-validation";
+import { newPasswordSchema, confirmPasswordSchema } from "@/lib/input-validation";
 import { sendAccountEmail } from "@/lib/otp-transport";
 import { publicJson } from "@/lib/server-errors";
 import { supabase } from "@/lib/supabase";
@@ -10,8 +10,8 @@ import { guestResetCookie } from "@/lib/guest-password-reset";
 
 const schema = z.object({
   challengeId: z.string().uuid(),
-  password: bcryptPassword(12),
-  confirmPassword: z.string().min(12).max(128),
+  password: newPasswordSchema,
+  confirmPassword: confirmPasswordSchema,
 }).refine(v => v.password === v.confirmPassword, { message: "Please enter the same password in both fields." });
 
 function expired() {

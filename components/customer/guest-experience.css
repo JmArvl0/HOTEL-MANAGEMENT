@@ -1,0 +1,413 @@
+/* Shared rhythm for the five guest workspaces. */
+.customer-shell :is(.my-stay-greeting, .customer-page-title) h1 {
+  font: 500 clamp(1.875rem, 3vw, 2.625rem)/1.16 var(--font-display);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.customer-shell :is(.my-stay-greeting, .customer-page-title) p:last-child {
+  margin-top: 8px;
+  line-height: 1.55;
+  max-width: 64ch;
+}
+.customer-shell .guest-history-title {
+  margin: 28px 0 14px;
+  font: 500 24px/1.25 var(--font-display);
+}
+.my-stay-room:not(:has(.my-stay-image)) { grid-template-columns: 1fr; }
+.my-stay-room .stay-arrival {
+  display: inline-block;
+  margin: 4px 10px;
+  color: var(--cp-gold);
+  font: 600 13px/1.5 var(--font-sans);
+}
+.my-stay-card .my-stay-next { border-inline-start: 3px solid var(--cp-gold); }
+.customer-shell .my-stay-payment dd { font-variant-numeric: tabular-nums; }
+@media (min-width: 760px) {
+  .my-stay-card .my-stay-room:has(.my-stay-image) {
+    grid-template-columns: 36% minmax(0, 1fr);
+    min-height: 240px;
+  }
+  .my-stay-card .my-stay-room-copy { padding: 28px clamp(24px, 3vw, 44px); }
+  .my-stay-card .my-stay-room h2 { font-size: clamp(28px, 2.5vw, 36px); }
+  .my-stay-overview .my-stay-shortcuts > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .my-stay-shortcuts a { padding-inline: 12px; border-radius: 8px; }
+  .my-stay-shortcuts a:is(:hover, :focus-visible) { background: var(--cp-panel-2); }
+}
+.customer-shell .booking-reference {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin: 6px 0 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font: 500 13px/1.45 var(--font-sans);
+}
+.customer-shell .booking-reference > span { color: var(--cp-muted); }
+.customer-shell .booking-reference strong {
+  overflow-wrap: anywhere;
+  color: var(--cp-text);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+.customer-shell .booking-reference button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 8px;
+  background: transparent;
+  color: var(--cp-gold);
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.customer-shell .booking-reference button:hover { background: var(--cp-panel-2); }
+.customer-shell .reservation-card-copy .booking-reference > span { flex-basis: 100%; }
+.customer-shell .customer-reservation-card .reservation-card-facts { gap: 10px 18px; line-height: 1.6; }
+.customer-shell .customer-content--payments .folio-summary {
+  background: var(--cp-panel-2);
+  border-radius: var(--cp-card-radius);
+  padding: clamp(12px, 2vw, 24px);
+  gap: 18px;
+}
+.customer-shell .customer-content--payments .folio-summary strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(16px, 1.5vw, 22px);
+  overflow-wrap: anywhere;
+}
+.customer-shell .customer-content--payments .payment-transaction {
+  padding-block: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.customer-shell :is(.customer-transportation-page, .customer-requests-page) :is(.ctr-request-invitation, .cgr-request-invitation) {
+  padding: clamp(18px, 2.5vw, 32px);
+  border: 1px solid var(--cp-line);
+  border-radius: var(--cp-card-radius);
+  background: linear-gradient(115deg, var(--cp-panel), var(--cp-panel-2));
+  color: var(--cp-text);
+}
+.customer-shell :is(.ctr-request-invitation, .cgr-request-invitation) h2 {
+  font: 500 clamp(21px, 2vw, 28px)/1.25 var(--font-display);
+  color: var(--cp-text);
+}
+.customer-shell :is(.ctr-request-invitation, .cgr-request-invitation) p,
+.customer-shell .ctr-card .ctr-card-meta,
+.customer-shell .cgr-batch .cgr-batch-submitted {
+  color: var(--cp-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.customer-shell :is(.ctr-card, .cgr-batch) {
+  background: var(--cp-panel);
+  border: 1px solid var(--cp-line);
+  border-radius: var(--cp-card-radius);
+}
+.customer-shell .customer-identity .customer-account-popover {
+  padding: 8px;
+  width: min(320px, calc(100vw - 32px));
+  border-radius: 16px;
+}
+.customer-shell .customer-identity .customer-account-popover > p {
+  display: grid;
+  gap: 4px;
+  padding: 16px;
+  background: var(--cp-panel-2);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+.customer-shell .customer-identity .customer-account-popover > :is(button,a) { min-height: 52px; }
+
+.guest-account-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 22%) minmax(0, 760px);
+  align-items: start;
+  gap: clamp(16px, 3vw, 40px);
+}
+.guest-account-layout nav { display: grid; gap: 4px; }
+.guest-account-layout nav a {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 48px; padding: 0 16px;
+  color: var(--cp-muted); border-radius: 8px; font-weight: 500;
+}
+.guest-account-layout nav a:is([aria-current], :hover) {
+  color: var(--cp-text); background: var(--cp-panel-2);
+}
+.guest-account-layout nav [aria-current] svg { color: var(--cp-gold); }
+.guest-account .customer-profile-card { padding: clamp(18px, 3vw, 36px); min-width: 0; }
+.guest-account .customer-profile-card h2 { margin: 0; font: 500 26px/1.25 var(--font-display); }
+.guest-account .customer-profile-card > p:first-of-type {
+  margin: 6px 0 22px; color: var(--cp-muted); line-height: 1.55;
+}
+@media (max-width: 760px) {
+  .guest-account-layout { grid-template-columns: minmax(0, 1fr); }
+  .guest-account-layout nav { grid-template-columns: 1fr 1fr; }
+  .guest-account-layout nav a { justify-content: center; padding: 0 4px; font-size: 14px; }
+}
+.customer-shell .customer-content--payments .folio-summary { align-items: center; margin-top: 18px; }
+.customer-shell .folio-summary .folio-balance[data-state] {
+  display: grid; gap: 4px; padding: 14px 16px;
+  background: var(--cp-panel); border: 1px solid var(--cp-line); border-radius: 9px;
+}
+.customer-shell .folio-summary .folio-indicator {
+  display: flex; align-items: center; gap: 7px; padding: 0;
+  font: 600 14px/1.4 var(--font-sans); color: var(--cp-gold);
+}
+.folio-indicator svg { flex: none; }
+.customer-shell [data-state=settled] .folio-indicator { color: #72d6ac; }
+.theme-light .customer-shell [data-state=settled] .folio-indicator { color: #146249; }
+
+/* A reflective finish on the membership face, plain paper behind the benefits. */
+.customer-rewards-page .loyalty-tier-grid .loyalty-tier-option {
+  display: flex; flex-direction: column; align-items: stretch; gap: 0;
+  padding: 0; overflow: hidden; text-align: left;
+  background: var(--cp-panel); color: var(--cp-text); border: 1px solid var(--cp-line);
+  border-radius: 16px;
+}
+.customer-rewards-page .loyalty-tier-option[aria-pressed=true] {
+  outline: 2px solid var(--cp-gold); outline-offset: 2px;
+}
+.customer-rewards-page .loyalty-tier-option:focus-visible { outline: 3px solid var(--cp-text); outline-offset: 4px; }
+.tier-surface {
+  display: grid; gap: 16px; padding: 22px; color: #182638;
+  background: linear-gradient(114deg, #adb6bf, #eef1f4 36%, #c2cbd4 58%, #f9fafb 84%, #bac3cd);
+}
+.tier-gold .tier-surface {
+  color: #432b09;
+  background: linear-gradient(114deg, #cf9e49, #fff0ba 36%, #e4b75f 58%, #ffeab2 84%, #d19d4e);
+}
+.tier-platinum .tier-surface {
+  color: #101f36;
+  background: linear-gradient(114deg, #879bb4, #d3e7f3 30%, #f9faff 42%, #bcbdd7 65%, #d7f2f4 89%, #9caec7);
+}
+.customer-rewards-page .tier-surface :is(strong,span,b) { color: inherit; }
+.tier-surface .loyalty-tier-option-top { display: flex; justify-content: space-between; align-items: center; }
+.tier-surface .loyalty-tier-name-row { display: grid; gap: 4px; }
+.tier-surface .loyalty-tier-name-row strong { font: 500 32px/1.15 var(--font-display); }
+.tier-surface :is(.loyalty-tier-mark,.loyalty-active-tier,.loyalty-tier-status-hint) {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 7px 10px; background: #ffffff75; border-radius: 24px; font-size: 12px;
+}
+.customer-rewards-page .loyalty-tier-option .loyalty-tier-lead-perk {
+  margin: 18px 20px 0; color: var(--cp-text); font-size: 14px; font-weight: 600;
+}
+.customer-rewards-page .loyalty-tier-perks-list { display: grid; padding: 8px 20px 18px; margin: 0; list-style: none; }
+.customer-rewards-page .loyalty-tier-perks-list li {
+  display: flex; gap: 10px; padding: 10px 0; line-height: 1.45; align-items: start;
+  font-size: 14px; color: var(--cp-muted);
+}
+.loyalty-tier-perks-list li + li { border-top: 1px solid var(--cp-line-soft); }
+.loyalty-tier-perks-list svg { color: var(--cp-gold); flex: none; margin-top: 2px; }
+.reward-guide details { border-top: 1px solid var(--cp-line); }
+.reward-guide summary {
+  display: flex; align-items: center; gap: 14px; min-height: 60px; cursor: pointer;
+  list-style: none; font-weight: 600; color: var(--cp-text);
+}
+.reward-guide summary::-webkit-details-marker { display: none; }
+.reward-guide svg { color: var(--cp-gold); flex: none; }
+.reward-guide svg:last-child { margin-left: auto; }
+.reward-guide details[open] svg:last-child { transform: rotate(180deg); }
+.reward-guide p { margin: 0 24px 20px 34px; max-width: 64ch; line-height: 1.6; color: var(--cp-muted); }
+
+/* Guest dialog portals carry the customer-shell class, including nested pickup forms. */
+@media screen {
+  .haven-modal-portal.customer-shell .dialog-backdrop,
+  body:has(.customer-main) .saas-cmd-overlay {
+    background: rgb(30 48 70 / 38%);
+    backdrop-filter: blur(2px);
+  }
+  body:has(.customer-main) .saas-cmd-dialog {
+    border-radius: 16px;
+    box-shadow: 0 22px 70px rgb(16 32 52 / 20%);
+  }
+  .customer-shell .dialog .modal-branded {
+    --modal-header-branded-bg: #f6f4ed;
+    --modal-header-branded-border: #e2dfd6;
+    --modal-header-branded-fg: #172639;
+    --modal-header-branded-muted: #536172;
+    --modal-header-branded-close-border: #d8d5cd;
+    --modal-header-branded-close-bg: #fffefa;
+    --modal-header-branded-close-hover: #ebe7dc;
+  }
+  .customer-shell .dialog .modal-content {
+    border: 1px solid #d9dfe4; border-radius: 18px; overflow: hidden;
+    box-shadow: 0 22px 70px rgb(16 32 52 / 20%);
+    background: #fffefa; color: #172639;
+  }
+  .customer-shell .dialog .modal-content .modal-header {
+    background: #f6f4ed; border-bottom: 1px solid #e2dfd6;
+    padding: 20px clamp(16px, 3vw, 28px); color: #172639;
+  }
+  .customer-shell .dialog .modal-header .modal-title {
+    font: 500 clamp(23px, 2.2vw, 30px)/1.2 var(--font-display); letter-spacing: -.025em; color: #172639;
+  }
+  .customer-shell .dialog .modal-header .modal-description { font-size: 14px; line-height: 1.5; color: #536172; }
+  .customer-shell .dialog .modal-header .modal-close {
+    background: #fffefa; color: #172639; border: 1px solid #d8d5cd;
+    border-radius: 50%; width: 44px; height: 44px; flex-shrink: 0;
+  }
+  .customer-shell .dialog .modal-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .haven-modal-portal.customer-shell .dialog .modal-body :is(label, legend, textarea) {
+    font: 500 14px/1.45 var(--font-sans);
+  }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ride-location-heading {
+    display: flex; justify-content: space-between; align-items: center; width: 100%;
+  }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-grid { align-items: start; }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option {
+    padding: 16px; gap: 6px; background: #fffefa; border-color: #d8d5cd;
+  }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option.picked {
+    background: #f8f2e4; border-color: #88632d; color: #172639;
+  }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option input[type=radio] {
+    inset: 0; margin: 0; padding: 0; box-sizing: border-box;
+  }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option :is(b, strong) { font-size: 15px; }
+  .haven-modal-portal.customer-shell .dialog .modal-body .ctr-service-option small { font-size: 13px; color: #536172; }
+  .customer-shell .dialog .modal-footer { background: #fffefa; border-color: #e2dfd6; }
+}
+@media screen and (max-width: 600px) {
+  .haven-modal-portal.customer-shell .dialog {
+    width: 100%;
+    height: 100dvh;
+    padding: 14px;
+  }
+  .haven-modal-portal.customer-shell .dialog .modal-content {
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+
+/* Guest account fields share the sign-up phone control and booking colors. */
+.guest-account .account-form { margin-top: 18px; }
+.guest-account .account-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px 20px;
+}
+.guest-account .account-form-grid.single { grid-template-columns: minmax(0, 1fr); }
+.guest-account .account-form-grid label {
+  display: block; min-width: 0; font: 600 14px/1.45 var(--font-sans);
+  color: var(--cp-text); letter-spacing: normal; text-transform: none;
+}
+.guest-account .account-form-grid :is(input:not([type=hidden]),textarea) {
+  min-height: 48px; margin-top: 8px; padding: 12px;
+  border: 1px solid var(--cp-line); border-radius: 8px;
+  background: var(--cp-panel); color: var(--cp-text); font: 400 16px/1.45 var(--font-sans);
+}
+.guest-account .account-form-grid input:disabled { color: var(--cp-muted); background: var(--cp-panel-2); }
+.guest-account .account-form-grid textarea { resize: vertical; }
+.guest-account .account-form-grid :is(input,textarea):focus-visible { outline: 2px solid var(--cp-gold); outline-offset: 2px; }
+.guest-account .account-form-grid .mobile-number-field {
+  --ink: var(--cp-text); --surface: var(--cp-panel); --line: var(--cp-line);
+  gap: 8px;
+}
+.guest-account .account-form-grid .mobile-number-control { border-radius: 8px; }
+.guest-account .account-form-grid .mobile-number-control > input[type=tel] {
+  border: 0; border-left: 1px solid var(--cp-line); margin: 0; min-height: 46px; width: 0;
+  outline: none; border-radius: 0 8px 8px 0;
+}
+.guest-account .mobile-number-control > button { min-height: 46px; }
+.guest-account .mobile-country-options button:is(:hover,[aria-pressed=true]) { background: var(--cp-panel-2); }
+.guest-account .account-form-grid small:not(.form-field-error) {
+  color: var(--cp-muted); font: 400 13px/1.5 var(--font-sans); letter-spacing: normal;
+}
+.guest-account .account-form > .btn { margin-top: 22px; min-height: 46px; }
+@media (max-width: 760px) {
+  .guest-account .account-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .guest-account .account-form-grid label.wide { grid-column: 1; }
+  .guest-account .account-form > .btn { width: 100%; }
+}
+
+/* Keep the existing portal, focus trap and actions. Only guest task forms move. */
+@media screen {
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel {
+    justify-content: center; align-items: flex-end;
+    width: 100%; height: 100dvh; padding: 0;
+    animation: none;
+  }
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
+    display: flex; flex-direction: column;
+    width: min(calc(100% - 48px), var(--sheet-width, 680px)); max-width: 100%;
+    margin: 0; height: auto; max-height: min(90dvh, 960px);
+    border-radius: 24px 24px 0 0; border: 0;
+    box-shadow: 0 -14px 52px #15283b21;
+    animation: guest-panel-enter 240ms cubic-bezier(.2,.8,.2,1);
+  }
+  .customer-shell .customer-transportation-dialog { --sheet-width: 880px; }
+  .customer-shell .customer-guest-request-dialog { --sheet-width: 840px; }
+  .customer-shell .dialog.guest-task-panel .modal-body {
+    flex: 1 1 auto; max-height: none; padding: 24px;
+  }
+  .customer-shell .dialog.guest-task-panel .modal-footer {
+    flex: none; padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+  }
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body .cgr-form textarea {
+    background: white; border-radius: 10px; padding: 12px; resize: vertical;
+  }
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body .cgr-form fieldset.customer-request-options {
+    background: transparent; box-shadow: none; border: 0; padding: 0; min-width: 0;
+  }
+  .customer-shell .customer-guest-request-dialog .request-options-list {
+    display: grid; grid-template-columns: minmax(0,1fr); gap: 8px;
+  }
+  .service-choice {
+    display: flex; align-items: center; min-width: 0; gap: 6px;
+    background: #fff; color: #172639; border: 1px solid #dadde1; border-radius: 10px;
+  }
+  .service-choice:has(input:checked) { background: #faf6ed; border-color: #ae8954; }
+  .customer-shell .customer-guest-request-dialog .service-choice .request-option {
+    display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 48px;
+    padding: 12px; margin: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer;
+  }
+  .customer-shell .guest-task-panel .service-choice .request-option span { flex: 1; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+  .service-choice .request-option svg { flex: none; color: #806135; }
+  .service-choice .request-option input[type=checkbox] { accent-color: #172639; margin-left: auto; width: 17px; height: 17px; flex: none; }
+  .request-quantity { position: relative; margin-right: 4px; }
+  .request-quantity button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; min-width: 44px; padding: 0 10px; font: 600 14px var(--font-sans);
+    background: transparent; border: 0; border-radius: 8px; color: #172639; cursor: pointer;
+  }
+  .request-quantity button:is(:hover,:focus-visible,[aria-expanded=true]) { background: #ede6d6; }
+  .request-quantity button[aria-disabled=true] { opacity: .4; cursor: default; }
+  .quantity-popover {
+    display: flex; align-items: center; width: max-content; position: absolute; inset: calc(100% + 5px) 0 auto auto;
+    z-index: 5; gap: 4px; padding: 6px; border: 1px solid #ddd9d1; border-radius: 14px;
+    background: #fffefa; box-shadow: 0 12px 30px #17263925;
+    --entry: translateY(-5px); animation: guest-panel-enter 150ms ease-out;
+  }
+  .quantity-popover output { min-width: 30px; text-align: center; font-variant-numeric: tabular-nums; }
+  .quantity-popover button:last-child { min-width: 66px; white-space: nowrap; background: #172639; color: white; }
+}
+@keyframes guest-panel-enter { from { opacity: .4; transform: var(--entry,translateY(100%)); } }
+@media screen and (min-width: 761px) {
+  .customer-shell .customer-guest-request-dialog .request-options-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+}
+@media screen and (max-width: 700px) {
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
+    width: 100%; max-height: 92dvh;
+  }
+  .customer-shell .dialog.guest-task-panel .modal-body { padding: 16px; }
+  .customer-shell .dialog.guest-task-panel .modal-footer { padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); }
+  .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ctr-modal-actions,.cgr-modal-actions) {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px;
+  }
+  .customer-shell .guest-task-panel .modal-footer .btn { min-height: 46px; white-space: normal; }
+  .customer-shell .guest-task-panel .service-choice .request-option { gap: 8px; padding: 10px; }
+}
+@media screen and (max-width: 359px) {
+  .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ctr-modal-actions,.cgr-modal-actions) { display: flex; flex-direction: column-reverse; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .haven-modal-portal.customer-shell .dialog .modal-content, .quantity-popover { animation: none !important; }
+}

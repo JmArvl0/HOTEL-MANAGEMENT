@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookOpenText, CalendarDays, CarTaxiFront, MapPin, ReceiptText } from "lucide-react";
 import { requireCustomerSession } from "@/lib/customer-auth";
-import { getActiveGuestHolds, getRoomCatalog, policyFromSnapshot } from "@/lib/booking";
+import { calculateNights, hotelToday, getActiveGuestHolds, getRoomCatalog, policyFromSnapshot } from "@/lib/booking";
 import { formatStayRange, friendlyStatus, getCustomerOverview } from "@/lib/customer";
 import { formatHotelDateTime } from "@/lib/format";
 import { getOperationalPolicy } from "@/lib/hotel-policy";
@@ -27,7 +27,8 @@ export default async function CustomerOverviewPage() {
   const stage = stay?.status === "confirmed" || stay?.status === "checked_in" ? "confirmed" : verification ? "verification" : "payment";
   const detailHref = stay ? `/my-reservations/${stay.id}` : "/my-reservations";
   const primary: MyStayCardData | null = stay && financial ? {
-    roomType: stay.room_type, roomNumber: stay.room_number, credit, photo: photo(stay.room_type), dates: formatStayRange(stay.check_in, stay.check_out),
+    roomType: stay.room_type, roomNumber: stay.room_number, credit, photo: photo(stay.room_type), arrivalDays: stay.status === "confirmed" ? calculateNights(hotelToday(), stay.check_in) : undefined,
+    dates: formatStayRange(stay.check_in, stay.check_out),
     guests: stay.guests, reference: stay.confirmation_number ?? stay.id,
     status: stage === "verification" ? "Unsettled legacy payment" : stage === "payment" ? "Awaiting payment" : friendlyStatus(stay.status), stage,
     total: financial.total, paid: financial.paid, balance: financial.balance, deposit: Number(stay.deposit_required ?? 0),
