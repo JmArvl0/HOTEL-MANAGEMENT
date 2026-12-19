@@ -1,5 +1,19 @@
 # Current Status
 
+## NOT DEPLOYED: Maintenance home and work-order fixes (2026-12-19, on main `2eef7250`)
+
+Before the next deploy of main, apply the hosted migrations in this order, then deploy:
+1. `20261215100000_guest_request_closes_work_order` (completing a maintenance request closes its
+   work order with a repair note)
+2. `20261215110000_maintenance_request_room_number` (approval no longer fails when a booking has a
+   room but no room number; fills empty booking room numbers from the room, with an audit row)
+
+Both steps need the Owner's go-ahead. Read-only check on 2026-12-19: the live site still runs the
+15 Dec 01:10 UTC production deploy (`6b1e7063`); `/api/owner/performance`, `/api/front-desk/today`
+and `/api/maintenance/home` return 404 there, so the Owner and Front Desk dashboards (`37074073`)
+were never deployed either. Open: `npm audit` reports a moderate `semver` advisory (new, not from
+this merge; `npm audit fix` is available).
+
 ## NOT DEPLOYED: holidays, cancellations and revenue forecast (2026-12-14, on main, Task 10)
 
 Before the next deploy of main: apply hosted migration `20261213070000_hotel_events`, then deploy. Both steps need the
