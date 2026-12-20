@@ -1,0 +1,35 @@
+name: Uptime
+
+# Task 35: checks the live site every 10 minutes. A failed run means the site or
+# its database did not answer; GitHub emails the repository's watchers about
+# failed scheduled runs. Set the repository variable HAVEN_HEALTH_URL to the
+# production health endpoint, for example https://your-domain/api/health.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check the health endpoint
+        env:
+          HEALTH_URL: ${{ vars.HAVEN_HEALTH_URL }}
+        run: |
+          if [ -z "$HEALTH_URL" ]; then
+            echo "::notice::HAVEN_HEALTH_URL is not set; skipping the uptime check."
+            exit 0
+          fi
+          for attempt in 1 2 3; do
+            code=$(curl -s -o body.json -w "%{http_code}" --max-time 15 "$HEALTH_URL" || echo 000)
+            if [ "$code" = "200" ]; then echo "Healthy: $(cat body.json)"; exit 0; fi
+            echo "Attempt $attempt returned $code: $(cat body.json 2>/dev/null)"
+            sleep 20
+          done
+          echo "::error::Haven health check failed ($code) at $HEALTH_URL"
+          exit 1

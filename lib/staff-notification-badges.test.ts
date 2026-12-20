@@ -3,12 +3,13 @@
 // alerts, toast = transient new-event alert. These pin the wiring so a future
 // edit cannot silently leak a count to a role that cannot act on it, or make
 // the toast diff replay history after refresh.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canAccess } from "@/lib/permissions";
 
 const data = readFileSync("lib/data.ts", "utf8");
-const client = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const client = managerDashboardSource();
 const types = readFileSync("lib/types.ts", "utf8");
 
 describe("staff module badges — count definitions", () => {

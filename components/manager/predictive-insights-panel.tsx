@@ -28,7 +28,7 @@ import type { Role } from "@/lib/types";
 import type { EvaluationMetric } from "@/lib/analytics/evaluation";
 import { OCCUPANCY_MODEL_VERSION, type OccupancyDay } from "@/lib/analytics/occupancy";
 import { HOUSEKEEPING_MODEL_VERSION, type HousekeepingDayForecast } from "@/lib/analytics/housekeeping";
-import { INVENTORY_MODEL_VERSION, type InventoryRisk } from "@/lib/analytics/inventory";
+import { INVENTORY_MODEL_VERSION, type InventoryForecast, type InventoryRisk } from "@/lib/analytics/inventory";
 import { MAINTENANCE_MODEL_VERSION, maintenanceRiskKey, type MaintenanceRisk } from "@/lib/analytics/maintenance";
 import { FORECAST_TABS, ForecastLegend, ForecastTimeline, ForecastTooltip, ForecastCard, ForecastHeader, ForecastMetrics, ForecastQuality, forecastPeriod, type ForecastTab } from "./forecast-workspace";
 import frame from "./forecast-evaluation-panel.module.css";
@@ -46,7 +46,7 @@ type InsightsData = {
   generatedAt: string; lastSnapshotAt: string | null; snapshotUnavailable?: boolean; snapshotCount: number; databaseMode: string;
   occupancy: { today: string; days: OccupancyDay[]; method: string; notes: string[]; historyUnavailable?: boolean; history?: { date: string; percent: number | null }[] };
   housekeeping: { today: string; days: HousekeepingDayForecast[]; method: string; notes: string[] };
-  inventory: { today: string; items: InventoryRisk[]; shortageCount: number; attentionCount: number; method: string; notes: string[] };
+  inventory: { today: string; items: InventoryRisk[]; shortageCount: number; attentionCount: number; method: string; notes: string[]; guests?: InventoryForecast["guests"] };
   maintenance: { today: string; risks: MaintenanceRisk[]; elevatedCount: number; method: string; notes: string[]; history?: { date: string; count: number }[] };
 };
 
@@ -70,6 +70,17 @@ const riskBadge = (risk: string) => `badge ${risk === "high" ? "cancelled" : ris
 const priority = { high: 2, medium: 1, low: 0 };
 const percent = (value: number | undefined) => value === undefined ? "—" : `${value}%`;
 const fixed = (value: number | undefined | null, unit: string) => value == null ? "—" : `${value} ${unit}`;
+/** Plain words for how the supply forecast relates to guests booked over the next 3 nights. */
+export function guestSentence(guests: NonNullable<InventoryForecast["guests"]>, item: Pick<InventoryRisk, "basis" | "perGuestNight" | "unit" | "predictedConsumption">) {
+  const total = guests.upcoming.reduce((sum, day) => sum + day.guests, 0);
+  const average = Math.round(total / Math.max(1, guests.upcoming.length) * 10) / 10;
+  const compare = guests.usualPerNight === null ? "" : average > guests.usualPerNight * 1.15 ? `, busier than the ${guests.usualPerNight} a night on recorded days` : average < guests.usualPerNight * 0.85 ? `, quieter than the ${guests.usualPerNight} a night on recorded days` : `, about the same as the ${guests.usualPerNight} a night on recorded days`;
+  const lead = `${total} ${total === 1 ? "guest is" : "guests are"} booked over the next 3 nights${compare}.`;
+  if (item.predictedConsumption === null) return lead;
+  return item.basis === "guests"
+    ? `${lead} The forecast follows them: about ${item.perGuestNight} ${item.unit} per guest each night.`
+    : `${lead} This item does not have enough guest history yet, so it uses its average daily use.`;
+}
 const lastReported = (days: number | null) => days === null ? "—" : days <= 0 ? "Today" : days === 1 ? "Yesterday" : `${days} days ago`;
 
 const eventLabel = (event: HotelEvent) => event.confirmed ? event.name : `${event.name} (to confirm)`;
@@ -258,6 +269,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
     priority[b.risk] - priority[a.risk] || b.openIncidents - a.openIncidents || b.incidents90Days - a.incidents90Days);
   const selectedIssue = maintenanceRows.find(issue => maintenanceRiskKey(issue) === maintenanceIssue) ?? maintenanceRows[0];
   const highIssue = maintenanceRows.find(issue => issue.risk === "high");
+  const guestTotal = data.inventory.guests?.upcoming.reduce((sum, day) => sum + day.guests, 0) ?? 0;
   const itemsWithoutEstimate = data.inventory.items.filter(item => item.predictedConsumption === null).length;
   const history = data.occupancy.history ?? [];
   const hasActualOccupancy = history.some(day => day.percent !== null);
@@ -500,7 +512,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
           {selectedItem ? <>
             <ForecastMetrics metrics={[
               { label: "Current stock", value: fixed(selectedItem.currentStock, selectedItem.unit), detail: selectedItem.name, icon: Boxes },
-              { label: "Expected 3-day use", value: fixed(selectedItem.predictedConsumption, selectedItem.unit), detail: selectedItem.predictedConsumption == null ? "More history needed" : "From recorded usage", icon: CalendarDays },
+              { label: "Expected 3-day use", value: fixed(selectedItem.predictedConsumption, selectedItem.unit), detail: selectedItem.predictedConsumption == null ? "More history needed" : selectedItem.basis === "guests" ? `${guestTotal} guests booked · ${selectedItem.perGuestNight} per guest-night` : "From average daily use", icon: CalendarDays },
               { label: "Reorder point", value: fixed(selectedItem.reorderPoint, selectedItem.unit), detail: "Configured stock threshold", icon: Target },
               { label: "Suggested order", value: fixed(selectedItem.recommendedReorder, selectedItem.unit), detail: "For stock review", icon: ClipboardCheck }
             ]} />
@@ -524,6 +536,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
               <div className={styles.rail}>
                 <ForecastCard title="Stock review" emphasis>
                   <h4>{selectedItem.predictedConsumption === null && !selectedItem.belowReorderPoint ? "Shortage forecast needs more history." : selectedShortage ? "Review replenishment now." : selectedItem.risk !== "low" ? "Check stock against the reorder point." : "No reorder alert for this item."}</h4>
+                  {data.inventory.guests && <p className={styles.description} data-testid="guest-basis">{guestSentence(data.inventory.guests, selectedItem)}</p>}
                   <ForecastQuality value={selectedItem.dataQuality} basis={`${selectedItem.movementDays} of ${selectedItem.eligibleDays ?? "—"} eligible days have recorded use. Missing usage remains blank.`} />
                   {onOpenWork && <button className={styles.textButton} type="button" onClick={() => onOpenWork("inventory", selectedItem.name)}>Review stock in Inventory</button>}
                   {itemsWithoutEstimate > 0 && <p className={styles.description}>{itemsWithoutEstimate} {itemsWithoutEstimate === 1 ? "item needs" : "items need"} more usage history.</p>}
@@ -541,7 +554,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                     <td>{item.currentStock}</td><td>{item.reorderPoint}</td><td>{item.predictedConsumption ?? "—"}</td>
                     <td>{(item.projectedShortage ?? 0) > 0 ? item.projectedShortage : "—"}</td><td>{item.recommendedReorder ?? "—"}</td>
                     <td>{item.predictedConsumption === null && !item.belowReorderPoint ? "Forecast unavailable" : <span className={riskBadge(item.risk)}>{label(item.risk)}</span>}</td>
-                    <td><small>{item.movementDays} recorded days{item.predictedConsumption === null && " · more history needed"}</small></td>
+                    <td><small>{item.movementDays} recorded days{item.predictedConsumption === null ? " · more history needed" : item.basis === "guests" ? " · guests booked" : " · daily average"}</small></td>
                   </tr>)}</tbody>
                 </table>
               </div>

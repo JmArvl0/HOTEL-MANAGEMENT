@@ -10,7 +10,7 @@ import { groupQueueTask as classifyTask, type QueueGroup } from "@/lib/housekeep
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
-import "./housekeeping-premerge.css";
+import "./housekeeping-queue.css";
 import { InboxEntry, StaffInbox } from "./staff-inbox";
 
 const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });

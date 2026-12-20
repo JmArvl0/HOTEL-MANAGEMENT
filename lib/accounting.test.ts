@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ const chargeRoute = read("app/api/front-desk/reservations/[id]/charge/route.ts")
 const paymentRoute = read("app/api/front-desk/reservations/[id]/payment/route.ts");
 const resourceRoute = read("app/api/resources/[resource]/route.ts");
 const ledgerRoute = read("app/api/accounting/ledger/route.ts");
-const dashboard = read("components/manager/manager-dashboard-client.tsx");
+const dashboard = managerDashboardSource();
 
 const walk = (dir: string): string[] => readdirSync(dir).flatMap((entry) => { const path = join(dir, entry); return statSync(path).isDirectory() ? walk(path) : [path]; });
 const accountingRoutes = walk("app/api/accounting").filter((path) => path.endsWith("route.ts"));

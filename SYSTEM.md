@@ -188,7 +188,10 @@ components/
               Performance, DataTable (unused), action-dialogs (promise-based dialog bridge),
               haven-loader, index
   landing/  auth/  booking/  customer/  account/     per-surface components
-  manager/    manager-dashboard-client  (operational workspace for 5 staff roles),
+  manager/    manager-dashboard-client  (operational workspace shell for 5 staff roles; split
+              2026-12-19 into manager-overview, manager-resource-view, reservation-detail-modal,
+              manager-approvals, accounting-view, guest-profile-modal and manager-dashboard-shared;
+              source-contract tests read them together via lib/testing/manager-dashboard-source),
               transportation-panel, front-desk-reports-panel, guest-requests-panel,
               room-roster-panel            (physical-room configuration)
               predictive-insights-panel    (Predictive Analytics workspace, §7.13)
@@ -614,6 +617,16 @@ Friday/Saturday demand into explainable centavo-exact recommendations. Occupancy
 a conservative 0–5% discount. Every result is clamped to generated room-type bounds
 (`dynamic_rate_floor` = 80% and `dynamic_rate_ceiling` = 135% of `base_rate`). These bounds are
 advisory guardrails only; `room_nightly_rates` remains the price authority.
+
+**Per room type (2026-12-19, branch `task-18-room-type-forecast`, model `dynamic-pricing-v3`).**
+Each room type is priced from its own occupancy, not the whole hotel's
+(`lib/analytics/room-type-occupancy.ts`). Booked rooms are counted per type from
+`reservations.room_type` against active `rooms.type`; when the hotel forecast has a pickup
+estimate for a night, that pickup is shared out by the type's share of active rooms and capped at
+the type's rooms (pickup history is only kept hotel-wide). A type with no active rooms falls back
+to the hotel figure and is marked `occupancyScope: "hotel"`. The response adds `roomTypeNights`,
+shown as a "Demand by room type" table in the Demand & Rate view; reasoning names the type and its
+booked count. No migration.
 
 `GET /api/analytics/pricing-recommendations` is server-authorized to Manager/Owner/Admin and
 returns the effective nightly selling rate and recommendations with FACT/PREDICTION basis,
@@ -1111,6 +1124,12 @@ remains pending because Computer Use stopped on browser URL-confidence policy.
 A **guest** books online, signed in or without an account (see step 3). Flow: **Search → Dates/Guest details → Review → Payment link →
 Confirmation**, wired through search-params → a server-issued **hold token** → reservation id.
 
+0. **Date picker prices** — the stay calendar (search form and homepage planner) reads
+   `GET /api/booking/calendar?start&days≤42&guests` (public, read-only, 60s cache;
+   `lib/booking-calendar`): per night, free rooms of types that fit the party (same
+   `countAvailableUnits` rule as search) and the lowest active nightly rate among them. Days show
+   ₱5.8k-style prices or “Full”; full nights stay pickable (estimates only). While choosing
+   check-out, dates after the first full night are marked. Up to 548 days ahead.
 1. **Search** (`/booking/search`) — dates + guest count, zod-validated (`searchSchema`): check-in not
    in the past, check-out after check-in, 1–8 guests. Availability is computed server-side
    (`lib/booking.getAvailability` → `countAvailableUnits`): per room type, the **minimum free
@@ -1122,7 +1141,15 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    at room assignment and check-in. Front Desk arrival room suggestions still offer only rooms that
    are clean now for a same-day arrival (local migration `20261209070000`). Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
-   Unavailable with booking disabled (details page redirects them back to search). The
+   Unavailable with booking disabled (details page redirects them back to search). Guests can
+   narrow the list by bed (King/Queen/Twin/Double, read from `room_types.beds`; chips only when
+   more than one kind exists) and hide sold-out types; filters are client-only (`RoomOrder`). On
+   phones (≤640px) the results bar sticks under the header and each type is a compact card
+   (small photo beside name and facts, no description). Search
+   and room pages show completed-stay reviews (`lib/stay-reviews.getBookingReviews`: newest 500,
+   average per room type and hotel-wide, newest three comments, names masked, low ratings not
+   filtered out; nothing shown when there are no reviews) and the ways to pay: GCash/Maya for the
+   online deposit (hidden when deposits are off) and card or cash at the hotel. The
    hotel day for the same-day rule comes from the `hotel_timezone` policy, matching
    `hotel_today(policy)`. **The SQL gates apply the same four
    predicates**: every inventory count in Postgres goes through `room_is_sellable(room_id,
@@ -1772,10 +1799,11 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 requires a diagnosis, and if `cleanup_required` it creates the housekeeping cleanup task. Room-level
 departments are coordinated, not owned, by maintenance (escalation is a Manager action, §7.8).
 
-The legacy equipment registry (`maintenance_assets`) created by migrations
-`20260932010000` and `20260933010000` remains readable by Maintenance and
-Manager. Hotel routes retire new equipment registration, registry updates and
-preventive scheduling. The Maintenance workspace reads existing links through
+The legacy equipment registry table (`maintenance_assets`, migrations
+`20260932010000` and `20260933010000`) stays as history only. Facilities owns
+the register: the Hotel registry routes and the functions behind them were
+removed on 2026-12-19 (migration `20261219010000`, Task 37), so new
+registration, registry updates and preventive scheduling no longer exist here. The Maintenance workspace reads existing links through
 `GET /api/maintenance/asset-work`. An authorized user can record completed
 service on an existing linked order, preserving service evidence and the audit
 log. Hotel work-order diagnosis and room inspection govern room serviceability.
@@ -2568,6 +2596,24 @@ days, and a read-only financial snapshot. The same payload and routes are used; 
 the previous layout. The payload has no 7-day occupancy series, so the outlook shows only
 high-risk forecast days. Prototype: `/prototypes/manager-command-center` (development only).
 
+**Manager week ahead (2026-12-19, branch `task-13-manager-dashboard`).** Below the command
+center and the Today list, the Manager home shows "Plan the next 7 days"
+(`components/manager/manager-outlook-panel.tsx`, CSS module). Data comes from
+`GET /api/manager/outlook` (Manager only; every other role gets 403; errors return a short 503)
+via `lib/manager-outlook.ts`. No migration; read only.
+- Next 7 nights: booked occupancy per night (a fact, from the occupancy forecast's known nights)
+  as a line, plus the pickup forecast as a dashed line only when the model has enough history.
+  Table view included. Links to the Occupancy forecast tab.
+- Cleaning vs staff on duty: expected cleaning hours per day from the housekeeping workload
+  forecast (measured durations; hours stay "unknown" without at least 5 timed cleanings per type)
+  against scheduled housekeeping hours from `staff_roster` (department housekeeping, status
+  scheduled, clipped to the Manila hotel day). Each day reads Covered, Tight (85% or more of the
+  scheduled hours), Short, No shifts, Hours unknown or No cleaning. Links to Operational Handover,
+  where the roster lives.
+- Recent guest reviews: the 5 newest `stay_reviews` with masked names (`maskGuestName`), and the
+  average rating for the last 30 days. Ratings of 2 or less are outlined.
+This replaces the earlier gap where the Manager home had no 7-day occupancy series.
+
 **Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
 `components/owner/owner-command-center.tsx` (scoped `.ocd` CSS): a title band with Executive
 reports and Refresh, four snapshot cards (occupancy, settled collections, arrivals remaining,
@@ -2625,7 +2671,14 @@ tasks deduplicated. Cleaning and guest-request labor is estimated by task type w
 history supports each required category);
 **inventory demand** (three full Manila dates, based on recorded usage within eligible closed
 days. The forecast, projected shortage and reorder quantity retain the ledger's two-decimal
-precision. Gaps stay unrecorded and stock at the reorder threshold is visible independently);
+precision. Gaps stay unrecorded and stock at the reorder threshold is visible independently.
+Since 2026-12-19 (branch `task-22-supplies-guests`, model `inventory-v5`) the forecast follows
+guests: use per guest-night on the recorded days × guests already booked for the next 3 nights
+(party size from `reservations.guests`, a missing size counts as one; past nights include
+checked-out stays). An item whose recorded days covered fewer than 10 guest-nights keeps the
+plain daily average, and the view says which basis each item uses. The Inventory view adds one
+plain sentence comparing guests booked with the usual guests per night. The Manager home
+"stock shortage forecast" count still uses the plain daily average);
 **maintenance recurring-issue risk** (90-day history with cancelled orders removed, trend
 compared across two completed 30-day periods, and named equipment when the order matches one
 registered asset in the same room). `runner.ts` orchestrates the four,
@@ -2637,8 +2690,7 @@ authorized Manager (rate-limited ≥1 h between runs). `/api/analytics/insights`
 from operational inputs and returns the latest saved snapshot timestamp separately.
 Manager dashboard → **Predictive Analytics** has six dedicated views, plus Seasonal Outlook
 and Forecast Accuracy. Occupancy, housekeeping, inventory and rates show previews of saved
-accuracy comparisons where applicable. Pricing and its filter keep hotel-wide occupancy
-separate from room-type rate recommendations. A Manager can select stay dates and edit rates
+accuracy comparisons where applicable. Pricing uses each room type's own occupancy (hotel-wide only for a type with no active rooms). A Manager can select stay dates and edit rates
 within their bounds before submitting a pending proposal for Owner/Admin review. Maintenance
 shows recurring patterns using recorded incident counts, priority and suggested actions.
 The Occupancy Forecast chart includes up to 14 closed hotel nights from saved evaluation
@@ -2647,6 +2699,13 @@ and the daily mean underlying its three-day forecast. The maintenance trend uses
 recorded work-order counts for flagged rooms and equipment. A compact forecast selector
 supports smaller desktop workspaces. Managers also switch views from the sidebar, which lists only the views their
 role may open. The Owner's sidebar has no such list, so the view tabs stay visible there.
+
+**How to read this (2026-12-19, branch `task-23-chart-help`).** Every Predictive Analytics view
+(all eight tabs) has a closed-by-default "How to read this" panel under its header
+(`components/manager/forecast-help.tsx`): what the view shows, how to read the chart (facts vs
+estimates named apart) and what to do with it, in plain words. `ForecastHeader` renders it, so a
+new view gets it by adding its entry to `FORECAST_HELP`; Seasonal and Forecast Accuracy add it to
+their own headers. Copy only; no data or permission change.
 
 **Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
@@ -3328,12 +3387,15 @@ advisory assignment plan, §7.5; applying still goes through the audited assign 
 
 **Maintenance** (`/api/maintenance`): `POST orders`, `POST orders/[id]/[action]`
 (action ∈ assign, start, diagnose, defer, progress, resolve, close, cancel);
-`GET /api/maintenance/assets` (legacy registry reference); `GET/POST /api/maintenance/asset-work`
-(existing linked work and service completion for Maintenance and Manager).
+`GET/POST /api/maintenance/asset-work` (existing linked work and service completion
+for Maintenance and Manager; `record_service` is the only action).
 
 **Hotel supplies** (§7.15): `GET /api/inventory/purchase-orders` (existing
 delivery records); `POST /api/inventory/purchase-orders/[id]/receive | cancel`
-for eligible existing orders.
+for eligible existing orders. Creating, submitting and approving purchase orders
+belongs to Supply Chain: those Hotel routes and `submit_purchase_order` /
+`review_purchase_order_approval` were removed on 2026-12-19 (migration
+`20261219010000`, Task 37); a pending legacy approval is closed by cancelling the order.
 
 **Transportation** (`/api/transportation`, staff): `GET /transportation` (workspace rows + vehicle
 types), `POST /transportation/[id]/transition` (action ∈ review, schedule, assign, start, complete,
@@ -3593,6 +3655,28 @@ bearer (§7.13, §11); mid-day prediction refresh happens through the Manager's
 [Refresh predictions] button. The local GitHub Actions CI workflow installs locked
 dependencies, generates Next.js route types, and runs typecheck, lint, tests, and
 build on push and pull request.
+
+**Error monitoring and uptime (Task 35, 2026-12-19).** `instrumentation.ts`
+(`onRequestError`) sends every server request error, and the browser error boundaries
+(`app/error.tsx`, `app/global-error.tsx`, the booking/account boundaries) send theirs through
+`POST /api/monitoring/client-error`, to `lib/monitoring.reportError`. Each event is logged as
+one `[haven-error]` JSON line (Vercel logs) with emails, phone numbers, tokens and ids masked,
+repeats dropped for a minute, and posted to `ERROR_WEBHOOK_URL` (Slack/Discord/any JSON webhook)
+when that variable is set. `GET /api/health` is public and returns only status, database
+reachability and timing (200 or 503). `.github/workflows/uptime.yml` polls it every 10 minutes
+once the repository variable `HAVEN_HEALTH_URL` is set; a failed run is the alert.
+**Database backups (Task 36, 2026-12-19; owner decision pending).** The Supabase Free plan
+takes no automatic backups; Pro keeps 7 days of daily backups and offers Point-in-Time Recovery as
+a paid add-on (Supabase docs, checked 2026-12-19). Until the project owner turns those on, run
+`node scripts/db-backup.mjs` (uses `DIRECT_URL`; needs Docker Desktop for the Supabase CLI dump) for roles, schema and data dumps in the
+git-ignored `backups/` folder, and keep them encrypted and off the repository because they hold
+guest data. Restore into a new project first, since a restore replaces the current database.
+Storage objects (photos, proofs) are not in database backups.
+**Schema snapshot (Task 40, 2026-12-19).** `supabase/schema.sql` is from 2026-09-06 and is
+stale. `scripts/schema-snapshot.mjs` rebuilds it from the repository migrations on the disposable
+CI database, and the CI database job uploads the result as the `schema-sql` artifact. The squash
+into one baseline migration is planned in `docs/plans/2026-12-19-migration-squash.md` and waits for
+the owner because it needs `supabase migration repair` on the production ledger.
 
 The database CI job replays migrations on an empty database and on a legacy
 Preview fixture with UUID room IDs. `20260826125340_normalize_legacy_room_ids.sql`

@@ -2,14 +2,15 @@
 
 Cross-role content verification tests to ensure no unauthorized text/UI appears for any role.
 
-## Roles Tested (8 total)
+## Roles Tested (7 total)
+
+Accounting was retired; Front Desk and the Manager now cover its work, so it is not tested here.
 - `owner` - Full access
 - `admin` - System admin (no refunds/reconciliation)
 - `manager` - Operations management
 - `front_desk` - Front office operations
 - `housekeeping` - Housekeeping tasks only
 - `maintenance` - Maintenance orders only
-- `accounting` - Financial operations only
 - `guest` - Customer portal only
 
 ## Prerequisites
@@ -20,7 +21,7 @@ Cross-role content verification tests to ensure no unauthorized text/UI appears 
    supabase db push
    ```
 
-2. **Set passwords for all 8 accounts:**
+2. **Set passwords for all 7 accounts:**
    ```bash
    node scripts/set-passwords.mjs owner@haven.test
    node scripts/set-passwords.mjs admin@haven.test
@@ -28,7 +29,6 @@ Cross-role content verification tests to ensure no unauthorized text/UI appears 
    node scripts/set-passwords.mjs frontdesk@haven.test
    node scripts/set-passwords.mjs housekeeping@haven.test
    node scripts/set-passwords.mjs maintenance@haven.test
-   node scripts/set-passwords.mjs accounting@haven.test
    node scripts/set-passwords.mjs guest@haven.test
    ```
 
@@ -128,7 +128,7 @@ Example:
 // front_desk should NOT see "Refunds" nav item
 await expect(page.locator('nav >> text=Refunds')).not.toBeVisible();
 
-// accounting should NOT see "Check In" button
+// housekeeping should NOT see "Check In" button
 await expect(page.locator('button:has-text("Check In")')).toHaveCount(0);
 ```
 

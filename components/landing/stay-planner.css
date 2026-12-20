@@ -93,3 +93,8 @@ html:has(.stay-planner[open]) { overflow: hidden; }
   .stay-planner button:enabled:active { transform: scale(.97); }
   @keyframes planner-arrive { from { opacity: 0; transform: translateY(10px); } }
 }
+
+/* Live prices inside the planner calendar (see stay-calendar.css). */
+.stay-planner .stay-calendar-grid button .stay-day { padding: 0; color: inherit; }
+.stay-planner .stay-calendar-grid button.has-night { min-height: 48px; }
+.stay-planner .stay-calendar-grid button.has-night small { font-size: 10.5px; }

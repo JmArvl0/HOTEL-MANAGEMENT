@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -7,7 +8,7 @@ const genericRoute = read("app/api/resources/[resource]/route.ts");
 const actionRoute = read("app/api/maintenance/orders/[id]/[action]/route.ts");
 const createRoute = read("app/api/maintenance/orders/route.ts");
 const eligibleRooms = read("app/api/front-desk/reservations/[id]/eligible-rooms/route.ts");
-const dashboard = read("components/manager/manager-dashboard-client.tsx");
+const dashboard = managerDashboardSource();
 
 describe("Maintenance ownership and least privilege", () => {
   it("blocks generic work-order mutation and uses protected RPC routes", () => {

@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -17,7 +18,7 @@ const requestRoute = read("app/api/manager/approvals/route.ts");
 const reviewRoute = read("app/api/manager/approvals/[id]/review/route.ts");
 const acceptanceRoute = read("app/api/manager/approvals/[id]/record-acceptance/route.ts");
 const managerLib = read("lib/manager.ts");
-const dashboard = read("components/manager/manager-dashboard-client.tsx");
+const dashboard = managerDashboardSource();
 const approvalContext = read("components/manager/approval-context.tsx");
 const wizard = read("components/manager/front-desk-arrival-dialog.tsx");
 const approvalDisplay = read("lib/approval-display.ts");

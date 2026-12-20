@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, ReferenceArea, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Activity, BedDouble, Boxes, CalendarDays, CalendarRange, ChartNoAxesCombined, CircleHelp, Target, TrendingUp, WalletCards, Wrench, type LucideIcon } from "lucide-react";
 import styles from "./forecast-workspace.module.css";
+import ForecastHelp from "./forecast-help";
 
 export const FORECAST_TABS = [
   { key: "occupancy", label: "Occupancy Forecast", icon: BedDouble },
@@ -28,14 +29,17 @@ export function ForecastHeader({ title, description, period, children, view = "r
   title: string; description: string; period: string; children?: ReactNode; view?: ForecastTab;
 }) {
   const Icon = FORECAST_TABS.find(tab => tab.key === view)?.icon ?? Activity;
-  return <header className={styles.header} data-view={view}>
-    <span className={styles.headingIcon}><Icon size={27} aria-hidden="true" /></span>
-    <div><h2>{title}</h2><p>{description}</p></div>
-    <div className={styles.controls}>
-      <span className={styles.period}><CalendarDays size={16} aria-hidden="true" />{period}</span>
-      {children}
-    </div>
-  </header>;
+  return <>
+    <header className={styles.header} data-view={view}>
+      <span className={styles.headingIcon}><Icon size={27} aria-hidden="true" /></span>
+      <div><h2>{title}</h2><p>{description}</p></div>
+      <div className={styles.controls}>
+        <span className={styles.period}><CalendarDays size={16} aria-hidden="true" />{period}</span>
+        {children}
+      </div>
+    </header>
+    <ForecastHelp view={view} />
+  </>;
 }
 
 export function ForecastMetrics({ metrics }: {

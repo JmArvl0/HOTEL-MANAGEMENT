@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canAccess, canViewGuestContact } from "@/lib/permissions";
@@ -5,7 +6,7 @@ import { canAccess, canViewGuestContact } from "@/lib/permissions";
 const roomRoute = readFileSync("app/api/staff/rooms/[id]/route.ts", "utf8");
 const staffData = readFileSync("lib/staff-data.ts", "utf8");
 const modal = readFileSync("components/manager/room-detail-modal.tsx", "utf8");
-const dashboard = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const dashboard = managerDashboardSource();
 const roomMatrix = readFileSync("components/shared/unified-room-matrix.tsx", "utf8");
 
 describe("room detail RBAC", () => {

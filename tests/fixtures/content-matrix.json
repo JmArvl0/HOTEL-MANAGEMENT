@@ -27,11 +27,17 @@
       "ai"
     ],
     "forbiddenNav": [],
-    "allowedPages": ["/manager_dashboard*"],
+    "allowedPages": [
+      "/manager_dashboard*"
+    ],
     "forbiddenPages": [],
     "forbiddenText": [],
-    "dashboardWidgets": ["all"],
-    "actionButtons": ["all"]
+    "dashboardWidgets": [
+      "all"
+    ],
+    "actionButtons": [
+      "all"
+    ]
   },
   "admin": {
     "allowedNav": [
@@ -62,16 +68,25 @@
       "refunds",
       "reconciliation"
     ],
-    "allowedPages": ["/manager_dashboard*"],
-    "forbiddenPages": ["/manager_dashboard*refunds*", "/manager_dashboard*reconciliation*"],
+    "allowedPages": [
+      "/manager_dashboard*"
+    ],
+    "forbiddenPages": [
+      "/manager_dashboard*refunds*",
+      "/manager_dashboard*reconciliation*"
+    ],
     "forbiddenText": [
       "Refunds",
       "Reconciliation",
       "Process Refund",
       "Reconcile"
     ],
-    "dashboardWidgets": ["all except owner-only"],
-    "actionButtons": ["read-only payment config"]
+    "dashboardWidgets": [
+      "all except owner-only"
+    ],
+    "actionButtons": [
+      "read-only payment config"
+    ]
   },
   "manager": {
     "allowedNav": [
@@ -102,7 +117,9 @@
       "reconciliation",
       "documents"
     ],
-    "allowedPages": ["/manager_dashboard*"],
+    "allowedPages": [
+      "/manager_dashboard*"
+    ],
     "forbiddenPages": [
       "/manager_dashboard*invoices*",
       "/manager_dashboard*transactions*",
@@ -171,7 +188,9 @@
       "maintenance_orders",
       "inventory"
     ],
-    "allowedPages": ["/manager_dashboard*"],
+    "allowedPages": [
+      "/manager_dashboard*"
+    ],
     "forbiddenPages": [
       "/manager_dashboard*refunds*",
       "/manager_dashboard*reconciliation*",
@@ -248,7 +267,9 @@
       "insights",
       "ai"
     ],
-    "allowedPages": ["/manager_dashboard*"],
+    "allowedPages": [
+      "/manager_dashboard*"
+    ],
     "forbiddenPages": [
       "/manager_dashboard*room_rack*",
       "/manager_dashboard*guests*",
@@ -341,7 +362,9 @@
       "insights",
       "ai"
     ],
-    "allowedPages": ["/manager_dashboard*"],
+    "allowedPages": [
+      "/manager_dashboard*"
+    ],
     "forbiddenPages": [
       "/manager_dashboard*room_rack*",
       "/manager_dashboard*guests*",
@@ -397,96 +420,10 @@
       "requestManagerApproval"
     ]
   },
-  "accounting": {
-    "allowedNav": [
-      "overview",
-      "reports",
-      "invoices",
-      "transactions",
-      "folios",
-      "payments",
-      "refunds",
-      "cash_shifts",
-      "reconciliation",
-      "documents",
-      "approvals"
-    ],
-    "forbiddenNav": [
-      "room_rack",
-      "guests",
-      "guest_requests",
-      "transportation",
-      "housekeeping_tasks",
-      "maintenance_orders",
-      "inventory",
-      "staff_duty",
-      "room_types",
-      "transport_services",
-      "request_types",
-      "insights",
-      "ai"
-    ],
-    "allowedPages": ["/manager_dashboard*"],
-    "forbiddenPages": [
-      "/manager_dashboard*room_rack*",
-      "/manager_dashboard*guests*",
-      "/manager_dashboard*guest_requests*",
-      "/manager_dashboard*transportation*",
-      "/manager_dashboard*housekeeping_tasks*",
-      "/manager_dashboard*maintenance_orders*",
-      "/manager_dashboard*inventory*",
-      "/manager_dashboard*staff_duty*",
-      "/manager_dashboard*room_types*",
-      "/manager_dashboard*transport_services*",
-      "/manager_dashboard*request_types*",
-      "/manager_dashboard*insights*",
-      "/manager_dashboard*ai*"
-    ],
-    "forbiddenText": [
-      "Room Reservations",
-      "Rooms",
-      "Guests",
-      "Guest Requests",
-      "Transportation",
-      "Housekeeping",
-      "Maintenance",
-      "Inventory",
-      "Staff & Duty",
-      "Room Types & Photos",
-      "Transfer Vehicles",
-      "Request Types",
-      "Predictive Insights",
-      "HAVEN AI",
-      "Check In",
-      "Check Out",
-      "Room Change",
-      "Extend Stay",
-      "Generate Report",
-      "Operate Transportation"
-    ],
-    "dashboardWidgets": [
-      "balancesAttention",
-      "pendingVerifications",
-      "pendingRefundCount",
-      "depositSlaHours",
-      "oldestPendingVerificationMinutes",
-      "pendingPastSla",
-      "cashThisShift",
-      "shiftFloat",
-      "shiftOpen"
-    ],
-    "actionButtons": [
-      "verifyDeposit",
-      "processRefund",
-      "adjustFolio",
-      "acceptOverpayment",
-      "reconcileFinancials",
-      "issueDocument",
-      "operateCashShift"
-    ]
-  },
   "guest": {
-    "allowedNav": ["customer-portal-only"],
+    "allowedNav": [
+      "customer-portal-only"
+    ],
     "forbiddenNav": [
       "overview",
       "room_rack",

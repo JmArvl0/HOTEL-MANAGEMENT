@@ -1,13 +1,16 @@
 "use client";
 
+import { useEffect } from "react";
+import { reportClientError } from "@/lib/report-client-error";
+
 export default function GlobalError({
   error,
   reset,
 }: {
-  error: Error;
+  error: Error & { digest?: string };
   reset: () => void;
 }) {
-  void error;
+  useEffect(() => { reportClientError(error); }, [error]);
   return (
     <html lang="en">
       <head>

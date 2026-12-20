@@ -1,12 +1,15 @@
 import type { OccupancyForecast } from "./occupancy";
+import { roomTypeOccupancy, type RoomTypeNight } from "./room-type-occupancy";
 import type { DataQuality, ReservationLike } from "./types";
 
 export const MAX_RATE_PROPOSALS = 50;
-export const DYNAMIC_PRICING_MODEL_VERSION = "dynamic-pricing-v2";
+export const DYNAMIC_PRICING_MODEL_VERSION = "dynamic-pricing-v3";
 
 export type DemandTier = "low" | "moderate" | "high";
 export type OccupancyBasis = "fact" | "prediction";
 export type RateBound = "floor" | "ceiling" | null;
+/** Whether the rate used this room type's own occupancy or, with no rooms of that type, the hotel's. */
+export type OccupancyScope = "room_type" | "hotel";
 
 export interface RoomTypePricingInput {
   id: string;
@@ -33,6 +36,7 @@ export interface DynamicRateRecommendation {
   bookingPace: number;
   confidence: DataQuality;
   occupancyBasis: OccupancyBasis;
+  occupancyScope: OccupancyScope;
   floorRate: number;
   ceilingRate: number;
   boundApplied: RateBound;
@@ -45,6 +49,8 @@ export interface DynamicPricingInput {
   forecast: OccupancyForecast;
   reservations: ReservationLike[];
   roomTypes: RoomTypePricingInput[];
+  /** Occupancy per room type and night. Without it every type uses the hotel figure. */
+  roomTypeNights?: readonly RoomTypeNight[];
   /** ISO timestamp. Injected so the pure engine remains deterministic in tests and snapshots. */
   now: string;
 }
@@ -113,9 +119,13 @@ export function calculateDynamicRateRecommendations(input: DynamicPricingInput):
   const changes = recentBookingChanges(input);
   for (const day of input.forecast.days) {
     if (day.totalRooms <= 0) continue;
-    const occupancyBasis: OccupancyBasis = day.predictedOccupancyPct === undefined ? "fact" : "prediction";
-    const projectedOccupancy = day.predictedOccupancyPct ?? day.knownOccupancyPct;
+    const hotelBasis: OccupancyBasis = day.predictedOccupancyPct === undefined ? "fact" : "prediction";
+    const hotelOccupancy = day.predictedOccupancyPct ?? day.knownOccupancyPct;
     for (const roomType of input.roomTypes) {
+      const own = input.roomTypeNights ? roomTypeOccupancy(input.roomTypeNights, roomType.name, day.date) : null;
+      const occupancyScope: OccupancyScope = own ? "room_type" : "hotel";
+      const occupancyBasis: OccupancyBasis = own?.basis ?? hotelBasis;
+      const projectedOccupancy = own?.occupancy ?? hotelOccupancy;
       const baseCents = money(roomType.baseRate);
       if (baseCents <= 0) continue;
       const floorCents = roomType.floorRate == null ? Math.round(baseCents * 0.8) : money(roomType.floorRate);
@@ -145,10 +155,11 @@ export function calculateDynamicRateRecommendations(input: DynamicPricingInput):
         recommendedRate: fromCents(recommendedCents),
         percentageChange,
         demandTier: demand.tier,
-        reasoning: `${signedChange} vs the current selling rate. Uses ${projectedOccupancy}% ${occupancyBasis === "fact" ? "already booked" : "expected"} ${demand.dayLabel} occupancy and ${pacePhrase(bookingPace)}.${boundNote}`,
+        reasoning: `${signedChange} vs the current selling rate. Uses ${projectedOccupancy}% ${occupancyBasis === "fact" ? "already booked" : "expected"} ${demand.dayLabel} occupancy ${own ? `for ${roomType.name} (${own.booked} of ${own.rooms} booked)` : "for the whole hotel"} and ${pacePhrase(bookingPace)}.${boundNote}`,
         bookingPace,
         confidence: day.dataQuality,
         occupancyBasis,
+        occupancyScope,
         floorRate: fromCents(safeFloor),
         ceilingRate: fromCents(safeCeiling),
         boundApplied,

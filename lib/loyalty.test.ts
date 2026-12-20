@@ -1,6 +1,7 @@
 // Guest Loyalty & Rewards — pure tier/points math plus source-scan contracts
 // pinning the guarantees: append-only ledger, idempotent award, guarded
 // redemption, reason-required adjustments, and role-gated routes.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

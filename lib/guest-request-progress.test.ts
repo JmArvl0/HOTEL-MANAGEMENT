@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -8,7 +9,7 @@ const migration = readFileSync("supabase/migrations/20261003010000_guest_request
 const route = readFileSync("app/api/guest-requests/[id]/progress/route.ts", "utf8");
 const panel = readFileSync("components/manager/guest-requests-panel.tsx", "utf8");
 const resourcesRoute = readFileSync("app/api/resources/[resource]/route.ts", "utf8");
-const dashboard = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const dashboard = managerDashboardSource();
 const metrics = readFileSync("lib/data.ts", "utf8");
 const completeRoute = readFileSync("app/api/housekeeping/tasks/[id]/complete/route.ts", "utf8");
 

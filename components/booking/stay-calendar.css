@@ -5,3 +5,20 @@
 .stay-calendar-panel--hero .stay-calendar-grid button[aria-pressed="true"] { background: #0c1b31; color: #fbf8f3; }
 .stay-calendar-panel--hero .stay-calendar-grid .in-range { background: #efe1ca; }
 .stay-calendar-panel--hero .stay-calendar-grid button:disabled:not([aria-pressed="true"]) { color: #776f63; }
+
+/* Live prices: each day shows its lowest nightly rate, or "Full" when no room fits. */
+.stay-calendar-panel:has(.has-night) { width: min(430px, calc(100vw - 24px)); }
+.stay-calendar-grid button.has-night, .stay-month-grid button.has-night { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 50px; border-radius: 10px; }
+.stay-calendar-grid button.has-night small { font-size: 10.5px; line-height: 1.1; font-weight: 550; color: #1f5f3f; letter-spacing: -.01em; }
+.stay-calendar-grid button.has-night[aria-pressed="true"] small { color: inherit; }
+.stay-calendar-grid button.has-night.in-range { border-radius: 0; }
+.stay-calendar-grid button.is-full .stay-day { text-decoration: line-through; text-decoration-thickness: 1px; color: #6b716d; }
+.stay-calendar-grid button.is-full small { color: #8a5a00; font-weight: 600; }
+.stay-calendar-grid button.has-night:disabled small { visibility: hidden; }
+.stay-calendar-legend { margin: 4px 0 0; padding: 8px 0 0 !important; font-size: 12.5px !important; color: #4f5a53; border-top: 1px solid #e3e7e4; }
+.stay-calendar-panel--hero .stay-calendar-grid button.has-night small { color: #14523a; }
+.stay-calendar-panel--hero .stay-calendar-grid button.has-night[aria-pressed="true"] small { color: #fbf8f3; }
+@media (prefers-reduced-motion: no-preference) {
+  .stay-calendar-grid button.has-night small { transition: opacity .18s ease-out; }
+}
+.stay-calendar-grid button .stay-day { padding: 0; font-size: inherit; color: inherit; }

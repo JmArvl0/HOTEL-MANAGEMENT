@@ -54,7 +54,21 @@ confirmation centered. Use anchored quantity controls for towels and pillows.
 Show password requirements with the new password. Put live match feedback
 directly below the confirmation input and keep space for it while typing.
 The count describes rule completion only.
-Narrow layouts stack the room/photo, use a two-column booking timeline and
+Guest reviews in the booking flow use `components/booking/booking-trust`: amber
+stars (#b45309), a Playfair score, white 12px cards, a sideways snap row on
+phones. Ways to pay sit under the booking terms as small bordered chips with the
+GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
+The stay calendar shows each day's lowest nightly rate under the date (10.5px,
+pine green) and “Full” in amber with the date struck through; day cells grow to
+50px rounded squares when prices are on and a one-line legend sits above Cancel.
+Booking flow accessibility floor (2026-12-19): `components/booking/booking-a11y.css`
+is loaded by every booking page; it stops motion under reduced motion and keeps
+header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
+(axe WCAG 2.2 AA, 44px targets, focus rings, reduced motion; first pass found
+no axe violations).
+Room search results on phones use compact cards (108px photo beside the
+name and facts) under a sticky results bar with 44px bed and availability
+filter chips. Narrow layouts stack the room/photo, use a two-column booking timeline and
 stack the next action and supporting sections. Guest detail forms stack their
 summary below the form at 1100px and optional requests/transport use disclosures.
 Unsaved guest details use a confirmation on in-app departure and the browser
@@ -1034,6 +1048,14 @@ Each role chooses the composition and queues that support its work.
   checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
   table view). Segmented controls and links are 44px; entry motion is a short rise, off under
   reduced motion; skeleton while loading. No new tokens.
+- **Manager week ahead (2026-12-19):** under the Manager command center and Today list. Same
+  card language and chart pair as the Owner business view (booked line `#176773` / `#7ea4e8`,
+  expected line gray dashed, legend plus table view). Cleaning rows pair a "needed" bar (accent)
+  with a "scheduled" bar (gray) on one scale and always end in a worded chip (Covered, Tight,
+  Short, No shifts, Hours unknown, No cleaning) from the §21 good/watch/danger pairs. Reviews use
+  amber stars with an "n out of 5 stars" label; ratings of 2 or less get an amber outline. Three
+  columns at ≥1200px, chart full width over two columns to 720px, one column below. 44px taps,
+  short rise on entry, off under reduced motion. No new tokens.
 - **Front Desk · Haven Today (2026-12-20)** uses a personal greeting, hotel date and
   update time, four linked workload cards and a single list ranked by urgency and time.
   Each booking gets one row with the current blocker, the next permitted action and
@@ -1072,6 +1094,9 @@ Each role chooses the composition and queues that support its work.
 
 ## 19. Predictive Analytics workspace (2026-11-22)
 
+- **Analytics "How to read this" (2026-12-19):** a 44px disclosure under every forecast header,
+  closed by default (summary ends in Show / Hide). Three columns (What it shows, How to read it,
+  What to do with it) that stack at ≤860px. Shell tokens only, no motion.
 - Occupancy Forecast, Demand & Rate Forecast, Housekeeping Workload,
   Inventory Consumption and Recurring Maintenance Risk share the Manager
   shell, staff theme tokens and workspace tabs. Seasonal Outlook and

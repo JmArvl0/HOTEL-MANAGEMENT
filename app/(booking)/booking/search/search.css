@@ -26,7 +26,7 @@
 .booking-page .nav-links a:hover:after,.booking-page .nav-links a[aria-current="page"]:after{transform:scaleX(1)}
 .booking-page .nav-links a[aria-current="page"]{font-weight:700}
 .booking-page .landing-actions{display:flex;align-items:center;gap:10px}
-.booking-page .sign-in-link{display:inline-flex;align-items:center;min-height:40px;padding:9px 18px;border:1px solid #ffffff70;border-radius:99px;color:inherit;background:#ffffff12;font-size:12px}
+.booking-page .sign-in-link{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px;border:1px solid #ffffff70;border-radius:99px;color:inherit;background:#ffffff12;font-size:12px}
 .booking-page .landing-nav.is-scrolled .sign-in-link{border-color:var(--search-line);background:#fff}
 .booking-page .btn-nav-cta{min-height:42px;border-radius:99px;background:#f3f3f3;color:var(--search-ink);padding:10px 20px}
 .booking-page .btn-nav-cta:hover{background:#f3f3f3;color:var(--search-ink)}
@@ -360,3 +360,52 @@
   .room-search-page .room-facts span { font-size: 12px; gap: 4px; }
   .room-search-page .room-photo-source, .room-search-page .room-photo-open-hint { font-size: 11px; }
 }
+
+/* Results bar: count, sort and filters (Task 14). Filters wrap to their own row. */
+.booking-results__bar { flex-wrap: wrap; }
+.room-filters { display: flex; flex-wrap: wrap; gap: 8px; flex-basis: 100%; padding-bottom: 10px; }
+.room-filters button {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--search-line); border-radius: 999px;
+  background: #fff; color: var(--search-ink); font: 550 13.5px/1 var(--font-sans), sans-serif; cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.room-filters button[aria-pressed="true"] { background: var(--search-ink); border-color: var(--search-ink); color: #fff; }
+.room-filters button:focus-visible, .room-sort select:focus-visible { outline: 2px solid var(--search-ink); outline-offset: 2px; }
+@media (hover: hover) { .room-filters button[aria-pressed="false"]:hover { border-color: #abbab4; background: #f8f7f3; } }
+
+/* Phone results (Task 14): compact cards so two or three room types fit on one screen.
+   Thumbnail beside the name and facts; price and both actions span the card below.
+   The description and amenities stay in View details. The bar sticks under the header. */
+@media (max-width: 640px) {
+  .room-search-page .booking-results__bar {
+    position: sticky; top: 68px; z-index: 20; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter);
+    background: #f7f7f5; box-shadow: 0 1px 0 var(--search-line);
+  }
+  .room-filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); }
+  .room-filters::-webkit-scrollbar { display: none; }
+  .room-filters button { flex: none; }
+  .room-search-page .availability-grid { gap: 12px; }
+  .room-search-page .available-room { grid-template-columns: 108px minmax(0, 1fr); align-items: start; }
+  .room-search-page .available-room-copy { display: contents; }
+  .room-search-page .available-room-image { grid-column: 1; grid-row: 1 / span 3; aspect-ratio: auto; height: 100%; min-height: 112px; margin: 14px 0 0 14px; border-radius: 9px; overflow: hidden; }
+  .room-search-page .available-room-copy > :not(.room-rate) { grid-column: 2; padding-inline: 12px 14px; }
+  .room-search-page .available-room-copy > :first-child { padding-top: 14px; }
+  .room-search-page .room-focus-chip { margin: 0; font-size: 12px; }
+  .room-search-page .room-title { font-size: 22px; line-height: 1.15; }
+  .room-search-page .available-room-copy .room-description, .room-search-page .room-photo-source, .room-search-page .room-photo-count { display: none; }
+  .room-search-page .room-facts { flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; margin-top: 8px; }
+  .room-search-page .booking-results__bar { flex-wrap: wrap; row-gap: 0; }
+  .room-search-page .booking-results__bar .booking-results__count { flex: 1 1 0; min-width: 0; }
+  .room-search-page .room-facts span { font-size: 12.5px; }
+  .room-search-page .available-room-image .room-availability-chip { inset: 6px auto auto 6px; max-width: calc(100% - 12px); padding: 4px 7px; gap: 4px; font-size: 11px; white-space: nowrap; }
+  .room-search-page .room-photo-open-hint { inset: auto 6px 6px auto; padding: 5px; font-size: 0; gap: 0; border-radius: 99px; }
+  .room-search-page .room-rate { grid-column: 1 / -1; grid-row: auto; margin: 12px 14px 0; padding: 12px 0 14px; gap: 10px; border-top: 1px solid var(--search-line); }
+  .room-search-page .room-price strong { font-size: 22px; }
+  .room-search-page .room-price :is(small, em) { font-size: 12.5px; margin-top: 2px; }
+  .room-search-page .room-price .room-price-nights + small { margin-top: 4px; }
+}
+@media (max-width: 374px) {
+  .room-search-page .available-room { grid-template-columns: 92px minmax(0, 1fr); }
+  .room-search-page .room-rate .room-actions { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .room-filters button { transition: none; } }

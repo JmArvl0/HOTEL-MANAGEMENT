@@ -61,7 +61,7 @@ export async function buildBriefInput(insights?: InsightsResult): Promise<BriefI
 
   const occupancy = insights?.occupancy ?? forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup, today });
   const housekeeping = insights?.housekeeping ?? forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today, inspectionRequired: inputs.inspectionRequired });
-  const inventory = insights?.inventory ?? forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today });
+  const inventory = insights?.inventory ?? forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today, reservations: inputs.reservations });
   const maintenance = insights?.maintenance ?? assessMaintenanceRisk({ orders: inputs.orders, assets: inputs.assets, today });
 
   const tomorrowOccupancy = occupancy.days.find((day) => day.date === tomorrow) ?? occupancy.days[1] ?? occupancy.days[0];

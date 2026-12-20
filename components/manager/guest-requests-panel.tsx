@@ -20,7 +20,7 @@ import { RequestSummary } from "./guest-request-summary";
 import styles from "./staff-booking-dialog.module.css";
 import { RequestDecision, type Escalation, type RequestTask } from "./guest-request-decision";
 import { RequestDetail, RequestSignals } from "./guest-request-detail";
-import "./guest-requests-premerge.css";
+import "./guest-requests.css";
 
 const pageSize = 5;
 const jumpSize = 50;

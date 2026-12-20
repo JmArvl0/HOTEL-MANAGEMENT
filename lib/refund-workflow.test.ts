@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canExecuteManagerFinancialApproval, canProcessRefund, canReviewManagerApprovals } from "@/lib/permissions";
@@ -14,7 +15,7 @@ const processRefundMigration = read("supabase/migrations/20260829031000_manager_
 const settledImmutable = read("supabase/migrations/20260905020000_settled_payment_status_immutable.sql");
 const staffData = read("lib/staff-data.ts");
 const accountingLib = read("lib/accounting.ts");
-const dashboard = read("components/manager/manager-dashboard-client.tsx");
+const dashboard = managerDashboardSource();
 
 // D-006 — Accounting handles routine financial operations: a policy-computed
 // refund is authorized by the frozen cancellation policy itself and flows straight

@@ -18,10 +18,10 @@ const recommendation = {
   roomTypeId, roomTypeName: "Garden Twin", targetDate: "2026-09-23", baseRate: 5800, sellingRate: 6100, observations: 20, reviewKey: "a".repeat(64),
   projectedOccupancy: 85, recommendedRate: 6960, percentageChange: 20,
   demandTier: "high" as const, reasoning: "+20% surge due to demand.", bookingPace: 2,
-  confidence: "medium" as const, occupancyBasis: "prediction" as const,
+  confidence: "medium" as const, occupancyBasis: "prediction" as const, occupancyScope: "room_type" as const,
   floorRate: 4640, ceilingRate: 7830, boundApplied: null,
 };
-const pricing = { generatedAt: "2026-09-22T00:00:00Z", modelRunId, modelVersion: "dynamic-pricing-v1", recommendations: [recommendation], outcomes: [], confidence: { level: "medium" as const, basis: "Supported." } };
+const pricing = { generatedAt: "2026-09-22T00:00:00Z", modelRunId, modelVersion: "dynamic-pricing-v1", recommendations: [recommendation], outcomes: [], roomTypeNights: [], confidence: { level: "medium" as const, basis: "Supported." } };
 
 beforeEach(() => {
   vi.mocked(guardCatalog).mockReset();

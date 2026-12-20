@@ -3,6 +3,8 @@ import { ArrowRight, BedDouble, Check, Ruler, Users } from "lucide-react";
 import { publicDepositEstimate, type RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
 import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import { formatPeso } from "@/lib/format";
+import { RatingBadge } from "@/components/booking/booking-trust";
+import type { RatingSummary } from "@/lib/stay-reviews";
 import { type AvailableRoomType, type RoomTypeSummary, type DepositPolicy } from "@/lib/booking";
 import { RoomDetailsButton } from "@/components/booking/room-details";
 import { ChooseDatesButton } from "@/components/booking/choose-dates-button";
@@ -29,8 +31,11 @@ export function RoomResults({
   resultSummary,
   checkoutOpen = true,
   contactHref = "/#contact",
+  ratings,
 }: {
   rooms: (AvailableRoomType | RoomTypeSummary)[];
+  /** Average rating per room type from completed-stay reviews. */
+  ratings?: Record<string, RatingSummary>;
   error?: string;
   retryHref?: string;
   hrefFor: (roomType: string) => string;
@@ -74,6 +79,7 @@ export function RoomResults({
       <div className="available-room-copy">
         {focused && <p className="room-focus-chip">Selected from homepage</p>}
         <h2 className="room-title">{room.name}</h2>
+        <RatingBadge summary={ratings?.[room.name]} />
         <p className="room-description">{room.description}</p>
         <div className="room-facts"><span><Users size={15} aria-hidden="true" />Up to {room.maxGuests}</span><span><BedDouble size={15} aria-hidden="true" />{room.beds}</span>{room.sizeSqm && <span><Ruler size={15} aria-hidden="true" />{room.sizeSqm} m²</span>}</div>
         <ul className="room-amenities" aria-label={`${room.name} amenities preview`}>{room.amenities.slice(0, CARD_AMENITY_LIMIT).map((amenity) => <li key={amenity}><Check size={13} aria-hidden="true" />{amenity}</li>)}{extraAmenities > 0 && <li className="room-amenities-more">+{extraAmenities} more</li>}</ul>
@@ -110,6 +116,7 @@ export function RoomResults({
       price: "availableUnits" in room ? room.subtotal : room.nightlyRate,
       capacity: room.maxGuests,
       soldOut: "availableUnits" in room && room.availableUnits <= 0,
+      beds: room.beds,
       card: cards[i],
     }))} /> : <div className="availability-grid">{cards}</div>}
   </>;
