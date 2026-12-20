@@ -7,6 +7,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { nextHotelMonth, seasonalRange, seasonalTargetLimit, type SeasonalMatch, type SeasonalOccupancy, type SeasonalSelection, type SeasonalView } from "@/lib/analytics/seasonal-occupancy";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./seasonal-occupancy-panel.module.css";
+import ForecastHelp from "./forecast-help";
 
 type Draft = Omit<SeasonalSelection, "referenceYear"> & { referenceYear: string };
 
@@ -132,6 +133,7 @@ export default function SeasonalOccupancyPanel({ today, snapshotAt }: { today: s
           <button type="button" aria-pressed={daily} onClick={() => { if (!daily) selectView("date"); }}><CalendarDays size={16} aria-hidden="true" /> Specific date</button>
         </div>
       </header>
+      <ForecastHelp view="seasonal" />
 
       <form className={`${frame.filters} ${styles.filters}`} onSubmit={submit}>
         <div className={frame.field}>

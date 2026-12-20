@@ -2624,6 +2624,13 @@ recorded work-order counts for flagged rooms and equipment. A compact forecast s
 supports smaller desktop workspaces. Managers also switch views from the sidebar, which lists only the views their
 role may open. The Owner's sidebar has no such list, so the view tabs stay visible there.
 
+**How to read this (2026-12-19, branch `task-23-chart-help`).** Every Predictive Analytics view
+(all eight tabs) has a closed-by-default "How to read this" panel under its header
+(`components/manager/forecast-help.tsx`): what the view shows, how to read the chart (facts vs
+estimates named apart) and what to do with it, in plain words. `ForecastHeader` renders it, so a
+new view gets it by adding its entry to `FORECAST_HELP`; Seasonal and Forecast Accuracy add it to
+their own headers. Copy only; no data or permission change.
+
 **Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
 housekeeping compare the first saved forecast at 1, 3 or 7 days before each target date. Inventory uses
