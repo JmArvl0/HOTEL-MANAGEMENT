@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Daily Operations Report 2K (2026-12-20, local)
+
+Report history, date-safe previews, exact cash totals, Manager decisions
+and revision history are implemented locally. Typecheck, ESLint, 3,524
+tests and the production build passed. Edge used sample data. No live writes
+or migration. See [[2026-12-20 - Daily Operations Report 2K]].
+
 ## Operational Handover 2J (2026-12-20, local)
 
 Workload cards, Inbox and phone Focus, scoped source suggestions, Cash links

@@ -1,0 +1,39 @@
+/* Capture staff colors on the portal before the shared branded panel overrides its local theme. */
+.app-shell.haven-modal-portal .dialog.staff-task-dialog {
+  --task-paper: var(--st-bg-surface);
+  --task-soft: var(--st-bg-surface-subtle);
+  --task-fg: var(--st-text-primary);
+  --task-muted: var(--st-text-secondary);
+  --task-line: var(--st-border-color);
+  --task-blue: #9bc5ff;
+  --task-red: #ffa69c;
+  padding: 16px; justify-content: center; align-items: center;
+}
+.theme-light .app-shell.haven-modal-portal .dialog.staff-task-dialog { --task-blue: #1e53ad; --task-red: #b42318; }
+.app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] .modal-content {
+  display: flex; flex-direction: column; width: min(550px,100%); max-width: 100%; max-height: calc(100dvh - 32px);
+  border-radius: 18px; overflow: hidden; color-scheme: inherit;
+  --btn-primary-bg: var(--task-fg);
+  --btn-primary-fg: var(--task-paper);
+  --btn-primary-hover: color-mix(in srgb, var(--task-fg) 88%, var(--task-paper));
+  --btn-secondary-bg: var(--task-paper);
+  --btn-secondary-fg: var(--task-fg);
+  --btn-secondary-border: var(--task-line);
+  --btn-secondary-hover-bg: var(--task-soft);
+  --btn-secondary-hover-fg: var(--task-fg);
+}
+.app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] :is(.modal-content, .modal-body, .modal-footer) {
+  background: var(--task-paper); color: var(--task-fg); border-color: var(--task-line);
+}
+.app-shell.haven-modal-portal .staff-task-dialog .modal-body { padding: 20px 22px; overflow-y: auto; min-height: 0; }
+.app-shell.haven-modal-portal .staff-task-dialog .modal-footer { padding: 14px 22px; }
+.staff-task-dialog .staff-task-actions { display: flex; gap: 9px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 100%; }
+.staff-task-dialog .staff-task-actions .btn { margin: 0; font-size: 13px; min-height: 44px; white-space: normal; }
+@media (max-width: 700px) {
+  .app-shell.haven-modal-portal .dialog.staff-task-dialog { padding: 0; width: 100%; max-width: 100%; align-items: flex-end; }
+  .app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] .modal-content { margin: 0; width: 100%; max-height: 95dvh; border-radius: 18px 18px 0 0; }
+  .app-shell.haven-modal-portal .staff-task-dialog .modal-body { padding: 16px; }
+  .app-shell.haven-modal-portal .staff-task-dialog .modal-footer { padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
+  .staff-task-dialog .staff-task-actions .btn { flex: 1 1 auto; padding-inline: 10px; }
+  .staff-task-dialog .staff-task-form :is(input,select,textarea) { font-size: 16px; }
+}

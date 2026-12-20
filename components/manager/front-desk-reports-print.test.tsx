@@ -47,8 +47,8 @@ describe("FrontDeskReportsPanel export", () => {
   it("builds a preview and prints it from the Download menu", async () => {
     mockFetch();
     const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
-    render(<FrontDeskReportsPanel role="front_desk" />);
-    fireEvent.click(screen.getByRole("button", { name: "Generate preview" }));
+    render(<FrontDeskReportsPanel role="front_desk" initialDate={snapshot.reportDate} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Generate preview" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Download daily operations report" })).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Download daily operations report" }));
     expect(print).not.toHaveBeenCalled();

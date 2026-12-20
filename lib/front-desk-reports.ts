@@ -1,5 +1,6 @@
 import { isCalendarDate } from "@/lib/input-validation";
 import { supabase } from "@/lib/supabase";
+import { reportPageSize, type ReportEntry } from "./daily-report-history";
 import type { RecordItem } from "@/lib/types";
 
 // The Daily Front Desk Operations Report aggregates only data Front Desk is
@@ -110,7 +111,35 @@ export async function buildDailyReport(date: string): Promise<DailyReportSnapsho
   return data as DailyReportSnapshot;
 }
 
-export const REPORT_PAGE_SIZE = 10;
+export const REPORT_PAGE_SIZE = reportPageSize;
+
+// Fetch the small history index without snapshot JSON. Stable ordering keeps
+// filters and revision chains independent of the ten-row presentation pages.
+export async function reportHistoryIndex(): Promise<ReportEntry[]> {
+  if (!supabase) throw new Error("Reports unavailable");
+  const rows: ReportEntry[] = [];
+  const batch = 500;
+  let total: number | null = null;
+  do {
+    const result = await supabase.from("front_desk_reports")
+      .select("id,report_date,submitted_at,status,reviewed_at,review_note,supersedes,version,submitter:user_accounts!submitted_by(name),reviewer:user_accounts!reviewed_by(name)",
+        total === null ? { count: "exact" } : {})
+      .order("submitted_at", { ascending: false }).order("id", { ascending: false })
+      .range(rows.length, rows.length + batch - 1);
+    if (result.error || !result.data) throw new Error("Reports unavailable");
+    total ??= result.count;
+    if (total === null || (!result.data.length && rows.length < total)) throw new Error("Incomplete report history");
+    for (const item of result.data) {
+      const { submitter, reviewer, ...row } = item;
+      rows.push({
+        ...row, submitted_by_name: (Array.isArray(submitter) ? submitter[0] : submitter)?.name ?? null,
+        reviewed_by_name: (Array.isArray(reviewer) ? reviewer[0] : reviewer)?.name ?? null,
+      });
+    }
+  } while (rows.length < total);
+  if (new Set(rows.map(row => row.id)).size !== rows.length) throw new Error("Report history changed");
+  return rows;
+}
 
 export type FrontDeskReportRecord = RecordItem & {
   submitted_by_name?: string | null;

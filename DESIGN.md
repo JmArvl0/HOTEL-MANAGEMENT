@@ -366,6 +366,17 @@ forms preserve the existing portal/arrival shell. Labels, draft preservation,
 stable retry keys, truthful status/error feedback and keyboard focus are part of
 the workflow; no prototype/sample records are wired into production screens.
 
+**Daily Operations Report (2K).** Use the compact workload cards as the single
+status selector across report history. Pair Today, Yesterday and the selected hotel
+date with the next Front Desk action. Show the exact collections, arrivals,
+departures and signed cash variance before method and shift details. Distinguish
+missing cash figures from balanced counts. Keep rooms at generation separate from
+activity during the hotel day. Print all breakdowns, including collapsed ones.
+Use expandable desktop rows and phone date cards with one focused report and
+previous/next controls. Retain search, date range and pagination. Show Manager
+notes and revision history with the saved version. Use the shared staff task
+dialog for submissions and review decisions. Owner has read-only access.
+
 **Staff Cash & Shifts integration (2026-12-05, local):** Front Desk and
 Accounting Shift history expands the selected ledger row in place, with its
 recorded count, variance and close note; the full record, movement list and
@@ -774,7 +785,7 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
 - **Clickable where a filter exists.** A card with a `queue` renders as `<button
   aria-pressed>` and drives the module's existing filter state (Reservations queues,
   Transportation queues, Approvals status pills, Front
-  Desk Reports status chips) — one control surface, never a parallel filter. Cards without a
+  Desk report history). The report cards replace the old status chips. Cards without a
   matching filter (e.g. Reservations "Active" or "Arrivals needing prep") are informational
   `<article>`s. Selected state = ring/border via `aria-pressed`, not color flips.
 - **Counts are the filters.** Values derive from the same predicates, the same grouped

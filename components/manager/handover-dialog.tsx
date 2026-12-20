@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, Search, X } from "lucide-react";
+import "./staff-task-dialog.css";
 import { Modal } from "@/components/ui/Modal";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
@@ -149,16 +150,16 @@ export function HandoverDialog({ task, staff, role, busy, onClose, onSave }: {
       }
     } catch (cause) { setError(userMessage(cause, "Unable to save. Your entries are preserved.")); }
   }
-  return <Modal isOpen title={row ? "Record resolution" : "New handover"} className="oh-dialog"
+  return <Modal isOpen title={row ? "Record resolution" : "New handover"} className="oh-dialog staff-task-dialog"
     description={row ? sourceLabel(row.source_type) + " · " + row.source_id : "Link a record and assign the next step."}
     onClose={onClose} showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={false}
-    footer={<div className="oh-actions">
+    footer={<div className="staff-task-actions">
       <button type="button" disabled={busy} className="btn btn-secondary" onClick={onClose}>Cancel</button>
       <button form={formId} type="submit" className="btn btn-primary" disabled={busy || !ready}>
         {busy ? "Saving…" : row ? "Resolve follow-up" : "Create handover"}
       </button>
     </div>}>
-    <form id={formId} onSubmit={submit} className="oh-form">
+    <form id={formId} onSubmit={submit} className="oh-form staff-task-form">
       {row ? <blockquote>{row.summary}</blockquote> : <>
         {source ? <div className="oh-fixed"><small>Linked cash shift</small><strong>{source.id}</strong></div> : <>
           <label>Source type<select value={type} disabled={busy} onChange={event => {

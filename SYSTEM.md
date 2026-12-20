@@ -2339,8 +2339,8 @@ Escalations, Awaiting Accounting, and Oldest waiting as an age value; replaced t
 `groupQueueTask` grouping the queue renders: Needs attention / In progress / Waiting for
 inspection / Blocked by Maintenance / Completed today), the **Guest Requests panel** for
 Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / All,
-informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Submitted /
-Acknowledged / Returned clickable onto the status chips, plus On record). The **admin
+informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Awaiting
+review, Needs revision, Acknowledged and Total reports control the status filter directly). The **admin
 governance modules** follow the same pattern: Users & Staff (Active / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
 inactive clickable onto the status filter; Rooms on record / Room types / Floors
@@ -2511,7 +2511,14 @@ folio issuance remains a separate financial-document workflow.
   report can be **resubmitted** with `p_supersedes` — the original stays in history, the new
   submission supersedes it (lineage is a self-referencing column). Notifications flow both ways:
   the Manager's bell shows submitted reports, Front Desk's shows returned ones.
-- **History.** Paginated (`REPORT_PAGE_SIZE = 10`), status-filterable, snapshot viewer included.
+- **History.** The operational workspace reads the authorized history index from
+  `GET /api/front-desk/reports?view=index` in one response. The server reads ordered
+  batches of metadata without snapshot JSON. Workload totals use the complete index.
+  Status, report dates and submitting staff filter history before ten-row pagination.
+  Needs revision counts the current returned version for a day. Total reports includes
+  superseded versions. `?record=<id>` retrieves one saved snapshot for review. Verify
+  its version and date against the selected row. The paginated `?page=` API remains
+  available. Changing the hotel day invalidates the previous preview and any pending read.
   Snapshots are never updated — immutability comes from RLS-with-no-policies + service-role-only
   writes through the two RPCs (same trust model as `financial_documents`).
 

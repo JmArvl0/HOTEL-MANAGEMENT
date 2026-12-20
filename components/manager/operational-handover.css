@@ -55,72 +55,33 @@
   .oh-workspace .mod-kpis[data-layout=workload] .mod-kpi b { font-size: 20px; }
 }
 
-/* Capture staff colors on the portal before the shared branded panel overrides its local theme. */
-.app-shell.haven-modal-portal .dialog.oh-dialog {
-  --oh-paper: var(--st-bg-surface);
-  --oh-soft: var(--st-bg-surface-subtle);
-  --oh-fg: var(--st-text-primary);
-  --oh-muted: var(--st-text-secondary);
-  --oh-line: var(--st-border-color);
-  --oh-blue: #9bc5ff;
-  --oh-red: #ffa69c;
-  padding: 16px; justify-content: center; align-items: center;
-}
-.theme-light .app-shell.haven-modal-portal .dialog.oh-dialog { --oh-blue: #1e53ad; --oh-red: #b42318; }
-.app-shell.haven-modal-portal .dialog.oh-dialog[role=dialog] .modal-content {
-  display: flex; flex-direction: column; width: min(550px,100%); max-width: 100%; max-height: calc(100dvh - 32px);
-  border-radius: 18px; overflow: hidden; color-scheme: inherit;
-  --btn-primary-bg: var(--oh-fg);
-  --btn-primary-fg: var(--oh-paper);
-  --btn-primary-hover: color-mix(in srgb, var(--oh-fg) 88%, var(--oh-paper));
-  --btn-secondary-bg: var(--oh-paper);
-  --btn-secondary-fg: var(--oh-fg);
-  --btn-secondary-border: var(--oh-line);
-  --btn-secondary-hover-bg: var(--oh-soft);
-  --btn-secondary-hover-fg: var(--oh-fg);
-}
-.app-shell.haven-modal-portal .dialog.oh-dialog[role=dialog] :is(.modal-content, .modal-body, .modal-footer) {
-  background: var(--oh-paper); color: var(--oh-fg); border-color: var(--oh-line);
-}
-.app-shell.haven-modal-portal .oh-dialog .modal-body { padding: 20px 22px; overflow-y: auto; min-height: 0; }
-.app-shell.haven-modal-portal .oh-dialog .modal-footer { padding: 14px 22px; }
-.oh-dialog .oh-actions { justify-content: flex-end; flex-wrap: nowrap; width: 100%; }
-.oh-dialog .oh-actions .btn { margin: 0; font-size: 13px; min-height: 44px; white-space: normal; }
 .oh-dialog .oh-form { display: grid; gap: 15px; margin: 0; grid-template-columns: minmax(0,1fr); font-size: 13px; }
-.oh-dialog .oh-form label { display: grid; gap: 6px; font-weight: 600; color: var(--oh-fg); }
-.oh-dialog .oh-form small { color: var(--oh-muted); font-size: 12px; display: block; margin-top: 5px; overflow-wrap: anywhere; }
+.oh-dialog .oh-form label { display: grid; gap: 6px; font-weight: 600; color: var(--task-fg); }
+.oh-dialog .oh-form small { color: var(--task-muted); font-size: 12px; display: block; margin-top: 5px; overflow-wrap: anywhere; }
 .oh-dialog .oh-form :is(input, select, textarea) {
-  border-radius: 9px; border: 1px solid var(--oh-line); width: 100%; min-width: 0; min-height: 44px;
-  background: var(--oh-paper); color: var(--oh-fg); padding: 11px 12px; font-size: 14px; font-weight: 450; line-height: 1.45;
+  border-radius: 9px; border: 1px solid var(--task-line); width: 100%; min-width: 0; min-height: 44px;
+  background: var(--task-paper); color: var(--task-fg); padding: 11px 12px; font-size: 14px; font-weight: 450; line-height: 1.45;
 }
 .oh-dialog .oh-form select { appearance: auto; cursor: pointer; }
 .oh-form textarea { resize: vertical; }
 .oh-lookup > small { min-height: 1.35em; }
-.oh-dialog .oh-form :is(input, select, textarea):focus { outline: 2px solid var(--oh-blue); outline-offset: 1px; }
+.oh-dialog .oh-form :is(input, select, textarea):focus { outline: 2px solid var(--task-blue); outline-offset: 1px; }
 .oh-form .oh-help { display: flex; gap: 12px; justify-content: space-between; }
 .oh-help small:last-child { flex: none; font-variant-numeric: tabular-nums; }
-.oh-form .oh-fixed, .oh-form blockquote { overflow-wrap: anywhere; margin: 0; padding: 12px 14px; background: var(--oh-soft); border-radius: 10px; }
+.oh-form .oh-fixed, .oh-form blockquote { overflow-wrap: anywhere; margin: 0; padding: 12px 14px; background: var(--task-soft); border-radius: 10px; }
 .oh-form .oh-fixed small { margin: 0 0 4px; }
-.oh-form [role=alert] { color: var(--oh-red); margin: 0; }
+.oh-form [role=alert] { color: var(--task-red); margin: 0; }
 .oh-input { position: relative; margin-top: 6px; }
-.oh-input > svg, .oh-input > button { position: absolute; top: 50%; transform: translateY(-50%); color: var(--oh-muted); }
+.oh-input > svg, .oh-input > button { position: absolute; top: 50%; transform: translateY(-50%); color: var(--task-muted); }
 .oh-input > svg { left: 12px; pointer-events: none; }
 .oh-dialog .oh-input input { padding-inline: 37px 41px; }
 .oh-input > button { right: 2px; display: grid; place-items: center; min-height: 40px; width: 40px; border: none; background: transparent; cursor: pointer; }
 .oh-lookup [role=listbox]:not([hidden]) {
-  position: absolute; inset: calc(100% + 6px) 0 auto; z-index: 2; background: var(--oh-paper); color: var(--oh-fg);
-  max-height: 156px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--oh-line); border-radius: 9px;
+  position: absolute; inset: calc(100% + 6px) 0 auto; z-index: 2; background: var(--task-paper); color: var(--task-fg);
+  max-height: 156px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--task-line); border-radius: 9px;
   box-shadow: 0 6px 18px rgb(0 0 0 / .14);
 }
 .oh-lookup [role=option] { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; padding: 10px 12px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
-.oh-lookup [role=option] + [role=option] { border-top: 1px solid var(--oh-line); }
-.oh-lookup [role=option]:is(:hover,[aria-selected=true]) { background: var(--oh-soft); color: var(--oh-blue); }
+.oh-lookup [role=option] + [role=option] { border-top: 1px solid var(--task-line); }
+.oh-lookup [role=option]:is(:hover,[aria-selected=true]) { background: var(--task-soft); color: var(--task-blue); }
 .oh-dialog .oh-lookup [role=option] small { margin: 0; }
-@media (max-width: 700px) {
-  .app-shell.haven-modal-portal .dialog.oh-dialog { padding: 0; width: 100%; max-width: 100%; align-items: flex-end; }
-  .app-shell.haven-modal-portal .dialog.oh-dialog[role=dialog] .modal-content { margin: 0; width: 100%; max-height: 95dvh; border-radius: 18px 18px 0 0; }
-  .app-shell.haven-modal-portal .oh-dialog .modal-body { padding: 16px; }
-  .app-shell.haven-modal-portal .oh-dialog .modal-footer { padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
-  .oh-dialog .oh-actions .btn { flex: 1 1 auto; padding-inline: 10px; }
-  .oh-dialog .oh-form :is(input,select,textarea) { font-size: 16px; }
-}

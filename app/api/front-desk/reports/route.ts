@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { buildDailyReport, isReportDate, listFrontDeskReports } from "@/lib/front-desk-reports";
+import { buildDailyReport, isReportDate, listFrontDeskReports, reportHistoryIndex } from "@/lib/front-desk-reports";
 import { canGenerateFrontDeskReport, canReviewFrontDeskReports } from "@/lib/permissions";
 import type { Role } from "@/lib/types";
 
@@ -20,14 +20,23 @@ export async function GET(request: Request) {
   const allowed = canGenerateFrontDeskReport(role) || canReviewFrontDeskReports(role) || role === "owner";
   if (!allowed) return publicJson({ error: "Reports access required." }, { status: 403 });
   if (!supabase) return unavailable;
-  const date = new URL(request.url).searchParams.get("date");
+  const params = new URL(request.url).searchParams;
+  const date = params.get("date");
   try {
     if (date) {
       if (!isReportDate(date)) return publicJson({ error: "Enter a valid report date (YYYY-MM-DD)." }, { status: 400 });
       if (!canGenerateFrontDeskReport(role)) return publicJson({ error: "Front Desk report generation required." }, { status: 403 });
       return publicJson({ data: await buildDailyReport(date) });
     }
-    const page = Number(new URL(request.url).searchParams.get("page") ?? "0");
+    if (params.has("record")) {
+      const id = z.string().uuid().safeParse(params.get("record"));
+      if (!id.success) return publicJson({ error: "Reopen the report and try again." }, { status: 400 });
+      const { data, error } = await supabase.from("front_desk_reports").select("id,version,snapshot").eq("id", id.data).maybeSingle();
+      if (error) throw error;
+      return data ? publicJson({ data }) : publicJson({ error: "Reopen the report and try again." }, { status: 404 });
+    }
+    if (params.get("view") === "index") return publicJson({ data: { rows: await reportHistoryIndex() } });
+    const page = Number(params.get("page") ?? "0");
     return publicJson({ data: await listFrontDeskReports(Number.isFinite(page) ? page : 0) });
   } catch {
     return publicJson({ error: "Unable to load reports." }, { status: 503 });

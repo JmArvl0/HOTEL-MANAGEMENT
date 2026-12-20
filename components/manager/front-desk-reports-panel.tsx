@@ -1,89 +1,89 @@
 "use client";
 
-import { useInitialLoad } from "@/hooks/use-initial-load";
-import { ToastStack, useToasts } from "@/components/ui/toast-stack";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
-
-import { userMessage } from "@/lib/errors";
-import { useCallback, useState } from "react";
-import { CalendarDays, ClipboardCheck, FileText, Send, Sparkles, X } from "lucide-react";
+import { useRef, useState } from "react";
+import { CalendarDays, ChevronDown, ClipboardCheck, FileText, RefreshCw, Send, Sparkles, X } from "lucide-react";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
 import { downloadHotelPdf } from "@/components/ui/hotel-pdf-download";
+import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { AI_DISCLOSURE } from "@/lib/ai/prompts";
-import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
-import { TablePagination } from "@/components/ui/table-pagination";
-import { PageHeader } from "@/components/ui";
-import { useActionDialogs } from "@/components/ui/action-dialogs";
-import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
+import { analyticsDay, shiftDate } from "@/lib/analytics/types";
+import { cashDifference, cashMoney } from "@/lib/cash-shift-display";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { userMessage } from "@/lib/errors";
+import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { canGenerateFrontDeskReport, canReviewFrontDeskReports } from "@/lib/permissions";
-import { REPORT_PAGE_SIZE } from "@/lib/front-desk-reports";
 import type { DailyReportSnapshot } from "@/lib/front-desk-reports";
-
+import type { ReportEntry } from "@/lib/daily-report-history";
 import type { Role } from "@/lib/types";
+import { ReportDecisionDialog } from "./daily-report-decision";
+import { clearHistory, ReportHistory, ReportKPIs, ReportStatus, ReviewTimeline } from "./daily-report-history";
+import { useDailyReports } from "./use-daily-reports";
+import "./staff-inbox.css";
+import "./daily-report.css";
 
-// Centralized daily operations reporting. Front Desk previews, exports
-// (print/PDF — never a submission), and submits one immutable snapshot per
-// hotel day; the Manager acknowledges or returns it. Everything the buttons
-// do is re-authorized server-side by the route guards and RPC role gates.
-type ReportRow = {
-  id: string; report_date: string; status: string; submitted_at: string; submitted_by_name?: string | null;
-  reviewed_at: string | null; reviewed_by_name?: string | null; review_note: string | null;
-  supersedes: string | null; version: number; snapshot: DailyReportSnapshot;
-};
+const label = (key: string) => key.replaceAll("_", " ").replace(/\bgcash\b/i, "GCash").replace(/^./, first => first.toUpperCase());
 
-const label = (value: unknown) => String(value ?? "—").replaceAll("_", " ");
-const peso = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 }).format(Number(value || 0));
-const formatDate = (value: string) => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value.slice(0, 10)}T00:00:00Z`));
-const formatStamp = (value: string | null) => value ? new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(value)) : "—";
-const required = (message: string) => (v: string | number | boolean) => (String(v ?? "").trim() ? null : message);
-
-function CountList({ title, hint, entries }: { title: string; hint?: string; entries: Record<string, number | string> }) {
-  const keys = Object.keys(entries);
-  return <section><h3>{title}</h3>{hint && <p className="snapshot-hint">{hint}</p>}{keys.length ? <ul className="snapshot-list">{keys.map((key) => <li key={key}><span>{label(key)}</span><b>{entries[key]}</b></li>)}</ul> : <p className="snapshot-hint">Nothing recorded.</p>}</section>;
+function Breakdown({ title, hint, entries }: { title: string; hint: string; entries: Record<string, number | string> }) {
+  const [open, setOpen] = useState(false);
+  return <section className="dr-breakdown">
+    <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <strong>{title}</strong><span>{hint}</span><ChevronDown size={16} aria-hidden="true" />
+    </button>
+    <dl>{Object.entries(entries).map(([key, value]) => <div key={key}><dt>{label(key)}</dt><dd>{value}</dd></div>)}
+      {!Object.keys(entries).length && <div><dt>Nothing recorded</dt><dd>—</dd></div>}
+    </dl>
+  </section>;
 }
 
 export function ReportSnapshotView({ snapshot }: { snapshot: DailyReportSnapshot }) {
-  const r = snapshot.reservations;
-  const byMethod = snapshot.collections.byMethod ?? {};
-  const cashTotal = byMethod.cash ?? 0;
-  const shifts = snapshot.cashShifts;
-  return <div className="report-snapshot">
-    <header><div><p className="eyebrow">Daily Front Desk Operations Report</p><h2>{formatDate(snapshot.reportDate)}</h2></div><small>Generated {formatStamp(snapshot.generatedAt)}</small></header>
-    <div className="metric-grid">
-      <article className="metric-card"><div><span>New reservations</span><b>{r.created}</b><small>{Object.entries(r.bySource).map(([source, count]) => `${count} ${label(source)}`).join(" · ") || "None"}</small></div><i><CalendarDays size={21}/></i></article>
-      <article className="metric-card"><div><span>Arrivals / departures</span><b>{r.arrivals} / {r.departures}</b><small>Check-ins and check-outs this day</small></div><i><CalendarDays size={21}/></i></article>
-      <article className="metric-card"><div><span>Cancellations / no-shows</span><b>{r.cancelled} / {r.noShow}</b><small>Recorded this day</small></div><i><ClipboardCheck size={21}/></i></article>
-      <article className="metric-card"><div><span>Collections</span><b>{peso(snapshot.collections.total)}</b><small>{snapshot.collections.count} settled payment{snapshot.collections.count !== 1 ? "s" : ""}</small></div><i><Send size={21}/></i></article>
+  const { reservations, collections, guestRequests, cashShifts: shifts } = snapshot;
+  const methods = Object.entries(collections.byMethod ?? {});
+  const variance = cashDifference(shifts?.variance);
+  const shiftCount = shifts?.closed ?? 0;
+  return <div className="dr-snapshot">
+    <dl className="dr-highlights">
+      <div><dt>Collections</dt><dd>{cashMoney(collections.total)}</dd><small>{collections.count} settled {collections.count === 1 ? "payment" : "payments"}</small></div>
+      <div><dt>Arrivals</dt><dd>{reservations.arrivals}</dd><small>Checked in</small></div>
+      <div><dt>Departures</dt><dd>{reservations.departures}</dd><small>Checked out</small></div>
+      <div data-variance={shiftCount ? variance.tone : "neutral"}><dt>Cash variance</dt>
+        <dd>{shiftCount ? cashMoney(shifts?.variance) : "—"}</dd>
+        <small>{!shifts ? "Not recorded" : !shiftCount ? "No closed shifts" : variance.tone === "variance"
+          ? Number(shifts.variance) < 0 ? "Shortage" : "Overage" : variance.label}</small>
+      </div>
+    </dl>
+    <div className="dr-cash">
+      <section><h3>Payment methods</h3>
+        {methods.length ? <dl>{methods.map(([key, total]) => <div key={key}><dt>{label(key)}</dt><dd>{cashMoney(total)}</dd></div>)}</dl>
+          : <p>{collections.count ? "Breakdown unavailable for this report." : "No settled payments."}</p>}
+      </section>
+      <section><h3>Cash count {shifts && <small>· {shiftCount} closed {shiftCount === 1 ? "shift" : "shifts"}</small>}</h3>
+        {shiftCount ? <dl><div><dt>Expected</dt><dd>{cashMoney(shifts?.expected)}</dd></div>
+          <div><dt>Counted</dt><dd>{cashMoney(shifts?.counted)}</dd></div></dl>
+          : <p>{shifts ? "No cash shift closed on this day." : "Cash counts were not recorded in this snapshot."}</p>}
+      </section>
     </div>
-    <section>
-      <h3>Payments &amp; cash collection</h3>
-      <p className="snapshot-hint">Settled payments this day by method. Cash counts toward the shift&apos;s expected cash on hand.</p>
-      {Object.keys(byMethod).length
-        ? <ul className="snapshot-list">{Object.entries(byMethod).map(([method, total]) => <li key={method}><span>{label(method)}</span><b>{peso(total)}</b></li>)}</ul>
-        : <p className="snapshot-hint">Cash breakdown not recorded in this snapshot.</p>}
-      {cashTotal > 0 && <p className="snapshot-hint">Cash received: <b>{peso(cashTotal)}</b></p>}
-      {shifts && (shifts.closed > 0
-        ? <ul className="snapshot-list">
-            <li><span>Shifts closed</span><b>{shifts.closed}</b></li>
-            <li><span>Counted cash</span><b>{peso(shifts.counted)}</b></li>
-            <li><span>Expected cash</span><b>{peso(shifts.expected)}</b></li>
-            <li><span>Variance</span><b>{peso(shifts.variance)}</b></li>
-          </ul>
-        : <p className="snapshot-hint">No cash shifts were closed on this day.</p>)}
-    </section>
-    <CountList title="Guest requests" entries={{ Opened: snapshot.guestRequests.opened, Escalated: snapshot.guestRequests.escalated, ...snapshot.guestRequests.openByDepartment }} hint="Open requests grouped by department they are routed to." />
-    {snapshot.housekeeping && <CountList title="Room care turnover" entries={{ "Tasks completed": snapshot.housekeeping.tasksCompleted, "Awaiting inspection": snapshot.housekeeping.awaitingInspection, "Avg turnaround (min)": snapshot.housekeeping.avgTurnaroundMinutes ?? "—", ...snapshot.housekeeping.byType }} hint="Completed housekeeping tasks this day, from the audited turnover workflow. Awaiting inspection counts rooms cleaned but not yet passed." />}
-    <CountList title="Collections by purpose" entries={snapshot.collections.byPurpose} hint="Settled payments this day, by purpose — front-desk collections view only." />
-    <CountList title="Transportation requests" entries={snapshot.transportation} hint="Requests created this day, by status." />
-    <CountList title="Exception approvals raised" entries={snapshot.approvals} hint="Manager approval requests filed this day, by status." />
-    <CountList title="Rooms at generation" entries={snapshot.rooms} hint="Rooms carry no per-day history — this is the live snapshot at generation time." />
+    <div className="dr-groups">
+      <Breakdown title="Reservations" hint={reservations.created + " new · " + reservations.cancelled + " cancelled · " + reservations.noShow + " no-shows"}
+        entries={{ ...reservations.bySource, Cancelled: reservations.cancelled, "No-shows": reservations.noShow }} />
+      <Breakdown title="Payments by purpose" hint={collections.count + (collections.count === 1 ? " transaction" : " transactions")} entries={collections.byPurpose} />
+      <Breakdown title="Guest requests" hint={guestRequests.opened + " opened · " + guestRequests.escalated + " escalated"}
+        entries={{ Opened: guestRequests.opened, Escalated: guestRequests.escalated,
+          ...Object.fromEntries(Object.entries(guestRequests.openByDepartment).map(([key, value]) => ["Open · " + label(key), value])) }} />
+      {snapshot.housekeeping && <Breakdown title="Room care turnover"
+        hint={snapshot.housekeeping.tasksCompleted + " completed · " + snapshot.housekeeping.awaitingInspection + " awaiting inspection"}
+        entries={{ "Tasks completed": snapshot.housekeeping.tasksCompleted, "Awaiting inspection": snapshot.housekeeping.awaitingInspection,
+          "Avg turnaround (min)": snapshot.housekeeping.avgTurnaroundMinutes ?? "—", ...snapshot.housekeeping.byType }} />}
+      <Breakdown title="Transportation" hint="Requests by status" entries={snapshot.transportation} />
+      <Breakdown title="Exception approvals" hint="Raised on this day" entries={snapshot.approvals} />
+      <Breakdown title="Rooms at generation" hint={"As of " + formatHotelDateTime(snapshot.generatedAt)} entries={snapshot.rooms} />
+    </div>
   </div>;
 }
 
 type ExecutiveDigest = { executiveOverview: string; bottlenecks: string[]; actionPlan: string[] };
 
 // AI Executive Digest — advisory narration over the authoritative snapshot.
-// Manager/Owner/Admin only; degrades to a message when Gemini is unavailable.
+// The operational view offers this on demand to the reviewing Manager.
 function ExecutiveDigestCard({ reportDate }: { reportDate: string }) {
   const [open, setOpen] = useState(false);
   const [digest, setDigest] = useState<ExecutiveDigest | null>(null);
@@ -102,15 +102,16 @@ function ExecutiveDigestCard({ reportDate }: { reportDate: string }) {
       if (!body.data) { setDigest(null); setMessage(body.message ?? "AI assistance is temporarily unavailable."); return; }
       setDigest(body.data);
     } catch (cause) {
+      setDigest(null);
       setMessage(userMessage(cause, "Unable to build the digest."));
-    }
-    setLoading(false);
+    } finally { setLoading(false); }
   }
   return (
-    <details className="panel ai-digest" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary><Sparkles size={16} aria-hidden="true" /> AI Executive Digest · {formatDate(reportDate)}</summary>
+    <details className="si-box dr-digest" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <summary><Sparkles size={16} aria-hidden="true" /> AI Executive Digest · {formatStayDate(reportDate)}</summary>
       <div className="ai-digest-body">
-        <button className="btn btn-soft" onClick={() => void refresh()} disabled={loading}>
+        <p>Optional summary of activity for this date. Review the saved figures before deciding.</p>
+        <button className="si-button" onClick={() => void refresh()} disabled={loading}>
           {loading ? "Reading the day…" : digest ? "Refresh digest" : "Generate digest"}
         </button>
         {loading && <HavenSkeletonCard hasHeader />}
@@ -128,141 +129,124 @@ function ExecutiveDigestCard({ reportDate }: { reportDate: string }) {
 }
 
 export default function FrontDeskReportsPanel({ role, initialDate }: { role: Role; initialDate?: string }) {
-  const [date, setDate] = useState(() => initialDate ?? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()));
-  const [preview, setPreview] = useState<DailyReportSnapshot | null>(null);
-  const [supersedes, setSupersedes] = useState<string>();
-  const [submitting, setSubmitting] = useState(false);
-  const [viewing, setViewing] = useState<ReportRow | null>(null);
-  const [rows, setRows] = useState<ReportRow[]>([]);
-  const [page, setPage] = useState(0);
-  const [pageCount, setPageCount] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [status, setStatus] = useState("all");
-  const [loading, setLoading] = useState(true);
-  const [building, setBuilding] = useState(false);
-  const [error, setError] = useState("");
-  const feedback = useToasts();
-  const dialogs = useActionDialogs();
+  return <Workspace key={role + initialDate} role={role} initialDate={initialDate} />;
+}
+
+function Workspace({ role, initialDate }: { role: Role; initialDate?: string }) {
+  const today = analyticsDay(new Date());
+  const yesterday = shiftDate(today, -1);
+  const [date, setDate] = useState(initialDate ?? today);
+  const [filters, setFilters] = useState(clearHistory);
+  const day = useRef<HTMLElement>(null);
+  const reports = useDailyReports();
+  const { rows, index, active, decision, error, notice, close, refresh } = reports;
   const canGenerate = canGenerateFrontDeskReport(role);
   const canReview = canReviewFrontDeskReports(role);
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-  const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) });
+  const validDay = Boolean(date && date <= today);
+  const latest = index.byDay.get(date);
+  const returned = latest?.status === "returned";
+  const document = active?.document;
+  const target = active?.target;
+  const inHistory = target?.place === "history";
+  const saved = document?.row;
+  const preview = document && !saved;
+  const digestDate = inHistory ? target.row.report_date : today;
 
-  const load = useCallback(async (nextPage = page, signal?: AbortSignal) => {
-    try {
-      const response = await fetchPublic(`/api/front-desk/reports?page=${nextPage}`, { cache: "no-store", signal });
-      const body = await readResponse(response);
-      if (signal?.aborted) return;
-      if (!response.ok) throw new Error(body.error ?? "Unable to load report history.");
-      setRows(body.data.rows ?? []); setPage(body.data.page ?? 0); setPageCount(body.data.pageCount ?? 1); setTotal(body.data.total ?? 0);
-      setError("");
-    } catch (cause) {
-      if (!signal?.aborted) setError(userMessage(cause, "Unable to load report history."));
-    } finally {
-      if (!signal?.aborted) setLoading(false);
-    }
-  }, [page]);
-  useInitialLoad(useCallback((signal) => load(undefined, signal), [load]));
-
-  async function generate(reportDate = date, returnedId?: string) {
-    setPreview(null);
-    setBuilding(true);
-    try {
-      const response = await fetchPublic(`/api/front-desk/reports?date=${reportDate}`, { cache: "no-store" });
-      const body = await readResponse(response);
-      if (!response.ok) throw new Error(body.error ?? "Unable to build this report.");
-      setPreview(body.data); setViewing(null); setError(""); setDate(reportDate); setSupersedes(returnedId);
-    } catch (cause) {
-      setError(userMessage(cause, "Unable to build this report."));
-    }
-    setBuilding(false);
+  function changeDate(value: string) {
+    close();
+    reports.setNotice(undefined);
+    setDate(value);
+  }
+  function showDay(row?: ReportEntry) {
+    const selected = row?.report_date ?? date;
+    setDate(selected);
+    void reports.open({ place: "day", date: selected, supersedes: row?.id });
+    if (row) day.current?.scrollIntoView?.({ block: "start" });
+  }
+  function updateFilters(change: Partial<typeof clearHistory>) {
+    if (inHistory) close();
+    setFilters(previous => ({ ...previous, page: 1, ...change }));
   }
 
-  async function submit(snapshot: DailyReportSnapshot) {
-    const { reportDate, previewVersion } = snapshot;
-    if (!previewVersion || submitting) return;
-    const ok = await dialogs.askConfirm({
-      title: supersedes ? "Resubmit report to Manager" : "Submit report to Manager",
-      message: `This stores an immutable snapshot of the ${formatDate(reportDate)} report and notifies the Manager for review. Exporting beforehand never submits anything.`,
-      confirmText: "Submit to Manager", cancelText: "Not yet"
-    });
-    if (!ok) return;
-    setSubmitting(true);
-    try {
-      const response = await fetchPublic("/api/front-desk/reports", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reportDate, previewVersion, supersedes }) });
-      const body = await readResponse(response);
-      if (!response.ok) { setError(userMessage(body.error, "Unable to submit this report.")); return; }
-      setPreview(null);
-      notify(supersedes ? "Report resubmitted to the Manager." : "Report submitted to the Manager.");
-      await load();
-    } catch {
-      setError("Could not confirm submission. Check report history before retrying.");
-      await load();
-    } finally { setSubmitting(false); }
-  }
+  const reader = active && (active.error ? <div role="alert" className="dr-warning">
+    <span>{active.error}</span>
+    <button className="si-button" onClick={() => void reports.open(active.target)}>Try again</button>
+    <button className="si-link" onClick={refresh}>Refresh history</button>
+  </div> : !document ? <p role="status" className="dr-loading">Preparing report…</p> :
+    <article className="dr-document report-preview" aria-label={saved ? "Saved report" : "Report preview"}>
+      <header className="si-record">
+        <div>
+          <small>{saved ? "Saved snapshot" : document.supersedes ? "Revised preview" : "Preview ready"}</small>
+          <h2>{formatStayDate(document.snapshot.reportDate)}</h2>
+          <small>Generated {formatHotelDateTime(document.snapshot.generatedAt)} · Manila time</small>
+        </div>
+        <div className="si-actions report-actions">
+          <DownloadMenu label="Download daily operations report" actions={saved ? [
+            { value: "pdf", label: "Download PDF", run: () => downloadHotelPdf("daily-operations-report", saved.id) }, printDownload,
+          ] : [printDownload]} />
+          {preview && canGenerate && <button className="si-button primary" disabled={!document.snapshot.previewVersion || document.snapshot.reportDate !== date}
+            onClick={() => reports.setDecision("submit")}><Send size={15} />{document.supersedes ? "Resubmit to Manager" : "Submit to Manager"}</button>}
+          {canReview && saved?.status === "submitted" && <>
+            <button className="si-button" onClick={() => reports.setDecision("return")}>Return for revision</button>
+            <button className="si-button primary" onClick={() => reports.setDecision("acknowledge")}><ClipboardCheck size={16} />Acknowledge</button>
+          </>}
+          {canGenerate && saved?.status === "returned" && !index.revised.has(saved.id) &&
+            <button className="si-button primary" onClick={() => showDay(saved)}>Prepare revision</button>}
+          {!inHistory && <button className="si-button" aria-label="Close report" onClick={close}><X size={16} /></button>}
+        </div>
+      </header>
+      {preview && <p className="dr-caption">{document.snapshot.previewVersion
+        ? "Submit the current preview for Manager review. Downloading a copy keeps it unsubmitted."
+        : "This preview cannot be submitted. Generate it again to verify the latest figures."}</p>}
+      {saved && <ReviewTimeline row={saved} index={index} />}
+      <ReportSnapshotView snapshot={document.snapshot} />
+    </article>);
 
-  async function review(row: ReportRow, decision: "acknowledge" | "return") {
-    let note = "";
-    if (decision === "return") {
-      const data = await dialogs.askForm({
-        title: "Return report to Front Desk", description: `${formatDate(row.report_date)} · submitted ${formatStamp(row.submitted_at)}.`,
-        fields: [{ key: "note", label: "What needs to be corrected before resubmission?", type: "textarea", rows: 3, required: true, validation: required("A note is required when returning a report.") }],
-        submitText: "Return report"
-      });
-      if (!data) return;
-      note = String(data.note).trim();
-    } else {
-      const ok = await dialogs.askConfirm({ title: "Acknowledge report", message: `Acknowledge the ${formatDate(row.report_date)} daily operations report from ${row.submitted_by_name ?? "Front Desk"}?`, confirmText: "Acknowledge", cancelText: "Cancel" });
-      if (!ok) return;
-    }
-    const response = await fetchPublic(`/api/front-desk/reports/${row.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, note, version: row.version }) });
-    const body = await readResponse(response);
-    if (!response.ok) { notify(body.error ?? "Unable to review this report.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify(decision === "acknowledge" ? "Report acknowledged." : "Report returned to Front Desk."); await load();
-  }
-
-  const visible = rows.filter((row) => status === "all" || row.status === status);
-  return <>
-    <PageHeader variant="band" eyebrow={canGenerate ? "Hotel operations" : "Management control"} title={canGenerate ? "Daily operations report" : "Front desk reports"} subtitle={canGenerate ? "One daily snapshot of front desk operations. Download a copy for your records. Submit the current preview for Manager review." : canReview ? "Daily front desk operations snapshots submitted for review. Acknowledge to close, or return with a note for resubmission." : "Review saved daily operations snapshots submitted by Front Desk."} actions={canGenerate && <div className="report-tools"><label>Report date<input type="date" value={date} max={today} onChange={(event) => setDate(event.target.value)}/></label><button className="btn btn-accent" onClick={() => void generate()} disabled={building}>{building ? "Building…" : "Generate preview"}</button></div>} />
-    {error && <HavenErrorAlert title="Reports unavailable" body={error} variant="internal" />}
-    {canReview && <ExecutiveDigestCard reportDate={viewing ? viewing.report_date.slice(0, 10) : date} />}
-    {(preview || viewing) && <article className="panel report-preview">
-      <div className="panel-heading"><div><h3>{viewing ? `Submitted snapshot · ${formatDate(viewing.report_date)}` : "Preview"}</h3><p>{viewing ? `Submitted by ${viewing.submitted_by_name ?? "Front Desk"} · ${formatStamp(viewing.submitted_at)}` : "Auto-generated from live hotel records for the selected hotel day."}</p></div>
-      <div className="report-actions">
-        <DownloadMenu label="Download daily operations report" actions={viewing ? [
-          { value: "pdf", label: "Download PDF", run: () => downloadHotelPdf("daily-operations-report", viewing.id) }, printDownload,
-        ] : [printDownload]} />
-        {canGenerate && preview && <button className="btn btn-accent" disabled={submitting} onClick={() => void submit(preview)}><Send size={16}/> {submitting ? "Submitting…" : supersedes ? "Resubmit to Manager" : "Submit to Manager"}</button>}
-        {viewing && <button className="btn btn-soft" onClick={() => setViewing(null)}><X size={16}/> Close</button>}
-      </div></div>
-      <p className="export-note">{viewing ? "Downloads use this saved snapshot." : "Use Submit to Manager when this report is ready for review."}</p>
-      <ReportSnapshotView snapshot={viewing ? viewing.snapshot : preview!}/>
-    </article>}
-    <ModuleSummaryCards cards={[
-      { label: "Submitted", value: rows.filter((row) => row.status === "submitted").length, hint: "Awaiting Manager review", icon: Send, tone: "attention", queue: "submitted" },
-      { label: "Acknowledged", value: rows.filter((row) => row.status === "acknowledged").length, hint: "Reviewed and closed", icon: ClipboardCheck, tone: "done", queue: "acknowledged" },
-      { label: "Returned", value: rows.filter((row) => row.status === "returned").length, hint: "Needs resubmission", icon: FileText, tone: "today", queue: "returned" },
-      { label: "On record", value: rows.length, hint: "All stored snapshots", icon: CalendarDays },
-    ]} activeQueue={["submitted", "acknowledged", "returned"].includes(status) ? status : undefined} onSelect={(target) => setStatus(target)} ariaLabel="Report history summary"/>
-    <div className="reservation-filters"><div>{["all", "submitted", "acknowledged", "returned"].map((value) => <button key={value} className={status === value ? "active" : ""} aria-pressed={status === value} onClick={() => setStatus(value)}>{value === "all" ? "All" : label(value)}</button>)}</div></div>
-    <div className="data-panel"><div className="table-scroll"><table aria-label="Front desk report history"><thead><tr><th>Report date</th><th>Submitted</th><th>By</th><th>Status</th><th>Review</th><th>Actions</th></tr></thead>
-      <tbody>{visible.map((row) => <tr key={row.id}>
-        <td><strong>{formatDate(row.report_date)}</strong>{row.supersedes && <><br/><small>Resubmission</small></>}</td>
-        <td>{formatStamp(row.submitted_at)}</td>
-        <td>{label(row.submitted_by_name)}</td>
-        <td><span className={`badge ${row.status}`}>{label(row.status)}</span></td>
-        <td>{row.review_note ? <small>{row.review_note}<br/>{label(row.reviewed_by_name)} · {formatStamp(row.reviewed_at)}</small> : "—"}</td>
-        <td><div className="reservation-actions">
-          <button className="table-action action-neutral" onClick={() => { setViewing(row); setPreview(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>View snapshot</button>
-          {canGenerate && row.status === "returned" && <button className="table-action" disabled={building} onClick={() => void generate(row.report_date, row.id)}>Generate revised preview</button>}
-          {canReview && row.status === "submitted" && <><button className="table-action action-primary" onClick={() => void review(row, "acknowledge")}>Acknowledge</button><button className="table-action" onClick={() => void review(row, "return")}>Return</button></>}
-        </div></td>
-      </tr>)}</tbody></table></div>
-      {!visible.length && <div className="empty"><FileText/><h3>No reports</h3><p>{status === "all" ? "No daily operations reports have been submitted yet." : `No ${label(status)} reports.`}</p></div>}
-      <TablePagination page={page + 1} pageCount={pageCount} start={rows.length ? page * REPORT_PAGE_SIZE + 1 : 0} end={page * REPORT_PAGE_SIZE + rows.length} total={total} onPageChange={(next) => void load(next - 1)} noun="reports" note="Submitted snapshots are immutable evidence — they are never edited after submission." /></div>
-    {loading && <HavenSkeletonCard hasHeader />}
-    <ToastStack controller={feedback} />
-    {dialogs.view}
-  </>;
+  return <section className="si-workspace dr-workspace" data-print={document ? (inHistory ? "history" : "day") : undefined}>
+    <header className="si-title">
+      <div><small>{canGenerate ? "Front Desk" : canReview ? "Manager review" : "Saved snapshots · Read only"}</small>
+        <h1>{canGenerate ? "Daily operations report" : "Front Desk reports"}</h1>
+      </div>
+      <button className="si-button" aria-label="Refresh report history" disabled={!rows && !error} onClick={refresh}><RefreshCw size={15} /><span>Refresh</span></button>
+    </header>
+    {notice && <div role={notice.warning ? "alert" : "status"} className={notice.warning ? "dr-warning" : "dr-notice"}><span>{notice.message}</span>
+      <button className="si-link" aria-label="Dismiss message" onClick={() => reports.setNotice(undefined)}><X size={16} /></button>
+    </div>}
+    {error ? <div role="alert" className="si-box dr-warning"><span>{error} Report totals could not be confirmed.</span>
+      <button className="si-button" onClick={refresh}>Retry history</button></div>
+      : !rows ? <HavenSkeletonCard hasHeader /> : <>
+        <ReportKPIs index={index} status={filters.status} select={status => updateFilters({ status })} />
+        {canGenerate && <section className="si-box dr-day" aria-label="Hotel day" ref={day}>
+          <div className="dr-day-bar">
+            <div className="dr-day-title"><CalendarDays size={19} />
+              <div><h2>{date === today ? "Today’s report" : date === yesterday ? "Yesterday’s report" : "Daily report"}</h2>
+                {latest ? <ReportStatus row={latest} index={index} /> : <small>{validDay ? "Not submitted" : "Choose today or a past date"}</small>}
+              </div>
+            </div>
+            <div className="dr-day-tools">
+              <div className="dr-quick">
+                <button aria-pressed={date === today} onClick={() => date !== today && changeDate(today)}>Today</button>
+                <button aria-pressed={date === yesterday} onClick={() => date !== yesterday && changeDate(yesterday)}>Yesterday</button>
+              </div>
+              <input aria-label="Report date" type="date" value={date} max={today} onChange={event => changeDate(event.target.value)} />
+              {(!active || inHistory) && <button className="si-button primary" disabled={!validDay}
+                onClick={() => latest && !returned ? void reports.open({ place: "day", row: latest }) : showDay(latest)}>
+                <FileText size={16}/>{!latest ? "Generate preview" : returned ? "Prepare revision" : latest.status === "submitted" ? "View submission" : "View final report"}
+              </button>}
+              {preview && <button className="si-link" onClick={() => showDay(latest)}>Refresh preview</button>}
+            </div>
+          </div>
+          {returned && <div className="dr-correction"><strong>Manager’s note</strong><p>{latest.review_note || "Check the returned report before resubmitting."}</p></div>}
+          {!inHistory && reader}
+          {!active && !latest && <p className="dr-caption">Preview the hotel day’s activity before sending it to the Manager.</p>}
+        </section>}
+        {canReview && <ExecutiveDigestCard key={digestDate} reportDate={digestDate} />}
+        <ReportHistory rows={rows} index={index} filters={filters} update={updateFilters} current={inHistory ? target.row.id : undefined}
+          open={row => void reports.open({ place: "history", row })} close={close}>
+          {inHistory && reader}
+        </ReportHistory>
+      </>}
+    {decision && document && <ReportDecisionDialog decision={decision} report={document}
+      onClose={() => reports.setDecision(undefined)} onSave={reports.save} />}
+  </section>;
 }
