@@ -35,3 +35,6 @@ tests/auth/states/
 /.superpowers/
 /temp_review/
 /reference/GROUP-200_Prototype_Testing.docx
+
+# Local database dumps (scripts/db-backup.mjs) contain guest data
+/backups/

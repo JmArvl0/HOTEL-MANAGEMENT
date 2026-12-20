@@ -3571,6 +3571,13 @@ repeats dropped for a minute, and posted to `ERROR_WEBHOOK_URL` (Slack/Discord/a
 when that variable is set. `GET /api/health` is public and returns only status, database
 reachability and timing (200 or 503). `.github/workflows/uptime.yml` polls it every 10 minutes
 once the repository variable `HAVEN_HEALTH_URL` is set; a failed run is the alert.
+**Database backups (Task 36, 2026-12-19; owner decision pending).** The Supabase Free plan
+takes no automatic backups; Pro keeps 7 days of daily backups and offers Point-in-Time Recovery as
+a paid add-on (Supabase docs, checked 2026-12-19). Until the project owner turns those on, run
+`node scripts/db-backup.mjs` (uses `DIRECT_URL`; needs Docker Desktop for the Supabase CLI dump) for roles, schema and data dumps in the
+git-ignored `backups/` folder, and keep them encrypted and off the repository because they hold
+guest data. Restore into a new project first, since a restore replaces the current database.
+Storage objects (photos, proofs) are not in database backups.
 
 The database CI job replays migrations on an empty database and on a legacy
 Preview fixture with UUID room IDs. `20260826125340_normalize_legacy_room_ids.sql`
