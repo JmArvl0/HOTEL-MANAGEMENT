@@ -31,6 +31,8 @@ export interface RoomLike {
   status: string;
   administratively_active?: boolean;
   housekeeping?: string | null;
+  /** Room type name (matches room_types.name and reservations.room_type). */
+  type?: string | null;
 }
 
 export interface TaskLike {

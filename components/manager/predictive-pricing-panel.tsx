@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/Modal";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { DYNAMIC_PRICING_MODEL_VERSION, MAX_RATE_PROPOSALS, type DynamicRateRecommendation } from "@/lib/analytics/dynamic-pricing";
 import type { PricingRecommendationResult, ReviewedRate } from "@/lib/analytics/pricing-service";
+import type { RoomTypeNight } from "@/lib/analytics/room-type-occupancy";
 import { usePrefersReducedMotion } from "@/lib/motion/reduced-motion";
 import { ForecastAccuracyPreview } from "./forecast-evaluation-panel";
 import { ForecastCard, ForecastHeader, ForecastMetrics, ForecastQuality, ForecastTooltip, forecastDay, forecastPeriod } from "./forecast-workspace";
@@ -23,7 +24,9 @@ const peso = (value: number) => new Intl.NumberFormat("en-PH", { style: "currenc
 const dateLabel = (value: string) => new Intl.DateTimeFormat("en-PH", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 const recommendationKey = (entry: Pick<DynamicRateRecommendation, "roomTypeId" | "targetDate">) => `${entry.roomTypeId}:${entry.targetDate}`;
 const rateAction = (change: number) => change > 0 ? `Raise +${change}%` : change < 0 ? `Lower ${Math.abs(change)}%` : "Keep current rate";
-const occupancyCaption = (entry: DynamicRateRecommendation) => entry.occupancyBasis === "fact" ? "Hotel already booked" : "Hotel expected occupancy";
+const scopeName = (entry: DynamicRateRecommendation) => entry.occupancyScope === "hotel" ? "Hotel" : entry.roomTypeName;
+const occupancyCaption = (entry: DynamicRateRecommendation) => `${scopeName(entry)} ${entry.occupancyBasis === "fact" ? "already booked" : "expected occupancy"}`;
+const occupancyText = (entry: DynamicRateRecommendation) => `${entry.projectedOccupancy}% ${entry.occupancyBasis === "fact" ? "booked" : "expected"}`;
 
 export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, canPropose = false }: { onAccuracy?: () => void; snapshotAt?: string | null; canPropose?: boolean }) {
   const fillId = useId();
@@ -54,6 +57,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
         modelVersion: raw.modelVersion ?? DYNAMIC_PRICING_MODEL_VERSION,
         recommendations: raw.recommendations,
         outcomes: raw.outcomes ?? [],
+        roomTypeNights: raw.roomTypeNights ?? [],
         confidence: raw.confidence ?? { level: "limited", basis: "Forecast confidence is unavailable." },
       };
       setData(next);
@@ -184,7 +188,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
       ]} />
       <div className={styles.split}>
         <div className={styles.splitTable}>
-        <ForecastCard title="Demand & rate outlook" description={`Hotel-wide occupancy and suggested nightly rates for ${featured.roomTypeName}.`}>
+        <ForecastCard title="Demand & rate outlook" description={`${featured.occupancyScope === "hotel" ? "Hotel-wide" : `${featured.roomTypeName}`} occupancy and suggested nightly rates for ${featured.roomTypeName}.`}>
           <div className={styles.legend}>
             {chartRows.some(row => row.booked !== null) && <span><i data-series="booked" />Already booked</span>}
             {chartRows.some(row => row.forecast !== null) && <span><i data-series="actual" />Expected occupancy</span>}
@@ -241,14 +245,14 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
         <p className={styles.tableHint}>Scroll the table to see all columns.</p>
         <div className={`${styles.table} ${styles.tableRates}`} tabIndex={0} role="region" aria-label="Suggested rates by stay date">
           <table>
-            <thead><tr>{canPropose && <th>Select</th>}<th>Stay date</th><th>Room type</th><th>Current rate</th><th>Suggested rate</th><th>Hotel occupancy</th><th>Demand</th><th>Action</th></tr></thead>
+            <thead><tr>{canPropose && <th>Select</th>}<th>Stay date</th><th>Room type</th><th>Current rate</th><th>Suggested rate</th><th>Room type occupancy</th><th>Demand</th><th>Action</th></tr></thead>
             <tbody>{ratePage.rows.map(entry => {
               const key = recommendationKey(entry);
               return <tr key={key} data-selected={selected.has(key)}>
                 {canPropose && <td><input type="checkbox" aria-label={`Select ${entry.roomTypeName}, ${dateLabel(entry.targetDate)}`} checked={selected.has(key)} disabled={!selected.has(key) && selected.size >= MAX_RATE_PROPOSALS} onChange={() => toggle(key)} /></td>}
                 <th scope="row">{dateLabel(entry.targetDate)}</th><td>{entry.roomTypeName}</td>
                 <td className={styles.numeric}>{peso(entry.sellingRate ?? entry.baseRate)}</td><td className={styles.numeric}><b>{peso(entry.recommendedRate)}</b></td>
-                <td>{entry.projectedOccupancy}% {entry.occupancyBasis === "fact" ? "booked" : "expected"}</td>
+                <td>{occupancyText(entry)}{entry.occupancyScope === "hotel" && <small> (whole hotel)</small>}</td>
                 <td><span className={`badge ${entry.demandTier === "high" ? "pending" : "confirmed"}`}>{entry.demandTier}</span></td>
                 <td>{rateAction(entry.percentageChange)}</td>
               </tr>;
@@ -269,7 +273,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
           <ForecastCard title="Why this rate?">
             <h4>{featured.roomTypeName} · {dateLabel(featured.targetDate)}</h4>
             <p>{featured.occupancyBasis === "fact"
-              ? `HAVEN used ${featured.projectedOccupancy}% already booked because pickup history is limited for this date. The rate also considers room-type booking activity in the past 48 hours and day of week.`
+              ? `HAVEN used ${featured.projectedOccupancy}% already booked${featured.occupancyScope === "hotel" ? " for the whole hotel" : ` for ${featured.roomTypeName} rooms`} because pickup history is limited for this date. The rate also considers room-type booking activity in the past 48 hours and day of week.`
               : featured.reasoning}</p>
             <p className={styles.description}>{featured.observations ?? 0} matched nights for this date’s occupancy estimate.</p>
             <ForecastQuality label="Data confidence" value={featured.confidence} basis={featured.occupancyBasis === "fact" ? "Booked occupancy is the basis for this stay date." : data.confidence.basis} />
@@ -278,6 +282,8 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
         </div>
       </div>
     </> : <ForecastCard title="No rate suggestions yet" description="Set an active room type with a base nightly rate to get suggestions." />}
+
+    {data.roomTypeNights.length > 0 && <RoomTypeDemand nights={data.roomTypeNights} />}
 
     {data.outcomes.length > 0 && <ForecastCard title="Reviewed rate outcomes" description="Recent analytics proposals and the average frozen nightly rate on matching stays booked after approval.">
       <div className={styles.table} tabIndex={0} role="region" aria-label="Reviewed rate outcomes">
@@ -301,7 +307,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
           const checked = selected.has(key);
           return <article className={styles.reviewRow} key={key}>
             <label className={styles.reviewSelect}><input type="checkbox" checked={checked} disabled={submitting} onChange={() => toggle(key)} /><span><b>{entry.roomTypeName}</b><small>{dateLabel(entry.targetDate)}</small></span></label>
-            <div>{peso(entry.baseRate)} base rate<small>Hotel {entry.projectedOccupancy}% {entry.occupancyBasis === "fact" ? "booked" : "expected"}</small></div>
+            <div>{peso(entry.baseRate)} base rate<small>{scopeName(entry)} {occupancyText(entry)}</small></div>
             <div className={styles.reviewRate}><label htmlFor={`rate-${key}`}>Nightly rate for {entry.roomTypeName} on {dateLabel(entry.targetDate)} (₱)</label><input id={`rate-${key}`} type="number" min={entry.floorRate} max={entry.ceilingRate} step="0.01" value={rates[key] ?? ""} onChange={(event) => setRates((current) => ({ ...current, [key]: event.target.value }))} disabled={!checked || submitting} /><small>Allowed {peso(entry.floorRate)}–{peso(entry.ceilingRate)}</small></div>
           </article>;
         })}
@@ -309,4 +315,29 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
       {feedback && <p className={styles.reviewError} role="alert">{feedback}</p>}
     </Modal>
   </>;
+}
+
+/** One row per room type, one column per night: how full each type is, so prices can differ by type. */
+export function RoomTypeDemand({ nights }: { nights: readonly RoomTypeNight[] }) {
+  const types = [...new Set(nights.map(night => night.roomType))];
+  const dates = [...new Set(nights.map(night => night.date))].sort();
+  const cell = (type: string, date: string) => nights.find(night => night.roomType === type && night.date === date);
+  const level = (value: number) => value >= 80 ? "high" : value >= 50 ? "moderate" : "low";
+  return <ForecastCard title="Demand by room type" description="How full each room type is per night. Booked rooms are counted per type; expected bookings are shared out by each type's share of rooms.">
+    <div className={`${styles.table} ${styles.typeDemand}`} tabIndex={0} role="region" aria-label="Occupancy by room type and night">
+      <table>
+        <thead><tr><th scope="col">Room type</th>{dates.map(date => <th scope="col" key={date}>{forecastDay(date)}</th>)}</tr></thead>
+        <tbody>{types.map(type => <tr key={type}>
+          <th scope="row">{type}<small>{cell(type, dates[0])?.rooms ?? 0} rooms</small></th>
+          {dates.map(date => {
+            const night = cell(type, date);
+            if (!night) return <td key={date}>—</td>;
+            const value = night.expectedPct ?? night.bookedPct;
+            return <td key={date} data-level={level(value)}><b>{value}%</b><small>{night.basis === "prediction" ? `${night.booked} booked` : `${night.booked} of ${night.rooms}`}</small></td>;
+          })}
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <p className={styles.description}>Percent shows expected occupancy when there is enough history, otherwise rooms already booked. 80% or more is high demand, 50% to 79% moderate.</p>
+  </ForecastCard>;
 }

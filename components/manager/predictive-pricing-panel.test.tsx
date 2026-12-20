@@ -10,7 +10,7 @@ const recommendation = {
   roomTypeId: "garden", roomTypeName: "Garden Twin", targetDate: "2026-09-18",
   baseRate: 5800, sellingRate: 5800, reviewKey: "a".repeat(64), observations: 12, projectedOccupancy: 85, recommendedRate: 6960,
   percentageChange: 20, demandTier: "high", reasoning: "+20% surge due to 85% projected Friday occupancy.",
-  bookingPace: 2, confidence: "medium", occupancyBasis: "prediction", floorRate: 4640,
+  bookingPace: 2, confidence: "medium", occupancyBasis: "prediction", occupancyScope: "room_type", floorRate: 4640,
   ceilingRate: 7830, boundApplied: null,
 };
 

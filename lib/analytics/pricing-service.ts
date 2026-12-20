@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { calculateDynamicRateRecommendations, DYNAMIC_PRICING_MODEL_VERSION, type BookingPaceEvent, type DynamicRateRecommendation } from "./dynamic-pricing";
 import { getAnalyticsInputs } from "./data";
 import { forecastOccupancy } from "./occupancy";
+import { forecastRoomTypes, type RoomTypeNight } from "./room-type-occupancy";
 
 export interface PricingRecommendationResult {
   generatedAt: string;
@@ -13,6 +14,8 @@ export interface PricingRecommendationResult {
   modelVersion: string;
   recommendations: ReviewedRate[];
   outcomes: RateOutcome[];
+  /** Booked and expected occupancy for each room type and night of the rate window. */
+  roomTypeNights: RoomTypeNight[];
   confidence: { level: "medium" | "limited"; basis: string };
 }
 
@@ -46,6 +49,7 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
 
   const roomTypes = (roomTypeResult.data ?? []) as RoomTypeRow[];
   const occupancy = forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, today: inputs.today, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup });
+  const roomTypeNights = forecastRoomTypes({ forecast: occupancy, reservations: inputs.reservations, rooms: inputs.rooms });
   const events: BookingPaceEvent[] = [
     ...confirmations.map(row => ({ reservationId: row.reservation_id, at: row.verified_at, delta: 1 as const })),
     ...cancellations.map(row => ({ reservationId: row.entity_id, at: row.created_at, delta: -1 as const }))
@@ -53,6 +57,7 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
   const recommendations = calculateDynamicRateRecommendations({
     forecast: occupancy,
     reservations: inputs.reservations,
+    roomTypeNights,
     events,
     roomTypes: roomTypes.map((roomType) => ({
       id: roomType.id,
@@ -74,6 +79,7 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
     modelVersion: DYNAMIC_PRICING_MODEL_VERSION,
     recommendations,
     outcomes,
+    roomTypeNights,
     confidence: {
       level: bookedOnly + limited > 0 ? "limited" : "medium",
       basis: bookedOnly + limited > 0

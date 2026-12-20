@@ -607,6 +607,16 @@ a conservative 0–5% discount. Every result is clamped to generated room-type b
 (`dynamic_rate_floor` = 80% and `dynamic_rate_ceiling` = 135% of `base_rate`). These bounds are
 advisory guardrails only; `room_nightly_rates` remains the price authority.
 
+**Per room type (2026-12-19, branch `task-18-room-type-forecast`, model `dynamic-pricing-v3`).**
+Each room type is priced from its own occupancy, not the whole hotel's
+(`lib/analytics/room-type-occupancy.ts`). Booked rooms are counted per type from
+`reservations.room_type` against active `rooms.type`; when the hotel forecast has a pickup
+estimate for a night, that pickup is shared out by the type's share of active rooms and capped at
+the type's rooms (pickup history is only kept hotel-wide). A type with no active rooms falls back
+to the hotel figure and is marked `occupancyScope: "hotel"`. The response adds `roomTypeNights`,
+shown as a "Demand by room type" table in the Demand & Rate view; reasoning names the type and its
+booked count. No migration.
+
 `GET /api/analytics/pricing-recommendations` is server-authorized to Manager/Owner/Admin and
 returns the effective nightly selling rate and recommendations with FACT/PREDICTION basis,
 recorded observation counts, pace, bounds, and reasoning. The suggested amount is tied to the
@@ -2597,8 +2607,7 @@ authorized Manager (rate-limited ≥1 h between runs). `/api/analytics/insights`
 from operational inputs and returns the latest saved snapshot timestamp separately.
 Manager dashboard → **Predictive Analytics** has six dedicated views, plus Seasonal Outlook
 and Forecast Accuracy. Occupancy, housekeeping, inventory and rates show previews of saved
-accuracy comparisons where applicable. Pricing and its filter keep hotel-wide occupancy
-separate from room-type rate recommendations. A Manager can select stay dates and edit rates
+accuracy comparisons where applicable. Pricing uses each room type's own occupancy (hotel-wide only for a type with no active rooms). A Manager can select stay dates and edit rates
 within their bounds before submitting a pending proposal for Owner/Admin review. Maintenance
 shows recurring patterns using recorded incident counts, priority and suggested actions.
 The Occupancy Forecast chart includes up to 14 closed hotel nights from saved evaluation
