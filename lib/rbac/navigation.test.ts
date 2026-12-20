@@ -2,6 +2,7 @@
 // single structural authority; manager-dashboard-client derives icons only.
 // These tests pin the redundancy eliminations: no dead maintenance tab, one
 // room grid, retired Accounting role, scoped filer approvals.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -92,7 +93,7 @@ describe("role navigation structure", () => {
 
 describe("domain-separation surface contracts", () => {
   it("all room views render through the single unified matrix", () => {
-    const client = read("components/manager/manager-dashboard-client.tsx");
+    const client = managerDashboardSource();
     expect(client).toContain("<UnifiedRoomMatrix");
     expect(client).toContain('resource === "rooms" && <UnifiedRoomMatrix');
     expect(client).not.toContain("room-card-grid");
@@ -109,20 +110,20 @@ describe("domain-separation surface contracts", () => {
   });
 
   it("exposes recorded payment details without the retired review actions", () => {
-    const client = read("components/manager/manager-dashboard-client.tsx");
+    const client = managerDashboardSource();
     expect(client).toContain("View reservation deposits, stay payments, and their settlement status.");
     expect(client).not.toMatch(/verifyDeposit|rejectDeposit/);
   });
 
   it("defaults the Front Desk execution queue to all accessible requests and retains the requester filter", () => {
-    const client = read("components/manager/manager-dashboard-client.tsx");
+    const client = managerDashboardSource();
     expect(client).toContain('useState(canReview || canExecute ? "all" : "mine")');
     expect(client).toContain("My requests");
     expect(client).toContain("actorId={user.id}");
   });
 
   it("billing and folio state their distinct purposes", () => {
-    const client = read("components/manager/manager-dashboard-client.tsx");
+    const client = managerDashboardSource();
     expect(client).toContain("Staff billing across all stays");
     expect(client).toContain("A guest's own bill lives in Payments & Folio");
     const folio = read("app/(booking)/(customer)/account/payments/page.tsx");
@@ -130,7 +131,7 @@ describe("domain-separation surface contracts", () => {
   });
 
   it("nav structure lives in config, dashboard only adds icons", () => {
-    const client = read("components/manager/manager-dashboard-client.tsx");
+    const client = managerDashboardSource();
     expect(client).toContain('from "@/config/role-navigation"');
     expect(client).toContain("NAV_ITEMS.map");
     expect(client).not.toContain('{ label: "Guest Requests"');

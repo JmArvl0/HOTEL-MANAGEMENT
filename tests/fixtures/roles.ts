@@ -1,3 +1,5 @@
+// Accounting was retired (config/role-navigation.ts): a retired account has no staff
+// workspace, so it is no longer an e2e role. Its sign-in is covered by unit tests.
 export const ROLES = [
   { name: 'owner', displayName: 'Owner', dashboard: '/manager_dashboard' },
   { name: 'admin', displayName: 'Admin', dashboard: '/manager_dashboard' },
@@ -5,7 +7,6 @@ export const ROLES = [
   { name: 'front_desk', displayName: 'Front Desk', dashboard: '/manager_dashboard' },
   { name: 'housekeeping', displayName: 'Housekeeping', dashboard: '/manager_dashboard' },
   { name: 'maintenance', displayName: 'Maintenance', dashboard: '/manager_dashboard' },
-  { name: 'accounting', displayName: 'Accounting', dashboard: '/manager_dashboard' },
   { name: 'guest', displayName: 'Guest', dashboard: '/account' },
 ] as const;
 
@@ -35,10 +36,6 @@ export const ROLE_CREDENTIALS: Record<RoleName, { email: string; password: strin
   maintenance: {
     email: process.env.TEST_MAINTENANCE_EMAIL || 'maintenance@haven.test',
     password: process.env.TEST_MAINTENANCE_PASSWORD || '',
-  },
-  accounting: {
-    email: process.env.TEST_ACCOUNTING_EMAIL || 'accounting@haven.test',
-    password: process.env.TEST_ACCOUNTING_PASSWORD || '',
   },
   guest: {
     email: process.env.TEST_GUEST_EMAIL || 'guest@haven.test',

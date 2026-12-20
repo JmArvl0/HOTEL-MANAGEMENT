@@ -17,7 +17,7 @@ export async function loadBusinessPerformance(db: Client): Promise<BusinessPerfo
   const back = shiftDate(today, -400), ahead = shiftDate(today, 30), made = shiftDate(today, -180);
   const [stays, rooms, first] = await Promise.all([
     readAllRows<PerformanceStay>(() => db.from("reservations")
-      .select("id,status,source,created_at,room_type,check_in,check_out,nightly_rates,total")
+      .select("id,status,source,created_at,room_type,check_in,check_out,nightly_rates,discount_amount,promo_snapshot,total")
       .in("status", ["pending", "confirmed", "checked_in", "checked_out", "cancelled", "no_show"])
       .or(`and(check_out.gte.${back},check_in.lte.${ahead}),created_at.gte.${made}T00:00:00+08:00`)),
     readAllRows<{ id: string; administratively_active: boolean | null }>(() => db.from("rooms").select("id,administratively_active")),

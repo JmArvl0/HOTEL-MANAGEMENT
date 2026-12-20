@@ -66,6 +66,8 @@ export function ReservationActions({
   const [reason, setReason] = useState("");
   const [roomOptions, setRoomOptions] = useState<{ name: string; availableUnits: number }[] | null>(null);
   const [optionsNote, setOptionsNote] = useState("");
+  // Why a stay rule refuses the new dates for the current room type.
+  const [dateNote, setDateNote] = useState("");
   const submitting = useRef(false);
   const idempotencyKey = useRef("");
 
@@ -77,6 +79,7 @@ export function ReservationActions({
     setError("");
     setRoomOptions(null);
     setOptionsNote("");
+    setDateNote("");
     idempotencyKey.current = crypto.randomUUID();
     setChangeOpen(true);
   }
@@ -91,6 +94,7 @@ export function ReservationActions({
       fetchPublic(`/api/account/reservations/${id}/room-options?checkIn=${newCheckIn}&checkOut=${newCheckOut}`, { cache: "no-store" })
         .then((res) => readResponse(res))
         .then((body) => {
+          setDateNote(userMessage(body?.notice, ""));
           if (Array.isArray(body?.data)) {
             const options = (body.data as { name: string; availableUnits: number }[]).filter(
               (option) => typeof option?.name === "string" && Number(option?.availableUnits) > 0
@@ -201,6 +205,10 @@ export function ReservationActions({
     }
     if (newCheckIn === checkIn && newCheckOut === checkOut && newRoomType === roomType) {
       setError("Nothing to change yet — adjust the dates or room type first.");
+      return;
+    }
+    if (dateNote && newRoomType === roomType) {
+      setError(dateNote);
       return;
     }
     submitting.current = true;
@@ -416,7 +424,7 @@ export function ReservationActions({
               type="date"
               className="prompt-input change-date-input"
               value={newCheckIn}
-              onChange={(e) => setNewCheckIn(e.target.value)}
+              onChange={(e) => { setNewCheckIn(e.target.value); setDateNote(""); }}
             />
           </div>
           <div className="prompt-field">
@@ -427,9 +435,12 @@ export function ReservationActions({
               className="prompt-input change-date-input"
               value={newCheckOut}
               min={newCheckIn}
-              onChange={(e) => setNewCheckOut(e.target.value)}
+              onChange={(e) => { setNewCheckOut(e.target.value); setDateNote(""); }}
             />
           </div>
+          {dateNote && <p className="change-rule-note" role="status">
+            <strong>{roomType}:</strong> {dateNote} {hasAlternatives ? "Choose other dates or another room type." : "Choose other dates."}
+          </p>}
           <div className="prompt-field">
             <label htmlFor="change-roomtype" className="prompt-label">Requested room type</label>
             <HavenSelect

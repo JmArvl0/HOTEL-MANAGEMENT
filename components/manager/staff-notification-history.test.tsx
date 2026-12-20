@@ -1,10 +1,11 @@
 // Staff bell wiring contract: the dropdown keeps its recent alerts, View-all
 // opens the shared history modal (no page navigation), View jumps to the
 // alert's module, and read state never feeds the sidebar workload badges.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const client = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const client = managerDashboardSource();
 
 describe("staff notification history wiring", () => {
   it("adds a View-all entry point that opens the modal, not a route", () => {

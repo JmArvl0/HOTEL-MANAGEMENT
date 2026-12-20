@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canAccess, canManageReservation, canViewGuestContact, canViewReservationFinancials } from "@/lib/permissions";
@@ -5,7 +6,7 @@ import { accountingReservationFields, departmentRequestFields, operationalReserv
 
 const resourceRoute = readFileSync("app/api/resources/[resource]/route.ts", "utf8");
 const staffRoute = readFileSync("app/api/staff/reservations/[id]/route.ts", "utf8");
-const dashboard = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const dashboard = managerDashboardSource();
 const dashboardData = readFileSync("lib/data.ts", "utf8");
 const managerPanel = readFileSync("components/manager/manager-reservations-panel.tsx", "utf8");
 const migration = readFileSync("supabase/migrations/20260828040000_staff_reservation_operations.sql", "utf8");

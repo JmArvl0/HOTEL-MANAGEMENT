@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -11,7 +12,7 @@ const schema = readFileSync("supabase/schema.sql", "utf8");
 const roomsRoute = readFileSync("app/api/catalog/rooms/route.ts", "utf8");
 const idRoute = readFileSync("app/api/catalog/rooms/[id]/route.ts", "utf8");
 const adminRoute = readFileSync("lib/admin-route.ts", "utf8");
-const dashboard = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const dashboard = managerDashboardSource();
 
 describe("physical room roster surface", () => {
   it("is a floor-grouped row list, not a CRUD table", () => {

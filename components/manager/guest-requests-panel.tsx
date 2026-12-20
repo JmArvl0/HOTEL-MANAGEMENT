@@ -16,7 +16,7 @@ import { requestCode } from "@/lib/request-batches";
 import type { RequestableStock } from "@/lib/inventory-request-options";
 import type { Role } from "@/lib/types";
 import { askRepairNote } from "@/components/maintenance/repair-note";
-import "./guest-requests-premerge.css";
+import "./guest-requests.css";
 
 // Guest-request review workspace. Customer submissions arrive as batches (one
 // portal submission = one batch_id = one Front Desk decision). Front Desk

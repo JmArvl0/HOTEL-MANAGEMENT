@@ -92,3 +92,5 @@
   .form .room { grid-template-columns: auto minmax(0, 1fr); }
   .price { grid-column: 2; text-align: start; }
 }
+.form .room .rule { color: var(--booking-ink); font-weight: 600; }
+.form .ruleNote { padding: 10px 12px; border: 1px solid var(--booking-line); border-radius: 8px; background: color-mix(in srgb, var(--booking-surface) 92%, #b7791f); color: var(--booking-ink); }

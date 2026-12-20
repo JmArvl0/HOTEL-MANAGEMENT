@@ -14,10 +14,8 @@ async function context() {
   if (!supabase) return publicJson({ error: "This service is temporarily unavailable. Please try again shortly." }, { status: 503 });
   return { user: session.user, client: supabase };
 }
-const schema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), assetId: z.string().uuid(), technicianId: z.string().uuid() }),
-  z.object({ action: z.literal("record_service"), orderId: z.string().min(1).max(80), serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().trim().max(500).default("") })
-]);
+// Facilities schedules preventive work; the Hotel only records completion on a linked order.
+const schema = z.object({ action: z.literal("record_service"), orderId: z.string().min(1).max(80), serviceDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), note: z.string().trim().max(500).default("") });
 export async function GET() {
   const ctx = await context(); if (ctx instanceof NextResponse) return ctx;
   try {
@@ -39,7 +37,6 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return publicJson(validationBody(parsed.error, { error: "Enter valid service details." }), { status: 400 });
   const v = parsed.data;
-  if (v.action === "create") return publicJson({ error: "Facilities schedules preventive work. You can still record completion for a linked Hotel work order." }, { status: 410 });
   const { data, error } = await ctx.client.rpc("record_linked_asset_service", { p_actor: ctx.user.id, p_order: v.orderId, p_date: v.serviceDate, p_note: v.note });
   if (error) return publicJson({ error: error.message.includes("NOT_COMPLETED") ? "Complete the assigned work order before recording service." : "Unable to save. Check the service date, assigned technician and latest work order state." }, { status: error.message.includes("FORBIDDEN") ? 403 : 409 });
   return publicJson({ data });

@@ -1,10 +1,11 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import{readFileSync}from"node:fs";import{describe,expect,it}from"vitest";import{MANAGER_APPROVAL_TYPES}from"@/lib/manager";
 // Stay extension (extra nights — checkout DATE changes) as a first-class workflow:
 // normal path first, Manager exception only when the normal path refuses, and one
 // single extension implementation underneath both.
 const migration=readFileSync("supabase/migrations/20260923010000_stay_extension_exception.sql","utf8");
 const extendMigration=readFileSync("supabase/migrations/20260829020000_accounting_operations_rpcs.sql","utf8");
-const dashboard=readFileSync("components/manager/manager-dashboard-client.tsx","utf8");
+const dashboard=managerDashboardSource();
 const dialog=readFileSync("components/manager/extend-stay-dialog.tsx","utf8");
 const approvalsRoute=readFileSync("app/api/manager/approvals/route.ts","utf8");
 const executeRoute=readFileSync("app/api/manager/approvals/[id]/execute/route.ts","utf8");

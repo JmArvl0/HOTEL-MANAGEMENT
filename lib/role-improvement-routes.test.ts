@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Role } from "@/lib/types";
 
@@ -19,10 +20,8 @@ vi.mock("@/lib/supabase", () => {
 });
 import { GET as operationsGET, POST as operationsPOST } from "@/app/api/staff/operations/route";
 import { GET as foundGET } from "@/app/api/staff/lost-found/route";
-import { GET as poGET, POST as poPOST } from "@/app/api/inventory/purchase-orders/route";
-import { POST as submitPO } from "@/app/api/inventory/purchase-orders/[id]/submit/route";
-import { POST as reviewPO } from "@/app/api/inventory/purchase-orders/approvals/[id]/review/route";
-import { POST as registerAsset } from "@/app/api/maintenance/assets/route";
+import * as poRoute from "@/app/api/inventory/purchase-orders/route";
+const poGET = poRoute.GET;
 import { POST as assetWork } from "@/app/api/maintenance/asset-work/route";
 import { POST as editAccount } from "@/app/api/admin/users/[id]/action/route";
 
@@ -55,31 +54,19 @@ describe("role scope at the new HTTP boundaries", () => {
     state.role = "housekeeping";
     expect((await poGET(new Request("http://localhost/api/inventory/purchase-orders?status=draft"))).status).toBe(200);
     expect(state.traces).toContainEqual({ method: "in", args: ["status", ["approved", "partially_received"]] });
-    expect((await poPOST()).status).toBe(403);
+    expect("POST" in poRoute).toBe(false);
   });
-  it("retires PO creation for Manager before reaching the database", async () => {
-    state.role = "manager";
-    expect((await poPOST()).status).toBe(410);
-    expect((await submitPO()).status).toBe(410);
-    expect(state.traces).toEqual([]);
-    expect(state.rpc).not.toHaveBeenCalled();
+  it("has no PO creation, submission or approval routes left (Supply Chain owns them)", () => {
+    expect("POST" in poRoute).toBe(false);
+    for (const path of ["app/api/inventory/purchase-orders/[id]/submit/route.ts", "app/api/inventory/purchase-orders/approvals/[id]/review/route.ts", "app/api/maintenance/assets/route.ts", "app/api/maintenance/assets/[id]/[action]/route.ts"]) {
+      expect(existsSync(path)).toBe(false);
+    }
   });
-  it("allows resolving an existing approval without approving a new purchase commitment", async () => {
-    state.role = "admin";
-    const params = Promise.resolve({ id: "existing-approval" });
-    const request = (decision: string) => new Request("http://localhost/review", { method: "POST", body: JSON.stringify({ decision, reason: "Transfer to Supply Chain" }) });
-    expect((await reviewPO(request("approve"), { params })).status).toBe(410);
-    expect(state.rpc).not.toHaveBeenCalled();
-    state.rpc.mockResolvedValue({ data: {}, error: null });
-    expect((await reviewPO(request("reject"), { params })).status).toBe(200);
-    expect(state.rpc).toHaveBeenCalledWith("review_purchase_order_approval", expect.objectContaining({ p_decision: "reject" }));
-  });
-  it("retires asset registration and new preventive work while preserving linked completion", async () => {
+  it("only records completion on linked preventive work", async () => {
     state.role = "maintenance";
     const id = "123e4567-e89b-42d3-a456-426614174000";
     const request = (body: object) => new Request("http://localhost/asset-work", { method: "POST", body: JSON.stringify(body) });
-    expect((await registerAsset()).status).toBe(410);
-    expect((await assetWork(request({ action: "create", assetId: id, technicianId: id }))).status).toBe(410);
+    expect((await assetWork(request({ action: "create", assetId: id, technicianId: id }))).status).toBe(400);
     expect(state.rpc).not.toHaveBeenCalled();
     state.rpc.mockResolvedValue({ data: {}, error: null });
     expect((await assetWork(request({ action: "record_service", orderId: "EXISTING", serviceDate: "2030-01-01" }))).status).toBe(200);

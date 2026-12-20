@@ -17,7 +17,7 @@ export async function loadRevenue(today = hotelToday()): Promise<RevenueOutlook 
   const [inputs, outlook, bookings, types, rooms, plans] = await Promise.all([
     getAnalyticsInputs(),
     loadLongRange(90, today),
-    readAllRows<RevenueBooking>(() => db.from("reservations").select("id,room_type,check_in,check_out,nightly_rates,total")
+    readAllRows<RevenueBooking>(() => db.from("reservations").select("id,room_type,check_in,check_out,nightly_rates,discount_amount,promo_snapshot,total")
       .in("status", ["confirmed", "checked_in"]).gt("check_out", today).returns<RevenueBooking[]>()),
     readAllRows<{ id: string; name: string; base_rate: number | string }>(() => db.from("room_types").select("id,name,base_rate").eq("active", true)),
     readAllRows<{ id: string; type: string; administratively_active: boolean | null }>(() => db.from("rooms").select("id,type,administratively_active")),

@@ -1,6 +1,7 @@
 // Guest Loyalty & Rewards — pure tier/points math plus source-scan contracts
 // pinning the guarantees: append-only ledger, idempotent award, guarded
 // redemption, reason-required adjustments, and role-gated routes.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -143,7 +144,7 @@ describe("loyalty surface contracts", () => {
     const panel = read("components/customer/loyalty-card-panel.tsx");
     expect(panel).toContain("progressbar");
     expect(panel).toContain("/api/account/loyalty");
-    const dossier = read("components/manager/manager-dashboard-client.tsx");
+    const dossier = managerDashboardSource();
     expect(dossier).toContain("badge-loyalty-");
     const widget = read("components/booking/loyalty-redemption-selector.tsx");
     expect(widget).toContain("/api/account/loyalty/redeem");

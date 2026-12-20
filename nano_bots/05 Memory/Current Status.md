@@ -1,5 +1,34 @@
 # Current Status
 
+## On a branch: Task 25, stay rules (2026-12-20)
+
+Built on `task-25-stay-rules`, which starts from Task 24's branch. Not merged. Migration
+`20261220020000_stay_rules` is NOT applied; it goes after Task 24's. Details: [[2026-12-20 - Task 25 Stay Rules]].
+
+## On a branch: Task 24, promo codes (2026-12-20)
+
+Built on `task-24-promo-codes`, not merged. Migration `20261220010000_promo_codes` is NOT applied; apply it
+before deploying the code. Details: [[2026-12-20 - Task 24 Promo Codes]].
+
+## Merged to main, not deployed: plan tasks 13-18, 22, 23, 35-40 (2026-12-20)
+
+Main `741e25b0` has every task branch listed in [[2026-12-19 - Plan Tasks 13-40 Branches]], merged with the
+owner's go-ahead. The live site still runs `31ca7927`; pushing main does not deploy (`vercel.json`), so the
+new screens need a production deploy.
+
+- Hosted migration `20261219010000_retire_purchase_order_and_asset_writes` applied on 2026-12-20 without
+  errors. All 197 migrations match the repo. Before applying: 0 purchase orders, 0 registered assets, and no
+  other live function or object used the seven dropped functions. Receiving, cancelling and linked service
+  functions are still there. Rollback: `HAVEN-db-backups\rollback-functions-before-20261219010000.sql`.
+- Checks on the merged code: typecheck and lint have no errors, 3,497 unit tests (one source check had to
+  follow the split dashboard files, then passed), production build passes, and home, room search, the price
+  calendar and `/api/health` work from that build against the hosted database. Signed-in staff screens were
+  checked only with sample data.
+- Task 39 was redone on the current dashboard file so the shared sidebar and Front Desk folio work stayed.
+- No-sign-in preview of the new screens: branch `preview-ui-tasks`, folder `previews/ui-tasks` (not for main).
+- Still open: Owner's backup decision (Task 36), the squash ledger repair (Task 40), and the
+  `HAVEN_HEALTH_URL` repository variable (Task 35). Next plan task: 24, promo codes.
+
 ## Production release: Owner, Front Desk Today and Maintenance home (2026-12-19)
 
 Live at `haven-hotel-management-ten.vercel.app`: the Owner deployed main `31ca7927` (Vercel production
@@ -172,7 +201,7 @@ overview composition tests pass, typecheck shows only the pre-existing
 `front-office-booking-fallback.test.ts` error, and lint has no errors on touched files.
 Not verified: a signed-in Manager browser pass (no credentials in this session), dark
 staff theme on live data, and DESIGN.md (its edit was blocked). The unused
-`components/manager/manager-command-premerge.css` remains; delete it when you can.
+`components/manager/manager-command-premerge.css` remains; branch `task-38-premerge-css` deletes it.
 
 ## Predictive Analytics role access (2026-12-08, local)
 

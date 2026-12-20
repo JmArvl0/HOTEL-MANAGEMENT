@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarDays, CalendarX2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import "./stay-calendar.css";
 
 const dayName = new Intl.DateTimeFormat("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
@@ -10,7 +10,7 @@ const monthName = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numer
 const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
 const utcDate = (date: string) => new Date(`${date}T00:00:00Z`);
 
-export type CalendarNight = { date: string; available: number; from: number | null };
+export type CalendarNight = { date: string; available: number; from: number | null; closed?: true; minNights?: number };
 type NightMap = Record<string, CalendarNight>;
 
 const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
@@ -54,15 +54,25 @@ export function offsetDate(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
+/** The shortest stay for a chosen check-in. Reads that month again, so it survives moving to the next month. */
+export function useMinimumStay(checkIn: string, guests: number | undefined, today: string, enabled = true) {
+  const { nights } = useNightCalendar((checkIn || today).slice(0, 7), guests, today, enabled && checkIn !== "");
+  return nights?.[checkIn]?.minNights ?? 1;
+}
+export const minimumStayText = (minNights: number) => minNights > 1 ? `Minimum ${minNights} nights` : "";
+
 /** Shared month and date buttons for the search form and homepage planner. */
-export function StayMonth({ month, onMonth, min, max, start, end, onPick, activeDate, children, nights, checkOutFrom }: {
+export function StayMonth({ month, onMonth, min, max, start, end, onPick, activeDate, children, nights, checkOutFrom, minNights = 1 }: {
   month: string; onMonth: (month: string) => void; min: string; max?: string;
   start: string; end: string; onPick: (date: string) => void; activeDate?: string; children?: React.ReactNode;
   /** Live availability per night; adds the lowest price and sold-out marks to each day. */
   nights?: NightMap;
   /** When choosing a check-out after this check-in: dates past the first sold-out night are marked. */
   checkOutFrom?: string;
+  /** Shortest stay for that check-in: earlier check-out dates cannot be picked. */
+  minNights?: number;
 }) {
+  const reasonId = useId();
   // Choosing check-out: a stay can end on the first sold-out night, not after it.
   let blockedAfter: string | undefined;
   if (nights && checkOutFrom) {
@@ -74,6 +84,8 @@ export function StayMonth({ month, onMonth, min, max, start, end, onPick, active
   const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
   const grid = useRef<HTMLDivElement>(null);
   const tabDate = activeDate?.startsWith(month) ? activeDate : min.startsWith(month) ? min : `${month}-01`;
+  const earliestOut = checkOutFrom ? offsetDate(checkOutFrom, minNights) : "";
+  const noArrival = (date: string) => date >= min && (!max || date <= max) && !!nights?.[date]?.closed && (!checkOutFrom || date <= checkOutFrom);
   function move(offset: number) {
     const next = new Date(first);
     next.setUTCMonth(next.getUTCMonth() + offset);
@@ -95,11 +107,15 @@ export function StayMonth({ month, onMonth, min, max, start, end, onPick, active
         const night = nights?.[date];
         const full = checkOutFrom ? !!blockedAfter && date > blockedAfter : !!night && night.available === 0;
         const price = !checkOutFrom && night?.from != null && night.available > 0 ? night.from : null;
-        const note = full ? (checkOutFrom ? ", a night before this is sold out" : ", sold out") : price != null ? `, from ${peso.format(price)} a night` : "";
+        const closed = noArrival(date);
+        const tooShort = !!checkOutFrom && date > checkOutFrom && date < earliestOut;
+        const minimum = !checkOutFrom && !closed && night?.minNights ? `, minimum ${night.minNights} nights` : "";
+        const note = closed ? ", no check-in this day" : tooShort ? `, too early, minimum ${minNights} nights` : full ? (checkOutFrom ? ", a night before this is sold out" : ", sold out") : price != null ? `, from ${peso.format(price)} a night${minimum}` : minimum;
         return <button key={date} type="button" data-date={date} disabled={date < min || (!!max && date > max)}
+          aria-disabled={closed || tooShort || undefined} aria-describedby={closed ? reasonId : undefined}
           tabIndex={activeDate && date !== tabDate ? -1 : undefined}
           aria-label={`${dayName.format(utcDate(date))}${note}`} aria-pressed={date === start || date === end}
-          className={[date > start && date < end ? "in-range" : "", full ? "is-full" : "", nights ? "has-night" : ""].filter(Boolean).join(" ") || undefined}
+          className={[date > start && date < end ? "in-range" : "", closed ? "is-closed" : tooShort ? "is-short" : full ? "is-full" : "", nights ? "has-night" : ""].filter(Boolean).join(" ") || undefined}
           onKeyDown={event => {
             const offset = offsets[event.key];
             if (!offset) return;
@@ -109,13 +125,17 @@ export function StayMonth({ month, onMonth, min, max, start, end, onPick, active
             if (!next.startsWith(month)) onMonth(next.slice(0, 7));
             requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-date="${next}"]`)?.focus());
           }} onClick={event => {
+            // Still focusable, so keyboard and screen reader users can reach the reason.
+            if (closed || tooShort) return;
             onPick(date);
             if (activeDate && event.detail === 0) {
               requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>("button:not([tabindex])")?.focus());
             }
-          }}><span className="stay-day">{i + 1}</span>{nights && <small aria-hidden="true">{full ? "Full" : price != null ? shortPeso(price) : "\u00a0"}</small>}</button>;
+          }}><span className="stay-day">{i + 1}</span>{nights && <small aria-hidden="true">{closed ? <CalendarX2 size={13} /> : tooShort ? "\u00a0" : full ? "Full" : price != null ? shortPeso(price) : "\u00a0"}</small>}</button>;
       })}
     </div>
+    {Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`).some(noArrival)
+      && <p className="stay-month-key" id={reasonId}><CalendarX2 size={14} aria-hidden="true" /> No check-in on these days. You can stay through them.</p>}
   </>;
 }
 
@@ -135,6 +155,8 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false,
   const editingCheckout = field === "checkOut" && checkIn !== "";
   const { nights, failed } = useNightCalendar(month, guests, today, field !== null);
   const checkOutFrom = start || (editingCheckout ? checkIn : "");
+
+  const minNights = useMinimumStay(checkOutFrom, guests, today, field !== null);
 
   function openCalendar(nextField: NonNullable<typeof field>) {
     setMonth(((nextField === "checkOut" && checkOut) || checkIn || today).slice(0, 7));
@@ -181,12 +203,12 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false,
       <h2 id={title}>Choose your stay</h2>
       <StayMonth month={month} onMonth={setMonth} min={editingCheckout ? offsetDate(checkIn, 1) : today}
         start={start || checkIn} end={!start || editingCheckout ? checkOut : ""}
-        nights={nights} checkOutFrom={checkOutFrom || undefined}
+        nights={nights} checkOutFrom={checkOutFrom || undefined} minNights={minNights}
         onPick={date => {
           if (!start || date <= start) setStart(date);
           else { onChange(start, date); close(); }
         }}>
-        <p role="status">{start ? "Choose your check-out date" : "Choose your check-in date"}</p>
+        <p role="status">{start ? ["Choose your check-out date", minimumStayText(minNights)].filter(Boolean).join(". ") : "Choose your check-in date"}</p>
       </StayMonth>
       {guests !== undefined && <p className="stay-calendar-legend">{failed ? "Prices are unavailable right now. You’ll see rates after you search."
         : nights ? `Lowest nightly rate for ${guests} ${guests === 1 ? "guest" : "guests"}. “Full” means no room fits that night.`

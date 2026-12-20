@@ -3,6 +3,7 @@
 // by workload. These tests pin the ranking, the balancing, the exclusions, and
 // the advisory surface contracts (a human confirms every assignment; nothing
 // auto-assigns; duty comes from the Staff & Duty derivation, never login).
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -87,13 +88,13 @@ describe("advisory surface contracts", () => {
     expect(panel).toContain("nothing is assigned automatically");
     expect(panel).toMatch(/applySuggestion\?\.\(suggestion\)|applySuggestion\(suggestion\)/);
     // Applying routes through the audited assign endpoint — no direct write here.
-    const dashboard = read("components/manager/manager-dashboard-client.tsx");
+    const dashboard = managerDashboardSource();
     expect(dashboard).toMatch(/\/api\/housekeeping\/tasks\/\$\{suggestion\.taskId\}\/assign/);
     expect(dashboard).toContain("Assigned from the suggested plan");
   });
 
   it("housekeeping self-assigns and owner assigns the suggested teammate (Manager coordinates only)", () => {
-    const dashboard = read("components/manager/manager-dashboard-client.tsx");
+    const dashboard = managerDashboardSource();
     expect(dashboard).toContain("const self = user.role === \"housekeeping\"");
     expect(dashboard).toMatch(/assignedUserId: suggestion\.staffId/);
     const panel = read("components/manager/housekeeping-queue-panel.tsx");

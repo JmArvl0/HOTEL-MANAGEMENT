@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { MANAGER_DASHBOARD_FILES } from "./testing/manager-dashboard-source";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -15,6 +16,7 @@ const BRANDED_UI = [
   "components/ui/account-sidebar.tsx",
   "components/customer/check-in-qr.tsx",
   "lib/email.ts",
+  ...MANAGER_DASHBOARD_FILES.slice(1),
 ];
 
 describe("single-property branding", () => {
