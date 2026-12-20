@@ -38,7 +38,7 @@ describe("stay rules in search results", () => {
   it("keeps a blocked room visible, says why, and offers no booking", () => {
     render(<RoomResults rooms={[{ ...priced(3), stayBlock: { reason: "STAY_MIN_NIGHTS", minimum: 3 } }]} resultSummary="1 room type" searched hrefFor={() => "/booking/rooms/x"} />);
     expect(screen.getByText("Needs at least 3 nights for these dates.")).toBeTruthy();
-    expect(screen.getByText("Not for these dates")).toBeTruthy();
+    expect(screen.getByText("Date limit")).toBeTruthy();
     expect(screen.queryByText("Unavailable")).toBeNull();
     expect(screen.getByRole("link", { name: /Change dates/ })).toBeTruthy();
   });

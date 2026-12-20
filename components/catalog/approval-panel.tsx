@@ -50,12 +50,14 @@ export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: 
   const [busyId, setBusyId] = useState("");
 
   const load = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetchPublic(endpoint, { cache: "no-store", signal });
-    const body = await readResponse(response);
-    if (signal?.aborted) return;
-    if (!response.ok) { setError(userMessage(body.error, `Unable to load ${many}.`)); return; }
-    setLoaded(body as ApprovalList<T>);
-    setError("");
+    try {
+      const response = await fetchPublic(endpoint, { cache: "no-store", signal });
+      const body = await readResponse(response);
+      if (signal?.aborted) return;
+      if (!response.ok) { setError(userMessage(body.error, `Unable to load ${many}.`)); return; }
+      setLoaded(body as ApprovalList<T>);
+      setError("");
+    } catch { if (!signal?.aborted) setError(`Unable to load ${many}.`); }
   }, [endpoint, many]);
   useInitialLoad(load);
 
@@ -85,7 +87,8 @@ export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: 
       if (response.ok) toasts.push({ title: `${name} ${done}.`, tone: "success" });
       else toasts.push({ title: userMessage(body.error, `Unable to review the ${one}.`), tone: "error", duration: 0 });
       await load();
-    } finally { setBusyId(""); }
+    } catch { toasts.push({ title: `Unable to review the ${one}.`, tone: "error", duration: 0 }); }
+    finally { setBusyId(""); }
   }
 
   return <>

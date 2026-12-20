@@ -89,7 +89,7 @@ export function ApprovalDialog({ form, title, description, summary, onClose, chi
   summary: ReactNode; onClose: () => void; children: ReactNode;
 }) {
   return <Modal isOpen onClose={onClose} title={title} description={description} size="lg" headerVariant="branded"
-    footer={<div className="form-actions">
+    footer={<div className="form-actions approval-form-actions">
       <button type="button" className="btn btn-soft" onClick={onClose}>Cancel</button>
       <button type="button" className="btn btn-accent" onClick={form.save} disabled={form.saving}>{form.saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {form.saving ? "Sending" : "Send for approval"}</button>
     </div>}>

@@ -48,8 +48,10 @@ html:not(.theme-light) .app-shell .approval-form {
 .approval-choice small { font-size: 12.5px; line-height: 1.45; opacity: .8; }
 .approval-choice:has(input:checked) { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
 .approval-choice:has(input:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px; }
-.approval-days { display: flex; flex-wrap: wrap; gap: 6px; }
-.approval-days button { flex: 1 0 44px; min-height: 44px; padding: 0 8px; border: 1px solid #c9cfcb; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.approval-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.approval-days button { min-height: 44px; padding: 0; white-space: nowrap; border: 1px solid #c9cfcb; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 .approval-days button[aria-pressed="true"] { border-color: #17362a; background: #17362a; color: #fff; font-weight: 600; }
 .approval-days button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-@media (max-width: 640px) { .approval-choices { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .approval-choices { grid-template-columns: minmax(0, 1fr); } .approval-days { gap: 4px; } .approval-days button { font-size: 13px; } }
+/* Beats the compact staff buttons: every action here is a 44px target. */
+.app-shell .approval-workspace .approval-row-actions .table-action, .approval-form-actions.approval-form-actions.approval-form-actions .btn { min-height: 44px; }

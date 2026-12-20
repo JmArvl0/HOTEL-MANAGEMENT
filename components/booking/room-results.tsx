@@ -75,7 +75,7 @@ export function RoomResults({
         {photo ? <RoomPhoto src={photo} alt={room.photos.length ? `${room.name} room type` : "Illustrative hotel room"} fill sizes="(max-width: 820px) 100vw, 480px" /> : null}
         {photo ? <RoomPhotoTrigger photos={roomPhotosFor(room.photos, room.name)} roomName={room.name} /> : null}
         {photo && room.photos.length === 0 && <small className="room-photo-source">Illustrative photo</small>}
-        <span className={`room-availability-chip${chipModifier}`}>{priced ? (soldOut ? "Unavailable" : ruleText ? "Not for these dates" : `${room.availableUnits} available`) : "Check dates"}</span>
+        <span className={`room-availability-chip${chipModifier}`}>{priced ? (soldOut ? "Unavailable" : ruleText ? "Date limit" : `${room.availableUnits} available`) : "Check dates"}</span>
         {room.photos.length > 1 ? <small className="room-photo-count">{room.photos.length} photos</small> : null}
       </div>
       <div className="available-room-copy">
@@ -85,6 +85,7 @@ export function RoomResults({
         <p className="room-description">{room.description}</p>
         <div className="room-facts"><span><Users size={15} aria-hidden="true" />Up to {room.maxGuests}</span><span><BedDouble size={15} aria-hidden="true" />{room.beds}</span>{room.sizeSqm && <span><Ruler size={15} aria-hidden="true" />{room.sizeSqm} m²</span>}</div>
         <ul className="room-amenities" aria-label={`${room.name} amenities preview`}>{room.amenities.slice(0, CARD_AMENITY_LIMIT).map((amenity) => <li key={amenity}><Check size={13} aria-hidden="true" />{amenity}</li>)}{extraAmenities > 0 && <li className="room-amenities-more">+{extraAmenities} more</li>}</ul>
+        {ruleText && <p className="room-stay-rule"><CalendarX2 size={15} aria-hidden="true" />{ruleText}</p>}
         <div className="room-rate">
           {priced ? (
             <span className="room-price">
@@ -96,7 +97,6 @@ export function RoomResults({
           ) : (
             <span className="room-price"><small className="room-price-nights">From</small><strong className="room-price-nightly">{formatPeso(room.nightlyRate)}</strong> / night<RoomPriceTerms terms={priceTerms} /></span>
           )}
-          {ruleText && <p className="room-stay-rule"><CalendarX2 size={15} aria-hidden="true" />{ruleText}</p>}
           <div className="room-actions">
             <RoomDetailsButton room={room} priceTerms={priceTerms} bookHref={hrefFor(room.name)} />
             {priced ? (

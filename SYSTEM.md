@@ -629,6 +629,32 @@ nights and room charge, and optional total and per-account use limits. One code 
 - Rules and wording: `lib/promo-codes.ts`. Screens: `promo-code-field.tsx` on Guest details and
   `promo-codes-panel.tsx` in the Manager, Owner and Admin menus. DB test: `scripts/promo-codes-db-test.mjs`.
 
+**Stay rules** (migration `20261220020000`, not applied yet; apply it after `20261220010000`). `stay_rules`
+rows hold a **minimum stay** (2 to 30 nights) or a **closed to arrival** rule for a range of arrival dates,
+optionally only some weekdays or room types. Governance matches promo codes: Manager proposes
+(`manager_propose_stay_rule`), Owner/Admin reviews (`admin_review_stay_rule`), any of the three stops one
+(`manager_retire_stay_rule`), each with a reason and an audit row. All functions are service-role only.
+
+- **The arrival date decides.** A rule never looks at the other nights, so guests can stay through, or leave
+  on, a closed date. The strictest active rule wins: closed beats a minimum, the longest minimum beats a
+  shorter one. `stay_rule_arrival` is the only resolver; `lib/stay-rules.ts` mirrors it for estimates.
+- **Calendar:** a date is closed only when rooms are free but no free type that fits the party takes a
+  check-in. The minimum shown is the lowest among those types. Sold out takes precedence over closed.
+- **Search and room pages:** a type that cannot take the stay stays visible with the reason (`stayBlock`),
+  apart from sold out, and cannot be booked.
+- **Hold:** `create_booking_hold_attempt` refuses with `STAY_MIN_NIGHTS:<n>` or
+  `STAY_CLOSED_TO_ARRIVAL:<date>`. Retries return their hold. A guest may still edit their own live hold for
+  the same dates and room type. New rules never change existing holds or bookings.
+- **Guest date change** (`customer_request_reservation_change`): the same dates are never checked. A new
+  arrival, or new nights together with another room type, is checked in full. Same arrival and fewer nights
+  checks only the minimum. Same arrival and more nights is always allowed. Staff approving or carrying out a
+  request later is not checked again.
+- **Not checked:** in-house extensions and staff bookings. The staff booking dialog warns and lets staff continue.
+- **Before the migration:** a missing table means no rules, so guest pages work. The staff list says
+  "Unable to load stay rules." `getActiveStayRules` never throws.
+- Screens: Promos & Stay Rules (`booking-rules-panel.tsx`), on the shared `approval-panel.tsx` and
+  `approval-form.tsx`. DB test: `scripts/stay-rules-db-test.mjs`.
+
 **Predictive rate recommendations** (migration `20261018010000`) remain a human-in-the-loop
 input to that same rate-plan pipeline, never a second pricing authority. `lib/analytics/dynamic-pricing.ts`
 combines the 7-day occupancy forecast, room-type confirmations and confirmed-booking reversals recorded over the prior 48 hours, and
@@ -3217,7 +3243,7 @@ Grouped by domain:
 | Domain | Tables | Notes |
 |---|---|---|
 | Identity & auth | `user_accounts`, `account_recovery_tokens`, `guests`, `staff` | `user_accounts` = app auth (role enum, `active`, `auth_version`, `recovery_required`); `guests` links guest users ↔ stay profiles; `staff` mirrors staff accounts |
-| Rooms | `rooms`, `room_types`, `room_rate_plans`, `promo_codes`, `reservation_room_assignments` | Room statuses + housekeeping state + `administratively_active` (+ `deactivated_at`/`deactivation_reason`, `configuration_version`); `room_types` = sellable catalogue (rate, amenities, **`photo_urls`**, **`badge_color_key`** — semantic badge-color key, unique among active types); `room_rate_plans` = approved dated per-night rate overlays with a day-of-week bitmask (§6 rate plans); assignments ledger with a **GiST exclusion** (one active assignment per room per date-range) |
+| Rooms | `rooms`, `room_types`, `room_rate_plans`, `promo_codes`, `stay_rules`, `reservation_room_assignments` | Room statuses + housekeeping state + `administratively_active` (+ `deactivated_at`/`deactivation_reason`, `configuration_version`); `room_types` = sellable catalogue (rate, amenities, **`photo_urls`**, **`badge_color_key`** — semantic badge-color key, unique among active types); `room_rate_plans` = approved dated per-night rate overlays with a day-of-week bitmask (§6 rate plans); assignments ledger with a **GiST exclusion** (one active assignment per room per date-range) |
 | Reservations | `reservations`, `booking_holds`, `reservation_change_requests` | `reservations` = the spine (statuses, money snapshot, policy snapshots, `request_options`, **`transportation_preferences`** (transport_lines is legacy/deprecated — superseded by `transportation_requests` + folio charges, kept read-only for history), source website/front desk, payment mirror, **`nightly_rates`** frozen per-night breakdown, **OTA-provenance columns** `external_channel`/`external_reference`/`external_synced_at` — nullable, unconsumed, §15); holds = 15-min carts keyed by `token uuid` (also carry the frozen `nightly_rates`) |
 | Housekeeping | `housekeeping_tasks`, `housekeeping_task_assignments` | Typed tasks + history; one in-progress task per room invariant |
 | Maintenance | `maintenance_orders`, `maintenance_order_events`, `maintenance_order_assignments`, **`maintenance_assets`** | Work orders + serviceability model + append-only event log; the asset registry (§7.6) has a derived `next_service_date` generated column, starts empty (real assets only, deactivated never deleted) |
@@ -3367,7 +3393,8 @@ Accounting role): `GET ledger`;
 (GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
 `manager_correction_limit_update`).
 
-**Catalog** (`/api/catalog`): `GET/POST request-types` + `PATCH/DELETE request-types/[id]`, `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `GET/POST promo-codes` + `POST promo-codes/[id]/review` + `POST promo-codes/[id]/retire` (same roles, §6 promo codes), `POST photos`,
+**Catalog** (`/api/catalog`): `GET/POST request-types` + `PATCH/DELETE request-types/[id]`, `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `GET/POST promo-codes` + `POST promo-codes/[id]/review` + `POST promo-codes/[id]/retire` (same roles, §6 promo codes),
+`GET/POST stay-rules` + `POST stay-rules/[id]/review` + `POST stay-rules/[id]/retire` (same roles, §6 stay rules), `POST photos`,
 `GET/POST rooms` + `PATCH rooms/[id]` (physical-room roster and configuration, §6 — same RPCs as
 Governance's `PATCH /api/admin/rooms/[id]`, so authority lives in PL/pgSQL and the two routes cannot
 diverge),
