@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Cash & Shifts 2I (2026-12-20, local)
+
+Shared drawer KPIs, final count review, Inbox and phone Focus for cash
+handovers, activity and filtered shift history are implemented locally.
+Typecheck, ESLint, all 3,489 workspace tests on rerun and production build
+passed. Edge used sample data. No live writes or migration. See
+[[2026-12-20 - Cash and Shifts 2I]].
+
 ## Staff Inbox and guest directory (2026-12-20, local)
 
 Lost & Found and Housekeeping use Inbox and phone Focus. Guest Management

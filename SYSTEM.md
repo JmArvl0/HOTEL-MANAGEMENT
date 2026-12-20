@@ -89,6 +89,13 @@ explicit dialog whose Cancel sends no request, including balanced shifts.
 Existing cash roles, routes, locking and financial RPCs are unchanged. No schema
 change or deployment accompanies this UI work. See
 `docs/qa/cash-shifts-ui-implementation-2026-11-04.md` for verification limits.
+The 2026-12-20 Cash & Shifts update keeps the shared drawer and shift handover
+tabs. Cash count entry leads to explicit final review before closing. Only
+Front Desk can open a shift. A pending review card filters the available
+history. Search, Manila opening dates, review state and recorded difference
+scope the filtered net variance separately from the full authorized ledger.
+The handover Inbox and mobile Focus view separate acknowledgement and resolution.
+Loading and failed reads leave the follow-up count unconfirmed.
 The 2026-12-05 staff integration expands a selected cash shift directly beneath
 its history row, while keeping full record and Accounting reconciliation actions.
 Operational Handover highlights an authorized unresolved follow-up for each

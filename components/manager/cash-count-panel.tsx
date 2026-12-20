@@ -1,16 +1,16 @@
 "use client";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { cashMoney, cashNumber, cashExpected, cashCountVariance, canCloseDrawer, cashDate } from "@/lib/cash-shift-display";
+import { cashMoney, cashNumber, cashExpected, cashDifference, cashCountVariance, canCloseDrawer, cashDate } from "@/lib/cash-shift-display";
 import type { CashDrawerLedger } from "@/lib/accounting";
 import type { Role } from "@/lib/types";
 
 export type CashCountPresentation = {
   counted: number | null; variance: number | null; expected: number | null;
   busy: boolean; mayClose: boolean; review: () => void;
-  draftStatus: string;
+  action: string; countHint: string; countUnavailable: boolean;
 };
 type SavedCount = {
   actualCash: number; notes: string; basis: string; version: number; closeKey: string;
@@ -42,20 +42,25 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [uncertain, setUncertain] = useState(false);
+  const [closed, setClosed] = useState(false);
   const pending = useRef<SavedCount | null>(null);
-  const countStarted = useRef(false);
+  const editRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const saved = context?.draft && !context.draft.invalidatedAt ? context.draft : null;
   const counted = cashNumber(count);
-  const expected = context?.expectedCash ?? cashExpected(shift?.opening_amount, shift?.collected);
+  const expected = context ? cashNumber(context.expectedCash) : cashExpected(shift?.opening_amount, shift?.collected);
   const variance = cashCountVariance(counted, expected);
   const stale = Boolean(count && context && countBasis !== context.basis);
   const dirty = Boolean(count || note) && !(saved && counted === Number(saved.actualCash) && note.trim() === saved.notes && countBasis === saved.basis);
   const chooseSaved = Boolean(saved && !chosen);
-  const activity = JSON.stringify((ledger.transactions ?? []).filter(row => row.cash_shift_id === shift?.id && row.status === "paid")
-    .map(row => [row.id, row.amount, row.purpose, row.method]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))));
+  const activity = useMemo(() => JSON.stringify((ledger.transactions ?? []).filter(row => row.cash_shift_id === shiftId && row.status === "paid")
+    .map(row => [row.id, row.amount, row.purpose, row.method]).sort((a, b) => String(a[0]).localeCompare(String(b[0])))), [ledger.transactions, shiftId]);
 
+  // The dashboard supplies an inline refresh function. Typing in history must not refetch a count.
+  const refresh = useRef(onStale);
+  useEffect(() => { refresh.current = onStale; }, [onStale]);
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!mayClose) return;
     setLoading(true);
@@ -65,12 +70,11 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
       if (!response.ok || typeof body.data?.basis !== "string" || typeof body.data?.status !== "string") throw new Error(body.error || "Saved count unavailable. Reload before saving or closing.");
       if (signal?.aborted) return;
       setContext(body.data);
-      if (!countStarted.current) setCountBasis(body.data.basis);
-      if (body.data.status !== "open") { setMessage("This drawer is already closed. Refresh to view its recorded count."); onStale?.(); }
+      if (body.data.status !== "open") { setMessage("This drawer is already closed. Refresh to view its recorded count."); refresh.current?.(); }
     } catch (cause) {
       if (!signal?.aborted) { setContext(null); setError(userMessage(cause, "Unable to load the saved count.")); }
     } finally { if (!signal?.aborted) setLoading(false); }
-  }, [mayClose, shiftId, onStale]);
+  }, [mayClose, shiftId, setError]);
   useEffect(() => {
     const controller = new AbortController();
     queueMicrotask(() => { if (!controller.signal.aborted) void load(controller.signal); });
@@ -85,15 +89,13 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
 
   function resume() {
     if (!saved || uncertain) return;
-    countStarted.current = true;
     setCount(String(saved.actualCash)); setNote(saved.notes); setCountBasis(saved.basis);
     setVersion(saved.version); setChosen(true); setError("");
   }
   function fresh() {
     if (!context || uncertain) return;
-    countStarted.current = false;
     setCount(""); setNote(""); setCountBasis(context.basis); setVersion(context.draft?.version ?? 0);
-    setChosen(true); setError(""); inputRef.current?.focus();
+    setChosen(true); setError(""); requestAnimationFrame(() => inputRef.current?.focus());
   }
   async function saveDraft(): Promise<SavedCount> {
     if (counted === null || counted < 0 || counted > 10000000) throw new Error("Enter a fresh physical cash count between ₱0.00 and ₱10,000,000.00.");
@@ -124,9 +126,15 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!shift || !mayClose || busy) return;
+    if (!shift || !mayClose || busy || closed) return;
     if (!uncertain && (counted === null || counted < 0 || counted > 10000000)) { setError("Enter a fresh physical cash count between ₱0.00 and ₱10,000,000.00."); return; }
+    if (!uncertain && (loading || !context || stale || chooseSaved || expected === null)) return;
     if (!uncertain && variance !== 0 && note.trim().length < 3) { setError("Explain the cash difference before closing the drawer."); return; }
+    if (renderWorkspace && !confirming && !uncertain) {
+      setError(""); setConfirming(true);
+      requestAnimationFrame(() => editRef.current?.focus());
+      return;
+    }
     setBusy(true); setError("");
     try {
       const draft = pending.current ?? await saveDraft();
@@ -137,40 +145,87 @@ function DrawerCount({ ledger, actorId, role, onSaved, onStale, renderWorkspace 
       });
       const body = await readResponse(response);
       if (!response.ok) {
-        if (response.status === 409 || response.status === 403) { pending.current = null; setUncertain(false); void load(); onStale?.(); }
+        if (response.status === 409 || response.status === 403) { pending.current = null; setUncertain(false); setConfirming(false); void load(); onStale?.(); }
         if (body.outcome === "unknown") throw new Error("Close result unavailable. Retry the same saved count.");
         throw new Error(body.error || "Close result unavailable. Retry the same saved count.");
       }
       const result = "Drawer closed. Expected " + cashMoney(body.data.expectedCash) + "; counted " + cashMoney(body.data.actualCash) + "; variance " + cashMoney(body.data.variance) + ".";
-      pending.current = null; setUncertain(false); setMessage(result);
-      setReviewOpen(false); setCount(""); setNote(""); setContext(null); onSaved(result);
+      pending.current = null; setUncertain(false); setClosed(true); setMessage(result);
+      setReviewOpen(false); setConfirming(false); setCount(""); setNote(""); setContext(null); onSaved(result);
     } catch (cause) { setError(userMessage(cause, "Close result unavailable. Retry the same saved count.")); }
     finally { setBusy(false); }
   }
-  const draftStatus = dirty ? "Unsaved changes. Save draft before leaving this module." : chosen && saved && !count && !note ? "Fresh count not saved. The previous saved draft remains available." : saved ? "Draft saved at " + cashDate(saved.updatedAt) : loading ? "Loading saved count…" : "No saved count draft.";
-  const status = <p role="status">{draftStatus}</p>;
-  const form = <form id={formId} className="hms-cash-count" onSubmit={submit}>
-    <p>Count physical cash independently. Save draft stores your work; Close records the final count.</p>
-    {status}
-    {saved && <div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy || uncertain} onClick={resume}>{chosen ? "Reload saved draft" : "Resume saved draft"}</button></div>}
-    <button type="button" className="cash-text-action" disabled={busy || !context || uncertain} onClick={fresh}>Start a fresh count</button>
-    {stale && <p role="alert">Cash activity changed. Start a fresh count and count the drawer again.</p>}
-    {uncertain && <p role="alert">The close result is unconfirmed. Retry closing with the same saved count before making changes.</p>}
-    <label>Physical cash counted (PHP)<input ref={inputRef} id="physical-cash-count" type="number" required min="0" max="10000000" step="0.01" value={count} disabled={busy || loading || chooseSaved || uncertain} onChange={event => { countStarted.current = true; setCount(event.target.value); }} aria-describedby="cash-count-help" /></label>
-    <dl><div><dt>Expected cash</dt><dd>{cashMoney(expected)}</dd></div><div><dt>Variance</dt><dd>{variance === null ? "Enter physical count" : cashMoney(variance)}</dd></div></dl>
-    <label>Count note / variance explanation<textarea rows={3} maxLength={400} value={note} disabled={busy || loading || chooseSaved || uncertain} onChange={event => setNote(event.target.value)} required={counted !== null && variance !== 0} aria-describedby="cash-count-help" /></label>
-    <p id="cash-count-help">Explain any difference before closing. Closing ends cash collection in this drawer; the Manager reviews it afterward.</p>
-    {error && <p role="alert">{error}</p>}
-    {!renderWorkspace && <div className="btn-row">
-      <button type="button" className="btn btn-secondary" disabled={busy || loading || !context || stale || chooseSaved || uncertain} onClick={() => void saveAndReturn()}>Save draft &amp; return</button>
-      <button className="btn btn-primary" disabled={busy || loading || !context || stale || chooseSaved}>{busy ? "Recording count…" : uncertain ? "Retry closing drawer" : "Close shared drawer"}</button>
-    </div>}
-    {!context && !loading && <button type="button" className="btn btn-secondary" onClick={() => void load()}>Reload saved count</button>}
-  </form>;
-  if (renderWorkspace) return <>
-    {renderWorkspace({ counted, variance, expected, busy, mayClose, draftStatus, review: () => setReviewOpen(true) })}
-    <Modal isOpen={reviewOpen && mayClose} onClose={() => { if (!busy) setReviewOpen(false); }} title="Review count & close" description="Save a count draft or record the final cash difference." initialFocusRef={inputRef} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setReviewOpen(false)}>Return without saving</button><button type="button" className="btn btn-secondary" disabled={busy || loading || !context || stale || chooseSaved || uncertain} onClick={() => void saveAndReturn()}>Save draft &amp; return</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy || loading || !context || stale || chooseSaved}>{busy ? "Recording count…" : uncertain ? "Retry closing drawer" : "Close shared drawer"}</button></div>}>{form}</Modal>
+  const review = confirming || uncertain;
+  const staleDraft = chooseSaved && (saved?.stale || saved?.basis !== context?.basis);
+  const recount = stale || staleDraft;
+  const awaitingRefresh = closed || Boolean(context && context.status !== "open");
+  const unavailable = !context && !loading && mayClose && !closed;
+  const draftStatus = uncertain ? "Close unconfirmed. Retry with the same saved count."
+    : loading ? "Loading saved count…"
+    : unavailable ? "Saved count unavailable. Reload to continue."
+    : recount ? "Cash activity changed. Start a fresh count and count the drawer again."
+    : dirty ? "Unsaved changes. Save a draft before leaving."
+    : chosen && saved && !count && !note ? "Fresh count not saved. The previous saved draft remains available."
+    : saved ? "Draft saved at " + cashDate(saved.updatedAt) : "Count physical cash independently.";
+  const action = awaitingRefresh ? "Drawer closed" : uncertain ? "Review unconfirmed close" : unavailable ? "Check saved count" : recount ? "Recount cash"
+    : chooseSaved || dirty || counted !== null ? "Resume count" : "Start count";
+  const countHint = awaitingRefresh ? "Refresh ledger" : uncertain ? "Close unconfirmed" : loading ? "Checking draft…" : unavailable ? "Draft unavailable"
+    : recount ? "Recount required" : dirty ? "Unsaved changes" : saved && (chooseSaved || counted !== null) ? "Draft saved" : "Physical count";
+  const diff = cashDifference(variance);
+  const disabled = busy || loading || !context || context.status !== "open" || stale || chooseSaved;
+  const controls = <>
+    {!review && <button type="button" className="btn btn-secondary" disabled={disabled} onClick={() => void saveAndReturn()}>Save draft &amp; return</button>}
+    {confirming && !uncertain && <button ref={editRef} type="button" className="btn btn-secondary" disabled={busy} onClick={() => {
+      setConfirming(false); setError(""); requestAnimationFrame(() => inputRef.current?.focus());
+    }}>Edit count</button>}
+    <button key={review ? "confirm" : "review"} type="submit" form={formId} className="btn btn-primary" disabled={busy || (!uncertain && (disabled || expected === null))}>
+      {busy ? "Recording count…" : uncertain ? "Retry closing drawer" : renderWorkspace && !confirming ? "Review & close" : "Close shared drawer"}
+    </button>
   </>;
+  const form = <form id={formId} className="hms-cash-count" onSubmit={submit}>
+    {(!review || (uncertain && !busy) || recount || unavailable) && <div className="cash-count-state">
+      <p role={recount || uncertain ? "alert" : "status"}>{draftStatus}</p>
+      {!review && saved && (!staleDraft || !renderWorkspace) && <button type="button" className="cash-text-action" disabled={busy || loading} onClick={resume}>{chosen ? "Reload saved draft" : "Resume saved draft"}</button>}
+      {!review && (saved || stale) && <button type="button" className="cash-text-action" disabled={busy || loading || !context} onClick={fresh}>Start a fresh count</button>}
+      {unavailable && !uncertain && <button type="button" className="cash-button" onClick={() => { setError(""); void load(); }}>Reload saved count</button>}
+    </div>}
+    {!review && <label>Physical cash counted (PHP)<input ref={inputRef} id="physical-cash-count" type="number" inputMode="decimal" required min="0" max="10000000" step="0.01" placeholder="Enter amount"
+      value={count} disabled={disabled} onChange={event => { if (!count && context) setCountBasis(context.basis); setCount(event.target.value); setError(""); }} aria-describedby="cash-count-help" /></label>}
+    <dl className="cash-review" aria-live="polite">
+      <div><dt>Expected cash</dt><dd>{cashMoney(expected)}</dd></div>
+      {review && <div><dt>Counted cash</dt><dd>{cashMoney(counted)}</dd></div>}
+      <div data-tone={variance === null ? undefined : variance === 0 ? "good" : "warn"}>
+        <dt>{variance === null ? "Difference" : diff.label}</dt><dd>{cashMoney(diff.amount)}</dd>
+      </div>
+    </dl>
+    {review ? <>
+      {note.trim() && <p className="cash-summary">{note.trim()}</p>}
+      <p role="status">Closing drawer #{shiftId.slice(0, 8)} records this count and ends cash collection. A manager can then reconcile the shift.</p>
+    </> : <>
+      <label>Count note / variance explanation<textarea rows={2} maxLength={400} value={note} disabled={disabled}
+        onChange={event => { setNote(event.target.value); setError(""); }} required={counted !== null && variance !== 0} aria-describedby="cash-count-help" /></label>
+      <p id="cash-count-help">{variance === null || variance === 0 ? "A note is optional for a balanced drawer." : "Explain the difference in at least 3 characters before closing."}</p>
+    </>}
+    {error && <p role="alert">{error}</p>}
+    {!renderWorkspace && <div className="btn-row">{controls}</div>}
+  </form>;
+  if (renderWorkspace) {
+    const visibleCount = chooseSaved ? cashNumber(saved?.actualCash) : counted;
+    const close = () => { if (!busy) { setReviewOpen(false); setConfirming(false); } };
+    return <>
+      {renderWorkspace({
+        counted: visibleCount, variance: recount || unavailable || loading || awaitingRefresh ? null : cashCountVariance(visibleCount, expected),
+        expected, busy: busy || awaitingRefresh, mayClose, action, countHint, countUnavailable: loading || unavailable || awaitingRefresh,
+        review: () => { if (chooseSaved && !staleDraft) resume(); setReviewOpen(true); },
+      })}
+      {message && !closed && context?.status && context.status !== "open" && <p className="cash-notice" role="alert">{message}</p>}
+      <Modal isOpen={reviewOpen && mayClose && !awaitingRefresh} onClose={close} title={review ? "Confirm drawer close" : "Review count & close"}
+        description={`Drawer #${shiftId.slice(0, 8)} · ${String(shift?.staff_name ?? "Shared drawer")}`} initialFocusRef={inputRef} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
+        footer={<div className="cash-count-actions">{controls}</div>}>
+        {form}
+      </Modal>
+    </>;
+  }
   return <section id="shared-drawer-count" className="panel hms-panel"><h3>Count &amp; close shared drawer</h3>
     {message && <p role="status">{message}</p>}
     {!shift ? <p>No drawer is open. Use Open shift to start the next drawer with a counted opening float.</p>

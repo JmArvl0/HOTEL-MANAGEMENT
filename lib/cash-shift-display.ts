@@ -1,3 +1,4 @@
+import { HOTEL_TIME_ZONE } from "./format";
 import type { Role } from "@/lib/types";
 
 // Match booking's centavo arithmetic without importing its server/database dependencies.
@@ -18,13 +19,16 @@ export function cashCountVariance(countValue: unknown, expectedValue: unknown) {
   const count = cashNumber(countValue), expected = cashNumber(expectedValue);
   return count === null || expected === null ? null : fromCentavos(toCentavos(count) - toCentavos(expected));
 }
+const pesos = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
+const localTime = new Intl.DateTimeFormat("en-PH", { timeZone: HOTEL_TIME_ZONE, dateStyle: "medium", timeStyle: "short" });
+const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: HOTEL_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" });
 export const cashMoney = (value: unknown) => {
   const amount = cashNumber(value);
-  return amount === null ? "—" : new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(amount);
+  return amount === null ? "—" : pesos.format(amount);
 };
 export const cashDate = (value: unknown) => {
   if (typeof value !== "string" || !Number.isFinite(Date.parse(value))) return "Time not supplied";
-  return new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(new Date(value));
+  return localTime.format(new Date(value));
 };
 export function cashDuration(shift: CashRecord, now: number) {
   const start = Date.parse(String(shift.opened_at ?? ""));
@@ -63,7 +67,34 @@ export function cashDifference(value: unknown) {
   const amount = cashNumber(value);
   return { label: amount === null ? "Difference unavailable" : amount === 0 ? "Balanced" : amount < 0 ? "Short by" : "Over by", amount: amount === null ? null : Math.abs(amount), tone: amount === null ? "neutral" : amount === 0 ? "balanced" : "variance" };
 }
-export function filterCashHistory(shifts: readonly CashRecord[], search: string, status: string) {
-  const term = search.trim().toLowerCase();
-  return shifts.filter(row => (status === "all" || row.status === status) && (!term || JSON.stringify(row).toLowerCase().includes(term)));
+
+export function filterCashHistory(shifts: readonly CashRecord[], search: string, status: string, difference = "all", from = "", to = "") {
+  const term = search.trim().toLowerCase().replace(/^#/, "");
+  return shifts.filter(row => {
+    if (status !== "all" && row.status !== status) return false;
+    if (term && ![row.id, row.staff_name, row.location].some(field => String(field ?? "").toLowerCase().includes(term))) return false;
+    if (difference !== "all") {
+      const value = row.status === "open" ? null : cashNumber(row.variance);
+      if (value === null || difference !== (value < 0 ? "short" : value > 0 ? "over" : "balanced")) return false;
+    }
+    if (!from && !to) return true;
+    const opened = Date.parse(String(row.opened_at));
+    if (!Number.isFinite(opened)) return false;
+    const day = localDay.format(opened);
+    return (!from || day >= from) && (!to || day <= to);
+  });
+}
+
+// Missing counts cannot contribute a zero to a financial total.
+export function recordedVariance(shifts: readonly CashRecord[]) {
+  let sum = 0;
+  let records = 0;
+  for (const shift of shifts) {
+    if (shift.status !== "closed" && shift.status !== "reconciled") continue;
+    const amount = cashNumber(shift.variance);
+    if (amount === null) return null;
+    sum += toCentavos(amount);
+    records++;
+  }
+  return records ? fromCentavos(sum) : null;
 }

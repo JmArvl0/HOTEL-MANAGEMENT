@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashDifference, cashDuration, cashMoney, cashNumber, canCloseDrawer, filterCashHistory, selectCashShifts, shiftCashBasis } from "./cash-shift-display";
+import { cashDifference, cashDuration, cashMoney, cashNumber, canCloseDrawer, filterCashHistory, recordedVariance, selectCashShifts, shiftCashBasis } from "./cash-shift-display";
 
 const shift = { id: "active", status: "open", staff_user_id: "opener", opening_amount: "10000", collected: "24920", expected_cash: null, actual_cash: null, variance: null };
 const payments = [
@@ -30,6 +30,18 @@ describe("cash drawer financial presentation", () => {
     const rows = [{ ...shift, id: "older", status: "closed", opened_at: "2026-11-03T07:00:00+08:00" }, { ...shift, opened_at: "2026-11-04T07:00:00+08:00" }];
     expect(filterCashHistory(rows, "older", "closed")).toHaveLength(1);
     expect(selectCashShifts(rows).active?.id).toBe("active");
+  });
+  it("filters by hotel opening day, cashier and recorded difference, independently of review", () => {
+    const rows = [shift,
+      { id: "abc", status: "reconciled", staff_name: "Santos", opened_at: "2026-11-03T16:00:00Z", variance: -0.1 },
+      { id: "def", status: "closed", opened_at: "2026-11-03T15:59:59Z", variance: 0.3 },
+    ];
+    expect(filterCashHistory(rows, "santos", "all", "short", "2026-11-04", "2026-11-04")).toEqual([rows[1]]);
+    expect(filterCashHistory(rows, "#def", "all", "over", "", "2026-11-03")).toEqual([rows[2]]);
+    expect(filterCashHistory(rows, "", "all", "balanced")).toEqual([]);
+    expect(recordedVariance(rows)).toBe(0.2);
+    expect(recordedVariance([shift])).toBeNull();
+    expect(recordedVariance([{ status: "closed", variance: null }])).toBeNull();
   });
   it("limits closure to the opener, the Manager or the Owner without expanding role authority", () => {
     expect(canCloseDrawer(shift, "opener", "front_desk")).toBe(true);
