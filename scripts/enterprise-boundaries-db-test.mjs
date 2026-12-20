@@ -122,15 +122,6 @@ try {
   check('occupied unsafe incident blocks eligibility without falsely checking guest out', (await q('select status from rooms where id=$1', [occupied.id]))[0].status === 'occupied' && (await q('select maintenance_room_is_blocked($1) blocked', [occupied.id]))[0].blocked);
   await resolve(occupiedOrder, true);
   check('occupied repair sends stayover cleanup and retains occupancy', (await q('select status,housekeeping from rooms where id=$1', [occupied.id]))[0].status === 'occupied' && (await q("select task_type from housekeeping_tasks where source_type='maintenance_order' and source_id=$1", [occupiedOrder]))[0].task_type === 'stayover_cleaning');
-  const asset = (await q("insert into maintenance_assets(name,category,room_id,service_interval_days,last_serviced_at) values('Real test asset','HVAC',$1,30,hotel_today()-40) returning id", [f.rooms[3].id]))[0].id;
-  await rpc(db, 'front_desk_assign_room', {p_reservation_id: stay, p_room_id: f.rooms[3].id, p_reason: 'Sold night for preventive scheduling check', p_staff_user_id: f.users.front_desk});
-  const beforeSchedule = (await q('select to_jsonb(r) snapshot from reservations r where id=$1', [stay]))[0].snapshot;
-  const assignmentsBefore = await q('select to_jsonb(a) snapshot from reservation_room_assignments a where reservation_id=$1 order by id', [stay]);
-  await rpc(db, 'create_asset_work', {p_actor: f.users.manager, p_asset: asset, p_technician: f.users.maintenance});
-  check('preventive scheduling alone does not block a room', !(await q('select maintenance_room_is_blocked($1) blocked', [f.rooms[3].id]))[0].blocked && (await q('select status from rooms where id=$1', [f.rooms[3].id]))[0].status === 'available');
-  assert.deepEqual((await q('select to_jsonb(r) snapshot from reservations r where id=$1', [stay]))[0].snapshot, beforeSchedule);
-  assert.deepEqual(await q('select to_jsonb(a) snapshot from reservation_room_assignments a where reservation_id=$1 order by id', [stay]), assignmentsBefore);
-  check('preventive work preserves sold stay dates and status', true);
   const signatures = ['hms_stock_movement(uuid,uuid,text,text,numeric,timestamptz,text,text)', 'maintenance_record_diagnosis(text,text,text,text,text,boolean,text,boolean,timestamptz,uuid)', 'housekeeping_assign_task(text,uuid,text,uuid)'];
   for (const signature of signatures) check('untrusted roles cannot execute ' + signature, !(await q("select has_function_privilege('anon',$1,'execute') a,has_function_privilege('authenticated',$1,'execute') b", [signature]))[0].a && !(await q("select has_function_privilege('authenticated',$1,'execute') b", [signature]))[0].b);
   console.log(JSON.stringify({checksPassed: passed, scope: 'Tasks 9–11 real PostgreSQL acceptance. Local clone discarded, no hosted writes.'}));

@@ -13,7 +13,8 @@ try {
     { itemId: other, name: "Undelivered item", quantity: 5, unit: "bottles", unitCost: 10 },
   ];
   const order = (await db.query("insert into purchase_orders(status,total,items,ordered_by) values('draft',250,$1,$2) returning id", [JSON.stringify(items), f.users.manager])).rows[0].id;
-  await rpc(db, "submit_purchase_order", { p_po_id: order, p_staff_user_id: f.users.manager, p_expected_version: 1 });
+  // Hotel no longer submits orders (20261219010000). Receiving an order approved before that still works.
+  await db.query("update purchase_orders set status='approved',submitted_at=now(),approved_at=now(),approved_by=$2,version=2 where id=$1", [order, f.users.manager]);
   const receipt = { p_po_id: order, p_staff_user_id: f.users.manager, p_items_received_json: [{ itemId: item, quantity: 4 }], p_expected_version: 2 };
   const receive = async (args) => (await rpc(db, "inventory_receive_purchase_order", args))[0].inventory_receive_purchase_order;
   const partial = await receive(receipt);
