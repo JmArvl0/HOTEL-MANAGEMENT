@@ -3585,6 +3585,11 @@ a paid add-on (Supabase docs, checked 2026-12-19). Until the project owner turns
 git-ignored `backups/` folder, and keep them encrypted and off the repository because they hold
 guest data. Restore into a new project first, since a restore replaces the current database.
 Storage objects (photos, proofs) are not in database backups.
+**Schema snapshot (Task 40, 2026-12-19).** `supabase/schema.sql` is from 2026-09-06 and is
+stale. `scripts/schema-snapshot.mjs` rebuilds it from the repository migrations on the disposable
+CI database, and the CI database job uploads the result as the `schema-sql` artifact. The squash
+into one baseline migration is planned in `docs/plans/2026-12-19-migration-squash.md` and waits for
+the owner because it needs `supabase migration repair` on the production ledger.
 
 The database CI job replays migrations on an empty database and on a legacy
 Preview fixture with UUID room IDs. `20260826125340_normalize_legacy_room_ids.sql`
