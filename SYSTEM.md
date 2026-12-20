@@ -1137,8 +1137,7 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    narrow the list by bed (King/Queen/Twin/Double, read from `room_types.beds`; chips only when
    more than one kind exists) and hide sold-out types; filters are client-only (`RoomOrder`). On
    phones (≤640px) the results bar sticks under the header and each type is a compact card
-   (small photo beside name and facts, no description). The
-   Unavailable with booking disabled (details page redirects them back to search). Search
+   (small photo beside name and facts, no description). Search
    and room pages show completed-stay reviews (`lib/stay-reviews.getBookingReviews`: newest 500,
    average per room type and hotel-wide, newest three comments, names masked, low ratings not
    filtered out; nothing shown when there are no reviews) and the ways to pay: GCash/Maya for the

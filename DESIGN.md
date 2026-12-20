@@ -65,7 +65,6 @@ is loaded by every booking page; it stops motion under reduced motion and keeps
 header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
 (axe WCAG 2.2 AA, 44px targets, focus rings, reduced motion; first pass found
 no axe violations).
-Narrow layouts stack the room/photo, use a two-column booking timeline and
 Room search results on phones use compact cards (108px photo beside the
 name and facts) under a sticky results bar with 44px bed and availability
 filter chips. Narrow layouts stack the room/photo, use a two-column booking timeline and
