@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Front Desk booking list 2E (2026-12-20, local)
+
+The shared list now shows daily priorities, stay and payment details,
+arrival checks and role-specific next actions. Six optional filters apply
+before pagination. Checkout opens review. Build, typecheck, changed-file
+lint, 3,453 tests and a 116-test focused run passed. Edge used sample
+responses. Signed-in QA with a real hotel dataset remains unverified.
+No migration or deployment. See [[2026-12-20 - Booking list and reservations]].
+
 ## Front Desk room planning 2D (2026-12-20, local)
 
 Calendar and Rack now share room states, search and quick navigation.

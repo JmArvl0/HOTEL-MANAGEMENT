@@ -35,7 +35,11 @@ describe("fused room rack style contract", () => {
     expect(css).toContain(".board-range-trigger");
     expect(css).toContain(".board-range-pop");
     expect(css).toContain(".app-shell .reservation-workspace .page-header-actions");
-    expect(css).toContain(".room-rack .board-tabs .table-scroll");
+    const list = readFileSync(new URL("./booking-list.css", import.meta.url), "utf8");
+    expect(list).toMatch(/\.booking-scroll\s*\{[^}]*overflow:\s*auto/);
+    expect(list).toMatch(/\.room-rack \.booking-table th\s*\{[^}]*position:\s*sticky/);
+    expect(list).toContain(".booking-queues");
+    expect(list).toContain(".booking-table .booking-next-action");
     expect(css).toContain(".board-date-nav");
     expect(css).not.toContain(".board-date-field");
     expect(css).not.toContain(".board-tabs-search{");

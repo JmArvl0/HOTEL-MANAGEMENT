@@ -8,7 +8,7 @@
 .board-viewtabs button:hover{color:var(--dt)}
 .board-viewtabs button.active{border-bottom-color:var(--dg);color:var(--dt)}
 .board-viewtabs button:focus-visible{outline:2px solid var(--dg);outline-offset:2px}
-.board-window-note{margin:-4px 0 0;color:var(--dm);font-size:12px;font-variant-numeric:tabular-nums}
+
 .rack-notice{margin:0;padding:10px 12px;border:1px solid var(--dl);border-radius:8px;background:var(--ds2);color:var(--dt);font-size:12px;line-height:1.5}
 .board-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,260px);gap:16px;align-items:start}
 .board-main{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;min-width:0}
@@ -97,7 +97,7 @@
 .ops-panel li button{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--dl);border-radius:8px;background:transparent;color:var(--dt);font-family:inherit;font-size:13px;cursor:pointer;text-align:left}
 .ops-panel li button:hover{border-color:var(--dg);background:var(--ds2)}
 .ops-panel li button:disabled{opacity:.55;cursor:not-allowed}
-.board-tabs{overflow:hidden}
+
 .rack-skeleton{display:grid;gap:8px;padding:16px}
 .rack-error{display:grid;gap:10px;justify-items:start;padding:16px;border:1px solid var(--dl);border-radius:10px;color:var(--dt);font-size:13px}
 .rack-error button{min-height:36px;padding:8px 14px;border:1px solid var(--dl);border-radius:8px;background:transparent;color:var(--dt);font-size:13px;font-weight:600;cursor:pointer}
@@ -123,14 +123,10 @@
 .room-rack .ops-attention-item b{font-size:14px;color:var(--dt)}
 .room-rack .ops-attention-item small{color:var(--dm);font-size:12px;overflow-wrap:anywhere}
 .room-rack .ops-attention-item button{margin-top:4px}
-.room-rack .board-tabs .cell-stack{display:grid;gap:5px}
-.room-rack .board-tabs .cell-stack small{color:var(--dm);font-size:12px}
-.room-rack .board-tabs td{vertical-align:top}
-.room-rack .board-tabs .reservation-actions{display:grid;justify-items:start;gap:8px}
-.room-rack .board-tabs .table-action{min-height:40px;white-space:nowrap}
+
 .app-shell .reservation-room-history summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;font-size:14px;font-weight:600;color:var(--dt)}
 .app-shell .reservation-room-history summary:focus-visible{outline:2px solid var(--dg);outline-offset:3px}
-@media(max-width:760px){.room-rack .board-ops{grid-row:1;grid-template-columns:1fr}.room-rack .ops-panel ul{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));max-height:220px;overflow:auto}.room-rack .board-tabs .table-scroll{max-width:100%;overflow-x:auto}}
+@media(max-width:760px){.room-rack .board-ops{grid-row:1;grid-template-columns:1fr}.room-rack .ops-panel ul{grid-template-columns:repeat(auto-fit,minmax(180px,1fr));max-height:220px;overflow:auto}}
 @media(max-width:600px){.app-shell .reservation-workspace .mod-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.app-shell .reservation-workspace .page-header-actions{width:100%;justify-content:flex-start}.app-shell .reservation-workspace .page-header-actions .btn{min-height:44px}}
 
 /* ---------- Booking calendar ---------- */
@@ -284,7 +280,7 @@
 .app-shell .front-office-workspace button.mod-kpi:focus-visible { outline: 2px solid var(--st-primary-text, currentColor); outline-offset: -3px; }
 .front-office-workspace .haven-toolbar-label { display: none; }
 .front-office-workspace .haven-search-input input { min-height: 44px; }
-.front-office-workspace .board-window-note { margin: 0; }
+
 .front-office-view {
   display: flex;
   width: fit-content;
@@ -318,26 +314,7 @@
 }
 .front-office-view button:focus-visible,
 .room-rack .ops-attention-item button:focus-visible { outline: 2px solid var(--st-primary-text, currentColor); outline-offset: -2px; }
-.app-shell .room-rack .board-tabs .booking-action-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  color: var(--st-primary-text, var(--st-text-primary));
-  background: var(--st-bg-surface-subtle);
-  border-color: var(--st-border-color);
-  box-shadow: none;
-  font-weight: 650;
-}
-.room-rack .board-tabs .booking-action-primary svg { flex: none; }
-.app-shell .room-rack .board-tabs .booking-action-details { min-height: 44px; color: var(--st-text-secondary); background: transparent; border-color: transparent; box-shadow: none; }
-.app-shell .room-rack .board-tabs .booking-action-details:hover { color: var(--st-text-primary); text-decoration: underline; }
-.app-shell .room-rack .board-tabs .booking-next-action { white-space: normal; }
-.app-shell .room-rack .board-tabs .booking-next-action .table-action { max-width: 100%; white-space: normal; text-align: start; }
-@media (min-width: 701px) {
-  .app-shell .front-office-bookings .booking-table { min-width: 0; table-layout: fixed; }
-  .app-shell .front-office-bookings .booking-table td { overflow-wrap: anywhere; }
-}
+
 .room-rack .ops-attention-count {
   margin-inline-start: 4px;
   font-size: .8125rem;
@@ -402,10 +379,7 @@
   }
   .app-shell.front-desk-shell .front-office-workspace .board-date-nav { margin: 0; }
   .app-shell.front-desk-shell .front-office-workspace .rack-attention { padding: 10px 12px; gap: 8px; }
-  .app-shell.front-desk-shell .front-office-bookings .board-tabs .cell-stack { gap: 3px; }
-  .app-shell.front-desk-shell .front-office-bookings .board-tabs .reservation-actions { gap: 2px; }
-  .app-shell.front-desk-shell .front-office-bookings .booking-action-details { min-height: 32px; }
-  .app-shell.front-desk-shell .front-office-bookings .booking-table :is(td, th) { padding: 8px 10px; }
+
   .app-shell.front-desk-shell .room-management-workspace .board-group-head { padding-block: 8px; }
   .app-shell.front-desk-shell .room-management-workspace :is(.board-group-count, .board-group-breakdown) {
     color: var(--st-text-secondary);
@@ -424,33 +398,13 @@
   .app-shell .front-office-workspace .mod-kpis .mod-kpi:nth-child(odd) { border-inline-start: 0; }
   .app-shell .front-office-workspace .mod-kpis .mod-kpi:nth-child(n + 3) { border-top: 1px solid var(--st-border-color); }
   .app-shell .front-office-workspace .mod-kpi small { display: none; }
-  .room-rack .board-tabs .booking-table-scroll { overflow: visible; }
-  .room-rack .board-tabs .booking-table,
-  .room-rack .board-tabs .booking-table tbody { display: block; min-width: 0; width: 100%; }
-  .room-rack .board-tabs .booking-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .room-rack .board-tabs .booking-table tbody tr {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "guest guest" "stay readiness" "payment payment" "action action";
-    gap: 8px 14px;
-    padding: 14px;
-    border-bottom: 1px solid var(--st-border-color);
-  }
-  .room-rack .board-tabs .booking-table tbody td { display: block; min-width: 0; padding: 0; border: 0; overflow-wrap: anywhere; white-space: normal; }
-  .room-rack .board-tabs .booking-identity { grid-area: guest; font-size: 1rem; }
-  .room-rack .board-tabs .booking-stay { grid-area: stay; }
-  .room-rack .board-tabs .booking-payment { grid-area: payment; }
-  .room-rack .board-tabs .booking-payment .cell-stack { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-  .room-rack .board-tabs .booking-readiness { grid-area: readiness; text-align: end; }
-  .room-rack .board-tabs .booking-readiness .cell-stack { justify-items: end; }
-  .room-rack .board-tabs .booking-next-action { grid-area: action; }
-  .room-rack .board-tabs .reservation-actions { display: flex; flex-wrap: wrap; align-items: center; }
+
   .app-shell .front-office-bookings { gap: 12px; }
   .app-shell .front-office-bookings > .mod-kpis .mod-kpi { min-height: 44px; flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 10px; }
   .app-shell .front-office-bookings > .mod-kpis .mod-kpi span { font-size: .75rem; line-height: 1.2; }
   .app-shell .front-office-bookings > .mod-kpis .mod-kpi b { font-size: 1.125rem; }
   .app-shell .front-office-bookings .page-header .page-header-actions .btn { padding-inline: 10px; }
-  .front-office-bookings .board-window-note { display: none; }
+
   .front-office-bookings .room-rack .board-ops { grid-row: auto; }
   .front-office-bookings .haven-toolbar-quick .haven-filter-badges {
     display: flex;

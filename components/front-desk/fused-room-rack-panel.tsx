@@ -8,11 +8,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List, LayoutGrid, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ConfirmDialog } from "@/components/ui/Modal";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
-import { HavenDataToolbar, HavenSearchInput, HavenFilterBadges, PageHeader } from "@/components/ui";
+import { HavenDataToolbar, HavenSearchInput, PageHeader } from "@/components/ui";
 import { inReservationQueue, reservationQueues } from "@/lib/reservation-workspace";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { useFrontOfficeRack } from "@/hooks/use-front-office-rack";
 import BoardReservationTabs, { type BoardTab } from "./board-reservation-tabs";
+import BookingToolbar from "./booking-toolbar";
+import type { BookingFilters } from "@/lib/booking-filters";
+import type { Readiness } from "@/lib/hotel-operations";
+import type { BookingDestination } from "@/lib/booking-presentation";
 import RoomBoard, { roomCardStayDates, type BoardAction } from "./room-board";
 import { roomReason } from "./room-presentation";
 import RoomBoardOps from "./room-board-ops";
@@ -35,7 +39,8 @@ const isDailyQueue = (queue?: BoardTab) => queue === "arrivals" || queue === "de
 type BookingPage = {
   page: number;
   total: number;
-  counts: Record<BoardTab, number>;
+  counts: Partial<Record<BoardTab, number>>;
+  assessments?: Record<string, Readiness>;
   daily: RackReservation[];
   rows: RackReservation[];
 };
@@ -195,11 +200,13 @@ export default function FrontOfficeRack({
   const [view, setView] = useState<"board" | BoardTab>(entryView);
   // The parent remounts this workspace when its section changes, so shortcut
   // and cross-module entries are applied through the initial state above.
-  const [history, setHistory] = useState<(BookingPage & { key: string }) | null>(null);
+  const [history, setHistory] = useState<(BookingPage & { key: string; boardOnly: boolean }) | null>(null);
   const [historyError, setHistoryError] = useState("");
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyVersion, setHistoryVersion] = useState(0);
-  const [scope, setScope] = useState(isDailyQueue(initialTab) ? "history" : "window");
+  const [preferredScope, setScope] = useState("window");
+  const scope = isDailyQueue(tab) ? "history" : preferredScope;
+  const [filters, setFilters] = useState<BookingFilters>({});
   const [closedStatus, setClosedStatus] = useState("all");
   const [requestedPage, setRequestedPage] = useState<{ filter: string; page: number } | null>(null);
   const [activeRoom, setActiveRoom] = useState<RackRoom | null>(null);
@@ -240,7 +247,7 @@ export default function FrontOfficeRack({
 
   const listFilter = view === "board" ? "scope=board" : new URLSearchParams({
     scope, ...(scope === "window" ? { from, through: addDays(from, days - 1) } : {}),
-    queue: tab, closed: closedStatus, search: query.trim().slice(0, 120),
+    queue: tab, closed: closedStatus, search: query.trim().slice(0, 120), ...filters,
   }).toString();
   const page = requestedPage?.filter === listFilter ? requestedPage.page : 1;
   const historyKey = `${listFilter}&page=${page}`;
@@ -258,14 +265,14 @@ export default function FrontOfficeRack({
         const rows = body.data as BookingPage | undefined;
         if (!rows || !Array.isArray(rows.rows) || !Array.isArray(rows.daily)) throw new Error("Reservation history could not be loaded.");
         if (controller.signal.aborted) return;
-        setHistory({ ...rows, key: historyKey });
+        setHistory({ ...rows, key: historyKey, boardOnly: view === "board" });
         setHistoryError("");
       })
       .catch(() => { if (!controller.signal.aborted) setHistoryError("Reservation history unavailable. Retry to load complete results."); })
       .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
-    }, 180);
+    }, view === "board" ? 180 : 0);
     return () => { window.clearTimeout(timeout); controller.abort(); };
-  }, [historyKey, refreshVersion, historyVersion, workspace]);
+  }, [historyKey, refreshVersion, historyVersion, workspace, view]);
 
   useEffect(() => {
     if (workspace === "rooms") return;
@@ -350,10 +357,34 @@ export default function FrontOfficeRack({
   }
   const selectedRoom = arrivalPick && rooms.find(r => r.id === arrivalPick.id);
   const arrivals = selectedRoom ? compatible(selectedRoom) : [];
-  const list = history?.key === historyKey && !historyError ? history : null;
-  function selectQueue(target: string) {
+  const list = history && !history.boardOnly && !historyError ? history : null;
+  const updating = !!list && list.key !== historyKey;
+  const refined = !!query.trim() || Object.keys(filters).length > 0;
+  const queueCounts = Object.fromEntries(reservationQueues.map(({ value }) => [
+    value, refined ? value === tab && !updating ? list?.total : undefined
+      : isDailyQueue(value) ? historyAvailable ? dailyRows.filter(r => inReservationQueue(r, value, today)).length : undefined
+      : isDailyQueue(tab) ? undefined : list?.counts[value],
+  ]));
+
+  function resetList() {
     setQuery("");
+    setTab("all");
+    setView("all");
+    setFilters({});
+    setClosedStatus("all");
+    setScope("window");
+    setRequestedPage(null);
+  }
+
+  function openBooking(row: RackReservation, destination: BookingDestination) {
+    if (destination === "arrival" && canAssign) onCheckIn(row.id);
+    else if (destination === "checkout" && canAssign && onCheckOut) onCheckOut(asRecord(row));
+    else if (destination === "folio" && canAssign) onOpenFolio(row.id);
+    else onOpenReservation(row.id);
+  }
+  function selectQueue(target: string) {
     if (workspace === "rooms") {
+      setQuery("");
       setTypeFilter("all");
       setFloorFilter("all");
       setStatusFilter(({ ready: "available", occupied: "occupied", cleaning: "dirty" } as Record<string, string>)[target] ?? "all");
@@ -367,7 +398,7 @@ export default function FrontOfficeRack({
     } else {
       setTab(target as BoardTab); setView(target as BoardTab); setClosedStatus("all");
     }
-    setScope(isDailyQueue(target as BoardTab) ? "history" : "window"); setFrom(today); setDays(7);
+    setRequestedPage(null);
   }
 
   async function assign(reservation: RackReservation, room: RackRoom) {
@@ -482,7 +513,7 @@ export default function FrontOfficeRack({
   });
 
   return (
-    <div data-room-view={view === "board"} className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
+    <div data-booking-list={view !== "board"} data-room-view={view === "board"} className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
       <PageHeader variant="default" title={workspace === "rooms" ? "Room Management" : workspace === "reservations" ? "Bookings" : "Room Bookings"} subtitle={workspace === "combined" ? "Prepare arrivals, manage in-house stays, and review departures." : undefined} actions={(workspace === "reservations" || onScan || onNewReservation || onWalkIn || onManageRooms) && <>
             {workspace === "reservations" && canViewRooms && <div className="front-office-view" role="group" aria-label="Bookings view">
               <button type="button" aria-pressed={view !== "board"} onClick={() => setView(tab)}><List size={17} aria-hidden="true" /> List</button>
@@ -496,7 +527,7 @@ export default function FrontOfficeRack({
             {workspace === "rooms" && onManageRooms && <button type="button" className="btn btn-soft" onClick={onManageRooms}>Manage rooms</button>}
             {onOpenOversight && role === "manager" && <button type="button" className="btn btn-soft" onClick={onOpenOversight}>Manager oversight</button>}
             {onScan && (
-              <button type="button" className="btn btn-soft" onClick={onScan}>
+              <button type="button" className="btn btn-soft" onClick={onScan} aria-label="Scan QR">
                 <QrCode size={17} aria-hidden="true" /> <span>Scan QR</span>
               </button>
             )}
@@ -525,7 +556,7 @@ export default function FrontOfficeRack({
               { label: "In-house", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "in_house", today)).length : "—", hint: "Current checked-in stays", tone: "active", icon: BedDouble, queue: "in_house" },
               canViewRooms
                 ? { label: "Rooms ready", value: readyRooms, hint: currentMissing ? "Current conditions unavailable" : `${counts.dirty} awaiting turnover`, tone: "done", icon: DoorOpen, queue: "ready" }
-                : { label: "Closed", value: historyAvailable ? history.counts.closed : "—", hint: "Completed, cancelled and no-show", tone: "done", icon: CalendarDays, queue: "closed" },
+                : { label: "Closed", value: historyAvailable ? history.counts.closed ?? "—" : "—", hint: "Completed, cancelled and no-show", tone: "done", icon: CalendarDays, queue: "closed" },
             ]}
       />
 
@@ -584,43 +615,29 @@ export default function FrontOfficeRack({
           {view === "board" && <button type="button" className="room-filters-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
             Filters{[typeFilter, floorFilter, statusFilter].some(value => value !== "all") ? " · Active" : ""}
           </button>}
-          <HavenDataToolbar
-            label={workspace === "reservations" || view !== "board" ? "Booking search and filters" : "Room search and filters"}
-            filtersLayout={view === "board" ? "compact" : "stacked"}
-            search={<HavenSearchInput
-              value={query}
-              onValueChange={setQuery}
-              label={workspace === "reservations" || view !== "board" ? "Search bookings" : "Search rooms"}
-              placeholder={view === "board" ? "Room, guest or reference" : "Room, guest or booking reference"}
-              autoFocus={workspace === "reservations" && isDailyQueue(initialTab)}
-            />}
-            quickFilters={view !== "board" ? <HavenFilterBadges value={tab} onChange={value => {
-              const queue = value as BoardTab;
-              setTab(queue); setView(queue); setClosedStatus("all");
-              if (isDailyQueue(queue)) setScope("history");
-            }} label="Booking queue" options={reservationQueues.map(q => ({
-              ...q,
-              count: isDailyQueue(q.value)
-                ? (historyAvailable ? dailyRows.filter(r => inReservationQueue(r, q.value, today)).length : undefined)
-                : list?.counts[q.value],
-            }))} /> : undefined}
+          {view === "board" ? <HavenDataToolbar
+            label={calendarView ? "Booking search and filters" : "Room search and filters"}
+            filtersLayout="compact"
+            search={<HavenSearchInput value={query} onValueChange={setQuery}
+              label={calendarView ? "Search bookings" : "Search rooms"} placeholder="Room, guest or reference" />}
             advancedFilters={<>
-              {view === "board" ? <>
                 <div className="haven-filter"><HavenSelect value={typeFilter} onChange={setTypeFilter} ariaLabel="Filter by room type" options={[{ value: "all", label: "All room types" }, ...types.map(t => ({ value: t, label: t }))]} /></div>
                 <div className="haven-filter"><HavenSelect value={statusFilter} onChange={setStatusFilter} ariaLabel="Filter by room status" options={[{ value: "all", label: "All statuses" }, ...(workspace === "rooms" ? [{ value: "attention", label: "Needs attention" }] : []), { value: "available", label: "Ready" }, { value: "occupied", label: "Occupied" }, { value: "dirty", label: "Turnover due" }, { value: "reserved", label: "Reserved" }, { value: "out_of_service", label: "Out of service" }]} /></div>
                 <div className="haven-filter"><HavenSelect value={floorFilter} onChange={setFloorFilter} ariaLabel="Filter by floor" options={[{ value: "all", label: "All floors" }, ...floors.map(f => ({ value: f, label: `Floor ${f}` }))]} /></div>
-              </> : <>
-                <div className="haven-filter"><HavenSelect value={scope} onChange={setScope} ariaLabel="Booking date scope" options={[{ value: "window", label: "Selected window" }, { value: "history", label: "Full history · all dates" }]} /></div>
-                {tab === "closed" && <div className="haven-filter"><HavenSelect value={closedStatus} onChange={setClosedStatus} ariaLabel="Closed booking outcome" options={[{ value: "all", label: "All closed outcomes" }, { value: "checked_out", label: "Completed" }, { value: "cancelled", label: "Cancelled" }, { value: "no_show", label: "No-show" }]} /></div>}
-              </>}
-              {workspace === "reservations" && view !== "board" && scope === "window" && <div className="haven-filter"><BoardDateRange from={from} days={days} notify={message => say(message, "warning")} onRange={(nextFrom, nextDays) => { setFrom(nextFrom); setDays(nextDays); }} /></div>}
             </>}
-            onClearFilters={() => { setQuery(""); setTypeFilter("all"); setStatusFilter("all"); setFloorFilter("all"); setTab("all"); setClosedStatus("all"); if (view !== "board") setView("all"); setScope("window"); }}
-            hasActiveFilters={view === "board" ? hasActiveFilters : Boolean(query.trim() || tab !== "all" || scope !== "window" || closedStatus !== "all")}
-          />
-          {workspace !== "rooms" && view !== "board" && <p className="board-window-note" aria-live="polite">
-            {scope === "history" ? "Full booking history · All dates" : `${fullDay(from)} – ${fullDay(addDays(from, days - 1))} · Stays overlapping these dates`}
-          </p>}
+            onClearFilters={() => { setQuery(""); setTypeFilter("all"); setStatusFilter("all"); setFloorFilter("all"); }}
+            hasActiveFilters={hasActiveFilters}
+          /> : <BookingToolbar
+            query={query} onSearch={setQuery} autoFocus={workspace === "reservations" && isDailyQueue(initialTab)}
+            filters={filters} onFilters={setFilters} roomTypes={types} canOperate={canAssign}
+            tab={tab} onQueue={selectQueue} counts={queueCounts}
+            scope={scope} onScope={setScope} daily={isDailyQueue(tab)} closed={closedStatus}
+            onClosed={setClosedStatus} onReset={resetList}
+            range={workspace === "reservations" && <BoardDateRange from={from} days={days}
+              notify={message => say(message, "warning")} onRange={(start, length) => { setFrom(start); setDays(length); }} />}
+            note={isDailyQueue(tab) && workspace === "reservations" ? "Hotel day · All stay dates"
+              : scope === "history" ? "Full booking history · All dates" : `${fullDay(from)} – ${fullDay(addDays(from, days - 1))} · Overlapping stays`}
+          />}
           {separateWindow && currentError && <div role="alert" className="rack-notice">
             Current room conditions {currentMissing ? "unavailable" : "may be outdated"}. <button type="button" className="btn btn-soft" onClick={() => void reloadCurrent()}>Retry current rooms</button>
           </div>}
@@ -635,7 +652,15 @@ export default function FrontOfficeRack({
               onSelectRoom={openRoom}
               roomActions={roomActions}
             />
-          ) : historyError ? <div className="rack-error" role="alert"><p>{historyError}</p><button type="button" disabled={historyLoading} onClick={retryHistory}>Retry history</button></div> : !list ? <div className="rack-skeleton" role="status" aria-label="Loading booking history"><HavenSkeleton /></div> : <BoardReservationTabs reservations={list.rows} serverPage={{ page: list.page, total: list.total, onChange: page => setRequestedPage({ filter: listFilter, page }) }} today={today} tab={tab} onOpenFolio={onOpenFolio} onCheckIn={onCheckIn} canOperate={canAssign} showRoom={canViewRooms} search={query} rooms={rooms} blockedRoomIds={blockedIds} closedStatus={closedStatus} refreshVersion={refreshVersion} />}
+          ) : historyError ? <div className="rack-error" role="alert">
+            <p>{historyError}</p><button type="button" disabled={historyLoading} onClick={retryHistory}>Retry history</button>
+          </div> : !list ? <div className="booking-loading" role="status" aria-label="Loading booking history">
+            {canViewRooms && <aside aria-label="Needs attention" aria-busy="true"><HavenSkeleton height={70} /></aside>}
+            <HavenSkeleton height={44} /><HavenSkeleton height={76} /><HavenSkeleton height={76} />
+          </div> : <BoardReservationTabs resultKey={list.key} reservations={list.rows} daily={canViewRooms ? dailyRows : []}
+            serverPage={{ page: list.page, total: list.total, onChange: page => setRequestedPage({ filter: listFilter, page }) }}
+            today={today} onOpen={openBooking} canOperate={canAssign} showRoom={canViewRooms} rooms={rooms} blockedRoomIds={blockedIds}
+            assessments={list.assessments} updating={updating} filtered={refined || tab !== "all"} onClear={resetList} />}
           {view === "board" && (
             <div className="haven-toolbar-footer">
               <span className="haven-result-count" aria-live="polite">
@@ -644,7 +669,7 @@ export default function FrontOfficeRack({
             </div>
           )}
         </div>
-        {!calendarView && workspace !== "rooms" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
+        {view === "board" && workspace === "combined" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
       </div>
       {activeRoom && <Modal isOpen className="desk-sheet" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}>
         <p>{activeRoom.type} · Floor {activeRoom.floor ?? "—"} · {roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping}</p>

@@ -3295,6 +3295,15 @@ diverge),
 closeReservation), `GET rooms/[id]` (room dossier), `GET guests/[id]` (consolidated guest profile,
 §7.9 — guest-contact roles only, GET only); **dashboard** `GET /api/manager_dashboard`.
 
+**Front office booking list (2E)**. `GET /api/staff/bookings` serves Front
+Desk, Manager and Owner. Window, history and board reads use the existing
+booking page RPC with its compatibility fallback. Optional payment, room
+type, assignment, source, folio balance and arrival readiness filters apply
+before pagination. The guarded server read retains the unfiltered daily
+summary. Arrival readiness is Front Desk only and uses the existing checks
+in batches of up to 20. A missing invoice has an unknown balance. Opening
+a booking, arrival, folio or checkout review does not change stay status.
+
 **Analytics** (`/api/analytics`, §7.13; manager/owner/admin — front desk gets a reduced subset on
 insights): `GET /insights` (live forecast plus saved-run metadata); `GET /backtest` (Manager/Owner, latest forecast check on past nights); `GET /long-range?days=30|60|90` (Manager/Owner); `GET /seasonal-occupancy`
 (`view=month|date`, `target=YYYY-MM|YYYY-MM-DD`, `referenceYear`); `GET /evaluation`

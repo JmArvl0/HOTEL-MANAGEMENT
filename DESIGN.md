@@ -1201,6 +1201,16 @@ The timeline keeps its dates and room column pinned. Use the daily agenda
 first on small screens and keep both layouts available. Prioritize arriving
 guests with room blockers and expose unassigned stays above the calendar.
 
+**Front Desk 2E (2026-12-20, local)** keeps the guest, reference, room,
+stay dates and nights together in the booking list. Show the folio balance
+separately from payment status. Highlight a ready check-in or due checkout
+and keep routine actions quiet. A guest name opens the reservation. Put
+secondary actions and additional requirements in anchored popovers. While
+arrival checks are pending, wait for the result before showing a count.
+Daily attention and summary totals stay independent of the filtered list.
+Keep the search visible on phones and place the main action directly below
+the stay and payment details. Reuse the same rows and theme tokens.
+
 UPDATE 2026-12-03 - The approved Guest Management prototype is integrated into
 the live Front Desk and Manager guest section. Its archived directory and inline
 profile design now read the current protected guest APIs; the full row selects

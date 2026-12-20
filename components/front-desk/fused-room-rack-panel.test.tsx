@@ -406,6 +406,61 @@ describe("FrontOfficeRack", () => {
     expect(within(await screen.findByRole("table", { name: "Booking list" })).getByText("Cruz")).toBeTruthy();
   });
 
+  describe("Booking list", () => {
+    it("routes the guest, folio and departure review separately without releasing a room", async () => {
+      const props = { onOpenReservation: vi.fn(), onOpenFolio: vi.fn(), onCheckIn: vi.fn(), onCheckOut: vi.fn() };
+      render(<FrontOfficeRack role="front_desk" workspace="reservations" {...props} />);
+      const table = within(await screen.findByRole("table", { name: "Booking list" }));
+      fireEvent.click(table.getByRole("button", { name: "Cruz" }));
+      expect(props.onOpenReservation).toHaveBeenCalledWith("RSV-B");
+      fireEvent.click(table.getByRole("button", { name: "Review checkout" }));
+      expect(props.onCheckOut).toHaveBeenCalledWith(expect.objectContaining({ id: "RSV-B" }));
+      expect(props.onOpenFolio).not.toHaveBeenCalled();
+      const menu = table.getByRole("button", { name: /More actions for Cruz/ });
+      fireEvent.click(menu);
+      fireEvent.click(within(screen.getByRole("dialog", { name: /Actions for Cruz/ })).getByRole("button", { name: "View folio" }));
+      expect(props.onOpenFolio).toHaveBeenCalledWith("RSV-B");
+      expect(document.activeElement).toBe(menu);
+      expect(props.onCheckIn).not.toHaveBeenCalled();
+    });
+
+    it("preserves search through summary navigation, restores the window and removes advanced filters independently", async () => {
+      const requests = vi.fn(async (url: string) => bookingResponse(url));
+      vi.stubGlobal("fetch", requests);
+      render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+      await screen.findByRole("table", { name: "Booking list" });
+      const search = screen.getByRole("searchbox") as HTMLInputElement;
+      fireEvent.change(search, { target: { value: "Cruz" } });
+      await waitFor(() => expect(requests.mock.calls.some(([url]) => url.includes("search=Cruz"))).toBe(true));
+      fireEvent.click(within(screen.getByRole("group", { name: "Front office summary" })).getByRole("button", { name: /^In-house/ }));
+      expect(search.value).toBe("Cruz");
+      await waitFor(() => expect(requests.mock.calls.some(([url]) => url.includes("scope=history") && url.includes("queue=in_house") && url.includes("search=Cruz"))).toBe(true));
+      fireEvent.click(within(screen.getByRole("group", { name: "Booking queue" })).getByRole("button", { name: /^All/ }));
+      fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
+      fireEvent.click(screen.getByRole("button", { name: "Assignment" }));
+      fireEvent.click(screen.getByRole("option", { name: "Assigned" }));
+      await waitFor(() => expect(requests.mock.calls.some(([url]) => url.includes("scope=window") && url.includes("search=Cruz") && url.includes("assignment=assigned"))).toBe(true));
+      fireEvent.click(screen.getByRole("button", { name: "Remove Assignment filter" }));
+      expect(screen.queryByRole("button", { name: "Remove Assignment filter" })).toBeNull();
+      expect(search.value).toBe("Cruz");
+    });
+
+    it("orders review requirements by wizard priority, and opens the guarded arrival workflow", async () => {
+      const onCheckIn = vi.fn();
+      const requests = vi.fn(async (url: string) => url.includes("/readiness?")
+        ? Response.json({ data: { "RSV-A": { checkIn: ["ROOM_REQUIRED", "BALANCE_DUE"] } } }) : bookingResponse(url));
+      vi.stubGlobal("fetch", requests);
+      render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={onCheckIn} />);
+      const table = within(await screen.findByRole("table", { name: "Booking list" }));
+      expect(await table.findByText("Clear the folio balance")).toBeTruthy();
+      fireEvent.click(table.getByRole("button", { name: /Show all requirements for Reyes/ }));
+      const dialog = within(screen.getByRole("dialog", { name: /Requirements for Reyes/ }));
+      expect(dialog.getAllByRole("listitem")).toHaveLength(2);
+      fireEvent.click(dialog.getByRole("button", { name: "Review folio" }));
+      expect(onCheckIn).toHaveBeenCalledWith("RSV-A");
+    });
+  });
+
   it("keeps attention visible in reservation views with one working search", async () => {
     renderRack();
     fireEvent.click(screen.getByRole("button", { name: "Booking List" }));
@@ -452,8 +507,10 @@ describe("FrontOfficeRack", () => {
     expect(await screen.findAllByText(/Past guest/)).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: "Closed booking outcome" }));
     fireEvent.click(screen.getByRole("option", { name: "Completed" }));
-    expect(await screen.findByText("Past guest 0")).toBeTruthy();
-    expect(screen.queryByText("Past guest 1")).toBeNull();
+    // The previous rows remain visible but inert while the server updates the list.
+    await waitFor(() => expect(screen.queryByText("Past guest 1")).toBeNull());
+    expect(screen.queryByText("Past guest 2")).toBeNull();
+    expect(screen.getByText("Past guest 0")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Stay window, currently/ })).toBeNull();
   });
 
