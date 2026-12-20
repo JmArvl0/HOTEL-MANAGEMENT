@@ -81,23 +81,31 @@ jobs:
           retention-days: 14
       - name: Verify protected Hotel and partner workflows
         run: |
-          node scripts/rbac-db-test.mjs
-          node scripts/front-office-booking-db-test.mjs
-          node scripts/front-office-booking-page-db-test.mjs
-          node scripts/front-desk-exact-hold-db-test.mjs
-          node scripts/front-desk-extension-replay-db-test.mjs
-          node scripts/reservation-amendment-db-test.mjs
-          node scripts/hotel-operations-db-test.mjs
-          node scripts/housekeeping-workflow-db-test.mjs
-          node scripts/operating-day-coverage-db-test.mjs
-          node scripts/enterprise-boundaries-db-test.mjs
-          node scripts/xendit-sandbox-db-test.mjs
-          node scripts/workforce-integration-db-test.mjs
-          node scripts/fleet-automatic-dispatch-db-test.mjs
-          node scripts/hotel-breakfast-db-test.mjs
-          node scripts/inventory-replenishment-db-test.mjs
-          node scripts/booking-email-verification-db-test.mjs
-          node scripts/hold-and-identity-retention-db-test.mjs
-          node scripts/promo-codes-db-test.mjs
-          node scripts/guest-request-work-order-db-test.mjs
-          node scripts/maintenance-request-room-db-test.mjs
+          failed=0
+          check() {
+            "$@" > out.log 2>&1 && { tail -3 out.log; return; }
+            failed=1; cat out.log
+            grep '^::error' out.log || true
+            grep -E 'FAIL|Error|error:|expected|actual|    at file' out.log | grep -v '^::error' | head -8 | sed "s|^|::error title=$2::|"
+          }
+          check node scripts/rbac-db-test.mjs
+          check node scripts/front-office-booking-db-test.mjs
+          check node scripts/front-office-booking-page-db-test.mjs
+          check node scripts/front-desk-exact-hold-db-test.mjs
+          check node scripts/front-desk-extension-replay-db-test.mjs
+          check node scripts/reservation-amendment-db-test.mjs
+          check node scripts/hotel-operations-db-test.mjs
+          check node scripts/housekeeping-workflow-db-test.mjs
+          check node scripts/operating-day-coverage-db-test.mjs
+          check node scripts/enterprise-boundaries-db-test.mjs
+          check node scripts/xendit-sandbox-db-test.mjs
+          check node scripts/workforce-integration-db-test.mjs
+          check node scripts/fleet-automatic-dispatch-db-test.mjs
+          check node scripts/hotel-breakfast-db-test.mjs
+          check node scripts/inventory-replenishment-db-test.mjs
+          check node scripts/booking-email-verification-db-test.mjs
+          check node scripts/hold-and-identity-retention-db-test.mjs
+          check node scripts/promo-codes-db-test.mjs
+          check node scripts/guest-request-work-order-db-test.mjs
+          check node scripts/maintenance-request-room-db-test.mjs
+          exit $failed
