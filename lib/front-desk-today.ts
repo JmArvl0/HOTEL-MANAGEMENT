@@ -1,3 +1,4 @@
+import { rideLegs } from "./transportation-display";
 import { hotelToday } from "@/lib/booking";
 import { readAllRows } from "@/lib/read-all-rows";
 import { maintenanceBlockedRoomIds } from "@/lib/room-rack";
@@ -121,10 +122,8 @@ export function buildFrontDeskToday(source: TodaySource, { today, now, money, no
   const guestNames = new Map(source.reservations.map(row => [row.id, row.guest_name || "Guest"]));
   const transfers = source.transfers === null ? null : source.transfers.flatMap((trip): TodayTransfer[] => {
     const base = { reservationId: trip.reservation_id, guestName: guestNames.get(trip.reservation_id) ?? "Guest", passengers: trip.passenger_count, status: trip.status, driver: trip.driver_name };
-    const legs: TodayTransfer[] = [];
-    if (trip.pickup_date === today) legs.push({ ...base, id: `${trip.id}:out`, kind: trip.service_type === "DROPOFF" ? "dropoff" : "pickup", time: trip.pickup_time, from: trip.pickup_location, to: trip.dropoff_location });
-    if (trip.service_type === "ROUND_TRIP" && trip.return_date === today && trip.return_time) legs.push({ ...base, id: `${trip.id}:return`, kind: "return", time: trip.return_time, from: trip.return_location || trip.dropoff_location, to: trip.pickup_location });
-    return legs;
+    return rideLegs(trip).filter(leg => leg.date === today)
+      .map(({ id, kind, time, from, to }) => ({ ...base, id, kind, time, from, to }));
   }).sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
 
   return { today, now, money, arrivals, departures, transfers, roomTypes, ...(money ? { inHouse, preparing: preparing.length } : {}) };

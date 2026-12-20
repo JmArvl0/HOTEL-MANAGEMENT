@@ -79,6 +79,7 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
       const body = await readResponse(response);
       if (!response.ok) throw new Error(body.error ?? "Unable to update Fleet preparation.");
       await load();
+      window.dispatchEvent(new CustomEvent("haven-ride-details-updated", { detail: requestId }));
       setConfirmRevoke(null);
       if (payload.action === "confirmFare") {
         setMessage(body.fareAmount === 0 ? "No transportation charge is due." : "Confirmed fare is on the guest folio.");
@@ -90,7 +91,7 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
   }
 
   return <><button type="button" className={staff ? "table-action" : "btn btn-soft"} onClick={show}><UserRound size={14} aria-hidden="true" />{staff ? "Pickup & Fleet" : "Passenger details"}</button>
-    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" headerVariant="branded" className="pickup-profile-dialog guest-task-panel">
+    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" headerVariant="branded" className={staff ? "pickup-profile-dialog staff-task-dialog" : "pickup-profile-dialog guest-task-panel"}>
       <div className="pickup-profile">
         {loading ? <p role="status">Loading pickup details…</p> : <>
           {error && <p className="pickup-profile-error" role="alert">{error}</p>}

@@ -61,16 +61,6 @@
 .ap-history li:not(:last-child)::after { content: ""; position: absolute; width: 1px; bottom: -14px; left: 9px; top: 21px; background: var(--si-line); }
 .ap-history li + li::after { margin-top: 15px; }
 .ap-history time { font-size: 12px; }
-.ap-dialog .staff-task-form { display: grid; gap: 16px; color: var(--task-fg); font-size: 14px; line-height: 1.5; }
-.ap-dialog .staff-task-form p { margin: 0; font-size: 14px; color: inherit; }
-.ap-dialog .staff-task-form label { display: grid; gap: 7px; color: inherit; font-size: 13px; font-weight: 600; }
-.ap-dialog .staff-task-form small { font-size: 12px; color: var(--task-muted); font-weight: 450; }
-.ap-dialog .staff-task-form :is(input,textarea) {
-  width: 100%; min-height: 44px; background: var(--task-paper); color: var(--task-fg); border: 1px solid var(--task-line);
-  border-radius: 9px; padding: 10px 12px; font-family: inherit; font-weight: 430; line-height: 1.5; resize: vertical;
-}
-.ap-dialog .staff-task-form :is(input,textarea):focus-visible { outline: 2px solid var(--task-blue); outline-offset: 1px; }
-.ap-dialog .staff-task-form [role=alert] { color: var(--task-red); }
 .ap-amount { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 14px; border-radius: 9px; background: var(--task-soft); }
 .ap-amount strong { font-size: 17px; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
 @container staff-inbox (max-width: 930px) {

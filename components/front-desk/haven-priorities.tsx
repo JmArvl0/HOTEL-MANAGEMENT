@@ -19,7 +19,7 @@ function PriorityRow({ row, desk, approvals }: Context & { row: DeskTask }) {
   const { onOpenReservation, onPayment, onCheckOut, onOpenTransportation, onCheckIn } = desk.actions;
   const open = () => {
     if (action === "View approvals") return approvals();
-    if (!stay || action === "View transport") return onOpenTransportation();
+    if (!stay || action === "View transport") return onOpenTransportation(trips[0].id);
     const item = { id: stay.id, guest_name: stay.guestName, confirmation_number: stay.reference, balance: stay.balance };
     if (action === "Review booking") return onOpenReservation(stay.id);
     if (action === "Take payment") return onPayment(item);
@@ -42,7 +42,8 @@ function PriorityRow({ row, desk, approvals }: Context & { row: DeskTask }) {
     {details.length > 0 && <details className="ht-notes">
       <summary><ChevronDown size={14} aria-hidden="true" />{trips.length ? "Trip & stay details" : "Guest notes"} ({details.length})</summary>
       <div>{details.map((detail, index) => <p key={index}>{detail}</p>)}
-        {trips.length > 0 && stay && <button type="button" className="si-link" onClick={onOpenTransportation}>View transport</button>}
+        {(stay || trips.length > 1) && trips.map(trip => <button key={trip.id} type="button" className="si-link"
+          onClick={() => onOpenTransportation(trip.id)}>View transport{trips.length > 1 && " · " + trip.kind + " " + deskTime(trip.time)}</button>)}
       </div>
     </details>}
   </li>;

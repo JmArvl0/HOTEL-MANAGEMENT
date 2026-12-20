@@ -1327,11 +1327,14 @@ UPDATE 2026-12-04 - Guest profile views no longer offer Book again. Customers
 choose new stays through the guest booking flow; staff still have the separate
 Reservations workflow.
 
-UPDATE 2026-12-04 - The approved Transportation prototype now drives the live
-staff workspace. Its dated dispatch queue, selected itinerary, six-stage
-progress, planning count, and next-step guidance use current ride records and
-role-gated actions. Local ride transitions and Pickup & Fleet remain connected;
-the separate development prototype keeps synthetic records for comparison.
+UPDATE 2026-12-20 - Haven Dispatch (2O) uses the shared workload cards and
+staff Inbox. Group the queue by urgency and hotel time. Keep the selected
+leg prominent with an origin, destination and time for each direction.
+Place the permitted next action and Pickup & Fleet beside the itinerary.
+Separate guest instructions from internal notes. Keep progress compact
+and activity details expandable. Narrow workspaces show one trip with
+Previous, Next, jump and Up next controls. Use centered desktop dialogs
+and mobile bottom sheets for local transitions.
 
 Guest Requests uses the 2H Inbox and Focus layouts above. Queue filters
 start at All. The on-demand stock view lists

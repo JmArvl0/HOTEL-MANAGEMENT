@@ -12,7 +12,7 @@ export type FrontDeskTodayActions = {
   onCheckOut?: (item: Item) => void;
   onOpenReservation: (id: string) => void;
   onAssignRoom: () => void;
-  onOpenTransportation?: () => void;
+  onOpenTransportation?: (legId: string) => void;
 };
 
 const peso = (value: number) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value);
@@ -108,7 +108,7 @@ export function FrontDeskTodayView({ data, actions }: { data: FrontDeskToday; ac
       {transfers.map(trip => <Row key={trip.id} title={<>{trip.time} · {tripLabel[trip.kind]} · {trip.guestName}</>}
         meta={<>{trip.from} → {trip.to} · {trip.passengers} {trip.passengers === 1 ? "guest" : "guests"} · {trip.driver ? `Driver ${trip.driver}` : "No driver yet"}</>}
         detail={<span className={styles.chips}><Chip tone={["REQUESTED", "REVIEWED"].includes(trip.status) ? "warning" : "info"}>{trip.status.replaceAll("_", " ").toLowerCase()}</Chip></span>}>
-        {actions.onOpenTransportation ? <Action label={`Open transportation for ${trip.guestName}`} onClick={actions.onOpenTransportation}>Open trip</Action> : <Action label={`Open booking for ${trip.guestName}`} onClick={() => actions.onOpenReservation(trip.reservationId)}>Open booking</Action>}
+        {actions.onOpenTransportation ? <Action label={`Open transportation for ${trip.guestName}`} onClick={() => actions.onOpenTransportation?.(trip.id)}>Open trip</Action> : <Action label={`Open booking for ${trip.guestName}`} onClick={() => actions.onOpenReservation(trip.reservationId)}>Open booking</Action>}
       </Row>)}
     </Section>}
 

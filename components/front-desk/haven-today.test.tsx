@@ -47,7 +47,9 @@ describe("Haven Today", () => {
     expect(priorities.getByText("Pickup 3:55 PM")).toBeTruthy();
     fireEvent.click(priorities.getByText(/Trip & stay details/));
     fireEvent.click(priorities.getByText("View transport"));
-    expect(desk.actions.onOpenTransportation).toHaveBeenCalledOnce();
+    expect(desk.actions.onOpenTransportation).toHaveBeenCalledWith("t");
+    fireEvent.click(screen.getByRole("button", { name: /3:55 PM.*Ana.*Airport/ }));
+    expect(desk.actions.onOpenTransportation).toHaveBeenNthCalledWith(2, "t");
     fireEvent.click(priorities.getByRole("button", { name: /Review arrival/ }));
     expect(desk.actions.onCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "a", balance: 1200.5 }));
     fireEvent.click(priorities.getByText("Transfers"));

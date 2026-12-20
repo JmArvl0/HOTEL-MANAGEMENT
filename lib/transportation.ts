@@ -91,6 +91,13 @@ export function getFleetDeliveryState(links: Pick<FleetGuestUpdate, "fleet_trans
   return delivery.every(item => item?.state === "SENT") ? "accepted" : "pending";
 }
 
+export function fleetRideUpdates(status: string, links: Pick<FleetGuestUpdate, "leg" | "needs_review" | "partner_status">[]) {
+  return status === "CANCELLED" || status === "REJECTED" ? [] : links.flatMap(({ leg, needs_review, partner_status }) => {
+    if (needs_review || !partner_status || !Object.hasOwn(FLEET_RIDE_STATUS_LABELS, partner_status)) return [];
+    return [{ leg, status: partner_status as keyof typeof FLEET_RIDE_STATUS_LABELS }];
+  });
+}
+
 /** Own transportation requests, scoped through the owning reservation (never staff_notes). */
 export async function getCustomerTransportation(userId: string, reservationId?: string): Promise<CustomerTransportationRequest[]> {
   const client = supabase;
@@ -107,10 +114,7 @@ export async function getCustomerTransportation(userId: string, reservationId?: 
     const vehicleName = Array.isArray(vehicleType) ? vehicleType[0]?.name : vehicleType?.name;
     const links = (fleet_transport_links ?? []) as FleetGuestUpdate[];
     const fleetDispatched = wasDispatchedToFleet(links);
-    const rideUpdates = row.status === "CANCELLED" || row.status === "REJECTED" ? [] : links.flatMap(({ leg, needs_review, partner_status }) => {
-      if (needs_review || !partner_status || !Object.hasOwn(FLEET_RIDE_STATUS_LABELS, partner_status)) return [];
-      return [{ leg, status: partner_status as keyof typeof FLEET_RIDE_STATUS_LABELS }];
-    });
+    const rideUpdates = fleetRideUpdates(row.status, links);
     return { ...row, vehicle_type: vehicleName ?? null, fleetDispatched, fleetDelivery: getFleetDeliveryState(links),
       rideUpdates, reservation: Array.isArray(reservation) ? reservation[0] ?? null : reservation };
   });

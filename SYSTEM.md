@@ -1536,7 +1536,9 @@ and retry. The previous priority list stays readable with its primary shortcuts 
 Cards open today's arrivals, today's departures, in-house stays and the available
 Room Rack. Overdue departures remain in priorities and outside today's departure count.
 Each reservation has one priority row combining flags, payment, readiness, notes,
-requests and transfer legs. Only operational flag instructions are selected. Unknown
+requests and transfer legs. The schedule and priority list open the specific outbound or
+return leg in Haven Dispatch, including trips beyond the first page. A missing target shows
+a recovery action without selecting another trip. Only operational flag instructions are selected. Unknown
 balances require review. The schedule uses hotel time and keeps untimed arrivals separate.
 Clean rooms by type include assigned rooms. All final checks stay in the existing workflows.
 
@@ -2447,12 +2449,15 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   endpoints within a leg, and require a later return time for same-day round trips.
   Departure dates default to checkout and can be changed within the stay. The staff workspace
   (`components/manager/transportation-panel.tsx`)
-  uses the approved dated dispatch queue and selected-trip detail. Today includes a return leg
-  due today; Needs planning highlights open local requests awaiting review, scheduling, or
-  assignment and Fleet requests needing attention. Upcoming, History, and All complete the queue
-  filters. Service-type and search filters remain available, and the workspace auto-refreshes
-  every 30 s. The detail keeps role-gated transitions, Pickup & Fleet, itinerary, progress,
-  driver, vehicle, fare, and notes together.
+  uses Haven Dispatch. Today counts open requests with at least one leg today in Manila.
+  The leg count and next hour hint count movements separately. A return goes from the
+  outbound drop-off to the return destination. Needs planning includes open local review,
+  scheduling and assignment work plus Fleet delivery exceptions. On the road includes
+  in-progress hotel trips and trusted Fleet transit updates. Fleet attention filters exceptions.
+  All, Upcoming, History, search and service type refine the queue. The visible workspace
+  refreshes every 30 seconds and on tab return. Failed refreshes preserve the last itinerary
+  and disable transitions. Pickup & Fleet keeps its existing permissions. Local actions retain
+  the request version and assignment sends the previewed fare for server verification.
 - **Pickup profiles (local unreleased).** Guest Transportation → Passenger details and staff
   Transportation → Pickup & Fleet collect the actual lead traveler's name, normalized mobile,
   optional email and optional dedicated pickup photo. Per-ride sharing permission is explicit.

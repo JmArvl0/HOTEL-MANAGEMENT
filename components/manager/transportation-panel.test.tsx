@@ -109,6 +109,71 @@ describe("TransportationPanel render layer", () => {
     expect(within(detail).getByText("Folio fare").nextElementSibling?.getAttribute("data-state")).toBe("info");
   });
 
+  it("opens the precise return leg past page one even with identical stay references", async () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const earlier = Array.from({ length: 7 }, (_, i) => trip({ id: "a" + i, pickup_date: today, pickup_time: "00:00", fleetAttention: true }));
+    mockFetch([...earlier, trip({ service_type: "ROUND_TRIP", pickup_date: today, pickup_time: "00:01",
+      return_date: today, return_time: "23:59", return_location: "Terminal 1" })]);
+    render(<TransportationPanel role="front_desk" initialQueue="today" initialLegId="t1:return" />);
+    const list = await screen.findByRole("region", { name: "Trip list" });
+    expect(within(list).getByRole("button", { current: true }).textContent).toContain("Haven Hotel → Terminal 1");
+    const itinerary = screen.getByRole("region", { name: "Itinerary" });
+    expect(within(itinerary).getByText("Terminal 1").closest("[data-current]")?.getAttribute("data-current")).toBe("true");
+  });
+
+  it("does not offer actions on a different guest if the dashboard target has gone away", async () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    mockFetch([trip({ pickup_date: today })]);
+    render(<TransportationPanel role="front_desk" initialQueue="today" initialLegId="missing:out" />);
+    expect(await screen.findByText(/no longer on today’s schedule/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Review request" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Browse all trips" }));
+    await loaded();
+  });
+
+  it("keeps the last good itinerary visible and locks actions after a failed refresh", async () => {
+    const requests = mockFetch([trip()]);
+    render(<TransportationPanel role="front_desk" />);
+    await loaded();
+    requests.mockResolvedValueOnce({ ok: false, json: async () => ({ error: "Unavailable" }) });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh trips" }));
+    expect(await screen.findByText(/Refresh before taking action/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review request" }).hasAttribute("disabled")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Review request" }).hasAttribute("disabled")).toBe(false));
+  });
+
+  it("checks pickup against the return and prevents an invalid schedule", async () => {
+    mockFetch([trip({ status: "REVIEWED", service_type: "ROUND_TRIP", return_date: "2026-09-07", return_time: "21:15" })]);
+    render(<TransportationPanel role="front_desk" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Schedule trip" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(/Pickup time/), { target: { value: "21:15" } });
+    expect(dialog.getByRole("alert").textContent).toContain("before the return");
+    expect(dialog.getByRole("button", { name: "Schedule trip" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("only offers sufficient seats and sends the reviewed round trip fare and version", async () => {
+    const data = [trip({ status: "SCHEDULED", service_type: "ROUND_TRIP", return_date: "2026-09-09", return_time: "09:00", return_location: "Terminal 1" })];
+    const van = { id: "v1", name: "Van", seats: 6, base_fare: 700, booking_fee: 50 };
+    const requests = mockFetch(data).mockResolvedValueOnce({ ok: true, json: async () => ({
+      data, vehicleTypes: [van, { ...van, id: "v2", seats: 1, name: "Too small" }],
+    }) });
+    render(<TransportationPanel role="front_desk" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Assign driver & vehicle" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByRole("option", { name: /Too small/ })).toBeNull();
+    fireEvent.change(dialog.getByLabelText("Driver name"), { target: { value: "Test Driver" } });
+    fireEvent.change(dialog.getByLabelText(/Vehicle type/), { target: { value: "v1" } });
+    expect(dialog.getByRole("status").textContent).toContain("1,500");
+    fireEvent.click(dialog.getByRole("button", { name: "Assign driver & vehicle" }));
+    await waitFor(() => expect(requests.mock.calls[1][0]).toBe("/api/transportation/t1/transition"));
+    expect(JSON.parse(requests.mock.calls[1][1].body)).toMatchObject({
+      action: "ASSIGN", expectedVersion: 1, details: { expectedFareMinor: 150000, vehicleTypeId: "v1" },
+    });
+  });
+
   it("shows the no-requests empty state without a ride list when nothing exists", async () => {
     mockFetch([]);
     render(<TransportationPanel role="front_desk" />);

@@ -16,7 +16,7 @@ const customerSubmitRoute = readFileSync("app/api/account/transportation/route.t
 const customerCancelRoute = readFileSync("app/api/account/transportation/[id]/cancel/route.ts", "utf8");
 const staffListRoute = readFileSync("app/api/transportation/route.ts", "utf8");
 const staffTransitionRoute = readFileSync("app/api/transportation/[id]/transition/route.ts", "utf8");
-const managerPanel = readFileSync("components/manager/transportation-panel.tsx", "utf8");
+const task = readFileSync("components/manager/dispatch-task.tsx", "utf8");
 // Stage 2 (2026-10-19): the shared card family (.mod-kpis/.mod-kpi) lives in ui-primitives.css.
 const uiPrimitives = readFileSync("app/ui-primitives.css", "utf8").replace(/\r\n/g, "\n");
 const customerList = readFileSync("components/customer/transportation-request-list.tsx", "utf8");
@@ -110,9 +110,9 @@ describe("transportation fare on the folio (charged at assignment)", () => {
     expect(fareMigration).toContain("grant execute on function public.staff_transition_transportation_request(uuid,text,jsonb,uuid,integer) to service_role");
   });
   it("staff UI requires the vehicle type, shows the fare, and surfaces it once posted", () => {
-    expect(managerPanel).toContain("Choose a vehicle type — its fare is charged to the guest folio.");
-    expect(managerPanel).toContain("type.base_fare + type.booking_fee");
-    expect(managerPanel).toContain("fare_amount: number | null");
+    expect(task).toContain("expectedFareMinor: fareMinor(vehicle)");
+    expect(task).toContain("type.base_fare + type.booking_fee");
+    expect(task).toContain("cashMoney(fareMinor(vehicle) / 100)");
     expect(staffListRoute).toContain("fare_amount");
     expect(staffTransitionRoute).toContain("TRANSPORTATION_RESERVATION_NOT_READY");
     expect(customerList).toContain("added to your stay folio");

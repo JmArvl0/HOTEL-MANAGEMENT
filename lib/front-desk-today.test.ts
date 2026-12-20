@@ -105,11 +105,11 @@ describe("Front Desk today list", () => {
 
   it("splits round trips into today's legs and keeps the guest name", () => {
     const trip = { id: "T1", reservation_id: "RSV-1", service_type: "ROUND_TRIP", pickup_location: "NAIA Terminal 3", dropoff_location: "Haven Hotel", pickup_date: today, pickup_time: "16:00",
-      return_location: null, return_date: today, return_time: "09:30", passenger_count: 2, status: "SCHEDULED", driver_name: null };
+      return_location: "Terminal 1", return_date: today, return_time: "19:30", passenger_count: 2, status: "SCHEDULED", driver_name: null };
     const result = build({ reservations: [stay({})], transfers: [trip, { ...trip, id: "T2", service_type: "DROPOFF", pickup_date: "2026-12-16" }] });
     expect(result.transfers).toEqual([
-      expect.objectContaining({ id: "T1:return", kind: "return", time: "09:30", from: "Haven Hotel", to: "NAIA Terminal 3", guestName: "Ana Cruz" }),
       expect.objectContaining({ id: "T1:out", kind: "pickup", time: "16:00", passengers: 2 }),
+      expect.objectContaining({ id: "T1:return", kind: "return", time: "19:30", from: "Haven Hotel", to: "Terminal 1", guestName: "Ana Cruz" }),
     ]);
     expect(build({ transfers: null }).transfers).toBeNull();
   });

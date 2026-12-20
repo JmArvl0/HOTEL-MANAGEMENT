@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Haven Dispatch 2O (2026-12-20, local)
+
+Transportation uses shared workload cards, Inbox, mobile Focus and versioned
+trip actions. Haven Today links to the exact leg, including later pages.
+Return routes start at the outbound drop-off. Typecheck, changed-file lint,
+3,609 tests, a final 119-test run and production build passed. Edge used
+sample data only. No migration or live write. See [[2026-12-20 - Haven Dispatch 2O]].
+
 ## Haven Today 2N (2026-12-20, local)
 
 Front Desk now has a unified priority list, four linked cards, hotel-time

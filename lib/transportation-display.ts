@@ -43,6 +43,28 @@ export const TRANSPORTATION_TRANSITIONS: Record<TransportationAction, Transporta
   REJECT: { from: ["REQUESTED", "REVIEWED"], to: "REJECTED" },
 };
 
+/** A round trip leaves the hotel from the outbound drop-off, even when the
+ * return destination differs from the original pickup. Keys travel across screens. */
+type RouteSource = {
+  id: string; service_type: string; pickup_date: string; pickup_time: string;
+  pickup_location: string; dropoff_location: string;
+  return_date: string | null; return_time: string | null; return_location: string | null;
+};
+export type RideLeg = {
+  id: string; kind: "pickup" | "dropoff" | "return"; date: string; time: string; from: string; to: string;
+};
+export function rideLegs(trip: RouteSource): RideLeg[] {
+  const legs: RideLeg[] = [{
+    id: trip.id + ":out", kind: trip.service_type === "DROPOFF" ? "dropoff" : "pickup",
+    date: trip.pickup_date, time: trip.pickup_time.slice(0, 5), from: trip.pickup_location, to: trip.dropoff_location,
+  }];
+  if (trip.service_type === "ROUND_TRIP" && trip.return_date && trip.return_time) {
+    legs.push({ id: trip.id + ":return", kind: "return", date: trip.return_date, time: trip.return_time.slice(0, 5),
+      from: trip.dropoff_location, to: trip.return_location || "Destination unavailable" });
+  }
+  return legs;
+}
+
 export const canTransition = (from: string, action: TransportationAction) =>
   (TRANSPORTATION_TRANSITIONS[action].from as string[]).includes(from);
 

@@ -27,7 +27,7 @@ const dateFormat = new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", weekday: 
 function Agenda({ plan, desk }: { plan: ReturnType<typeof deskPlan>; desk: DeskControls }) {
   const [expanded, setExpanded] = useState(false);
   const entries = (rows: ScheduleEntry[]) => rows.map(({ id, name, time, arrival, trip }) =>
-    <button key={id} type="button" className="ht-event" onClick={() => arrival ? desk.actions.onOpenReservation(id) : desk.actions.onOpenTransportation()}>
+    <button key={id} type="button" className="ht-event" onClick={() => arrival ? desk.actions.onOpenReservation(id) : desk.actions.onOpenTransportation(id)}>
       <span>{time ? deskTime(time) : "No time"}</span>
       <span><b>{name}</b><small>{trip ? tripNames[trip.kind] + " · " + trip.from + " to " + trip.to
         : "Arrival · " + (arrival?.roomNumber ? "Room " + arrival.roomNumber : arrival?.roomType)}</small></span>

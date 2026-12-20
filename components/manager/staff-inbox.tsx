@@ -31,9 +31,11 @@ export function InboxEntry({ selected, onSelect, icon, title, subtitle, status, 
 }
 
 // Keep one selection and one mounted detail while switching between Inbox and Focus.
-export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, icon, hint, label, renderEntry, children, initialId = "" }: {
+export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, icon, hint, label, renderEntry, children, listLabel, onNavigate, initialId = "" }: {
   rows: T[];
   initialId?: string;
+  listLabel?: string;
+  onNavigate?: () => void;
   name: string;
   noun: string;
   title: string;
@@ -43,13 +45,17 @@ export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, 
   renderEntry: (row: T, selected: boolean, select: () => void) => ReactNode;
   children: (row: T) => ReactNode;
 }) {
-  const [id, select] = useState(initialId);
+  const [id, setId] = useState(initialId);
+  function select(nextId: string) {
+    if (nextId !== id) onNavigate?.();
+    setId(nextId);
+  }
   const detail = useRef<HTMLDivElement>(null);
   const index = Math.max(0, rows.findIndex(row => row.id === id));
   const current = rows[index];
   const next = rows[index + 1];
   // Pin even the first record, so a poll or a priority change cannot swap the task under an action.
-  if (current && current.id !== id) select(current.id);
+  if (current && current.id !== id) setId(current.id);
   const page = paginateTableRows(rows, Math.floor(index / inboxPageSize) + 1, inboxPageSize);
   const start = Math.floor(index / jumpSize) * jumpSize;
   const options = useMemo(() => {
@@ -73,7 +79,7 @@ export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, 
   return <div className="si-split">
     <section className="si-list si-box" aria-label={title}>
       <InboxHeader icon={icon} title={title} hint={hint} />
-      <div className="si-entries">
+      <div className="si-entries" role={listLabel ? "region" : undefined} aria-label={listLabel}>
         {page.rows.map(row => <div key={row.id}>{renderEntry(row, row.id === current.id, () => select(row.id))}</div>)}
       </div>
       <TablePagination {...page} noun={noun} onPageChange={n => select(rows[(n - 1) * inboxPageSize].id)} />

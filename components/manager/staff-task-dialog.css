@@ -29,6 +29,16 @@
 .app-shell.haven-modal-portal .staff-task-dialog .modal-footer { padding: 14px 22px; }
 .staff-task-dialog .staff-task-actions { display: flex; gap: 9px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 100%; }
 .staff-task-dialog .staff-task-actions .btn { margin: 0; font-size: 13px; min-height: 44px; white-space: normal; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form { display: grid; gap: 16px; color: var(--task-fg); font-size: 14px; line-height: 1.5; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form p { margin: 0; font-size: 14px; color: inherit; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form label { display: grid; gap: 7px; color: inherit; font-size: 13px; font-weight: 600; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form small { font-size: 12px; color: var(--task-muted); font-weight: 450; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form :is(input,select,textarea) {
+  width: 100%; min-width: 0; min-height: 44px; background: var(--task-paper); color: var(--task-fg); border: 1px solid var(--task-line);
+  border-radius: 9px; padding: 10px 12px; font-family: inherit; font-weight: 430; line-height: 1.5; resize: vertical;
+}
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form :is(input,select,textarea):focus-visible { outline: 2px solid var(--task-blue); outline-offset: 1px; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form [role=alert] { color: var(--task-red); }
 @media (max-width: 700px) {
   .app-shell.haven-modal-portal .dialog.staff-task-dialog { padding: 0; width: 100%; max-width: 100%; align-items: flex-end; }
   .app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] .modal-content { margin: 0; width: 100%; max-height: 95dvh; border-radius: 18px 18px 0 0; }
