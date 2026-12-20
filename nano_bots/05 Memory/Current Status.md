@@ -1,14 +1,13 @@
 # Current Status
 
-## On a branch: Task 25, stay rules (2026-12-20)
+## Merged and migrated: Tasks 24 and 25, promo codes and stay rules (2026-12-21)
 
-Built on `task-25-stay-rules`, which starts from Task 24's branch. Not merged. Migration
-`20261220020000_stay_rules` is NOT applied; it goes after Task 24's. Details: [[2026-12-20 - Task 25 Stay Rules]].
-
-## On a branch: Task 24, promo codes (2026-12-20)
-
-Built on `task-24-promo-codes`, not merged. Migration `20261220010000_promo_codes` is NOT applied; apply it
-before deploying the code. Details: [[2026-12-20 - Task 24 Promo Codes]].
+Merged to main (`569e04df`). Migrations `20261220010000_promo_codes` and `20261220020000_stay_rules` are APPLIED
+to the hosted database (ledger 199). Function rollback saved outside the repo in `HAVEN-db-backups/rollback-functions-before-20261220010000.sql`.
+NOT deployed to the live site yet: waiting for the owner. The live database password was exposed in a session log on
+2026-12-21 and still needs rotating by the owner. Main CI: database job green after the housekeeping test was made to use
+the hotel date; `hotel-browser-smoke` fails since `8a042618` (room rack card "Room 701" not found), not from this merge.
+Details: [[2026-12-20 - Task 24 Promo Codes]], [[2026-12-20 - Task 25 Stay Rules]].
 
 ## Merged to main, not deployed: plan tasks 13-18, 22, 23, 35-40 (2026-12-20)
 
