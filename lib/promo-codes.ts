@@ -99,8 +99,8 @@ export function promoSentence(terms: PromoTerms, roomTypes: readonly { id: strin
 export function promoState(promo: Pick<PromoCode, "status" | "book_from" | "book_to" | "stay_to" | "max_uses" | "uses">, today: string) {
   if (promo.status === "pending") return { label: "Waiting for approval", tone: "pending" };
   if (promo.status === "rejected") return { label: "Rejected", tone: "rejected" };
-  if (promo.status === "retired") return { label: "Stopped", tone: "inactive" };
-  if (promo.book_to < today || promo.stay_to < today) return { label: "Ended", tone: "inactive" };
-  if (promo.max_uses && promo.uses >= promo.max_uses) return { label: "Used up", tone: "inactive" };
+  if (promo.status === "retired") return { label: "Stopped", tone: "not_active" };
+  if (promo.book_to < today || promo.stay_to < today) return { label: "Ended", tone: "not_active" };
+  if (promo.max_uses && promo.uses >= promo.max_uses) return { label: "Used up", tone: "not_active" };
   return promo.book_from > today ? { label: "Scheduled", tone: "active" } : { label: "Active", tone: "active" };
 }

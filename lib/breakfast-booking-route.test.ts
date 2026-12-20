@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST } from "@/app/api/booking/holds/route";
 
-const state = vi.hoisted(() => ({ auth: vi.fn(), rpc: vi.fn(), single: vi.fn(), enabled: false }));
+const state = vi.hoisted(() => ({ auth: vi.fn(), rpc: vi.fn(), single: vi.fn(), enabled: false, budget: "allowed" }));
 vi.mock("next-auth", () => ({ getServerSession: state.auth }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/supabase", () => ({ supabase: {
@@ -15,6 +15,7 @@ vi.mock("@/lib/inventory-request-options", () => ({
 }));
 vi.mock("@/lib/guest-email-delivery", () => ({ deliverGuestEmail: vi.fn() }));
 vi.mock("@/lib/email", () => ({ escapeEmailText: (value: string) => value, guestEmailHtml: () => "" }));
+vi.mock("@/lib/auth-request-budget", () => ({ authRequestBudget: async () => state.budget }));
 vi.mock("@/lib/xendit", () => ({ xenditConfigured: () => true }));
 
 const details = {
@@ -30,6 +31,7 @@ const request = (body: object = details) => new Request("https://hotel.example.i
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date("2026-11-15T00:00:00Z"));
   state.enabled = true;
+  state.budget = "allowed";
   state.auth.mockReset().mockResolvedValue({ user: { id: "guest-1", role: "guest" } });
   state.single.mockReset().mockResolvedValue({ data: { deposit_method: "xendit", hotel_timezone: "Asia/Manila" }, error: null });
   state.rpc.mockReset().mockImplementation(async (name: string) => name === "read_booking_hold_attempt"
@@ -99,5 +101,26 @@ describe("breakfast through the current booking entry point", () => {
     const body = await response.json();
     expect(body.outcome).toBe("unknown");
     expect(JSON.stringify(body)).not.toMatch(/23505|private SQL/);
+  });
+});
+
+describe("promo codes through the current booking entry point", () => {
+  it("sends the cleaned code with the hold", async () => {
+    expect((await POST(request({ ...details, promoCode: " save20 " }))).status).toBe(201);
+    expect(state.rpc).toHaveBeenLastCalledWith("create_booking_hold_attempt", expect.objectContaining({ p_details: expect.objectContaining({ promoCode: "SAVE20" }) }));
+  });
+
+  it("says why the database refused the code", async () => {
+    state.rpc.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: null, error: { message: "PROMO_USED_UP" } });
+    const response = await POST(request({ ...details, promoCode: "SAVE20" }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: "PROMO_USED_UP", error: "This code has been fully used." });
+  });
+
+  it("limits code guessing here too, without touching bookings that have no code", async () => {
+    state.budget = "limited";
+    expect((await POST(request({ ...details, promoCode: "SAVE20" }))).status).toBe(429);
+    expect(state.rpc).toHaveBeenCalledTimes(1);
+    expect((await POST(request())).status).toBe(201);
   });
 });

@@ -72,7 +72,7 @@ export function PromoCodeField({ stay, applied, totalBefore, error, draftCode, d
     void check(value);
   }
 
-  return <section className="promo-code" aria-label="Promo code">
+  return <div className="promo-code">
     {applied ? <div className="promo-code-applied">
       <BadgePercent size={20} aria-hidden="true" />
       <div>
@@ -81,7 +81,7 @@ export function PromoCodeField({ stay, applied, totalBefore, error, draftCode, d
       </div>
       <button ref={removeRef} type="button" className="promo-code-remove" disabled={disabled}
         onClick={() => { focusNext.current = "input"; setCode(""); onChange(null); onEdit(); }}>
-        Remove<span className="sr-only"> promo code {applied.code}</span>
+        Remove{" "}<span className="sr-only">promo code {applied.code}</span>
       </button>
       <input type="hidden" name="promoCode" value={applied.code} />
     </div> : !open ? <button type="button" className="promo-code-toggle" aria-expanded={false}
@@ -104,5 +104,5 @@ export function PromoCodeField({ stay, applied, totalBefore, error, draftCode, d
       {applied && <p className="promo-code-saving">You save <strong>{formatPeso(applied.discount)}</strong>. Stay total <s><span className="sr-only">was </span>{formatPeso(totalBefore)}</s> <strong><span className="sr-only">now </span>{formatPeso(totalBefore - applied.discount)}</strong></p>}
       {!applied && error && <small className="form-field-error" id={ERROR_ID}>{error}</small>}
     </div>
-  </section>;
+  </div>;
 }

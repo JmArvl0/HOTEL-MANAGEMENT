@@ -14,12 +14,13 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { formatPeso } from "@/lib/format";
 import { canProposePromoCode, canReviewPromoCode } from "@/lib/permissions";
-import { promoOffer, promoSentence, promoState, type PromoCode } from "@/lib/promo-codes";
+import { promoSentence, promoState, type PromoCode } from "@/lib/promo-codes";
 import type { Role } from "@/lib/types";
 import "./promo-codes-panel.css";
 
 type Loaded = { data: PromoCode[]; roomTypes: { id: string; name: string }[]; today: string };
 const FILTERS = [["all", "All"], ["pending", "Waiting"], ["active", "Active"], ["closed", "Ended"]] as const;
+const DECIDED = { pending: "Reason", active: "Approved", rejected: "Rejected", retired: "Stopped" };
 const reasonCheck = (value: string) => value.trim().length < 3 ? "Enter a reason (at least 3 characters)." : null;
 
 /** Promo codes follow the rate plan rules: Manager creates, Owner or Admin approves, any of them can stop one. */
@@ -77,15 +78,15 @@ export default function PromoCodesPanel({ role }: { role: Role }) {
     } finally { setBusyId(""); }
   }
 
-  return <div className="workspace-body-inner">
+  return <div className="workspace-body-inner promo-codes">
     <PageHeader variant="band" eyebrow="Pricing" title="Promo codes"
       subtitle={canReview ? "Approve the discounts guests can use online, and see what each code has given." : "Create discounts guests can use online. The Owner approves each code before it works."}
-      actions={canCreate && loaded ? <button type="button" className="btn btn-accent" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /> New promo code</button> : undefined} />
+      actions={canCreate && loaded ? <button type="button" className="btn btn-accent" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /><span>New promo code</span></button> : undefined} />
     <HavenDataToolbar label="Search and filter promo codes"
       search={<HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} label="Search promo codes" placeholder="Search promo codes..." />}
       quickFilters={<HavenFilterBadges label="Promo code status" value={filter} onChange={value => { setFilter(value); page.setPage(1); }}
-        options={FILTERS.map(([value, label]) => ({ value, label, count: value === "all" ? rows.length : rows.filter(row => row.group === value).length }))} />}
-      resultCount={visible.length} resultNoun="promo codes" hasActiveFilters={search.trim() !== "" || filter !== "all"}
+        options={FILTERS.map(([value, label]) => ({ value, label, count: !loaded ? undefined : value === "all" ? rows.length : rows.filter(row => row.group === value).length }))} />}
+      resultCount={loaded ? visible.length : undefined} resultNoun="promo codes" hasActiveFilters={search.trim() !== "" || filter !== "all"}
       onClearFilters={() => { setSearch(""); setFilter("all"); }} />
     {error && !loaded ? <HavenEmptyState icon={<BadgePercent />} title="Promo codes unavailable" body={error}
       action={<button type="button" className="btn btn-soft" onClick={() => void load()}>Try again</button>} />
@@ -97,9 +98,8 @@ export default function PromoCodesPanel({ role }: { role: Role }) {
         {page.rows.map(({ promo, state, text }) => <li key={promo.id} className="promo-row" aria-busy={busyId === promo.id || undefined}>
           <div className="promo-row-main">
             <h3>{promo.code} <StatusBadge status={state.tone} label={state.label} size="sm" /></h3>
-            <p className="promo-row-offer">{promoOffer(promo.discount_type, promo.discount_value)}</p>
             <p>{text}</p>
-            <p className="muted">{promo.decision_reason ? `${state.label}: ${promo.decision_reason}` : `Reason: ${promo.reason}`}</p>
+            <p className="muted">{promo.decision_reason ? `${DECIDED[promo.status]}: ${promo.decision_reason}` : `Reason: ${promo.reason}`}</p>
           </div>
           <dl className="promo-row-usage">
             <div><dt>Uses</dt><dd>{promo.max_uses ? `${promo.uses} of ${promo.max_uses}` : promo.uses}</dd></div>
@@ -107,10 +107,10 @@ export default function PromoCodesPanel({ role }: { role: Role }) {
           </dl>
           <div className="promo-row-actions">
             {promo.status === "pending" && canReview && <>
-              <button type="button" className="table-action view-action" disabled={Boolean(busyId)} onClick={() => void decide(promo, "approve")}><Check size={14} aria-hidden="true" /> Approve<span className="sr-only"> {promo.code}</span></button>
-              <button type="button" className="table-action danger-action" disabled={Boolean(busyId)} onClick={() => void decide(promo, "reject")}><X size={14} aria-hidden="true" /> Reject<span className="sr-only"> {promo.code}</span></button>
+              <button type="button" className="table-action view-action" disabled={Boolean(busyId)} onClick={() => void decide(promo, "approve")}><Check size={14} aria-hidden="true" /> Approve{" "}<span className="sr-only">{promo.code}</span></button>
+              <button type="button" className="table-action danger-action" disabled={Boolean(busyId)} onClick={() => void decide(promo, "reject")}><X size={14} aria-hidden="true" /> Reject{" "}<span className="sr-only">{promo.code}</span></button>
             </>}
-            {(promo.status === "active" || promo.status === "pending" && canCreate) && <button type="button" className="table-action danger-action" disabled={Boolean(busyId)} onClick={() => void decide(promo, "stop")}>Stop<span className="sr-only"> {promo.code}</span></button>}
+            {(promo.status === "active" || promo.status === "pending" && canCreate) && <button type="button" className="table-action danger-action" disabled={Boolean(busyId)} onClick={() => void decide(promo, "stop")}>Stop{" "}<span className="sr-only">{promo.code}</span></button>}
           </div>
         </li>)}
       </ul>

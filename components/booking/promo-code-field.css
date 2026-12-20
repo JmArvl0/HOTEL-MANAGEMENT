@@ -62,3 +62,4 @@
 .promo-code-saving s { color: var(--promo-muted); }
 .promo-code :is(button, input):focus-visible { outline: 2px solid var(--promo-green); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .promo-code .spin { animation: none; } }
+.promo-code .form-field-error { display: block; margin-top: 7px; }
