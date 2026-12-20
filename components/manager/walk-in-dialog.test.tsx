@@ -41,6 +41,18 @@ describe("WalkInDialog on the shared Modal", () => {
     expect(screen.getByRole("heading", { name: "Choose the stay and room type" })).toBeTruthy();
   });
 
+  it("warns about a stay rule but lets staff continue", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("calendar=1") ? Response.json({ data: { hotelToday: "2026-09-07" } })
+      : Response.json({ data: [{ id: "r1", name: "Deluxe Twin", beds: "Twin", maxGuests: 2, nights: 1, availableUnits: 1, subtotal: 4000, stayBlock: { reason: "STAY_MIN_NIGHTS", minimum: 2 } }] })));
+    render(<WalkInDialog hotelToday="2026-09-07" initialSource="Phone" initialGuest={{ id: "g1", name: "Maria Santos", email: "maria@example.com", phone: "+639171234567" }} onClose={vi.fn()} onCreated={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: "2026-09-08" } });
+    fireEvent.click(await screen.findByRole("radio", { name: /Deluxe Twin.*Needs at least 2 nights/ }));
+    expect(screen.getByText("This stay is outside a stay rule.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Review reservation" }));
+    expect((screen.getByRole("button", { name: "Create reservation" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("loads availability for a saved guest and recovers a committed phone booking without re-posting", async () => {
     const onCreated = vi.fn();
     const fetchCalls = vi.fn(async (url: string, init?: RequestInit) => {

@@ -16,7 +16,7 @@ export function StayRuleForm({ roomTypes, today, onClose, onCreated }: ApprovalF
   const form = useApprovalForm({
     prefix: "stay-rule", endpoint: "/api/catalog/stay-rules", schema: stayRuleProposal, failure: "Unable to submit the stay rule.",
     initial: { kind: "min_stay", startDate: today, endDate: "", daysOfWeek: String(EVERY_DAY), minNights: "2", reason: "" },
-    toProposal: draft => ({ ...draft, minNights: draft.kind === "min_stay" ? draft.minNights : null }),
+    toProposal: draft => ({ ...draft, daysOfWeek: Number(draft.daysOfWeek), minNights: draft.kind === "min_stay" ? draft.minNights : null }),
     onCreated: rule => onCreated(stayRuleName({ kind: rule.kind, min_nights: rule.minNights, start_date: rule.startDate, end_date: rule.endDate })),
   });
   const { draft, set, text } = form;

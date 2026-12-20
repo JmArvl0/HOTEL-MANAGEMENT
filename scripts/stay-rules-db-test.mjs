@@ -192,16 +192,18 @@ try {
   });
 
   await test("Front Desk can still book, and an in-house guest can still extend", async () => {
-    const f = await hotelFixture(db);
+    const f = await hotelFixture(db, 2);
     await rule(f, { p_min_nights: 5, p_start_date: await day(0), p_end_date: await day(9) });
     await rule(f, { ...closed, p_start_date: await day(0), p_end_date: await day(9) });
-    const { reservation_id: reservationId } = await call("hotel_staff_booking_create", { p_actor: f.users.front_desk, p_key: randomUUID(), p_guest_id: f.guest,
+    const booking = await call("hotel_staff_booking_create", { p_actor: f.users.front_desk, p_key: randomUUID(), p_guest_id: f.guest,
       p_guest_name: null, p_email: null, p_phone: null, p_stay_phone: "+639170000000", p_room_type: f.type, p_check_in: await day(0),
       p_check_out: await day(1), p_guest_count: 1, p_source: "Walk-In", p_requests: null, p_arrival: null, p_quoted_total: 100 });
+    assert.ok(booking.reservation_id, "staff booking");
+    const reservationId = (await row(`insert into reservations(guest_id,guest_name,room_type,room_id,room_number,status,check_in,check_out,total)
+      values($1,'Extension guest',$2,$3,$4,'checked_in',hotel_today()-1,hotel_today()+1,200) returning id`, [f.guest, f.type, f.rooms[0].id, f.rooms[0].number])).id;
+    await db.query("insert into invoices(reservation_id,guest_name,amount,paid,balance,status) values($1,'Extension guest',200,0,200,'unpaid')", [reservationId]);
+    await db.query("insert into reservation_room_assignments(reservation_id,room_id,check_in,check_out,assigned_by) select id,room_id,check_in,check_out,$2 from reservations where id=$1", [reservationId, f.users.front_desk]);
     await db.query("update rooms set status='occupied' where id=$1", [f.rooms[0].id]);
-    await db.query("alter table reservations disable trigger user");
-    await db.query("update reservations set status='checked_in',room_id=$2,room_number=$3 where id=$1", [reservationId, f.rooms[0].id, f.rooms[0].number]);
-    await db.query("alter table reservations enable trigger user");
     await rpc(db, "front_desk_extend_stay", { p_reservation_id: reservationId, p_new_check_out: await day(2), p_reason: "One more night",
       p_idempotency_key: randomUUID(), p_staff_user_id: f.users.front_desk });
     assert.equal((await stay(reservationId)).check_out, await day(2));

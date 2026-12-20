@@ -63,6 +63,14 @@ describe("breakfast through the current booking entry point", () => {
     });
   });
 
+  it.each([["STAY_MIN_NIGHTS:2", "STAY_MIN_NIGHTS", "Needs at least 2 nights for these dates."], ["STAY_CLOSED_TO_ARRIVAL:2026-12-24", "STAY_CLOSED_TO_ARRIVAL", "No check-in on Dec 24."]])(
+    "explains a stay rule refusal (%s)", async (message, code, error) => {
+      state.rpc.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: null, error: { message } });
+      const response = await POST(request());
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code, error });
+    });
+
   it("recovers a prior successful hold even after breakfast is disabled", async () => {
     state.enabled = false;
     state.rpc.mockResolvedValueOnce({ data: { token: "original-hold" }, error: null });
