@@ -35,6 +35,8 @@ try {
     create schema storage;
     create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
     create table storage.objects(id uuid default gen_random_uuid(),bucket_id text,name text,metadata jsonb);
+    create schema supabase_migrations;
+    create table supabase_migrations.schema_migrations(version text primary key,name text,statements text[]);
   `);
   for (const file of files) {
     try { await db.query(fs.readFileSync(`supabase/migrations/${file}`, "utf8")); }
