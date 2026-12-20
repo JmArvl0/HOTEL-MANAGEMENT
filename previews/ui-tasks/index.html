@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>HAVEN UI preview</title>
-<meta name="claude:search" content="Clickable preview of the HAVEN hotel booking page, Manager dashboard and forecast pages with no sign-in. Shows the finished UI of Tasks 13 to 18, 22 and 23 using the app's own components and made-up sample data.">
+<meta name="claude:search" content="Clickable preview of the HAVEN hotel booking page, Manager dashboard and forecast pages with no sign-in. Shows the finished UI of Tasks 13 to 18 and 22 to 25 using the app's own components and made-up sample data.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script type="module" src="./start.ts"></script>
 </head>
 <body class="start">
 <nav class="preview-strip" aria-label="Preview pages">
-  <a href="#start">Start</a><a href="#booking">Guest booking</a><a href="#manager">Manager home</a><a href="#forecasts">Forecasts</a>
+  <a href="#start">Start</a><a href="#booking">Guest booking</a><a href="#rules">Promos &amp; stay rules</a><a href="#manager">Manager home</a><a href="#forecasts">Forecasts</a>
   <span>Sample data only</span>
 </nav>
 <main>
@@ -17,7 +17,10 @@
   <p>These are the real screens with sample guests, bookings and prices. No sign-in is needed and nothing is saved.</p>
   <ul>
     <li><a href="#booking"><h2>Guest booking</h2>
-      <p>Tap <b>Change</b> to see prices and full nights in the calendar. Sort and filter the rooms, then scroll to the reviews and payment logos.</p><small>Tasks 14, 15, 16, 17</small></a></li>
+      <p>Tap <b>Change</b> to see prices and full nights in the calendar. Sort and filter the rooms, then scroll to the reviews and payment logos.</p>
+      <p>The calendar also shows <b>No check-in</b> and minimum-night dates. Choose a room, then try the code <b>WELCOME10</b>.</p><small>Tasks 14, 15, 16, 17, 24, 25</small></a></li>
+    <li><a href="#rules"><h2>Promos &amp; stay rules</h2>
+      <p>Create a code or rule as the Manager, then switch to <b>Owner</b> to approve or reject it. Changes last until you reload.</p><small>Tasks 24, 25</small></a></li>
     <li><a href="#manager"><h2>Manager home</h2>
       <p>Scroll to <b>Plan the next 7 days</b> for the next 7 nights, cleaning compared with staff on duty, and guest reviews.</p><small>Task 13</small></a></li>
     <li><a href="#forecasts"><h2>Forecasts</h2>

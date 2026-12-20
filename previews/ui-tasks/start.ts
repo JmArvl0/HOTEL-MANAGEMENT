@@ -2,7 +2,7 @@ import "./fonts.css";
 import "./start.css";
 
 const DEFAULT_VIEW = "start";
-const screens = ["booking", "manager", "forecasts"];
+const screens = ["booking", "rules", "manager", "forecasts"];
 const frame = document.querySelector("iframe")!, intro = document.querySelector("main")!;
 
 /** The chosen screen follows the address, and opens in a frame so its styles stay separate. */

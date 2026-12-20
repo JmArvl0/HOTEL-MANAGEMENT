@@ -3,7 +3,9 @@ import { analyticsDay, shiftDate, type InventoryMovementLike, type MaintenanceOr
 import { bookingHistory, bookingRecords } from "@/lib/analytics/backtest";
 import { guestsOnNight } from "@/lib/analytics/inventory";
 import type { HotelEvent } from "@/lib/analytics/events";
+import type { PromoCode } from "@/lib/promo-codes";
 import type { RatePlan } from "@/lib/rate-plans";
+import type { StayRule } from "@/lib/stay-rules";
 import type { RosterShift } from "@/lib/manager-outlook";
 
 let seed = 20261220;
@@ -103,6 +105,23 @@ export const ratePlans: RatePlan[] = roomTypes.map(type => ({ id: `plan-${type.i
 export const events: HotelEvent[] = [
   { id: "ev-1", name: "Sample food festival", type: "local_event", startDate: shiftDate(today, 5), endDate: shiftDate(today, 6), confirmed: true, note: "Sample event" },
   { id: "ev-2", name: "Sample long weekend", type: "long_weekend", startDate: shiftDate(today, 18), endDate: shiftDate(today, 20), confirmed: true, note: null },
+];
+
+const pastDate = shiftDate(today, -40), yearEnd = shiftDate(today, 120);
+const decided = (reason: string) => ({ reason, decision_reason: "Approved for the sample hotel", created_at: at(shiftDate(today, -12), 9) });
+/** A two-night minimum on the sample long weekend, and one day with no check-in. */
+export const stayRules: StayRule[] = [
+  { id: "sr-1", kind: "min_stay", start_date: shiftDate(today, 18), end_date: shiftDate(today, 20), days_of_week: 127, room_type_ids: null, min_nights: 2, status: "active", ...decided("Long weekend demand") },
+  { id: "sr-2", kind: "closed_to_arrival", start_date: shiftDate(today, 6), end_date: shiftDate(today, 6), days_of_week: 127, room_type_ids: null, min_nights: null, status: "active", ...decided("Food festival, lobby is full") },
+  { id: "sr-3", kind: "min_stay", start_date: shiftDate(today, 3), end_date: shiftDate(today, 4), days_of_week: 127, room_type_ids: ["rt-exec"], min_nights: 3, status: "active", ...decided("Keep the largest suite for longer stays") },
+  { id: "sr-4", kind: "min_stay", start_date: shiftDate(today, 40), end_date: shiftDate(today, 44), days_of_week: 127, room_type_ids: ["rt-ocean", "rt-exec"], min_nights: 3, status: "pending", ...decided("Expected local festival"), decision_reason: null },
+];
+
+const everyone = { book_from: pastDate, stay_from: pastDate, book_to: yearEnd, stay_to: yearEnd, room_type_ids: null, min_room_amount: null };
+export const promoCodes: PromoCode[] = [
+  { id: "pc-1", code: "WELCOME10", discount_type: "percent", discount_value: 10, ...everyone, min_nights: null, max_uses: 100, max_uses_per_guest: 1, status: "active", uses: 23, discount_given: 31860, ...decided("First online booking offer") },
+  { id: "pc-2", code: "STAY3", discount_type: "fixed", discount_value: 1500, ...everyone, min_nights: 3, max_uses: 50, max_uses_per_guest: null, status: "active", uses: 8, discount_given: 12000, ...decided("Reward longer stays") },
+  { id: "pc-3", code: "RAINY20", discount_type: "percent", discount_value: 20, ...everyone, room_type_ids: ["rt-twin"], min_nights: 2, max_uses: 30, max_uses_per_guest: 1, status: "pending", uses: 0, discount_given: 0, ...decided("Fill quiet weekdays"), decision_reason: null },
 ];
 
 /** Two to four housekeepers a day, with one short day so each badge can be seen. */

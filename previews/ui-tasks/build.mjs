@@ -24,7 +24,7 @@ await build({
     { find: "@/components/ai/ai-drawer-entry", replacement: stub("ai-drawer-entry.ts") },
     { find: "@/lib/supabase", replacement: stub("supabase.ts") }, { find: /^@\//, replacement: `${root.replaceAll("\\", "/")}/` },
   ] },
-  build: { outDir: out, emptyOutDir: true, chunkSizeWarningLimit: 5000, rollupOptions: { input: ["index", "booking", "manager", "forecasts"].map(page => join(here, `${page}.html`)) } },
+  build: { outDir: out, emptyOutDir: true, chunkSizeWarningLimit: 5000, rollupOptions: { input: ["index", "booking", "rules", "manager", "forecasts"].map(page => join(here, `${page}.html`)) } },
 });
 
 mkdirSync(join(out, "payments"), { recursive: true });

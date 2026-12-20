@@ -1,1 +1,6 @@
 .preview-note{position:fixed;z-index:99;left:50%;bottom:24px;margin:0;padding:12px 18px;transform:translateX(-50%);border-radius:10px;background:#10241f;color:#fff;font:500 14px/1.4 var(--font-sans),system-ui,sans-serif}
+.preview-rules .workspace{margin:0;width:100%;min-height:100dvh}
+.preview-role{display:flex;align-items:center;gap:6px;padding:12px clamp(16px,3vw,32px) 0;font:500 14px/1.4 var(--font-sans),system-ui,sans-serif}
+.preview-role button{min-height:44px;padding:0 16px;border:1px solid #cfd6d0;border-radius:8px;background:#fff;color:#10241f;font:inherit;cursor:pointer}
+.preview-role button[aria-pressed=true]{border-color:#1b4534;background:#1b4534;color:#fff}
+.preview-role button:focus-visible{outline:2px solid #1b4534;outline-offset:2px}

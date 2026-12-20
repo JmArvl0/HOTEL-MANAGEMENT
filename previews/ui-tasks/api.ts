@@ -15,6 +15,7 @@ import { forecastViewsFor } from "@/lib/analytics/access";
 import { buildManagerOutlook } from "@/lib/manager-outlook";
 import { nightlyRates } from "@/lib/rate-plans";
 import { shiftDate } from "@/lib/analytics/types";
+import { activeStayRules, answerRules } from "./rules-api";
 import * as hotel from "./sample";
 
 const { today, now, reservations, rooms, roomTypes, history, ratePlans } = hotel;
@@ -115,7 +116,7 @@ const dashboard = () => ({
 
 const calendar = (query: URLSearchParams) => {
   const start = (query.get("start") ?? today) < today ? today : query.get("start")!;
-  return buildNightCalendar({ start, days: Number(query.get("days") ?? 42), guests: Number(query.get("guests") ?? 2), now, types: [...roomTypes], plans: ratePlans, rows: { rooms, reservations: calendarStays, holds: [] } });
+  return buildNightCalendar({ start, days: Number(query.get("days") ?? 42), guests: Number(query.get("guests") ?? 2), now, types: [...roomTypes], plans: ratePlans, rules: activeStayRules(), rows: { rooms, reservations: calendarStays, holds: [] } });
 };
 /** Two sold-out nights next week, so the "Full" label can be seen. */
 export const calendarStays = [...reservations, ...rooms.map(room => ({ ...reservations[0], id: `full-${room.id}`, room_type: room.type, status: "confirmed", check_in: shiftDate(today, 9), check_out: shiftDate(today, 11) }))];
@@ -131,6 +132,8 @@ export function installSampleApi() {
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), "https://preview.invalid");
     const writing = (init?.method ?? "GET").toUpperCase() !== "GET";
+    const ruled = answerRules(url.pathname, writing ? JSON.parse(String(init?.body ?? "{}")) : null);
+    if (ruled) return reply(ruled.body, ruled.status);
     if (writing) return reply({ error: "This is a preview, so nothing is saved.", outcome: "rejected" }, 400);
     if (url.pathname === "/api/booking/calendar") return reply({ nights: calendar(url.searchParams) });
     const route = routes[url.pathname];
