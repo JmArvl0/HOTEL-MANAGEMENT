@@ -3,7 +3,7 @@
 import { useContext, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ArrowUpRight, Minus, Plus, X } from "lucide-react";
-import { offsetDate, StayMonth } from "@/components/booking/stay-calendar";
+import { offsetDate, StayMonth, useNightCalendar } from "@/components/booking/stay-calendar";
 import { BookingIntentContext } from "./booking-intent-context";
 import "./stay-planner.css";
 
@@ -42,6 +42,7 @@ function StayPlanner({ onClose }: { onClose: () => void }) {
   const [month, setMonth] = useState((checkIn || today).slice(0, 7));
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
   const earliest = departure ? offsetDate(checkIn, 1) : today;
+  const { nights: priced } = useNightCalendar(month, guests, today);
 
   function pick(date: string) {
     if (departure) {
@@ -83,7 +84,8 @@ function StayPlanner({ onClose }: { onClose: () => void }) {
       </div>
       <StayMonth month={month} onMonth={setMonth} start={checkIn} end={checkOut} activeDate={(departure ? checkOut : checkIn) || earliest}
         min={earliest}
-        max={departure ? offsetDate(checkIn, 365) : lastArrival} onPick={pick} />
+        max={departure ? offsetDate(checkIn, 365) : lastArrival} onPick={pick}
+        nights={priced} checkOutFrom={departure ? checkIn : undefined} />
       <div className="planner-guests" role="group" aria-label="Guests">
         <span>Guests</span>
         <button type="button" aria-label="Remove a guest" disabled={guests <= 1} onClick={() => setGuests(guests - 1)}><Minus size={20} /></button>

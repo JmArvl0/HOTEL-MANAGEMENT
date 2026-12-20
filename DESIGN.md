@@ -57,6 +57,9 @@ Guest reviews in the booking flow use `components/booking/booking-trust`: amber
 stars (#b45309), a Playfair score, white 12px cards, a sideways snap row on
 phones. Ways to pay sit under the booking terms as small bordered chips with the
 GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
+The stay calendar shows each day's lowest nightly rate under the date (10.5px,
+pine green) and “Full” in amber with the date struck through; day cells grow to
+50px rounded squares when prices are on and a one-line legend sits above Cancel.
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 Room search results on phones use compact cards (108px photo beside the
 name and facts) under a sticky results bar with 44px bed and availability

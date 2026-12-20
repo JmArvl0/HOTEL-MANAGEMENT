@@ -1103,6 +1103,12 @@ remains pending because Computer Use stopped on browser URL-confidence policy.
 A **guest** books online, signed in or without an account (see step 3). Flow: **Search → Dates/Guest details → Review → Payment link →
 Confirmation**, wired through search-params → a server-issued **hold token** → reservation id.
 
+0. **Date picker prices** — the stay calendar (search form and homepage planner) reads
+   `GET /api/booking/calendar?start&days≤42&guests` (public, read-only, 60s cache;
+   `lib/booking-calendar`): per night, free rooms of types that fit the party (same
+   `countAvailableUnits` rule as search) and the lowest active nightly rate among them. Days show
+   ₱5.8k-style prices or “Full”; full nights stay pickable (estimates only). While choosing
+   check-out, dates after the first full night are marked. Up to 548 days ahead.
 1. **Search** (`/booking/search`) — dates + guest count, zod-validated (`searchSchema`): check-in not
    in the past, check-out after check-in, 1–8 guests. Availability is computed server-side
    (`lib/booking.getAvailability` → `countAvailableUnits`): per room type, the **minimum free
