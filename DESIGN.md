@@ -1327,6 +1327,18 @@ UPDATE 2026-12-04 - Guest profile views no longer offer Book again. Customers
 choose new stays through the guest booking flow; staff still have the separate
 Reservations workflow.
 
+UPDATE 2026-12-21 - Haven Operations Hub (2P) uses a role-scoped workload
+brief and a mobile section picker. Keep the operating date and close status
+on a flat surface. Use labeled icons and horizontal separators in attention
+and audit lists. Avoid gradient banners and colored left borders in both
+themes. Present explicit staff row actions as visible buttons, with one
+keyboard target for a row that performs one action. Group Department follow-ups
+by urgency in Manila time. Keep recorded attendance distinct from physical presence.
+Compare system occupancy with the observation before resolving an issue.
+Separate required checks from advisories. Reconfirm the business date before
+close and show the resulting profile before identity merge. Only confirmed
+server outcomes receive success feedback.
+
 UPDATE 2026-12-20 - Haven Dispatch (2O) uses the shared workload cards and
 staff Inbox. Group the queue by urgency and hotel time. Keep the selected
 leg prominent with an origin, destination and time for each direction.

@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Haven Operations Hub 2P (2026-12-21, local)
+
+Role-scoped brief, follow-up agenda, emergency register, investigation comparison,
+day-close safeguards, fee directory and merge review are implemented. The
+redesign uses flat summaries, a sortable agenda and inline pair reviews. Browser
+checks used offline samples only. No database work for 2P. Separate concurrent
+Fleet work is outside this scope. See [[2026-12-21 - Haven Operations Hub 2P]].
+
 ## Haven Dispatch 2O (2026-12-20, local)
 
 Transportation uses shared workload cards, Inbox, mobile Focus and versioned

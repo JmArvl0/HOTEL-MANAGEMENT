@@ -3041,8 +3041,13 @@ local migration files, combined with the hotel files above, and pushed with
 `docs/qa/staff-walkthrough-2026-11-03.md` remains the evidence for the local
 staff walkthrough that preceded it.
 
-- **Hotel Operations** is available to Front Desk, Housekeeping, Maintenance,
-  Accounting, Manager and Owner through existing role shells. Handover records have
+- **Hotel Operations** (Haven Operations Hub) gives Front Desk, Manager and Owner a
+  workload overview, in-house register, room issues, day close and fee catalog.
+  Housekeeping and Maintenance go directly to Department follow-ups. This agenda
+  uses `/api/staff/handover`, separate from Operational Handover acknowledgements
+  at `/api/staff/handovers`. Only Front Desk investigates and resolves room issues.
+  Manager and Owner have identity review. Owner enters via Operations.
+  Handover records have
   department/person ownership, due time, scoped room/reservation/guest/task links,
   versioned edits and audit history. Resolving and archiving are separate actions;
   reopen/restore preserves history. Guest links stay with Front Desk/Management.
@@ -3063,7 +3068,7 @@ staff walkthrough that preceded it.
   they are never invented from the reservation's full stay. Ordinary early checkout
   ends the physical segment without silently changing contracted prices/stay dates.
 - **Operating date** starts on the current hotel-local day when an assigned Manager or
-  an existing Accounting operator activates it. Booking expiry, security and calendar clocks stay real-time.
+  the Owner activates it. Booking expiry, security and calendar clocks stay real-time.
   New payments, charges, adjustments, refunds and invoices receive server-owned
   posting dates; previously posted history remains NULL/pre-cutover. Corrections use
   existing authorized ledger workflows on the current open day, with no backdating
@@ -3078,7 +3083,7 @@ staff walkthrough that preceded it.
   transport flows make that formula ambiguous. The duplicate `/api/accounting/night-audit/close`
   route was removed; the UI uses `/api/staff/night-audit/close`. Closing a day, closing a drawer
   and creating a refund request each write a `finance_handoffs` row (§7.4). The Owner can assign
-  two active Managers as primary and backup in **Operations → Operating day & close**.
+  two active Managers as primary and backup in **Operations → Day close**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
   executing `/api/staff/night-audit/close` must still be the Owner or an assigned Manager
@@ -3121,14 +3126,14 @@ staff walkthrough that preceded it.
   collection totals and preserves previously submitted snapshots. These operating
   totals use a separate basis from Finance-recognized revenue. The reporting and
   fiscal decisions pending approval are in `docs/integrations/ENTERPRISE_CONTRACTS.md`.
-- **Closed-day Finance review downloads** are in Accounting → Hotel Operations →
-  Operating day & close. Each saved close offers CSV, Excel and PDF from one
+- **Closed-day Finance review downloads** are in Owner → Operations →
+  Day close. Each saved close offers CSV, Excel and PDF from one
   stable batch reference and its immutable night-audit totals. The
-  Accounting-only `GET /api/accounting/exports` checks the date and format,
+  Owner-only `GET /api/accounting/exports` checks the date and format,
   serves a private attachment, and audits issuance. The CSV uses integer
   centavos. The review package excludes guest data and carries no confirmation
   of Finance import or journal posting.
-- **Optional fee templates** are Accounting-maintained with no seeded property fees.
+- **Optional fee templates** are Owner-maintained with no seeded property fees.
   Front Desk obtains a server quote and posts its version/quantity through the
   existing reservation charge route. The existing `folio_charges` ledger freezes
   catalog code/name/price/quantity/tax evidence. Catalog changes cannot reprice old

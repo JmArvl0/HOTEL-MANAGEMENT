@@ -1,0 +1,255 @@
+.ops-hub { overflow-wrap: anywhere; }
+.ops-hub :is(h2,h3,h4,p) { margin: 0; }
+.ops-hub h2 { font-size: 18px; letter-spacing: -.025em; font-weight: 650; }
+.ops-hub h3 { font-size: 15px; letter-spacing: -.012em; }
+.ops-hub small { font-size: 12px; color: var(--si-muted); }
+.ops-hub > .hotel-ops, .ops-brief > section {
+  padding: clamp(14px,2cqi,24px); background: var(--si-paper); border-radius: 15px;
+  border: 1px solid var(--si-line); min-width: 0;
+}
+.ops-hub .hotel-ops { color: var(--si-fg); }
+.ops-hub :is(.hotel-ops p,.ops-brief p) { color: var(--si-muted); }
+.ops-hub .hotel-ops label { font-weight: 570; }
+.ops-hub .hotel-ops :is(input:not([type=checkbox]),textarea,select,option) {
+  background: var(--si-paper); border-color: var(--si-line); color: var(--si-fg); border-radius: 9px; font-weight: 450;
+}
+.ops-hub .hotel-ops .haven-search-input { display: flex; }
+.ops-hub .hotel-ops .haven-search-input input { padding-inline: 40px; }
+.ops-hub .ops-register .si-tools { gap: 8px; }
+.ops-hub .ops-register .si-tools .si-button { min-height: 44px; }
+.ops-hub .si-heading { border-bottom: 0; padding: 0; }
+.ops-hub .si-heading h2,.ops-hub .si-heading h3 { font-size: 17px; font-weight: 640; }
+.ops-hub .hotel-ops .si-tools .haven-search-input { flex: 1 1 220px; max-width: 460px; }
+.ops-picker { display:none; }
+.ops-zone,.ops-hub .hotel-handover-lane h3,.ops-evidence strong,.ops-pair small,.ops-clear {
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.ops-zone { color: var(--si-muted); font-size: 12px; }
+.ops-hub .si-box,.ops-hub .mod-kpis[data-layout=workload] > .mod-kpi:not(:focus-visible) { box-shadow: none; }
+.ops-nav { display: flex; gap: clamp(12px,2cqi,30px); border-bottom: 1px solid var(--si-line); }
+.ops-nav button {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 2px;
+  color: var(--si-muted); font-size: 13px; font-weight: 560; border: 0; background: transparent;
+  margin-bottom: -1px; border-bottom: 2px solid transparent;
+}
+.ops-nav button[aria-pressed=true] { color: var(--si-fg); border-color: currentColor; }
+.ops-segment { display: inline-flex; gap: 2px; padding: 3px; background: var(--si-soft); border-radius: 9px; }
+.ops-segment button { border: 1px solid transparent; background: transparent; border-radius: 7px; padding: 6px 9px; color: var(--si-muted); font-size: 12px; font-weight: 560; }
+.ops-segment button[aria-pressed=true] { background: var(--si-paper); border-color: var(--si-line); color: var(--si-fg); }
+@container staff-inbox (max-width: 1000px) {
+  .ops-nav button svg { display: none; }
+}
+@container staff-inbox (max-width: 830px) {
+  .ops-nav { gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+}
+.ops-day,.ops-audit-summary,.ops-date,.ops-receipt strong {
+  display: flex; align-items: center; gap: 12px;
+}
+.ops-day,.ops-audit-summary { flex-wrap: wrap; padding-block: 3px; }
+.ops-date,.ops-audit-summary > div { margin-inline-end: auto; }
+.ops-date h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; font-size: 14px; font-weight: 560; letter-spacing: 0; }
+.ops-date time { font-size: 19px; font-weight: 660; letter-spacing: -.03em; }
+.ops-symbol {
+  display: inline-grid; place-items: center; flex: none; width: 36px; height: 36px;
+  color: var(--si-muted);
+}
+.ops-date .ops-symbol { width: 42px; height: 42px; border-radius: 12px; background: var(--si-paper); color: var(--si-fg); border: 1px solid var(--si-line); }
+.ops-close-status,.ops-state {
+  border-radius: 999px;
+  padding: 5px 10px; font-size: 12px; font-weight: 570; background: var(--si-soft); color: var(--si-muted);
+}
+.ops-close-status { display: inline-flex; align-items: center; gap: 7px; background: var(--si-paper); border: 1px solid var(--si-line); color: var(--si-fg); padding: 7px 12px; }
+.ops-close-status svg { flex: none; color: var(--si-green); }
+.ops-close-status[data-blocked=true] svg,.ops-checks[data-required] svg { color: var(--si-red); }
+.ops-state { display: block; justify-self: start; }
+.ops-state::first-letter { text-transform: uppercase; }
+.ops-day small,.ops-row small,.ops-fees small,.ops-audit-summary small { display: block; font-weight: 450; margin-top: 3px; }
+.ops-audit-summary { padding: 14px; background: var(--si-soft); border-radius: 12px; }
+.ops-audit-summary strong { font-size: 15px; }
+.ops-brief { display: grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap: 14px; align-items: start; }
+.ops-brief .si-heading { min-height: 38px; margin-bottom: 10px; }
+.ops-brief .ops-more { margin-top: 12px; }
+.ops-roster .si-button { margin-top: 10px; }
+.ops-brief .ops-symbol { width: 20px; }
+.ops-brief [data-late=true] { color: var(--si-red); }
+.ops-row { display: flex; align-items: center; text-align: left; gap: 14px; justify-content: space-between; width: 100%;
+  padding: 14px 4px; background: transparent; border: 0; border-top: 1px solid var(--si-line);
+  color: inherit; font: inherit; font-size: 14px; font-weight: 600; }
+.ops-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.ops-task { position: relative; }
+.ops-task .si-button { flex: none; min-width: 124px; }
+.ops-task .si-button::after { content: ""; position: absolute; inset: 0; }
+.ops-task .si-button:focus-visible { outline-offset: 3px; }
+.ops-hub .hotel-handover-search { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-hub .hotel-handover-search > * { flex: 1 1 150px; min-width: 0; }
+.ops-hub .hotel-handover-search > :first-child { flex-grow: 2; }
+.ops-hub .hotel-handover-row > svg { opacity: 0; }
+.ops-hub .hotel-handover-row[aria-expanded=true] > svg,.ops-roster details[open] summary > svg { transform: rotate(180deg); }
+.ops-hub .hotel-handover-row:is(:focus-visible,:hover,[aria-expanded=true]) > svg { opacity: 1; }
+.ops-stay { border: 1px solid var(--si-line); border-radius: 11px; padding: 0 14px; }
+.ops-stay summary { padding-block: 14px; cursor: pointer; font-weight: 560; }
+.ops-stay summary b[data-warn=true] { color: var(--si-red); }
+.ops-stay[open] { padding-bottom: 12px; }
+.ops-stay > div,.ops-checks li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--si-line); }
+.ops-roster-stats,.ops-signoff {
+  display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap;
+  background: var(--si-soft); border-radius: 10px; padding: 12px 16px;
+}
+.ops-roster-stats small { margin-inline-start: auto; }
+.ops-roster-stats strong { font-size: 16px; margin-inline-end: 3px; }
+.ops-roster .ops-stay { border: 0; border-radius: 0; border-bottom: 1px solid var(--si-line); padding-inline: 6px; }
+.ops-roster summary {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) 120px 16px;
+  gap: 12px; align-items: center; list-style: none;
+}
+.ops-roster summary::-webkit-details-marker { display: none; }
+.ops-recorded,.ops-room small { color: var(--si-muted); font-weight: 460; }
+.ops-room strong { font-size: 1.15em; display: block; }
+.ops-stay summary b { color: var(--si-green); display: flex; align-items: center; gap: 6px; font-weight: 560; margin: 0; }
+.ops-register[data-emergency=true] { font-size: 17px; }
+.ops-register[data-emergency=true] summary { font-size: 19px; }
+.ops-hub .hotel-ops-list > .ops-investigate {
+  display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr);
+  gap: clamp(18px,3cqi,44px); align-items: start; padding: 20px 0; border-bottom-color: var(--si-line);
+}
+.ops-investigate:has(> small) .ops-evidence { grid-column: 1/-1; }
+.ops-hub .hotel-ops-list > .ops-investigate:has(> small) { gap: 8px; }
+.ops-evidence { display: grid; gap: 6px; min-width: 0; }
+.ops-investigation-form { display: grid; gap: 12px; }
+.ops-investigation-form .si-button { justify-self: start; }
+.ops-clear { padding: 16px 0; }
+.ops-clear svg { color: var(--si-green); }
+.ops-hub .hotel-ops-list small { opacity: 1; color: var(--si-muted); }
+.ops-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-block: 10px; }
+.ops-pair > div { background: var(--si-soft); padding: 14px; border-radius: 10px; }
+.ops-pair > div:last-child strong { color: var(--si-blue); }
+.ops-pair strong { display: block; font-size: 17px; margin-top: 4px; }
+.ops-evidence .ops-pair strong::first-letter { text-transform: uppercase; }
+.ops-hub .ops-investigate textarea { min-height: 72px; }
+.ops-close-grid { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(0,1fr); gap: 16px; }
+.ops-close-grid section { min-width: 0; padding: 16px 18px 4px; border: 1px solid var(--si-line); border-radius: 12px; }
+.ops-close-grid section:only-child { grid-column: 1/-1; }
+.ops-close-grid section h3 { margin-bottom: 14px; }
+.ops-signoff { justify-content: space-between; }
+.ops-checks { padding: 0; margin: 0; list-style: none; }
+.ops-checks li { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: start; gap: 3px 10px; }
+.ops-checks li > svg { flex: none; margin-top: 2px; color: var(--si-blue); }
+.ops-checks li > span { flex: 1; max-width: 80ch; margin-inline-end: auto; line-height: 1.55; }
+.ops-checks button { grid-column: 2; justify-self: start; margin-block: 6px 2px; }
+.ops-hub .ops-audit > .hotel-ops-check,.ops-receipt { padding: 15px; background: var(--si-soft); border-radius: 10px; }
+.ops-receipt { color: var(--si-green); }
+.ops-directory { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,32%); align-items: start; gap: 24px; }
+.ops-directory > :only-child { grid-column: 1/-1; }
+.ops-hub .ops-fees li { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,auto) 80px; border-color: var(--si-line); }
+.ops-hub .ops-fees[data-editable=true] li { grid-template-columns: minmax(0,1fr) minmax(100px,auto) 80px auto; }
+.ops-fees strong { font-size: 14px; }
+.ops-fees b { text-align: right; font-size: 16px; letter-spacing: -.02em; }
+.ops-fees .ops-state[data-active=true] { color: var(--si-green); }
+.ops-fee-form,.ops-merge,.ops-review { padding: 18px; border-radius: 12px; background: var(--si-soft); }
+.ops-fee-form .hotel-ops-fields { display: grid; }
+.ops-hub .ops-fee-form .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-hub .ops-fee-form .si-button { flex: auto; }
+.ops-hub .ops-candidates > li { display: grid; grid-template-columns: 1fr 1fr auto; border-color: var(--si-line); gap: 16px; }
+.ops-matches { display: grid; gap: 10px; }
+.ops-matches strong { font-size: 14px; display: block; }
+.ops-matches small { display: block; margin-top: 3px; }
+.ops-hub .hotel-ops .ops-review { grid-column: 1/-1; grid-template-columns: 1fr 1fr; align-items: start; }
+.ops-review > :is(strong,.btn-row) { grid-column: 1/-1; }
+.ops-hub .ops-merge .guest-merge-preview { padding: 16px; background: var(--si-paper); border-radius: 10px; }
+.ops-comparison { display: grid; gap: 6px; margin-block: 16px; }
+.ops-hub .ops-comparison label { display: grid; grid-template-columns: 1fr 1fr 1fr minmax(160px,1fr); align-items: center; padding: 12px; border-radius: 9px; }
+.ops-comparison label[data-diff=true] { background: var(--si-tint); }
+.ops-comparison span { font-weight: 450; min-width: 0; }
+.ops-hub [role=alert] { color: var(--si-red); }
+@media (hover:hover) {
+  .ops-nav button[aria-pressed=false]:hover { color: var(--si-fg); border-bottom-color: var(--si-muted); }
+  .ops-row:hover,.ops-roster summary:hover { background: var(--si-soft); }
+  .ops-task:hover .si-button { background: var(--si-paper); border-color: var(--si-muted); }
+}
+@container staff-inbox (max-width: 910px) {
+  .ops-directory,.ops-close-grid,.ops-hub .hotel-ops-list > .ops-investigate { grid-template-columns: minmax(0,1fr); }
+  .ops-hub .ops-candidates > li { grid-template-columns: 1fr 1fr; }
+  .ops-candidates .btn-row { grid-column: 1/-1; }
+}
+@container staff-inbox (max-width: 820px) {
+  .ops-brief { grid-template-columns: minmax(0,1fr); }
+  .ops-hub .ops-comparison label { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ops-comparison :is(strong,select) { grid-column: 1/-1; }
+}
+@container staff-inbox (max-width: 600px) {
+  .ops-nav,.ops-zone { display:none; }
+  .ops-hub > .hotel-ops,.ops-brief > section { padding: 14px; }
+  .ops-hub .ops-candidates > li,.ops-hub .hotel-ops .ops-review { grid-template-columns: minmax(0,1fr); }
+  .ops-hub .ops-merge,.ops-hub .ops-merge .guest-merge-preview { padding: 12px; }
+  .ops-segment button { min-height: 44px; font-size: 13px; }
+  .ops-close-status,.ops-state { font-size: 13px; }
+  .ops-roster summary { grid-template-columns: minmax(0,1fr) auto 16px; gap: 4px 8px; }
+  .ops-recorded { grid-column: 1/-1; grid-row: 2; font-size: 13px; }
+  .ops-roster-stats { gap: 6px 12px; }
+  .ops-roster-stats small { margin-inline-start: 0; }
+  .ops-hub .hotel-ops .si-tools > .haven-search-input { flex-basis: 100%; max-width: none; }
+  .ops-picker { display:block; }
+  .ops-picker :is(.haven-select,.haven-select-trigger) { width:100%; min-height:44px; }
+  .ops-day { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
+  .ops-date { grid-column: 1/-1; }
+  .ops-day .ops-close-status { justify-self: start; }
+  .ops-day .si-button { min-height: 44px; }
+  .ops-row { gap: 10px; padding-inline: 0; }
+  .ops-row .ops-symbol { width: 17px; }
+  .ops-hub .hotel-ops :is(input,textarea,select) { font-size: 16px; }
+  .ops-hub .ops-fees li,.ops-hub .ops-fees[data-editable=true] li { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+  .ops-fees .si-button { justify-self: end; }
+  .ops-stay > div { flex-wrap: wrap; }
+  .ops-pair { grid-template-columns: minmax(0,1fr); }
+  .ops-task .si-button { min-width: 112px; padding-inline: 8px; }
+  .ops-brief .ops-more { width: 100%; }
+}
+@container staff-inbox (max-width: 325px) {
+  .ops-task { flex-wrap: wrap; }
+  .ops-task .ops-copy { flex-basis: calc(100% - 30px); }
+  .ops-task .si-button { margin-inline-start: 27px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .ops-nav button,.ops-row { transition: background-color .14s ease,color .14s ease; }
+  .ops-roster summary > svg { transition: transform .14s ease; }
+}
+@media print {
+  .ops-hub:has(.ops-register) > :is(.ops-nav,.si-title), .ops-register .si-tools,.ops-register button { display: none; }
+  .ops-stay { break-inside: avoid; }
+  .ops-register details::details-content { content-visibility: visible; }
+  .ops-register details > div { display:flex!important; }
+}
+
+.ops-hub .hotel-handover { display:grid; gap:14px; min-width:0; }
+.ops-hub :is(.hotel-brief-section-heading,.hotel-handover-footer,.hotel-handover-lane header) {
+  display:flex; gap:10px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+}
+.ops-hub .hotel-handover-search .haven-select-trigger { width:100%; }
+.ops-hub .hotel-handover-toolbar { display:grid; gap:12px; min-width:0; background:var(--si-paper); border:1px solid var(--si-line); padding:14px 16px; border-radius:14px; }
+.ops-hub .hotel-handover-row strong { font-size:14px; font-weight:590; }
+.ops-hub .hotel-brief-section-heading p { color:var(--si-muted); margin-top:4px; }
+.ops-hub .hotel-handover-lane header { padding:14px 18px; }
+.ops-hub .hotel-handover-lane[aria-label="Overdue"] h3,.ops-hub .hotel-overdue { color:var(--si-red); }
+.ops-hub .hotel-handover-lane > ul { list-style:none; padding:0; margin:0; }
+.ops-hub .hotel-handover-row {
+  width:100%; display:grid; align-items:center; grid-template-columns:112px minmax(0,1fr) 120px 16px;
+  gap:12px; text-align:left; background:transparent; color:inherit; font:inherit; border:none;
+  border-top:1px solid var(--si-line); padding:16px 18px; overflow-wrap:anywhere;
+}
+.ops-hub .hotel-handover-due { grid-row:1; grid-column:1; }
+.ops-hub .hotel-handover-row small { display:block; margin-top:4px; }
+.ops-hub .hotel-handover-row:is(:hover,[aria-expanded=true]) { background:var(--si-tint); }
+.ops-hub .hotel-handover-detail:not([hidden]) { display:grid; padding:18px; gap:12px; }
+.ops-hub .hotel-handover-detail dl { display:flex; flex-wrap:wrap; gap:14px; margin:0; }
+.ops-hub .hotel-handover-detail dt { color:var(--si-muted); }
+.ops-hub .hotel-handover-detail dd { margin:4px 0; }
+.ops-hub .hotel-handover-detail p { white-space:pre-wrap; }
+.ops-hub .guest-merge-preview { display:grid; gap:12px; }
+.ops-hub .hotel-ops .hotel-ops-check { display:flex; align-items:center; }
+@container staff-inbox (max-width:600px) {
+  .ops-hub .hotel-handover-row { grid-template-columns:minmax(0,1fr) auto; padding:14px; }
+  .ops-hub .hotel-handover-due { grid-row:2; }
+  .ops-hub .hotel-handover-summary { grid-column:1/-1; }
+  .ops-hub .hotel-handover-row > svg { display:none; }
+  .ops-hub .hotel-handover-search > :first-child { flex-basis:100%; }
+}
