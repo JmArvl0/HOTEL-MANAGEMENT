@@ -3,7 +3,7 @@
 import { useContext, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, ArrowUpRight, Minus, Plus, X } from "lucide-react";
-import { offsetDate, StayMonth, useNightCalendar } from "@/components/booking/stay-calendar";
+import { minimumStayText, offsetDate, StayMonth, useMinimumStay, useNightCalendar } from "@/components/booking/stay-calendar";
 import { BookingIntentContext } from "./booking-intent-context";
 import "./stay-planner.css";
 
@@ -43,6 +43,8 @@ function StayPlanner({ onClose }: { onClose: () => void }) {
   const nights = checkIn && checkOut ? nightsBetween(checkIn, checkOut) : 0;
   const earliest = departure ? offsetDate(checkIn, 1) : today;
   const { nights: priced } = useNightCalendar(month, guests, today);
+  const minNights = useMinimumStay(checkIn, guests, today);
+  const minimum = departure || nights < minNights ? minimumStayText(checkIn ? minNights : 1) : "";
 
   function pick(date: string) {
     if (departure) {
@@ -69,7 +71,7 @@ function StayPlanner({ onClose }: { onClose: () => void }) {
         <button type="button" aria-label="Close stay planner" onClick={() => dialog.current?.close()}><X size={19} /></button>
       </div>
       <div className="planner-summary" role="status">
-        {nights ? `${nights} ${nights === 1 ? "night" : "nights"}` : departure ? "Choose check-out" : "Choose check-in"} · {guests} {guests === 1 ? "guest" : "guests"}
+        {nights ? `${nights} ${nights === 1 ? "night" : "nights"}` : departure ? "Choose check-out" : "Choose check-in"}{minimum && ` · ${minimum}`} · {guests} {guests === 1 ? "guest" : "guests"}
       </div>
       <div className="planner-dates">
         {[checkIn, checkOut].map((date, i) =>
@@ -85,7 +87,7 @@ function StayPlanner({ onClose }: { onClose: () => void }) {
       <StayMonth month={month} onMonth={setMonth} start={checkIn} end={checkOut} activeDate={(departure ? checkOut : checkIn) || earliest}
         min={earliest}
         max={departure ? offsetDate(checkIn, 365) : lastArrival} onPick={pick}
-        nights={priced} checkOutFrom={departure ? checkIn : undefined} />
+        nights={priced} checkOutFrom={departure ? checkIn : undefined} minNights={minNights} />
       <div className="planner-guests" role="group" aria-label="Guests">
         <span>Guests</span>
         <button type="button" aria-label="Remove a guest" disabled={guests <= 1} onClick={() => setGuests(guests - 1)}><Minus size={20} /></button>

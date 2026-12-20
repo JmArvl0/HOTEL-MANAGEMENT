@@ -1,5 +1,15 @@
 # Current Status
 
+## On a branch: Task 25, stay rules (2026-12-20)
+
+Built on `task-25-stay-rules`, which starts from Task 24's branch. Not merged. Migration
+`20261220020000_stay_rules` is NOT applied; it goes after Task 24's. Details: [[2026-12-20 - Task 25 Stay Rules]].
+
+## On a branch: Task 24, promo codes (2026-12-20)
+
+Built on `task-24-promo-codes`, not merged. Migration `20261220010000_promo_codes` is NOT applied; apply it
+before deploying the code. Details: [[2026-12-20 - Task 24 Promo Codes]].
+
 ## Merged to main, not deployed: plan tasks 13-18, 22, 23, 35-40 (2026-12-20)
 
 Main `741e25b0` has every task branch listed in [[2026-12-19 - Plan Tasks 13-40 Branches]], merged with the

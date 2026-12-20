@@ -13,6 +13,7 @@ import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
 import { getPreArrivalOptions } from "@/lib/inventory-request-options";
 import { getBreakfastChoice } from "@/lib/breakfast-server";
 import { breakfastOfferId } from "@/lib/breakfast";
+import { bookedPromo } from "@/lib/promo-codes";
 import "@/components/customer/breakfast-pass.css";
 import "./details.css";
 export default async function DetailsPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -34,6 +35,8 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
  // the saved profile — hold resubmission then behaves exactly like a fresh submission.
  const hold=holdFromSearch&&session?await getOwnedHold(holdFromSearch,session.user.id):null;
  const usableHold=hold&&hold.status==="active"&&new Date(hold.expires_at)>new Date()&&hold.selected_room_id===(raw.roomId??null)&&hold.room_type===room.name&&hold.check_in===search.data.checkIn&&hold.check_out===search.data.checkOut&&hold.guest_count===search.data.guests?hold:null;
+ // A stay rule closes these dates. A live hold for the same stay may still be edited, as in the database.
+ if(room.stayBlock&&!usableHold)redirect(`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({checkIn:search.data.checkIn,checkOut:search.data.checkOut,guests:String(search.data.guests)})}`);
  const selectedRoom=raw.roomId?(await getExactRooms(roomType,search.data,usableHold?.token,session?.user.id)).find(r=>r.id===raw.roomId):null;
  if(raw.roomId&&(!selectedRoom||!selectedRoom.available))redirect(`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({...search.data,guests:String(search.data.guests),changed:"1"})}`);
  const profile=session?await getGuestProfile(session.user.id,session.user.email):null;const names=(session?.user.name??"").trim().split(/\s+/);const profileDefaults={firstName:profile?.first_name??names[0]??"",lastName:profile?.last_name??names.slice(1).join(" "),email:profile?.email??session?.user.email??"",mobile:profile?.phone??"",address:profile?.address??"",nationality:profile?.nationality??"",specialRequests:profile?.special_requests??""};
@@ -42,7 +45,8 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
  const initialArrival=usableHold?.expected_arrival??"";const initialTransport=usableHold?(usableHold.transportation_preferences as Parameters<typeof GuestDetailsForm>[0]["initialTransport"]):null;
   const policy=await getOperationalPolicy();
   const preArrival=await getPreArrivalOptions();
-  const quote = calculateReservationDeposit(room.subtotal, await getDepositPolicy());
+  const depositPolicy = await getDepositPolicy();
+  const quote = calculateReservationDeposit(room.subtotal, depositPolicy);
   if (!(await bookingCheckoutEnabled()) || quote.requiredDeposit <= 0) {
     return <BookingPageFrame session={session}><PaymentRecovery title="Online checkout unavailable" detail="Contact Front Desk for help reserving this room." /></BookingPageFrame>;
   }
@@ -61,6 +65,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
        checkInFrom={displayTime(policy.checkInTime)} defaults={defaults} initialRequests={initialRequests}
        initialArrival={initialArrival} initialTransport={initialTransport} preArrival={preArrival} breakfast={breakfast}
        initialBreakfast={Boolean(usableHold?.breakfast_snapshot || (offerFromSearch && offerFromSearch === breakfast?.id))}
+       initialPromo={usableHold && bookedPromo(usableHold)} depositPolicy={depositPolicy}
        intro={<>
          <h1>Guest details</h1>
          {session && selectedRoom && <p><strong>Room {selectedRoom.number} · {room.name}</strong></p>}

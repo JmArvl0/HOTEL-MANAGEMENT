@@ -5,6 +5,9 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { guestDetailsSchema, hotelToday, searchSchemaFor } from "@/lib/booking";
+import { authRequestBudget } from "@/lib/auth-request-budget";
+import { promoReason, promoReasonMessage } from "@/lib/promo-codes";
+import { stayBlockFromError, stayBlockMessage } from "@/lib/stay-rules";
 import { hotelBreakfastEnabled } from "@/lib/breakfast-server";
 import { supabase } from "@/lib/supabase";
 import { findUnavailableSelections, getPreArrivalOptions, PRE_ARRIVAL_UNAVAILABLE_MESSAGE } from "@/lib/inventory-request-options";
@@ -69,6 +72,13 @@ export async function POST(request: Request) {
     if (details.breakfastOfferId && (!details.roomId || !hotelBreakfastEnabled())) {
       return publicJson({ error: "Breakfast is unavailable. Review the current room offer.", code: "BREAKFAST_UNAVAILABLE" }, { status: 409 });
     }
+    if (details.promoCode) {
+      const budget = await authRequestBudget("promo_code", session.user.id, request.headers);
+      if (budget !== "allowed") {
+        const error = budget === "limited" ? "Too many codes tried. Try again in an hour, or continue without a code." : "We couldn't check this code. Please try again.";
+        return publicJson({ error, code: "PROMO_CHECK_LIMIT", outcome: "rejected" }, { status: budget === "limited" ? 429 : 503 });
+      }
+    }
     const { data, error } = await supabase.rpc("create_booking_hold_attempt", {
       p_user: session.user.id, p_attempt: attempt.data.attemptId, p_details: bookingDetails, p_breakfast_enabled: hotelBreakfastEnabled(),
     });
@@ -79,6 +89,10 @@ export async function POST(request: Request) {
           code: "HOLD_LIMIT_REACHED",
         }, { status: 429 });
       }
+      const promo = promoReason(error.message);
+      if (promo) return publicJson({ error: promoReasonMessage(promo), code: promo }, { status: 409 });
+      const block = stayBlockFromError(error.message);
+      if (block) return publicJson({ error: stayBlockMessage(block), code: block.reason }, { status: 409 });
       const conflicts: Record<string, string> = {
         ROOM_TYPE_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",
         EXACT_ROOM_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",

@@ -3,6 +3,7 @@ import { ArrowRight, Banknote, CheckCircle2, ChevronDown, CircleAlert, CreditCar
 import { Modal } from "@/components/ui/Modal";
 import type { RecordItem } from "@/lib/types";
 import { formatStayDate } from "@/lib/format";
+import { bookedPromo } from "@/lib/promo-codes";
 import "./desk-finance.css";
 
 const currency = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" });
@@ -35,6 +36,7 @@ type FolioProps = { invoice: RecordItem | null; reservation: RecordItem };
 export function FolioSummary({ invoice, reservation, children, compact }: FolioProps & { children?: ReactNode; compact?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const balance = folioAmount(invoice?.balance);
+  const promo = bookedPromo(reservation);
   const settled = balance === 0;
   const Icon = settled ? CheckCircle2 : CircleAlert;
   const title = balance === null ? "Balance unavailable" : settled ? "Settled" : "Balance due";
@@ -51,7 +53,7 @@ export function FolioSummary({ invoice, reservation, children, compact }: FolioP
         <div><dt>Applied payments</dt><dd>{deskMoney(invoice?.paid)}</dd></div>
         <div><dt>Folio credit</dt><dd>{deskMoney(invoice?.credit_balance)}</dd></div>
       </dl>
-      <div className="desk-baseline">Original stay {deskMoney(reservation.total)} · Required deposit {deskMoney(reservation.deposit_required)}</div>
+      <div className="desk-baseline">Original stay {deskMoney(reservation.total)}{promo && ` after promo ${promo.code} (${deskMoney(-promo.discount)})`} · Required deposit {deskMoney(reservation.deposit_required)}</div>
       {children}
     </section>
   );

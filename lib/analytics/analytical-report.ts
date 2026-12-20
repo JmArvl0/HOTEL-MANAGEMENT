@@ -4,6 +4,7 @@ import { shiftDate } from "./types";
 import { isCalendarDate } from "@/lib/input-validation";
 import type { ManagerContext } from "@/lib/manager-route";
 import { readAllRows } from "@/lib/read-all-rows";
+import { netFrozenRates, type FrozenStay } from "@/lib/rate-plans";
 
 export type ReportRange = { from: string; through: string };
 export type NightAudit = { business_date: string; snapshot: { bookedNights?: number; serviceableCapacity?: number; roomAccrual?: number | null; capacityBasis?: string } };
@@ -29,7 +30,7 @@ export function auditPerformance(nights: NightAudit[], expected: number) {
 }
 
 type Reservation = { id: string; room_type: string; source: string | null; status: string; check_in: string; check_out: string;
-  created_at: string; checked_in_at: string | null; checked_out_at: string | null; nightly_rates: unknown };
+  created_at: string; checked_in_at: string | null; checked_out_at: string | null } & FrozenStay;
 type Request = { id: string; created_at: string; completed_at: string | null };
 type Event = { id: string; entity_id: string; created_at: string; action: string };
 type Task = { id: string; reservation_id: string | null; created_at: string; completed_at: string; inspected_at: string | null; inspection_status: string };
@@ -59,7 +60,7 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
   const [audits, actuals, bookings, payments, tasks, requests, events, repairs, forecasts] = await Promise.all([
     readAllRows<NightAudit>(() => db.from("hotel_night_audits").select("business_date,snapshot").gte("business_date", previous.from).lte("business_date", through), "business_date"),
     readRecordedOccupancy(previous.from, through),
-    readAllRows<Reservation>(() => db.from("reservations").select("id,room_type,source,status,check_in,check_out,created_at,checked_in_at,checked_out_at,nightly_rates")
+    readAllRows<Reservation>(() => db.from("reservations").select("id,room_type,source,status,check_in,check_out,created_at,checked_in_at,checked_out_at,nightly_rates,discount_amount,promo_snapshot")
       .or(`and(created_at.gte.${lower},created_at.lt.${upper}),and(check_in.lte.${through},check_out.gte.${from}),and(checked_out_at.gte.${lower},checked_out_at.lt.${upper})`)),
     readAllRows<Payment>(() => db.from("payments").select("id,purpose,amount,verified_at,created_at,operating_date").eq("status", "paid")
       .or(`and(operating_date.gte.${previous.from},operating_date.lte.${through}),and(operating_date.is.null,verified_at.gte.${lower},verified_at.lt.${upper}),and(operating_date.is.null,verified_at.is.null,created_at.gte.${lower},created_at.lt.${upper})`)),
@@ -106,6 +107,7 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
     if (Array.isArray(stay.nightly_rates)) for (const entry of stay.nightly_rates) {
       if (entry && typeof (entry.date ?? entry.night) === "string" && entry.rate != null && Number.isFinite(Number(entry.rate))) rates.set(entry.date ?? entry.night, Number(entry.rate));
     }
+    if (Number(stay.discount_amount) > 0) for (const night of netFrozenRates(stay)) rates.set(night.date, night.rate);
     for (let date = stay.check_in > from ? stay.check_in : from; includes(date) && date < stay.check_out; date = shiftDate(date, 1)) {
       if (!byDate.has(date)) continue;
       group.bookedNights++;

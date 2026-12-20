@@ -22,3 +22,11 @@
   .stay-calendar-grid button.has-night small { transition: opacity .18s ease-out; }
 }
 .stay-calendar-grid button .stay-day { padding: 0; font-size: inherit; color: inherit; }
+
+/* Stay rules: closed to arrival, and check-out dates before the minimum stay. */
+.stay-calendar-grid button[aria-disabled="true"] { cursor: not-allowed; }
+.stay-calendar-grid button[aria-disabled="true"]:not([aria-pressed="true"]) .stay-day { color: #6b716d; }
+.stay-calendar-grid button.is-closed { background: repeating-linear-gradient(135deg, transparent 0 4px, #0c1b310f 4px 6px); }
+.stay-calendar-grid button.has-night.is-closed small { display: grid; place-items: center; color: #6b716d; }
+.stay-calendar-panel p.stay-month-key, .stay-planner p.stay-month-key { display: flex; align-items: center; gap: 7px; margin: 6px 0 0; padding: 4px 0; font-size: 12.5px; line-height: 1.4; color: #4f5a53; }
+.stay-month-key svg { flex: none; }

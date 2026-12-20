@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { CreditCard, LogIn, LogOut, Moon, ReceiptText, Tag, Users, Wallet } from "lucide-react";
+import { BadgePercent, CreditCard, LogIn, LogOut, Moon, ReceiptText, Tag, Users, Wallet } from "lucide-react";
 import { formatPeso, formatStayDate } from "@/lib/format";
 import { roomPhotosFor } from "@/lib/room-images";
 import type { NightlyRate } from "@/lib/rate-plans";
 import { RoomPhotoTrigger } from "@/components/booking/room-photo-lightbox";
 import { RoomPhoto } from "@/components/booking/room-photo";
 
+/** A negative amount is a reduction, such as a promo code. */
 export type StayLine = { label: string; amount: number };
 
 /** Shared customer booking stay-summary card (authoritative: Booking Review visual).
@@ -121,7 +122,7 @@ export function BookingStaySummary({
           {(lines ?? []).map((line) => (
             <div key={line.label}>
               <dt>
-                <ReceiptText size={14} aria-hidden="true" /> {line.label}
+                {line.amount < 0 ? <BadgePercent size={14} aria-hidden="true" /> : <ReceiptText size={14} aria-hidden="true" />} {line.label}
               </dt>
               <dd className="review-stay-amount">{formatPeso(line.amount)}</dd>
             </div>

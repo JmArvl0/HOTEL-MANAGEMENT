@@ -55,6 +55,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Lost & Found", section: "lost_found", roles: ["manager", "front_desk", "housekeeping"], group: "operations" },
   { label: "Staff & Duty", section: "staff_duty", roles: ["manager"], group: "management" },
   { label: "Room Types & Photos", section: "room_types", roles: ["manager"], group: "management" },
+  { label: "Promos & Stay Rules", section: "promo_codes", roles: ["manager"], group: "management" },
   { label: "Transfer Vehicles", section: "transport_services", roles: ["manager"], group: "management" },
   { label: "Request Types", section: "request_types", roles: ["manager"], group: "management" },
   // Visible roles follow lib/analytics/access.ts (Owner and Admin use their own dashboards).

@@ -13,6 +13,7 @@ import {getExactRooms,type ExactRoom} from '@/lib/exact-rooms';
 import {resolveRoomAmenities} from '@/lib/room-amenities';
 import {roomPhotosFor} from '@/lib/room-images';
 import {formatPeso} from '@/lib/format';
+import {stayBlockMessage} from '@/lib/stay-rules';
 import {StaySearchPanel} from '@/components/booking/stay-search-panel';
 import {RoomPhotoTrigger} from '@/components/booking/room-photo-lightbox';
 import {RoomPhoto} from '@/components/booking/room-photo';
@@ -42,7 +43,8 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  const photos=roomPhotosFor(room.photos,room.name);const capacity=!!stay&&stay.guests<=room.maxGuests;
  const checkoutOpen=stay ? await bookingCheckoutEnabled() : false;
  const breakfast=stay&&capacity&&priced ? await getBreakfastChoice(room.id,stay.checkIn,stay.checkOut,stay.guests,priced.subtotal) : null;
- const availableCount = choices.filter(choice => choice.available && capacity).length;
+ const ruleText = priced?.stayBlock ? stayBlockMessage(priced.stayBlock) : "";
+ const availableCount = choices.filter(choice => choice.available && capacity && !ruleText).length;
  const resultCount = stay ? availableCount : choices.length;
  const illustrative = !room.photos.some(url => url.trim());
  const compareHref = stay ? `/booking/search?${new URLSearchParams({ ...stay, guests: String(stay.guests) })}` : "/booking/search";
@@ -117,7 +119,12 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
        {!stay && <p role="status">Choose your dates to see which rooms are available.</p>}
        {stay && !capacity && <p role="alert">This type accommodates up to {room.maxGuests} guests. Adjust your party size or <Link href={compareHref}>choose another type</Link>.</p>}
        {stay && availableCount > 0 && !canPay && <p role="status" className="booking-checkout-notice">Online checkout is unavailable. <Link href="/#contact">Contact Front Desk to book an available room.</Link></p>}
-       {stay && capacity && !error && availableCount === 0 && <div className="booking-empty" role="status">
+       {stay && capacity && !error && ruleText && <div className="booking-empty" role="status">
+         <h2>{ruleText}</h2>
+         <p>Change your dates to book this room type, or see which other types take this stay.</p>
+         <div className="room-actions"><ChooseDatesButton label="Edit stay dates" /><Link className="btn btn-soft" href={compareHref}>Compare room types</Link></div>
+       </div>}
+       {stay && capacity && !error && !ruleText && availableCount === 0 && <div className="booking-empty" role="status">
          <h2>No rooms of this type are available</h2>
          <p>Try other dates or compare all room types for your stay.</p>
          <div className="room-actions"><ChooseDatesButton label="Edit stay dates" /><Link className="btn btn-soft" href={compareHref}>Compare room types</Link></div>
@@ -126,14 +133,15 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
        {error ? <div role="alert"><p>Live rooms are temporarily unavailable.</p>
          <Link href={`${roomPath}?${new URLSearchParams(raw as Record<string, string>)}`}>Try again</Link>
        </div> : <div className="exact-room-grid">{choices.map(choice => {
-         const available = !!stay && capacity && choice.available;
+         const available = !!stay && capacity && choice.available && !ruleText;
+         const status = !stay ? "Check dates" : available ? "Available" : ruleText && choice.available ? "Not for these dates" : "Unavailable";
          const href = bookingLink(choice.id, breakfast?.mode === "included" ? breakfast.id : undefined);
          return <article key={choice.id} className={`exact-room-card${stay && !available ? ' is-unavailable' : ''}`}>
            <div className="exact-room-heading">
              <h3>Room {choice.number}</h3>
              <span><Layers size={15} aria-hidden="true" /> Floor {choice.floor}</span>
            </div>
-           <span className="exact-status" data-available={available}>{!stay ? "Check dates" : available ? "Available" : "Unavailable"}</span>
+           <span className="exact-status" data-available={available}>{status}</span>
            <details>
              <summary>Room amenities <ChevronDown size={16} aria-hidden="true" /></summary>
              <p>{choice.amenities.join(" · ") || "Ask Front Desk about amenities."}</p>
@@ -146,7 +154,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
                </div>
              ) : <Link className="btn btn-accent" href={href}>Book Room {choice.number}{breakfast?.mode === "included" ? " · breakfast included" : ""} <ArrowRight size={17} aria-hidden="true" /></Link>
              : available ? <Link className="btn btn-soft" href="/#contact">Contact Front Desk to book</Link>
-             : <button className="btn" disabled>Unavailable</button>}
+             : <button className="btn" disabled>{status}</button>}
            </div>
          </article>;
        })}</div>}

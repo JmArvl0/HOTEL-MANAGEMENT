@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ArrowRight, BedDouble, Check, Ruler, Users } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarX2, Check, Ruler, Users } from "lucide-react";
 import { publicDepositEstimate, type RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
 import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import { formatPeso } from "@/lib/format";
 import { RatingBadge } from "@/components/booking/booking-trust";
 import type { RatingSummary } from "@/lib/stay-reviews";
 import { type AvailableRoomType, type RoomTypeSummary, type DepositPolicy } from "@/lib/booking";
+import { isBookable, stayBlockMessage } from "@/lib/stay-rules";
 import { RoomDetailsButton } from "@/components/booking/room-details";
 import { ChooseDatesButton } from "@/components/booking/choose-dates-button";
 import { RoomPhotoTrigger } from "@/components/booking/room-photo-lightbox";
@@ -59,8 +60,9 @@ export function RoomResults({
     const priced = "availableUnits" in room;
     const deposit = priced && depositPolicy ? publicDepositEstimate(room.subtotal, depositPolicy) : null;
     const soldOut = priced && room.availableUnits <= 0;
+    const ruleText = priced && !soldOut && room.stayBlock ? stayBlockMessage(room.stayBlock) : "";
     const isLow = priced && !soldOut && room.availableUnits <= 2;
-    const chipModifier = !priced ? " is-browse" : soldOut ? " is-off" : isLow ? " is-low" : "";
+    const chipModifier = !priced ? " is-browse" : soldOut || ruleText ? " is-off" : isLow ? " is-low" : "";
     const photo = roomPrimary(room.photos, room.name);
     const focused = focusRoomType === room.name;
     const extraAmenities = Math.max(0, room.amenities.length - CARD_AMENITY_LIMIT);
@@ -73,7 +75,7 @@ export function RoomResults({
         {photo ? <RoomPhoto src={photo} alt={room.photos.length ? `${room.name} room type` : "Illustrative hotel room"} fill sizes="(max-width: 820px) 100vw, 480px" /> : null}
         {photo ? <RoomPhotoTrigger photos={roomPhotosFor(room.photos, room.name)} roomName={room.name} /> : null}
         {photo && room.photos.length === 0 && <small className="room-photo-source">Illustrative photo</small>}
-        <span className={`room-availability-chip${chipModifier}`}>{priced ? (soldOut ? "Unavailable" : `${room.availableUnits} available`) : "Check dates"}</span>
+        <span className={`room-availability-chip${chipModifier}`}>{priced ? (soldOut ? "Unavailable" : ruleText ? "Date limit" : `${room.availableUnits} available`) : "Check dates"}</span>
         {room.photos.length > 1 ? <small className="room-photo-count">{room.photos.length} photos</small> : null}
       </div>
       <div className="available-room-copy">
@@ -83,6 +85,7 @@ export function RoomResults({
         <p className="room-description">{room.description}</p>
         <div className="room-facts"><span><Users size={15} aria-hidden="true" />Up to {room.maxGuests}</span><span><BedDouble size={15} aria-hidden="true" />{room.beds}</span>{room.sizeSqm && <span><Ruler size={15} aria-hidden="true" />{room.sizeSqm} m²</span>}</div>
         <ul className="room-amenities" aria-label={`${room.name} amenities preview`}>{room.amenities.slice(0, CARD_AMENITY_LIMIT).map((amenity) => <li key={amenity}><Check size={13} aria-hidden="true" />{amenity}</li>)}{extraAmenities > 0 && <li className="room-amenities-more">+{extraAmenities} more</li>}</ul>
+        {ruleText && <p className="room-stay-rule"><CalendarX2 size={15} aria-hidden="true" />{ruleText}</p>}
         <div className="room-rate">
           {priced ? (
             <span className="room-price">
@@ -99,6 +102,8 @@ export function RoomResults({
             {priced ? (
               soldOut ? (
                 <button type="button" className="btn btn-accent" disabled>Unavailable</button>
+              ) : ruleText ? (
+                <ChooseDatesButton label="Change dates" />
               ) : (
                 <Link className="btn btn-accent" href={hrefFor(room.name)}>Choose this type <ArrowRight size={16} aria-hidden="true"/></Link>
               )
@@ -115,7 +120,7 @@ export function RoomResults({
     {resultSummary ? <RoomOrder summary={resultSummary} options={rooms.map((room, i) => ({
       price: "availableUnits" in room ? room.subtotal : room.nightlyRate,
       capacity: room.maxGuests,
-      soldOut: "availableUnits" in room && room.availableUnits <= 0,
+      soldOut: "availableUnits" in room && !isBookable(room),
       beds: room.beds,
       card: cards[i],
     }))} /> : <div className="availability-grid">{cards}</div>}

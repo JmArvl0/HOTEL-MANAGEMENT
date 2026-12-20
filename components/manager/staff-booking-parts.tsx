@@ -3,6 +3,7 @@ import Image from "next/image";
 import { BedDouble, CalendarDays, Check, Minus, Pencil, Plus, UserRound } from "lucide-react";
 import type { AvailableRoomType } from "@/lib/booking";
 import { formatPeso } from "@/lib/format";
+import { stayBlockMessage } from "@/lib/stay-rules";
 import styles from "./staff-booking-dialog.module.css";
 
 export function GuestIdentity({ name, contact, children }: { name: string; contact: string; children?: ReactNode }) {
@@ -65,6 +66,7 @@ export function RoomChoices({ rooms, value, onSelect }: {
         <strong>{type.name}</strong>
         <small>{type.beds} · Sleeps {type.maxGuests}</small>
         <small className={styles.stock}>{type.availableUnits} available</small>
+        {type.stayBlock && <small className={styles.rule}>{stayBlockMessage(type.stayBlock)}</small>}
       </span>
       <span className={styles.price}>
         <strong>{formatPeso(type.subtotal)}</strong>

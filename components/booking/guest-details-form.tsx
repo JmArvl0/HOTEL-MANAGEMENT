@@ -17,12 +17,16 @@ import { RideLocationField } from "@/components/customer/ride-location-field";
 import { RideScheduleField } from "@/components/customer/ride-schedule-field";
 import { editableFleetRideNotes, readFleetOptions, vehicleSeatOptions } from "@/lib/fleet-pickup-input";
 import { BookingStaySummary } from "@/components/booking/booking-stay-summary";
+import { PromoCodeField } from "@/components/booking/promo-code-field";
+import { promoLines, promoReason, promoReasonMessage, type AppliedPromo } from "@/lib/promo-codes";
+import { publicDepositEstimate } from "@/lib/public-booking-information";
+import type { DepositPolicy } from "@/lib/booking";
 import { BookingProgress } from "@/components/booking/booking-progress";
 import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
 import { BOOKING_LEAVE_EVENT, canLeaveBooking } from "@/lib/booking-leave";
 import { discardGuestDetailsDraft, guestDetailsEntry, readGuestDetailsDraft, saveGuestDetailsDraft, type GuestDetailsDraft } from "@/lib/guest-details-draft";
 
-type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary> };
+type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; initialPromo?: AppliedPromo | null; depositPolicy?: DepositPolicy; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary> };
 
 const SERVICE_OPTIONS = [
   { value: "PICKUP", label: "Pickup to the hotel" },
@@ -50,7 +54,7 @@ export function GuestDetailsForm(props: Props) {
   return <GuestDetailsFields key={draft ? "restored" : "initial"} {...props} draft={draft} onEdit={() => { edited.current = true; }} />;
 }
 
-function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, roomId, holdToken, roomType, checkIn, checkOut, guests, checkInFrom, defaults, initialRequests = [], initialArrival = "", initialTransport = null, preArrival, breakfast, initialBreakfast, intro, summary }: Props & { draft?: GuestDetailsDraft; onEdit: () => void }) {
+function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, roomId, holdToken, roomType, checkIn, checkOut, guests, checkInFrom, defaults, initialRequests = [], initialArrival = "", initialTransport = null, preArrival, breakfast, initialBreakfast, initialPromo = null, depositPolicy, intro, summary }: Props & { draft?: GuestDetailsDraft; onEdit: () => void }) {
   const router = useRouter(); const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
   const [fields, setFields] = useState<FormFieldErrors>({});
   const values = draft?.values;
@@ -71,6 +75,20 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
   const fieldError = (field: string) => <FormFieldError errors={fields} field={field} prefix={prefix} />;
   const [withBreakfast, setWithBreakfast] = useState(breakfast?.mode === "included" || (values?.breakfast ? values.breakfast === "with" : Boolean(initialBreakfast)));
   const selectedBreakfast = withBreakfast ? breakfast : null;
+  // A restored draft keeps the code from its hold; any other typed code is checked again.
+  const keepsPromo = !draft || values?.promoCode === initialPromo?.code;
+  const [promo, setPromo] = useState<AppliedPromo | null>(keepsPromo ? initialPromo : null);
+  const roomTotal = summary?.total ?? breakfast?.roomTotal ?? 0;
+  // The room hold sets the real total and deposit. These figures only show what to expect.
+  const price = (total: number, deposit: number, balance: number) => {
+    if (!promo || !depositPolicy) return { total, deposit, balance };
+    const reduced = total - promo.discount;
+    const due = publicDepositEstimate(reduced, depositPolicy) ?? 0;
+    return { total: reduced, deposit: due, balance: reduced - due };
+  };
+  const breakfastPrice = breakfast && (withBreakfast ? price(breakfast.total, breakfast.deposit, breakfast.balance) : price(breakfast.roomTotal, breakfast.roomDeposit, breakfast.roomBalance));
+  const setPromoError = (message: string) => setFields(current => message ? { ...current, promoCode: message }
+    : Object.fromEntries(Object.entries(current).filter(([key]) => key !== "promoCode")));
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
@@ -148,9 +166,14 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       setFields(errors); setError("Please check the highlighted details."); focusFirstFormError(formElement, errors); return;
     }
     const field = (key: string) => String(form.get(key) ?? "");
+    if (!promo && field("promoCode").trim()) {
+      const errors = { promoCode: "Apply this code or clear it to continue." };
+      setFields(errors); setError("Please check the highlighted details."); focusFirstFormError(formElement, errors); return;
+    }
     const payload: Record<string, unknown> = {
       roomId, holdToken, roomType: field("roomType"), checkIn: field("checkIn"), checkOut: field("checkOut"),
       breakfastOfferId: withBreakfast ? breakfast?.id : undefined,
+      promoCode: promo?.code,
       guests: Number(field("guests")), firstName: field("firstName"), lastName: field("lastName"),
       email: field("email"), mobile: field("mobile"), address: field("address"), nationality: field("nationality"),
       expectedArrival: field("expectedArrival"),
@@ -239,7 +262,10 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
         body: JSON.stringify({ ...payload, attemptId }) });
       const body = await readResponse(response);
       if (!response.ok) {
-        const issues = body.fields && typeof body.fields === "object" ? body.fields as FormFieldErrors : {};
+        const refused = promoReason(String(body.code));
+        if (refused) setPromo(null);
+        const issues: FormFieldErrors = refused ? { promoCode: promoReasonMessage(refused) }
+          : body.fields && typeof body.fields === "object" ? body.fields as FormFieldErrors : {};
         setFields(issues);
         setError(Object.keys(issues).length ? "Please check the highlighted details." : userMessage(body.error, "We couldn't confirm your room hold. Try again with the same details to check this booking attempt."));
         focusFirstFormError(formElement, issues);
@@ -277,7 +303,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       </div>}
       <div aria-live="polite">
         {withBreakfast && <p>{breakfast.mode === "included" ? "Included in this offer. " : ""}{breakfast.guests} guests × {breakfast.mornings} {breakfast.mornings === 1 ? "morning" : "mornings"} at {breakfast.venue} · {breakfast.start}–{breakfast.end} hotel time.</p>}
-        <p><strong>Estimated total {formatPeso(withBreakfast ? breakfast.total : breakfast.roomTotal)}</strong> · Deposit {formatPeso(withBreakfast ? breakfast.deposit : breakfast.roomDeposit)} · Balance {formatPeso(withBreakfast ? breakfast.balance : breakfast.roomBalance)}</p>
+        {breakfastPrice && <p><strong>Estimated total {formatPeso(breakfastPrice.total)}</strong> · Deposit {formatPeso(breakfastPrice.deposit)} · Balance {formatPeso(breakfastPrice.balance)}</p>}
       </div>
     </fieldset>}
     <input type="hidden" name="roomType" value={roomType}/><input type="hidden" name="checkIn" value={checkIn}/><input type="hidden" name="checkOut" value={checkOut}/><input type="hidden" name="guests" value={guests}/>
@@ -349,6 +375,9 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       </div>
     </fieldset>
     <label className="booking-form-other"><span>Anything else?</span><small>Optional — tell us more and we will pass it to the front desk.</small><textarea name="specialRequests" defaultValue={values?.specialRequests ?? defaults.specialRequests} maxLength={1000} rows={3} {...fieldProps("specialRequests")} />{fieldError("specialRequests")}</label>
+    {depositPolicy && <PromoCodeField stay={{ roomType, checkIn, checkOut, holdToken }} applied={promo} totalBefore={selectedBreakfast?.total ?? roomTotal}
+      error={fields.promoCode} draftCode={keepsPromo ? undefined : values?.promoCode} disabled={loading}
+      onChange={setPromo} onError={setPromoError} onEdit={recordEdit} />}
     {error && <div ref={errorRef} tabIndex={-1}><HavenErrorAlert title="Booking needs attention" body={error} variant="customer" /></div>}<button className="btn btn-accent" disabled={loading}>{verifyEmail && !emailVerified.current ? loading ? "Sending your code…" : "Email me a code" : loading ? "Securing your room…" : "Review booking"}<ArrowRight size={17}/></button>
   </form>;
   const steps = <>
@@ -356,6 +385,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
     {codeStep && emailCode && <EmailCodeStep code={emailCode} onConfirm={confirmCode} onResend={async () => (await sendCode()).error} onBack={() => setCodeStep(false)} />}
   </>;
   if (!summary) return steps;
+  const stayPrice = breakfastPrice ?? price(summary.total, summary.depositDue?.amount ?? 0, summary.remainingBalance ?? 0);
   return <>
     <div className="guest-fields">
       <BookingProgress current={codeStep ? "Verify email" : "Guest details"} verifyEmail={verifyEmail} />
@@ -363,10 +393,10 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       {steps}
     </div>
     <BookingStaySummary {...summary}
-      total={selectedBreakfast?.total ?? summary.total}
-      lines={selectedBreakfast ? [{ label: "Breakfast", amount: selectedBreakfast.price }] : summary.lines}
-      depositDue={breakfast ? { label: "Estimated deposit", amount: selectedBreakfast?.deposit ?? breakfast.roomDeposit } : summary.depositDue}
-      remainingBalance={breakfast ? selectedBreakfast?.balance ?? breakfast.roomBalance : summary.remainingBalance}
+      total={stayPrice.total}
+      lines={[...promoLines(promo, summary.total), ...(selectedBreakfast ? [{ label: "Breakfast", amount: selectedBreakfast.price }] : summary.lines ?? [])]}
+      depositDue={summary.depositDue && { label: "Estimated deposit", amount: stayPrice.deposit }}
+      remainingBalance={stayPrice.balance}
     />
   </>;
 }

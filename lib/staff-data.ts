@@ -312,10 +312,10 @@ export async function getStaffReservation(id: string, role: Role) {
     const reservation = demoStore.reservations.find((item) => item.id === id);
     return reservation ? { reservation, guest: null, invoice: null, payments: [], charges: [], adjustments: [], refunds: [], refundAttempts: [], documents: [], changeRequests: [], assignments: [], requests: [], room: null, maintenance: [], transportation: [], approvals: [], turnover: null } : null;
   }
-  const operationalFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,checked_in_at,checked_out_at,nightly_rates,created_at";
+  const operationalFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,checked_in_at,checked_out_at,nightly_rates,promo_snapshot,discount_amount,created_at";
   const readOperational = (fields: string) => supabase!.from("reservations").select(fields).eq("id", id).maybeSingle();
   let result = role === "accounting"
-    ? await supabase.from("reservations").select("id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at").eq("id", id).maybeSingle()
+    ? await supabase.from("reservations").select("id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,promo_snapshot,discount_amount,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at").eq("id", id).maybeSingle()
     : await readOperational(`${operationalFields},guest_phone`);
   if (result.error?.code === "42703" && result.error.message.includes("reservations.guest_phone")) result = await readOperational(operationalFields);
   if (result.error) throw result.error;
