@@ -57,6 +57,9 @@ export const canProposeRoomTypeRate = (role: Role) => role === "manager";
 // Promo codes change what guests pay, so they follow the same split.
 export const canProposePromoCode = canProposeRoomTypeRate;
 export const canReviewPromoCode = canSetRoomTypeRate;
+// Stay rules decide which stays guests can book, so they follow the same split too.
+export const canProposeStayRule = canProposeRoomTypeRate;
+export const canReviewStayRule = canSetRoomTypeRate;
 export const canReviewManagerApprovals = (role: Role) => role === "manager";
 export const canRequestManagerApproval = (role: Role) => ["front_desk", "housekeeping", "maintenance"].includes(role);
 export const canRequestApprovalType = (role: Role, type: string) => {

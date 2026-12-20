@@ -9,6 +9,7 @@ import { roomPhotosFor } from "@/lib/room-images";
 import type { RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
 import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import type { AvailableRoomType, RoomTypeSummary } from "@/lib/booking";
+import { stayBlockMessage } from "@/lib/stay-rules";
 
 /** Shared room-type presentation: photo carousel, facts, description, amenities.
  *  Used by the guest "View details" overlay and the staff catalog preview.
@@ -82,7 +83,7 @@ export function RoomTypeDetailsBody({ room, note, rateLine }: { room: AvailableR
         <li><BedDouble size={14} aria-hidden="true" /> {room.beds}</li>
         {room.sizeSqm ? <li>{room.sizeSqm} m²</li> : null}
       </ul>
-      {note !== undefined ? note : <p className="rd-note">{"availableUnits" in room ? `${room.availableUnits} room${room.availableUnits !== 1 ? "s" : ""} available for your dates` : "Choose your dates to see live availability"}</p>}
+      {note !== undefined ? note : <p className="rd-note">{"stayBlock" in room && room.stayBlock ? stayBlockMessage(room.stayBlock) : "availableUnits" in room ? `${room.availableUnits} room${room.availableUnits !== 1 ? "s" : ""} available for your dates` : "Choose your dates to see live availability"}</p>}
       <p className="rd-description">{room.description}</p>
       <h3 className="rd-heading">What this room includes</h3>
       <ul className="rd-amenities">
@@ -119,9 +120,9 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
         <strong>{formatPeso(priced ? room.subtotal : room.nightlyRate)}</strong>
         <RoomPriceTerms terms={priceTerms} />
       </span>
-      <Link href={bookHref} className="btn btn-accent" onClick={() => setOpen(false)}>
+      {priced && room.stayBlock ? <p className="room-stay-rule">{stayBlockMessage(room.stayBlock)}</p> : <Link href={bookHref} className="btn btn-accent" onClick={() => setOpen(false)}>
         {priced ? "Book this room" : "Choose your dates"} <ArrowRight size={16} aria-hidden="true" />
-      </Link>
+      </Link>}
     </>
   );
 

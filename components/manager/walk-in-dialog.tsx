@@ -8,6 +8,7 @@ import { userMessage } from "@/lib/errors";
 import { formatPeso } from "@/lib/format";
 import { isCalendarDate, normalizePhone } from "@/lib/input-validation";
 import type { AvailableRoomType } from "@/lib/booking";
+import { stayBlockMessage } from "@/lib/stay-rules";
 import styles from "./staff-booking-dialog.module.css";
 
 export type BookingSource = "Walk-In" | "Front Desk" | "Phone";
@@ -293,7 +294,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
                   <legend>Available room types</legend>
                   {currentQuote.rooms.map(type => <label key={type.id} className={styles.room}>
                     <input type="radio" name="staff-booking-room" checked={room === type.id} onChange={() => setRoom(type.id)} />
-                    <span><strong>{type.name}</strong><small>{type.beds} · Sleeps {type.maxGuests} · {type.availableUnits} available</small></span>
+                    <span><strong>{type.name}</strong><small>{type.beds} · Sleeps {type.maxGuests} · {type.availableUnits} available</small>{type.stayBlock && <small className={styles.rule}>{stayBlockMessage(type.stayBlock)}</small>}</span>
                     <span className={styles.price}><strong>{formatPeso(type.subtotal)}</strong><small>{type.nights} {type.nights === 1 ? "night" : "nights"}</small></span>
                   </label>)}
                 </fieldset>)}
@@ -306,6 +307,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
                 </div>
               </details>
             </>}
+            {step > 0 && selectedRoom?.stayBlock && <p className={styles.ruleNote} role="status"><strong>This stay is outside a stay rule.</strong> {stayBlockMessage(selectedRoom.stayBlock)} Guests can&apos;t book it online, but you can still continue.</p>}
             {step === 2 && selectedRoom && <dl className={styles.review}>
               <div><dt>Guest</dt><dd>{guestName}</dd></div>
               <div><dt>Source</dt><dd>{source}</dd></div>

@@ -1397,3 +1397,8 @@ p.guest-account-card{margin:20px 0}
   .booking-form-card .arrival-field .request-option { display: flex; align-items: flex-start; gap: .5rem; line-height: 1.5; text-transform: none; }
   .booking-form-card .arrival-field .request-option input { width: 1rem; min-height: 1rem; margin: .2rem 0 0; }
 }
+
+/* Why a stay rule refuses the chosen dates: room cards, room details and the change request. */
+.room-stay-rule{display:flex;align-items:center;gap:7px;margin:0;font-size:13.5px;font-weight:600;line-height:1.4;color:#8a4b00}
+.room-stay-rule svg{flex:none}
+.change-rule-note{margin:0;padding:10px 14px;border:1px solid var(--cp-line,var(--line));border-radius:8px;font-size:13px;line-height:1.5}

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
+import { stayBlockFromError, stayBlockMessage } from "@/lib/stay-rules";
 import { notifyWithOptionalEmail } from "@/lib/notifications";
 
 const schema = z.object({
@@ -53,6 +54,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     p_idempotency_key: parsed.data.idempotencyKey,
   });
   if (error) {
+    const block = stayBlockFromError(error.message);
+    if (block) return publicJson({ error: stayBlockMessage(block), code: block.reason }, { status: 409 });
     if (error.message.includes("MODIFICATION_PAYMENT_IN_PROGRESS")) return publicJson({ error: "A payment is already in progress for this stay. Check its status before changing the reservation." }, { status: 409 });
     if (error.message.includes("AMENDMENT_BUSY") || error.message.includes("AMENDMENT_QUOTE_CHANGED")) return publicJson({ error: "Availability or pricing changed while saving. Refresh your reservation and try again." }, { status: 409 });
     if (error.message.includes("PARTY_CAPACITY")) return publicJson({ error: "The guest count cannot be lower than the number of guests already on the reservation." }, { status: 409 });

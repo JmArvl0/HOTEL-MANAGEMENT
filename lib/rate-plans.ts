@@ -13,6 +13,7 @@ import { isCalendarDate } from "@/lib/input-validation";
  * wins; ties break on decided_at desc, then id desc. Never DB order.
  */
 import { toCentavos, fromCentavos } from "@/lib/booking";
+import { DAY_LABELS, EVERY_DAY, daysBitmask, daysLabel, isoDayBit } from "@/lib/days-of-week";
 
 export type RatePlanStatus = "pending" | "active" | "rejected" | "retired";
 
@@ -35,25 +36,7 @@ export type RatePlan = {
 
 export type NightlyRate = { date: string; rate: number };
 
-export const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
-export const EVERY_DAY = 127;
-
-/** Days-of-week bitmask from the human labels (["Fri","Sat"] → 96). */
-export const daysBitmask = (labels: readonly string[]) =>
-  labels.reduce((mask, label) => mask | (1 << DAY_LABELS.indexOf(label as (typeof DAY_LABELS)[number])), 0);
-
-export const daysLabel = (bitmask: number) => {
-  const days = DAY_LABELS.filter((_, bit) => (bitmask & (1 << bit)) !== 0);
-  if (days.length === 7) return "Every day";
-  if (bitmask === 0b0011111) return "Weekdays"; // Mon–Fri (bits 0–4)
-  if (bitmask === 0b1100000) return "Weekends"; // Sat + Sun (bits 5–6)
-  return days.length === 0 ? "No days" : days.join(", ");
-};
-
-const isoDayBit = (isoDate: string) => {
-  const dow = new Date(`${isoDate}T00:00:00Z`).getUTCDay(); // 0=Sun..6=Sat
-  return 1 << (dow === 0 ? 7 : dow) - 1; // ISO Mon=1..Sun=7 → bit 0..6
-};
+export { DAY_LABELS, EVERY_DAY, daysBitmask, daysLabel };
 
 const eachNight = (checkIn: string, checkOut: string) => {
   const nights: string[] = [];

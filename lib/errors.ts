@@ -62,7 +62,7 @@ const labels: Record<string, string> = {
   method: "a payment method", reference: "the transaction reference", source: "a booking source", role: "an available role", status: "an available status",
   rating: "a rating", comment: "your review", review: "your review", message: "a message", decision: "a decision", priority: "a priority", label: "a label",
   alt: "a photo description", imageKind: "a photo category", hotelTimezone: "the hotel time zone", discountValue: "the discount", minNights: "the minimum nights", minRoomAmount: "the minimum room charge", maxUses: "the total uses", maxUsesPerGuest: "the uses per guest",
-  bookFrom: "the first booking day", bookTo: "the last booking day", stayFrom: "the first night", stayTo: "the last night", startDate: "a start date", endDate: "an end date",
+  bookFrom: "the first booking day", bookTo: "the last booking day", stayFrom: "the first night", stayTo: "the last night", daysOfWeek: "at least one day", startDate: "a start date", endDate: "an end date",
 };
 const internalField = /^(?:id|.*Id|.*Token|token|version|.*Version|idempotencyKey|attemptId)$/;
 
@@ -74,6 +74,8 @@ function generatedValidationMessage(text: string): boolean {
     const escaped = noun.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     if (new RegExp(`^(?:Use at least [0-9]+ characters for ${escaped}|Please keep ${escaped} to [0-9,]+ characters or fewer|Please enter (?:at least|more than|no more than|less than) [0-9.]+ for ${escaped})\\.$`).test(text)) return true;
   }
+  // Stay rules: lib/stay-rules.ts stayBlockMessage.
+  if (/^(?:Needs at least [0-9]{1,3} nights for these dates|No check-in on [A-Z][a-z]{2} [0-9]{1,2})\.$/.test(text)) return true;
   return /^Please choose (?:at least [0-9]+ items?|no more than [0-9]+ items)\.$/.test(text)
     || /^Choose a transportation date from [0-9]{4}-[0-9]{2}-[0-9]{2} through [0-9]{4}-[0-9]{2}-[0-9]{2}\.$/.test(text);
 }

@@ -49,7 +49,7 @@ describe("promo codes screen", () => {
     expect(posts()).toHaveLength(0);
     expect(screen.getByLabelText(/^Code/).getAttribute("aria-invalid")).toBe("true");
     type(/^Code/, "summer20"); type(/^Percent off/, "20"); type(/^Last day/, "2026-12-31"); type(/^Last night/, "2027-01-31"); type(/^Reason/, "Low season");
-    expect(screen.getByText(/20% off the room charge for all room types/, { selector: ".promo-form-summary" })).toBeTruthy();
+    expect(screen.getByText(/20% off the room charge for all room types/, { selector: ".approval-form-summary" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(posts()[0][1].body)).toMatchObject({ code: "SUMMER20", discountType: "percent", roomTypeIds: [] });

@@ -7,6 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { guestDetailsSchema, hotelToday, searchSchemaFor } from "@/lib/booking";
 import { authRequestBudget } from "@/lib/auth-request-budget";
 import { promoReason, promoReasonMessage } from "@/lib/promo-codes";
+import { stayBlockFromError, stayBlockMessage } from "@/lib/stay-rules";
 import { hotelBreakfastEnabled } from "@/lib/breakfast-server";
 import { supabase } from "@/lib/supabase";
 import { findUnavailableSelections, getPreArrivalOptions, PRE_ARRIVAL_UNAVAILABLE_MESSAGE } from "@/lib/inventory-request-options";
@@ -90,6 +91,8 @@ export async function POST(request: Request) {
       }
       const promo = promoReason(error.message);
       if (promo) return publicJson({ error: promoReasonMessage(promo), code: promo }, { status: 409 });
+      const block = stayBlockFromError(error.message);
+      if (block) return publicJson({ error: stayBlockMessage(block), code: block.reason }, { status: 409 });
       const conflicts: Record<string, string> = {
         ROOM_TYPE_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",
         EXACT_ROOM_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",

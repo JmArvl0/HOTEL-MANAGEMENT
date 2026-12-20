@@ -35,6 +35,8 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
  // the saved profile — hold resubmission then behaves exactly like a fresh submission.
  const hold=holdFromSearch&&session?await getOwnedHold(holdFromSearch,session.user.id):null;
  const usableHold=hold&&hold.status==="active"&&new Date(hold.expires_at)>new Date()&&hold.selected_room_id===(raw.roomId??null)&&hold.room_type===room.name&&hold.check_in===search.data.checkIn&&hold.check_out===search.data.checkOut&&hold.guest_count===search.data.guests?hold:null;
+ // A stay rule closes these dates. A live hold for the same stay may still be edited, as in the database.
+ if(room.stayBlock&&!usableHold)redirect(`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({checkIn:search.data.checkIn,checkOut:search.data.checkOut,guests:String(search.data.guests)})}`);
  const selectedRoom=raw.roomId?(await getExactRooms(roomType,search.data,usableHold?.token,session?.user.id)).find(r=>r.id===raw.roomId):null;
  if(raw.roomId&&(!selectedRoom||!selectedRoom.available))redirect(`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({...search.data,guests:String(search.data.guests),changed:"1"})}`);
  const profile=session?await getGuestProfile(session.user.id,session.user.email):null;const names=(session?.user.name??"").trim().split(/\s+/);const profileDefaults={firstName:profile?.first_name??names[0]??"",lastName:profile?.last_name??names.slice(1).join(" "),email:profile?.email??session?.user.email??"",mobile:profile?.phone??"",address:profile?.address??"",nationality:profile?.nationality??"",specialRequests:profile?.special_requests??""};

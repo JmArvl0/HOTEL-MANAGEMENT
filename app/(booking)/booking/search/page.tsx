@@ -14,6 +14,7 @@ import { BookingProgress } from "@/components/booking/booking-progress";
 import { BackButton } from "@/components/booking/back-button";
 import { RoomResults } from "@/components/booking/room-results";
 import { RoomFocus } from "@/components/booking/room-focus";
+import { isBookable } from "@/lib/stay-rules";
 import { calculateNights, bookingGuestCapacity, getDepositPolicy, getAvailability, getRoomCatalog, parseSearchIntent, type AvailableRoomType, type RoomTypeSummary } from "@/lib/booking";
 import { GuestReviews, PaymentMethods } from "@/components/booking/booking-trust";
 import { getBookingReviews } from "@/lib/stay-reviews";
@@ -81,7 +82,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const checkoutOpen = !availability || await bookingCheckoutEnabled();
   const correction = intent.mode === "browse" ? intent.correction : undefined;
   const validation = correction && intent.mode === "browse" && intent.notice ? { field: correction.field, message: intent.notice } : undefined;
-  const totalUnits = rooms.reduce((sum, room) => sum + ("availableUnits" in room ? room.availableUnits : 0), 0);
+  const totalUnits = rooms.reduce((sum, room) => sum + ("availableUnits" in room && isBookable(room) ? room.availableUnits : 0), 0);
 
   const details = (roomType: string) => {
     if (!availability) return "#book-form";

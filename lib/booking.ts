@@ -6,6 +6,8 @@ import { formatPeso } from "@/lib/format";
 import { promoCodeInput } from "@/lib/promo-codes";
 import { supabase } from "@/lib/supabase";
 import { readAllRows } from "@/lib/read-all-rows";
+import { isBookable, stayBlock, type StayBlock } from "@/lib/stay-rules";
+import { getActiveStayRules } from "@/lib/stay-rules-server";
 import { nightlyRates, stayTotal, uniformRate, fromRate, type RatePlan } from "@/lib/rate-plans";
 
 export const BLOCKING_RESERVATION_STATUSES = ["pending", "confirmed", "checked_in"] as const;
@@ -145,7 +147,10 @@ export type AvailableRoomType = {
   id: string; name: string; description: string; maxGuests: number; beds: string;
   sizeSqm: number | null; amenities: string[]; nightlyRate: number; nights: number;
   subtotal: number; availableUnits: number; photos: string[]; rateVaries?: boolean;
+  /** Set when a stay rule does not allow these dates. The rooms may still be free. */
+  stayBlock?: StayBlock;
 };
+
 
 /** A catalog room type with no date context — browse mode. Never carries availability. */
 export type RoomTypeSummary = {
@@ -323,13 +328,14 @@ export async function getAvailability(input: SearchInput, retryTransientAuth = t
   if (!parsed.success) return [];
   const { checkIn, checkOut, guests } = parsed.data;
   const now = new Date().toISOString();
-  const [{ data: types, error: typeError }, { data: rooms, error: roomError }, { data: reservations, error: reservationError }, { data: holds, error: holdError }, { data: maintenance, error: maintenanceError }, { data: plans, error: planError }] = await Promise.all([
+  const [{ data: types, error: typeError }, { data: rooms, error: roomError }, { data: reservations, error: reservationError }, { data: holds, error: holdError }, { data: maintenance, error: maintenanceError }, { data: plans, error: planError }, rules] = await Promise.all([
     supabase.from("room_types").select("id,name,description,max_guests,beds,size_sqm,amenities,base_rate,photo_urls").eq("active", true).gte("max_guests", guests),
     supabase.from("rooms").select("id,type,status,housekeeping,administratively_active"),
     supabase.from("reservations").select("room_type,check_in,check_out,status,source,payment_due_at").in("status", [...BLOCKING_RESERVATION_STATUSES]).lt("check_in", checkOut).gt("check_out", checkIn),
     supabase.from("booking_holds").select("room_type,check_in,check_out,status,expires_at,reservation_id").in("status", ["active","payment_submitted"]).gt("expires_at", now).lt("check_in", checkOut).gt("check_out", checkIn),
     supabase.from("maintenance_orders").select("room_id").in("status", ["open","assigned","in_progress","waiting_parts","deferred"]).in("serviceability_impact", ["blocked","out_of_service"]),
     supabase.from("room_rate_plans").select("id,room_type_id,name,start_date,end_date,days_of_week,nightly_rate,status,decided_at").eq("status", "active"),
+    getActiveStayRules(checkIn, checkIn),
   ]);
   const queryError = typeError || roomError || reservationError || holdError || maintenanceError || planError;
   if (queryError) {
@@ -350,10 +356,11 @@ export async function getAvailability(input: SearchInput, retryTransientAuth = t
     const uniform = uniformRate(perNight);
     const rate = uniform ?? Math.min(...perNight.map((night) => night.rate));
     const subtotal = stayTotal(perNight);
-    return { id: type.id, name: type.name, description: type.description, maxGuests: type.max_guests, beds: type.beds, sizeSqm: type.size_sqm, amenities: Array.isArray(type.amenities) ? type.amenities.map(String) : [], nightlyRate: rate, rateVaries: uniform == null, nights, subtotal, availableUnits: countAvailableUnits(type.name, window, rows), photos: Array.isArray(type.photo_urls) ? type.photo_urls.map(String) : [] };
-  // Sold-out types stay visible as Unavailable (Select disabled downstream) instead
-  // of vanishing: available first, cheapest first within each group.
-  }).sort((a, b) => Number(b.availableUnits > 0) - Number(a.availableUnits > 0) || a.nightlyRate - b.nightlyRate);
+    const block = stayBlock(rules, type.id, { checkIn, checkOut });
+    return { ...(block ? { stayBlock: block } : {}), id: type.id, name: type.name, description: type.description, maxGuests: type.max_guests, beds: type.beds, sizeSqm: type.size_sqm, amenities: Array.isArray(type.amenities) ? type.amenities.map(String) : [], nightlyRate: rate, rateVaries: uniform == null, nights, subtotal, availableUnits: countAvailableUnits(type.name, window, rows), photos: Array.isArray(type.photo_urls) ? type.photo_urls.map(String) : [] };
+  // Sold-out types and types a stay rule closes stay visible (Select disabled downstream)
+  // instead of vanishing: bookable first, then free, cheapest first within each group.
+  }).sort((a, b) => Number(isBookable(b)) - Number(isBookable(a)) || Number(b.availableUnits > 0) - Number(a.availableUnits > 0) || a.nightlyRate - b.nightlyRate);
 }
 
 export async function getRoomType(name: string, search: SearchInput) {
