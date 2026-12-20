@@ -1214,6 +1214,16 @@ Center them horizontally and vertically above 700px. At 700px and below,
 anchor them to the bottom edge with a safe-area footer. Retain the same
 content, focus handling and form state at both sizes.
 
+**Front Desk 2G (2026-12-20, local)** keeps the guest directory beside
+the selected profile in a 60/40 split when the workspace has at least
+760px available. Smaller workspaces open a single profile on selection.
+Search and loyalty narrow the queue counts. The selected row, guest ID
+and phone suffix help distinguish namesakes. The overview prioritizes
+the current or next stay with a copyable booking reference and one
+Open booking action. Stays separates service activity from reservation
+history. The guest editor shares the booking dialog, phone field and
+theme. It confirms before discarding edits or reloading a changed profile.
+
 **Front Desk 2F (2026-12-20, local)** uses a single dialog for
 Walk-in and New Booking. Keep Guest, Stay & room and Review visible above
 the scrolling form. The quote and primary action stay at the bottom.

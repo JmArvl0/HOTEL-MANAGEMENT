@@ -1,7 +1,11 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { CheckCircle2, Pencil } from "lucide-react";
+import { DeskSheet } from "@/components/front-desk/desk-finance";
+import { MobileNumberField } from "@/components/ui/mobile-number-field";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { normalizePhone } from "@/lib/input-validation";
 import type { RecordItem } from "@/lib/types";
 import styles from "./staff-booking-dialog.module.css";
 
@@ -14,35 +18,72 @@ function profileFields(guest: RecordItem) {
 }
 
 export default function GuestProfileEditor({ guest, onSaved }: { guest: RecordItem; onSaved: () => void }) {
-  const [expected, setExpected] = useState(() => profileFields(guest));
-  const [draft, setDraft] = useState(expected);
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return <>
+    <button type="button" className="btn btn-soft guest-edit" aria-label="Edit guest profile"
+      onClick={() => { setEditing(true); setSaved(false); }}><Pencil size={14} aria-hidden="true" /> Edit</button>
+    {saved && <p role="status" className="guest-saved"><CheckCircle2 size={15} aria-hidden="true" /> Guest profile saved.</p>}
+    {editing && <EditDialog guest={guest} onClose={() => setEditing(false)}
+      onRefresh={success => { setEditing(false); setSaved(success); onSaved(); }} />}
+  </>;
+}
+
+function EditDialog({ guest, onClose, onRefresh }: {
+  guest: RecordItem;
+  onClose: () => void;
+  onRefresh: (saved: boolean) => void;
+}) {
+  const id = useId();
+  const [expected] = useState(() => profileFields(guest));
+  const [initialPhone] = useState(() => normalizePhone(expected.phone ?? "") ?? expected.phone ?? "");
+  const [address, setAddress] = useState(expected.address ?? "");
+  const [preferences, setPreferences] = useState(expected.preferences ?? "");
+  const [phoneChanged, setPhoneChanged] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [announcement, setAnnouncement] = useState("");
   const [stale, setStale] = useState(false);
+  const [confirm, setConfirm] = useState<"discard" | "reload" | null>(null);
   const pending = useRef(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const dirty = phoneChanged || address !== (expected.address ?? "") || preferences !== (expected.preferences ?? "");
 
-  function open() {
-    const profile = profileFields(guest);
-    setExpected(profile);
-    setDraft(profile);
-    setAnnouncement("");
-    setError("");
-    setStale(false);
-    setEditing(true);
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function requestClose() {
+    if (pending.current) return;
+    if (confirm) setConfirm(null);
+    else if (dirty) setConfirm("discard");
+    else onClose();
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending.current || stale) return;
+    if (pending.current || stale || confirm || !dirty) return;
+    const form = event.currentTarget;
+    const tel = form.querySelector<HTMLInputElement>("input[type=tel]");
+    if (phoneChanged && tel && !tel.checkValidity()) {
+      tel.focus();
+      return;
+    }
+    // Untouched legacy numbers must round-trip verbatim, even if today's
+    // parser would reject or reformat them. Empty is a deliberate removal.
+    const phone = phoneChanged ? String(new FormData(form).get("phone") ?? "") : expected.phone ?? "";
     pending.current = true;
     setSaving(true);
     setError("");
     try {
       const response = await fetchPublic(`/api/staff/guests/${encodeURIComponent(String(guest.id))}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expected, phone: draft.phone ?? "", address: draft.address ?? "", preferences: draft.preferences ?? "" }),
+        body: JSON.stringify({ expected, phone, address, preferences }),
       });
       const body = await readResponse(response);
       if (!response.ok) {
@@ -50,31 +91,48 @@ export default function GuestProfileEditor({ guest, onSaved }: { guest: RecordIt
         setStale(body.code === "GUEST_PROFILE_CHANGED");
         return;
       }
-      setAnnouncement("Guest profile saved.");
-      setEditing(false);
-      onSaved();
+      onRefresh(true);
     } catch {
-      setError("The save could not be confirmed. Retry to check the guest profile.");
+      setError("We couldn’t confirm the save. Check your connection and try again.");
     } finally {
       pending.current = false;
       setSaving(false);
+      requestAnimationFrame(() => alert.current?.focus());
     }
   }
 
-  return <section className={styles.editor} aria-label="Saved guest details">
-    <h3>Saved contact and preferences</h3>
-    {announcement && <p role="status">{announcement}</p>}
-    {editing ? <form className={styles.form} onSubmit={save}>
-      <div className={styles.fields}>
-        <label>Phone<input value={draft.phone ?? ""} type="tel" maxLength={40} onChange={event => setDraft({ ...draft, phone: event.target.value })} /></label>
-        <label>Address<input value={draft.address ?? ""} maxLength={400} onChange={event => setDraft({ ...draft, address: event.target.value })} /></label>
-        <label className={styles.wide}>Preferences confirmed by the guest<textarea rows={3} value={draft.preferences ?? ""} maxLength={1000} onChange={event => setDraft({ ...draft, preferences: event.target.value })} /></label>
+  return <DeskSheet title="Edit guest profile" description={`${guest.name || "Unnamed guest"} · ${guest.id}`}
+    className={`${styles.dialog} ${styles.editor}`} busy={saving} onClose={requestClose}
+    footer={<div className={styles.footer}>
+      {confirm && <span role="alert" className={styles.discardPrompt}>
+        {confirm === "reload" ? "Discard edits and reload the latest profile?" : "Discard unsaved changes?"}
+      </span>}
+      <div className={styles.footerActions}>
+        {confirm ? <>
+          <button type="button" autoFocus className={styles.back} onClick={() => setConfirm(null)}>Keep editing</button>
+          <button type="button" className={styles.discard} onClick={() => confirm === "reload" ? onRefresh(false) : onClose()}>
+            {confirm === "reload" ? "Discard & reload" : "Discard edits"}
+          </button>
+        </> : <>
+          <button type="button" className={styles.back} disabled={saving} onClick={requestClose}>Cancel</button>
+          {stale ? <button type="button" className="btn desk-primary" onClick={() => setConfirm("reload")}>Reload profile</button>
+            : <button type="submit" form={id} className="btn desk-primary" disabled={saving || !dirty}>{saving ? "Saving…" : "Save changes"}</button>}
+        </>}
       </div>
-      {error && <p role="alert" className={styles.error}>{error}</p>}
-      <div className={styles.editorActions}>
-        {stale ? <button type="button" className="btn btn-soft" onClick={() => { setEditing(false); onSaved(); }}>Reload profile</button> : <button type="submit" className="btn btn-accent" disabled={saving}>{saving ? "Saving…" : "Save guest profile"}</button>}
-        <button type="button" className="btn btn-soft" disabled={saving} onClick={() => setEditing(false)}>Cancel edit</button>
-      </div>
-    </form> : <button type="button" className="btn btn-soft" onClick={open}>Edit guest profile</button>}
-  </section>;
+    </div>}>
+    <form id={id} className={styles.form} onSubmit={save} noValidate aria-busy={saving}>
+      {error && <p tabIndex={-1} role="alert" ref={alert}>{error}</p>}
+      <fieldset disabled={saving || Boolean(confirm)} className={styles.editFields}>
+        <MobileNumberField name="phone" label="Phone (optional)" className={styles.phone} required={false}
+          defaultValue={initialPhone} autoComplete="off"
+          validateOnChange onDraftChange={() => setPhoneChanged(true)} />
+        <label className={styles.field}>Address
+          <textarea rows={2} maxLength={400} autoComplete="off" value={address} onChange={event => setAddress(event.target.value)} />
+        </label>
+        <label className={styles.field}>Preferences confirmed by the guest
+          <textarea rows={3} maxLength={1000} value={preferences} onChange={event => setPreferences(event.target.value)} />
+        </label>
+      </fieldset>
+    </form>
+  </DeskSheet>;
 }

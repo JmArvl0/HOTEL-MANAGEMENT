@@ -37,8 +37,8 @@ export function mobileDraftFromValue(value: string) {
   return toDraft(parse(value));
 }
 
-export function MobileNumberField({ name, label = "Mobile number", autoComplete, required = true, defaultValue = "", className = "", error, errorId, draft, onDraftChange }: {
-  label?: string; autoComplete?: string;
+export function MobileNumberField({ name, label = "Mobile number", autoComplete, required = true, defaultValue = "", className = "", error, errorId, draft, onDraftChange, validateOnChange = false }: {
+  label?: string; autoComplete?: string; validateOnChange?: boolean;
   name: string; required?: boolean; defaultValue?: string; className?: string; error?: string; errorId?: string;
   draft?: MobileNumberDraft; onDraftChange?: (draft: MobileNumberDraft) => void;
 }) {
@@ -57,6 +57,7 @@ export function MobileNumberField({ name, label = "Mobile number", autoComplete,
   const visibleError = error || (touched ? validity : "");
   const matching = countries.filter(item => item.join(" ").toLowerCase().includes(query.toLowerCase().replace("+", "")));
   const changeNumber = (value: typeof number) => {
+    if (validateOnChange) setTouched(true);
     setNumber(value);
     onDraftChange?.(toDraft(value));
   };

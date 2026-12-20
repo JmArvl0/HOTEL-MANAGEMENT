@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, Copy, MoreHorizontal, X } from "lucide-react";
+import { CalendarDays, MoreHorizontal, X } from "lucide-react";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { HavenEmptyState } from "@/components/ui";
 import { bookingPayment, bookingState, stayLabel, type BookingDestination } from "@/lib/booking-presentation";
@@ -9,6 +9,7 @@ import { type ReservationQueue } from "@/lib/reservation-workspace";
 import type { RackReservation, RackRoom } from "@/lib/room-rack";
 import type { Readiness } from "@/lib/hotel-operations";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { BookingReference } from "./booking-reference";
 import { RoomPopover } from "./room-presentation";
 import "./booking-list.css";
 
@@ -51,26 +52,6 @@ function useArrivalChecks({ reservations, daily, today, canOperate, assessments,
   }, [query, reservations, updating]);
   const current = result?.query === query ? result.entries : undefined;
   return { checks: { ...current, ...assessments }, pending: current ? new Set<string>() : ids };
-}
-
-function BookingReference({ code }: { code: string }) {
-  const [feedback, setFeedback] = useState("");
-  useEffect(() => {
-    if (!feedback) return;
-    const timeout = window.setTimeout(() => setFeedback(""), 2200);
-    return () => clearTimeout(timeout);
-  }, [feedback]);
-  async function copy() {
-    try { await navigator.clipboard.writeText(code); setFeedback("Copied"); }
-    catch { setFeedback("Select the reference to copy"); }
-  }
-  return <div className="booking-reference">
-    <span>{code}</span>
-    <button type="button" aria-label={`Copy reference ${code}`} onClick={copy} title="Copy reference">
-      {feedback === "Copied" ? <Check size={14} /> : <Copy size={13} />}
-    </button>
-    <span role="status">{feedback}</span>
-  </div>;
 }
 
 function BookingRow({ entry, onOpen, canOperate, showRoom }: { entry: Entry; onOpen: Open; canOperate: boolean; showRoom: boolean }) {

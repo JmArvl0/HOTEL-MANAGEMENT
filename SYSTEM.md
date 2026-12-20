@@ -1999,10 +1999,13 @@ to the reservation. Front Desk and Manager can switch between the views
 with the shared search, applicable room filters and calendar selection.
 Front Desk Reservations uses the same shared workspace in ledger mode, while
 Manager/Accounting retain their existing role-specific reservation surfaces.
-Guest Management retains existing profiles and history. Its directory is a
-searchable, paginated list with stay and loyalty
-filters. Selecting any part of a guest row opens that guest's inline profile;
-the guest button also supports keyboard selection. The profile shows current
+Guest Management retains existing profiles and history. Its paginated
+directory supports name, guest ID, email, alias and phone search, including
+local and international Philippine mobile prefixes. Search and loyalty
+filters narrow stay and VIP counts. The selected guest remains identified
+across filters and pagination. Narrow layouts wait for selection before
+loading details. Selecting any part of a guest row opens the inline profile.
+The guest button also supports keyboard selection. The profile shows current
 and historical stays, saved preferences, identity/contact details, financial
 summary where permitted, and operational flags. Profile editing uses the
 existing protected staff actions. Guest profiles do not offer staff rebooking;
@@ -2050,7 +2053,7 @@ reservation-detail workflows; server readiness/RBAC are unchanged. Room history
 is a disclosure in reservation details, replacing the module-wide assignment diary.
 
 **Consolidated guest profile (roadmap Phase 2).** The Guests module is more than a raw grid: every
-row opens a read-only dossier (`GET /api/staff/guests/[id]`, gated on `canViewGuestContact` —
+row opens a dossier (`GET /api/staff/guests/[id]`, gated on `canViewGuestContact` —
 owner/manager/front desk; `getStaffGuestProfile` in `lib/staff-data.ts`). It consolidates, in one
 batched query set, the guest identity (contact, nationality, address, loyalty tier, ID-verification
 status from their stays), the full stay history grouped current/upcoming/completed/cancelled/
@@ -2058,8 +2061,11 @@ no-show, service history (guest requests, transportation, room changes, and — 
 the manager-approval trail), preferences **strictly from explicitly saved records** (stored guest
 preferences, special requests, and request options chosen across bookings — nothing inferred, no
 invented tiers or auto-VIP), and a financial summary across the guest's folios. Payment-proof
-images and identity documents are never selected. The same modal opens from a reservation's detail
-footer ("Guest profile") for one-click context during a stay. Tests: `lib/guest-profile.test.ts`.
+images and identity documents are never selected. Reservations reuse the same profile
+in a task dialog. The Stays tab groups current, upcoming, past and accompanying
+stays, with a separate newest-first activity timeline. The editor retains the
+original field snapshot and requires confirmation to discard edits. Tests include
+`lib/guest-profile.test.ts` and `components/manager/guest-management-workspace.test.tsx`.
 
 The **accounting workspace is ledger-readonly**: every action posts to an accounting route that calls
 a definer RPC — corrections are reversals/adjustments, settled payments are never edited (§13). The

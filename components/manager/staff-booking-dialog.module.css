@@ -240,37 +240,22 @@
   .dialog .form .field input[type=date] { padding-inline: 4px; font-size: 13px; }
 }
 
-/* Guest profile editor shares this module, outside the booking sheet. */
-.editor {
-  --booking-ink: var(--st-text-primary, #19251f);
-  --booking-muted: var(--st-text-secondary, #55645a);
-  --booking-line: var(--st-border-color, #dce5df);
-  --booking-surface: var(--st-bg-surface, #fff);
-  --booking-tint: color-mix(in srgb, var(--booking-surface) 95%, var(--haven-brand-600, #216247));
-  --booking-accent: var(--st-primary-text, var(--haven-brand-700, #215c41));
+/* Same staff form and task shell, sized for a short profile update. */
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md) {
+  width: min(100%, 540px);
+  height: auto;
 }
-.editor .form { display: grid; gap: 16px; padding: 24px; }
-.editor .form h3 { margin: 0; font-size: 1.135rem; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.editor .form p { margin: 0; color: var(--booking-muted); }
-.editor .form .error { padding: 10px 12px; border-inline-start: 3px solid var(--st-danger, #bd4936); background: color-mix(in srgb, var(--booking-surface) 93%, #bd4936); color: var(--booking-ink); }
-.editor .form label { display: grid; gap: 6px; font-size: .875rem; font-weight: 550; min-width: 0; }
-.editor .form input:not([type="radio"]), .editor .form select, .editor .form textarea {
-  box-sizing: border-box;
-  min-height: 44px;
-  width: 100%;
-  padding: 8px 11px;
-  border: 1px solid var(--booking-line);
-  border-radius: 8px;
-  background: var(--booking-surface);
-  color: var(--booking-ink);
-  font: inherit;
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content .modal-body) {
+  flex: 1 1 auto;
 }
-.editor .form :is(input, select, textarea, button, summary):focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
-.editor .form :global(button.btn) { min-height: 44px; justify-self: start; }
-.editor .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; margin: 0; }
-.wide { grid-column: 1 / -1; }
-.editor { padding: 16px; margin-top: 16px; border: 1px solid var(--booking-line); border-radius: 10px; color: var(--booking-ink); }
-.editor h3 { margin: 0 0 12px; font-size: 1rem; }
-.editor .form { padding: 0; }
-.editorActions { display: flex; gap: 8px; flex-wrap: wrap; }
-@media (max-width: 360px) { .editor .fields { grid-template-columns: minmax(0,1fr); } }
+.dialog.editor .form { flex: 1 1 auto; }
+.editFields { display: grid; gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.dialog .form .editFields .field { margin: 0; }
+.dialog .form .editFields textarea { min-height: 68px; }
+.discardPrompt { color: var(--fg); font-size: 13px; font-weight: 580; }
+.dialog.editor .discard { background: var(--danger); border: 0; color: var(--paper); cursor: pointer; }
+.dialog.editor .footerActions { flex: none; }
+.dialog.editor .footerActions button:disabled { opacity: .55; cursor: default; }
+@media (max-width: 700px) {
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md) { width: 100%; }
+}

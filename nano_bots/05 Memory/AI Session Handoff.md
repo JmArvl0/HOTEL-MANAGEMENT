@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Front Desk Guest Management 2G (2026-12-20, local)
+
+The directory and reservation dialog now share guest details, history,
+flags and protected editing. Mobile waits for selection. Typecheck,
+changed-file ESLint, 79 focused tests, 3,469 workspace tests and the
+168-page build passed. Edge used sample data. Live sign-in and saves
+remain unverified. No migration or deployment.
+See [[2026-12-20 - Guest Management]].
+
 ## Front Desk booking creation 2F (2026-12-20, local)
 
 Walk-in and New Booking share the guest, stay and review dialog. Checking

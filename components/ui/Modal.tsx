@@ -130,11 +130,18 @@ export function Modal({
     latest.current = { onClose, closeOnEscape, disableFocusTrap, initialFocusRef, returnFocusRef };
   });
 
+  // A task opened from a reservation can sit above another dialog.
+  // Let only the top dialog handle Escape and wrap keyboard focus.
+  const isTopDialog = useCallback(() => {
+    const dialogs = document.querySelectorAll('.dialog[role="dialog"][aria-modal="true"]');
+    return modalRef.current === dialogs[dialogs.length - 1];
+  }, []);
+
   const handleKeyDown = useCallback((event: KeyboardEvent) => {
-    if (event.defaultPrevented || !latest.current.closeOnEscape || event.key !== "Escape") return;
+    if (event.defaultPrevented || !latest.current.closeOnEscape || event.key !== "Escape" || !isTopDialog()) return;
     event.preventDefault();
     latest.current.onClose();
-  }, []);
+  }, [isTopDialog]);
 
   const handleOverlayClick = useCallback((event: React.MouseEvent) => {
     if (!closeOnOverlayClick) return;
@@ -144,7 +151,7 @@ export function Modal({
   }, [closeOnOverlayClick, onClose]);
 
   const trapFocus = useCallback((event: KeyboardEvent) => {
-    if (latest.current.disableFocusTrap || event.key !== "Tab" || !modalRef.current) return;
+    if (latest.current.disableFocusTrap || event.key !== "Tab" || !modalRef.current || !isTopDialog()) return;
 
     const modal = modalRef.current;
     const focusableElements = Array.from(
@@ -173,7 +180,7 @@ export function Modal({
         firstElement.focus();
       }
     }
-  }, []);
+  }, [isTopDialog]);
 
   useEffect(() => {
     if (!isOpen) return;
