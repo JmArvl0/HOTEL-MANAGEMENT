@@ -47,7 +47,7 @@ function generateMatrix(): void {
   // Define roles
   const roles = [
     'owner', 'admin', 'manager', 'front_desk', 
-    'housekeeping', 'maintenance', 'accounting', 'guest'
+    'housekeeping', 'maintenance', 'guest'
   ];
   
   // Build matrix

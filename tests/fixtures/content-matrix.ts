@@ -20,6 +20,5 @@ export interface ContentMatrix {
   front_desk: RoleMatrix;
   housekeeping: RoleMatrix;
   maintenance: RoleMatrix;
-  accounting: RoleMatrix;
   guest: RoleMatrix;
 }
