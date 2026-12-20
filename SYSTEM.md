@@ -98,8 +98,9 @@ The handover Inbox and mobile Focus view separate acknowledgement and resolution
 Loading and failed reads leave the follow-up count unconfirmed.
 The 2026-12-05 staff integration expands a selected cash shift directly beneath
 its history row, while keeping full record and Accounting reconciliation actions.
-Operational Handover highlights an authorized unresolved follow-up for each
-operational role. Owner Financial Overview shows read-only drawer status and
+Operational Handover opens the selected cash follow-up in the staff Inbox
+or phone Focus view. Front Desk can start a concern with the drawer linked.
+Owner Financial Overview shows read-only drawer status and
 shift history from its existing ledger response; Admin gains no cash access.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
@@ -3118,9 +3119,14 @@ applied remotely. See `docs/ROLE-IMPROVEMENT-IMPLEMENTATION.md` for deployment a
   Existing department work prevents withdrawal; new work is serialized against it.
 - **Reviews:** public testimonials come from real records, with an honest empty/unavailable
   state. Production fallback never supplies sample reviews.
-- **Operational Handover:** all five operational roles have a navigation entry.
-  Department handovers retain source references, ownership, acknowledgement and
-  resolution. Staff can read their own legacy roster, and Manager can cancel
+- **Operational Handover** serves Manager, Front Desk, Housekeeping and
+  Maintenance. Manager can review all departments. Other staff see their own
+  department. Queue counts use the latest 100 authorized records before filters.
+  The assignee or Manager acknowledges receipt before recording a resolution.
+  GET `/api/staff/handovers?source=…` supplies recent reference suggestions
+  on demand within existing resource permissions. The submit RPC validates
+  every link, including pasted IDs. Only Front Desk originates cash handovers.
+  Staff can read their own legacy roster, and Manager can cancel
   existing assignments. Workforce owns new official schedules.
 - **Linked maintenance:** staff can complete existing linked work orders.
   Service recording requires a completed order and an actual service date.

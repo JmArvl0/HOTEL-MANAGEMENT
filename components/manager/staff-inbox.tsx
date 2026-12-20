@@ -31,8 +31,9 @@ export function InboxEntry({ selected, onSelect, icon, title, subtitle, status, 
 }
 
 // Keep one selection and one mounted detail while switching between Inbox and Focus.
-export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, icon, hint, label, renderEntry, children }: {
+export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, icon, hint, label, renderEntry, children, initialId = "" }: {
   rows: T[];
+  initialId?: string;
   name: string;
   noun: string;
   title: string;
@@ -42,7 +43,7 @@ export function StaffInbox<T extends { id: string }>({ rows, name, noun, title, 
   renderEntry: (row: T, selected: boolean, select: () => void) => ReactNode;
   children: (row: T) => ReactNode;
 }) {
-  const [id, select] = useState("");
+  const [id, select] = useState(initialId);
   const detail = useRef<HTMLDivElement>(null);
   const index = Math.max(0, rows.findIndex(row => row.id === id));
   const current = rows[index];

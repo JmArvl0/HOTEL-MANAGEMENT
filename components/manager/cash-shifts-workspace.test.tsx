@@ -261,10 +261,11 @@ describe("Cash & Shifts workspace", () => {
     const focus = await screen.findByRole("region", { name: "Shift follow-up" });
     expect(within(focus).getByText("Confirm late arrival at the desk")).toBeTruthy();
     expect(within(focus).getByText("Maria Santos")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Resolved" }));
-    expect(screen.queryByText("Confirm late arrival at the desk", { selector: "h3" })).toBeNull();
-    fireEvent.click(within(focus).getByRole("button", { name: "View handover in log" }));
-    await waitFor(() => expect(document.activeElement?.id).toBe("cash-follow-up-arrival"));
+    expect(within(focus).getByRole("button", { name: "Acknowledge" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Resolved/ }));
+    expect(screen.queryByRole("region", { name: "Shift follow-up" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(screen.getByRole("region", { name: "Shift follow-up" }).id).toBe("cash-follow-up-arrival");
   });
   it("keeps cash usable if handovers fail and does not convert that error into a zero count", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => reply({ error: "Unavailable" }, 503)));

@@ -355,8 +355,13 @@ on desktop and bottom-aligned on phones. Keep history and activity full width.
 Use Inbox on desktop and Focus on phones for the Shift handover tab. Financial
 comparison precedes supporting cash basis in both DOM and visual order. Count
 drafts remain owned by `CashCountPanel`; filters and same-drawer refresh preserve
-them. Unavailable counts never imply agreement. Operational Handover has a
-standalone source/owner form and filterable follow-up log. Guest and uploaded-ID
+them. Unavailable counts never imply agreement. Operational Handover uses
+the shared workload cards and a five-record Inbox beside one selected concern.
+On phones, keep that selection in Focus with a jump control, Previous, Next and
+Up next. The four cards reflect the authorized feed before filtering. Assigned
+to me overlaps the two unresolved states. Keep receipt and resolution separate
+on the timeline. Use a centered dialog on desktop and a bottom sheet on phones
+for creation and resolution. Guest and uploaded-ID
 forms preserve the existing portal/arrival shell. Labels, draft preservation,
 stable retry keys, truthful status/error feedback and keyboard focus are part of
 the workflow; no prototype/sample records are wired into production screens.
@@ -365,9 +370,9 @@ the workflow; no prototype/sample records are wired into production screens.
 Accounting Shift history expands the selected ledger row in place, with its
 recorded count, variance and close note; the full record, movement list and
 Accounting reconciliation remain available through their existing controls.
-Search, status and page changes close the expansion. Operational Handover now
-opens with a role-scoped unresolved follow-up from authorized records, and its
-button focuses that record in the log. Owner Financial Overview adds read-only
+Search, status and page changes close the expansion. Cash links select the
+exact authorized follow-up across Inbox pages. Explain an unavailable link
+before showing actions for another record. Owner Financial Overview adds read-only
 drawer counts and a searchable, expandable cash shift history from the Owner
 ledger. These views use the existing Cash & Shifts ivory/forest tokens and staff
 or Owner theme tokens in light and dark modes. Cash permissions are unchanged.

@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Operational Handover 2J (2026-12-20, local)
+
+Workload cards, Inbox and phone Focus, scoped source suggestions, Cash links
+and the acknowledgement and resolution timeline are implemented locally.
+Typecheck, ESLint, 3,506 tests and production build passed. Edge used sample
+records. No live writes or migration. See [[2026-12-20 - Operational Handover 2J]].
+
 ## Cash & Shifts 2I (2026-12-20, local)
 
 Shared drawer KPIs, final count review, Inbox and phone Focus for cash

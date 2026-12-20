@@ -1,42 +1,228 @@
 "use client";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
 
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Banknote, BedDouble, Check, CheckCheck, CircleCheck, Clock3, HandHelping, Inbox, ListChecks, Plus, RefreshCw, UserRound, Wrench } from "lucide-react";
+import { HavenSearchInput } from "@/components/ui/haven-data-controls";
+import { HavenSelect } from "@/components/ui/haven-select";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { OperationalStaff, ShiftHandover } from "@/lib/operations";
+import { formatHotelDateTime } from "@/lib/format";
+import { relativeTime } from "@/lib/notification-display";
+import {
+  canActOnHandover, departmentLabel, departments, handoverQueues, handoverState, queueLabels,
+  sourceLabel, sourceLabels, type HandoverFeed, type HandoverQueue, type SourceType,
+} from "@/lib/operational-handover";
+import type { ShiftHandover } from "@/lib/operations";
 import type { Role } from "@/lib/types";
-export type HandoverSource = { type: "cash_shift"; id: string; summary: string };
-export default function OperationalHandoverPanel({ role, actorId, onOpenSource, focusId, initialSource }: { role: Role; actorId: string; onOpenSource?: (type: string, id: string) => void; focusId?: string; initialSource?: HandoverSource }) {
- const [data, setData] = useState<{ staff: OperationalStaff[]; handovers: ShiftHandover[] } | null>(null);
- const [error, setError] = useState(""); const [message, setMessage] = useState(""); const [busy, setBusy] = useState(false);
- const [filter, setFilter] = useState(focusId ? "all" : "open"); const [sourceType, setSourceType] = useState(initialSource?.type ?? "guest_request"); const [sourceId, setSourceId] = useState(initialSource?.id ?? ""); const [owner, setOwner] = useState(""); const [summary, setSummary] = useState(initialSource?.summary ?? ""); const [resolving, setResolving] = useState(""); const [resolution, setResolution] = useState("");
- const focused = useRef<string | null>(null);
- const focusRequest = useRef<string | null>(null);
- const retry = useRef<{ signature: string; id: string } | null>(null);
- const load = useCallback(async (signal?: AbortSignal) => { try { const res = await fetchPublic("/api/staff/handovers", { cache: "no-store", signal }); const body = await readResponse(res); if (!res.ok) throw new Error(body.error); setData(body.data); setError(""); } catch (e) { if (!signal?.aborted) setError(userMessage(e, "Unable to load handovers. Retry.")); } }, []);
- useEffect(() => { const c = new AbortController(); queueMicrotask(() => { if (!c.signal.aborted) void load(c.signal); }); return () => c.abort(); }, [load]);
- useEffect(() => {
-  if (!focusId || focused.current === focusId || !data?.handovers.some(row => row.id === focusId)) return;
-  const target = document.getElementById(`cash-follow-up-${focusId}`);
-  if (target) { target.scrollIntoView?.({ block: "center" }); target.focus(); focused.current = focusId; }
- }, [data, focusId]);
- useEffect(() => {
-  if (!focusRequest.current) return;
-  const target = document.getElementById(`cash-follow-up-${focusRequest.current}`);
-  if (target) { target.focus(); target.scrollIntoView?.({ block: "center" }); focusRequest.current = null; }
- }, [data, filter]);
- async function save(payload: Record<string, unknown>) { if (busy) return false; setBusy(true); setError(""); setMessage(""); try { const res = await fetchPublic("/api/staff/handovers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }); const body = await readResponse(res); if (!res.ok) throw new Error(body.error); setMessage("Handover saved. The source record is unchanged."); await load(); return true; } catch (e) { setError(userMessage(e, "Unable to save. Your entries are preserved.")); return false; } finally { setBusy(false); } }
- async function create(e: FormEvent) { e.preventDefault(); const payload = { action: "handover", sourceType, sourceId, followUpId: owner, summary }; const signature = JSON.stringify(payload); if (retry.current?.signature !== signature) retry.current = { signature, id: crypto.randomUUID() }; if (await save({ ...payload, id: retry.current.id })) { retry.current = null; setSourceId(""); setSummary(""); } }
- const rows = data?.handovers.filter(h => filter === "all" || (filter === "resolved" ? h.resolved_at : filter === "unread" ? !h.acknowledged_at && !h.resolved_at : !h.resolved_at)) ?? [];
- const unresolved = data?.handovers.filter(h => !h.resolved_at) ?? [];
- const shiftFocus = unresolved.find(h => h.follow_up_user_id === actorId && !h.acknowledged_at) ?? unresolved.find(h => h.follow_up_user_id === actorId) ?? unresolved[0];
- const shiftOwner = data?.staff.find(person => person.id === shiftFocus?.follow_up_user_id)?.name ?? "Staff member";
- function viewFocus() { if (!shiftFocus) return; focusRequest.current = shiftFocus.id; setFilter("open"); if (filter === "open") { const target = document.getElementById(`cash-follow-up-${shiftFocus.id}`); target?.focus(); target?.scrollIntoView?.({ block: "center" }); focusRequest.current = null; } }
- const sourceTypes = role === "housekeeping" ? ["guest_request", "housekeeping"] : role === "maintenance" ? ["guest_request", "maintenance"] : ["reservation", "guest_request", "housekeeping", "maintenance", ...(role === "front_desk" ? ["cash_shift"] : [])];
- return <section className="hms-workflow"><header className="ops-heading"><div><h2>Operational handover</h2><p>Give unfinished hotel work a named owner before the shift changes.</p></div><button className="btn btn-secondary" disabled={busy} onClick={() => void load()}>Refresh handovers</button></header>{error && <p role="alert" className="hms-alert">{error}</p>}{message && <p role="status">{message}</p>}
- {!data ? !error && <p role="status">Loading handovers…</p> : <><section className="hms-shift-focus panel" role="region" aria-label="Shift follow-up">
-  <div className="hms-shift-focus-head"><div><span className="hms-shift-eyebrow">{role.replaceAll("_", " ")} · current follow-up</span><h3>Shift follow-up</h3></div><span className="badge">{shiftFocus ? shiftFocus.acknowledged_at ? "Acknowledged · unresolved" : "Awaiting acknowledgement" : "No unresolved handovers"}</span></div>
-  {shiftFocus ? <><p className="hms-shift-focus-summary">{shiftFocus.summary}</p><dl className="hms-shift-facts"><div><dt>Responsible staff</dt><dd>{shiftOwner}</dd></div><div><dt>Source</dt><dd>{shiftFocus.source_type.replaceAll("_", " ")} · {shiftFocus.source_id}</dd></div><div><dt>Next step</dt><dd>{shiftFocus.acknowledged_at ? "Record resolution" : "Acknowledge handover"}</dd></div></dl><button type="button" className="btn btn-secondary" onClick={viewFocus}>View handover in log</button></> : <p className="hms-shift-focus-summary">No unresolved handover appears in your recent authorized records.</p>}
- </section><div className="hms-split"><section className="panel hms-panel"><h3>Handover log</h3><p>Recent 100 records · acknowledgement confirms receipt; resolution closes the follow-up.</p><div className="hms-filters" role="group" aria-label="Handover filter">{["open", "unread", "resolved", "all"].map(f => <button className="btn btn-secondary" key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>{({ open: "Unresolved", unread: "Unacknowledged", resolved: "Resolved", all: "All" })[f]}</button>)}</div><ul className="hms-history">{rows.map(h => <li key={h.id} id={`cash-follow-up-${h.id}`} tabIndex={-1}><span className="badge">{h.resolved_at ? "Resolved" : h.acknowledged_at ? "Acknowledged" : "Awaiting acknowledgement"}</span><h3>{h.summary}</h3><p>{h.source_type.replaceAll("_", " ")} · {h.source_id}</p><small>Follow-up: {data.staff.find(s => s.id === h.follow_up_user_id)?.name ?? "Staff member"} · {new Date(h.submitted_at).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}</small>{h.resolution && <p>Resolution: {h.resolution}</p>}<div className="hms-handover-actions">{onOpenSource && <button className="table-action" onClick={() => onOpenSource(h.source_type, h.source_id)}>Open source</button>}{!h.resolved_at && (h.follow_up_user_id === actorId || role === "manager") && <button className="btn btn-secondary" disabled={busy} onClick={() => h.acknowledged_at ? (setResolving(h.id), setResolution("")) : void save({ action: "acknowledge", id: h.id, version: h.version })}>{h.acknowledged_at ? "Record resolution" : "Acknowledge"}</button>}</div>{resolving === h.id && <form onSubmit={async e => { e.preventDefault(); if (await save({ action: "resolve", id: h.id, version: h.version, note: resolution })) setResolving(""); }}><label>Resolution note<textarea required minLength={3} maxLength={500} value={resolution} onChange={e => setResolution(e.target.value)} /></label><div className="hms-handover-actions"><button className="btn btn-primary" disabled={busy}>Resolve follow-up</button><button type="button" className="btn btn-secondary" onClick={() => setResolving("")}>Cancel</button></div></form>}</li>)}</ul>{!rows.length && <p>No handovers in this view. Create one for an unresolved hotel concern.</p>}</section><section className="panel hms-panel"><h3>Create handover</h3><p>Link an existing record and assign a receiving staff member.</p><form onSubmit={create}><fieldset disabled={busy}><label>Source type<select value={sourceType} onChange={e => setSourceType(e.target.value)}>{sourceTypes.map(s => <option key={s} value={s}>{s.replaceAll("_", " ")}</option>)}</select></label><label>Source record reference<input required maxLength={80} value={sourceId} onChange={e => setSourceId(e.target.value)} /></label><label>Receiving staff<select required value={owner} onChange={e => setOwner(e.target.value)}><option value="">Choose a staff member</option>{data.staff.map(s => <option key={s.id} value={s.id}>{s.name} · {s.role.replaceAll("_", " ")}</option>)}</select></label><label>What needs attention?<textarea required minLength={3} maxLength={1000} rows={4} value={summary} onChange={e => setSummary(e.target.value)} /></label><p className="hms-note">Keep notes operational. Do not include ID documents, payment credentials or confidential financial details. The source and department are checked before saving.</p><button className="btn btn-primary">{busy ? "Saving…" : "Create handover"}</button></fieldset></form></section></div></>}
- </section>;
+import { HandoverDialog, type HandoverSource, type HandoverTask, type SaveAction } from "./handover-dialog";
+import { ModuleSummaryCards } from "./module-summary-cards";
+import { InboxEntry, StaffInbox } from "./staff-inbox";
+import "./operational-handover.css";
+
+export type { HandoverSource } from "./handover-dialog";
+type Props = {
+  role: Role; actorId: string; focusId?: string; initialSource?: HandoverSource;
+  onOpenSource?: (type: string, id: string) => void;
+};
+const icons = { cash_shift: Banknote, reservation: BedDouble, guest_request: HandHelping, housekeeping: ListChecks, maintenance: Wrench };
+const stages = {
+  waiting: { label: "Needs acknowledgement", badge: "pending" },
+  progress: { label: "Acknowledged", badge: "in_progress" },
+  resolved: { label: "Resolved", badge: "resolved" },
+};
+const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
+const queueOptions = options(queueLabels);
+const sourceOptions = options({ all: "All sources", ...sourceLabels });
+const departmentOptions = options({ all: "All departments", ...departments });
+const reference = (row: ShiftHandover) => sourceLabel(row.source_type) + " · " + row.source_id;
+const jumpLabel = (row: ShiftHandover) => sourceLabel(row.source_type) + " · " + row.summary;
+const endpoint = "/api/staff/handovers";
+
+function Timeline({ row }: { row: ShiftHandover }) {
+  const steps = [
+    ["Submitted", row.submitted_at],
+    [row.acknowledged_at ? "Acknowledged" : "Awaiting acknowledgement", row.acknowledged_at],
+    [row.resolved_at ? "Resolved" : "Awaiting resolution", row.resolved_at],
+  ];
+  return <ol aria-label="Handover timeline" className="oh-timeline">
+    {steps.map(([label, time]) => <li key={label} data-done={Boolean(time)}>
+      <span>{time && <Check size={12} strokeWidth={3} aria-hidden="true" />}</span>
+      <div><strong>{label}</strong>{time && <time dateTime={time}>{formatHotelDateTime(time)}</time>}</div>
+    </li>)}
+  </ol>;
+}
+
+export default function OperationalHandoverPanel(props: Props) {
+  return <Workspace key={JSON.stringify([props.actorId, props.role, props.focusId, props.initialSource?.id])} {...props} />;
+}
+
+function Workspace({ role, actorId, focusId, initialSource, onOpenSource }: Props) {
+  const [feed, setFeed] = useState<HandoverFeed | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [task, setTask] = useState<HandoverTask | null>(() =>
+    initialSource && role === "front_desk" && !focusId ? { kind: "create", source: initialSource } : null);
+  const [target, setTarget] = useState(focusId);
+  const [queue, setQueue] = useState<HandoverQueue>(focusId ? "all" : "open");
+  const [search, setSearch] = useState("");
+  const [source, setSource] = useState("all");
+  const [department, setDepartment] = useState("all");
+  const [now, setNow] = useState(() => new Date());
+  const focused = useRef<string | null>(null);
+  const saving = useRef(false);
+  const manager = role === "manager";
+
+  const load = useCallback(async (signal?: AbortSignal) => {
+    setLoading(true);
+    try {
+      const response = await fetchPublic(endpoint, { cache: "no-store", signal });
+      const body = await readResponse(response);
+      if (!response.ok || !Array.isArray(body.data?.handovers) || !Array.isArray(body.data?.staff)) {
+        throw new Error(body.error || "Unable to load handovers.");
+      }
+      if (signal?.aborted) return;
+      setFeed(body.data);
+      setLoadError(""); setError(""); setNow(new Date());
+    } catch (cause) {
+      if (!signal?.aborted) setLoadError(userMessage(cause, "Unable to load handovers."));
+    } finally { if (!signal?.aborted) setLoading(false); }
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    queueMicrotask(() => { if (!controller.signal.aborted) void load(controller.signal); });
+    const tick = setInterval(() => setNow(new Date()), 60000);
+    return () => { controller.abort(); clearInterval(tick); };
+  }, [load]);
+
+  const names = useMemo(() => new Map(feed?.staff.map(person => [person.id, person.name])), [feed]);
+  const groups = useMemo(() => handoverQueues(feed?.handovers ?? [], actorId), [feed, actorId]);
+  const rows = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return groups[queue].filter(row =>
+      (source === "all" || row.source_type === source) &&
+      (department === "all" || row.department === department) &&
+      (!term || [row.summary, row.resolution, reference(row), names.get(row.follow_up_user_id), names.get(row.submitted_by)]
+        .some(field => field?.toLowerCase().includes(term))));
+  }, [groups, queue, search, names, source, department]);
+  const missing = target && feed && !groups.all.some(row => row.id === target);
+  const filtered = queue !== "open" || Boolean(search || source !== "all" || department !== "all");
+  const disabled = loading || busy || Boolean(loadError);
+  const name = (id: string) => names.get(id) || "Name unavailable";
+  useEffect(() => {
+    if (!target || focused.current === target || loadError || loading) return;
+    const record = document.getElementById("cash-follow-up-" + target);
+    if (record) {
+      record.focus({ preventScroll: true });
+      record.scrollIntoView?.({ block: "nearest" });
+      focused.current = target;
+    }
+  }, [target, feed, loading, loadError]);
+
+  function reset(next?: string) {
+    setTarget(next); setQueue(next ? "all" : "open");
+    setSearch(""); setSource("all"); setDepartment("all"); setError("");
+  }
+  async function save(action: SaveAction) {
+    if (disabled || saving.current) return;
+    saving.current = true;
+    setBusy(true); setMessage(""); setError("");
+    try {
+      const response = await fetchPublic(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(action) });
+      const body = await readResponse(response);
+      if (!response.ok) throw new Error(body.error || "Unable to save. Your entries are preserved.");
+      setTask(null);
+      setMessage(action.action === "handover" ? "Handover created." :
+        action.action === "acknowledge" ? "Handover acknowledged. Resolution is still pending." : "Follow-up resolved.");
+      await load();
+      if (action.action === "handover") reset(action.id);
+    } finally { saving.current = false; setBusy(false); }
+  }
+  function updateFilter(change: (value: string) => void) {
+    return (value: string) => {
+      setMessage(""); setError("");
+      if (missing) setTarget(undefined);
+      change(value);
+    };
+  }
+  const changeQueue = updateFilter(value => setQueue(value as HandoverQueue));
+  return <section className="si-workspace oh-workspace">
+    <header className="si-title">
+      <div><small>{manager ? "All departments" : departmentLabel(role)}</small><h1>Operational handover</h1></div>
+      <div className="oh-actions">
+        <button type="button" className="si-button" disabled={busy || loading} aria-label="Refresh handovers" onClick={() => void load()}><RefreshCw size={16} /></button>
+        <button type="button" className="si-button primary" disabled={disabled || !feed} onClick={() => setTask({ kind: "create" })}><Plus size={17} />New handover</button>
+      </div>
+    </header>
+    {message && <div className="oh-success" role="status"><CircleCheck size={17} />{message}</div>}
+    {error && <p className="oh-alert" role="alert">{error}</p>}
+    {loadError && <div className="oh-alert si-box" role="alert"><span>{loadError} Follow-up status could not be confirmed.</span>
+      <button type="button" className="si-button" disabled={loading} onClick={() => void load()}>Retry handovers</button>
+    </div>}
+    {loading && !feed && <p className="si-box si-empty" role="status">Loading handovers…</p>}
+    {feed && <div className="oh-content" hidden={Boolean(loadError)} aria-busy={loading}>
+      <ModuleSummaryCards layout="workload" ariaLabel="Handover queues" activeQueue={queue} onSelect={key => changeQueue(queue === key ? "open" : key)} cards={[
+        { label: "Assigned to me", value: groups.mine.length, queue: "mine", hint: groups.mine.filter(row => !row.acknowledged_at).length + " to acknowledge", tone: "active", icon: UserRound },
+        { label: "Needs acknowledgement", value: groups.waiting.length, queue: "waiting", hint: "Awaiting staff response", tone: "attention", icon: Clock3 },
+        { label: "In progress", value: groups.progress.length, queue: "progress", hint: "Awaiting resolution", tone: "today", icon: ListChecks },
+        { label: "Resolved", value: groups.resolved.length, queue: "resolved", hint: "Completed follow-ups", tone: "done", icon: CheckCheck },
+      ]} />
+      <div className="si-tools">
+        <HavenSearchInput label="Search handovers" placeholder="Concern, reference or staff" debounceMs={0} value={search} onValueChange={updateFilter(setSearch)} />
+        <HavenSelect ariaLabel="Handover status" value={queue} options={queueOptions} onChange={changeQueue} />
+        <HavenSelect ariaLabel="Source" value={source} options={sourceOptions} onChange={updateFilter(setSource)} />
+        {manager && <HavenSelect ariaLabel="Department" value={department} options={departmentOptions} onChange={updateFilter(setDepartment)} />}
+        {filtered && <button type="button" className="si-link" onClick={() => reset()}>Clear filters</button>}
+      </div>
+      {missing ? <div className="si-box si-empty" role="status"><h3>Linked handover unavailable</h3>
+        <p>This record is outside the latest 100 handovers you can view.</p>
+        <button className="si-link" onClick={() => reset()}>Show unresolved handovers</button>
+      </div> : !rows.length ? <div className="si-box si-empty" role="status"><h3>{filtered ? "No matching handovers" : "No unresolved handovers"}</h3>
+        <p>{filtered ? "Adjust the filters or clear your search." : "No open follow-ups in the latest 100 records you can view."}</p>
+      </div> : <StaffInbox key={target} initialId={target} rows={rows} name="handover" noun="handovers" title="Handover inbox"
+        icon={Inbox} label={jumpLabel} hint={rows.length + " of " + groups.all.length}
+        renderEntry={(row, selected, select) => {
+          const Icon = icons[row.source_type as SourceType] ?? Inbox;
+          return <InboxEntry selected={selected} onSelect={select} icon={<Icon aria-hidden="true" />}
+            label={"Open " + reference(row) + " · " + row.summary}
+            title={<span className="oh-preview">{row.summary}</span>}
+            subtitle={sourceLabel(row.source_type) + " · " + (row.follow_up_user_id === actorId ? "You" : name(row.follow_up_user_id))}
+            status={<><span data-stage={handoverState(row)}>{row.resolved_at ? "Resolved" : row.acknowledged_at ? "In progress" : "Pending"}</span>
+              <time dateTime={row.submitted_at}>{relativeTime(row.submitted_at, now)}</time></>} />;
+        }}>
+        {row => {
+          const stage = stages[handoverState(row)];
+          const canAct = canActOnHandover(row, actorId, role);
+          return <section className="si-box si-body oh-detail" role="region" aria-label="Shift follow-up" id={"cash-follow-up-" + row.id} tabIndex={-1}>
+            <header className="si-record">
+              <div><small>{departmentLabel(row.department || role)} · {relativeTime(row.submitted_at, now)}</small>
+                <h2 tabIndex={-1}>{sourceLabel(row.source_type)}</h2></div>
+              <StatusBadge status={stage.badge} label={stage.label} size="sm" showIcon={false} />
+            </header>
+            <p className="oh-reference">{row.source_id}</p>
+            <p className="oh-concern">{row.summary}</p>
+            <dl className="si-facts">
+              <div><dt>Assigned to</dt><dd>{name(row.follow_up_user_id)}</dd></div>
+              <div><dt>Submitted by</dt><dd>{name(row.submitted_by)}</dd></div>
+            </dl>
+            <div className="si-actions">
+              {canAct && <button type="button" className="si-button primary" disabled={disabled} onClick={() => {
+                if (row.acknowledged_at) setTask({ kind: "resolve", row });
+                else void save({ action: "acknowledge", id: row.id, version: row.version })
+                  .catch(cause => setError(userMessage(cause, "Unable to acknowledge. Refresh to try again.")));
+              }}>{busy ? "Saving…" : row.acknowledged_at ? "Record resolution" : "Acknowledge"}</button>}
+              {onOpenSource && <button type="button" className="si-button" disabled={busy} onClick={() => onOpenSource(row.source_type, row.source_id)}>Open source</button>}
+            </div>
+            <Timeline row={row} />
+            {row.resolved_at && row.resolution && <div className="si-prompt"><h3>Resolution</h3><p>{row.resolution}</p></div>}
+          </section>;
+        }}
+      </StaffInbox>}
+      <small className="oh-scope">{loading ? "Refreshing handovers…" : "Latest 100 handovers you can view · Manila time"}</small>
+    </div>}
+    {task && feed && !loadError && <HandoverDialog task={task} role={role} staff={feed.staff} busy={busy} onClose={() => setTask(null)} onSave={save} />}
+  </section>;
 }

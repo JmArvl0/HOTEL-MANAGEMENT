@@ -30,3 +30,9 @@ it("keeps Accounting outside report submission and preserves pending follow-up",
   expect(screen.getByText(/Front Desk submits the daily report/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Open daily report" })).toBeNull();
 });
+it("keeps Manager review available without offering a Front Desk cash handover", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { handovers: [], reportDate: "2026-11-03", report: null, includesClose: null } })));
+  render(<CashCloseNextSteps shift={shift} role="manager" {...callbacks()} />);
+  await screen.findByRole("button", { name: "View handovers" });
+  expect(screen.queryByRole("button", { name: "Add a concern" })).toBeNull();
+});

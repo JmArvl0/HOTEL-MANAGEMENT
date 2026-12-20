@@ -145,6 +145,10 @@ const required = (message = "This field is required.") => (v: string | number | 
   const pendingDepartures = useRef(new Set<string>());
   const [queueStale, setQueueStale] = useState(false);
   const setSection = useCallback((target: Section) => {
+    if (target !== "team_operations") {
+      setCashHandoverFocus(undefined);
+      setCashHandoverSource(undefined);
+    }
     if (isHousekeeping) {
       const url = new URL(window.location.href);
       const previous = housekeepingSection(url.searchParams.get("view"));

@@ -28,7 +28,7 @@ export default function CashCloseNextSteps({ shift, role, onCreateHandover, onOp
       {error ? <p role="alert">{error}</p> : !data ? <p role="status">Checking saved follow-up and report status…</p> : <>
         <div><h3>Operational follow-up</h3><p>{data.handovers.length ? data.handovers.length + " unresolved handover(s) for this drawer in your department." : "No unresolved handover for this drawer in your department."}</p>
           {data.handovers.slice(0, 3).map(handover => <p key={handover.id}><button className="cash-text-action" onClick={() => onOpenHandovers(handover.id)}>{handover.summary}</button></p>)}
-          <div className="btn-row"><button className="cash-button" onClick={() => onCreateHandover(shift)}>Add a concern</button><button className="cash-text-action" onClick={() => onOpenHandovers()}>View handovers</button></div>
+          <div className="btn-row">{role === "front_desk" && <button className="cash-button" onClick={() => onCreateHandover(shift)}>Add a concern</button>}<button className="cash-text-action" onClick={() => onOpenHandovers()}>View handovers</button></div>
         </div>
         <div><h3>Daily report · {data.reportDate}</h3>{role === "front_desk" ? <>
           <p>{data.report ? "Saved report: " + data.report.status.replaceAll("_", " ") : "Not submitted"}</p>
