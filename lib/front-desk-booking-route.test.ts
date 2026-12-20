@@ -7,8 +7,11 @@ vi.mock("@/lib/hotel-operations-route", () => ({
   hotelGuard: async () => ({ actor: "synthetic-front-desk", client: { rpc } }),
 }));
 
-it("preserves the sold-out explanation and recovery code through both public error boundaries", async () => {
-  rpc.mockResolvedValueOnce({ data: null, error: { message: "ROOM_TYPE_UNAVAILABLE" } });
+it.each([
+  ["ROOM_TYPE_UNAVAILABLE", "That room type is no longer available for those dates. Review the updated availability."],
+  ["BOOKING_QUOTE_CHANGED", "The room rate changed. Review the updated total and select a room type again."],
+])("preserves the explanation and recovery code for %s through both public error boundaries", async (code, error) => {
+  rpc.mockResolvedValueOnce({ data: null, error: { message: code } });
   const response = await POST(new Request("http://127.0.0.1/api/front-desk/reservations", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -28,8 +31,8 @@ it("preserves the sold-out explanation and recovery code through both public err
 
   expect(response.status).toBe(409);
   expect(await readResponse(response)).toMatchObject({
-    code: "ROOM_TYPE_UNAVAILABLE",
+    code,
     outcome: "rejected",
-    error: "That room type is no longer available for those dates. Review the updated availability.",
+    error,
   });
 });

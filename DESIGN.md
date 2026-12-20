@@ -47,8 +47,8 @@ static metallic tier faces, checkmarked benefits and a collapsible program guide
 Guest task sheets follow the selected portal theme with a soft navy backdrop.
 Profile and Security use full-page tabs. Keep unsaved edits, discard and save
 feedback together. Group notification sound separately from password changes.
-Guest service, ride, pickup and reservation change forms use a centered bottom
-sheet on desktop and a full-width bottom sheet on mobile. Keep cancellation
+Guest service, ride, pickup and reservation change forms use centered modals
+on desktop and full-width bottom sheets on mobile. Keep cancellation
 confirmation centered. Use anchored quantity controls for towels and pillows.
 Show password requirements with the new password. Put live match feedback
 directly below the confirmation input and keep space for it while typing.
@@ -314,11 +314,9 @@ top-right icons and aligned values/helper text. Direct panel headings in
 `.panel-heading` styles also have zero top padding; existing bottom padding
 and outer article padding remain intact.
 
-**Front Office workflow (2026-11-23).** The shared staff booking form uses the
-Framed Sheet direction. Guest selection, dates and available room types stay in
-one working surface, with the stay and price summary alongside on desktop and
-below on compact screens. The active step uses a short underline and the quoted
-total uses tabular figures. Room Management surfaces next-arrival risks before
+**Front Office workflow.** The shared staff booking form keeps guest selection,
+stay dates and room choice in one dialog. Use a fixed footer for the quoted
+total in tabular figures and the next action. Room Management surfaces next-arrival risks before
 the rack, and the dossier separates occupancy, housekeeping, serviceability and
 inventory. The arrivals ledger sends staff directly to the relevant task.
 
@@ -1210,6 +1208,22 @@ arrival checks are pending, wait for the result before showing a count.
 Daily attention and summary totals stay independent of the filtered list.
 Keep the search visible on phones and place the main action directly below
 the stay and payment details. Reuse the same rows and theme tokens.
+
+**Task dialogs (2026-12-20, local)** share placement in `components/ui/Modal.css`.
+Center them horizontally and vertically above 700px. At 700px and below,
+anchor them to the bottom edge with a safe-area footer. Retain the same
+content, focus handling and form state at both sizes.
+
+**Front Desk 2F (2026-12-20, local)** uses a single dialog for
+Walk-in and New Booking. Keep Guest, Stay & room and Review visible above
+the scrolling form. The quote and primary action stay at the bottom.
+Search saved guests first, reuse the shared country and phone field, and
+show validation at the field. Offer only available room types and keep
+physical assignment and readiness separate. Allow edits from review
+without losing the draft. Compare old and refreshed prices only for the
+same room type, dates and guest count. Require a fresh selection on change.
+Check-in and reservation details follow the active staff theme, including
+the success cue, readiness checks, guest register, tabs and footer.
 
 UPDATE 2026-12-03 - The approved Guest Management prototype is integrated into
 the live Front Desk and Manager guest section. Its archived directory and inline

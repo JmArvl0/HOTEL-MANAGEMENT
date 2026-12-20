@@ -1,17 +1,10 @@
-/* Staff dialogs share a fixed light paper surface across both shell themes. */
-.haven-modal-portal .dialog:is(.desk-sheet, .desk-reservation, .front-desk-arrival-dialog) {
+.haven-modal-portal .dialog:is(.desk-reservation, .front-desk-arrival-dialog) {
   /* Honor the reserved scrollbar gutter on desktop and narrow windows. */
   width: auto;
 }
-.haven-modal-portal .dialog.desk-sheet {
-  align-items: flex-end;
-  padding: 0;
-  height: 100dvh;
-}
 .haven-modal-portal.app-shell .dialog.desk-sheet .modal-content.modal-md {
-  width: min(100%, 550px);
+  @media (min-width: 701px) { width: min(100%, 550px); }
   max-height: min(93dvh, 920px);
-  border-radius: 22px 22px 0 0;
   overflow: hidden;
 }
 .haven-modal-portal.app-shell .dialog.desk-sheet .modal-content .modal-header {
@@ -77,7 +70,7 @@
   border-radius: 14px;
   margin: 16px 0 0;
   padding: 16px;
-  background: #fff;
+  background: var(--arr-panel, #fff);
 }
 .haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body .desk-activity .reservation-payment-history.rd-list:first-child { margin-top: 0; }
 .haven-modal-portal .desk-summary {

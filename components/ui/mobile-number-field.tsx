@@ -37,7 +37,8 @@ export function mobileDraftFromValue(value: string) {
   return toDraft(parse(value));
 }
 
-export function MobileNumberField({ name, required = true, defaultValue = "", className = "", error, errorId, draft, onDraftChange }: {
+export function MobileNumberField({ name, label = "Mobile number", autoComplete, required = true, defaultValue = "", className = "", error, errorId, draft, onDraftChange }: {
+  label?: string; autoComplete?: string;
   name: string; required?: boolean; defaultValue?: string; className?: string; error?: string; errorId?: string;
   draft?: MobileNumberDraft; onDraftChange?: (draft: MobileNumberDraft) => void;
 }) {
@@ -63,7 +64,7 @@ export function MobileNumberField({ name, required = true, defaultValue = "", cl
   return <div className={`mobile-number-field ${className}`} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
   }}>
-    <label htmlFor={id}>Mobile number</label>
+    <label htmlFor={id}>{label}</label>
     <div className="mobile-number-control">
       <button ref={trigger} type="button" aria-label={international ? "Country calling code, other international number"
         : `Country calling code, ${country[1]} (+${country[2]})`} aria-expanded={open} aria-controls={`${id}-countries`}
@@ -71,14 +72,17 @@ export function MobileNumberField({ name, required = true, defaultValue = "", cl
         {international ? <Globe2 size={18} aria-hidden="true" /> : <><Flag code={country[0]} /><span>+{country[2]}</span></>}
         <ChevronDown size={13} aria-hidden="true"/>
       </button>
-      <input id={id} type="tel" inputMode="tel" autoComplete={international ? "tel" : "tel-national"} required={required} maxLength={40}
+      <input id={id} type="tel" inputMode="tel" autoComplete={autoComplete ?? (international ? "tel" : "tel-national")} required={required} maxLength={40}
         data-error-field={name} value={text} placeholder={international ? "+49 151 2345 6789" : "917 000 0000"}
         aria-describedby={`${id}-hint${error && errorId ? " " + errorId : ""}`} aria-invalid={Boolean(visibleError) || undefined}
         ref={node => node?.setCustomValidity(validity)} onInvalid={() => setTouched(true)} onBlur={() => setTouched(true)}
         onChange={event => changeNumber(parse(event.target.value, country))} />
       <input type="hidden" name={name} value={canonical ?? ""} />
-      {open && <div className="mobile-country-picker" id={`${id}-countries`} onKeyDown={event => {
-        if (event.key === "Escape") { setOpen(false); trigger.current?.focus(); }
+      {open && <div className="mobile-country-picker" id={`${id}-countries`} onFocus={event => {
+        if (event.target instanceof HTMLInputElement) event.currentTarget.scrollIntoView?.({ block: "nearest" });
+      }} onKeyDown={event => {
+        if (event.key === "Enter" && event.target instanceof HTMLInputElement) event.preventDefault();
+        if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
       }}>
         <label className="mobile-country-search"><Search size={16}/><input autoFocus type="search" aria-label="Search countries"
           placeholder="Search country or code" value={query} onChange={event => setQuery(event.target.value)} /></label>

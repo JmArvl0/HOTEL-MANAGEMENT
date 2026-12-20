@@ -277,7 +277,7 @@
   .customer-shell .dialog .modal-footer { background: var(--cp-panel); border-color: var(--cp-line); }
 }
 @media screen and (max-width: 600px) {
-  .haven-modal-portal.customer-shell .dialog {
+  .haven-modal-portal.customer-shell .dialog:not(.guest-task-panel) {
     width: 100%;
     height: 100dvh;
     padding: 14px;
@@ -332,16 +332,14 @@
 /* Keep the existing portal, focus trap and actions. Only guest task forms move. */
 @media screen {
   .haven-modal-portal.customer-shell .dialog.guest-task-panel {
-    justify-content: center; align-items: flex-end;
-    width: 100%; height: 100dvh; padding: 0;
     animation: none;
   }
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
     display: flex; flex-direction: column;
-    width: min(calc(100% - 48px), var(--sheet-width, 680px)); max-width: 100%;
+    width: min(100%, var(--sheet-width, 680px)); max-width: 100%;
     margin: 0; height: auto; max-height: min(90dvh, 960px);
-    border-radius: 24px 24px 0 0; border: 0;
-    box-shadow: 0 -14px 52px #15283b21;
+    border: 0;
+    box-shadow: 0 20px 56px #10233930;
     animation: guest-panel-enter 240ms cubic-bezier(.2,.8,.2,1);
   }
   /* Staff modals pin light tokens. Guest tasks follow the selected portal theme. */

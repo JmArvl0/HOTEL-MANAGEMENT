@@ -1,10 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, Check, Search, UserRound } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { CalendarDays, Check, Search, UserPlus } from "lucide-react";
+import { z } from "zod";
+import { DeskSheet } from "@/components/front-desk/desk-finance";
+import { MobileNumberField, type MobileNumberDraft } from "@/components/ui/mobile-number-field";
+import { BookingReview, ContactInput, GuestIdentity, PartySize, RoomChoices } from "./staff-booking-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
+import { BOOKING_QUOTE_CHANGED_MESSAGE } from "@/lib/error-messages";
 import { formatPeso } from "@/lib/format";
 import { isCalendarDate, normalizePhone } from "@/lib/input-validation";
 import type { AvailableRoomType } from "@/lib/booking";
@@ -14,16 +18,23 @@ export type BookingSource = "Walk-In" | "Front Desk" | "Phone";
 export type BookingGuest = { id: string; name: string; email: string | null; phone: string | null };
 export type CreatedBooking = { id: string; guest_name: string; total: number; confirmation_number: string; source: BookingSource };
 
-const steps = ["Guest", "Stay and room", "Review"];
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const steps = ["Guest", "Stay & room", "Review"];
 const formId = "front-desk-booking-form";
 const nextDay = (date: string) => new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
-const day = (date: string) => date && isCalendarDate(date) ? new Intl.DateTimeFormat("en-PH", {
-  month: "short", day: "numeric", timeZone: "UTC",
-}).format(new Date(date)) : "";
+const stayDates = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const email = z.string().email();
 
 type Lookup = { query: string; guests: BookingGuest[]; error?: string };
 type Quote = { key: string; rooms: AvailableRoomType[]; error?: string };
+type BookingIssue = string | { stayKey: string; roomId: string; oldTotal: number };
+
+function bookingMessage(issue: BookingIssue, stayKey: string, quote: Quote | null) {
+  if (typeof issue === "string") return issue;
+  if (stayKey !== issue.stayKey) return "";
+  const updated = quote?.rooms.find(type => type.id === issue.roomId);
+  if (!updated || updated.subtotal === issue.oldTotal) return BOOKING_QUOTE_CHANGED_MESSAGE;
+  return `The ${updated.name} total changed from ${formatPeso(issue.oldTotal)} to ${formatPeso(updated.subtotal)}. Please select a room type again.`;
+}
 type DraftGuest = { name: string; email: string; phone: string };
 
 export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", initialGuest, onClose, onCreated, onReviewBookings }: {
@@ -46,15 +57,20 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   const [checkIn, setCheckIn] = useState(walkIn ? hotelToday : "");
   const [checkOut, setCheckOut] = useState(walkIn ? nextDay(hotelToday) : "");
   const [calendarToday, setCalendarToday] = useState(hotelToday);
-  const [party, setParty] = useState("1");
+  const [party, setParty] = useState(1);
   const [quoted, setQuoted] = useState<Quote | null>(null);
   const [quoteVersion, setQuoteVersion] = useState(0);
   const [room, setRoom] = useState("");
   const [stayEmail, setStayEmail] = useState("");
   const [stayPhone, setStayPhone] = useState("");
+  // Keep drafts across Back/Edit. Only the shared field's validated, canonical
+  // value is included in the request, never partial text or a guessed prefix.
+  const [phoneDraft, setPhoneDraft] = useState<MobileNumberDraft>();
+  const [stayDraft, setStayDraft] = useState<MobileNumberDraft>();
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [arrival, setArrival] = useState("");
   const [notes, setNotes] = useState("");
-  const [error, setError] = useState("");
+  const [issue, setError] = useState<BookingIssue>("");
   const [saving, setSaving] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const submitting = useRef(false);
@@ -66,16 +82,27 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   const search = query.trim();
   const results = lookup?.query === search ? lookup : null;
   const guestName = selectedGuest?.name ?? guest.name.trim();
-  const guestEmail = selectedGuest ? selectedGuest.email || stayEmail.trim() : guest.email.trim();
-  const needsEmail = Boolean(selectedGuest && !selectedGuest.email);
+  const needsEmail = Boolean(selectedGuest && !email.safeParse(selectedGuest.email?.trim()).success);
+  const guestEmail = selectedGuest ? needsEmail ? stayEmail.trim() : selectedGuest.email!.trim() : guest.email.trim();
   const needsPhone = Boolean(selectedGuest && !normalizePhone(selectedGuest.phone ?? ""));
-  const guestPhone = selectedGuest ? stayPhone.trim() || selectedGuest.phone || "" : guest.phone.trim();
-  const dateValid = isCalendarDate(checkIn) && isCalendarDate(checkOut) && checkIn >= calendarToday && checkOut > checkIn;
-  const partyValid = /^\d+$/.test(party) && Number(party) >= 1 && Number(party) <= 20;
-  const quoteKey = dateValid && partyValid ? [checkIn, checkOut, party, quoteVersion].join(":") : "";
+  const guestPhone = selectedGuest ? selectedGuest.phone || "" : guest.phone;
+  const phoneLabel = needsPhone ? "Phone for this stay" : "Phone";
+  const validIn = isCalendarDate(checkIn) && checkIn >= calendarToday;
+  const nights = validIn && isCalendarDate(checkOut) ? (Date.parse(checkOut) - Date.parse(checkIn)) / 86400000 : 0;
+  const dateValid = nights > 0 && nights <= 365;
+  const partyValid = Number.isInteger(party) && party >= 1 && party <= 20;
+  const stayKey = dateValid && partyValid ? [checkIn, checkOut, party].join(":") : "";
+  const quoteKey = stayKey ? `${stayKey}:${quoteVersion}` : "";
   const currentQuote = quoted?.key === quoteKey ? quoted : null;
+  const error = bookingMessage(issue, stayKey, currentQuote);
   const selectedRoom = currentQuote?.rooms.find(type => type.id === room);
-  const stayLabel = day(checkIn) && day(checkOut) ? [day(checkIn), day(checkOut)].join(" – ") : "Dates pending";
+  const stayLabel = dateValid ? stayDates.formatRange(Date.parse(checkIn), Date.parse(checkOut)) : "";
+  const locked = saving || uncertain;
+  const choosing = !selectedGuest && !newGuest;
+  const partyIssue = !partyValid ? "Enter 1 to 20 guests." : "";
+  const dateIssue = checkIn && !validIn ? "Choose today or a later check-in date."
+    : checkOut && checkIn && nights <= 0 ? "Checkout must be after check-in."
+    : nights > 365 ? "Choose a stay of up to 365 nights." : "";
 
   useEffect(() => {
     const controller = new AbortController();
@@ -84,8 +111,11 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
       const body = await readResponse(response);
       const date: unknown = body.data?.hotelToday;
       if (controller.signal.aborted || !response.ok || typeof date !== "string" || !isCalendarDate(date)) return;
+      // A late calendar response must not change the payload while resolving a booking.
+      if (submitting.current || attempt.current) return;
       setCalendarToday(date);
       if (walkIn && date !== hotelToday) {
+        setRoom("");
         setCheckIn(date);
         setCheckOut(current => current === nextDay(hotelToday) || current <= date ? nextDay(date) : current);
       }
@@ -115,12 +145,16 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ checkIn, checkOut, guests: party });
+        const params = new URLSearchParams({ checkIn, checkOut, guests: String(party) });
         const response = await fetchPublic("/api/front-desk/availability?" + params, { signal: controller.signal, cache: "no-store" });
         const body = await readResponse(response);
         if (controller.signal.aborted) return;
         const available = (body.data ?? []) as AvailableRoomType[];
-        setQuoted({ key: quoteKey, rooms: available.filter(type => type.availableUnits > 0), error: response.ok ? undefined : body.error });
+        if (!response.ok || !Array.isArray(available) || available.some(type => !Number.isFinite(type.subtotal) || type.subtotal < 0)) {
+          setQuoted({ key: quoteKey, rooms: [], error: userMessage(body.error, "Availability could not be checked. Try again.") });
+          return;
+        }
+        setQuoted({ key: quoteKey, rooms: available.filter(type => type.availableUnits > 0) });
       } catch {
         if (!controller.signal.aborted) setQuoted({ key: quoteKey, rooms: [], error: "Availability could not be checked. Try again." });
       }
@@ -128,13 +162,19 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [checkIn, checkOut, party, quoteKey, step]);
 
-  function moveTo(next: number) {
+  function moveTo(next: number, focusRoom = false) {
     setError("");
     setStep(next);
-    window.requestAnimationFrame(() => stepRef.current?.focus());
+    window.requestAnimationFrame(() => {
+      const form = stepRef.current?.closest("form");
+      if (form) form.scrollTop = 0;
+      const chosen = focusRoom && form?.querySelector<HTMLInputElement>('input[type="radio"]:checked');
+      if (chosen) chosen.focus();
+      else stepRef.current?.focus({ preventScroll: true });
+    });
   }
 
-  function showError(message: string) {
+  function showError(message: BookingIssue) {
     setError(message);
     window.requestAnimationFrame(() => errorRef.current?.focus());
   }
@@ -156,7 +196,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     const payload = {
       guestId: selectedGuest?.id, guestName: selectedGuest ? "" : guestName.trim(), email: selectedGuest && !needsEmail ? "" : guestEmail.trim(), phone: selectedGuest ? "" : guestPhone.trim(),
       stayPhone: stayPhone.trim() || undefined, expectedArrival: arrival || undefined, specialRequests: notes.trim() || undefined,
-      roomType: selectedRoom.name, quotedTotal: selectedRoom.subtotal, checkIn, checkOut, guests: Number(party), source,
+      roomType: selectedRoom.name, quotedTotal: selectedRoom.subtotal, checkIn, checkOut, guests: party, source,
     };
     const signature = JSON.stringify(payload);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
@@ -173,6 +213,11 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
           return;
         }
         if (found.data && complete(found.data)) return;
+        if (found.data === null) {
+          setUncertain(false);
+          showError("No saved booking was found. Review the stay before trying again.");
+        } else showError("The previous request could not be verified. Check the status again.");
+        return;
       }
       const response = await fetchPublic("/api/front-desk/reservations", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -180,7 +225,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
       });
       const body = await readResponse(response);
       if (response.ok && body.data && complete(body.data)) return;
-      if ((response.ok && !body.data) || body.outcome === "unknown" || response.status >= 500) {
+      if (response.ok || body.outcome === "unknown" || response.status >= 500) {
         setUncertain(true);
         showError("The booking may have been saved. Check this request before continuing.");
         return;
@@ -190,9 +235,13 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
         setRoom("");
         setQuoteVersion(value => value + 1);
         moveTo(1);
+        if (body.code === "BOOKING_QUOTE_CHANGED") {
+          showError({ stayKey, roomId: selectedRoom.id, oldTotal: selectedRoom.subtotal });
+          return;
+        }
       }
       if (body.code === "GUEST_PROFILE_CHANGED" || body.code === "GUEST_SELECTION_REQUIRED") {
-        setSelectedGuest(null);
+        clearProfile();
         setNewGuest(false);
         setLookup(null);
         setQuery(guestEmail || guestName);
@@ -208,128 +257,157 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     }
   }
 
+  function clearProfile() {
+    setSelectedGuest(null);
+    setStayEmail("");
+    setStayPhone("");
+    setStayDraft(undefined);
+    setQuery("");
+    setError("");
+  }
+
   function advance(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting.current) return;
+    if (step === 2) {
+      if (selectedRoom) void submit();
+      else moveTo(1);
+      return;
+    }
+    if (step === 0 && choosing) {
+      showError("Select a saved profile or enter a new guest.");
+      return;
+    }
+    const form = event.currentTarget;
+    if (!form.checkValidity()) {
+      const first = form.querySelector<HTMLInputElement>("input:invalid");
+      if (first?.closest("details")) setOptionsOpen(true);
+      window.requestAnimationFrame(() => first?.focus());
+      return;
+    }
+    const values = new FormData(form);
     if (step === 0) {
-      if ((selectedGuest || newGuest) && guestName.length >= 2 && emailPattern.test(guestEmail) && normalizePhone(guestPhone)) moveTo(1);
-      else if (selectedGuest) showError("Enter the missing or invalid contact details for this stay.");
-      else showError(newGuest ? "Enter the guest's name, a valid email, and a valid phone number." : "Select a saved profile or enter a new guest.");
-      return;
+      if (newGuest) setGuest({ ...guest, phone: String(values.get("phone") ?? "") });
+      if (needsPhone) setStayPhone(String(values.get("stayPhone") ?? ""));
+      moveTo(1);
+    } else {
+      if (!selectedRoom) return showError("Choose an available room type.");
+      if (!needsPhone) setStayPhone(String(values.get("stayPhone") ?? ""));
+      moveTo(2);
     }
-    if (step === 1) {
-      if (!selectedRoom) showError("Choose an available room type.");
-      else if (stayPhone && !normalizePhone(stayPhone)) showError("Enter a valid contact number for this stay.");
-      else moveTo(2);
-      return;
-    }
-    void submit();
   }
 
-  function close() {
-    if (!submitting.current && !uncertain) onClose();
-  }
+  const action = saving ? (uncertain ? "Checking status…" : "Creating reservation…")
+    : uncertain ? "Check booking status" : step === 0 ? "Continue"
+    : step === 1 ? "Review reservation" : !selectedRoom ? "Review stay" : walkIn ? "Create & continue to check-in" : "Create reservation";
 
   return (
-    <Modal
-      isOpen onClose={close} title={walkIn ? "Check in a guest without a reservation" : "New reservation"}
-      description={walkIn ? "Create this stay, then continue to check-in." : "Find the guest, choose an available room type and review the stay."}
-      size="xl" className={styles.dialog} initialFocusRef={initialGuest ? stepRef : searchRef}
-      showCloseButton={!uncertain && !saving}
+    <DeskSheet busy={locked} onClose={() => { if (!submitting.current) onClose(); }} className={styles.dialog}
+      title={walkIn ? "Walk-in reservation" : "New reservation"}
+      description={step === 0 ? walkIn ? "Create the stay, then continue to check-in." : "Book a stay at the front desk or by phone."
+        : step === 1 ? guestName + " · " + source : "Check the guest, stay and total."}
+      initialFocusRef={initialGuest ? stepRef : searchRef}
       footer={<div className={styles.footer}>
-        {step === 1 && selectedRoom && <p className={styles.compactQuote}><span>{selectedRoom.name}</span><strong>{formatPeso(selectedRoom.subtotal)}</strong></p>}
+        {step === 0 ? <div className={styles.quote}>
+          <span>{source}</span><strong>{stayLabel || "Choose dates next"}</strong>
+        </div> : <div className={styles.quote} role="status">
+          <span>{selectedRoom ? "Quoted total" : stayLabel ? `${nights} ${nights === 1 ? "night" : "nights"}` : "Stay dates"}</span>
+          <strong>{selectedRoom ? formatPeso(selectedRoom.subtotal) : !quoteKey ? "Choose dates and guests" : !currentQuote ? "Checking…" : "Select a room type"}</strong>
+        </div>}
         <div className={styles.footerActions}>
-          {step > 0 && <button type="button" className="btn btn-soft" onClick={() => moveTo(step - 1)} disabled={saving || uncertain}><ArrowLeft size={16} aria-hidden="true" /> Back</button>}
-          <button type="submit" form={formId} className="btn btn-accent" disabled={saving || (step === 1 && !selectedRoom)}>
-            {saving ? "Checking booking…" : uncertain ? "Check booking status" : step === 2 ? "Create reservation" : step === 1 ? "Review reservation" : "Continue"}
-            {step < 2 && <ArrowRight size={16} aria-hidden="true" />}
+          {step > 0 && !uncertain && <button type="button" className={styles.back} onClick={() => moveTo(step - 1)} disabled={saving}>Back</button>}
+          <button type="submit" form={formId} className="btn desk-primary" disabled={saving || (step === 1 && !selectedRoom)}>{action}</button>
+        </div>
+      </div>}>
+      <ol className={styles.steps} aria-label="Booking progress">
+        {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}>
+          {index < step ? <button type="button" aria-label={`Return to ${label.toLowerCase()}`} disabled={locked} onClick={() => moveTo(index)}>
+            <span><Check size={14} aria-hidden="true" /></span>{label}</button> : <><span>{index + 1}</span>{label}</>}
+        </li>)}
+      </ol>
+      <form id={formId} className={styles.form} onSubmit={advance} noValidate>
+        <h3 tabIndex={-1} ref={stepRef}>{step === 0 ? "Who is staying?" : step === 1 ? "Choose the stay and room type" : "Review this reservation"}</h3>
+        {error && <p className={styles.error} ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
+        {step === 0 && (choosing ? <>
+          <label className={styles.field}>Find an existing guest
+            <span className={styles.search}><Search size={17} aria-hidden="true" />
+              <input ref={searchRef} type="search" maxLength={120} value={query} onChange={event => { setQuery(event.target.value); setError(""); }}
+                placeholder="Name, email or phone" autoComplete="off" />
+            </span>
+          </label>
+          <div className={styles.lookup}>
+            {search.length < 2 ? <p>Enter at least two characters to find a saved profile.</p>
+              : !results ? <p role="status">Searching guest profiles…</p>
+              : results.error ? <div role="alert">{results.error} <button type="button" className={styles.link} onClick={() => { setLookup(null); setLookupVersion(value => value + 1); }}>Retry search</button></div>
+              : !results.guests.length ? <p role="status">No matching profiles. Try another name or enter a new guest.</p>
+              : <ul className={styles.matches} aria-label="Matching guest profiles">{results.guests.map(profile => <li key={profile.id}>
+                <button type="button" onClick={() => { setSelectedGuest(profile); setError(""); window.requestAnimationFrame(() => stepRef.current?.focus()); }}>
+                  <GuestIdentity name={profile.name} contact={[profile.email, profile.phone].filter(Boolean).join(" · ") || profile.id}>
+                    <span className={styles.select}>Select</span>
+                  </GuestIdentity>
+                </button></li>)}</ul>}
+          </div>
+          <button type="button" aria-label="Enter a new guest" className={styles.newGuest} onClick={() => {
+            setNewGuest(true); setError("");
+            window.requestAnimationFrame(() => stepRef.current?.closest("form")?.querySelector("input")?.focus());
+          }}>
+            <span className={styles.initials}><UserPlus size={19} aria-hidden="true" /></span>
+            <span className={styles.details}><strong>Enter a new guest</strong><small>Add a name and contact details for a first stay.</small></span>
           </button>
-        </div>
-      </div>}
-    >
-      <div className={styles.frame}>
-        <div className={styles.sheet}>
-          <ol className={styles.steps} aria-label="Booking progress">
-            {steps.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined}>
-              {index < step ? <button type="button" aria-label={`Edit ${label.toLowerCase()}`} disabled={uncertain || saving} onClick={() => moveTo(index)}><Check size={14} aria-hidden="true" />{label}</button> : label}
-            </li>)}
-          </ol>
-          <form id={formId} className={styles.form} onSubmit={advance}>
-            <h3 tabIndex={-1} ref={stepRef}>{step === 0 ? "Who is staying?" : step === 1 ? "Choose the stay and room type" : "Review this reservation"}</h3>
-            {error && <p className={styles.error} ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
-            {step === 0 && (selectedGuest ? <>
-              <div className={styles.profile}>
-                <UserRound size={20} aria-hidden="true" />
-                <div><strong>{selectedGuest.name}</strong><span>{[selectedGuest.email, selectedGuest.phone].filter(Boolean).join(" · ") || "No contact details on file"}</span></div>
-                <button type="button" className="btn btn-soft" onClick={() => { setSelectedGuest(null); setStayEmail(""); setStayPhone(""); setQuery(""); window.requestAnimationFrame(() => searchRef.current?.focus()); }}>Change guest</button>
-              </div>
-              {(needsEmail || needsPhone) && <div className={styles.fields}>
-                {needsEmail && <label>Email for this stay<input type="email" required maxLength={200} value={stayEmail} onChange={event => setStayEmail(event.target.value)} /></label>}
-                {needsPhone && <label>Phone for this stay<input type="tel" required maxLength={40} value={stayPhone} onChange={event => setStayPhone(event.target.value)} /></label>}
-              </div>}
-            </> : newGuest ? <>
-              <div className={styles.fields}>
-                <label className={styles.wide}>Guest full name<input required minLength={2} maxLength={120} autoComplete="off" value={guest.name} onChange={event => setGuest({ ...guest, name: event.target.value })} /></label>
-                <label>Email<input type="email" required maxLength={200} autoComplete="off" value={guest.email} onChange={event => setGuest({ ...guest, email: event.target.value })} /></label>
-                <label>Phone<input type="tel" required maxLength={40} autoComplete="off" value={guest.phone} onChange={event => setGuest({ ...guest, phone: event.target.value })} /></label>
-              </div>
-              <button type="button" className="btn btn-soft" onClick={() => { setNewGuest(false); window.requestAnimationFrame(() => searchRef.current?.focus()); }}>Find a saved guest</button>
-            </> : <>
-              <label>Find an existing guest
-                <span className={styles.search}><Search size={17} aria-hidden="true" /><input ref={searchRef} type="search" maxLength={120} value={query} onChange={event => setQuery(event.target.value)} placeholder="Name, email or phone" autoComplete="off" /></span>
-              </label>
-              {search.length >= 2 && (!results ? <p role="status">Searching guest profiles…</p> : results.error ? <div role="alert">{results.error} <button type="button" className="btn btn-soft" onClick={() => { setLookup(null); setLookupVersion(value => value + 1); }}>Retry search</button></div> : !results.guests.length ? <p role="status">No profiles match this search.</p> :
-                <ul className={styles.matches} aria-label="Matching guest profiles">{results.guests.map(profile => <li key={profile.id}><button type="button" onClick={() => setSelectedGuest(profile)}><span><strong>{profile.name}</strong><small>{[profile.email, profile.phone].filter(Boolean).join(" · ") || profile.id}</small></span><ArrowRight size={16} aria-hidden="true" /></button></li>)}</ul>)}
-              <button type="button" className="btn btn-soft" onClick={() => { setNewGuest(true); window.requestAnimationFrame(() => document.getElementById(formId)?.querySelector("input")?.focus()); }}>Enter a new guest</button>
-            </>)}
-            {step === 1 && <>
-              <div className={styles.fields}>
-                <label>Check-in<input type="date" required min={calendarToday} readOnly={walkIn} value={checkIn} onChange={event => changeCheckIn(event.target.value)} /></label>
-                <label>Checkout<input type="date" required min={isCalendarDate(checkIn) ? nextDay(checkIn) : nextDay(calendarToday)} value={checkOut} onChange={event => { setCheckOut(event.target.value); setRoom(""); }} /></label>
-                <label>Guests<input type="number" required min={1} max={20} value={party} onChange={event => { setParty(event.target.value); setRoom(""); }} /></label>
-                {!walkIn && <label>Booking source<select value={source} onChange={event => setSource(event.target.value === "Phone" ? "Phone" : "Front Desk")}><option value="Front Desk">Front Desk</option><option value="Phone">Phone</option></select></label>}
-              </div>
-              {quoteKey && (!currentQuote ? <p role="status">Checking live availability…</p> : currentQuote.error ? <div role="alert">{currentQuote.error} <button type="button" className="btn btn-soft" onClick={() => setQuoteVersion(value => value + 1)}>Retry availability</button></div> : !currentQuote.rooms.length ? <p role="status">No room types are available for this stay. Try different dates or a smaller party.</p> :
-                <fieldset className={styles.rooms}>
-                  <legend>Available room types</legend>
-                  {currentQuote.rooms.map(type => <label key={type.id} className={styles.room}>
-                    <input type="radio" name="staff-booking-room" checked={room === type.id} onChange={() => setRoom(type.id)} />
-                    <span><strong>{type.name}</strong><small>{type.beds} · Sleeps {type.maxGuests} · {type.availableUnits} available</small></span>
-                    <span className={styles.price}><strong>{formatPeso(type.subtotal)}</strong><small>{type.nights} {type.nights === 1 ? "night" : "nights"}</small></span>
-                  </label>)}
-                </fieldset>)}
-              <details className={styles.options}>
-                <summary>Arrival and contact details <span>Optional</span></summary>
-                <div className={styles.fields}>
-                  {!walkIn && <label>Expected arrival<input type="time" value={arrival} onChange={event => setArrival(event.target.value)} /></label>}
-                  {!needsPhone && <label>Phone for this stay<input type="tel" maxLength={40} placeholder={guestPhone || undefined} value={stayPhone} onChange={event => setStayPhone(event.target.value)} /></label>}
-                  <label className={styles.wide}>Special requests<textarea rows={2} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
-                </div>
-              </details>
-            </>}
-            {step === 2 && selectedRoom && <dl className={styles.review}>
-              <div><dt>Guest</dt><dd>{guestName}</dd></div>
-              <div><dt>Source</dt><dd>{source}</dd></div>
-              <div><dt>Check-in and checkout</dt><dd>{checkIn} to {checkOut}</dd></div>
-              <div><dt>Room type</dt><dd>{selectedRoom.name}</dd></div>
-              {guestEmail && <div><dt>Email</dt><dd>{guestEmail}</dd></div>}
-              {(stayPhone || guestPhone) && <div><dt>Stay contact</dt><dd>{stayPhone || guestPhone}</dd></div>}
-              {arrival && <div><dt>Expected arrival</dt><dd>{arrival}</dd></div>}
-              {notes && <div className={styles.wide}><dt>Special requests</dt><dd>{notes}</dd></div>}
-              <div className={styles.wide}><dt>Quoted total</dt><dd>{formatPeso(selectedRoom.subtotal)}</dd></div>
-            </dl>}
-            {uncertain && !saving && <button type="button" className="btn btn-soft" onClick={onReviewBookings ?? onClose}>{onReviewBookings ? "Review bookings" : "Close booking form"}</button>}
-          </form>
-        </div>
-        <aside className={styles.summary} aria-label="Stay summary">
-          <h3>{guestName || "Stay summary"}</h3>
-          <dl>
-            <div><dt><CalendarDays size={17} aria-hidden="true" /> Dates</dt><dd>{stayLabel}</dd></div>
-            <div><dt><BedDouble size={17} aria-hidden="true" /> Room type</dt><dd>{selectedRoom?.name ?? "To be selected"}</dd></div>
-            <div><dt><UserRound size={17} aria-hidden="true" /> Guests</dt><dd>{party || "—"}</dd></div>
-          </dl>
-          {selectedRoom && <p className={styles.total}><span>Quoted total</span><strong>{formatPeso(selectedRoom.subtotal)}</strong></p>}
-        </aside>
-      </div>
-    </Modal>
+        </> : <>
+          {selectedGuest && <div className={styles.profile}>
+            <GuestIdentity name={selectedGuest.name} contact={[selectedGuest.email, selectedGuest.phone].filter(Boolean).join(" · ") || "No contact details on file"}>
+              <button type="button" className={styles.link} onClick={() => { clearProfile(); window.requestAnimationFrame(() => searchRef.current?.focus()); }}>Change guest</button>
+            </GuestIdentity>
+          </div>}
+          {(newGuest || needsPhone || needsEmail) && <div className={styles.fields}>
+            {newGuest && <ContactInput name="guestName" label="Guest full name" value={guest.name} issue={guestName.length < 2 ? "Enter the guest’s full name." : ""}
+              onChange={name => setGuest({ ...guest, name })} />}
+            {(newGuest || needsEmail) && <ContactInput name="email" email label={newGuest ? "Email" : "Email for this stay"}
+              value={newGuest ? guest.email : stayEmail} issue={email.safeParse(guestEmail).success ? "" : "Enter a valid email address."}
+              onChange={value => newGuest ? setGuest({ ...guest, email: value }) : setStayEmail(value)} />}
+            {(newGuest || needsPhone) && <MobileNumberField className={styles.phone} autoComplete="off" label={phoneLabel}
+              name={needsPhone ? "stayPhone" : "phone"} draft={needsPhone ? stayDraft : phoneDraft} onDraftChange={needsPhone ? setStayDraft : setPhoneDraft} />}
+          </div>}
+          {newGuest && <button type="button" className={styles.link} onClick={() => {
+            setNewGuest(false); setError(""); setStayDraft(undefined); setStayPhone("");
+            window.requestAnimationFrame(() => searchRef.current?.focus());
+          }}>Find a saved guest</button>}
+        </>)}
+        {step === 1 && <>
+          <div className={styles.dates}>
+            <label className={styles.field}>Check-in<input type="date" required min={calendarToday} readOnly={walkIn}
+              aria-invalid={!!checkIn && !validIn || undefined} aria-describedby={dateIssue ? "stay-issue" : undefined} value={checkIn} onChange={event => changeCheckIn(event.target.value)} /></label>
+            <label className={styles.field}>Checkout<input type="date" required min={validIn ? nextDay(checkIn) : nextDay(calendarToday)}
+              aria-invalid={!!checkOut && !!dateIssue || undefined} aria-describedby={dateIssue ? "stay-issue" : undefined} value={checkOut} onChange={event => { setCheckOut(event.target.value); setRoom(""); }} /></label>
+            <PartySize value={party} invalid={!partyValid} onChange={count => { setParty(count); setRoom(""); }} />
+            {!walkIn && <label className={styles.field}>Booking source<select value={source} onChange={event => setSource(event.target.value === "Phone" ? "Phone" : "Front Desk")}>
+              <option value="Front Desk">Front Desk</option><option value="Phone">Phone</option></select></label>}
+          </div>
+          {dateIssue && <p id="stay-issue" className={styles.error} role="alert">{dateIssue}</p>}
+          {partyIssue && <p id="party-issue" className={styles.error} role="alert">{partyIssue}</p>}
+          <div className={styles.inventory}>
+            {!quoteKey ? !dateIssue && !partyIssue && <p className={styles.empty}><CalendarDays size={20} />Choose stay dates to see available room types.</p>
+              : !currentQuote ? <div className={styles.checking} role="status">Checking availability…</div>
+              : currentQuote.error ? <div role="alert">{currentQuote.error} <button type="button" className={styles.link} onClick={() => setQuoteVersion(value => value + 1)}>Retry availability</button></div>
+              : !currentQuote.rooms.length ? <p role="status">No room types are available for this stay. Try different dates or a smaller party.</p>
+              : <RoomChoices rooms={currentQuote.rooms} value={room} onSelect={id => { setRoom(id); setError(""); }} />}
+          </div>
+          <details className={styles.options} open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)}>
+            <summary>Arrival and contact details <span>{notes || arrival || (!needsPhone && stayDraft?.text) ? "Added" : "Optional"}</span></summary>
+            <div className={styles.fields}>
+              {!walkIn && <label className={styles.field}>Expected arrival<input type="time" value={arrival} onChange={event => setArrival(event.target.value)} /></label>}
+              {!needsPhone && <MobileNumberField label="Phone for this stay" name="stayPhone" required={false} autoComplete="off"
+                className={styles.phone} draft={stayDraft} onDraftChange={setStayDraft} />}
+              <label className={styles.field}>Special requests<textarea rows={2} maxLength={1000} value={notes} onChange={event => setNotes(event.target.value)} /></label>
+            </div>
+          </details>
+        </>}
+        {step === 2 && !selectedRoom && <p role="alert">The hotel date changed. Review the stay and choose a room type again.</p>}
+        {step === 2 && selectedRoom && <BookingReview guest={guestName} contact={[guestEmail, stayPhone || guestPhone].filter(Boolean).join(" · ")}
+          dates={stayLabel} guests={party} source={source} room={selectedRoom} arrival={arrival} notes={notes} edit={locked ? undefined : moveTo} />}
+        {uncertain && !saving && <button type="button" className={styles.link} onClick={onReviewBookings ?? onClose}>{onReviewBookings ? "Review bookings" : "Close booking form"}</button>}
+      </form>
+    </DeskSheet>
   );
 }

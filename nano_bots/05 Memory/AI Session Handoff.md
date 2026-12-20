@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Front Desk booking creation 2F (2026-12-20, local)
+
+Walk-in and New Booking share the guest, stay and review dialog. Checking
+an uncertain request is read-only. A changed rate shows comparable totals.
+Both confirmation views follow the staff theme. Task dialogs center above
+700px and use mobile sheets below that breakpoint. Build, typecheck, lint,
+103 focused and 3,459 total tests passed. Edge used sample data only.
+No migration or deployment.
+See [[2026-12-20 - Walk-in and new booking]].
+
 ## Front Desk booking list 2E (2026-12-20, local)
 
 The shared list now shows daily priorities, stay and payment details,

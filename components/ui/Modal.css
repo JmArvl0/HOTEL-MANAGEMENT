@@ -2246,6 +2246,32 @@ body:has(.dialog-backdrop) {
   }
 }
 
+/* All task dialogs share placement and retain their own desktop widths. */
+@media screen {
+  .haven-modal-portal:is(.app-shell, .customer-shell) .dialog:is(
+    .desk-sheet, .room-dossier-sheet, .guest-task-panel, .front-desk-arrival-dialog
+  ) {
+    --entry: translateY(8px);
+    align-items: center;
+    width: auto;
+    height: 100dvh;
+    padding: min(3dvh, 24px) 24px;
+
+    .modal-content { border-radius: 20px; }
+
+    @media (max-width: 700px) {
+      --entry: translateY(100%);
+      align-items: flex-end;
+      padding: 0;
+
+      .modal-content:is(.modal-sm, .modal-md, .modal-lg, .modal-xl) {
+        width: 100%;
+        border-radius: 22px 22px 0 0;
+      }
+    }
+  }
+}
+
 /* Phones & small tablets — dialogs become a near-fullscreen sheet with
    dynamic-viewport height, safe-area gutters, and 16px form text so iOS
    never auto-zooms into an input. Follows the bottom-sheet pattern already

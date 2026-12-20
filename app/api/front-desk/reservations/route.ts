@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { validationBody } from "@/lib/errors";
+import { BOOKING_QUOTE_CHANGED_MESSAGE } from "@/lib/error-messages";
 import { hotelGuard } from "@/lib/hotel-operations-route";
 import { calendarDate, integerInput, localTimePattern, pesoAmount, phoneInput } from "@/lib/input-validation";
 import { publicJson } from "@/lib/server-errors";
@@ -35,7 +36,7 @@ const schema = z.object({
 const rejected: Record<string, string> = {
   INVALID_DATES: "Choose valid stay dates in the hotel’s time zone.",
   ROOM_TYPE_UNAVAILABLE: "That room type is no longer available for those dates. Review the updated availability.",
-  BOOKING_QUOTE_CHANGED: "The rate changed. Review the updated total before booking.",
+  BOOKING_QUOTE_CHANGED: BOOKING_QUOTE_CHANGED_MESSAGE,
   INVALID_GUEST_DETAILS: "Confirm the contact details for this stay before booking.",
   GUEST_PROFILE_CHANGED: "The selected guest profile changed. Search again to confirm the correct profile.",
   GUEST_SELECTION_REQUIRED: "A saved profile already uses that email. Select it to continue.",

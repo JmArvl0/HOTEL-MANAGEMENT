@@ -1,5 +1,247 @@
-.dialog :global(.modal-body) { padding: 0; }
-.frame, .editor {
+/* Resolve the staff tokens on the portal before the legacy modal's light
+   surface overrides them. Keep all sheet overrides local to staff booking. */
+:global(.haven-modal-portal.app-shell):has(> .dialog) { display: contents; }
+.dialog {
+  --paper: var(--st-bg-surface, #fff);
+  --quiet: var(--st-bg-surface-subtle, #f5f7fa);
+  --fg: var(--st-text-primary, #101828);
+  --secondary: var(--st-text-secondary, #516074);
+  --rule: var(--st-border-color, #dce2ea);
+  --accent: #096650;
+  --danger: #b42318;
+  --focus: #245db3;
+  --gutter: 26px;
+  --soft: color-mix(in srgb, var(--accent) 7%, var(--paper));
+}
+:global(html:not(.theme-light)) .dialog { --accent: #64dfb8; --danger: #ffaba5; --focus: #99c6ff; }
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content.modal-md) {
+  --ink: var(--fg);
+  --surface: var(--paper);
+  --line: var(--rule);
+  width: min(100%, 724px);
+  height: min(94dvh, 684px);
+  max-height: 94dvh;
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--fg);
+  color-scheme: inherit;
+  display: flex;
+  flex-direction: column;
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content) :global(.modal-header) {
+  padding: 20px var(--gutter) 16px;
+  align-items: center;
+  background: var(--quiet);
+  border-color: var(--rule);
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-title) {
+  color: var(--fg); font-size: 23px; font-weight: 660;
+}
+:global(.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-description) {
+  color: var(--secondary); font-size: 13px; margin: 4px 0 0; line-height: 1.4; overflow-wrap: anywhere;
+}
+:global(.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-close) {
+  width: 40px; height: 40px; flex: none; background: var(--paper); border: 1px solid var(--rule); color: var(--fg);
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-body) {
+  flex: 1 1 0; display: flex; flex-direction: column; overflow: hidden;
+  min-height: 0; padding: 0; background: var(--paper); color: var(--fg);
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-footer) {
+  padding: 14px var(--gutter) max(16px,env(safe-area-inset-bottom));
+  flex: none; border-color: var(--rule); background: var(--paper);
+}
+
+.steps, .matches { margin: 0; padding: 0; list-style: none; }
+.steps { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--rule); padding: 6px var(--gutter); }
+.steps li, .steps button { display: flex; align-items: center; gap: 8px; font: 580 13px/1.3 var(--font-sans,sans-serif); color: var(--secondary); min-height: 44px; }
+.steps li:not(:last-child) { flex: 1; }
+.steps li:not(:last-child)::after { content: ""; height: 1px; flex: 1; background: var(--rule); margin-inline-start: 5px; }
+.steps span { display: grid; place-items: center; width: 23px; height: 23px; font-size: 12px; border-radius: 50%; border: 1px solid var(--rule); }
+.steps li[aria-current] { color: var(--fg); font-weight: 680; }
+.steps li[aria-current] span { background: var(--fg); color: var(--paper); border-color: transparent; }
+.dialog .steps button, .dialog .form button {
+  color: inherit; font-family: inherit; padding: 0; background: transparent; border: 0; cursor: pointer;
+}
+.dialog .steps button span { background: var(--soft); border-color: transparent; color: var(--accent); }
+.dialog button:disabled { opacity: .55; cursor: default; }
+.dialog :is(button,summary,input,select,textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dialog .form {
+  display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto;
+  overscroll-behavior: contain; flex: 1; padding: 20px var(--gutter) 16px; color: var(--fg);
+}
+.dialog .form > * { flex: none; min-width: 0; }
+.dialog .form h3 { color: var(--fg); font-size: 19px; font-weight: 650; line-height: 1.35; letter-spacing: -.03em; margin: 0; outline: none; }
+.dialog .form p { margin: 0; font-size: 13px; color: var(--secondary); line-height: 1.45; }
+.dialog .form .error, .dialog .form [role=alert]:not(small) {
+  border-radius: 9px; background: color-mix(in srgb,var(--danger) 7%,var(--paper));
+  color: var(--danger); font-size: 14px; padding: 12px 14px;
+}
+.dialog .form .link, .dialog .form .reviewItem button, .dialog .form .select {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--focus);
+  font-size: 13px; font-weight: 620; align-self: flex-start;
+}
+.dialog .form .newGuest {
+  display: flex; gap: 12px; align-items: center; padding: 16px; text-align: left;
+  background: var(--quiet); border: 1px solid var(--rule); border-radius: 12px;
+}
+.dialog .form .newGuest .initials { background: var(--paper); color: var(--focus); }
+.dialog .form .newGuest:hover { border-color: var(--focus); }
+.dialog .form .field, .dialog .form .phone {
+  display: grid; align-content: start; min-width: 0; gap: 6px; font-size: 13px; font-weight: 570; color: var(--fg);
+}
+.dialog .form .field > label, .dialog .form .phone > label { font: inherit; color: inherit; margin: 0; }
+.dialog .form .fields { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.dialog .form .fields > :is(.field,.phone):only-child,
+.dialog .form .fields > :first-child:nth-last-child(3),
+.dialog .form .options .fields > .field:last-child { grid-column: 1/-1; }
+.dialog .form .dates { display: grid; grid-template-columns: 1fr 1fr minmax(138px,.83fr); gap: 12px; }
+.dialog .form .dates:has(select) { grid-template-columns: 1fr 1fr .82fr .92fr; }
+.dialog .form .field :is(input,textarea,select), .dialog .form .phone input[type=search] {
+  box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin: 0; padding: 8px 11px;
+  font: 500 14px/1.4 var(--font-sans,sans-serif); border-radius: 9px; box-shadow: none;
+  background: var(--paper); color: var(--fg); border: 1px solid var(--rule); color-scheme: inherit;
+}
+:global(html:not(.theme-light)) .dialog .form .field :is(input,select,textarea) { color-scheme: dark; }
+.dialog .form .field textarea { height: auto; resize: vertical; }
+.dialog .form .field input:read-only:not([type=search]) { background: var(--quiet); }
+.dialog .form input::placeholder { color: var(--secondary); opacity: 1; }
+.dialog .form .field small[role=alert], .dialog .form .phone:has([aria-invalid=true]) > small { color: var(--danger); font-weight: 500; }
+.dialog .form .field [aria-invalid=true], .dialog .form .phone :global(.mobile-number-control):has([aria-invalid=true]) { border-color: var(--danger); }
+.dialog .phone :global(.mobile-number-control) { background: var(--paper); color: var(--fg); min-height: 46px; }
+.dialog .phone :global(.mobile-number-control) > button { padding: 0 10px; min-height: 44px; }
+.dialog .form .phone input[type=tel] {
+  color: var(--fg); background: transparent; font-size: 15px; min-height: 44px; width: 0;
+  box-shadow: none; outline: 0; border: 0; padding: 0 11px; border-left: 1px solid var(--rule); border-radius: 0;
+}
+.dialog .form .phone > small { font-size: 12px; color: var(--secondary); font-weight: 450; line-height: 1.35; }
+.dialog .phone :global(.mobile-country-picker) { background: var(--paper); border: 1px solid var(--rule); }
+.dialog .phone :global(.mobile-country-options) { max-height: min(28dvh,196px); }
+.dialog .phone :global(.mobile-country-options) button { padding: 8px; }
+.dialog .phone :global(.mobile-country-options) button:is(:hover,[aria-pressed=true]) { background: var(--quiet); }
+.dialog .form .phone:has(:global(.mobile-country-picker)) { padding-bottom: min(40dvh,280px); }
+.dialog .form .phone input[type=search] { padding-left: 30px; }
+.search { position: relative; }
+.search svg { position: absolute; left: 14px; top: 15px; color: var(--secondary); pointer-events: none; }
+.dialog .form .search input[type=search] { padding-inline-start: 42px; height: 48px; }
+/* Keep the first match from displacing the new-guest option. */
+.lookup { margin-top: -6px; min-height: 66px; }
+.dialog .form .matches button, .profile {
+  width: 100%; display: flex; gap: 12px; align-items: center; text-align: start;
+  min-height: 64px; border-bottom: 1px solid var(--rule); padding: 12px 8px; font-size: 14px;
+}
+.profile { border: 1px solid var(--rule); border-radius: 12px; padding: 14px; background: var(--quiet); }
+.initials {
+  display: grid; place-items: center; height: 40px; width: 40px; flex: none; border-radius: 50%;
+  background: color-mix(in srgb,var(--fg) 7%,var(--paper)); color: var(--fg); font-weight: 640; font-size: 13px;
+}
+.details, .price { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; flex: 1; }
+.dialog .form .details strong, .dialog .form .price strong { font-size: 15px; color: var(--fg); font-weight: 640; }
+.dialog .form .details :is(small,span), .dialog .form .price small {
+  color: var(--secondary); font-size: 13px; font-weight: 450; line-height: 1.4;
+}
+
+.stepper { display: grid; grid-template-columns: 40px minmax(0,1fr) 40px; border: 1px solid var(--rule); border-radius: 9px; }
+.dialog .stepper button { display: grid; place-items: center; border-radius: 8px; color: var(--fg); }
+.dialog .form .stepper input[type=number] {
+  text-align: center; padding: 0; border: 0; font-variant-numeric: tabular-nums; height: 44px; min-height: 0; appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.inventory { min-height: 232px; }
+.rooms { display: grid; min-width: 0; margin: 0; padding: 0; gap: 8px; border: 0; }
+.rooms legend { color: var(--fg); font-size: 15px; font-weight: 650; padding: 0; margin-bottom: 3px; }
+.dialog .form .rooms p { margin-bottom: 3px; }
+.dialog .form .room {
+  display: grid; position: relative; gap: 12px; align-items: center; padding: 10px 14px;
+  grid-template-columns: auto minmax(0,1fr) auto auto; min-width: 0; border-radius: 12px;
+  border: 1px solid var(--rule); cursor: pointer; background: var(--paper);
+}
+.room input[type=radio] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.room:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.thumb { display: grid; width: 66px; height: 54px; overflow: hidden; place-items: center; border-radius: 8px; color: var(--secondary); background: var(--quiet); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.dialog .form .details .stock { color: var(--accent); font-size: 12px; font-weight: 580; }
+.price { text-align: end; font-variant-numeric: tabular-nums; }
+.marker { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--secondary); }
+.dialog .form .room[data-selected=true] { border-color: var(--accent); background: var(--soft); }
+.room[data-selected=true] .marker { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+.empty, .checking { display: flex; gap: 10px; justify-content: center; align-items: center; color: var(--secondary); font-size: 14px; min-height: 160px; }
+.checking { display: grid; justify-content: stretch; }
+.checking::before, .checking::after { content: ""; background: var(--quiet); border-radius: 12px; height: 70px; }
+.options { border-top: 1px solid var(--rule); }
+.dialog .form .options summary { padding-block: 14px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--fg); }
+.options summary span { margin-inline-start: 6px; color: var(--secondary); font-size: 12px; font-weight: 450; }
+.review { display: grid; }
+.reviewItem { display: flex; gap: 14px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--rule); }
+.reviewItem:first-child { padding-top: 0; }
+.reviewItem > div:first-child { margin-top: 3px; color: var(--secondary); }
+.reviewItem .details span { white-space: pre-wrap; }
+.footer { display: flex; gap: 12px; justify-content: space-between; align-items: center; width: 100%; }
+.footerActions { display: flex; gap: 10px; margin-inline-start: auto; }
+.dialog .footer .footerActions > button {
+  min-height: 46px; width: auto; border-radius: 10px; min-width: 90px; padding-inline: 18px;
+  font-size: 14px; font-weight: 620; letter-spacing: -.01em;
+}
+.dialog .footer .footerActions .back {
+  background: transparent; color: var(--fg); border: 1px solid var(--rule); cursor: pointer;
+}
+.dialog .footer .footerActions .back:hover { background: var(--quiet); }
+.dialog .footer .footerActions > :global(button.btn.desk-primary) { background: var(--fg); color: var(--paper); border-color: transparent; }
+.dialog .footer .footerActions > :global(button.btn.desk-primary):hover:not(:disabled) { background: color-mix(in srgb,var(--fg) 90%,var(--paper)); }
+.quote { display: grid; gap: 2px; font-size: 12px; font-weight: 500; color: var(--secondary); }
+.dialog .quote strong { color: var(--fg); font-size: 17px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+@media (hover:hover) {
+  .dialog .form :is(.matches button,.stepper button:not(:disabled),.link):hover,
+  .dialog .form .room[data-selected=false]:hover { background: var(--quiet); }
+  .dialog .steps button:hover, .dialog .form .reviewItem button:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .dialog .form :is(button,.room) { transition: background-color .16s ease, border-color .16s ease; }
+  .dialog .marker svg { animation: mark .16s ease-out; }
+  @keyframes mark { from { opacity: .3; transform: scale(.78); } }
+}
+@media (max-width: 680px) {
+  .dialog { --gutter: 16px; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content.modal-md) { height: 94dvh; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-header) { padding-block: 14px 12px; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-title) { font-size: 20px; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-footer) { padding-block: 10px max(12px,env(safe-area-inset-bottom)); }
+  .steps { padding-block: 3px; gap: 6px; }
+  .steps li, .dialog .steps button { gap: 5px; font-size: 12px; }
+  .steps li:not(:last-child)::after { margin: 0; }
+  .steps span { width: 21px; height: 21px; }
+  .dialog .form { padding-block: 14px 18px; gap: 14px; }
+  .dialog .form .dates, .dialog .form .dates:has(select) { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .dialog .form .fields { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .dialog .form .field :is(input, select, textarea), .dialog .form .phone input[type=tel] { font-size: 16px; padding-inline: 8px; }
+  .dialog .form .field input[type=date] { font-size: 14px; }
+  .dialog .form h3 { font-size: 17px; }
+  .profile { flex-wrap: wrap; gap: 4px 10px; }
+  .profile .details { flex-basis: calc(100% - 56px); }
+  .profile .link { margin-inline-start: 50px; }
+  .dialog .form .room { padding: 10px; gap: 9px; }
+  .dialog .form .room .details strong, .dialog .form .price strong { font-size: 14px; }
+  .dialog .form .room small { font-size: 12px; }
+  .thumb { width: 44px; height: 46px; }
+  .price { max-width: 100px; }
+  .reviewItem { gap: 10px; }
+  .footer { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .footerActions { display: grid; grid-template-columns: auto minmax(0,1fr); margin: 0; gap: 8px; }
+  .footerActions > :only-child { grid-column: 1/-1; }
+  .dialog .footer .footerActions > button { min-width: 65px; padding: 8px; font-size: 13px; white-space: normal; line-height: 1.25; overflow-wrap: normal; }
+  .quote { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .dialog .quote strong { font-size: 15px; }
+}
+@media (max-width: 360px) {
+  .dialog .form .room { grid-template-columns: minmax(0,1fr) auto auto; }
+  .thumb { display: none; }
+  .dialog { --gutter: 12px; }
+  .steps span { width: 18px; height: 18px; }
+  .dialog .form .field input[type=date] { padding-inline: 4px; font-size: 13px; }
+}
+
+/* Guest profile editor shares this module, outside the booking sheet. */
+.editor {
   --booking-ink: var(--st-text-primary, #19251f);
   --booking-muted: var(--st-text-secondary, #55645a);
   --booking-line: var(--st-border-color, #dce5df);
@@ -7,28 +249,12 @@
   --booking-tint: color-mix(in srgb, var(--booking-surface) 95%, var(--haven-brand-600, #216247));
   --booking-accent: var(--st-primary-text, var(--haven-brand-700, #215c41));
 }
-.frame {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(11rem, 26%);
-  gap: 16px;
-  padding: 16px;
-  background: var(--booking-tint);
-  color: var(--booking-ink);
-}
-.sheet { min-width: 0; background: var(--booking-surface); border: 1px solid var(--booking-line); border-radius: 14px; }
-.steps { display: flex; margin: 0; padding: 0 24px; gap: 22px; list-style: none; border-bottom: 1px solid var(--booking-line); }
-.steps li { display: inline-flex; gap: 5px; align-items: center; min-height: 47px; border-bottom: 2px solid transparent; color: var(--booking-muted); font-size: .8125rem; }
-.steps li[aria-current] { color: var(--booking-ink); border-color: var(--booking-accent); font-weight: 650; }
-.steps li button { display: inline-flex; gap: 5px; align-items: center; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.steps li button:hover { color: var(--booking-ink); text-decoration: underline; text-underline-offset: 3px; }
-.steps li button:focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 3px; }
-.steps li button:disabled { cursor: default; opacity: .65; }
-.form { display: grid; gap: 16px; padding: 24px; }
-.form h3, .summary h3 { margin: 0; font-size: 1.135rem; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
-.form p { margin: 0; color: var(--booking-muted); }
-.form .error { padding: 10px 12px; border-inline-start: 3px solid var(--st-danger, #bd4936); background: color-mix(in srgb, var(--booking-surface) 93%, #bd4936); color: var(--booking-ink); }
-.form label { display: grid; gap: 6px; font-size: .875rem; font-weight: 550; min-width: 0; }
-.form input:not([type="radio"]), .form select, .form textarea {
+.editor .form { display: grid; gap: 16px; padding: 24px; }
+.editor .form h3 { margin: 0; font-size: 1.135rem; font-weight: 650; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.editor .form p { margin: 0; color: var(--booking-muted); }
+.editor .form .error { padding: 10px 12px; border-inline-start: 3px solid var(--st-danger, #bd4936); background: color-mix(in srgb, var(--booking-surface) 93%, #bd4936); color: var(--booking-ink); }
+.editor .form label { display: grid; gap: 6px; font-size: .875rem; font-weight: 550; min-width: 0; }
+.editor .form input:not([type="radio"]), .editor .form select, .editor .form textarea {
   box-sizing: border-box;
   min-height: 44px;
   width: 100%;
@@ -39,56 +265,12 @@
   color: var(--booking-ink);
   font: inherit;
 }
-.form :is(input, select, textarea, button, summary):focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
-.form :global(button.btn), .dialog .footerActions > :global(button.btn) { min-height: 44px; justify-self: start; }
-.dialog :global(button.btn), .dialog :global(button.modal-close) { box-shadow: none; }
-.search { position: relative; }
-.search svg { position: absolute; top: 14px; left: 12px; color: var(--booking-muted); pointer-events: none; }
-.search input[type="search"] { padding-left: 38px; }
-.fields, .review { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; margin: 0; }
+.editor .form :is(input, select, textarea, button, summary):focus-visible { outline: 2px solid var(--booking-accent); outline-offset: 2px; }
+.editor .form :global(button.btn) { min-height: 44px; justify-self: start; }
+.editor .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px 16px; margin: 0; }
 .wide { grid-column: 1 / -1; }
-.matches { padding: 0; margin: 0; list-style: none; }
-.matches li + li { border-top: 1px solid var(--booking-line); }
-.matches button { display: flex; align-items: center; justify-content: space-between; width: 100%; text-align: start; border: 0; background: transparent; color: var(--booking-ink); padding: 8px; min-height: 48px; cursor: pointer; }
-.matches button:hover, .room:hover { background: var(--booking-tint); }
-.matches small, .room small, .profile span { display: block; color: var(--booking-muted); overflow-wrap: anywhere; font-size: .8125rem; }
-.profile { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px; border: 1px solid var(--booking-line); border-radius: 8px; }
-.profile div { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
-.rooms { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
-.rooms legend { margin-bottom: 8px; font-size: .875rem; font-weight: 600; }
-.form .room { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 10px; min-height: 48px; border: 1px solid var(--booking-line); border-radius: 8px; cursor: pointer; }
-.room:has(input:checked) { border-color: var(--booking-accent); background: var(--booking-tint); }
-.room input { accent-color: var(--booking-accent); }
-.price { text-align: end; font-variant-numeric: tabular-nums; }
-.options { border-top: 1px solid var(--booking-line); }
-.options summary { min-height: 44px; padding-block: 12px; cursor: pointer; font-size: .875rem; font-weight: 600; }
-.options summary span { margin-inline-start: 6px; color: var(--booking-muted); font-size: .75rem; font-weight: 400; }
-.summary { padding: 12px 4px 12px 0; }
-.summary dl { margin: 16px 0; display: grid; gap: 14px; }
-.summary dt { display: flex; gap: 6px; align-items: center; }
-.summary dt, .review dt, .total span { color: var(--booking-muted); font-size: .8125rem; }
-.summary dd, .review dd { margin: 4px 0 0; font-weight: 600; overflow-wrap: anywhere; }
-.total { margin: 0; padding-top: 12px; border-top: 1px solid var(--booking-line); }
-.total strong { display: block; margin-top: 4px; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
 .editor { padding: 16px; margin-top: 16px; border: 1px solid var(--booking-line); border-radius: 10px; color: var(--booking-ink); }
 .editor h3 { margin: 0 0 12px; font-size: 1rem; }
 .editor .form { padding: 0; }
 .editorActions { display: flex; gap: 8px; flex-wrap: wrap; }
-.footer { width: 100%; }
-.footerActions { display: flex; gap: 10px; justify-content: space-between; }
-.footerActions button:last-child { margin-inline-start: auto; }
-.compactQuote { display: none; }
-@media (max-width: 640px) {
-  .frame { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 10px; }
-  .steps { gap: 13px; padding: 0 15px; }
-  .form { padding: 15px; }
-  .summary { display: none; }
-  .compactQuote { display: flex; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: .8125rem; color: var(--st-text-secondary); }
-  .compactQuote strong { color: var(--st-text-primary); font-variant-numeric: tabular-nums; }
-  .dialog .footerActions > :global(button.btn) { flex: 0 0 auto; width: auto; }
-}
-@media (max-width: 360px) {
-  .form .fields { grid-template-columns: minmax(0, 1fr); }
-  .form .room { grid-template-columns: auto minmax(0, 1fr); }
-  .price { grid-column: 2; text-align: start; }
-}
+@media (max-width: 360px) { .editor .fields { grid-template-columns: minmax(0,1fr); } }

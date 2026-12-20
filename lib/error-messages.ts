@@ -1,4 +1,5 @@
 // Authored public messages. Keep arbitrary exception text and provider diagnostics internal.
+export const BOOKING_QUOTE_CHANGED_MESSAGE = "The room rate changed. Review the updated total and select a room type again.";
 export const STAY_EXTENSION_HOLD_MESSAGE = "A guest is holding this room for one or more added nights. Refresh availability to check again.";
 export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replacement room for the amended dates. Select Execute as Front Desk to choose another room, or retry the same room after the hold expires.";
 
@@ -6,6 +7,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "You already have rooms on hold. Finish or cancel one of those bookings first.": "You already have rooms on hold. Finish or cancel one of those bookings first.",
   "Some photos still need cleanup. Please try again.": "Some photos still need cleanup. Please try again.",
   "We couldn't check the photos for cleanup. Please try again.": "We couldn't check the photos for cleanup. Please try again.",
+  [BOOKING_QUOTE_CHANGED_MESSAGE]: BOOKING_QUOTE_CHANGED_MESSAGE,
   [STAY_EXTENSION_HOLD_MESSAGE]: STAY_EXTENSION_HOLD_MESSAGE,
   "Too many codes requested. Try again in an hour, or sign in with your password.": "Too many codes requested. Try again in an hour, or sign in with your password.",
   "Enter a new email code to create your password.": "Enter a new email code to create your password.",

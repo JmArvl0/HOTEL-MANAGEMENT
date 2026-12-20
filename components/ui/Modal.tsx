@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, ReactNode, useEffect, useId, useRef, useCallback, useState } from "react";
+import { Fragment, ReactNode, useEffect, useId, useRef, useCallback, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -98,7 +98,9 @@ export function Modal({
   const generatedId = useId();
   const titleId = `modal-title-${generatedId}`;
 
-  useEffect(() => {
+  // Portal sizing depends on the host theme. Apply it before the first paint
+  // so a staff sheet never appears at the default dialog size.
+  useLayoutEffect(() => {
     const host = hostRef.current;
     const app = host
       ? host.closest(".app-shell")

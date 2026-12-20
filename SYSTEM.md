@@ -2023,7 +2023,13 @@ bookings share a guest picker, dated availability and priced review. Front Desk 
 start a new stay from a guest profile. The create RPC locks the quote and inventory,
 uses a selected guest ID, snapshots the phone for this stay, and returns the original
 result for an unchanged actor-bound retry. A separate read can recover a completed
-request before another submission. Staff bookings and the legacy RPC share the same
+request before another submission. In the staff dialog, **Check booking status**
+only reads the original request. If the server finds no booking, staff must
+explicitly submit again. An unchanged retry reuses the original request key.
+A rate or inventory conflict refreshes availability and requires a new selection.
+The booking dialog compares the old and refreshed totals only for the same
+room type, dates and party size. Both amounts come from server quotes.
+Staff bookings and the legacy RPC share the same
 reservation, invoice and audit transaction. The booking source uses the existing
 `source` field. Cancellation and no-show presets record a reason code alongside
 the established financial settlement. Visible arrival rows use a bounded readiness

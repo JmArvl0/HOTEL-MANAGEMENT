@@ -123,9 +123,10 @@ function RoomChoices({ rooms, selected, preferredRoom, reservation, busy, roomIs
 // the server re-validates everything on room-step entry and at check-in.
 export type ArrivalProgress = { step: number; selected: string; exceptionMode: string | null };
 
-export default function FrontDeskArrivalDialog({ reservationId, guestName, exceptionType, resume, onProgress, onClose, onCheckedIn }: {
+export default function FrontDeskArrivalDialog({ reservationId, guestName, justCreated, exceptionType, resume, onProgress, onClose, onCheckedIn }: {
   reservationId: string;
   guestName: string;
+  justCreated?: boolean;
   exceptionType?: string | null;
   askForm: (options: AskFormOptions) => Promise<AskFormData | null>;
   resume?: ArrivalProgress | null;
@@ -646,6 +647,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, excep
       <div className="arrival-workspace" ref={panel}>
         <ArrivalChecklist checklist={checklist} step={step} busy={busy} hasRoom={selectedRoomIsEligible} onSelect={goTo} />
         <div className="arrival-task">
+          {justCreated && <div role="status" className="desk-success"><CheckCircle2 size={19} aria-hidden="true" /> Walk-in created</div>}
           <div className="arrival-kicker" tabIndex={-1} role="status">Step {step + 1} of {STEPS.length}<span className="arrival-sr"> · {STEPS[step].label}</span></div>
           {error && <p className="arrival-error" role="alert">{error}</p>}
           {notice && !error && <p role="status" className="arrival-notice">{notice}</p>}

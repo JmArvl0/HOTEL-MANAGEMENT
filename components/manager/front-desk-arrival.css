@@ -1,4 +1,4 @@
-/* Keep the reservation shell and the payment sheet on the same staff palette. */
+/* The arrival and reservation panels use one semantic palette. */
 .haven-modal-portal :is(.front-desk-arrival-dialog, .desk-reservation) {
   --arr-ink: #102339;
   --arr-muted: #526072;
@@ -41,7 +41,7 @@
   display: grid;
   grid-template-columns: 272px minmax(0, 1fr);
   color: var(--arr-ink);
-  background: linear-gradient(to right, #f8f8f5 271px, var(--arr-line) 271px 272px, white 272px);
+  background: linear-gradient(to right, var(--arr-panel, #f8f8f5) 271px, var(--arr-line) 271px 272px, var(--arr-bg, white) 272px);
   min-height: 440px;
   font: 500 14px/1.5 var(--font-sans, Inter, sans-serif);
   font-variant-numeric: tabular-nums;
@@ -80,8 +80,8 @@
 }
 .arrival-track button:disabled { cursor: default; color: var(--arr-muted); }
 .arrival-track button[aria-current] {
-  background: white;
-  border-color: #d5dbe1;
+  background: var(--arr-bg, white);
+  border-color: var(--arr-line);
   box-shadow: 0 3px 8px #10233909;
 }
 .arrival-track button small {
@@ -100,12 +100,12 @@
   height: 36px;
   border-radius: 50%;
   color: var(--arr-muted);
-  border: 1px solid #d2dae0;
+  border: 1px solid var(--arr-line);
 }
 .arrival-track .done .arrival-marker { background: var(--arr-mint); color: var(--arr-green); border-color: #b7dfce; }
 .arrival-track .done small { color: var(--arr-green); }
 .arrival-track .attention .arrival-marker { color: var(--arr-gold); background: var(--arr-cream); border-color: #efd6a7; }
-.arrival-track button[aria-current] .arrival-marker { background: var(--arr-ink); color: white; border-color: var(--arr-ink); }
+.arrival-track button[aria-current] .arrival-marker { background: var(--arr-ink); color: var(--arr-bg, white); border-color: var(--arr-ink); }
 .arrival-track button:focus-visible, .arrival-choice:has(:focus-visible) { outline: 3px solid #317eb9; outline-offset: 2px; }
 .arrival-task { min-width: 0; padding: 28px 32px 32px; overflow-wrap: anywhere; }
 .arrival-kicker { color: var(--arr-gold); margin-bottom: 6px; }
@@ -145,12 +145,12 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 14px;
   padding: 16px;
-  border: 1px solid #d3dbe3;
+  border: 1px solid var(--arr-line);
   border-radius: 12px;
   cursor: pointer;
 }
-.arrival-choice:has(:checked) { background: #f2f6fa; border-color: var(--arr-ink); box-shadow: inset 0 0 0 1px var(--arr-ink); }
-.arrival-choice[data-ready="false"]:has(:checked) { background: #fffcf5; border-color: #bc8d49; box-shadow: inset 0 0 0 1px #bc8d49; }
+.arrival-choice:has(:checked) { background: var(--arr-hover, #f2f6fa); border-color: var(--arr-ink); box-shadow: inset 0 0 0 1px var(--arr-ink); }
+.arrival-choice[data-ready="false"]:has(:checked) { background: var(--arr-cream); border-color: #bc8d49; box-shadow: inset 0 0 0 1px #bc8d49; }
 .arrival-other, .arrival-review button {
   display: inline-flex;
   align-items: center;
@@ -221,7 +221,7 @@
 .haven-modal-portal .front-desk-arrival-dialog .modal-footer .arrival-actions-row .btn { min-height: 44px; flex: 0 1 auto; border-radius: 10px; padding: 9px 18px; }
 .front-desk-arrival-dialog .arrival-task .btn { min-height: 44px; }
 @media (hover: hover) {
-  .arrival-track button:not(:disabled, [aria-current]):hover { background: #eef0ee; }
+  .arrival-track button:not(:disabled, [aria-current]):hover { background: var(--arr-hover, #eef0ee); }
   .arrival-choice:not(:has(:disabled)):hover { border-color: #669382; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -230,8 +230,8 @@
   @keyframes arrival-task-in { from { opacity: .6; transform: translateX(6px); } }
 }
 @media (max-width: 920px) {
-  .front-desk-arrival-dialog .arrival-workspace { display: block; min-height: 0; background: white; }
-  .arrival-rail { position: static; padding: 10px 16px; background: #f8f8f5; border-bottom: 1px solid var(--arr-line); }
+  .front-desk-arrival-dialog .arrival-workspace { display: block; min-height: 0; background: var(--arr-bg, white); }
+  .arrival-rail { position: static; padding: 10px 16px; background: var(--arr-panel, #f8f8f5); border-bottom: 1px solid var(--arr-line); }
   .arrival-rail-title { display: none; }
   .arrival-track { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .arrival-track button { min-height: 62px; padding: 6px 0; flex-direction: column; gap: 4px; text-align: center; font-size: 12px; }
@@ -288,4 +288,119 @@
   .front-desk-arrival-dialog .modal-header .arrival-stay { display: none; }
   .front-desk-arrival-dialog .arrival-rail { padding-block: 5px; }
   .front-desk-arrival-dialog .arrival-task { padding-block: 12px; }
+}
+
+/* Share the booking form's staff palette across the arrival and
+   reservation views. Capture it outside the modal kit's light panel. */
+html:not(.theme-light) .haven-modal-portal.app-shell :is(.front-desk-arrival-dialog, .desk-reservation) {
+  --arr-bg: var(--st-bg-surface, #161f30);
+  --arr-panel: var(--st-bg-surface-subtle, #1b273b);
+  --arr-ink: var(--st-text-primary, #f9fafb);
+  --arr-muted: var(--st-text-secondary, #b7c3d5);
+  --arr-line: var(--st-border-color, #35435a);
+  --arr-green: #64dfb8;
+  --arr-mint: #173a37;
+  --arr-gold: #f5d399;
+  --arr-cream: #382f23;
+  --arr-link: #99c6ff;
+  --arr-hover: #29394f;
+
+  .modal-content {
+    color-scheme: dark;
+    --surface: var(--arr-bg);
+    --surface-hover: var(--arr-hover);
+    --floor: var(--arr-panel);
+    --ink: var(--arr-ink);
+    --text: var(--arr-ink);
+    --muted: var(--arr-muted);
+    --line: var(--arr-line);
+    --st-bg-surface: var(--arr-bg);
+    --st-bg-surface-subtle: var(--arr-panel);
+    --st-text-primary: var(--arr-ink);
+    --st-text-secondary: var(--arr-muted);
+    --st-border-color: var(--arr-line);
+    --modal-fact-bg: var(--arr-panel);
+    --modal-fact-shadow: none;
+    --btn-primary-bg: var(--arr-ink);
+    --btn-primary-fg: var(--arr-bg);
+    --btn-primary-hover: #dce5f1;
+    --btn-secondary-bg: var(--arr-panel);
+    --btn-secondary-fg: var(--arr-ink);
+    --btn-secondary-border: var(--arr-line);
+    --btn-secondary-hover-bg: var(--arr-hover);
+    --btn-secondary-hover-fg: var(--arr-ink);
+    --success-fg: var(--arr-green);
+    --warning-fg: var(--arr-gold);
+    --danger-fg: #ffaba5;
+    --info-fg: var(--arr-link);
+    background: var(--arr-bg);
+    color: var(--arr-ink);
+    border-color: var(--arr-line);
+    box-shadow: 0 22px 60px #0005;
+  }
+
+  .modal-content .modal-header { background: #111827; }
+  :is(.modal-body, .modal-footer, .rd-tabs, .rd-party-rows, .rd-tools-actions, .desk-summary, .desk-fees, .desk-ledger) {
+    background: var(--arr-bg);
+    color: var(--arr-ink);
+    border-color: var(--arr-line);
+  }
+  :is(.rd-card, .rd-stay-strip, .rd-party-register, .rd-party-panel, .rd-party-actions,
+      .rd-readiness-review, .rd-readiness-heading, .desk-outstanding, .desk-entry-icon) {
+    background: var(--arr-panel);
+    color: var(--arr-ink);
+    border-color: var(--arr-line);
+  }
+  :is(.rd-party-head, .rd-party-row, .rd-party-list li, .rd-party-inline-form, .rd-card dl > div,
+      .rd-empty, .rd-readiness-body li, .desk-entry, .desk-baseline, .desk-document, .desk-fees summary) {
+    border-color: var(--arr-line);
+  }
+  :is(.rd-tabs button, .rd-empty, .rd-party-head p, .rd-party-tally small, .rd-party-row-note,
+      .rd-party-bottom p, .rd-party-verify-form > small, .arrival-task .arrival-section-copy,
+      .rd-party-person small, .rd-party-list small, .rd-readiness-foot small, .rd-card dt,
+      .desk-summary dt, .desk-baseline, .desk-entry-detail, .desk-entry small, .desk-no-entries) {
+    color: var(--arr-muted);
+  }
+  :is(.rd-readiness-heading h3, .rd-readiness-body li, .rd-readiness-body p, .desk-ledger-heading h3,
+      .rd-card h3, .rd-card dd, .rd-card strong, .rd-party-head h3, .rd-party-person strong,
+      .rd-party-row-title, .rd-party-list strong, .rd-party-panel label, .rd-party-confirm,
+      .rd-tabs button:is(:hover, [aria-selected=true]), .desk-entry strong, .desk-summary dd) {
+    color: var(--arr-ink);
+  }
+  .rd-tabs button[aria-selected=true] { border-bottom-color: var(--arr-ink); }
+  :is(.rd-party-step, .rd-party-row-status, .rd-party-companion-action:disabled) {
+    background: var(--arr-hover); color: var(--arr-muted); border-color: var(--arr-line);
+  }
+  .rd-readiness-review.has-blockers {
+    background: color-mix(in srgb, var(--arr-cream) 48%, var(--arr-bg));
+    border-color: #80623b;
+  }
+  .has-blockers .rd-readiness-count { background: #564127; color: var(--arr-gold); }
+  :is(.has-blockers .rd-readiness-heading,
+      .rd-party-tally strong, .rd-party-warning, .desk-guidance) {
+    background: var(--arr-cream); color: var(--arr-gold); border-color: #80623b;
+  }
+  :is(.has-blockers .rd-readiness-heading svg, .desk-guidance strong) { color: var(--arr-gold); }
+  :is(.desk-success, .rd-party-verified, .rd-party-warning.is-complete, .rd-party-row-status.is-verified,
+      .rd-party-tally.is-complete strong, .rd-readiness-review:not(.has-blockers) .rd-readiness-count,
+      .desk-guidance[data-clear=true], .desk-entry-icon[data-kind=Payment]) {
+    background: var(--arr-mint); color: var(--arr-green); border-color: #30665b;
+  }
+  :is(.rd-party-head svg, .rd-readiness-review:not(.has-blockers) .rd-readiness-heading svg,
+      .desk-settled, .desk-guidance[data-clear=true] strong, .desk-entry strong[data-credit=true]) { color: var(--arr-green); }
+  .rd-readiness-body li::before { background: transparent; border-color: var(--arr-muted); }
+  :is(.rd-readiness-foot button, .arrival-review button, .arrival-other) { color: var(--arr-link); }
+  :is(input:not([type=radio], [type=checkbox]), select, textarea) {
+    background-color: var(--arr-bg); color: var(--arr-ink); border-color: var(--arr-line);
+  }
+  .modal-content :is(.btn-soft, .rd-party-companion-action:not(:disabled)) {
+    background: var(--arr-panel); color: var(--arr-ink); border-color: var(--arr-line);
+  }
+  .modal-content :is(.btn-primary, .desk-primary, .rd-party-primary-action) {
+    background: var(--arr-ink); color: var(--arr-bg); border-color: transparent;
+  }
+  .modal-content :is(.btn-soft, .rd-party-companion-action):hover:not(:disabled),
+  .desk-entry summary:hover { background: var(--arr-hover); }
+  .modal-content :is(.btn-primary, .desk-primary, .rd-party-primary-action):hover:not(:disabled) { background: var(--btn-primary-hover); }
+  .modal-content :focus-visible { outline-color: var(--arr-link); }
 }

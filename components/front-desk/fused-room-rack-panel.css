@@ -555,9 +555,8 @@
 .room-rack .board-ops[data-compact=true] :is(h2,p) { margin: 0; }
 .room-rack .board-ops[data-compact=true] ul { flex: 1 1 440px; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); gap: 4px; }
 .room-rack .board-ops[data-compact=true] .ops-attention-item button { min-height: 44px; padding: 6px 10px; }
-.haven-modal-portal.app-shell .dialog.room-dossier-sheet { align-items: flex-end; padding: 0; width: auto; height: 100dvh; }
 .haven-modal-portal.app-shell .dialog.room-dossier-sheet .modal-content.modal-xl {
-  width: min(100%, 1040px); max-height: 93dvh; border-radius: 22px 22px 0 0; overflow: hidden;
+  width: min(100%, 1040px); max-height: 93dvh; overflow: hidden;
 }
 .haven-modal-portal .room-dossier-sheet .modal-footer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 @media (max-width: 700px) {
