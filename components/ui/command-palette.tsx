@@ -8,7 +8,7 @@ import "./command-palette.css";
 export type CommandItem = {
   id: string;
   label: string;
-  category: "Navigation" | "Actions" | "Insights & AI" | "Security & System";
+  category: "Navigation" | "Actions" | "Reservations" | "Insights & AI" | "Security & System";
   hint?: string;
   keywords?: string[];
   icon?: React.ElementType;
@@ -30,14 +30,15 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
   // Filter items based on query
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((item) => {
+    if (!q) return items.filter(item => item.category !== "Reservations");
+    const results = items.filter((item) => {
       const matchLabel = item.label.toLowerCase().includes(q);
-      const matchCategory = item.category.toLowerCase().includes(q);
+      const matchCategory = item.category !== "Reservations" && item.category.toLowerCase().includes(q);
       const matchHint = item.hint?.toLowerCase().includes(q);
       const matchKeywords = item.keywords?.some((k) => k.toLowerCase().includes(q));
       return matchLabel || matchCategory || matchHint || matchKeywords;
     });
+    return items.some(item => item.category === "Reservations") ? results.slice(0, 60) : results;
   }, [items, query]);
 
   const activeIndex = filteredItems.length > 0 ? Math.min(selectedIndex, filteredItems.length - 1) : 0;
@@ -122,7 +123,8 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
             ref={inputRef}
             type="text"
             className="saas-cmd-input"
-            placeholder="Type a command or search..."
+            aria-label="Search workspace"
+            placeholder={items.some(item => item.category === "Reservations") ? "Guest, room, booking or action…" : "Type a command or search..."}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

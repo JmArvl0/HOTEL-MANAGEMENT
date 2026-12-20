@@ -20,7 +20,9 @@ import CashShiftsWorkspace from "@/components/manager/cash-shifts-workspace";
 import StockIntegrityPanel from "@/components/manager/stock-integrity-panel";
 import LostFoundPanel from "@/components/manager/lost-found-panel";
  import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"; import { signOut } from "next-auth/react"; import Link from "next/link"; import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts"; import { Activity, AlertTriangle, BedDouble, Bell, Boxes, Building2, CalendarCheck, CalendarDays, CarTaxiFront, Home, Menu, CheckCircle2, ChevronDown, ChevronRight, CircleDollarSign, ClipboardCheck, Clock, DoorClosed, Eye, FileText, Gauge, Landmark, LayoutGrid, ListChecks, LogIn, LogOut, Plus, QrCode, ReceiptText, Scale, Search, Settings, Sparkles, TrendingUp, Users, Wallet, Wrench } from "lucide-react"; import { approvalKind, compareApprovalUrgency, formatDetail, waitingSince } from "@/lib/approval-display"; import { ROOM_TYPE_CHANGE_REASONS, roomTypeChangeReasonLabel, financialDifference, type RoomTypeChangeFinancials } from "@/lib/room-type-change-reasons"; import { requestLabel } from "@/lib/request-options"; import { parseFrozenRates } from "@/lib/rate-plans"; import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display"; import { filterStaffItems } from "@/lib/staff-search"; import { ThemeToggle } from "@/components/theme-toggle"; import { NotificationHistoryModal } from "@/components/customer/notification-history-modal"; import { Modal } from "@/components/ui/Modal"; import { HavenActionItem } from "@/components/ui/haven-action-item"; import { QrScannerModal } from "@/components/qr/qr-scanner"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { useNotificationSound } from "@/components/ui/sound-toggle"; import { isRefundActionable, ratePercent } from "@/lib/accounting";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react"; import { signOut } from "next-auth/react"; import Link from "next/link"; import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis } from "recharts"; import { Activity, AlertTriangle, BedDouble, Bell, Boxes, Building2, CalendarCheck, CalendarDays, CarTaxiFront, Home, Menu, CheckCircle2, ChevronDown, ChevronRight, CircleDollarSign, ClipboardCheck, Clock, DoorClosed, Eye, FileText, Gauge, Landmark, LayoutGrid, ListChecks, LogIn, LogOut, Plus, QrCode, ReceiptText, Scale, Search, Settings, Sparkles, TrendingUp, Users, Wallet, Wrench } from "lucide-react"; import { ManagerApprovalView } from "./approval-workspace";
+import type { ApprovalCommand, ApprovalResult } from "@/lib/approval-workflow";
+import { ROOM_TYPE_CHANGE_REASONS } from "@/lib/room-type-change-reasons"; import { requestLabel } from "@/lib/request-options"; import { parseFrozenRates } from "@/lib/rate-plans"; import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display"; import { filterStaffItems } from "@/lib/staff-search"; import { ThemeToggle } from "@/components/theme-toggle"; import { NotificationHistoryModal } from "@/components/customer/notification-history-modal"; import { Modal } from "@/components/ui/Modal"; import { HavenActionItem } from "@/components/ui/haven-action-item"; import { QrScannerModal } from "@/components/qr/qr-scanner"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { useNotificationSound } from "@/components/ui/sound-toggle"; import { isRefundActionable, ratePercent } from "@/lib/accounting";
 import type { AccountingLedger, CashDrawerLedger } from "@/lib/accounting";  import { CHART_GRID, CHART_OCCUPANCY } from "@/lib/chart-tokens"; import type { AccountingSection, DashboardData, ManagerSection, RecordItem, Resource, Role } from "@/lib/types"; import { useActionDialogs } from "@/components/ui/action-dialogs"; import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination"; import RoomCatalogPanel from "@/components/catalog/room-catalog-panel"; import TransportServicesPanel from "@/components/catalog/transport-vehicle-types-panel"; import RequestTypesPanel from "@/components/catalog/request-types-panel"; import TransportationPanel from "@/components/manager/transportation-panel"; import FrontDeskReportsPanel from "@/components/manager/front-desk-reports-panel"; import GuestRequestsPanel from "@/components/manager/guest-requests-panel"; import RoomDetailModal from "@/components/manager/room-detail-modal"; import RoomRosterPanel from "@/components/manager/room-roster-panel"; import HousekeepingQueuePanel, { roomChecklist, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel"; import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions"; import FrontDeskArrivalDialog, { type ArrivalProgress } from "@/components/manager/front-desk-arrival-dialog"; import FrontOfficeRack, { type RackFilters } from "@/components/front-desk/fused-room-rack-panel"; import WalkInDialog, { type BookingGuest, type BookingSource, type CreatedBooking } from "@/components/manager/walk-in-dialog"; import ExtendStayDialog from "@/components/manager/extend-stay-dialog"; import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel"; import HavenAiPanel from "@/components/manager/haven-ai-panel"; import StaffDutyPanel from "@/components/manager/staff-duty-panel"; import { ManagerReservationsPanel } from "@/components/manager/manager-reservations-panel"; import { ModuleSummaryCards, type ModuleSummaryCard } from "@/components/manager/module-summary-cards"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { HavenSelect } from "@/components/ui/haven-select"; import { ALL_LOYALTY_TIERS, loyaltyTierOptions, matchesLoyaltyTier } from "@/lib/guest-loyalty"; import { HavenDataToolbar, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import HotelCommandCenter, { type CommandDestination } from "@/components/manager/hotel-command-center";
 import { HotelReports } from "@/components/manager/analytical-report-panel";
@@ -52,6 +54,9 @@ import { CommandPalette, type CommandItem } from "@/components/ui/command-palett
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 import PurchaseOrderList, { type PoOrder, type PoReceiptLine } from "@/components/manager/inventory-replenishment-panel";
 import GuestManagementWorkspace from "@/components/manager/guest-management-workspace";
+import { HavenToday } from "@/components/front-desk/haven-today";
+import { useRouter } from "next/navigation";
+import { deskCommands, readDeskToday, type DeskControls, type DeskSnapshot } from "@/components/front-desk/haven-desk";
 import FrontDeskTodayPanel from "@/components/front-desk/front-desk-today-panel";
 // stay history, service history, explicit preferences, and a financial summary
 // that only roles allowed to see reservation financials ever receive.
@@ -122,8 +127,7 @@ export function moduleSummary(resource: Resource, items: RecordItem[], today: st
     // No filter maps to this set → informational.
     { label: "Arrivals needing prep", value: count(item => String(item.check_in) === today && String(item.status) === "confirmed" && (!item.room_number || String(item.identity_status) !== "verified" || Number(item.folio_balance || 0) > 0)), hint: "ID, room or balance pending", icon: LogIn, tone: "attention" }]; case "maintenance_orders": return [{ label: "Unclaimed", value: count(item => ["open", "assigned"].includes(String(item.status))), hint: "Open or assigned", icon: Wrench, tone: "attention" }, { label: "In progress", value: byStatus("in_progress"), hint: "Active repairs", icon: Wrench, tone: "today" }, { label: "Waiting parts / deferred", value: count(item => ["waiting_parts", "deferred"].includes(String(item.status))), hint: "Held work orders", icon: Wrench }, { label: "Blocked rooms", value: new Set(items.filter(item => ["open", "assigned", "in_progress", "waiting_parts", "deferred"].includes(String(item.status)) && ["blocked", "out_of_service"].includes(String(item.serviceability_impact))).map(item => item.room_id || item.room_number).filter(Boolean)).size, hint: "Unsellable from diagnosis", icon: BedDouble, tone: "attention" }, { label: "Urgent or critical", value: count(item => ["open", "assigned", "in_progress", "waiting_parts", "deferred"].includes(String(item.status)) && ["high", "critical"].includes(String(item.severity))), hint: "High-severity orders", icon: Wrench, tone: "attention" }]; case "rooms": return [{ label: "Available", value: byStatus("available"), hint: "Ready to assign", icon: BedDouble, tone: "done" }, { label: "Dirty", value: byStatus("dirty"), hint: "Awaiting housekeeping", icon: BedDouble, tone: "attention" }, { label: "Maintenance", value: byStatus("maintenance"), hint: "Blocked from sale", icon: Wrench, tone: "attention" }, { label: "Occupied", value: byStatus("occupied"), hint: "Guests in house", icon: Users, tone: "today" }, { label: "Reserved", value: byStatus("reserved"), hint: "Held for arrivals", icon: CalendarDays }]; case "inventory": return [{ label: "Healthy", value: byStatus("healthy"), hint: "Stock above reorder point", icon: Boxes, tone: "done" }, { label: "Low", value: byStatus("low"), hint: "At or near reorder point", icon: Boxes, tone: "attention" }, { label: "Out of stock", value: byStatus("out"), hint: "Needs replenishment", icon: Boxes, tone: "attention" }]; case "payments": return [{ label: "Paid", value: byStatus("paid"), hint: "Settled payments", icon: CircleDollarSign, tone: "done" }, { label: "Awaiting Xendit", value: count(item => pendingPaymentLabel(item.status, item.method) === "Awaiting Xendit"), hint: "Provider confirmation pending", icon: Clock, tone: "attention" }, { label: "Failed or rejected", value: count(item => ["failed", "rejected"].includes(String(item.status))), hint: "Recorded outcomes", icon: CircleDollarSign }]; case "refunds": return [{ label: "Within policy, to settle", value: count(item => item.status !== "processed" && !item.exception_approval_id), hint: "Sent to Finance for payout", icon: CircleDollarSign, tone: "attention" }, { label: "Awaiting Manager approval", value: count(item => item.status !== "processed" && Boolean(item.exception_approval_id) && item.approval_status === "pending"), hint: "Exception amounts", icon: ClipboardCheck, tone: "attention" }, { label: "Processed", value: byStatus("processed"), hint: "Settled refunds", icon: CheckCircle2, tone: "done" }, { label: "Failed", value: byStatus("failed"), hint: "Retryable", icon: CircleDollarSign, tone: "attention" }]; case "invoices": return [{ label: "Unpaid", value: byStatus("unpaid"), hint: "No payment recorded", icon: ReceiptText, tone: "attention" }, { label: "Partial", value: byStatus("partial"), hint: "Balance remaining", icon: ReceiptText, tone: "attention" }, { label: "Paid", value: byStatus("paid"), hint: "Settled folios", icon: CheckCircle2, tone: "done" }, { label: "Outstanding balance", value: peso(items.reduce((sum, item) => sum + Number(item.balance || 0), 0)), hint: "Across all folios", icon: ReceiptText, tone: "today" }]; case "guest_requests": return [{ label: "Open", value: byStatus("open"), hint: "Awaiting the department", icon: Bell, tone: "attention" }, { label: "In progress", value: byStatus("in_progress"), hint: "Being handled", icon: Bell, tone: "today" }, { label: "Completed", value: byStatus("completed"), hint: "Resolved requests", icon: CheckCircle2, tone: "done" }, { label: "Escalated", value: count(item => String(item.escalation_status) === "escalated"), hint: "Raised to Manager", icon: Bell, tone: "attention" }]; default: return [];
   }
-} // Real request_type categories from the backend — the only groups the type filter offers.
-const approvalTypeGroups: [string, string[]][] = [["Operational", ["room_upgrade", "room_type_exception", "reservation_modification", "early_check_in", "late_checkout", "stay_extension"]], ["Financial", ["guest_compensation", "refund_exception", "checkout_exception"]], ["Escalation", ["guest_escalation"]]]; // Validators + option builders shared by the in-app dialog forms. FormDialog is
+} // Validators + option builders shared by the in-app dialog forms. FormDialog is
 // noValidate and only validates fields that carry an explicit .validation callback,
 // so every "required" field in these forms must supply one (see FormDialog.tsx).
 const required = (message = "This field is required.") => (v: string | number | boolean) => String(v ?? "").trim() ? null : message; const positive = (message = "Amount must be greater than zero.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n > 0 ? null : message; }; const nonNegative = (message = "Amount cannot be negative.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n >= 0 ? null : message; }; const dateField = (message = "Enter a valid date (YYYY-MM-DD).") => (v: string | number | boolean) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "").trim()) ? null : message; const options = (...values: string[]) => values.map(value => ({ value, label: label(value) })); export default function ManagerDashboardClient({ user, sessionExpiresAt, initialSection = "overview" }: { user: User; sessionExpiresAt?: string | null; initialSection?: Section; }) {
@@ -144,6 +148,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   const checkoutAttempts = useRef(new Map<string, string>());
   const pendingDepartures = useRef(new Set<string>());
   const [queueStale, setQueueStale] = useState(false);
+  const [approvalsStale, setApprovalsStale] = useState(false);
   const setSection = useCallback((target: Section) => {
     if (target !== "team_operations") {
       setCashHandoverFocus(undefined);
@@ -233,6 +238,9 @@ const required = (message = "This field is required.") => (v: string | number | 
   const canSeeSuggestions = ["housekeeping", "manager", "owner"].includes(user.role); const [suggestions, setSuggestions] = useState<AssignmentSuggestion[]>([]); const refreshSuggestions = useCallback(async () => { try { const response = await fetchPublic("/api/housekeeping/assignment-suggestions", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body?.data) setSuggestions(body.data.suggestions ?? []); } catch { } }, []); useEffect(() => { if (!canSeeSuggestions) return; const initial = window.setTimeout(() => refreshSuggestions(), 0); const timer = window.setInterval(refreshSuggestions, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [canSeeSuggestions, refreshSuggestions]); // Promise-based dialog bridge — renders the polished in-app dialogs once, then
   // every action below awaits a decision exactly like the old native prompt/confirm.
   const dialogs = useActionDialogs(); const visibleNav = nav.filter(item => (!item.hidden || isHousekeeping && item.section === "rooms") && allowedSections.includes(item.section));
+  const router = useRouter();
+  const [deskSnapshot, setDeskSnapshot] = useState<DeskSnapshot>({});
+  const deskRead = useRef(0);
   const [cmdOpen, setCmdOpen] = useState(false);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -245,6 +253,10 @@ const required = (message = "This field is required.") => (v: string | number | 
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
   const staffCommandItems: CommandItem[] = [
+    ...(cmdOpen && user.role === "front_desk" && section === "overview" && allowedSections.includes("reservations")
+      ? deskCommands(deskSnapshot.today, dashboard?.recentReservations ?? [], createReservation, openWalkInDialog,
+        () => router.push("/breakfast-service")).map<CommandItem>(item => "onSelect" in item ? item :
+        { ...item, onSelect: () => void viewReservation({ id: item.stayId }) }) : []),
     ...visibleNav.map<CommandItem>(n => ({
       id: `nav-${n.section}`,
       label: n.label,
@@ -293,14 +305,43 @@ const required = (message = "This field is required.") => (v: string | number | 
   const financialAuthority = canAdjustFolio(user.role); const refundAuthority = canProcessRefund(user.role); const cashHandling = canCollectPayment(user.role); const operational = canManageReservation(user.role); // Mirror of canManageCatalog in lib/admin-route (server-only module, so not
   // importable here). guardCatalog re-checks it and admin_create_room /
   // admin_update_room_metadata gate on it again.
-  const catalogAuthority = ["owner", "admin", "manager"].includes(user.role); const load = useCallback(async (quiet = false) => { if (!quiet) { setLoading(true); setLoadError(""); } if (section === "room_rack") { setRackRefreshVersion(value => value + 1); if (!quiet) setLoading(false); return; } if (section === "hotel_operations" || section === "inventory" || section === "team_operations" || section === "lost_found" || section === "room_types" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) || section === "transport_services" || section === "request_types" || section === "transportation" || section === "insights" || section === "ai" || section === "staff_duty" || section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role)) { if (!quiet) setLoading(false); return; } const accounting = isAccountingSection(section), approvals = section === "approvals"; const deskDrawer = section === "cash_shifts" && user.role === "front_desk"; const url = section === "overview" || section === "reports" ? "/api/manager_dashboard" : deskDrawer ? "/api/front-desk/cash-drawer" : accounting ? "/api/accounting/ledger" + "?section=" + section : approvals ? "/api/manager/approvals" : `/api/resources/${section}`; try { const res = await fetchPublic(url, { cache: "no-store" }); const body = await readResponse(res).catch(() => ({})); if (!res.ok) throw new Error(body.error ?? "Unable to load this module."); if (accounting) { if (deskDrawer) setCashDrawerLedger(body.data); else setLedger(body.data); if (section === "cash_shifts") setCashRefreshError(""); } else if (section === "overview" || section === "reports") { setDashboard(body.data); setMode(body.mode || "demo"); } else {
-    if (sectionRef.current === section) setItems(body.data);
+  const catalogAuthority = ["owner", "admin", "manager"].includes(user.role); const load = useCallback(async (quiet = false) => { if (!quiet) { setLoading(true); setLoadError(""); } if (section === "room_rack") { setRackRefreshVersion(value => value + 1); if (!quiet) setLoading(false); return; } if (section === "hotel_operations" || section === "inventory" || section === "team_operations" || section === "lost_found" || section === "room_types" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) || section === "transport_services" || section === "request_types" || section === "transportation" || section === "insights" || section === "ai" || section === "staff_duty" || section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role)) { if (!quiet) setLoading(false); return; } const accounting = isAccountingSection(section), approvals = section === "approvals"; const deskDrawer = section === "cash_shifts" && user.role === "front_desk"; const url = section === "overview" || section === "reports" ? "/api/manager_dashboard" : deskDrawer ? "/api/front-desk/cash-drawer" : accounting ? "/api/accounting/ledger" + "?section=" + section : approvals ? "/api/manager/approvals" : `/api/resources/${section}`;
+  const isDesk = section === "overview" && user.role === "front_desk";
+  const read = isDesk ? ++deskRead.current : 0;
+  const outdated = () => isDesk && (deskRead.current !== read || sectionRef.current !== section);
+  try {
+    const [res, today] = await Promise.all([
+      fetchPublic(url, { cache: "no-store" }), isDesk ? readDeskToday() : undefined,
+    ]);
+    const body = await readResponse(res).catch(() => ({}));
+    if (outdated()) return;
+    if (!res.ok || (isDesk && !body.data?.metrics)) throw new Error(body.error ?? "Unable to load this module.");
+    if (isDesk) setDeskSnapshot(previous => today ? { today } : { ...previous, stale: true });
+    if (accounting) { if (deskDrawer) setCashDrawerLedger(body.data); else setLedger(body.data); if (section === "cash_shifts") setCashRefreshError(""); } else if (section === "overview" || section === "reports") { setDashboard(body.data); setMode(body.mode || "demo"); } else {
+    if (sectionRef.current === section) {
+      setItems(body.data);
+      if (approvals) setApprovalsStale(false);
+    }
     if (section === "housekeeping_tasks") setQueueStale(false);
   }
-  setLoadError(""); } catch (cause) { if (quiet && section === "housekeeping_tasks") setQueueStale(true); if (quiet && section === "cash_shifts") setCashRefreshError(userMessage(cause, "Unable to refresh cash ledger.")); if (!quiet) setLoadError(userMessage(cause, "Unable to reach the hotel service. Check your connection and try again.")); } finally { if (!quiet) setLoading(false); } }, [section, user.role, bookingOversight]); // Header pill: the shared drawer state (one open shift property-wide), polled
+  setLoadError(""); } catch (cause) {
+    if (outdated()) return;
+    if (isDesk) setDeskSnapshot(previous => ({ ...previous, stale: true }));
+    if (quiet && approvals && sectionRef.current === section) setApprovalsStale(true); if (quiet && section === "housekeeping_tasks") setQueueStale(true); if (quiet && section === "cash_shifts") setCashRefreshError(userMessage(cause, "Unable to refresh cash ledger.")); if (!quiet) setLoadError(userMessage(cause, "Unable to reach the hotel service. Check your connection and try again.")); } finally { if (!quiet) setLoading(false); } }, [section, user.role, bookingOversight]); // Header pill: the shared drawer state (one open shift property-wide), polled
   // like the section data and refreshed immediately after open/close below.
   // `mine` tells whether the signed-in cashier opened it; non-openers see who did.
-  const refreshShiftStatus = useCallback(async () => { try { const response = await fetchPublic("/api/accounting/cash-shifts", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body.data) setMyShift({ open: Boolean(body.data.open), mine: Boolean(body.data.mine), location: body.data.shift?.location ?? null, opened_at: body.data.shift?.opened_at ?? null, staff_name: body.data.shift?.staff_name ?? null, staff_user_id: body.data.shift?.staff_user_id ?? null }); } catch { } }, []); useEffect(() => { if (!cashHandling) return; const initial = window.setTimeout(() => refreshShiftStatus(), 0); const timer = window.setInterval(refreshShiftStatus, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [cashHandling, refreshShiftStatus]); useEffect(() => { const initial = window.setTimeout(() => load(), 0); const timer = window.setInterval(() => load(true), 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [load]);
+  const refreshShiftStatus = useCallback(async () => { try { const response = await fetchPublic("/api/accounting/cash-shifts", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body.data) setMyShift({ open: Boolean(body.data.open), mine: Boolean(body.data.mine), location: body.data.shift?.location ?? null, opened_at: body.data.shift?.opened_at ?? null, staff_name: body.data.shift?.staff_name ?? null, staff_user_id: body.data.shift?.staff_user_id ?? null }); } catch { } }, []); useEffect(() => { if (!cashHandling) return; const initial = window.setTimeout(() => refreshShiftStatus(), 0); const timer = window.setInterval(refreshShiftStatus, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [cashHandling, refreshShiftStatus]); useEffect(() => {
+    const initial = window.setTimeout(() => load(), 0);
+    const desk = section === "overview" && user.role === "front_desk";
+    const refresh = () => { if (!desk || !document.hidden) void load(true); };
+    const timer = window.setInterval(refresh, 30000);
+    if (desk) document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(initial);
+      window.clearInterval(timer);
+      if (desk) document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [load, section, user.role]);
   useEffect(() => {
     if (section !== "housekeeping_tasks" || loading || pendingTaskScroll.current === null) return;
     const frame = window.requestAnimationFrame(() => {
@@ -318,10 +359,10 @@ const required = (message = "This field is required.") => (v: string | number | 
   // dashboard payload, so without this the bell and the sidebar badges would
   // freeze at whatever the last Overview visit fetched. Same 30s cadence as the
   // section data — never faster.
-  const refreshAlerts = useCallback(async () => { try { const res = await fetchPublic("/api/manager_dashboard", { cache: "no-store" }); if (!res.ok) return; const body = await readResponse(res); if (body.data) { setDashboard(body.data); setMode(body.mode || "demo"); } } catch { } }, []); useEffect(() => { if (section === "overview" || section === "reports") return; const initial = window.setTimeout(refreshAlerts, 0); const timer = window.setInterval(refreshAlerts, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [section, refreshAlerts]); const notificationCenter = useRef<HTMLDivElement>(null); const profileBtn = useRef<HTMLButtonElement>(null); const notificationsVisible = notificationsHover || notificationsPinned; const unreadStaffNotifications = useMemo(() => (dashboard?.notifications ?? []).filter((notice) => !staffReadIds.has(String(notice.id))), [dashboard, staffReadIds]); const unreadBellCount = countUniqueNotifications(unreadStaffNotifications); useEffect(() => { if (!notificationsVisible) return; const outside = (event: Event) => { if (notificationCenter.current && !notificationCenter.current.contains(event.target as Node)) { setNotificationsPinned(false); setNotificationsHover(false); } }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setNotificationsPinned(false); setNotificationsHover(false); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); }; }, [notificationsVisible]); function toggleNotifications() { setNotificationsPinned(value => { if (value) setNotificationsHover(false); return !value; }); } function closeNotifications() { setNotificationsPinned(false); setNotificationsHover(false); } // ponytail: staff read/dismissed ids are per-device UI state in localStorage (capped at 500); the server alert list stays authoritative — upgrade to a server read store only if cross-device sync matters.
+  const refreshAlerts = useCallback(async () => { try { const res = await fetchPublic("/api/manager_dashboard", { cache: "no-store" }); if (!res.ok) return; const body = await readResponse(res); if (body.data && sectionRef.current !== "overview") { setDashboard(body.data); setMode(body.mode || "demo"); } } catch { } }, []); useEffect(() => { if (section === "overview" || section === "reports") return; const initial = window.setTimeout(refreshAlerts, 0); const timer = window.setInterval(refreshAlerts, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [section, refreshAlerts]); const notificationCenter = useRef<HTMLDivElement>(null); const profileBtn = useRef<HTMLButtonElement>(null); const notificationsVisible = notificationsHover || notificationsPinned; const unreadStaffNotifications = useMemo(() => (dashboard?.notifications ?? []).filter((notice) => !staffReadIds.has(String(notice.id))), [dashboard, staffReadIds]); const unreadBellCount = countUniqueNotifications(unreadStaffNotifications); useEffect(() => { if (!notificationsVisible) return; const outside = (event: Event) => { if (notificationCenter.current && !notificationCenter.current.contains(event.target as Node)) { setNotificationsPinned(false); setNotificationsHover(false); } }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") { setNotificationsPinned(false); setNotificationsHover(false); } }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); }; }, [notificationsVisible]); function toggleNotifications() { setNotificationsPinned(value => { if (value) setNotificationsHover(false); return !value; }); } function closeNotifications() { setNotificationsPinned(false); setNotificationsHover(false); } // ponytail: staff read/dismissed ids are per-device UI state in localStorage (capped at 500); the server alert list stays authoritative — upgrade to a server read store only if cross-device sync matters.
   function persistStaffRead(next: Set<string>) { try { window.localStorage.setItem(staffReadKey, JSON.stringify([...next].slice(-500))); } catch { } }
   function markStaffRead(ids: readonly string[]) { if (!ids.length) return; setStaffReadIds((prev) => { const next = new Set(prev); for (const id of ids) next.add(String(id)); persistStaffRead(next); return next; }); }
-  function openStaffHistory() { closeNotifications(); setHistoryOpen(true); } const filtered = useMemo(() => filterStaffItems(items, search, section), [items, search, section]); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); }; // Sidebar module badges — pending workload per module, gated to what THIS
+  function openStaffHistory() { closeNotifications(); setHistoryOpen(true); } const filtered = useMemo(() => section === "approvals" ? items : filterStaffItems(items, search, section), [items, search, section]); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); }; // Sidebar module badges — pending workload per module, gated to what THIS
   // role can act on (server computes every count; nothing is exposed here the
   // role couldn't already query).
   const badges = useMemo(() => { const m = dashboard?.metrics; const map: Partial<Record<Section, number>> = {}; if (!m) return map; if (m.openTasks) map.housekeeping_tasks = m.openTasks; if (m.openMaintenance) map.maintenance_orders = m.openMaintenance; if (user.role === "manager" && m.pendingApprovals) map.approvals = m.pendingApprovals; if (["front_desk", "manager"].includes(user.role) && m.pendingRequestBatches) map.guest_requests = m.pendingRequestBatches; if (["housekeeping"].includes(user.role) && m.departmentRequests) map.guest_requests = m.departmentRequests; if (["front_desk", "manager"].includes(user.role) && m.transportationRequested) map.transportation = m.transportationRequested; return map; }, [dashboard, user.role]); // Initial alerts are available from the bell. During a Front Desk shift,
@@ -357,7 +398,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   // in-app RoomSelectDialog (touch-friendly) - null means the operator cancelled.
   async function chooseEligibleRoom(item: RecordItem, promptText: string, includeUpgrades = false): Promise<string | null> { const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/eligible-rooms${includeUpgrades ? "?mode=change" : ""}`, { cache: "no-store" }); const body = await readResponse(response); if (!response.ok) { notify(body.error ?? "Unable to load eligible rooms.", body.outcome === "unknown" ? "warning" : "error"); return null; } const rooms = (body.data ?? []) as RecordItem[]; if (!rooms.length) { notify("No clean, serviceable, conflict-free room of this type is currently eligible.", "warning"); return null; } return dialogs.askRoom({ title: "Select Room", message: `${promptText}\nEligible rooms: ${rooms.map(r => `${r.number} (${r.type})`).join(", ")}`, rooms: rooms.map(r => ({ number: String(r.number), type: String(r.type), id: String(r.id), colorKey: r.badgeColorKey as string | null ?? null })), currentRoom: String(item.room_number ?? rooms[0].number) }); } // Guided arrival → room assignment → check-in. The wizard drives the same
   // server-authoritative gates as the one-shot flow it replaces.
-  async function openArrival(item: RecordItem, exceptionType?: string | null) { setDetail(null); setArrival({ item, exceptionType: exceptionType ?? null }); } async function handleCheckedIn() { setArrival(null); setTodayVersion(value => value + 1); setArrivalResume(prev => { if (!arrival) return prev; const key = String(arrival.item.id) + ":" + String(arrival.exceptionType ?? ""); if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next; }); notify("Guest checked in and the active room assignment was recorded."); await load(); } const arrivalKey = arrival ? String(arrival.item.id) + ":" + String(arrival.exceptionType ?? "") : ""; // Progress reported by the wizard, keyed to the open reservation. The shallow-equality
+  async function openArrival(item: RecordItem, exceptionType?: string | null) { setDetail(null); setArrival({ item, exceptionType: exceptionType ?? null }); } async function handleCheckedIn() { setArrival(null); setTodayVersion(value => value + 1); setArrivalResume(prev => { if (!arrival) return prev; const key = String(arrival.item.id) + ":" + String(arrival.exceptionType ?? ""); if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next; }); notify("Guest checked in and the active room assignment was recorded."); await load(section === "overview"); } const arrivalKey = arrival ? String(arrival.item.id) + ":" + String(arrival.exceptionType ?? "") : ""; // Progress reported by the wizard, keyed to the open reservation. The shallow-equality
   // bail-out keeps unchanged reports from re-rendering the dashboard.
   const handleArrivalProgress = useCallback((p: ArrivalProgress) => { setArrivalResume(prev => { const old = prev[arrivalKey]; return old && old.step === p.step && old.selected === p.selected && old.exceptionMode === p.exceptionMode ? prev : { ...prev, [arrivalKey]: p }; }); }, [arrivalKey]);
   function openWalkInDialog() { setBooking({ source: "Walk-In" }); }
@@ -536,46 +577,47 @@ const required = (message = "This field is required.") => (v: string | number | 
       notify(body.error ?? "Unable to escalate this request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Guest issue escalated to Manager."); await load(true); } // Department fulfillment for an approved guest request. The owning department
   // starts/completes its own items; approval never does this. The route's RPC
   // re-checks role, department match, and approval server-side.
-  const canProgressGuestRequest = (item: RecordItem) => String(item.approval_status) === "approved" && String(item.department) === user.role && (user.role === "housekeeping" || user.role === "maintenance" || user.role === "front_desk"); async function progressGuestRequest(item: RecordItem, action: "start" | "complete") { const repairNote = action === "complete" && user.role === "maintenance" ? await askRepairNote(dialogs, String(item.request ?? "")) : undefined; if (repairNote === null) return; const { ok, body } = await post(`/api/guest-requests/${item.id}/progress`, { action, repairNote }); if (!ok) { notify(body.error ?? "Unable to update this request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(action === "start" ? "Request started." : "Request completed."); await load(true); } async function reviewManagerApproval(item: RecordItem, decision: "approve" | "reject"): Promise<boolean> { const reason = await dialogs.askPrompt({ title: decision === "approve" ? "Approve request" : "Reject request", message: decision === "approve" ? "Approving authorizes the responsible department to execute. It does not perform their work." : "Rejecting records the decision and keeps the request closed.", label: `${decision === "approve" ? "Approval" : "Rejection"} reason`, multiline: true, rows: 3, required: true, validation: required(`A ${decision} reason is required.`) }); if (!reason) return false; const { ok, body } = await post(`/api/manager/approvals/${item.id}/review`, { decision, reason, version: item.version }); if (!ok) { notify(body.error ?? "Unable to review this request.", body.outcome === "unknown" ? "warning" : "error"); return false; } notify(`Request ${decision === "approve" ? "approved" : "rejected"}; ${body.data?.executionStatus === "awaiting_execution" ? "the responsible department must now execute it." : "the decision was recorded."}`); await load(true); return true; } async function escalateOwner(item: RecordItem): Promise<boolean> { const reason = await dialogs.askPrompt({ title: "Escalate to Owner", message: "Why does this high-risk exception exceed Manager authority?", label: "Reason", multiline: true, rows: 3, required: true, validation: required("Explain why this exceeds Manager authority.") }); if (!reason) return false; const { ok, body } = await post(`/api/manager/approvals/${item.id}/escalate-owner`, { reason, version: item.version }); if (!ok) { notify(body.error ?? "Unable to escalate this exception to Owner.", body.outcome === "unknown" ? "warning" : "error"); return false; } notify("Exception escalated to Owner. Owner authorization will not execute the department action."); await load(true); return true; } async function recordUpgradeAcceptance(item: RecordItem): Promise<string | null> {
-    const { ok, body } = await post("/api/manager/approvals/" + item.id + "/record-acceptance", {});
-    if (!ok) return body.error ?? "Unable to record guest acceptance.";
-    await load(true);
-    return null;
-  }
-  async function executeManagerApproval(item: RecordItem): Promise<boolean | string> {
-    const room = item.request_type === "room_upgrade" ? await dialogs.askPrompt({ title: "Execute room upgrade", message: "Select the currently eligible replacement room number or ID for the approved upgrade.", label: "Room number or ID", required: true, validation: required("Enter the replacement room number or ID.") }) : null;
-    if (item.request_type === "room_upgrade" && !room) return false;
-    const send = (roomId: string | null) => post(`/api/manager/approvals/${item.id}/execute`, { room: roomId });
-    let { ok, body } = await send(room);
-    if (!ok && item.request_type === "stay_extension" && body.code === "ROOM_HELD_FOR_GUEST") {
-      return "A guest is holding this room for one or more added nights. Select Execute as Front Desk again after the hold expires.";
-    }
-    // A stay extension with a conflicting reservation may still use a same-type room move.
-    if (!ok && body.code === "MODIFICATION_ROOM_SELECTION_REQUIRED") {
-      const replacement = await dialogs.askPrompt({
-        title: "Choose a replacement room",
-        message: "Confirm the replacement with the guest, then enter the room number or ID for the amended stay.",
-        label: "Room number or ID",
-        required: true,
-        validation: required("Enter the replacement room number or ID."),
-      });
-      if (!replacement) return false;
-      ({ ok, body } = await send(replacement));
-    } else if (!ok && item.request_type === "stay_extension" && String(body.error ?? "").includes("conflicts with the extended stay")) { const moveRoom = await dialogs.askPrompt({ title: "Same-type room move required", message: `Room ${label(item.current_room)} is taken during the added nights. Enter a ${label(item.current_room_type)} room number or ID to move the guest to — the server revalidates availability before extending.`, label: "Room number or ID", required: true, validation: required("Enter the replacement room number or ID.") }); if (!moveRoom) return false; ({ ok, body } = await send(moveRoom)); } if (!ok) {
-      const message = body.error ?? "Unable to execute this approved exception.";
-      if (body.code === "ROOM_HELD_FOR_GUEST") return message;
-      notify(message, body.outcome === "unknown" ? "warning" : "error");
-      return false;
+  const canProgressGuestRequest = (item: RecordItem) => String(item.approval_status) === "approved" && String(item.department) === user.role && (user.role === "housekeeping" || user.role === "maintenance" || user.role === "front_desk"); async function progressGuestRequest(item: RecordItem, action: "start" | "complete") { const repairNote = action === "complete" && user.role === "maintenance" ? await askRepairNote(dialogs, String(item.request ?? "")) : undefined; if (repairNote === null) return; const { ok, body } = await post(`/api/guest-requests/${item.id}/progress`, { action, repairNote }); if (!ok) { notify(body.error ?? "Unable to update this request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(action === "start" ? "Request started." : "Request completed."); await load(true); } async function saveApproval(item: RecordItem, command: ApprovalCommand, input: string): Promise<ApprovalResult> {
+    const decision = command === "approve" || command === "reject";
+    const route = decision ? "review" : command;
+    const payload = decision ? { decision: command, reason: input, version: item.version }
+      : command === "escalate-owner" ? { reason: input, version: item.version }
+      : command === "execute" ? { room: input || null } : {};
+    const { ok, body } = await post(`/api/manager/approvals/${item.id}/${route}`, payload);
+    if (!ok) {
+      if (body.outcome === "unknown") {
+        setApprovalsStale(true);
+        return { error: "The outcome is unconfirmed. Refresh the inbox before retrying.", uncertain: true };
+      }
+      if (command === "execute") {
+        if (body.code === "ROOM_HELD_FOR_GUEST" && item.request_type === "stay_extension") {
+          return { error: "A guest is holding this room during the added nights. Try extending the stay again after the hold expires." };
+        }
+        if (body.code === "MODIFICATION_ROOM_SELECTION_REQUIRED") {
+          return { error: "Choose a replacement room for the amended stay.", roomRequired: true };
+        }
+        if (item.request_type === "stay_extension" && String(body.error ?? "").includes("conflicts with the extended stay")) {
+          return { error: "Same-type room move required. Confirm another eligible room with the guest.", roomRequired: true };
+        }
+      }
+      return { error: body.error || "Could not save this action. Check the details and try again." };
     }
     if (body.data?.departure) {
       notifyDeparture(body.data.departure);
       await viewReservation({ id: String(body.data.reservationId) });
     } else {
-      notify(`${label(body.data?.requestType)} executed by Front Desk after revalidation.`);
+      const messages = {
+        approve: body.data?.executionStatus === "awaiting_execution" ? "Approved. The responsible department must apply the change." : "Request approved.",
+        reject: "Request rejected.", "escalate-owner": "Sent to the Owner for review.",
+        "record-acceptance": "Guest acceptance recorded. The room change still needs to be applied.",
+        execute: `${label(body.data?.requestType ?? item.request_type)} applied by Front Desk.`,
+        "financial-execute": "Service-recovery credit applied." + (body.data?.folioBalance == null ? "" : " Folio balance " + pesoExact(body.data.folioBalance)),
+      };
+      notify(messages[command]);
     }
     await load(true);
-    return true;
-  } async function executeManagerFinancialApproval(item: RecordItem): Promise<boolean> { const ok = await dialogs.askConfirm({ title: "Apply service-recovery credit", message: "Apply this approved service-recovery credit to the guest folio?", confirmText: "Apply credit", variant: "warning" }); if (!ok) return false; const { ok: posted, body } = await post(`/api/manager/approvals/${item.id}/financial-execute`, {}); if (!posted) { notify(body.error ?? "Unable to execute this approved financial exception.", body.outcome === "unknown" ? "warning" : "error"); return false; } notify(`Service-recovery credit applied. Folio balance: ${pesoExact(body.data?.folioBalance)}.`); await load(true); return true; } async function coordinateHousekeeping(item: RecordItem) { const data = await dialogs.askForm({ title: "Prioritize housekeeping task", description: "Manager reprioritization. Housekeeping remains responsible for completing the task.", fields: [{ key: "priority", label: "Priority", type: "select", required: true, defaultValue: "high", options: options("normal", "high", "urgent"), validation: required("Choose a priority.") }, { key: "reason", label: "Coordination reason", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Prioritize" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/housekeeping/${item.id}/prioritize`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to reprioritize this task.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Housekeeping priority updated; Housekeeping remains responsible for completion."); await load(true); } async function coordinateMaintenance(item: RecordItem) { const data = await dialogs.askForm({ title: "Escalate maintenance priority", description: "Manager escalation. Maintenance remains responsible for completing the repair.", fields: [{ key: "priority", label: "Escalation priority", type: "select", required: true, defaultValue: "urgent", options: options("high", "urgent"), validation: required("Choose an escalation priority.") }, { key: "reason", label: "Escalation reason", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Escalate" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/maintenance/${item.id}/escalate`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to escalate this work order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Maintenance issue escalated; Maintenance remains responsible for repair completion."); await load(true); } async function createMaintenance() { const data = await dialogs.askForm({ title: "Report maintenance issue", description: "Blank room works on the facility / equipment. Room issues are tied to the room for serviceability tracking.", fields: [{ key: "roomId", label: "Room number or room ID (leave blank for a facility/equipment issue)", type: "text" }, { key: "description", label: "Describe the maintenance issue", type: "textarea", required: true, validation: required("Describe the maintenance issue.") }, { key: "category", label: "Category", type: "text", defaultValue: "General" }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: options("low", "normal", "high", "urgent", "critical"), validation: required("Choose a valid priority.") }], submitText: "Create work order" }); if (!data) return; const roomId = String(data.roomId).trim(); const description = String(data.description); const category = String(data.category || "General"); const priority = String(data.priority); const { ok, body } = await post("/api/maintenance/orders", { roomId: roomId || null, targetType: roomId ? "room" : "facility", targetLabel: roomId || "Hotel facility", description, category, priority, idempotencyKey: crypto.randomUUID() }); if (!ok) { notify(body.error ?? "Unable to create the work order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Work order ${body.data?.id ?? ""} created for Maintenance assessment.`); await load(true); } async function operateMaintenance(item: RecordItem, action: "assign" | "start" | "diagnose" | "defer" | "progress" | "resolve" | "close" | "cancel") { let payload: Record<string, unknown> = {}; if (action === "diagnose") { const data = await dialogs.askForm({ title: "Diagnose work order", description: "Record the technical diagnosis and serviceability decision.", fields: [{ key: "diagnosis", label: "Technical diagnosis", type: "textarea", required: true, validation: required("Enter the technical diagnosis.") }, { key: "severity", label: "Severity", type: "select", required: true, defaultValue: "normal", options: options("low", "normal", "high", "critical"), validation: required("Choose a valid severity.") }, { key: "serviceabilityImpact", label: "Technical serviceability", type: "select", required: true, defaultValue: "serviceable", options: options("serviceable", "blocked", "out_of_service"), validation: required("Choose a serviceability decision.") }, { key: "serviceabilityReason", label: "Why must this room or asset be blocked?", type: "textarea", dependsOn: "serviceabilityImpact", showWhen: (v: string | number | boolean) => v !== "serviceable", required: true, validation: required("Explain the blocked or out-of-service decision.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: "none", options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }, { key: "externalServiceRequired", label: "An external service provider is required", type: "checkbox", defaultValue: false }], submitText: "Record diagnosis" }); if (!data) return; const partsStatus = String(data.partsStatus); payload = { diagnosis: String(data.diagnosis), severity: String(data.severity), serviceabilityImpact: String(data.serviceabilityImpact), serviceabilityReason: String(data.serviceabilityReason ?? ""), partsRequired: partsStatus !== "none", partsStatus, externalServiceRequired: Boolean(data.externalServiceRequired) }; } if (action === "defer") { const data = await dialogs.askForm({ title: "Defer work order", fields: [{ key: "status", label: "Deferred state", type: "select", required: true, defaultValue: "waiting_parts", options: options("waiting_parts", "deferred"), validation: required("Choose a deferred state.") }, { key: "reason", label: "Reason and next action", type: "textarea", required: true, validation: required("Enter a reason and next action.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: "ordered", options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }], submitText: "Defer" }); if (!data) return; payload = { status: String(data.status), reason: String(data.reason), partsStatus: String(data.partsStatus) }; } if (action === "progress") { const data = await dialogs.askForm({ title: "Progress update", fields: [{ key: "note", label: "Progress update", type: "textarea", required: true, validation: required("Enter a progress update.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: String(item.parts_status ?? "none"), options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }], submitText: "Save progress" }); if (!data) return; payload = { note: String(data.note), partsStatus: String(data.partsStatus) }; } if (action === "resolve") { const data = await dialogs.askForm({ title: "Resolve work order", fields: [{ key: "resolution", label: "Repair resolution and verification", type: "textarea", required: true, validation: required("Describe the resolution.") }, { key: "cleanupRequired", label: "Housekeeping needs to clean after this repair", type: "checkbox", defaultValue: false }], submitText: "Resolve" }); if (!data) return; payload = { resolution: String(data.resolution), cleanupRequired: Boolean(data.cleanupRequired) }; } if (action === "cancel") { const reason = await dialogs.askPrompt({ title: "Cancel work order", label: "Cancellation reason", multiline: true, rows: 3, required: true, validation: required("Enter a cancellation reason.") }); if (!reason) return; payload = { reason }; } const { ok, body } = await post(`/api/maintenance/orders/${item.id}/${action}`, payload); if (!ok) { notify(body.error ?? `Unable to ${action} this work order.`, body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Maintenance ${action} action recorded.`); await load(true); } async function operateHousekeeping(item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance", choice?: "passed" | "failed" | CleaningDraft) {
+  }
+  async function coordinateHousekeeping(item: RecordItem) { const data = await dialogs.askForm({ title: "Prioritize housekeeping task", description: "Manager reprioritization. Housekeeping remains responsible for completing the task.", fields: [{ key: "priority", label: "Priority", type: "select", required: true, defaultValue: "high", options: options("normal", "high", "urgent"), validation: required("Choose a priority.") }, { key: "reason", label: "Coordination reason", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Prioritize" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/housekeeping/${item.id}/prioritize`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to reprioritize this task.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Housekeeping priority updated; Housekeeping remains responsible for completion."); await load(true); } async function coordinateMaintenance(item: RecordItem) { const data = await dialogs.askForm({ title: "Escalate maintenance priority", description: "Manager escalation. Maintenance remains responsible for completing the repair.", fields: [{ key: "priority", label: "Escalation priority", type: "select", required: true, defaultValue: "urgent", options: options("high", "urgent"), validation: required("Choose an escalation priority.") }, { key: "reason", label: "Escalation reason", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Escalate" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/maintenance/${item.id}/escalate`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to escalate this work order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Maintenance issue escalated; Maintenance remains responsible for repair completion."); await load(true); } async function createMaintenance() { const data = await dialogs.askForm({ title: "Report maintenance issue", description: "Blank room works on the facility / equipment. Room issues are tied to the room for serviceability tracking.", fields: [{ key: "roomId", label: "Room number or room ID (leave blank for a facility/equipment issue)", type: "text" }, { key: "description", label: "Describe the maintenance issue", type: "textarea", required: true, validation: required("Describe the maintenance issue.") }, { key: "category", label: "Category", type: "text", defaultValue: "General" }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: options("low", "normal", "high", "urgent", "critical"), validation: required("Choose a valid priority.") }], submitText: "Create work order" }); if (!data) return; const roomId = String(data.roomId).trim(); const description = String(data.description); const category = String(data.category || "General"); const priority = String(data.priority); const { ok, body } = await post("/api/maintenance/orders", { roomId: roomId || null, targetType: roomId ? "room" : "facility", targetLabel: roomId || "Hotel facility", description, category, priority, idempotencyKey: crypto.randomUUID() }); if (!ok) { notify(body.error ?? "Unable to create the work order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Work order ${body.data?.id ?? ""} created for Maintenance assessment.`); await load(true); } async function operateMaintenance(item: RecordItem, action: "assign" | "start" | "diagnose" | "defer" | "progress" | "resolve" | "close" | "cancel") { let payload: Record<string, unknown> = {}; if (action === "diagnose") { const data = await dialogs.askForm({ title: "Diagnose work order", description: "Record the technical diagnosis and serviceability decision.", fields: [{ key: "diagnosis", label: "Technical diagnosis", type: "textarea", required: true, validation: required("Enter the technical diagnosis.") }, { key: "severity", label: "Severity", type: "select", required: true, defaultValue: "normal", options: options("low", "normal", "high", "critical"), validation: required("Choose a valid severity.") }, { key: "serviceabilityImpact", label: "Technical serviceability", type: "select", required: true, defaultValue: "serviceable", options: options("serviceable", "blocked", "out_of_service"), validation: required("Choose a serviceability decision.") }, { key: "serviceabilityReason", label: "Why must this room or asset be blocked?", type: "textarea", dependsOn: "serviceabilityImpact", showWhen: (v: string | number | boolean) => v !== "serviceable", required: true, validation: required("Explain the blocked or out-of-service decision.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: "none", options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }, { key: "externalServiceRequired", label: "An external service provider is required", type: "checkbox", defaultValue: false }], submitText: "Record diagnosis" }); if (!data) return; const partsStatus = String(data.partsStatus); payload = { diagnosis: String(data.diagnosis), severity: String(data.severity), serviceabilityImpact: String(data.serviceabilityImpact), serviceabilityReason: String(data.serviceabilityReason ?? ""), partsRequired: partsStatus !== "none", partsStatus, externalServiceRequired: Boolean(data.externalServiceRequired) }; } if (action === "defer") { const data = await dialogs.askForm({ title: "Defer work order", fields: [{ key: "status", label: "Deferred state", type: "select", required: true, defaultValue: "waiting_parts", options: options("waiting_parts", "deferred"), validation: required("Choose a deferred state.") }, { key: "reason", label: "Reason and next action", type: "textarea", required: true, validation: required("Enter a reason and next action.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: "ordered", options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }], submitText: "Defer" }); if (!data) return; payload = { status: String(data.status), reason: String(data.reason), partsStatus: String(data.partsStatus) }; } if (action === "progress") { const data = await dialogs.askForm({ title: "Progress update", fields: [{ key: "note", label: "Progress update", type: "textarea", required: true, validation: required("Enter a progress update.") }, { key: "partsStatus", label: "Parts status", type: "select", required: true, defaultValue: String(item.parts_status ?? "none"), options: options("none", "required", "ordered", "available"), validation: required("Choose a valid parts status.") }], submitText: "Save progress" }); if (!data) return; payload = { note: String(data.note), partsStatus: String(data.partsStatus) }; } if (action === "resolve") { const data = await dialogs.askForm({ title: "Resolve work order", fields: [{ key: "resolution", label: "Repair resolution and verification", type: "textarea", required: true, validation: required("Describe the resolution.") }, { key: "cleanupRequired", label: "Housekeeping needs to clean after this repair", type: "checkbox", defaultValue: false }], submitText: "Resolve" }); if (!data) return; payload = { resolution: String(data.resolution), cleanupRequired: Boolean(data.cleanupRequired) }; } if (action === "cancel") { const reason = await dialogs.askPrompt({ title: "Cancel work order", label: "Cancellation reason", multiline: true, rows: 3, required: true, validation: required("Enter a cancellation reason.") }); if (!reason) return; payload = { reason }; } const { ok, body } = await post(`/api/maintenance/orders/${item.id}/${action}`, payload); if (!ok) { notify(body.error ?? `Unable to ${action} this work order.`, body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Maintenance ${action} action recorded.`); await load(true); } async function operateHousekeeping(item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance", choice?: "passed" | "failed" | CleaningDraft) {
   const taskId = String(item.id);
   if (pendingRoomActions.current.has(taskId)) return;
   pendingRoomActions.current.add(taskId);
@@ -724,13 +766,20 @@ const required = (message = "This field is required.") => (v: string | number | 
     setMenu(false);
     setSection(target);
   }
-  const todayPanel = user.role === "front_desk"
-    ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onCheckIn: item => void openArrival(item), onPayment: item => void collectPayment(item), onCheckOut: item => void viewReservation(item, "checkout"), onOpenReservation: id => void viewReservation({ id }), onAssignRoom: () => { setRackEntry({ view: "board", tab: "arrivals" }); setSection("room_rack"); }, onOpenTransportation: () => setSection("transportation") }} />
-    : user.role === "manager" ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onOpenReservation: id => commandNavigate("arrivals", id), onAssignRoom: () => commandNavigate("rooms"), onOpenTransportation: () => commandNavigate("transport") }} /> : null;
+  const desk: DeskControls | undefined = user.role === "front_desk" ? {
+    ...deskSnapshot, name: user.name || "", refresh: () => load(true), search: () => setCmdOpen(true),
+    actions: {
+      onCheckIn: item => void openArrival(item), onPayment: item => void collectPayment(item),
+      onCheckOut: item => void viewReservation(item, "checkout"), onOpenReservation: id => void viewReservation({ id }),
+      onAssignRoom: () => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); },
+      onOpenTransportation: () => setSection("transportation"),
+    },
+  } : undefined;
+  const todayPanel = user.role === "manager" ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onOpenReservation: id => commandNavigate("arrivals", id), onAssignRoom: () => commandNavigate("rooms"), onOpenTransportation: () => commandNavigate("transport") }} /> : null;
   const maintenanceHome = user.role === "maintenance" || user.role === "manager"
     ? <MaintenanceHomePanel title={user.role === "manager" ? "Maintenance: what to fix first" : "What to fix first"} actions={{ onOpenOrder: id => { setSearchForSection("maintenance_orders", id); setSection("maintenance_orders"); }, onOpenOrders: () => setSection("maintenance_orders") }} />
     : null;
-  const overview = <Overview today={user.role === "front_desk" ? todayPanel : user.role === "maintenance" ? maintenanceHome : null} data={dashboard!} setSection={setSection} allowed={allowedSections} role={user.role} onScan={() => setScanOpen(true)} onOpenRack={(view, tab) => { setRackEntry({ view, tab }); setSection(view === "board" ? "room_rack" : "reservations"); }} onNewReservation={() => void createReservation()} />;
+  const overview = <Overview desk={desk} today={user.role === "maintenance" ? maintenanceHome : null} data={dashboard!} setSection={setSection} allowed={allowedSections} role={user.role} onScan={() => setScanOpen(true)} onOpenRack={(view, tab) => { setRackEntry({ view, tab }); setSection(view === "board" ? "room_rack" : "reservations"); }} onNewReservation={() => void createReservation()} />;
   return <div className={`app-shell${user.role === "front_desk" ? " front-desk-shell" : ""}${isHousekeeping ? " housekeeping-shell" : ""}`}>
     {menu && <button className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
     <AccountSidebar id="staff-navigation" role={user.role} roleLabel={label(user.role)} userId={user.id}
@@ -848,7 +897,8 @@ const required = (message = "This field is required.") => (v: string | number | 
         setSection(section === "room_rack" ? "reservations" : "room_rack");
       } : undefined}
       onOpenReservation={id => void viewReservation({ id })}
-      refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={filtered} search={search} setSearch={setSearch} review={reviewManagerApproval} execute={executeManagerApproval} recordAcceptance={recordUpgradeAcceptance} financialExecute={executeManagerFinancialApproval} escalateOwner={escalateOwner} executeException={executeException} canReview={user.role === "manager"} canExecute={operational} canFinancialExecute={financialAuthority} actorId={user.id} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={canReconcilePaymentPeriods(user.role)} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)} /> : <>{section === "maintenance_orders" && user.role === "manager" && maintenanceHome}<ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} createMaintenance={createMaintenance} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} coordinateMaintenance={coordinateMaintenance} housekeepingAction={operateHousekeeping} maintenanceAction={operateMaintenance} createReservation={createReservation} openWalkIn={openWalkInDialog} canMaintain={user.role === "maintenance"} canAssignOthers={false} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
+      refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
+        onSave={saveApproval} openArrival={executeException} stale={approvalsStale} refresh={() => load(true)} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={canReconcilePaymentPeriods(user.role)} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)} /> : <>{section === "maintenance_orders" && user.role === "manager" && maintenanceHome}<ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} createMaintenance={createMaintenance} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} coordinateMaintenance={coordinateMaintenance} housekeepingAction={operateHousekeeping} maintenanceAction={operateMaintenance} createReservation={createReservation} openWalkIn={openWalkInDialog} canMaintain={user.role === "maintenance"} canAssignOthers={false} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
       </div>
     {section === "maintenance_orders" && (user.role === "maintenance" || user.role === "manager") && <PreventiveWorkPanel role={user.role} actorId={user.id} />}
     </main>
@@ -883,16 +933,19 @@ const required = (message = "This field is required.") => (v: string | number | 
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
     {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation} onClose={() => setExtendStayOpen(null)} onDone={async message => { notify(message); await viewReservation(extendStayOpen.reservation); await load(true); }} />}
     {dialogs.view}
-    <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={staffCommandItems} />
+    {cmdOpen && <CommandPalette isOpen onClose={() => setCmdOpen(false)} items={staffCommandItems} />}
   </div>;
 } // Role-based Overview composition (exported for the jsdom composition test;
 // the dashboard itself uses it internally).
-export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, onNewReservation, today }: { today?: ReactNode; data: DashboardData; setSection: (s: Section) => void; allowed: Section[]; role: Role; onScan: () => void; onOpenRack?: (view: "board" | ReservationQueue, tab: ReservationQueue) => void; onNewReservation?: () => void; }) {
+export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, onNewReservation, desk, today }: { desk?: DeskControls; today?: ReactNode; data: DashboardData; setSection: (s: Section) => void; allowed: Section[]; role: Role; onScan: () => void; onOpenRack?: (view: "board" | ReservationQueue, tab: ReservationQueue) => void; onNewReservation?: () => void; }) {
   const m = data.metrics;
-  const openQueue = (queue: ReservationQueue) => onOpenRack ? onOpenRack(queue, queue) : setSection("room_rack");
-  const departureBalances = m.departureBalancesAttention ?? 0;
-  const departureHint = departureBalances === 1 ? "1 departure balance due" : `${departureBalances} departure balances due`;
-  const canUseRack = allowed.includes("reservations") && allowed.includes("rooms"); const openRooms = () => ((canUseRack && onOpenRack) ? onOpenRack("board", "arrivals") : setSection("rooms")); const trend = data.occupancyTrend; const delta = trend.length > 1 ? trend[trend.length - 1].occupancy - trend[0].occupancy : 0; const cards: { label: string; value: string | number; hint: string; icon: typeof CalendarDays; action?: () => void }[] = role === "manager" ? [{ label: "Occupancy today", value: `${m.occupancy}%`, hint: `Live room rack · ${m.inHouse} in-house guests`, icon: BedDouble }, { label: "Arrivals / departures", value: `${m.arrivals} / ${m.departures}`, hint: `${m.unassignedArrivals} arrivals unassigned`, icon: CalendarDays }, { label: "Rooms ready", value: m.availableRooms, hint: `${m.dirtyRooms} dirty · ${m.outOfServiceRooms} out of service`, icon: BedDouble }, { label: "Pending approvals", value: m.pendingApprovals, hint: `${m.escalatedIssues} escalated guest issues`, icon: ClipboardCheck }, { label: "Critical Maintenance", value: m.criticalMaintenance, hint: `${m.openMaintenance} open work orders`, icon: Wrench }, { label: "Overdue workload", value: m.overdueHousekeeping + m.overdueRequests, hint: `${m.overdueHousekeeping} Housekeeping · ${m.overdueRequests} requests`, icon: Activity }, { label: "Collections today", value: peso(m.collectionsToday), hint: `${peso(m.depositsReceived)} deposits`, icon: CircleDollarSign }, { label: "Outstanding balances", value: peso(m.outstandingBalances), hint: `${peso(m.refundSummary)} refunds today`, icon: ReceiptText }] : role === "front_desk" ? [{ label: "Arrivals today", value: m.arrivals, hint: `${m.unassignedArrivals} need room assignment`, icon: CalendarDays, action: () => openQueue("arrivals") }, { label: "Departures today", value: m.departures, hint: departureHint, icon: LogOut, action: () => openQueue("departures") }, { label: "In-house guests", value: m.inHouse, hint: `${m.openRequests} open guest requests`, icon: Users, action: () => openQueue("in_house") }, { label: "Rooms ready", value: m.availableRooms, hint: `${m.dirtyRooms} awaiting readiness`, icon: BedDouble }, { label: "Cash this shift", value: peso(m.cashThisShift ?? 0), hint: m.shiftOpen ? `Open shift · float ${peso(m.shiftFloat ?? 0)} · closes into expected cash` : "Shift closed · Open in Cash & Shifts", icon: CircleDollarSign }] : role === "housekeeping" ? [{ label: "Dirty rooms", value: m.dirtyRooms, hint: `${m.openTasks} open room-care tasks`, icon: BedDouble }, { label: "Cleaning now", value: m.roomsCleaning, hint: "Exclusive active tasks", icon: ClipboardCheck }, { label: "Awaiting inspection", value: m.roomsAwaitingInspection, hint: `${m.overdueHousekeeping} overdue task${m.overdueHousekeeping === 1 ? "" : "s"}`, icon: Search }, { label: "Rooms ready", value: m.availableRooms, hint: `${m.openMaintenance} maintenance blocks`, icon: Sparkles }] : role === "maintenance" ? [{ label: "Active work orders", value: m.openMaintenance, hint: `${m.criticalMaintenance} urgent or critical`, icon: Wrench }, { label: "Rooms technically blocked", value: m.outOfServiceRooms, hint: "Based on Maintenance diagnosis", icon: BedDouble }, { label: "Maintenance guest requests", value: m.openRequests, hint: "Routed operational requests", icon: Bell }, { label: "Rooms ready", value: m.availableRooms, hint: "Clean and technically serviceable", icon: Sparkles }] : [{ label: "Occupancy", value: `${m.occupancy}%`, hint: "Live room status across all rooms", icon: BedDouble }, { label: "Arrivals today", value: m.arrivals, hint: "Expected check-ins", icon: CalendarDays }, { label: "Departures", value: m.departures, hint: "Due to check out", icon: LogOut }, { label: "Payments applied to folios", value: peso(m.revenue), hint: "Current folio balances", icon: CircleDollarSign }]; return <>
+  if (role === "front_desk") {
+    return <HavenToday data={data} desk={desk} allowed={allowed} navigate={setSection} scan={onScan}
+      create={onNewReservation ?? (() => setSection("reservations"))}
+      queue={tab => onOpenRack ? onOpenRack(tab, tab) : setSection("reservations")}
+      rack={() => onOpenRack ? onOpenRack("board", "arrivals") : setSection("room_rack")} />;
+  }
+  const canUseRack = allowed.includes("reservations") && allowed.includes("rooms"); const openRooms = () => ((canUseRack && onOpenRack) ? onOpenRack("board", "arrivals") : setSection("rooms")); const trend = data.occupancyTrend; const delta = trend.length > 1 ? trend[trend.length - 1].occupancy - trend[0].occupancy : 0; const cards: { label: string; value: string | number; hint: string; icon: typeof CalendarDays; action?: () => void }[] = role === "manager" ? [{ label: "Occupancy today", value: `${m.occupancy}%`, hint: `Live room rack · ${m.inHouse} in-house guests`, icon: BedDouble }, { label: "Arrivals / departures", value: `${m.arrivals} / ${m.departures}`, hint: `${m.unassignedArrivals} arrivals unassigned`, icon: CalendarDays }, { label: "Rooms ready", value: m.availableRooms, hint: `${m.dirtyRooms} dirty · ${m.outOfServiceRooms} out of service`, icon: BedDouble }, { label: "Pending approvals", value: m.pendingApprovals, hint: `${m.escalatedIssues} escalated guest issues`, icon: ClipboardCheck }, { label: "Critical Maintenance", value: m.criticalMaintenance, hint: `${m.openMaintenance} open work orders`, icon: Wrench }, { label: "Overdue workload", value: m.overdueHousekeeping + m.overdueRequests, hint: `${m.overdueHousekeeping} Housekeeping · ${m.overdueRequests} requests`, icon: Activity }, { label: "Collections today", value: peso(m.collectionsToday), hint: `${peso(m.depositsReceived)} deposits`, icon: CircleDollarSign }, { label: "Outstanding balances", value: peso(m.outstandingBalances), hint: `${peso(m.refundSummary)} refunds today`, icon: ReceiptText }] : role === "housekeeping" ? [{ label: "Dirty rooms", value: m.dirtyRooms, hint: `${m.openTasks} open room-care tasks`, icon: BedDouble }, { label: "Cleaning now", value: m.roomsCleaning, hint: "Exclusive active tasks", icon: ClipboardCheck }, { label: "Awaiting inspection", value: m.roomsAwaitingInspection, hint: `${m.overdueHousekeeping} overdue task${m.overdueHousekeeping === 1 ? "" : "s"}`, icon: Search }, { label: "Rooms ready", value: m.availableRooms, hint: `${m.openMaintenance} maintenance blocks`, icon: Sparkles }] : role === "maintenance" ? [{ label: "Active work orders", value: m.openMaintenance, hint: `${m.criticalMaintenance} urgent or critical`, icon: Wrench }, { label: "Rooms technically blocked", value: m.outOfServiceRooms, hint: "Based on Maintenance diagnosis", icon: BedDouble }, { label: "Maintenance guest requests", value: m.openRequests, hint: "Routed operational requests", icon: Bell }, { label: "Rooms ready", value: m.availableRooms, hint: "Clean and technically serviceable", icon: Sparkles }] : [{ label: "Occupancy", value: `${m.occupancy}%`, hint: "Live room status across all rooms", icon: BedDouble }, { label: "Arrivals today", value: m.arrivals, hint: "Expected check-ins", icon: CalendarDays }, { label: "Departures", value: m.departures, hint: "Due to check out", icon: LogOut }, { label: "Payments applied to folios", value: peso(m.revenue), hint: "Current folio balances", icon: CircleDollarSign }]; return <>
     <PageHeader
       variant="default"
       className={role === "housekeeping" ? "hk-dashboard-header" : undefined}
@@ -903,15 +956,15 @@ export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, 
         <button className="btn btn-soft" onClick={onScan}>
           <QrCode size={17} /> Scan QR
         </button>
-        {["front_desk", "manager"].includes(role) && <Link className="btn btn-soft" href="/breakfast-service">Breakfast service</Link>}
+        {role === "manager" && <Link className="btn btn-soft" href="/breakfast-service">Breakfast service</Link>}
         {allowed.includes("reservations") && <button className="btn btn-accent" onClick={() => (onNewReservation ? onNewReservation() : setSection("reservations"))}>
           <Plus size={17} /> New reservation
         </button>}
       </>}
     />
-    <div className={`metric-grid${role === "front_desk" ? " front-desk-metrics" : ""}`}>
+    <div className="metric-grid">
       {cards.map(({ label: txt, value, hint, icon: Icon, action }) => {
-        const className = `metric-card${role === "front_desk" && ((txt === "In-house guests" && m.openRequests > 0) || (txt === "Cash this shift" && !m.shiftOpen)) ? " metric-needs-attention" : ""}`;
+        const className = "metric-card";
         const content = <><div><span>{txt}</span><b>{value}</b><small>{hint}</small></div><i><Icon size={21} aria-hidden="true" /></i></>;
         return action
           ? <button type="button" key={txt} className={`${className} metric-queue-action`} onClick={action}>{content}</button>
@@ -948,16 +1001,11 @@ export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, 
       </article> : <article className="panel ops-queue-panel">
         <div className="panel-heading">
           <div>
-            <h3>{role === "front_desk" ? "Today's arrivals & departures" : role === "housekeeping" ? "Priority tasks this shift" : "Work orders needing attention"}</h3>
-            <p>{role === "front_desk" ? "Guests moving today, and the rooms they need" : role === "housekeeping" ? "Rooms that need your hands first" : "Repairs ranked by guest and safety impact"}</p>
+            <h3>{role === "housekeeping" ? "Priority tasks this shift" : "Work orders needing attention"}</h3>
+            <p>{role === "housekeeping" ? "Rooms that need your hands first" : "Repairs ranked by guest and safety impact"}</p>
           </div>
         </div>
-        {role === "front_desk" ? <div className="haven-action-list">
-          <HavenActionItem icon={CalendarDays} tone="amber" title={<>{m.unassignedArrivals} arrivals need rooms</>} description="Confirmed arrivals without a room assignment" quiet={m.unassignedArrivals === 0} onAction={() => (onOpenRack ? onOpenRack("board", "arrivals") : setSection("room_rack"))} />
-          <HavenActionItem icon={LogIn} tone="green" title={<>{m.arrivals} arrivals today</>} description="Expected check-ins" quiet={m.arrivals === 0} onAction={() => openQueue("arrivals")} />
-          <HavenActionItem icon={LogOut} tone="neutral" title={<>{m.departures} departures today</>} description={departureHint} quiet={m.departures === 0} onAction={() => openQueue("departures")} />
-          <HavenActionItem icon={Users} tone="amber" title={<>{m.openRequests} open guest requests</>} description="Across all departments" quiet={m.openRequests === 0} onAction={() => setSection("guest_requests")} />
-        </div> : role === "housekeeping" ? <div className="haven-action-list">
+        {role === "housekeeping" ? <div className="haven-action-list">
           <HavenActionItem icon={BedDouble} tone="amber" title={<>{m.dirtyRooms} dirty rooms</>} description={`${m.openTasks} open room-care tasks`} quiet={m.dirtyRooms === 0} onAction={() => setSection("housekeeping_tasks")} />
           <HavenActionItem icon={ClipboardCheck} tone="green" title={<>{m.roomsCleaning} cleaning in progress</>} description="Claimed and being worked now" quiet={m.roomsCleaning === 0} onAction={() => setSection("housekeeping_tasks")} />
           <HavenActionItem icon={Search} tone="amber" title={<>{m.roomsAwaitingInspection} awaiting inspection</>} description={<>{m.overdueHousekeeping} overdue task{m.overdueHousekeeping === 1 ? "" : "s"}</>} quiet={m.roomsAwaitingInspection === 0} onAction={() => setSection("housekeeping_tasks")} />
@@ -999,9 +1047,8 @@ export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, 
             <h3>Recent reservations</h3>
             <p>Latest guest activity</p>
           </div>
-<button type="button" className={role === "front_desk" ? "btn recent-reservations-view-all" : undefined} onClick={() => (onOpenRack && canOpenSection(allowed, "room_rack") ? onOpenRack("all", "all") : setSection("reservations"))}>
+          <button type="button" onClick={() => (onOpenRack && canOpenSection(allowed, "room_rack") ? onOpenRack("all", "all") : setSection("reservations"))}>
             View all
-            {role === "front_desk" && <ChevronRight size={16} aria-hidden="true" />}
           </button>
         </div>
         {data.recentReservations.map(r => <div className="arrival-row" key={r.id}>
@@ -1843,428 +1890,8 @@ function ReservationLifecycle({ detail }: { detail: ReservationDetail; }) {
     </section>}
     </div>
   </Modal>;
-} // Exported for the jsdom render test (approvals-view.test.tsx); the dashboard
-// itself uses it internally.
-export function ManagerApprovalView({ items, search, setSearch, review, execute, recordAcceptance, executeException, financialExecute, escalateOwner, canReview, canExecute, canFinancialExecute, actorId }: { items: RecordItem[]; search: string; setSearch: (value: string) => void; review: (item: RecordItem, decision: "approve" | "reject") => Promise<boolean>; execute: (item: RecordItem) => Promise<boolean | string>; recordAcceptance: (item: RecordItem) => Promise<string | null>; executeException: (item: RecordItem) => Promise<boolean>; financialExecute: (item: RecordItem) => Promise<boolean>; escalateOwner: (item: RecordItem) => Promise<boolean>; canReview: boolean; canExecute: boolean; canFinancialExecute: boolean; actorId?: string; }) {
-  const [status, setStatus] = useState("all"); const [scope, setScope] = useState(canReview || canExecute ? "all" : "mine"); const [type, setType] = useState("all"); const [severity, setSeverity] = useState("all"); const [department, setDepartment] = useState("all"); const [reviewing, setReviewing] = useState<RecordItem | null>(null); const types = Array.from(new Set(items.map(item => String(item.request_type)))); const departments = Array.from(new Set(items.map(item => String(item.department)))); const visible = items.filter(item => (scope === "all" || !actorId || String(item.requested_by) === actorId) && (status === "all" || item.status === status) && (type === "all" || item.request_type === type) && (severity === "all" || item.severity === severity) && (department === "all" || item.department === department) && JSON.stringify(item).toLowerCase().includes(search.toLowerCase())); // Pending queue reads severity-first, longest-waiting next; decision history keeps the API's newest-first order.
-  const allQueue = status === "pending" ? [...visible].sort(compareApprovalUrgency) : visible; const page = useTablePagination(allQueue); const queue = page.rows; const pending = items.filter(item => item.status === "pending"); const highPending = pending.filter(item => ["high", "critical"].includes(String(item.severity))).length; const openEscalations = pending.filter(item => approvalKind(item.request_type) === "escalation").length; const awaitingAccounting = items.filter(item => item.status === "approved" && item.execution_status === "awaiting_execution" && ["guest_compensation", "refund_exception"].includes(String(item.request_type))).length; const oldestWaiting = pending.length ? waitingSince(pending.map(item => String(item.requested_at ?? "")).filter(Boolean).sort()[0]) : "—"; const hasFilters = type !== "all" || severity !== "all" || department !== "all" || search.trim() !== ""; const clearFilters = () => { setType("all"); setSeverity("all"); setDepartment("all"); setSearch(""); }; return <>
-    <PageHeader variant="band" eyebrow="Management control" title="Approvals & Escalations" subtitle="Review exceptions against current operations and policy. Approval authorizes the responsible department; it does not perform their work." />
-    <ModuleSummaryCards layout="workload" cards={[{ label: "Pending", value: pending.length, hint: "Awaiting a decision", icon: ClipboardCheck, tone: "attention", queue: "pending" }, { label: "High priority", value: highPending, hint: "High or critical severity", icon: AlertTriangle, tone: "attention" }, { label: "Escalations", value: openEscalations, hint: "Guest issues raised to Manager", icon: Bell, tone: "today" }, { label: "Awaiting execution", value: awaitingAccounting, hint: "Approved, not yet executed", icon: CircleDollarSign, tone: "active" }, { label: "Oldest waiting", value: oldestWaiting, hint: "Longest pending request", icon: Activity, tone: "today" }]} activeQueue={status === "pending" || status === "approved" || status === "rejected" ? status : undefined} onSelect={target => setStatus(target)} ariaLabel="Approvals queue summary" />
-    <div className="reservation-filters approval-toolbar">
-      <div className="table-tools approval-search-row">
-        <HavenSearchInput value={search} onValueChange={setSearch} label="Search approvals" placeholder="Search reservation, guest, reason, type, or requester..." />
-      </div>
-      <div className="approval-pills" role="group" aria-label="Filter by status">
-        {["all", "pending", "approved", "rejected"].map(value => <button key={value} className={status === value ? "active" : ""} aria-pressed={status === value} onClick={() => setStatus(value)}>
-          {value === "all" ? "All" : label(value)}
-        </button>)}
-      </div>
-      {!canReview && <div className="approval-pills" role="group" aria-label="Filter by requester">
-        {[["mine", "My requests"], ["all", "All requests"]].map(([value, text]) => <button key={value} className={scope === value ? "active" : ""} aria-pressed={scope === value} onClick={() => setScope(value)}>
-          {text}
-        </button>)}
-      </div>}
-      <div className="approval-filters">
-        <div className="haven-filter">
-          <HavenSelect value={type} onChange={setType} ariaLabel="Filter by approval type" groups={[{ label: "All", options: [{ value: "all", label: "All types" }] }, ...approvalTypeGroups.map(([group, values]) => ({ label: group, options: values.filter(value => types.includes(value)).map(value => ({ value, label: label(value) })) }))]} />
-        </div>
-        <div className="haven-filter">
-          <HavenSelect value={department} onChange={setDepartment} ariaLabel="Filter by department" options={[{ value: "all", label: "All departments" }, ...departments.map(value => ({ value, label: label(value) }))]} />
-        </div>
-        <div className="haven-filter">
-          <HavenSelect value={severity} onChange={setSeverity} ariaLabel="Filter by severity" options={[{ value: "all", label: "All severities" }, { value: "normal", label: "Normal" }, { value: "high", label: "High" }, { value: "critical", label: "Critical" }]} />
-        </div>
-      </div>
-    </div>
-    <div className="data-panel approval-queue">
-      <div className="table-scroll approval-table-wrap">
-        <table aria-label="Approvals and escalations">
-          <thead>
-            <tr>
-              <th>Requested</th>
-              <th>Type</th>
-              <th>Reservation / guest</th>
-              <th>Department</th>
-              <th>Request</th>
-              <th>Status</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {queue.map(item => <tr key={item.id}>
-              <td>
-                <div className="cell-stack">
-                  <b>{fmtStamp(item.requested_at)}</b>
-                  {item.status === "pending" && <small className="approval-waiting">
-                    Waiting {waitingSince(item.requested_at)}
-                  </small>}
-                </div>
-              </td>
-              <td>
-                <div className="cell-stack">
-                  <span className={`approval-kind ${approvalKind(item.request_type)}`}>
-                    {approvalKind(item.request_type) === "escalation" ? "Escalation" : "Approval"}
-                  </span>
-                  <b>{label(item.request_type)}</b>
-                  <StatusBadge status={String(item.severity)} label={label(item.severity)} />
-                </div>
-              </td>
-              <td>
-                <div className="cell-stack">
-                  <b>
-                    {label(item.reservation_reference || item.related_entity_id)}
-                  </b>
-                  <small>
-                    {label(item.guest_name || "Operational issue")}
-                  </small>
-                  {item.stay_dates && <small>{label(item.stay_dates)}</small>}
-                </div>
-              </td>
-              <td>{label(item.department)}</td>
-              <td>
-                <div className="approval-request-cell">
-                  <p>{label(item.reason)}</p>
-                  {formatDetail(item.requested_action) && <small>{formatDetail(item.requested_action)}</small>}
-                </div>
-              </td>
-              <td>
-                <div className="cell-stack">
-                  <StatusBadge status={String(item.status)} label={label(item.status)} />
-                  {item.status === "approved" && item.execution_status && <small>{label(item.execution_status)}</small>}
-                </div>
-              </td>
-              <td>
-                <button className="table-action action-primary" onClick={() => setReviewing(item)}>
-                  <Eye size={13} /> Review
-                </button>
-              </td>
-            </tr>)}
-          </tbody>
-        </table>
-      </div>
-      {visible.length > 0 && <div className="approval-card-list" aria-label="Approvals and escalations">
-        {queue.map(item => <article key={item.id} className="approval-card">
-          <header>
-            <span className={`approval-kind ${approvalKind(item.request_type)}`}>
-              {approvalKind(item.request_type) === "escalation" ? "Escalation" : "Approval"}
-            </span>
-            <StatusBadge status={String(item.severity)} label={label(item.severity)} />
-          </header>
-          <div className="approval-card-lead">
-            <b>
-              {label(item.reservation_reference || item.related_entity_id)}
-            </b>
-            <small>{label(item.guest_name || "Operational issue")}</small>
-          </div>
-          <span className="approval-card-meta">
-            {label(item.department)} · {label(item.request_type)}
-          </span>
-          <p>{label(item.reason)}</p>
-          <footer>
-            <small>
-              {item.status === "pending" ? `Waiting ${waitingSince(item.requested_at)}` : fmtStamp(item.requested_at)}
-            </small>
-            <StatusBadge status={String(item.status)} label={label(item.status)} />
-            <button className="table-action action-primary" onClick={() => setReviewing(item)}>
-              Review
-            </button>
-          </footer>
-        </article>)}
-      </div>}
-      {visible.length === 0 && <div className="empty approval-empty">
-        {!hasFilters && status === "pending" ? <>
-          <CheckCircle2 />
-          <h3>No approvals need attention</h3>
-          <p>You&apos;re all caught up.</p>
-        </> : !hasFilters ? <>
-          <ClipboardCheck />
-          <h3>Nothing decided yet</h3>
-          <p>
-            Approved and rejected requests will appear here as they are
-            reviewed.
-          </p>
-        </> : <>
-          <Search />
-          <h3>No requests match these filters</h3>
-          <p>Try clearing the filters to see the full queue.</p>
-          <button className="table-action" onClick={clearFilters}>
-            Clear filters
-          </button>
-        </>}
-      </div>}
-      <TablePagination {...page} onPageChange={page.setPage} noun="requests" allTotal={items.length} note="Urgent pending decisions stay severity-first; history stays newest-first." />
-    </div>
-    {reviewing && <ApprovalReviewModal key={String(reviewing.id)} item={reviewing} close={() => setReviewing(null)} review={review} execute={execute} recordAcceptance={recordAcceptance} executeException={executeException} financialExecute={financialExecute} escalateOwner={escalateOwner} canReview={canReview} canExecute={canExecute} canFinancialExecute={canFinancialExecute} />}
-  </>;
-} // Full decision context for one request. Footer actions call the same handlers the
-// old inline row buttons used — authority, reason requirement, versioning and the
-// audit trail all stay server-side, unchanged.
-function ApprovalReviewModal({ item, close, review, execute, recordAcceptance, executeException, financialExecute, escalateOwner, canReview, canExecute, canFinancialExecute }: { item: RecordItem; close: () => void; review: (item: RecordItem, decision: "approve" | "reject") => Promise<boolean>; execute: (item: RecordItem) => Promise<boolean | string>; recordAcceptance: (item: RecordItem) => Promise<string | null>; executeException: (item: RecordItem) => Promise<boolean>; financialExecute: (item: RecordItem) => Promise<boolean>; escalateOwner: (item: RecordItem) => Promise<boolean>; canReview: boolean; canExecute: boolean; canFinancialExecute: boolean; }) {
-  const kind = approvalKind(item.request_type); const pending = item.status === "pending"; const actionable = pending && canReview && item.authority_level !== "owner"; const canExecuteNow = canExecute && item.status === "approved" && item.execution_status === "awaiting_execution" && ["room_upgrade", "room_type_exception", "reservation_modification", "early_check_in", "late_checkout", "checkout_exception", "stay_extension"].includes(String(item.request_type)); const canApplyFinancial = canFinancialExecute && item.status === "approved" && item.execution_status === "awaiting_execution" && item.request_type === "guest_compensation"; const action = formatDetail(item.requested_action); const policy = formatDetail(item.normal_policy_result); // Server-stamped financial snapshot for room-type changes: the reason code decides
-  // who pays; the reviewer never sees (or sets) a manual payer control.
-  const isRoomTypeChange = ["room_type_exception", "room_upgrade"].includes(String(item.request_type)); const fin = (isRoomTypeChange ? (item.requested_action as Record<string, unknown> | null | undefined)?.financials : null) as RoomTypeChangeFinancials | null; const finDiff = fin ? financialDifference(fin) : 0;
-  const [acceptanceRecorded, setAcceptanceRecorded] = useState(false);
-  const [recordingAcceptance, setRecordingAcceptance] = useState(false);
-  const [actionError, setActionError] = useState("");
-  const needsAcceptance = canExecuteNow && item.request_type === "room_upgrade" && fin?.responsibility === "guest" && finDiff > 0;
-  const hasAccepted = acceptanceRecorded || Boolean(item.guest_accepted_at);
-  async function confirmGuestAcceptance() {
-    setRecordingAcceptance(true);
-    setActionError("");
-    try {
-      const error = await recordAcceptance(item);
-      if (error !== null) {
-        setActionError(error);
-        return;
-      }
-      setAcceptanceRecorded(true);
-    } finally {
-      setRecordingAcceptance(false);
-    }
-  }
-   // Server-stamped stay-extension snapshot: nights, rate, and totals were computed
-  // at request time by the RPC — the reviewer decides, never re-derives.
-  const isStayExtension = String(item.request_type) === "stay_extension"; const stayExt = (isStayExtension ? (item.requested_action as Record<string, unknown> | null | undefined)?.stayExtension : null) as { currentCheckOut: string; requestedCheckOut: string; nights: number; rate: number | null; nightlyRates?: { date: string; rate: number; }[]; additionalAmount: number; projectedTotal: number; roomConflict: boolean; roomNumber: string; roomType: string; } | null; const decide = async (decision: "approve" | "reject") => { if (await review(item, decision)) close(); }; const run = async (fn: (item: RecordItem) => Promise<boolean | string>) => {
-    setActionError("");
-    const result = await fn(item);
-    if (result === true) close();
-    else if (typeof result === "string") setActionError(result);
-  };
-  return <Modal isOpen onClose={() => { if (!recordingAcceptance) close(); }} title={kind === "escalation" ? "Review escalation" : "Review request"} description={`${label(item.request_type)} · ${label(item.severity)} priority · ${label(item.status)}`} size="lg" headerVariant="branded" className="approval-review-modal" footer={<div className="room-action-footer">
-    {actionError && <HavenErrorAlert title={actionError} />}
-    <div className="reservation-detail-actions">
-      {actionable ? <>
-        <button className="btn btn-soft danger-action" onClick={() => decide("reject")}>
-          Reject
-        </button>
-        <button className="btn btn-accent" onClick={() => decide("approve")}>
-          Approve
-        </button>
-        {["high", "critical"].includes(String(item.severity)) && <button className="btn btn-soft" onClick={() => run(escalateOwner)}>
-          Escalate to Owner
-        </button>}
-      </> : canExecuteNow ? (
-        needsAcceptance && !hasAccepted
-          ? <button className="btn btn-accent" onClick={confirmGuestAcceptance} disabled={recordingAcceptance}>
-            {recordingAcceptance ? "Recording acceptance…" : "Record guest acceptance"}
-          </button>
-          : <>
-            {needsAcceptance && <span role="status"><StatusBadge status="approved" label="Guest acceptance recorded" /></span>}
-            <button className="btn btn-accent" onClick={() => run(item.request_type === "room_type_exception" ? executeException : execute)}>
-              {item.request_type === "checkout_exception" ? "Confirm departure" : "Execute as Front Desk"}
-            </button>
-          </>
-      ) : canApplyFinancial ? <button className="btn btn-accent" onClick={() => run(financialExecute)}>
-        Apply credit
-      </button> : <button className="btn btn-soft" onClick={close}>
-        Close
-      </button>}
-    </div>
-  </div>}>
-    <div className="approval-review-grid">
-      <section>
-        <h3>Request</h3>
-        <dl>
-          <div>
-            <dt>
-              {kind === "escalation" ? "Escalation type" : "Request type"}
-            </dt>
-            <dd>{label(item.request_type)}</dd>
-          </div>
-          <div>
-            <dt>Requested by</dt>
-            <dd>
-              {label(item.requester_name)} · {label(item.department)}
-            </dd>
-          </div>
-          <div>
-            <dt>Requested</dt>
-            <dd>{fmtStamp(item.requested_at)}</dd>
-          </div>
-          {pending && <div>
-            <dt>Waiting</dt>
-            <dd>{waitingSince(item.requested_at)}</dd>
-          </div>}
-          <div>
-            <dt>Severity</dt>
-            <dd>
-              <StatusBadge status={String(item.severity)} label={label(item.severity)} />
-            </dd>
-          </div>
-        </dl>
-      </section>
-      {(item.reservation_reference || item.guest_name) && <section>
-        <h3>Reservation / guest</h3>
-        <dl>
-          <div>
-            <dt>Reservation</dt>
-            <dd>
-              {label(item.reservation_reference || item.related_entity_id)}
-            </dd>
-          </div>
-          {item.guest_name && <div>
-            <dt>Guest</dt>
-            <dd>{label(item.guest_name)}</dd>
-          </div>}
-          {item.stay_dates && <div>
-            <dt>Stay dates</dt>
-            <dd>{label(item.stay_dates)}</dd>
-          </div>}
-          {item.reservation_status && <div>
-            <dt>Current status</dt>
-            <dd>
-              <StatusBadge status={String(item.reservation_status)} label={label(item.reservation_status)} />
-            </dd>
-          </div>}
-        </dl>
-      </section>}
-    </div>
-    <section className="approval-review-section">
-      <h3>Requested action</h3>
-      <p>{action || "Manager coordination requested."}</p>
-    </section>
-    {isRoomTypeChange && fin && <section className="approval-review-section">
-      <h3>Financial responsibility</h3>
-      <dl>
-        <div>
-          <dt>Reason</dt>
-          <dd>{roomTypeChangeReasonLabel(String(fin.reasonCode ?? ""))}</dd>
-        </div>
-        <div>
-          <dt>Payer</dt>
-          <dd>
-            <b>
-              {fin.responsibility === "hotel" ? "Hotel absorbs the difference" : "Guest pays the difference"}
-            </b>
-          </dd>
-        </div>
-        <div>
-          <dt>Original total</dt>
-          <dd>{pesoExact(fin.originalTotal)}</dd>
-        </div>
-        <div>
-          <dt>Target stay total</dt>
-          <dd>
-            {pesoExact(fin.targetTotal)}
-            {fin.targetRate != null ? ` (${pesoExact(fin.targetRate)} × ${label(fin.nights)} night${Number(fin.nights) === 1 ? "" : "s"})` : ""}
-          </dd>
-        </div>
-        <div>
-          <dt>Difference</dt>
-          <dd>{pesoExact(fin.difference)}</dd>
-        </div>
-      </dl>
-      {finDiff < 0 && <p className="approval-review-note">
-        Rate difference is negative — no automatic refund applies; review
-        before approving.
-      </p>}
-    </section>}
-    {isRoomTypeChange && !fin && <section className="approval-review-section">
-      <h3>Financial responsibility</h3>
-      <p className="muted">
-        This request predates reason-coded financial responsibility and
-        cannot be approved — reject it and ask for a new request with a
-        chosen reason.
-      </p>
-    </section>}
-    {isStayExtension && stayExt && <section className="approval-review-section">
-      <h3>Stay extension</h3>
-      <dl>
-        <div>
-          <dt>Current checkout</dt>
-          <dd>{label(stayExt.currentCheckOut)}</dd>
-        </div>
-        <div>
-          <dt>Requested checkout</dt>
-          <dd>
-            <b>{label(stayExt.requestedCheckOut)}</b> · {stayExt.nights}{" "}
-            added night{stayExt.nights !== 1 ? "s" : ""}
-          </dd>
-        </div>
-        <div>
-          <dt>Room</dt>
-          <dd>
-            Room {label(stayExt.roomNumber)} · {label(stayExt.roomType)}
-          </dd>
-        </div>
-        <div>
-          <dt>Room availability</dt>
-          <dd>
-            <StatusBadge status={stayExt.roomConflict ? "cancelled" : "paid"} label={stayExt.roomConflict ? "Conflict during added nights" : "Available through new checkout"} />
-          </dd>
-        </div>
-        <div>
-          <dt>Additional lodging</dt>
-          <dd>
-            {stayExt.rate != null ? `${pesoExact(stayExt.rate)} × ${stayExt.nights} = ` : ""}
-            <b>{pesoExact(stayExt.additionalAmount)}</b>
-            {stayExt.rate == null && stayExt.nightlyRates?.length ? ` (${stayExt.nightlyRates.map(night => pesoExact(night.rate)).join(" · ")})` : ""}
-          </dd>
-        </div>
-        <div>
-          <dt>Projected folio total</dt>
-          <dd>{pesoExact(stayExt.projectedTotal)}</dd>
-        </div>
-      </dl>
-      {stayExt.roomConflict && <p className="approval-review-note">
-        Room {label(stayExt.roomNumber)} is taken during the added nights
-        — approving authorizes the plan; Front Desk chooses a same-type
-        room (or extends in place if the conflict cleared) at execution.
-        An overlap is never created.
-      </p>}
-    </section>}
-    {isStayExtension && !stayExt && <section className="approval-review-section">
-      <h3>Stay extension</h3>
-      <p className="muted">
-        This request has no server-stamped extension snapshot and cannot be
-        approved — reject it and request it again from the Extend stay
-        dialog.
-      </p>
-    </section>}
-    <section className="approval-review-section">
-      <h3>Reason</h3>
-      <p>{label(item.reason)}</p>
-    </section>
-    {(policy || item.reservation_status) && <section className="approval-review-section">
-      <h3>Policy / current state</h3>
-      {policy && <p>{policy}</p>}
-      <p className="muted">
-        Reservation status: {label(item.reservation_status || "—")}
-      </p>
-    </section>}
-    {item.status !== "pending" && <section className="approval-review-section">
-      <h3>Decision</h3>
-      <dl>
-        <div>
-          <dt>Decision</dt>
-          <dd>
-            <StatusBadge status={String(item.status)} label={label(item.status)} />
-          </dd>
-        </div>
-        {item.reviewer_name && <div>
-          <dt>Decided by</dt>
-          <dd>{label(item.reviewer_name)}</dd>
-        </div>}
-        {item.reviewed_at && <div>
-          <dt>Decided at</dt>
-          <dd>{fmtStamp(item.reviewed_at)}</dd>
-        </div>}
-        {item.decision_reason && <div>
-          <dt>Decision reason</dt>
-          <dd>{label(item.decision_reason)}</dd>
-        </div>}
-        {item.execution_status && <div>
-          <dt>Execution</dt>
-          <dd>{label(item.execution_status)}</dd>
-        </div>}
-      </dl>
-    </section>}
-    {actionable && <p className="approval-review-note">
-      Approving authorizes the responsible department to execute. It does
-      not perform their work.
-    </p>}
-  </Modal>;
-} function AccountingDetailTable({ title, subtitle, ariaLabel, headers, rows, renderRow }: { title: string; subtitle: string; ariaLabel: string; headers: string[]; rows: Record<string, unknown>[]; renderRow: (row: Record<string, unknown>) => React.ReactNode; }) {
+}
+function AccountingDetailTable({ title, subtitle, ariaLabel, headers, rows, renderRow }: { title: string; subtitle: string; ariaLabel: string; headers: string[]; rows: Record<string, unknown>[]; renderRow: (row: Record<string, unknown>) => React.ReactNode; }) {
   const page = useTablePagination(rows); return <article className="panel">
     <div className="panel-heading">
       <div>

@@ -62,7 +62,7 @@ const numberFormat = new Intl.NumberFormat("en-PH");
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 // Machine identifiers submitted alongside the human-readable fields (rooms use
 // RM-XXXXXXXX ids) — never display data for the approval queue. `financials` and
-// `stayExtension` are server-stamped snapshots; ApprovalReviewModal renders each as
+// `stayExtension` are server-stamped snapshots; ApprovalContext renders each as
 // its own section instead.
 const hiddenKeys = new Set(["requestedRoomId", "requestedRoomTypeId", "originalRoomTypeId", "financials", "stayExtension"]);
 
@@ -71,7 +71,7 @@ export function formatDetail(value: unknown): string {
   const parts: string[] = [];
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (hiddenKeys.has(key)) continue;
-    if (raw === null || raw === undefined || raw === false || raw === "") continue;
+    if (typeof raw === "object" || raw === undefined || raw === false || raw === "") continue;
     // Reason codes carry the financial-responsibility decision — show the human label.
     if (key === "reasonCode") { parts.push(`Reason: ${roomTypeChangeReasonLabel(String(raw))}`); continue; }
     const text = typeof raw === "boolean" ? "yes" : typeof raw === "number" ? numberFormat.format(raw) : String(raw);

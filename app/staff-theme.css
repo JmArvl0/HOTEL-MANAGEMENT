@@ -2604,38 +2604,6 @@ tbody tr:hover{background: var(--surface-hover)}
   }
 }
 
-/* Keep the article inset; remove only the heading's extra horizontal inset. */
-.app-shell .overview-role-front_desk > .arrivals > .panel-heading .recent-reservations-view-all {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--st-border-color);
-  border-radius: 8px;
-  background: var(--btn-secondary-hover-bg, var(--st-bg-surface));
-  color: var(--st-text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  text-decoration: none;
-}
-.app-shell .overview-role-front_desk > .arrivals > .panel-heading .recent-reservations-view-all:hover {
-  background: var(--btn-secondary-hover-bg, var(--st-bg-surface));
-  border-color: var(--st-text-secondary);
-  text-decoration: none;
-}
-.app-shell .overview-role-front_desk > .arrivals > .panel-heading .recent-reservations-view-all:focus-visible {
-  outline: 2px solid var(--focus-ring, #2563eb);
-  outline-offset: 2px;
-}
-
-.app-shell .overview-role-front_desk > .panel > .panel-heading {
-  padding-left: 0;
-  padding-right: 0;
-}
-
 /* Match each padded panel inset without changing heading/content spacing. */
 .app-shell .panel > .panel-heading {
   position: relative;
@@ -2652,78 +2620,20 @@ tbody tr:hover{background: var(--surface-hover)}
   pointer-events: none;
 }
 
-/* Approved Front Desk dashboard metrics: shared baselines, top-right icons. */
-.app-shell .metric-grid.front-desk-metrics {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
-}
-.app-shell .front-desk-metrics > .metric-card {
-  position: relative;
-  display: block;
-  min-width: 0;
-  min-height: 150px;
-  padding: 20px;
-  border-radius: 12px;
-  box-shadow: none;
-  overflow: visible;
-}
-.app-shell .front-desk-metrics > .metric-card::after { display: none; }
-.app-shell .front-desk-metrics > .metric-card > div {
-  display: grid;
-  grid-template-rows: minmax(36px, auto) auto minmax(36px, auto);
-  align-content: start;
-  min-width: 0;
-}
-.app-shell .front-desk-metrics > .metric-card span {
-  padding-right: 44px;
-  font-size: 13px;
-  line-height: 18px;
-  font-weight: 500;
-  color: var(--st-text-secondary);
-}
-.app-shell .front-desk-metrics > .metric-card b {
-  margin: 8px 0 12px;
-  font-family: var(--font-sans), sans-serif;
-  font-size: 32px;
-  line-height: 1.1;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-  color: var(--st-text-primary);
-}
-.app-shell .front-desk-metrics > .metric-card small {
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--st-text-secondary);
-}
-.app-shell .front-desk-metrics > .metric-needs-attention small { color: #fbbf24; }
-.theme-light .app-shell .front-desk-metrics > .metric-needs-attention small { color: #b45309; }
 .app-shell.front-desk-shell .sidebar .nav-group-header {
   color: var(--st-text-primary);
   opacity: 1;
   transition-property: background-color;
 }
 .app-shell.front-desk-shell .sidebar .nav-group-header:hover { background: var(--st-bg-surface-hover); }
-.app-shell.front-desk-shell .sidebar .nav-group-header:focus-visible,
-.app-shell .front-desk-metrics > .metric-queue-action:focus-visible {
+.app-shell.front-desk-shell .sidebar .nav-group-header:focus-visible {
   outline: 2px solid var(--st-text-primary);
   outline-offset: 2px;
 }
-.app-shell .front-desk-metrics > .metric-queue-action {
-  font: inherit;
-  justify-content: flex-start;
-  text-align: start;
-  cursor: pointer;
-}
-.app-shell .front-desk-metrics > .metric-queue-action:hover { background: var(--st-bg-surface-hover); }
 
 @media (min-width: 1001px) {
   .app-shell.front-desk-shell .app-header { height: 56px; padding-inline: 20px; }
   .app-shell.front-desk-shell .workspace-body { padding: 12px 20px 32px; }
-  .app-shell.front-desk-shell .front-desk-metrics > .metric-card { min-height: 114px; padding: 12px 14px; }
-  .app-shell.front-desk-shell .front-desk-metrics > .metric-card > div { grid-template-rows: auto auto auto; }
-  .app-shell.front-desk-shell .front-desk-metrics > .metric-card b { margin-block: 4px; }
-  .app-shell.front-desk-shell .front-desk-metrics > .metric-card > i { inset-block-start: 12px; inset-inline-end: 12px; }
   .app-shell.front-desk-shell .toast-stack {
     inset: auto 18px 18px auto;
     transform: none;
@@ -2731,32 +2641,6 @@ tbody tr:hover{background: var(--surface-hover)}
     min-width: 0;
   }
 }
-.app-shell .front-desk-metrics > .metric-card > i {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 10px;
-  color: #93c5fd;
-  background: #1e3a5f;
-}
-.theme-light .app-shell .front-desk-metrics > .metric-card > i {
-  color: #2563eb;
-  background: #eaf1ff;
-}
-.app-shell .front-desk-metrics > .metric-card > i svg { width: 20px; height: 20px; }
-@media (max-width: 1400px) {
-  .app-shell .metric-grid.front-desk-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 700px) {
-  .app-shell .metric-grid.front-desk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 420px) {
-  .app-shell .metric-grid.front-desk-metrics { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Front Office room facts and reservation history. */
 .app-shell .room-detail .room-operational-facts {
   display: grid;

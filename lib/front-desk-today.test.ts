@@ -35,10 +35,20 @@ describe("Front Desk today list", () => {
       stay({ id: "C", source: "Website", deposit_required: 1500, payment_status: "partial" }),
     ], invoices: [{ reservation_id: "A", balance: "3200.50" }, { reservation_id: "C", balance: 0 }] };
     const desk = build(source);
-    expect(desk.arrivals.map(row => [row.id, row.balance, row.depositDue])).toEqual([["A", 3200.5, false], ["B", 0, true], ["C", 0, false]]);
+    expect(desk.arrivals.map(row => [row.id, row.balance, row.depositDue])).toEqual([["A", 3200.5, false], ["B", null, true], ["C", 0, false]]);
     const manager = build(source, false);
     expect(manager.money).toBe(false);
     expect(manager.arrivals.every(row => row.balance === null && !row.depositDue)).toBe(true);
+  });
+
+  it("keeps a missing balance unknown and distinguishes assigned rooms from ready rooms", () => {
+    const result = build({
+      reservations: [stay({ room_id: "RM-1" }), stay({ id: "A", room_id: "RM-2" })],
+      rooms: [room({ housekeeping: "inspection" }), room({ id: "RM-2" })],
+      invoices: [{ reservation_id: "RSV-1", balance: null }, { reservation_id: "A", balance: "invalid" }],
+    });
+    expect(result.arrivals.find(row => row.id === "RSV-1")).toMatchObject({ hasRoom: true, roomReady: false, balance: null });
+    expect(result.arrivals.find(row => row.id === "A")).toMatchObject({ roomReady: true, balance: null });
   });
 
   it("lists active flags, guest notes and requests without restricted notes or expired flags", () => {
@@ -89,7 +99,7 @@ describe("Front Desk today list", () => {
       invoices: [{ reservation_id: "B", balance: 900 }, { reservation_id: "A", balance: -50 }],
     });
     expect(result.departures.map(row => [row.id, row.overdue, row.balance, row.roomNumber])).toEqual([
-      ["C", true, 0, null], ["B", false, 900, "102"], ["A", false, 0, "101"],
+      ["C", true, null, null], ["B", false, 900, "102"], ["A", false, 0, "101"],
     ]);
   });
 

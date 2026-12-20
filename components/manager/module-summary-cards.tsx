@@ -49,7 +49,7 @@ export function ModuleSummaryCards({ cards, activeQueue, onSelect, ariaLabel, la
         {Icon && <i className={card.tone} aria-hidden="true"><Icon size={16} /></i>}
       </>;
       return clickable
-        ? <button type="button" className="mod-kpi" data-wide={wide || undefined} key={card.label} aria-pressed={activeQueue === card.queue} disabled={card.disabled} aria-disabled={card.disabled || undefined} onClick={() => onSelect!(card.queue!)}>{content}</button>
+        ? <button type="button" className="mod-kpi" data-wide={wide || undefined} key={card.label} aria-pressed={activeQueue === undefined ? undefined : activeQueue === card.queue} disabled={card.disabled} aria-disabled={card.disabled || undefined} onClick={() => onSelect!(card.queue!)}>{content}</button>
         : <article className="mod-kpi" data-wide={wide || undefined} key={card.label}>{content}</article>;
     })}
   </div>;

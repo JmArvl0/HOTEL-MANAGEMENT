@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canExecuteManagerFinancialApproval, canProcessRefund, canReviewManagerApprovals } from "@/lib/permissions";
 import { staffSections } from "@/config/role-navigation";
+import { approvalRow, queues } from "./approval-workflow";
 
 const read = (path: string) => readFileSync(path, "utf8");
 // The 2026-09-12 migration holds the newest authoritative request/review bodies
@@ -101,10 +102,11 @@ describe("D-006 refund queue surfacing", () => {
     expect(dashboard).toContain("Approved exception");
   });
   it("shows the Manager how many approved financial exceptions await execution", () => {
-    // 2026-09-23: the chip strip became a ModuleSummaryCards card — the label
-    // title-cased, the derivation (and the type list below) is unchanged.
-    expect(dashboard).toContain("Awaiting execution");
-    expect(dashboard).toContain('["guest_compensation","refund_exception"]');
+    const rows = ["guest_compensation", "refund_exception", "stay_extension"].flatMap(request_type =>
+      ["awaiting_execution", "executed"].map(execution_status =>
+        approvalRow({ id: request_type, status: "approved", request_type, execution_status }, "manager", "staff")));
+    expect(rows.filter(queues.financial).map(row => row.type)).toEqual(["guest_compensation", "refund_exception"]);
+    expect(rows.filter(queues.financial).map(row => row.command)).toEqual(["financial-execute", undefined]);
   });
   it("gives the Manager review surfaces but keeps refunds, documents and transactions off it", () => {
     const managerSections = staffSections("manager");

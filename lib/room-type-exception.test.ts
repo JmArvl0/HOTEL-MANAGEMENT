@@ -18,6 +18,7 @@ const reviewRoute = read("app/api/manager/approvals/[id]/review/route.ts");
 const acceptanceRoute = read("app/api/manager/approvals/[id]/record-acceptance/route.ts");
 const managerLib = read("lib/manager.ts");
 const dashboard = read("components/manager/manager-dashboard-client.tsx");
+const approvalContext = read("components/manager/approval-context.tsx");
 const wizard = read("components/manager/front-desk-arrival-dialog.tsx");
 const approvalDisplay = read("lib/approval-display.ts");
 
@@ -206,7 +207,7 @@ describe("reason-coded financial responsibility", () => {
   it("rejects legacy room-type-change requests that predate the reason model at review", () => {
     expect(repricing).toContain("if a.requested_action->'financials'is null then raise exception'ROOM_TYPE_EXCEPTION_REASON_REQUIRED'");
     expect(reviewRoute).toContain("ROOM_TYPE_EXCEPTION_REASON_REQUIRED");
-    expect(dashboard).toContain("predates reason-coded financial responsibility");
+    expect(approvalContext).toContain("predates reason-coded financial responsibility");
   });
   it("executes mid-stay room_upgrades with the stamped difference and requires recorded guest acceptance", () => {
     expect(repricing).toContain("round((a.requested_action->'financials'->>'difference')::numeric,2)");
@@ -235,8 +236,9 @@ describe("reason-coded financial responsibility", () => {
     expect(dashboard).not.toContain('name: "waived"');
   });
   it("renders the financial snapshot for the Manager and hides raw machine fields in the queue", () => {
-    expect(dashboard).toContain("Financial responsibility");
-    expect(dashboard).toContain("no automatic refund applies; review before approving");
+    expect(approvalContext).toContain("Hotel absorbs the difference");
+    expect(approvalContext).toContain("Guest pays the difference");
+    expect(approvalContext).toContain("A negative difference does not trigger an automatic refund");
     expect(approvalDisplay).toContain('"financials"');
     expect(approvalDisplay).toContain("roomTypeChangeReasonLabel");
   });

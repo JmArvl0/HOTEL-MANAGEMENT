@@ -8,6 +8,17 @@ export const isFinalApproval=(status:string)=>["approved","rejected","cancelled"
 export const managerCanReview=(role:Role)=>canReviewManagerApprovals(role);
 export const staffCanRequestApproval=(role:Role)=>canRequestManagerApproval(role);
 
+export function frontDeskApprovalScope(userId: string) {
+  const guestChangesForExecution = [
+    "department.eq.front_desk",
+    "request_type.eq.reservation_modification",
+    "related_entity_type.eq.reservation_change_request",
+    "status.eq.approved",
+    "execution_status.eq.awaiting_execution",
+  ].join(",");
+  return `requested_by.eq.${userId},and(${guestChangesForExecution})`;
+}
+
 export async function listManagerApprovals(role:Role,userId:string):Promise<RecordItem[]>{
  if(!supabase || (!canReviewManagerApprovals(role) && !canRequestManagerApproval(role)))return[];
  if (role === "housekeeping" || role === "maintenance") {
@@ -20,14 +31,7 @@ export async function listManagerApprovals(role:Role,userId:string):Promise<Reco
  }
  let query=supabase.from("manager_approval_requests").select("id,request_type,related_entity_type,related_entity_id,reservation_id,guest_request_id,department,severity,reason,requested_action,normal_policy_result,requested_by,requested_at,status,reviewed_by,reviewed_at,decision_reason,execution_status,executed_by,executed_at,version,updated_at,guest_accepted_at,guest_accepted_by,authority_level,owner_escalated_by,owner_escalated_at,owner_escalation_reason,owner_reviewed_by,owner_reviewed_at");
  if (canExecuteManagerApproval(role)) {
-   const guestChangesForExecution = [
-     "department.eq.front_desk",
-     "request_type.eq.reservation_modification",
-     "related_entity_type.eq.reservation_change_request",
-     "status.eq.approved",
-     "execution_status.eq.awaiting_execution",
-   ].join(",");
-   query = query.or(`requested_by.eq.${userId},and(${guestChangesForExecution})`);
+   query = query.or(frontDeskApprovalScope(userId));
  } else if (!canReviewManagerApprovals(role)) {
    query = query.eq("requested_by", userId);
  }

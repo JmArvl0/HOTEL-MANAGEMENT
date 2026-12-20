@@ -33,6 +33,17 @@ beforeEach(() => {
 afterEach(() => {for (const resource of resources) demoStore[resource] = originals.get(resource)!;});
 
 describe('department dashboard preserves actionable operational metrics', () => {
+  it('counts only open service work and distinguishes an unavailable drawer from a closed one', async () => {
+    demoStore.guest_requests.push(
+      { id: 'G4', approval_status: 'rejected', status: 'open' },
+      { id: 'G5', approval_status: 'withdrawn', status: 'cancelled' },
+      { id: 'G6', approval_status: 'approved', status: 'completed' },
+    );
+    const { metrics } = await getDashboard('front_desk');
+    expect(metrics).toMatchObject({ openRequests: 3, shiftUnavailable: true, shiftExpected: null });
+    expect((await getDashboard('manager')).metrics).not.toHaveProperty('shiftExpected');
+  });
+
   it('projects recent stays without guest contact or private fields', async () => {
     demoStore.reservations = [{
       id: 'R-PRIVATE', guest_name: 'Fixture guest', guest_email: 'guest@example.invalid',

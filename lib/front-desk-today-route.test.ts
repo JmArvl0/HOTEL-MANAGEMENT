@@ -4,7 +4,7 @@ const state = vi.hoisted(() => ({ session: null as { user: { id: string; role: s
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: vi.fn(async () => state.session) }));
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
-vi.mock("@/lib/front-desk-today", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/front-desk-today")>()), loadFrontDeskToday: state.load }));
+vi.mock("@/lib/front-desk-today", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/front-desk-today")>()), loadFrontDeskToday: state.load, loadDeskFollowUp: vi.fn(async () => ({ handovers: 1, approvals: [] })) }));
 
 // Kept outside app/api/front-desk: the governance tests scan that folder for role names.
 import { GET } from "@/app/api/front-desk/today/route";
@@ -28,7 +28,9 @@ describe("GET /api/front-desk/today", () => {
     state.session = { user: { id: "u1", role } };
     const response = await GET();
     expect(response.status).toBe(200);
-    expect((await response.json()).data.today).toBe("2026-12-15");
+    const { data } = await response.json();
+    expect(data.today).toBe("2026-12-15");
+    expect(data.followUp).toEqual(role === "front_desk" ? { handovers: 1, approvals: [] } : undefined);
     expect(state.load).toHaveBeenCalledWith(expect.anything(), role);
   });
 

@@ -1,5 +1,20 @@
 # AI Session Handoff
 
+## Haven Today 2N (2026-12-20, local)
+
+Front Desk now has a unified priority list, four linked cards, hotel-time
+schedule, room coverage, cash, follow-ups and stay search. Manager retains
+its own view. Typecheck, changed-file ESLint, 3,536 tests and the production
+build passed. Offline Edge used sample stays. No live writes or migrations.
+The prior 2L changes are still local. See [[2026-12-20 - Haven Today 2N]].
+
+## Approvals & Escalations 2L (2026-12-20, local)
+
+Role-specific workload counts, Inbox and phone Focus, comparison details,
+confirmation and activity history are implemented. Typecheck, ESLint, 3,527
+tests and production build passed. Edge used isolated sample requests.
+No live mutations or migrations. See [[2026-12-20 - Approvals and Escalations 2L]].
+
 ## Daily Operations Report 2K (2026-12-20, local)
 
 Report history, date-safe previews, exact cash totals, Manager decisions

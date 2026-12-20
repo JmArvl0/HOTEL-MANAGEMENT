@@ -366,6 +366,15 @@ forms preserve the existing portal/arrival shell. Labels, draft preservation,
 stable retry keys, truthful status/error feedback and keyboard focus are part of
 the workflow; no prototype/sample records are wired into production screens.
 
+**Approvals & Escalations (2L).** Keep four role-specific workload cards
+above a single search and filter toolbar. Compare a request with its saved
+policy or original amount before the next permitted action. Show the person
+responsible, unresolved blockers and the decision history in the selected
+record. Use the shared five-entry Inbox on desktop and Focus on phones.
+Confirm an action in one centered desktop dialog or a mobile bottom sheet.
+Keep a required reason or a replacement room in this same confirmation.
+Show guest acceptance and operational execution as distinct steps.
+
 **Daily Operations Report (2K).** Use the compact workload cards as the single
 status selector across report history. Pair Today, Yesterday and the selected hotel
 date with the next Front Desk action. Show the exact collections, arrivals,
@@ -784,7 +793,7 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   `active`, `done`) tint only the icon chip background; the card surface stays neutral.
 - **Clickable where a filter exists.** A card with a `queue` renders as `<button
   aria-pressed>` and drives the module's existing filter state (Reservations queues,
-  Transportation queues, Approvals status pills, Front
+  Transportation queues, Approvals workload filters, Front
   Desk report history). The report cards replace the old status chips. Cards without a
   matching filter (e.g. Reservations "Active" or "Arrivals needing prep") are informational
   `<article>`s. Selected state = ring/border via `aria-pressed`, not color flips.
@@ -1003,19 +1012,15 @@ shown as healthy. It stays inside the Admin shell and stacks panels on narrow
 screens. The HAVEN AI button remains available without an initial preview
 covering the landing content. Other roles keep their designated dashboards.
 
-One visual system, different information hierarchies per role. All five
-staff overviews share `Overview` (`manager-dashboard-client.tsx`), the same
-`DashboardData` payload, `metric-card`s, `HavenActionItem` queues, and the
-room-mix donut — only composition differs:
+Staff overviews share the shell and role-scoped `DashboardData` payload.
+Each role chooses the composition and queues that support its work.
 
 - **Manager:** decisions-first — `Decisions & exceptions` panel leads
   visually (`order:-1`, DOM unchanged) with approvals, escalations, and a
   Predictive Insights link; occupancy-area chart retained (only role with
   one, plus Owner Reports).
-- **Front Desk Today panel (2026-12-15):** sits under the Front Desk metric cards and under
-  the Manager command center. Uses the shell tokens (`--ds/--ds2/--dl/--dt/--dm`) with §21
-  severity chips; every button is at least 44px; rows stack with full-width actions at
-  ≤680px; lists show four rows then "Show all n".
+- **Manager Today panel** stays under the Manager command center with operational
+  summaries and booking links. Financial amounts stay private to Front Desk.
 - **Maintenance home (2026-12-15):** top of the Maintenance Dashboard and of the Manager's
   Maintenance section. Same card language as the Owner business view (16px cards, big tabular
   numbers, small chips) on the shell tokens with the Front Desk Today §21 status pairs; every
@@ -1029,8 +1034,14 @@ room-mix donut — only composition differs:
   checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
   table view). Segmented controls and links are 44px; entry motion is a short rise, off under
   reduced motion; skeleton while loading. No new tokens.
-- **Front Desk:** arrivals/departures queue panel replaces the chart;
-  compact room-mix donut kept for assignment decisions.
+- **Front Desk · Haven Today (2026-12-20)** uses a personal greeting, hotel date and
+  update time, four linked workload cards and a single list ranked by urgency and time.
+  Each booking gets one row with the current blocker, the next permitted action and
+  expandable notes. The adjacent schedule leads with the next hour. Room readiness
+  compares clean supply with arrival demand by type. Shared drawer amounts retain
+  centavos. Shift follow-ups and recent bookings link to their existing workspaces.
+  Use the staff shell tokens in both themes. Narrow screens keep two cards per row
+  and put priorities first in one page scroll. Respect reduced motion.
 - **Accounting:** financial card set (pending verifications with oldest-age
   hint, past-SLA, pending refunds, collections, outstanding, refunds today)
   + `Pending financial actions` panel; no occupancy chart.

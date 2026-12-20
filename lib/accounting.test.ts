@@ -296,8 +296,10 @@ describe("shared cash drawer (20261024110000)", () => {
   });
 
   it("derives Front Desk drawer metrics from the shared shift", () => {
-    expect(dataLib).toContain('.eq("status","open").order("opened_at"');
-    expect(dataLib).not.toContain('.eq("staff_user_id",userId).eq("status","open")');
+    const drawer = dataLib.slice(dataLib.indexOf('client.from("cash_shifts")'), dataLib.indexOf("const notifications:")).replace(/\s/g, "");
+    expect(drawer).toContain('.eq("status","open").order("opened_at"');
+    expect(drawer).not.toContain('.eq("staff_user_id"');
+    expect(drawer).toContain("summarizeCollections(receipts)");
   });
 });
 

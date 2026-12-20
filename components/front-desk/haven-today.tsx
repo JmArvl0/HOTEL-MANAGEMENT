@@ -1,0 +1,199 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import {
+  BedDouble, CalendarDays, ClipboardCheck, Coffee, ConciergeBell, DoorOpen,
+  Handshake, LogIn, LogOut, Plus, QrCode, RefreshCw, Search, Moon, Sun, Sunrise, Users, Wallet,
+} from "lucide-react";
+import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
+import { cashMoney } from "@/lib/cash-shift-display";
+import { deskPlan, deskTime, tripNames, type ScheduleEntry } from "@/lib/haven-today";
+import type { DashboardData } from "@/lib/types";
+import type { ReservationQueue } from "@/lib/reservation-workspace";
+import type { FrontDeskToday } from "@/lib/front-desk-today";
+import type { DeskControls } from "./haven-desk";
+import { HavenPriorities } from "./haven-priorities";
+import "@/components/manager/staff-inbox.css";
+import "./haven-today.css";
+
+type Destination = DashboardData["notifications"][number]["section"];
+type Props = {
+  data: DashboardData; desk?: DeskControls; allowed: string[]; navigate: (target: Destination) => void;
+  scan: () => void; create: () => void; queue: (tab: ReservationQueue) => void; rack: () => void;
+};
+const dateFormat = new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
+function Agenda({ plan, desk }: { plan: ReturnType<typeof deskPlan>; desk: DeskControls }) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = (rows: ScheduleEntry[]) => rows.map(({ id, name, time, arrival, trip }) =>
+    <button key={id} type="button" className="ht-event" onClick={() => arrival ? desk.actions.onOpenReservation(id) : desk.actions.onOpenTransportation()}>
+      <span>{time ? deskTime(time) : "No time"}</span>
+      <span><b>{name}</b><small>{trip ? tripNames[trip.kind] + " · " + trip.from + " to " + trip.to
+        : "Arrival · " + (arrival?.roomNumber ? "Room " + arrival.roomNumber : arrival?.roomType)}</small></span>
+    </button>);
+  const { next, later, earlier, untimed } = plan;
+  const more = next.length > 3 || later.length > 2 || earlier.length > 0 || untimed.length > 0;
+  return <section className="si-box ht-agenda">
+    <div className="si-heading">
+      <h2><CalendarDays size={17} aria-hidden="true" />Today’s schedule</h2>
+      <small>Hotel time{desk.today && " · " + deskTime(desk.today.now)}</small>
+    </div>
+    {desk.today?.transfers === null && <div className="ht-note">Transfer schedule unavailable</div>}
+    {earlier.length > 0 && expanded && <><h3>Earlier today</h3>{entries(earlier)}</>}
+    <h3 className="ht-now">Next 60 minutes</h3>
+    {next.length ? entries(expanded ? next : next.slice(0, 3)) : <p className="ht-note">No scheduled activity in the next hour.</p>}
+    {later.length > 0 && <><h3>Later today</h3>{entries(expanded ? later : later.slice(0, 2))}</>}
+    {expanded && untimed.length > 0 && <><h3>Time unspecified</h3>{entries(untimed)}</>}
+    {more && <button type="button" className="si-link ht-more" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+      {expanded ? "Show less" : `Full schedule (${next.length + later.length + earlier.length + untimed.length})`}
+    </button>}
+  </section>;
+}
+
+function Readiness({ today, rack }: { today: FrontDeskToday; rack: Props["rack"] }) {
+  return <section className="si-box ht-rooms">
+    <div className="si-heading">
+      <h2><DoorOpen size={17} aria-hidden="true" />Room readiness</h2>
+      <button type="button" className="si-link" onClick={rack}>Room Rack</button>
+    </div>
+    {today.roomTypes.length === 0 && <p className="ht-note">No more arrivals expected today.</p>}
+    {today.roomTypes.map(({ type, ready, arrivals, preparing }) => {
+      const short = arrivals - ready;
+      return <div className="ht-type" key={type}>
+        <div><b>{type}</b><strong data-short={short > 0}>{short > 0 ? short + " short" : "Covered"}</strong></div>
+        <div className="ht-capacity" aria-hidden="true">
+          {Array.from({ length: Math.min(arrivals, 18) }, (_, i) =>
+            <i key={i} data-ready={(i + 1) * arrivals <= ready * Math.min(arrivals, 18)} />)}
+        </div>
+        <small>{ready} ready · {arrivals} needed · {preparing} preparing</small>
+      </div>;
+    })}
+    {today.roomTypes.length > 0 && <p className="ht-note">Includes clean rooms already assigned to arrivals.</p>}
+  </section>;
+}
+
+function Drawer({ metrics: m, open }: { metrics: DashboardData["metrics"]; open: () => void }) {
+  const unknown = m.shiftUnavailable || m.shiftOpen == null || (m.shiftOpen && (m.cashThisShift == null || m.shiftFloat == null));
+  return <section className="si-box ht-cash">
+    <div className="si-heading">
+      <h2><Wallet size={17} aria-hidden="true" />Shared drawer</h2>
+      <small data-open={!unknown && m.shiftOpen}>{unknown ? "Unavailable" : m.shiftOpen ? "Shift open" : "Shift closed"}</small>
+    </div>
+    {unknown ? <p className="ht-note">Check Cash &amp; Shifts to verify drawer status.</p> : m.shiftOpen ?
+      <div className="ht-totals">
+        <span>Cash collected<b>{cashMoney(m.cashThisShift)}</b></span>
+        <span>Opening float<b>{cashMoney(m.shiftFloat)}</b></span>
+        {m.shiftRefunds != null && <>
+          <span>Refunds paid<b>{cashMoney(m.shiftRefunds)}</b></span>
+          <span>Expected cash<b>{cashMoney(m.shiftExpected)}</b></span>
+        </>}
+      </div> : <p className="ht-note">Open a shift before collecting cash.</p>}
+    <button className="si-link ht-more" type="button" onClick={open}>Cash &amp; Shifts</button>
+  </section>;
+}
+
+function ShiftLinks({ data, desk, allowed, navigate }: Pick<Props, "data" | "desk" | "allowed" | "navigate">) {
+  const follow = desk?.today?.followUp;
+  const approvals = follow?.approvals;
+  const actionable = approvals?.filter(row => row.actionable).length ?? 0;
+  const links = [
+    { section: "guest_requests", icon: ConciergeBell, label: "Guest requests", text: data.metrics.openRequests + " open" },
+    { section: "team_operations", icon: Handshake, label: "Handovers", text: follow?.handovers == null ? "View handovers" : follow.handovers + " assigned to you" },
+    { section: "approvals", icon: ClipboardCheck, label: "Approvals", text: approvals ? `${actionable} ready · ${approvals.length - actionable} waiting` : "View approvals" },
+  ] as const;
+  return <section className="si-box ht-links" aria-label="Shift follow-up">
+    {links.map(({ section, icon: Icon, label, text }) => allowed.includes(section) &&
+      <button type="button" key={section} onClick={() => navigate(section)}>
+        <Icon size={17} aria-hidden="true" /><span><b>{label}</b><small>{text}</small></span>
+      </button>)}
+  </section>;
+}
+
+export function HavenToday({ data, desk, allowed, navigate, scan, create, queue, rack }: Props) {
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    if (!desk || refreshing) return;
+    setRefreshing(true);
+    try { await desk.refresh(); } finally { setRefreshing(false); }
+  }
+  const m = data.metrics;
+  const today = desk?.today;
+  const plan = useMemo(() => today ? deskPlan(today) : null, [today]);
+  const hour = Number(today?.now.slice(0, 2));
+  const Daylight = hour >= 18 || hour < 5 ? Moon : hour < 10 ? Sunrise : Sun;
+  const name = desk?.name.trim().split(/\s+/)[0];
+  const greeting = today ? hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening" : "Welcome";
+  const due = today?.departures.filter(row => !row.overdue);
+  const balances = due ? due.filter(row => Number(row.balance) > 0).length : m.departureBalancesAttention;
+  const unknown = due?.some(row => row.balance == null) || (desk?.stale && !today);
+  const overdue = (today?.departures.length ?? 0) - (due?.length ?? 0);
+  const balanceHint = balances == null || (!balances && unknown) ? "Check balances"
+    : !balances && overdue ? "0 due today" : `${balances} balance${balances === 1 ? "" : "s"} due${unknown ? " · check others" : ""}`;
+  const late = today?.arrivals.filter(row => row.minutesLate > 0).length;
+  const unassigned = today?.arrivals.filter(row => !row.hasRoom).length ?? m.unassignedArrivals;
+  const shortage = today?.roomTypes.reduce((n, row) => n + Math.max(0, row.arrivals - row.ready), 0) ?? 0;
+  const headline = !plan || desk?.stale ? "Review your shift below."
+    : plan.urgent ? `${plan.urgent} ${plan.urgent === 1 ? "stay needs" : "stays need"} attention now.`
+    : plan.next.length ? `${plan.next.length} scheduled in the next hour.` : "No urgent stays right now.";
+  const readyRooms = desk?.actions.onAssignRoom ?? rack;
+  return <div className="si-workspace ht-workspace overview-role-front_desk">
+    <header className="ht-header">
+      <div className="ht-heading">
+        <div className="ht-stamp"><Daylight size={16} aria-hidden="true" />{today ? dateFormat.format(new Date(today.today)) : "Front Desk"}
+          <span role="status">{refreshing ? "Updating…" : today ? "Updated " + deskTime(today.now) : "Update unavailable"}</span>
+          {desk && <button type="button" disabled={refreshing} onClick={refresh} title="Refresh dashboard" aria-label="Refresh dashboard"><RefreshCw size={14} /></button>}
+        </div>
+        <h1>Haven Today</h1>
+        <p>{greeting}{name ? ", " + name : ""}. {headline}{shortage > 0 && !desk?.stale && ` Short by ${shortage} ${shortage === 1 ? "room" : "rooms"}.`}</p>
+      </div>
+      <div className="ht-actions">
+        {desk && <button type="button" className="si-button ht-search" title="Find a guest, room, booking or action (Ctrl or Cmd + K)" aria-label="Search guest, room, booking or action" onClick={desk.search}><Search size={16} /><span>Find</span><kbd>⌘ / Ctrl K</kbd></button>}
+        <button type="button" className="si-button" onClick={scan}><QrCode size={16} />Scan QR</button>
+        <Link href="/breakfast-service" className="si-button"><Coffee size={16} />Breakfast</Link>
+        {allowed.includes("reservations") && <button type="button" className="si-button primary" onClick={create}><Plus size={16} />New booking</button>}
+      </div>
+    </header>
+    {desk?.stale && <div role="alert" className="si-box ht-alert">
+      <span>{today ? "Refresh failed. Some dashboard details may be out of date. Verify live records before acting." :
+        "Today’s stay details are unavailable. Open a booking queue or try again."}</span>
+      <button type="button" className="si-link" disabled={refreshing} onClick={refresh}>Try again</button>
+    </div>}
+    <ModuleSummaryCards layout="workload" ariaLabel="Front Desk queues" onSelect={value => {
+      if (value === "ready") readyRooms();
+      else if (value === "arrivals" || value === "departures" || value === "in_house") queue(value);
+    }} cards={[
+      { label: "Arrivals today", value: today?.arrivals.length ?? m.arrivals, queue: "arrivals", icon: LogIn, tone: "today",
+        hint: unassigned + " unassigned" + (late == null ? "" : " · " + late + " late") },
+      { label: "Departures today", value: due?.length ?? m.departures, queue: "departures", icon: LogOut, tone: "attention",
+        hint: overdue ? `${balanceHint} · +${overdue} overdue` : balanceHint },
+      { label: "In-house stays", value: today?.inHouse?.length ?? m.inHouse, queue: "in_house", icon: Users, tone: "active",
+        hint: m.openRequests + (m.openRequests === 1 ? " open request" : " open requests") },
+      { label: "Rooms ready", value: m.availableRooms, queue: "ready", icon: BedDouble, tone: "done",
+        hint: today?.preparing != null ? today.preparing + " preparing" : m.dirtyRooms + " awaiting cleaning" },
+    ]} />
+    <div className="ht-grid">
+      <div className="ht-column">
+        {desk && plan && <HavenPriorities plan={plan} desk={desk} approvals={() => navigate("approvals")} />}
+        <ShiftLinks data={data} desk={desk} allowed={allowed} navigate={navigate} />
+        <section className="si-box ht-recent">
+          <div className="si-heading">
+            <h2>Recent reservations</h2>
+            <button type="button" className="si-link" onClick={() => queue("all")}>View all</button>
+          </div>
+          {data.recentReservations.length === 0 && <p className="ht-note">No recent reservations.</p>}
+          {data.recentReservations.map(row => <button type="button" key={row.id} className="ht-reservation"
+            onClick={() => desk?.actions.onOpenReservation(row.id)}>
+            <span><b>{row.guest_name || "Guest"}</b><small>{row.confirmation_number || row.id} · {row.room_type}</small></span>
+            <span>{row.check_in && Number.isFinite(Date.parse(String(row.check_in))) ? dateFormat.format(new Date(String(row.check_in))) : "Date unavailable"}<small>{String(row.status).replaceAll("_", " ")}</small></span>
+          </button>)}
+        </section>
+      </div>
+      <div className="ht-column">
+        {plan && desk && <Agenda plan={plan} desk={desk} />}
+        {today && <Readiness today={today} rack={rack} />}
+        {allowed.includes("cash_shifts") && <Drawer metrics={m} open={() => navigate("cash_shifts")} />}
+      </div>
+    </div>
+  </div>;
+}

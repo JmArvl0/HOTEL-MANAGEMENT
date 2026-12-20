@@ -70,9 +70,9 @@ describe("Overview role composition", () => {
     expect(screen.getByText("Predictive Analytics")).toBeTruthy();
   });
 
-  it("front desk gets an arrivals queue panel and no occupancy chart", () => {
+  it("front desk gets the compact Haven Today workspace and no occupancy chart", () => {
     const { container } = show("front_desk", ["overview", "reservations", "rooms", "guest_requests", "folios"]);
-    expect(screen.getByText("Today's arrivals & departures")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Haven Today" })).toBeTruthy();
     expect(screen.queryByText("Booked occupancy this week")).toBeNull();
     expect(container.querySelector(".overview-role-front_desk")).toBeTruthy();
   });
@@ -82,8 +82,8 @@ describe("Overview role composition", () => {
     const metrics = { ...data.metrics, balancesAttention: 6, departureBalancesAttention: 1 };
     render(<Overview data={{ ...data, metrics }} setSection={vi.fn()} allowed={["overview", "reservations", "rooms"]} role="front_desk" onScan={vi.fn()} onOpenRack={onOpenRack} />);
     fireEvent.click(screen.getByRole("button", { name: /^Arrivals today/ }));
-    fireEvent.click(screen.getByRole("button", { name: /^Departures today.*1 departure balance due/ }));
-    fireEvent.click(screen.getByRole("button", { name: /^In-house guests/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Departures today.*1 balance due/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^In-house stays/ }));
     expect(onOpenRack.mock.calls).toEqual([["arrivals", "arrivals"], ["departures", "departures"], ["in_house", "in_house"]]);
   });
 
@@ -123,11 +123,11 @@ describe("Overview role composition", () => {
     render(
       <Overview data={data} setSection={vi.fn()} allowed={["overview", "reservations", "rooms", "guest_requests"] as never} role="front_desk" onScan={() => {}} onOpenRack={onOpenRack} onNewReservation={vi.fn()} />
     );
-    fireEvent.click(screen.getByText(/arrivals need rooms/));
-    expect(onOpenRack).toHaveBeenCalledWith("board", "arrivals");
-    fireEvent.click(screen.getByText(/arrivals today/));
+    fireEvent.click(screen.getByText(/2 unassigned/));
     expect(onOpenRack).toHaveBeenCalledWith("arrivals", "arrivals");
-    fireEvent.click(screen.getByText(/departures today/));
+    fireEvent.click(screen.getByText(/Arrivals today/));
+    expect(onOpenRack).toHaveBeenCalledWith("arrivals", "arrivals");
+    fireEvent.click(screen.getByText(/Departures today/));
     expect(onOpenRack).toHaveBeenCalledWith("departures", "departures");
   });
 
@@ -146,7 +146,7 @@ describe("Overview role composition", () => {
     render(
       <Overview data={data} setSection={setSection} allowed={["overview", "reservations", "rooms"] as never} role="front_desk" onScan={() => {}} onOpenRack={vi.fn()} onNewReservation={onNewReservation} />
     );
-    fireEvent.click(screen.getByText("New reservation"));
+    fireEvent.click(screen.getByText("New booking"));
     expect(onNewReservation).toHaveBeenCalledTimes(1);
     expect(setSection).not.toHaveBeenCalled();
   });
@@ -157,7 +157,7 @@ describe("Overview role composition", () => {
     render(
       <Overview data={data} setSection={setSection} allowed={["overview", "reservations", "rooms", "approvals"] as never} role="front_desk" onScan={() => {}} onOpenRack={onOpenRack} onNewReservation={vi.fn()} />
     );
-    fireEvent.click(screen.getByText(/rooms ready/));
+    fireEvent.click(screen.getByText(/Rooms ready/));
     expect(onOpenRack).toHaveBeenCalledWith("board", "arrivals");
     expect(setSection).not.toHaveBeenCalledWith("rooms");
     cleanup();

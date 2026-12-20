@@ -1,5 +1,7 @@
 import { demoStore } from "@/lib/demo-store";
 import { env } from "@/lib/env";
+import { summarizeCollections } from "@/lib/accounting";
+import { cashExpected, cashNumber } from "@/lib/cash-shift-display";
 import { hotelToday } from "@/lib/booking";
 import { supabase } from "@/lib/supabase";
 import { bookedOccupancyTrend } from "@/lib/analytics/occupancy";
@@ -127,12 +129,32 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   // Single shared drawer: cash accountability reads the property-wide open shift
   // (not the caller's own), derived from recorded payments so no stored total
   // can drift. cashThisShift/shiftFloat are drawer totals while it is open.
-  let cashThisShift=0;let shiftFloat=0;let shiftOpen=false;
-  if(role==="front_desk"&&supabase&&userId){
-    const shift=((await supabase.from("cash_shifts").select("id,opening_amount").eq("status","open").order("opened_at",{ascending:true}).limit(1).maybeSingle()).data??null)as RecordItem|null;
-    if(shift){shiftOpen=true;shiftFloat=Number(shift.opening_amount||0);
-      const collected=((await supabase.from("payments").select("amount").eq("cash_shift_id",shift.id).eq("status","paid").neq("purpose","refund")).data??[])as {amount?:unknown}[];
-      cashThisShift=Math.round(collected.reduce((sum,row)=>sum+Number(row.amount||0),0)*100)/100;}
+  let cashThisShift = 0, shiftFloat = 0, shiftRefunds = 0, shiftOpen = false;
+  let shiftExpected: number | null = null;
+  let shiftUnavailable = role === "front_desk";
+  if (role === "front_desk" && supabase && userId) {
+    const client = supabase;
+    try {
+      const { data: shift, error } = await client.from("cash_shifts").select("id,opening_amount")
+        .eq("status", "open").order("opened_at", { ascending: true }).limit(1).maybeSingle();
+      if (error) throw error;
+      if (shift) {
+        const receipts = await readAllRows<RecordItem>(() => client.from("payments")
+          .select("id,amount,purpose,status").eq("cash_shift_id", shift.id).eq("status", "paid"));
+        const opening = cashNumber(shift.opening_amount);
+        if (opening === null || receipts.some(row => cashNumber(row.amount) === null)) throw new Error("Incomplete cash totals");
+        const totals = summarizeCollections(receipts);
+        shiftOpen = true;
+        shiftFloat = opening;
+        cashThisShift = totals.grossCollected;
+        shiftRefunds = totals.refundsIssued;
+        shiftExpected = cashExpected(opening, totals.netCollections);
+      }
+      shiftUnavailable = false;
+    } catch {
+      // Keep operational queues usable when drawer data cannot be verified.
+      shiftUnavailable = true;
+    }
   }
   const notifications: DashboardData["notifications"] = [];
   if (operationalRole) {
@@ -202,13 +224,15 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
       onlineBookings: online.length,
       inHouse: reservations.filter(item=>item.status==="checked_in").length,
       unassignedArrivals: role === "front_desk"
-        ? frontDeskArrivals.filter(item => item.status === "confirmed" && !item.room_id).length
+        ? frontDeskArrivals.filter(item => !item.room_id).length
         : activeArrivals.filter(item => !item.room_id).length,
       dirtyRooms: rooms.filter(item=>["dirty","reclean_required"].includes(String(item.housekeeping))).length,
       outOfServiceRooms: blockedMaintenanceRoomIds.size,
-      openRequests: requests.filter(item=>item.status!=="completed").length,
+      openRequests: requests.filter(item => role === "front_desk"
+        ? ["pending", "approved"].includes(String(item.approval_status)) && ["open", "in_progress"].includes(String(item.status))
+        : item.status !== "completed").length,
       balancesAttention: [...activeArrivals, ...activeDepartures].filter(hasBalance).length,
-      ...(role === "front_desk" ? { departureBalancesAttention: frontDeskDepartures.filter(hasBalance).length } : {}),
+      ...(role === "front_desk" ? { departureBalancesAttention: frontDeskDepartures.filter(hasBalance).length, shiftRefunds, shiftExpected, shiftUnavailable } : {}),
       roomsCleaning:rooms.filter(item=>item.housekeeping==="cleaning").length,roomsAwaitingInspection:rooms.filter(item=>item.housekeeping==="inspection").length,overdueHousekeeping:overdueHousekeeping.length,openMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))).length,criticalMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))&&["urgent","critical"].includes(String(item.priority))).length,overdueRequests:overdueGuestRequests.length,escalatedIssues:requests.filter(item=>item.escalation_status==="escalated").length,pendingApprovals:approvals.filter(item=>item.status==="pending").length,collectionsToday,depositsReceived,refundSummary,outstandingBalances:financialRole?invoices.reduce((sum,item)=>sum+Number(item.balance||0),0):0,cashThisShift,shiftFloat,shiftOpen,pendingRequestBatches,departmentRequests,transportationRequested,pendingRefundCount
   };
 

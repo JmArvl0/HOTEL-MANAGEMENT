@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
-// Render-layer tests for the Approvals & Escalations queue: the summary strip,
-// severity-first ordering, the single-review flow into the decision modal, and
-// the role-gated footer actions. All handlers are stubbed — no server calls.
+// Exercise the shared inbox, role-specific decisions and confirmation boundaries.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { ManagerApprovalView, refundBasisBadge } from "./manager-dashboard-client";
+import { refundBasisBadge } from "./manager-dashboard-client";
+import { ManagerApprovalView } from "./approval-workspace";
 import type { RecordItem } from "@/lib/types";
 
 // The dashboard file pulls in recharts via its panel imports; jsdom has no
@@ -97,207 +94,196 @@ describe("refundBasisBadge", () => {
 });
 
 function renderView(overrides: Partial<Parameters<typeof ManagerApprovalView>[0]> = {}) {
-  const props = {
-    items,
-    search: "",
-    setSearch: vi.fn(),
-    review: vi.fn().mockResolvedValue(true),
-    execute: vi.fn().mockResolvedValue(true),
-    recordAcceptance: vi.fn().mockResolvedValue(null),
-    executeException: vi.fn().mockResolvedValue(true),
-    financialExecute: vi.fn().mockResolvedValue(true),
-    escalateOwner: vi.fn().mockResolvedValue(true),
-    canReview: true,
-    canExecute: true,
-    canFinancialExecute: true,
-    ...overrides,
+  const props: Parameters<typeof ManagerApprovalView>[0] = {
+    items, role: "manager", actorId: "local", search: "", setSearch: vi.fn(),
+    onSave: vi.fn().mockResolvedValue(undefined), openArrival: vi.fn().mockResolvedValue(true),
+    stale: false, refresh: vi.fn(), ...overrides,
   };
-  render(<ManagerApprovalView {...props} />);
-  return props;
+  const view = render(<ManagerApprovalView {...props}/>);
+  return { ...props, update: (next: Partial<typeof props>) => view.rerender(<ManagerApprovalView {...props} {...next}/>) };
 }
-
-const tableRows = () => Array.from(document.querySelectorAll<HTMLTableRowElement>("table tbody tr"));
 
 afterEach(cleanup);
 
+const cards = () => within(screen.getByRole("group", { name: "Approvals queue summary" }));
+const inbox = () => within(screen.getByRole("region", { name: "Request inbox" }));
+const detail = () => within(screen.getByRole("article", { name: "Request details" }));
+const button = (name: string) => screen.getByRole("button", { name });
+const confirm = () => within(screen.getByRole("dialog")).getByRole("button", { name: /^(?!Cancel|Close)/ });
+const upgrade = {
+  ...approvedStayExtension, request_type: "room_upgrade", guest_accepted_at: null,
+  requested_action: { requestedRoomType: "Deluxe",
+    financials: { responsibility: "guest", reasonCode: "guest_premium_type", difference: 560, originalTotal: 400, targetTotal: 960 } },
+} as unknown as RecordItem;
+
 describe("ManagerApprovalView", () => {
-  it("shows the queue summary cards: pending, high priority, escalations, awaiting execution, oldest waiting", () => {
-    renderView();
-    const summary = screen.getByRole("group", { name: "Approvals queue summary" }).textContent ?? "";
-    expect(summary).toContain("Pending");
-    expect(summary).toContain("3"); // pending count
-    expect(summary).toContain("High priority");
-    expect(summary).toContain("2"); // high + critical
-    expect(summary).toContain("Escalations");
-    expect(summary).toContain("1"); // guest_escalation
-    expect(summary).toContain("Awaiting execution");
-    expect(summary).toContain("1"); // decidedComp: approved, not yet executed
-    expect(summary).toContain("Oldest waiting");
+  it("compares policy time and refund amounts without leaking nested records", () => {
+    const row = { ...normalCheckout, normal_policy_result: { policySnapshot: { checkOutTime: "12:00:00" }, roomType: "Twin" } } as unknown as RecordItem;
+    const props = renderView({ items: [row] });
+    expect(detail().getByText("12:00")).toBeTruthy();
+    expect(detail().getByText("14:00")).toBeTruthy();
+    expect(detail().queryByText(/object Object/)).toBeNull();
+    const refund = { ...row, request_type: "refund_exception", requested_action: { amount: 700.25 },
+      normal_policy_result: { normalPolicyRefund: 500.15, settledDeposit: 750 } } as unknown as RecordItem;
+    props.update({ items: [refund] });
+    for (const figure of ["₱500.15", "₱700.25", "₱750.00"]) expect(detail().getByText(figure)).toBeTruthy();
   });
 
-  it("defaults to All, then orders the pending queue severity-first and keeps decided rows off it", () => {
-    renderView();
-    expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
-    expect(tableRows()).toHaveLength(4);
-    fireEvent.click(screen.getByRole("button", { name: "pending" }));
-    const refs = tableRows().map((row) => within(row).getAllByText(/HV-100\d/)[0].textContent);
-    expect(refs).toEqual(["HV-1003", "HV-1002", "HV-1001"]); // critical, high, normal
-    expect(refs).not.toContain("HV-1000"); // approved row is on another tab
+  it("prevents self-review, keeps financial execution role-scoped and blocks uncertain retries", async () => {
+    const props = renderView({ items: [{ ...normalCheckout, requested_by: "local" }], onSave: vi.fn().mockResolvedValue({ error: "Refresh first", uncertain: true }) });
+    expect(detail().queryByRole("button")).toBeNull();
+    props.update({ items: [normalCheckout] });
+    fireEvent.click(button("Reject"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Room unavailable" } });
+    fireEvent.click(confirm());
+    expect((await screen.findByRole("alert")).textContent).toContain("Refresh first");
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+    expect(props.onSave).toHaveBeenCalledWith(normalCheckout, "reject", "Room unavailable");
+  });
+  it("separates manager decisions from owner work and keeps severity and oldest waiting first", () => {
+    const owned = { ...highEscalation, id: "owner-1", authority_level: "owner", owner_escalated_at: ago(3), owner_escalation_reason: "Owner review requested" };
+    renderView({ items: [normalCheckout, highEscalation, owned, criticalUpgrade, decidedComp] });
+    expect(cards().getByRole("button", { name: /Needs review\s*3/ })).toBeTruthy();
+    expect(cards().getByRole("button", { name: /High priority\s*2/ })).toBeTruthy();
+    expect(cards().getByRole("button", { name: /Guest escalations\s*1/ })).toBeTruthy();
+    fireEvent.click(cards().getByRole("button", { name: /Needs review/ }));
+    expect(inbox().getAllByRole("button").slice(0, 3).map(b => b.querySelector(".si-copy strong")?.textContent)).toEqual(["Room upgrade", "Guest escalation", "Late checkout"]);
+    expect(inbox().getByText("Critical").closest(".haven-status")?.className).toContain("haven-status--danger");
+    expect(inbox().getByText("High").closest(".haven-status")?.className).toContain("haven-status--warning");
+    expect(detail().getByText(/predates reason-coded/)).toBeTruthy();
+    expect(detail().queryByRole("button", { name: "Approve upgrade" })).toBeNull();
+    fireEvent.click(cards().getByRole("button", { name: /Awaiting Owner\s*1/ }));
+    expect(detail().getByText("Owner review requested")).toBeTruthy();
+    expect(detail().queryByRole("button")).toBeNull();
   });
 
-  it("places search first in the filters row, ahead of the filter selects", () => {
-    renderView();
-    const search = screen.getByLabelText("Search approvals");
-    const firstSelect = document.querySelector(".approval-filters .haven-select-trigger")!;
-    expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("labels escalation vs approval and never relies on color alone for severity", () => {    renderView();
-    const escalationRow = tableRows().find((row) => within(row).queryByText("HV-1002"))!;
-    expect(within(escalationRow).getByText("Escalation")).toBeTruthy();
-    expect(within(escalationRow).queryByText("Approval")).toBeNull();
-    const criticalRow = tableRows().find((row) => within(row).queryByText("HV-1003"))!;
-    expect(within(criticalRow).getByText("critical")).toBeTruthy();
-    expect(within(criticalRow).getByText("room upgrade")).toBeTruthy();
-    // Severity badges use honest classes with theme rules (DESIGN.md §21):
-    // critical rides the danger family (haven-status--danger), high the warning family.
-    const criticalBadge = within(criticalRow).getByText("critical").closest(".haven-status");
-    expect(criticalBadge).toBeTruthy();
-    expect(criticalBadge!.className).toMatch(/haven-status--danger/);
-    const havenControls = readFileSync(join(process.cwd(), "components/ui/haven-data-controls.css"), "utf8");
-    expect(havenControls).toContain(".app-shell .haven-status--danger");
-    expect(havenControls).toContain(".app-shell .haven-status--warning");
-    const opsTheme = readFileSync(join(process.cwd(), "components/ui/haven-data-controls.css"), "utf8");
-    expect(opsTheme).toContain(".haven-status--danger");
-    expect(opsTheme).toContain(".haven-status--warning");
-  });
-
-  it("Review opens the decision modal; Approve routes through review() and closes on success", async () => {
-    const props = renderView();
-    fireEvent.click(screen.getByRole("button", { name: "pending" }));
-    fireEvent.click(within(tableRows()[0]).getByText("Review"));
-    const modal = await screen.findByRole("dialog");
-    expect(within(modal).getByText("Requested action")).toBeTruthy();
-    expect(within(modal).getByText(/Requested room type: Executive Suite · Price difference: 1,500 · Price difference waived: yes/)).toBeTruthy();
-    expect(within(modal).getByText(/Approving authorizes the responsible department/)).toBeTruthy();
-    fireEvent.click(within(modal).getByText("Approve"));
-    await waitFor(() => expect(props.review).toHaveBeenCalledWith(criticalUpgrade, "approve"));
+  it("requires a trimmed reason, preserves failed inputs and posts one explicit decision at a time", async () => {
+    const save = vi.fn().mockResolvedValueOnce({ error: "Please check availability." }).mockResolvedValueOnce(undefined);
+    renderView({ items: [normalCheckout], onSave: save });
+    fireEvent.click(button("Approve late checkout"));
+    const field = screen.getByRole("textbox");
+    fireEvent.change(field, { target: { value: "  a " } });
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+    fireEvent.change(field, { target: { value: "  Room ready " } });
+    fireEvent.click(confirm());
+    expect((await screen.findByRole("alert")).textContent).toContain("check availability");
+    expect((field as HTMLTextAreaElement).value).toBe("  Room ready ");
+    expect(save).toHaveBeenCalledWith(normalCheckout, "approve", "Room ready");
+    fireEvent.click(confirm());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps the modal open when the decision does not complete (prompt cancelled or server error)", async () => {
-    const props = renderView({ review: vi.fn().mockResolvedValue(false) });
-    fireEvent.click(screen.getByRole("button", { name: "pending" }));
-    fireEvent.click(within(tableRows()[0]).getByText("Review"));
-    fireEvent.click(await screen.findByText("Reject"));
-    await waitFor(() => expect(props.review).toHaveBeenCalledWith(criticalUpgrade, "reject"));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-  });
-
-  it("hides decision buttons from view-only roles and offers the execute path on approved rows", async () => {
-    renderView({ canReview: false });
-    fireEvent.click(screen.getByRole("button", { name: "pending" }));
-    fireEvent.click(within(tableRows()[0]).getByText("Review"));
-    const modal = await screen.findByRole("dialog");
-    expect(within(modal).queryByText("Approve")).toBeNull();
-    expect(within(modal).queryByText("Reject")).toBeNull();
-    fireEvent.click(within(modal).getByText("Close"));
-    expect(screen.queryByRole("dialog")).toBeNull();
-
-    // Approved + awaiting execution → the financial apply path (day-close Manager or Owner), gated by role.
-    fireEvent.click(screen.getByRole("button", { name: "approved" })); // status pill
-    const decidedRow = tableRows().find((row) => within(row).queryByText("HV-1000"))!;
-    fireEvent.click(within(decidedRow).getByText("Review"));
-    const applyModal = await screen.findByRole("dialog");
-    fireEvent.click(within(applyModal).getByText("Apply credit"));
+  it("routes high-priority escalations to Owner and prevents decisions on refreshed versions", async () => {
+    const props = renderView({ items: [highEscalation] });
+    fireEvent.click(button("Escalate to Owner"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Beyond authority" } });
+    fireEvent.click(confirm());
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(highEscalation, "escalate-owner", "Beyond authority"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(button("Reject"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Cannot resolve" } });
+    props.update({ items: [{ ...highEscalation, version: 2 }] });
+    expect(screen.getByRole("alert").textContent).toContain("changed");
+    expect(confirm().hasAttribute("disabled")).toBe(true);
   });
 
-  it("shows a guest's approved reservation change in the default Front Desk queue", async () => {
-    const amendment = {
-      ...approvedStayExtension,
-      id: "guest-amendment",
-      request_type: "reservation_modification",
-      requested_by: "guest-account",
-      reservation_reference: "HV-AMENDMENT",
-      requested_action: { checkIn: "2026-09-13", checkOut: "2026-09-15" },
-    } as unknown as RecordItem;
-    const ownRequest = { ...normalCheckout, requested_by: "front-desk-account" };
-    renderView({ canReview: false, canExecute: true, actorId: "front-desk-account", items: [amendment, ownRequest] });
-
-    expect(screen.getByRole("button", { name: "All requests" }).getAttribute("aria-pressed")).toBe("true");
-    expect(tableRows()).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "My requests" }));
-    expect(tableRows()).toHaveLength(1);
-    expect(within(tableRows()[0]).getByText("HV-1001")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "All requests" }));
-    const guestRow = tableRows().find((row) => within(row).queryByText("HV-AMENDMENT"))!;
-    fireEvent.click(within(guestRow).getByRole("button", { name: "Review" }));
-    const modal = await screen.findByRole("dialog");
-    expect(within(modal).getByRole("button", { name: "Execute as Front Desk" })).toBeTruthy();
+  it("keeps the financial decision separate from applying a credit", async () => {
+    const props = renderView({ items: [decidedComp] });
+    expect(detail().getByText(/1,200.00/)).toBeTruthy();
+    expect(detail().getByText("Verified against ledger")).toBeTruthy();
+    fireEvent.click(button("Apply credit"));
+    expect(props.onSave).not.toHaveBeenCalled();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(decidedComp, "financial-execute", ""));
+    props.update({ role: "front_desk" });
+    expect(detail().queryByRole("button")).toBeNull();
   });
 
-  it("shows the caught-up empty state when the pending queue is clear, and the clear-filters state when filtered out", () => {
-    renderView({ items: [decidedComp] });
-    fireEvent.click(screen.getByRole("button", { name: "pending" }));
-    expect(screen.getByText("No approvals need attention")).toBeTruthy();
-    expect(screen.getByText(/all caught up/i)).toBeTruthy();
-    cleanup();
-
-    const filtered = renderView({ search: "zzz" });
-    expect(screen.getByText("No requests match these filters")).toBeTruthy();
-    fireEvent.click(screen.getByText("Clear filters"));
-    expect(filtered.setSearch).toHaveBeenCalledWith("");
+  it("keeps Front Desk counts stable while searching approved guest amendments", () => {
+    const amendment = { ...approvedStayExtension, request_type: "reservation_modification", requested_by: "guest-account", reservation_reference: "HV-AMENDMENT" };
+    const props = renderView({ role: "front_desk", items: [amendment, normalCheckout] });
+    expect(detail().getByRole("button", { name: "Apply changes" })).toBeTruthy();
+    props.update({ search: "Tan" });
+    expect(cards().getByRole("button", { name: /Ready to execute\s*1/ })).toBeTruthy();
+    expect(inbox().queryByText(/HV-AMENDMENT/)).toBeNull();
+    expect(inbox().getByText(/HV-1001/)).toBeTruthy();
+    props.update({ search: "guest-account" });
+    expect(screen.getByText(/No requests match/)).toBeTruthy();
+    fireEvent.click(button("Clear filters"));
+    expect(props.setSearch).toHaveBeenCalledWith("");
   });
 
-  it("renders the stamped stay-extension snapshot and the Front Desk execution path for an approved extension", async () => {
-    const props = renderView({ items: [approvedStayExtension] });
-    fireEvent.click(screen.getByRole("button", { name: "approved" })); // status pill
-    fireEvent.click(within(tableRows()[0]).getByText("Review"));
-    const modal = await screen.findByRole("dialog");
-    // The stamped figures are repeated back — nights, rate, amounts, and the room
-    // conflict that explains why the exception exists at all.
-    expect(within(modal).getByText("Stay extension")).toBeTruthy();
-    expect(within(modal).getByText(/3 added nights/)).toBeTruthy();
-    expect(within(modal).getByText(/11,600/)).toBeTruthy();
-    expect(within(modal).getByText(/34,800/)).toBeTruthy();
-    expect(within(modal).getByText("Conflict during added nights")).toBeTruthy();
-    expect(within(modal).getByText(/same-type room/i)).toBeTruthy();
-    // The raw stayExtension object never leaks into the generic detail line.
-    expect(within(modal).queryByText(/roomConflict: /i)).toBeNull();
-    fireEvent.click(within(modal).getByText("Execute as Front Desk"));
-    await waitFor(() => expect(props.execute).toHaveBeenCalledWith(approvedStayExtension));
+  it("keeps all controls in one toolbar with filters closed initially and restores unfiltered results", () => {
+    renderView();
+    expect(screen.queryByRole("button", { name: "Filter by severity" })).toBeNull();
+    fireEvent.click(button("Filters"));
+    fireEvent.click(screen.getByLabelText("Filter by severity"));
+    fireEvent.click(screen.getByRole("option", { name: "High" }));
+    expect(inbox().queryByText(/HV-1001/)).toBeNull();
+    fireEvent.click(button("Clear filters"));
+    expect(inbox().getByText(/HV-1001/)).toBeTruthy();
+  });
+
+  it("shows a stamped stay extension and requests a replacement in the same confirmation", async () => {
+    const save = vi.fn().mockResolvedValueOnce({ error: "Same-type room move required", roomRequired: true }).mockResolvedValueOnce(undefined);
+    renderView({ role: "front_desk", items: [approvedStayExtension], onSave: save });
+    expect(detail().getByText(/3 added nights/)).toBeTruthy();
+    expect(detail().getByText(/11,600/)).toBeTruthy();
+    expect(detail().getByText(/34,800/)).toBeTruthy();
+    expect(detail().getByText(/Conflict during added nights/)).toBeTruthy();
+    expect(detail().queryByText(/roomConflict: /i)).toBeNull();
+    fireEvent.click(button("Extend stay"));
+    fireEvent.click(confirm());
+    fireEvent.change(await screen.findByLabelText("Room number or ID"), { target: { value: "401" } });
+    fireEvent.click(confirm());
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(approvedStayExtension, "execute", "401"));
+  });
+
+  it("separates guest acceptance from execution and reflects the updated queue after refresh", async () => {
+    const props = renderView({ role: "front_desk", items: [upgrade] });
+    expect(cards().getByRole("button", { name: /Guest acceptance needed\s*1/ })).toBeTruthy();
+    expect(cards().getByRole("button", { name: /Ready to execute\s*0/ })).toBeTruthy();
+    expect(detail().queryByRole("button", { name: "Assign upgraded room" })).toBeNull();
+    fireEvent.click(button("Record guest acceptance"));
+    expect(within(screen.getByRole("dialog")).getByText(/560.00/)).toBeTruthy();
+    fireEvent.click(confirm());
+    await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(upgrade, "record-acceptance", ""));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    props.update({ items: [{ ...upgrade, guest_accepted_at: ago(1) }] });
+    expect(cards().getByRole("button", { name: /Ready to execute\s*1/ })).toBeTruthy();
+    fireEvent.click(button("Assign upgraded room"));
+    expect(confirm().hasAttribute("disabled")).toBe(true);
+    fireEvent.change(screen.getByLabelText("Room number or ID"), { target: { value: "205" } });
+    fireEvent.click(confirm());
+    await waitFor(() => expect(props.onSave).toHaveBeenLastCalledWith(expect.objectContaining({ id: upgrade.id }), "execute", "205"));
   });
 
-  it("records acceptance before exposing execution for a guest-paid mid-stay upgrade", async () => {
-    const upgrade = {
-      ...approvedStayExtension,
-      request_type: "room_upgrade",
-      guest_accepted_at: null,
-      requested_action: {
-        requestedRoomType: "Deluxe",
-        financials: { responsibility: "guest", reasonCode: "guest_premium_type", difference: 560, originalTotal: 400, targetTotal: 960 },
-      },
-    } as unknown as RecordItem;
-    const recordAcceptance = vi.fn()
-      .mockResolvedValueOnce("Unable to record guest acceptance.")
-      .mockResolvedValueOnce(null);
-    const props = renderView({ items: [upgrade], recordAcceptance });
-    fireEvent.click(within(tableRows()[0]).getByText("Review"));
-    const modal = await screen.findByRole("dialog");
-    const action = within(modal).getByRole("button", { name: "Record guest acceptance" });
-    expect(within(modal).queryByRole("button", { name: "Execute as Front Desk" })).toBeNull();
+  it("retains the dedicated check-in path and disables it when refresh fails", () => {
+    const arrival = { ...upgrade, request_type: "room_type_exception" };
+    const props = renderView({ role: "front_desk", items: [arrival] });
+    fireEvent.click(button("Continue check-in"));
+    expect(props.openArrival).toHaveBeenCalledWith(arrival);
+    expect(props.onSave).not.toHaveBeenCalled();
+    props.update({ stale: true });
+    expect(button("Continue check-in").hasAttribute("disabled")).toBe(true);
+  });
 
-    fireEvent.click(action);
-    expect((await within(modal).findByRole("alert")).textContent).toContain("Unable to record guest acceptance.");
-    fireEvent.click(action);
-    expect((await within(modal).findByRole("status")).textContent).toContain("Guest acceptance recorded");
-    expect(recordAcceptance).toHaveBeenCalledTimes(2);
-    expect(recordAcceptance).toHaveBeenLastCalledWith(upgrade);
-    expect(within(modal).queryByRole("alert")).toBeNull();
-    fireEvent.click(within(modal).getByRole("button", { name: "Execute as Front Desk" }));
-    await waitFor(() => expect(props.execute).toHaveBeenCalledWith(upgrade));
+  it.each(["housekeeping", "maintenance"] as const)("keeps %s follow-ups read only", role => {
+    renderView({ role, items: [{ ...highEscalation, department: role, requested_by: "local" }, { ...normalCheckout, requested_by: "other" }] });
+    expect(detail().queryByRole("button")).toBeNull();
+    expect(cards().getByRole("button", { name: /My requests\s*1/ })).toBeTruthy();
+    expect(inbox().queryByText(/HV-1001/)).toBeNull();
+  });
+
+  it("pages five requests and pins the selected record during refresh and mobile navigation", () => {
+    const many = Array.from({ length: 8 }, (_, i) => ({ ...normalCheckout, id: String(i), reservation_reference: "REF-" + i }));
+    const props = renderView({ items: many });
+    expect(inbox().getAllByText(/REF-/)).toHaveLength(5);
+    fireEvent.click(button("Next request"));
+    expect(detail().getByText(/REF-1/)).toBeTruthy();
+    props.update({ items: many.slice().reverse() });
+    expect(detail().getByText(/REF-1/)).toBeTruthy();
+    expect(button("Previous request")).toBeTruthy();
   });
 });

@@ -1502,18 +1502,23 @@ previously issued legacy folios. Staff can issue the folio from the booking if
 automatic issuance fails. The migration is
 `20261201020000_automatic_checkout_folios.sql`.
 
-**Front Desk Today list (2026-12-15, branch `front-desk-dashboard`):** The Front Desk
-home and the Manager home show a "Today" panel fed by `GET /api/front-desk/today`
-(Front Desk and Manager only; `lib/front-desk-today.ts`, plain reads, no migration).
-It lists late arrivals (past their expected arrival time, most overdue first),
-arrivals that owe money or an unpaid website deposit, active guest flags (never the
-restricted note), guest notes and booking requests, today's pickups, drop-offs and
-return trips, arrivals against ready rooms per room type with a warning when a type
-is short, and stays still to check out (past check-out date first, then balance).
-Front Desk rows open check-in, payment, check-out or the room rack; the Manager sees
-the same lists without amounts and with "Open booking" only. Empty sections are
-hidden; when nothing is waiting the panel shows one "All clear" line. It reloads
-after check-in, payment or check-out and every two minutes.
+**Haven Today (Front Desk, 2026-12-20)** reads the dashboard and `GET /api/front-desk/today`
+in parallel. The visible overview refreshes every 30 seconds, on return to the tab
+and after booking, check-in, payment or checkout. Failed refreshes show a warning
+and retry. The previous priority list stays readable with its primary shortcuts disabled.
+Cards open today's arrivals, today's departures, in-house stays and the available
+Room Rack. Overdue departures remain in priorities and outside today's departure count.
+Each reservation has one priority row combining flags, payment, readiness, notes,
+requests and transfer legs. Only operational flag instructions are selected. Unknown
+balances require review. The schedule uses hotel time and keeps untimed arrivals separate.
+Clean rooms by type include assigned rooms. All final checks stay in the existing workflows.
+
+Front Desk receives in-house lookup fields, unresolved handover counts for the current
+assignee and department, and approval steps scoped like Approvals & Escalations.
+The command palette searches these stays and recent bookings locally. The shared drawer
+shows opening float, gross receipts, refunds and expected cash from linked paid transactions.
+Missing drawer data is unavailable. Manager keeps the two-minute Today panel without
+balances, cash, Front Desk follow-ups or the additional in-house lookup list.
 
 **Arrival room suggestions (2026-12-06, local):** For a confirmed stay that has no room, `GET /api/front-desk/reservations/[id]/arrival-rooms` (Front Desk only) calls `front_desk_arrival_room_suggestions` (migration `20261201040000`). It lists active rooms that `room_is_sellable` accepts for the arrival night and that no other active assignment occupies during any night of the stay. The reserved type is listed first, then ready-now rooms. A room that is dirty today but will be cleaned before arrival is listed as "Ready by arrival". The arrival dialog uses this list, falling back to the ready-now list when it is empty. Physical readiness is rechecked at check-in (`ROOM_NOT_READY`, `ROOM_UNDER_MAINTENANCE`, `ROOM_ALREADY_ASSIGNED`), and the in-house move picker keeps its ready-now rule. Verified by `scripts/arrival-room-suggestions-db-test.mjs` (9 checks) and `lib/arrival-room-suggestions.test.ts`.
 
@@ -1860,6 +1865,16 @@ authority and rejects insufficient stock.
 
 ### 7.8 Manager approvals & exceptions
 
+The staff Approvals & Escalations workspace uses the role-scoped records
+from `/api/manager/approvals`. Search and filters narrow the inbox independently
+of workload counts. Manager decisions exclude requests sent to the Owner.
+Front Desk sees its requests and eligible approved guest amendments. A paid
+mid-stay upgrade that needs acceptance is counted separately from work ready
+to execute. Room-type exceptions at arrival still go through guided check-in.
+Housekeeping and Maintenance can track their own filed escalations here.
+The confirmation checks the current record version and keeps replacement-room
+entry in the same dialog. Existing routes and RPCs enforce authorization.
+
 The escalation engine over the operational workflow. Anything the policy would refuse — room
 upgrade, reservation modification, early check-in, late checkout, guest compensation, refund
 exception, checkout exception, stay extension, guest escalation — can be filed as a **manager approval
@@ -1969,7 +1984,7 @@ on refresh without waiting for cleanup. A retry with the same request key return
 the committed result and leaves one extension charge.
 
 When a guest hold blocks an approved extension in the current room, the approval
-dialog directs Front Desk to select **Execute as Front Desk** again after expiry.
+dialog directs Front Desk to retry **Extend stay** after expiry.
 
 **The dropdown audit (2026-09-23)** traced every generic "Request Manager exception" option end to
 end (form → route → RPC → review → execution → audit): all eight are live business cases with
@@ -2333,9 +2348,9 @@ Housekeeping/Maintenance view of Guest Requests — informational, via one share
 `moduleSummary` helper in the generic `ResourceView`), **Transportation** (its KPI cards
 migrated onto the shared component, still queue-clickable), the **Accounting**
 sections (Transactions/Folios/Cash/Reconciliation/Documents, informational),
-**Approvals & Escalations** (Pending — clickable onto the status pills — plus High priority,
-Escalations, Awaiting Accounting, and Oldest waiting as an age value; replaced the old
-`arrival-lane approval-summary` chip strip), **Housekeeping** (five cards from the same
+**Approvals & Escalations** (role-specific filters for Manager review, priority,
+guest escalations and Owner decisions, or Front Desk decisions, execution,
+acceptance and completion, as described in §7.8), **Housekeeping** (five cards from the same
 `groupQueueTask` grouping the queue renders: Needs attention / In progress / Waiting for
 inspection / Blocked by Maintenance / Completed today), the **Guest Requests panel** for
 Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / All,

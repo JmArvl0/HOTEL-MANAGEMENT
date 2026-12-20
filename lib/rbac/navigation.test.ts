@@ -118,8 +118,10 @@ describe("domain-separation surface contracts", () => {
 
   it("defaults the Front Desk execution queue to all accessible requests and retains the requester filter", () => {
     const client = read("components/manager/manager-dashboard-client.tsx");
-    expect(client).toContain('useState(canReview || canExecute ? "all" : "mine")');
-    expect(client).toContain("My requests");
+    const workspace = read("components/manager/approval-workspace.tsx");
+    expect(workspace).toContain('role === "front_desk" || role === "manager" ? items');
+    expect(workspace).toContain("My requests");
+    expect(workspace).toContain("row.item.requested_by === actorId");
     expect(client).toContain("actorId={user.id}");
   });
 
