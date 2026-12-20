@@ -2510,6 +2510,24 @@ days, and a read-only financial snapshot. The same payload and routes are used; 
 the previous layout. The payload has no 7-day occupancy series, so the outlook shows only
 high-risk forecast days. Prototype: `/prototypes/manager-command-center` (development only).
 
+**Manager week ahead (2026-12-19, branch `task-13-manager-dashboard`).** Below the command
+center and the Today list, the Manager home shows "Plan the next 7 days"
+(`components/manager/manager-outlook-panel.tsx`, CSS module). Data comes from
+`GET /api/manager/outlook` (Manager only; every other role gets 403; errors return a short 503)
+via `lib/manager-outlook.ts`. No migration; read only.
+- Next 7 nights: booked occupancy per night (a fact, from the occupancy forecast's known nights)
+  as a line, plus the pickup forecast as a dashed line only when the model has enough history.
+  Table view included. Links to the Occupancy forecast tab.
+- Cleaning vs staff on duty: expected cleaning hours per day from the housekeeping workload
+  forecast (measured durations; hours stay "unknown" without at least 5 timed cleanings per type)
+  against scheduled housekeeping hours from `staff_roster` (department housekeeping, status
+  scheduled, clipped to the Manila hotel day). Each day reads Covered, Tight (85% or more of the
+  scheduled hours), Short, No shifts, Hours unknown or No cleaning. Links to Operational Handover,
+  where the roster lives.
+- Recent guest reviews: the 5 newest `stay_reviews` with masked names (`maskGuestName`), and the
+  average rating for the last 30 days. Ratings of 2 or less are outlined.
+This replaces the earlier gap where the Manager home had no 7-day occupancy series.
+
 **Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
 `components/owner/owner-command-center.tsx` (scoped `.ocd` CSS): a title band with Executive
 reports and Refresh, four snapshot cards (occupancy, settled collections, arrivals remaining,
