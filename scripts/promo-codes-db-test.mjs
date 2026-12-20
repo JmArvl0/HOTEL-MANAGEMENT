@@ -305,10 +305,10 @@ try {
   await test("a room type change keeps the agreed discount in its quote", async () => {
     const { code } = await promo();
     const f = await confirmed(code), larger = await hotelFixture(db);
-    await db.query("update room_types set base_rate=1500 where name=$1", [larger.type]);
+    const target = await row("update room_types set base_rate=1500 where name=$1 returning id", [larger.type]);
     const approval = await call("request_manager_approval", { p_request_type: "room_type_exception", p_related_entity_type: "reservation",
       p_related_entity_id: f.id, p_reservation_id: f.id, p_guest_request_id: null, p_department: "front_desk", p_severity: "normal",
-      p_reason: "Guest wants a larger room", p_requested_action: { roomType: larger.type, reasonCode: "guest_premium_type" }, p_staff_user_id: f.users.front_desk });
+      p_reason: "Guest wants a larger room", p_requested_action: { roomType: larger.type, requestedRoomTypeId: target.id, requestedRoomId: larger.rooms[0].id, reasonCode: "guest_premium_type" }, p_staff_user_id: f.users.front_desk });
     const { financials } = (await row("select requested_action from manager_approval_requests where id=$1", [approval])).requested_action;
     money(financials.targetTotal, 2600);
     money(financials.difference, 1000);
@@ -321,6 +321,7 @@ try {
     // Arrival rules have their own tests. This one needs a stay that is already in house.
     await db.query("alter table reservations disable trigger user");
     await db.query("update reservations set status='checked_in',room_id=$2,room_number=$3 where id=$1", [f.id, f.rooms[0].id, f.rooms[0].number]);
+    await db.query("update reservations set status='cancelled' where id<>$1", [f.id]); // Only this stay counts below.
     await db.query("alter table reservations enable trigger user");
     const extended = (await rpc(db, "front_desk_extend_stay", { p_reservation_id: f.id, p_new_check_out: await day(4), p_reason: "One more night",
       p_idempotency_key: randomUUID(), p_staff_user_id: f.users.front_desk }))[0];
