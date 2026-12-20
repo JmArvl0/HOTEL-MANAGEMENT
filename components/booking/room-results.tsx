@@ -110,6 +110,7 @@ export function RoomResults({
       price: "availableUnits" in room ? room.subtotal : room.nightlyRate,
       capacity: room.maxGuests,
       soldOut: "availableUnits" in room && room.availableUnits <= 0,
+      beds: room.beds,
       card: cards[i],
     }))} /> : <div className="availability-grid">{cards}</div>}
   </>;

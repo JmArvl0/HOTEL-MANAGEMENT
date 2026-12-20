@@ -1114,7 +1114,11 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    at room assignment and check-in. Front Desk arrival room suggestions still offer only rooms that
    are clean now for a same-day arrival (local migration `20261209070000`). Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
-   Unavailable with booking disabled (details page redirects them back to search). The
+   Unavailable with booking disabled (details page redirects them back to search). Guests can
+   narrow the list by bed (King/Queen/Twin/Double, read from `room_types.beds`; chips only when
+   more than one kind exists) and hide sold-out types; filters are client-only (`RoomOrder`). On
+   phones (≤640px) the results bar sticks under the header and each type is a compact card
+   (small photo beside name and facts, no description). The
    hotel day for the same-day rule comes from the `hotel_timezone` policy, matching
    `hotel_today(policy)`. **The SQL gates apply the same four
    predicates**: every inventory count in Postgres goes through `room_is_sellable(room_id,
