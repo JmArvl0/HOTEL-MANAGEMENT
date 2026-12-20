@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Front Desk Guest Requests 2H (2026-12-20, local)
+
+Room-first queue, filtered counts, live stock context, guest notes and
+role-scoped decisions now share the staff design. Approval refreshes
+before switching queues. Typecheck, changed-file ESLint, 78 focused
+tests, 3,477 workspace tests and the 168-page build passed. Edge used
+sample data and simulated writes. Live sign-in, RPCs and stock movement
+remain unverified. No migration or deployment.
+See [[2026-12-20 - Guest Requests]].
+
 ## Front Desk Guest Management 2G (2026-12-20, local)
 
 The directory and reservation dialog now share guest details, history,

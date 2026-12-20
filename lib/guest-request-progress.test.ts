@@ -67,11 +67,13 @@ describe("guest request progress route", () => {
 describe("guest request fulfillment presentation", () => {
   it("executes through the panel's progress action, never through approval", () => {
     expect(panel).toContain("/api/guest-requests/${item.id}/progress");
-    expect(panel).toContain("item.department === role");
+    const detail = readFileSync("components/manager/guest-request-detail.tsx", "utf8");
+    const workspace = readFileSync("lib/request-workspace.ts", "utf8");
+    expect(detail).toContain("item.department === role");
     // Fulfillment is derived per batch from child statuses — nothing stored.
-    expect(panel).toContain("fulfillment");
-    expect(panel).toContain("Fulfilled");
-    expect(panel).not.toContain("fulfillment_status");
+    expect(workspace).toContain("done === approved.length");
+    expect(detail).toContain("Fulfilled");
+    expect(panel + workspace + detail).not.toContain("fulfillment_status");
   });
   it("wires Start/Complete into the maintenance table without a second surface", () => {
     expect(dashboard).toContain("progressGuestRequest");

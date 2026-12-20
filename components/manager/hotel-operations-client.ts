@@ -11,11 +11,27 @@ export async function hotelRequest<T>(url:string,body?:unknown,method="POST"):Pr
  if(!("data" in result))throw new Error("The hotel response was incomplete. Refresh and try again.");
  return result.data as T;
 }
-export function useHotelResource<T>(url:string){
+export function useHotelResource<T>(url:string | null){
  const[data,setData]=useState<T|null>(null),[error,setError]=useState(""),[loading,setLoading]=useState(true);
  const sequence=useRef(0);
+ const [updatedAt, setUpdatedAt] = useState<number | null>(null);
  const invalidate = useCallback(() => { sequence.current++; }, []);
- const refresh=useCallback(async()=>{const request=++sequence.current;setLoading(true);setError("");try{const next=await hotelRequest<T>(url);if(request===sequence.current)setData(next);}catch(e){if(request===sequence.current)setError(userMessage(e, "Unable to load hotel operations."));}finally{if(request===sequence.current)setLoading(false);}},[url]);
+ const refresh = useCallback(async () => {
+   if (!url) return;
+   const request = ++sequence.current;
+   setLoading(true);
+   try {
+     const next = await hotelRequest<T>(url);
+     if (request !== sequence.current) return;
+     setData(next);
+     setUpdatedAt(Date.now());
+     setError("");
+   } catch (error) {
+     if (request === sequence.current) setError(userMessage(error, "Unable to load hotel operations."));
+   } finally {
+     if (request === sequence.current) setLoading(false);
+   }
+ }, [url]);
  useEffect(()=>{const timer=window.setTimeout(()=>void refresh(),0);return()=>{window.clearTimeout(timer);invalidate();};},[refresh,invalidate]);
- return{data,error,loading,refresh,setData};
+ return { data, error, loading: Boolean(url) && loading, refresh, setData, updatedAt };
 }

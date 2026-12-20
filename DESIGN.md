@@ -1214,6 +1214,18 @@ Center them horizontally and vertically above 700px. At 700px and below,
 anchor them to the bottom edge with a safe-area footer. Retain the same
 content, focus handling and form state at both sizes.
 
+**Front Desk 2H (2026-12-20, local)** keeps guest requests in a
+room-first queue with a copyable submission reference in the detail.
+The summary stays global to the role. Search, team and priority narrow
+the counts below search. Preserve the selected request during refresh.
+Show the shared guest instructions once, keep withdrawn lines separate
+and expose only real activity timestamps. Front Desk sees one decision
+for the pending items. Departments see completion counts and their
+own actions. Manager sees a read-only view. Review and escalation reuse
+the booking dialog and its mobile bottom sheet. Stock stays beside the
+detail above 1120px of available width and opens on demand below it.
+Below 740px, selection opens the detail and Back restores the queue.
+
 **Front Desk 2G (2026-12-20, local)** keeps the guest directory beside
 the selected profile in a 60/40 split when the workspace has at least
 760px available. Smaller workspaces open a single profile on selection.
@@ -1255,9 +1267,8 @@ the separate development prototype keeps synthetic records for comparison.
 UPDATE 2026-12-05 - The approved Guest Requests prototype is integrated into
 the live staff module. Four summary cards display KPIs only. Count badges
 directly below queue search handle filtering, with All selected by default.
-Queue, selected submission, and requestable stock use matching fixed-height
-panels with internal scrolling;
-phone queue/detail views remain a single-panel flow. The stock panel lists
+The 2H layout now adapts those panels to the available width and
+retains the single-panel queue/detail flow on phones. The stock panel lists
 every active inventory-linked request type and shows live on-hand, reorder,
 and availability state. The selected submission explains the next step and
 shows item-level stock while retaining role-gated review and fulfillment.

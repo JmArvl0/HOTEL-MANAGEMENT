@@ -104,7 +104,9 @@ describe("domain-separation surface contracts", () => {
   it("housekeeping fulfillment opens on All approved work with separate filters", () => {
     const panel = read("components/manager/guest-requests-panel.tsx");
     expect(panel).toContain('useState<Queue>("all")');
-    expect(panel).toContain('role === "housekeeping" ? requests.filter((item) => item.approval_status === "approved") : requests');
+    const workspace = read("lib/request-workspace.ts");
+    expect(workspace).toContain('role === "housekeeping"');
+    expect(workspace).toContain('item.department === role && item.approval_status === "approved"');
     expect(panel).toContain('<HavenFilterBadges');
   });
 

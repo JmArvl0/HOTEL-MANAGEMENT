@@ -1,289 +1,285 @@
 "use client";
-import { ToastStack, useToasts } from "@/components/ui/toast-stack";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
 
-import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { BedDouble, Bell, Boxes, ClipboardCheck, Search } from "lucide-react";
-import { HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
-import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
-import { PageHeader } from "@/components/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Boxes, Inbox, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
-import { canAccess } from "@/lib/permissions";
-import { requestLabel } from "@/lib/request-options";
-import { requestCode } from "@/lib/request-batches";
-import type { RequestableStock } from "@/lib/inventory-request-options";
-import type { Role } from "@/lib/types";
+import { HavenFilterBadges, HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
+import { HavenSelect } from "@/components/ui/haven-select";
+import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
+import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { askRepairNote } from "@/components/maintenance/repair-note";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { ERROR_COPY, userMessage } from "@/lib/errors";
+import { canAccess } from "@/lib/permissions";
+import { clockTime, display, priorityLevels, queueCounts, queueLabels, requestQueue, stockIndex, stockLabels,
+  type Queue, type StaffRequest, type StockFeed } from "@/lib/request-workspace";
+import type { Role } from "@/lib/types";
+import { useHotelResource } from "./hotel-operations-client";
+import { ModuleSummaryCards } from "./module-summary-cards";
+import { RequestDecision, type Escalation, type RequestTask } from "./guest-request-decision";
+import { RequestDetail, RequestSignals } from "./guest-request-detail";
 import "./guest-requests-premerge.css";
 
-// Guest-request review workspace. Customer submissions arrive as batches (one
-// portal submission = one batch_id = one Front Desk decision). Front Desk
-// approves or declines; Manager sees the same queue read-only; Housekeeping
-// works its routed items here (start/complete) with operational escalation
-// controls. The inventory panel in the right rail is read-only supply
-// context — stock edits stay with Housekeeping/Maintenance.
-type StaffRequest = {
-  id: string; reservation_id: string; guest_id: string | null; request: string; request_type: string | null; inventory_item_id?: string | null;
-  batch_id: string; approval_status: "pending" | "approved" | "rejected" | "withdrawn"; approval_note: string | null;
-  approved_at: string | null; department: string; priority: string; status: string; created_at: string;
-  escalation_status?: string | null;
-  reservation?: { confirmation_number: string | null; guest_name: string | null; room_type: string | null; room_number: string | null } | null;
-};
-type InventoryItem = { id: string; name: string; quantity: number; reorder_point: number; unit: string };
-const inventoryStatus = (item: InventoryItem) => item.quantity <= 0 ? "Out of stock" : item.quantity <= item.reorder_point ? "Low stock" : "In stock";
-type Batch = { key: string; items: StaffRequest[]; approval: "pending" | "approved" | "rejected" | "withdrawn" };
+const queues: Queue[] = ["all", "review", "service", "done"];
+const priorities = [...priorityLevels].reverse();
+const emptyRequests: StaffRequest[] = [];
 
-const label = (value: unknown) => String(value ?? "—").replaceAll("_", " ");
-const OVERDUE_MS = 2 * 60 * 60 * 1000;
-const ageLabel = (createdAt: string) => {
-  const ms = Date.now() - new Date(createdAt).getTime();
-  if (Number.isNaN(ms) || ms < 0) return "just now";
-  const mins = Math.floor(ms / 60000);
-  if (mins < 60) return `${mins} min ago`;
-  const hrs = Math.floor(mins / 60);
-  return hrs < 24 ? `${hrs}h ago` : `${Math.floor(hrs / 24)}d ago`;
-};
-const isOverdue = (batch: Batch) => batch.approval === "pending" && Date.now() - new Date(batch.items[0].created_at).getTime() > OVERDUE_MS;
-const APPROVAL_LABELS: Record<Batch["approval"], string> = { pending: "Awaiting approval", approved: "Approved", rejected: "Declined", withdrawn: "Withdrawn" };
-type Queue = "all" | "review" | "service" | "done";
-const isOpenWork = (batch: Batch) => batch.approval === "approved" && batch.items.some((item) => ["open", "in_progress"].includes(item.status));
-const isResolved = (batch: Batch) => batch.approval === "rejected" || batch.approval === "withdrawn" || batch.approval === "approved" && batch.items.every((item) => item.status === "completed");
-
-function groupBatches(requests: StaffRequest[]): Batch[] {
-  const groups = new Map<string, StaffRequest[]>();
-  for (const request of requests) {
-    const key = String(request.batch_id ?? request.id);
-    const existing = groups.get(key);
-    if (existing) existing.push(request); else groups.set(key, [request]);
+async function submitRequest(url: string, payload: unknown) {
+  const response = await fetchPublic(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const body = await readResponse(response);
+  if (!response.ok || !("data" in body)) {
+    const message = body.message ?? body.error;
+    if (body.outcome === "unknown" || response.ok) throw new Error(ERROR_COPY.unknown);
+    throw new Error(message === ERROR_COPY.fields ? (url.endsWith("/review") ? "Unable to review this submission." : "Unable to update this request.") : message);
   }
-  return Array.from(groups.values()).map((items): Batch => ({
-    key: String(items[0].batch_id ?? items[0].id),
-    items,
-    approval: items.every((item) => item.approval_status === "withdrawn") ? "withdrawn" : items.filter(item => item.approval_status !== "withdrawn").every((item) => item.approval_status === "pending") ? "pending" : items.some((item) => item.approval_status === "rejected") ? "rejected" : "approved",
-  })).sort((a, b) => b.items[0].created_at.localeCompare(a.items[0].created_at));
 }
 
-export default function GuestRequestsPanel({ role, onEscalate }: { role: Role; onEscalate?: (request: StaffRequest) => void | Promise<void> }) {
-  const [requests, setRequests] = useState<StaffRequest[]>([]);
-  const [inventory, setInventory] = useState<InventoryItem[]>([]);
-  const [requestableStock, setRequestableStock] = useState<RequestableStock[]>([]);
-  const [stockLoading, setStockLoading] = useState(true);
-  const [stockError, setStockError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const feedback = useToasts();
+function stockAttention(data: StockFeed | null) {
+  return data?.requestable.filter(item => item.state !== "in_stock").length ?? 0;
+}
+
+function StockPanel({ data, error, retry }: { data: StockFeed | null; error: string; retry: () => void }) {
+  const items = data?.requestable ?? [];
+  const attention = stockAttention(data);
+  return <aside className="rq-stock" id="rq-stock" aria-label="Guest-requestable items">
+    <div className="rq-stock-heading">
+      <h2><Boxes size={17} />Requestable stock</h2>
+      {!error && data && <small>{attention ? attention + (attention === 1 ? " item needs attention" : " items need attention") : items.length + " linked items"}</small>}
+    </div>
+    <div className="rq-scroll">
+      {error ? <div className="rq-empty" role="alert"><strong>Stock unavailable</strong>{error}
+        <button className="rq-button" type="button" onClick={retry}>Retry stock</button></div>
+        : !data ? <HavenSkeletonList /> : !items.length ? <div className="rq-empty">No active request types linked to inventory.</div>
+        : items.map(stock => <article key={stock.requestType} className="rq-supply">
+          <strong>{stock.label}</strong>
+          <small>{stock.inventoryName ?? "Inventory link unavailable"}</small>
+          <div className="rq-between"><span><b>{stock.quantity ?? "—"}</b> {stock.unit}</span>
+            <span className="rq-state" data-tone={stock.state}>{stockLabels[stock.state]}</span></div>
+          <small>On hand · Reorder at {stock.reorderPoint ?? "—"}</small>
+        </article>)}
+    </div>
+    <small className="rq-stock-foot">Stock is deducted on completion.</small>
+  </aside>;
+}
+
+export default function GuestRequestsPanel({ role, onEscalate }: {
+  role: Role;
+  onEscalate?: (request: StaffRequest, draft: Escalation) => void | Promise<void>;
+}) {
+  const showInventory = canAccess(role, "guest_requests") && canAccess(role, "inventory");
+  const feed = useHotelResource<StaffRequest[]>("/api/resources/guest_requests");
+  const stock = useHotelResource<StockFeed>(showInventory ? "/api/staff/guest-request-stock" : null);
+  const { refresh: reload } = feed;
+  const { refresh: reloadStock } = stock;
+  const refresh = useCallback(() => Promise.all([reload(), reloadStock()]), [reload, reloadStock]);
+  useEffect(() => {
+    const poll = () => { if (!document.hidden) void refresh(); };
+    const timer = window.setInterval(poll, 30_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", poll);
+    };
+  }, [refresh]);
+
   const [queue, setQueue] = useState<Queue>("all");
   const [search, setSearch] = useState("");
-  const [selectedBatchKey, setSelectedBatchKey] = useState<string | null>(null);
+  const [priority, setPriority] = useState("");
+  const [department, setDepartment] = useState("");
+  const [filters, setFilters] = useState(false);
+  const [stockOpen, setStockOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState("");
+  const [task, setTask] = useState<RequestTask | null>(null);
+  const [saving, setSaving] = useState("");
+  const working = useRef(false);
+  const host = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const feedback = useToasts();
   const dialogs = useActionDialogs();
-  const canReview = role === "front_desk";
-  const canEscalate = Boolean(onEscalate);
-  const showInventory = canAccess(role, "inventory");
-  const chooseQueue = (value: Queue) => { setQueue(value); setSelectedBatchKey(null); };
-  const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) });
 
-  const load = useCallback(async (quiet = false) => {
-    if (!quiet) setLoading(true);
+  const inventory = useMemo(() => stockIndex(stock.error ? null : stock.data), [stock.data, stock.error]);
+  const rows = useMemo(() => requestQueue(feed.data ?? emptyRequests, role, inventory, feed.updatedAt ?? 0),
+    [feed.data, feed.updatedAt, role, inventory]);
+  const departments = useMemo(() => [...new Set(rows.flatMap(row => row.items.map(item => item.department)))].sort(), [rows]);
+  const counts = useMemo(() => queueCounts(rows), [rows]);
+  const matching = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return rows.filter(row => row.search.includes(query) && (row.active.length ? row.active : row.lines).some(({ item }) =>
+      (!department || department === item.department) && (!priority || priority === item.priority)));
+  }, [rows, search, priority, department]);
+  const results = useMemo(() => queueCounts(matching), [matching]);
+  const visible = useMemo(() => matching.filter(row => queue === "all" || row.queue === queue), [matching, queue]);
+  const page = useTablePagination(visible, 12);
+  const selected = visible.find(row => row.key === selectedId);
+  const current = selected ?? page.rows[0];
+  const firstId = page.rows[0]?.key;
+  // Keep the first desktop record anchored when new submissions arrive.
+  // On narrow screens only explicit selection opens the detail.
+  useEffect(() => {
+    if (!firstId || selected || task || !host.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      const back = host.current?.querySelector(".rq-back");
+      if (back && getComputedStyle(back).display === "none") setSelectedId(id => id === selectedId ? firstId : id);
+    });
+    observer.observe(host.current);
+    return () => observer.disconnect();
+  }, [firstId, selected, selectedId, task]);
+  const advanced = Boolean(priority || department);
+  const filtered = Boolean(search || advanced || queue !== "all");
+  const loading = !feed.data && feed.loading;
+  const attention = stockAttention(stock.data);
+
+  function resetSelection(number = 1) {
+    setSelectedId("");
+    page.setPage(number);
+    const list = host.current?.querySelector(".rq-rows");
+    if (list) list.scrollTop = 0;
+  }
+  function clear() {
+    setQueue("all");
+    setSearch("");
+    setDepartment("");
+    setPriority("");
+    resetSelection();
+  }
+  function select(id: string, button: HTMLButtonElement) {
+    trigger.current = button;
+    setSelectedId(id);
+    setStockOpen(false);
+    requestAnimationFrame(() => {
+      if (!host.current?.querySelector(".rq-back")?.getClientRects().length) return;
+      host.current.scrollIntoView({ block: "start" });
+      host.current.querySelector<HTMLElement>(".rq-identity h2")?.focus({ preventScroll: true });
+    });
+  }
+  function back() {
+    setSelectedId("");
+    requestAnimationFrame(() => {
+      const target = trigger.current?.isConnected ? trigger.current : host.current?.querySelector<HTMLInputElement>("input[type=search]");
+      target?.focus();
+      target?.scrollIntoView?.({ block: "nearest" });
+    });
+  }
+
+  function success(title: string) {
+    // Replace the last confirmation so consecutive actions don't cover the guest.
+    feedback.dismiss("request-success");
+    feedback.push({ id: "request-success", title, tone: "success", duration: 2600 });
+  }
+
+  async function decide(task: RequestTask, draft: Escalation) {
     try {
-      const response = await fetchPublic("/api/resources/guest_requests", { cache: "no-store" });
-      const body = await readResponse(response);
-      if (!response.ok) throw new Error(body.error ?? "Unable to load guest requests.");
-      setRequests(body.data ?? []);
-      setError("");
-    } catch (cause) {
-      setError(userMessage(cause, "Unable to load guest requests."));
-    }
-    if (!quiet) setLoading(false);
-  }, []);
-  useEffect(() => { const initial = window.setTimeout(() => load(), 0); const timer = window.setInterval(() => load(true), 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [load]);
-  const loadStock = useCallback(async () => {
-    if (!showInventory) return;
-    try {
-      const response = await fetchPublic("/api/staff/guest-request-stock", { cache: "no-store" });
-      const body = await readResponse(response);
-      if (!response.ok) throw new Error(body.error ?? "Unable to load requestable stock.");
-      setRequestableStock(body.data?.requestable ?? []);
-      setInventory(body.data?.inventory ?? []);
-      setStockError("");
-    } catch (cause) {
-      setRequestableStock([]);
-      setInventory([]);
-      setStockError(userMessage(cause, "Unable to load requestable stock."));
+      if (task.action === "escalate") {
+        if (!onEscalate) throw new Error("Escalation is unavailable.");
+        await onEscalate(task.line.item, draft);
+      } else {
+        await submitRequest("/api/front-desk/guest-requests/review", {
+          batchId: task.batch.key, decision: task.action, note: task.action === "reject" ? draft.reason : undefined,
+        });
+      }
     } finally {
-      setStockLoading(false);
+      await refresh();
     }
-  }, [showInventory]);
-  useEffect(() => { const initial = window.setTimeout(() => void loadStock(), 0); const timer = window.setInterval(() => void loadStock(), 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [loadStock]);
+    // Switch lanes only after the reviewed submission arrives in that lane.
+    // Otherwise desktop auto-selection can grab an unrelated open request.
+    if (task.action !== "escalate") {
+      const approved = task.action === "approve";
+      setQueue(approved ? "service" : "done");
+      setSelectedId(task.batch.key);
+      success(approved ? "Submission approved." : "Submission declined.");
+    }
+  }
 
-  async function review(batch: Batch, decision: "approve" | "reject", note?: string) {
-    const response = await fetchPublic("/api/front-desk/guest-requests/review", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ batchId: batch.key, decision, note }) });
-    const body = await readResponse(response);
-    if (!response.ok) { notify(body.error ?? "Unable to review this submission.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify(decision === "approve" ? "Submission approved." : "Submission declined.");
-    setQueue(decision === "approve" ? "service" : "done");
-    setSelectedBatchKey(batch.key);
-    await load(true);
-  }
-  async function act(batch: Batch, decision: "approve" | "reject") {
-    if (decision === "approve") {
-      const ok = await dialogs.askConfirm({ title: "Approve submission", message: `Grant all ${batch.items.length} request${batch.items.length !== 1 ? "s" : ""} from ${batch.items[0].reservation?.guest_name ?? "this guest"}? Each routes to its department queue.`, confirmText: "Approve" });
-      if (ok) await review(batch, "approve");
-      return;
-    }
-    const note = await dialogs.askPrompt({ title: "Decline submission", message: "The guest sees this reason, and every request in the submission is cancelled — including pending Housekeeping tasks.", label: "Reason", multiline: true, rows: 3, required: true, validation: (v: string | number | boolean) => (String(v ?? "").trim() ? null : "Please enter a reason.") });
-    if (note) await review(batch, "reject", String(note).trim());
-  }
-  async function escalate(item: StaffRequest) {
-    await onEscalate?.(item);
-    await load(true);
-  }
-  // Department fulfillment: the owning department starts/completes its own
-  // approved items. Approval never does this — it only authorizes and routes.
-  const canProgress = (item: StaffRequest) =>
-    item.approval_status === "approved"
-    && item.department === role
-    && ["housekeeping", "maintenance", "front_desk"].includes(role);
   async function progress(item: StaffRequest, action: "start" | "complete") {
-    // Maintenance records what was repaired: it closes the request's linked work order.
-    const repairNote = action === "complete" && role === "maintenance" ? await askRepairNote(dialogs, item.request) : undefined;
-    if (repairNote === null) return;
-    const response = await fetchPublic(`/api/guest-requests/${item.id}/progress`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, repairNote }) });
-    const body = await readResponse(response);
-    if (!response.ok) { notify(body.error ?? "Unable to update this request.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify(action === "start" ? "Request started." : "Request completed.");
-    await load(true);
-    if (action === "complete") await loadStock();
+    if (working.current) return;
+    working.current = true;
+    setSaving(item.id + "-" + action);
+    try {
+      const repairNote = action === "complete" && role === "maintenance" ? await askRepairNote(dialogs, item.request) : undefined;
+      if (repairNote === null) return;
+      await submitRequest(`/api/guest-requests/${item.id}/progress`, { action, repairNote });
+      success(action === "start" ? "Request started." : "Request completed.");
+    } catch (cause) {
+      feedback.push({ title: userMessage(cause, "Unable to update this request."), tone: "error", duration: 0 });
+    } finally {
+      await refresh();
+      working.current = false;
+      setSaving("");
+    }
   }
-  // Derived fulfillment per batch: approved items done over approved items due.
-  // Nothing stored — the batch row carries approval only.
-  const fulfillment = (batch: Batch) => {
-    const due = batch.items.filter((item) => item.approval_status === "approved");
-    const done = due.filter((item) => item.status === "completed").length;
-    return { done, total: due.length };
-  };
 
-  const batches = useMemo(() => groupBatches(role === "housekeeping" ? requests.filter((item) => item.approval_status === "approved") : requests), [requests, role]);
-  const counts = {
-    all: batches.length,
-    review: batches.filter((batch) => batch.approval === "pending").length,
-    service: batches.filter(isOpenWork).length,
-    done: batches.filter(isResolved).length,
-  };
-  const visible = batches.filter((batch) => {
-    if (queue === "review" && batch.approval !== "pending") return false;
-    if (queue === "service" && !isOpenWork(batch)) return false;
-    if (queue === "done" && !isResolved(batch)) return false;
-    return JSON.stringify(batch.items).toLowerCase().includes(search.toLowerCase());
-  });
-  const stockById = new Map(inventory.map((item) => [item.id, item]));
-  const stockAttention = requestableStock.filter((item) => item.state === "low" || item.state === "out").length;
-  const stockEmpty = (item: StaffRequest) => !stockError && item.inventory_item_id != null && stockById.get(item.inventory_item_id)?.quantity === 0;
-  const batchStockAlert = (batch: Batch) => batch.items.some((item) => item.status !== "completed" && stockEmpty(item));
-  const selectedBatch = visible.find((batch) => batch.key === selectedBatchKey) ?? visible[0];
-
-  return <div className="guest-requests">
-    <PageHeader variant="band" eyebrow="Hotel operations" title="Guest requests" subtitle={role === "housekeeping" ? undefined : "Customer submissions grouped as they were filed. Front Desk approves or declines each submission as one decision; approved items route to their department queue."} />
-    {error && <div className="empty"><Bell /><h3>Guest requests unavailable</h3><p>{error}</p></div>}
-    {!error && (<>
-      <ModuleSummaryCards cards={[
-        { label: "Needs review", value: counts.review, hint: "Front Desk decision", icon: ClipboardCheck, tone: "attention" },
-        { label: "In service", value: counts.service, hint: "Approved, work open", icon: Bell, tone: "today" },
-        { label: "Resolved", value: counts.done, hint: "Completed or declined", icon: ClipboardCheck, tone: "done" },
-        { label: "All", value: counts.all, hint: "Every submission", icon: Bell },
-      ]} ariaLabel="Guest requests summary"/>
-      <div className={showInventory ? "grp-layout" : undefined}>
-        <div className="grp-main" data-mobile-detail={selectedBatchKey !== null}>
-        <nav className="grp-list" aria-label="Request submissions">
-          <header><div><h2>{queue === "review" ? "Needs review" : queue === "service" ? "In service" : queue === "done" ? "Resolved" : "All"}</h2><p>{visible.length} {visible.length === 1 ? "submission" : "submissions"} in this view</p></div><ClipboardCheck size={19} aria-hidden="true" /></header>
-          <div className="grp-list-controls">
-            <HavenSearchInput value={search} onValueChange={(value) => { setSearch(value); setSelectedBatchKey(null); }} debounceMs={0} label="Search guest requests" placeholder={role === "housekeeping" ? "Search room or request" : "Search guest, booking, room or request"} />
-            <HavenFilterBadges value={queue} onChange={(value) => chooseQueue(value as Queue)} label="Filter guest requests" options={[
-              { value: "all", label: "All", count: counts.all },
-              { value: "review", label: "Needs review", count: counts.review },
-              { value: "service", label: "In service", count: counts.service },
-              { value: "done", label: "Resolved", count: counts.done },
-            ]} />
-          </div>
-          <div className="grp-list-rows">{visible.map((batch) => {
-            const first = batch.items[0];
-            return <button key={batch.key} type="button" className="grp-row" aria-pressed={selectedBatch?.key === batch.key} onClick={() => setSelectedBatchKey(batch.key)}>
-              <strong>{first.reservation?.guest_name ?? first.guest_id ?? "Guest"}</strong>
-              <small>Request #{requestCode(batch)} · {first.reservation?.room_number ? `Room ${first.reservation.room_number}` : "Room unassigned"} · {ageLabel(first.created_at)}</small>
-              <small className="grp-row-items">{batch.items.map((item) => item.request_type ? requestLabel(item.request_type) : item.request).join(" · ")}</small>
-              <span>{APPROVAL_LABELS[batch.approval]} · {batch.approval === "pending" ? `${batch.items.length} items · one decision` : `${fulfillment(batch).done} of ${fulfillment(batch).total} done`}{batchStockAlert(batch) ? " · Stock alert" : ""}</span>
-            </button>;
-          })}{!loading && visible.length === 0 && <div className="grp-list-empty"><Search size={22} aria-hidden="true" /><h3>No submissions</h3><p>No submissions match this view.</p><button type="button" onClick={() => { chooseQueue("all"); setSearch(""); }}>Clear filters</button></div>}</div>
-          <footer>Showing {visible.length} of {batches.length} submissions</footer>
-        </nav>
-        <div className="grp-batches">
-          {selectedBatchKey !== null && <button type="button" className="grp-back" onClick={() => setSelectedBatchKey(null)}>Back to submissions</button>}
-          {selectedBatch && [selectedBatch].map((batch) => { const first = batch.items[0]; const roomNumber = first.reservation?.room_number; const fulfilled = fulfillment(batch); const isFulfilled = batch.approval === "approved" && fulfilled.total > 0 && fulfilled.done === fulfilled.total; const overdue = isOverdue(batch); return (
-            <article key={batch.key} className={`grp-batch${overdue ? " grp-urgent" : ""}${isFulfilled ? " grp-done" : ""}`}>
-              <header>
-                <div className="grp-batch-title">
-                  <h3>{role === "housekeeping" ? roomNumber ? `Room ${roomNumber}` : "Room not assigned" : first.reservation?.guest_name ?? first.guest_id ?? "Guest"}</h3>
-                  <strong>Request #{requestCode(batch)} · {batch.items.length} item{batch.items.length !== 1 ? "s" : ""} · {ageLabel(first.created_at)}</strong>
-                  <small>{role !== "housekeeping" && <>{first.reservation?.confirmation_number ?? first.reservation_id}{first.reservation?.room_type ? ` · ${first.reservation.room_type}` : ""} · </>}Submitted {new Date(first.created_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</small>
-                </div>
-                <div className="grp-batch-meta">
-                  <div className="grp-batch-badges">
-                    {role !== "housekeeping" && <span className={`grp-room ${roomNumber ? "assigned" : "unassigned"}`} title={roomNumber ? `Deliver to room ${roomNumber}` : "A physical room has not been assigned"}>
-                      <BedDouble size={13} aria-hidden="true" />
-                      {roomNumber ? `Room ${roomNumber}` : "Room not assigned"}
-                    </span>}
-                    <span className={`badge grp-approval ${batch.approval}`}>{APPROVAL_LABELS[batch.approval]}</span>
-                    {overdue && <span className="badge grp-overdue">Needs decision · {ageLabel(first.created_at)}</span>}
-                    {batch.approval === "approved" && (isFulfilled
-                      ? <span className="badge confirmed">Fulfilled</span>
-                      : <span className="grp-fulfillment" title="Share of approved items the department has completed"><span className="grp-bar" aria-hidden="true"><span style={{ width: fulfilled.total ? `${Math.round((fulfilled.done / fulfilled.total) * 100)}%` : "0%" }} /></span>{fulfilled.done} of {fulfilled.total} done</span>)}
-                  </div>
-                  {canReview && batch.approval === "pending" && <div className="reservation-actions grp-decide">
-                    <button className="table-action action-primary" onClick={() => act(batch, "approve")}>Approve</button>
-                    <button className="table-action" onClick={() => act(batch, "reject")}>Decline</button>
-                  </div>}
-                </div>
-              </header>
-              <div className="grp-batch-body">
-                <section className="grp-next-step" aria-label="Next step"><span>NEXT STEP</span><h4>{batch.approval === "pending" ? "Front Desk decision needed" : isResolved(batch) ? "No further action needed" : batchStockAlert(batch) ? "Restock before completion" : "Departments complete their items"}</h4><p>{batch.approval === "pending" ? "Approve or decline the full submission. Approval routes each item to its department." : isResolved(batch) ? "This submission is resolved." : batchStockAlert(batch) ? "A requested supply is out of stock. Restore stock or coordinate an alternative with the guest." : "Each department starts and completes its own approved work."}</p></section>
-                <div className="grp-items-heading"><h4>Requested items</h4><span>{batch.items.length} in this submission</span></div>
-              <ul>{batch.items.map((item) => (
-                <li key={item.id} className={`grp-status-${item.status === "in_progress" ? "in-progress" : item.status === "completed" ? "completed" : item.status === "cancelled" || item.approval_status === "rejected" ? "cancelled" : "open"}`}>
-                  <div className="grp-item-main"><b>{item.request_type ? requestLabel(item.request_type) : item.request}</b><small><span className="grp-chip">{label(item.department)}</span> · {label(item.status)}</small>{item.inventory_item_id && stockById.get(item.inventory_item_id) && <small className={stockEmpty(item) ? "grp-item-stock-alert" : undefined}>{stockById.get(item.inventory_item_id)?.name}: {stockById.get(item.inventory_item_id)?.quantity} on hand · {inventoryStatus(stockById.get(item.inventory_item_id)!)}</small>}{item.approval_status === "rejected" && item.approval_note && <small className="grp-note">{item.approval_note}</small>}</div>
-                  <div className="grp-item-actions">
-                    <StatusBadge status={item.status} label={label(item.status)} />
-                    {canProgress(item) && item.status === "open" && <button className="table-action action-primary" onClick={() => void progress(item, "start")}>Start</button>}
-                    {canProgress(item) && ["open", "in_progress"].includes(item.status) && <button className="table-action action-primary" disabled={stockEmpty(item)} title={stockEmpty(item) ? "Restore stock before completing" : undefined} onClick={() => void progress(item, "complete")}>Complete</button>}
-                    {canEscalate && item.approval_status === "approved" && ["open", "in_progress"].includes(String(item.status)) && item.escalation_status !== "escalated" && <button className="table-action" onClick={() => void escalate(item)}>Escalate</button>}
-                    {canEscalate && item.escalation_status === "escalated" && <span className="badge escalated">Escalated</span>}
-                  </div>
-                </li>
-              ))}</ul>
-              </div>
-              {batch.approval === "approved" && <footer className="grp-detail-footer"><strong>Fulfillment</strong><span>{fulfilled.done} of {fulfilled.total} done</span><div className="grp-bar" role="progressbar" aria-label="Approved items completed" aria-valuenow={fulfilled.done} aria-valuemin={0} aria-valuemax={fulfilled.total}><span style={{ width: fulfilled.total ? `${Math.round(fulfilled.done / fulfilled.total * 100)}%` : "0%" }} /></div></footer>}
-            </article>
-          ); })}
-          {!loading && !selectedBatch && <div className="grp-batch-empty"><ClipboardCheck size={24} aria-hidden="true" /><h3>Select a submission</h3><p>Choose another filter or search to see request details.</p></div>}
-        </div>
-        </div>
-        {showInventory && <aside className="grp-inventory" aria-label="Guest-requestable items">
-          <header>
-            <span className="grp-inventory-icon"><Boxes size={15} aria-hidden="true" /></span>
-            <div><b>Guest-requestable items</b><small>All active stock-linked request types</small></div>
-            {stockAttention > 0 && <span className="badge low">{stockAttention} need attention</span>}
-          </header>
-          {requestableStock.length ? <ul>{requestableStock.map((item) => (
-            <li key={item.requestType} className={item.state === "in_stock" ? undefined : "grp-low"}>
-              <div className="grp-inv-top"><span className="grp-inv-name">{item.label}</span><span className={`grp-stock-state ${item.state}`}>{item.state === "in_stock" ? "In stock" : item.state === "low" ? "Low stock" : item.state === "out" ? "Out of stock" : "Unavailable"}</span></div>
-              <small>{item.inventoryName ?? "Inventory link unavailable"}</small>
-              <p className="grp-inv-qty"><b>{item.quantity ?? "—"}</b><span className="grp-inv-unit">{item.unit ?? ""} on hand</span><span className="grp-inv-target">· Reorder at {item.reorderPoint ?? "—"}</span></p>
-            </li>
-          ))}</ul> : <small className="grp-inventory-empty">{stockError || (stockLoading ? "Loading stock levels…" : "No active request types are linked to inventory.")}</small>}
-          <small className="grp-inventory-note">Staff only. Stock is consumed when linked work is completed.</small>
-        </aside>}
+  return <div className="rq-workspace">
+    <header className="rq-head">
+      <h1>Guest Requests</h1>
+      {role === "manager" && <span>View only</span>}
+      <div className="rq-tools">
+        {feed.updatedAt && <small>Updated {clockTime.format(feed.updatedAt)}</small>}
+        <button className="rq-icon" type="button" onClick={() => void refresh()} aria-label="Refresh guest requests" title="Refresh guest requests"
+          disabled={feed.loading || stock.loading}><RefreshCw size={16} /></button>
+        {showInventory && <button type="button" className="rq-button rq-toggle" aria-expanded={stockOpen} aria-controls="rq-stock"
+          onClick={() => setStockOpen(!stockOpen)}><Boxes size={16} />Stock{stock.error ? " !" : attention ? " · " + attention : ""}</button>}
       </div>
-    </>)}
+    </header>
+    <ModuleSummaryCards ariaLabel="Guest requests summary" cards={[
+      { label: "Needs review", value: feed.data ? counts.review : "—", hint: "Front Desk decision" },
+      { label: "In service", value: feed.data ? counts.service : "—", hint: "Open or in progress" },
+      { label: "Resolved", value: feed.data ? counts.done : "—", hint: "Closed submissions" },
+      { label: "All", value: feed.data ? counts.all : "—", hint: "Total submissions" },
+    ]} />
+    {feed.error && <div className="rq-alert" role="alert">
+      <strong>{feed.data ? "Showing the last saved queue" : "Guest requests unavailable"}</strong>{feed.error}
+      <button type="button" className="rq-button" disabled={feed.loading} onClick={() => void reload()}>Retry</button>
+    </div>}
+    <div ref={host} className="rq-layout" data-detail={Boolean(selected)} data-inventory={showInventory} data-stock={stockOpen}>
+      <nav className="rq-queue" aria-label="Request submissions">
+        <div className="rq-controls">
+          <div className="rq-search">
+            <HavenSearchInput value={search} debounceMs={120} label="Search guest requests"
+              placeholder={role === "housekeeping" ? "Room or code" : "Guest, room, code"}
+              onValueChange={value => { setSearch(value); resetSelection(); }} />
+            <button type="button" className="rq-icon" aria-label="More filters" aria-expanded={filters} data-active={advanced}
+              title="More filters" onClick={() => setFilters(!filters)}><SlidersHorizontal size={16} /></button>
+          </div>
+          <HavenFilterBadges label="Filter guest requests" value={queue} onChange={value => { setQueue(value as Queue); resetSelection(); }}
+            options={queues.map(value => ({ value, label: queueLabels[value], count: results[value] }))} />
+          {filters && <div className="rq-options">
+            {role !== "housekeeping" && <HavenSelect ariaLabel="Department" value={department}
+              onChange={value => { setDepartment(value); resetSelection(); }}
+              options={[{ value: "", label: "All teams" }, ...departments.map(value => ({ value, label: display(value) }))]} />}
+            <HavenSelect ariaLabel="Priority" value={priority} onChange={value => { setPriority(value); resetSelection(); }}
+              options={[{ value: "", label: "All priorities" }, ...priorities.map(value => ({ value, label: display(value) }))]} />
+          </div>}
+          {advanced && <div className="rq-between">
+            <span>{[department, priority].filter(Boolean).map(display).join(" · ")}</span>
+            <button type="button" className="rq-link" onClick={clear}>Clear filters</button>
+          </div>}
+        </div>
+        <div className="rq-rows rq-scroll">
+          {loading ? <HavenSkeletonList lines={7} /> : page.rows.map(batch => <button key={batch.key} type="button" className="rq-row"
+            aria-pressed={current?.key === batch.key} onClick={event => select(batch.key, event.currentTarget)}>
+            <span className="rq-row-head"><strong>{batch.room}</strong>
+              {batch.guest && <span className="rq-guest">{batch.guest}</span>}
+              <time>{batch.age}</time>
+            </span>
+            <span className="rq-text">{batch.preview}</span>
+            <span className="rq-between"><small>{batch.code}</small><span className="rq-state" data-tone={batch.queue}>{queueLabels[batch.queue]}</span></span>
+            <RequestSignals batch={batch} />
+          </button>)}
+          {!loading && !page.total && !feed.error && <div className="rq-empty">
+            <Inbox size={22} /><strong>{filtered ? "No matching submissions" : "No submissions"}</strong>
+            {filtered ? <button type="button" className="rq-button" onClick={clear}>Clear filters</button> : "New requests will appear here."}
+          </div>}
+        </div>
+        {page.pageCount > 1 && <TablePagination {...page} onPageChange={resetSelection} noun="submissions" />}
+      </nav>
+      {current ? <RequestDetail key={current.key} role={role} batch={current} onBack={back} decide={setTask} progress={progress}
+        disabled={Boolean(saving || feed.error)} showStock={showInventory} stockLoading={!stock.data && stock.loading}
+        saving={saving} canEscalate={Boolean(onEscalate) && role !== "manager"} />
+        : <div className="rq-detail rq-empty">{loading ? "Loading requests…" : "Select a submission to view details."}</div>}
+      {showInventory && <StockPanel data={stock.data} error={stock.error} retry={reloadStock} />}
+    </div>
+    {task && <RequestDecision task={task} current={rows.find(row => row.key === task.batch.key)}
+      unavailable={Boolean(feed.error)} onClose={() => setTask(null)} onSubmit={decide} />}
     <ToastStack controller={feedback} />
     {dialogs.view}
   </div>;

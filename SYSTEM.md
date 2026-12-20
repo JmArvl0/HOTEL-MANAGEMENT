@@ -1815,17 +1815,24 @@ movement in the same transaction as task or direct request completion. Insuffici
 stock rolls back fulfillment. Staff quantity changes use the locked `adjust_inventory_stock` RPC.
 
 **Batch approval.** `guest_requests` carry `batch_id` + `approval_status ∈ {pending, approved,
-rejected}` (+ `approved_by/at/note`). A customer submission (or a booking's auto-filed batch) starts
+rejected, withdrawn}` (+ `approved_by/at/note`). A customer submission (or a booking's auto-filed batch) starts
 `pending`; **Front Desk reviews the batch as one decision**
-(`front_desk_review_guest_request_batch` — approve or reject the whole batch; rejection requires a
-note). Only approved requests enter the departmental lane. Live staff routing from the Front Desk
+(`front_desk_review_guest_request_batch` covers the remaining pending items together).
+A decline requires a guest-visible reason. Only approved requests enter the departmental lane. Live staff routing from the Front Desk
 uses the same lane (`components/manager/guest-requests-panel.tsx`).
 The generic `/api/resources/guest_requests` route lists requests. Creation, review, and fulfillment
 use the respective guest or staff workflow endpoints.
 The staff Guest Requests panel shows read-only Needs review, In service, Resolved,
 and All KPI counts. Separate count badges directly beneath search filter its
-submission queue, with All selected initially. The queue, detail, and stock
-panels have matching fixed heights with independent scrolling.
+submission queue, with All selected initially. Search includes the displayed request
+code. Department, priority and search narrow badge counts while the summary
+continues to show all accessible submissions. The independently scrolling queue,
+detail and stock panels adapt to available width. On narrower screens stock opens
+on demand and phones show one submission at a time.
+The staff view displays the portal's towel and pillow quantities and shared guest
+instructions. These quantities are informational. The saved inventory link and
+fulfillment transaction still govern consumption. Withdrawn items remain visible
+in history and are excluded from reviews, work counts and stock warnings.
 `GET /api/staff/guest-request-stock` is
 permission-gated for staff who can view both guest requests and inventory. It
 returns every active stock-linked catalog type with the linked item's on-hand
