@@ -1,5 +1,12 @@
 # Current Status
 
+## Waiting for review: plan tasks on branches (2026-12-19)
+
+Tasks 13, 14–18, 22, 23 and 35–40 plus the Playwright Accounting cleanup are on separate pushed
+branches, not merged. Only Task 37 needs a hosted migration (`20261219010000`, not applied). Task 36
+needs the Owner's backup decision; Task 40's squash needs the Owner for the ledger repair. Branch list,
+tests and merge order: [[2026-12-19 - Plan Tasks 13-40 Branches]].
+
 ## Production release: Owner, Front Desk Today and Maintenance home (2026-12-19)
 
 Live at `haven-hotel-management-ten.vercel.app`: the Owner deployed main `31ca7927` (Vercel production
@@ -172,7 +179,7 @@ overview composition tests pass, typecheck shows only the pre-existing
 `front-office-booking-fallback.test.ts` error, and lint has no errors on touched files.
 Not verified: a signed-in Manager browser pass (no credentials in this session), dark
 staff theme on live data, and DESIGN.md (its edit was blocked). The unused
-`components/manager/manager-command-premerge.css` remains; delete it when you can.
+`components/manager/manager-command-premerge.css` remains; branch `task-38-premerge-css` deletes it.
 
 ## Predictive Analytics role access (2026-12-08, local)
 
