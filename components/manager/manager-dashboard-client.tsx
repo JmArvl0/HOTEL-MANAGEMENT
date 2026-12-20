@@ -2,7 +2,7 @@
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 import { refundHandoffLabel } from "@/lib/finance-handoff-labels";
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
-import "./staff-workspaces-premerge.css";
+import "./staff-workspaces.css";
 
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import { fetchPublic, readResponse } from "@/lib/client-errors";

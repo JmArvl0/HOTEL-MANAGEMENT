@@ -1,4 +1,4 @@
-/* Pre-reconciliation queue/detail composition on the current request workflow. */
+/* Guest request queue and detail layout (formerly guest-requests-premerge.css). */
 .app-shell .guest-requests {
   --gr-surface: #1e2923;
   --gr-soft: #25332b;
