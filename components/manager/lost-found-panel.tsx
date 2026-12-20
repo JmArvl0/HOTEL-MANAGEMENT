@@ -1,12 +1,13 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Check, CheckCircle2, ClipboardList, Info, Package, PackageCheck, RefreshCw, ShieldCheck } from "lucide-react";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Archive, Check, ChevronDown, History, Inbox, KeyRound, MapPin, Package, PackageCheck, RefreshCw, ShieldCheck, SlidersHorizontal, UserRound } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
-import { PageHeader } from "@/components/ui/Navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
+import { ModuleSummaryCards } from "./module-summary-cards";
+import { InboxEntry, StaffInbox } from "./staff-inbox";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { ERROR_COPY, userMessage } from "@/lib/errors";
 import { foundMetrics, foundReference, manilaDateKey, manilaInputToIso, type FoundEvent, type FoundItem } from "@/lib/operations";
@@ -14,9 +15,11 @@ import type { Role } from "@/lib/types";
 import "./lost-found.css";
 
 const MANILA = "Asia/Manila";
-const stamp = (value: string) => new Date(value).toLocaleString("en-PH", {
+const format = new Intl.DateTimeFormat("en-PH", {
   timeZone: MANILA, year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
 });
+const stamp = (value: string) => format.format(new Date(value));
+const itemLabel = (item: FoundItem) => `${item.description} · ${foundReference(item.id)}`;
 const humanize = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (character) => character.toUpperCase());
 
 const STATUS_META: Record<string, { label: string; badge: string }> = {
@@ -68,10 +71,10 @@ function matchesQueue(status: string, queue: QueueFilter) {
 
 function readiness(item: FoundItem) {
   return [
-    { label: "Secured in storage", done: item.status !== "found" && Boolean(item.storage_location) },
-    { label: "Claim recorded", done: ["claim_pending", "release_authorized", "released"].includes(item.status) },
-    { label: "Release authorized", done: ["release_authorized", "released"].includes(item.status) },
-    { label: "Handover recorded", done: item.status === "released" },
+    { label: "Secured", done: item.status !== "found" && Boolean(item.storage_location) },
+    { label: "Claim filed", done: ["claim_pending", "release_authorized", "released"].includes(item.status) },
+    { label: "Authorized", done: ["release_authorized", "released"].includes(item.status) },
+    { label: "Released", done: item.status === "released" },
   ];
 }
 
@@ -91,6 +94,15 @@ function actionsFor(role: Role, item: FoundItem): DetailAction[] {
   return actions;
 }
 
+const instructions: Record<string, string> = {
+  found: "Housekeeping needs to secure this item",
+  secured: "Front Desk can record a claim",
+  claim_pending: "Manager review needed",
+  release_authorized: "Verify identity before handover",
+  released: "Handover complete",
+  disposed: "Disposition recorded",
+};
+
 export default function LostFoundPanel({ role }: { role: Role }) {
   const [data, setData] = useState<{ items: FoundItem[]; events: FoundEvent[] } | null>(null);
   const [error, setError] = useState("");
@@ -101,11 +113,8 @@ export default function LostFoundPanel({ role }: { role: Role }) {
   const [date, setDate] = useState<DateFilter>("all");
   const [search, setSearch] = useState("");
   const [now] = useState(() => Date.now());
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const dialogs = useActionDialogs();
-  const backRef = useRef<HTMLButtonElement>(null);
-  const rowRefs = useRef(new Map<string, HTMLButtonElement>());
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -235,241 +244,123 @@ export default function LostFoundPanel({ role }: { role: Role }) {
     }).sort((left, right) => Date.parse(right.found_at) - Date.parse(left.found_at));
   }, [items, queue, location, date, search, now, role]);
 
-  const pager = useTablePagination(rows, 10);
-  const selected = rows.find((item) => item.id === selectedId) ?? rows[0] ?? null;
-  const selectedMeta = selected ? metaFor(selected.status) : null;
-  const selectedEvents = useMemo(() => {
-    if (!selected) return [];
-    return (data?.events ?? []).filter((event) => event.item_id === selected.id).sort((left, right) => Date.parse(left.created_at) - Date.parse(right.created_at));
-  }, [data, selected]);
-  const selectedActions = selected ? actionsFor(role, selected) : [];
-  const securedCount = items.filter((item) => item.status === "secured").length;
-
-  const metricCards = [
-    { key: "in_custody" as const, label: "In custody", value: metrics.inCustody, hint: "Found and secured items", icon: Package },
-    { key: "claim_pending" as const, label: "Open claims", value: metrics.openClaims, hint: "Awaiting manager decision", icon: ClipboardList },
-    { key: "release_authorized" as const, label: "Ready for release", value: metrics.readyForRelease, hint: "Handover after verification", icon: ShieldCheck },
-    { key: "released" as const, label: "Released", value: metrics.released, hint: "Recorded handovers", icon: CheckCircle2 },
-  ];
-
-  function changeQueue(value: string) {
-    setQueue(value as QueueFilter);
-    setDetailOpen(false);
-    setMessage("");
-    pager.setPage(1);
-  }
-
-  function changeLocation(value: string) {
-    setLocation(value);
-    setDetailOpen(false);
-    pager.setPage(1);
-  }
-
-  function changeDate(value: string) {
-    setDate(value as DateFilter);
-    setDetailOpen(false);
-    pager.setPage(1);
-  }
-
-  function select(item: FoundItem) {
-    setSelectedId(item.id);
-    setDetailOpen(true);
-    requestAnimationFrame(() => backRef.current?.focus());
-  }
-
-  function backToQueue() {
-    setDetailOpen(false);
-    if (selected) requestAnimationFrame(() => rowRefs.current.get(selected.id)?.focus());
+  const filtered = Boolean(search || location !== "all" || date !== "all" || queue !== "all");
+  function clear() {
+    setSearch(""); setLocation("all"); setDate("all"); setQueue("all"); setMessage("");
   }
 
   function startClaim() {
-    if (!securedCount) {
+    if (!items.some(item => item.status === "secured")) {
       setMessage("No secured items are ready for a claim.");
       return;
     }
-    changeQueue("secured");
+    clear();
+    setQueue("secured");
     setMessage("Select a secured item to record its claim.");
   }
 
-  const pageActions = role === "housekeeping"
-    ? <button className="btn btn-primary" disabled={busy || !data} onClick={() => void record()}>Record found item</button>
-    : role === "front_desk"
-      ? <button className="btn btn-primary" disabled={busy || !data} onClick={startClaim}>Record claim</button>
-      : undefined;
-
-  return <section className="lost-found">
+  return <section className="lost-found si-workspace">
     {dialogs.view}
-    <PageHeader
-      eyebrow="Guest belongings"
-      title="Lost & Found"
-      subtitle={role === "housekeeping" ? undefined : "Secure custody, documented claims and an accountable release."}
-      actions={pageActions}
-    />
-
-    {(error || message) && <p className={`lf-feedback${error ? " is-error" : ""}`} role={error ? "alert" : "status"}>
+    <header className="si-title">
+      <div><small>Hotel operations</small><h1>Lost &amp; Found</h1></div>
+      <div className="lf-tools">
+        <button className="si-button" type="button" aria-label="Refresh items" disabled={busy} onClick={() => void load()}><RefreshCw size={16} /></button>
+        {role === "housekeeping" && <button type="button" className="si-button primary" disabled={busy || !data} onClick={() => void record()}>Record found item</button>}
+        {role === "front_desk" && <button type="button" className="si-button" disabled={busy || !data} onClick={startClaim}>Find secured items</button>}
+      </div>
+    </header>
+    {(error || message) && <p className="lf-feedback" role={error ? "alert" : "status"}>
       {error || message}
-      {error && <button type="button" className="lf-text-action" onClick={() => void load()}>Retry</button>}
+      {error && <button type="button" className="si-link" onClick={() => void load()}>Retry</button>}
     </p>}
 
-    <div className="lf-metrics" role="group" aria-label="Lost and found summary">
-      {metricCards.map(({ key, label, value, hint, icon: Icon }) => <button
-        key={key}
-        type="button"
-        className="lf-metric"
-        aria-pressed={queue === key}
-        aria-label={`${label}, ${value}`}
-        onClick={() => changeQueue(queue === key ? "all" : key)}
-      >
-        <span>{label}</span><Icon size={17} aria-hidden="true" /><strong>{value}</strong><small>{hint}</small>
-      </button>)}
+    {data && <ModuleSummaryCards layout="workload" ariaLabel="Lost and found summary" activeQueue={queue}
+      onSelect={value => { setMessage(""); setQueue(value === queue ? "all" : value as QueueFilter); }} cards={[
+        { queue: "claim_pending", label: "Open claims", value: metrics.openClaims, hint: "Awaiting manager review", icon: ShieldCheck, tone: "attention" },
+        { queue: "release_authorized", label: "Ready for release", value: metrics.readyForRelease, hint: "Verify identity at handover", icon: KeyRound, tone: "done" },
+        { queue: "in_custody", label: "In custody", value: metrics.inCustody, hint: "Found or secured", icon: Archive, tone: "active" },
+        { queue: "all", label: "All items", value: items.length, hint: `${metrics.released} released`, icon: PackageCheck, tone: "today" },
+      ]} />}
+    <div className="si-tools">
+      <HavenSearchInput value={search} onValueChange={setSearch} label="Search items" placeholder="Item, location or reference" debounceMs={0} />
+      <HavenSelect value={queue} onChange={value => { setQueue(value as QueueFilter); setMessage(""); }} options={STATUS_OPTIONS} ariaLabel="Status" />
+      <button type="button" className="si-button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+        <SlidersHorizontal size={15} /> Filters{(date !== "all" || location !== "all") && " (active)"}
+      </button>
+      {filtered && <button className="si-link" onClick={clear}>Clear filters</button>}
+      {data && <span className="si-result">{rows.length} of {items.length} items</span>}
+      {filtersOpen && <div className="si-options">
+        <HavenSelect value={location} onChange={setLocation} options={locationOptions} ariaLabel="Location" />
+        <HavenSelect value={date} onChange={value => setDate(value as DateFilter)} options={DATE_OPTIONS} ariaLabel="Found date" />
+      </div>}
     </div>
+    {!data && !error && <div className="si-box si-empty" role="status">Loading item register…</div>}
+    {data && !rows.length && <div className="si-box si-empty">
+      <h3>{filtered ? "No matching items" : "No items reported"}</h3>
+      <p>{filtered ? "Try another search or clear the filters." : "New reports will appear here."}</p>
+    </div>}
+    <StaffInbox rows={rows} title="Item inbox" icon={Inbox} hint="Newest first" noun="items" name="item" label={itemLabel}
+      renderEntry={(item, selected, select) => {
+        const meta = metaFor(item.status);
+        return <InboxEntry selected={selected} onSelect={select} icon={<Package aria-hidden="true" />}
+          label={`Open ${item.description}`} title={item.description} subtitle={`${item.found_location} · ${foundReference(item.id)}`}
+          status={<StatusBadge status={meta.badge} label={meta.label} showIcon={false} size="sm" />} />;
+      }}>
+      {item => <ItemDetail item={item} role={role} busy={busy} events={data?.events ?? []} act={act} />}
+    </StaffInbox>
+    <small className="si-result lf-limit">Counts and search cover the latest 100 reports.</small>
+  </section>;
+}
 
-    <div className="lf-workspace" data-detail-open={detailOpen && selected?.id === selectedId ? "true" : "false"}>
-      <section className="lf-panel lf-queue" aria-label="Lost and found register">
-        <header className="lf-panel-head">
-          <div><h2>Claims &amp; reported items</h2><p>Newest reports first. Select an item to review custody.</p></div>
-          <button type="button" className="lf-refresh" aria-label="Refresh items" disabled={busy} onClick={() => void load()}>
-            <RefreshCw size={15} aria-hidden="true" /><span>Refresh</span>
-          </button>
-        </header>
-
-        <div className="lf-toolbar">
-          <HavenSearchInput
-            value={search}
-            onValueChange={(value) => { setSearch(value); pager.setPage(1); }}
-            label="Search items"
-            placeholder="Search item, reference, location or custodian"
-            debounceMs={0}
-          />
-          <div className="lf-filters">
-            <HavenSelect value={queue} onChange={changeQueue} options={STATUS_OPTIONS} ariaLabel="Status" />
-            <HavenSelect value={location} onChange={changeLocation} options={locationOptions} ariaLabel="Location" />
-            <HavenSelect value={date} onChange={changeDate} options={DATE_OPTIONS} ariaLabel="Found date" />
-          </div>
-        </div>
-
-        <div className="lf-queue-meta">
-          <span>{rows.length} {rows.length === 1 ? "item" : "items"}</span>
-          <span>Latest 100 records</span>
-        </div>
-
-        {!data && !error ? <div className="lf-empty" role="status"><h3>Loading item register…</h3><p>Retrieving the latest custody records.</p></div>
-          : pager.rows.length ? <div className="lf-table-wrap">
-            <table className="lf-table">
-              <caption className="sr-only">Lost and found items</caption>
-              <thead><tr><th scope="col">Reference</th><th scope="col">Item</th><th scope="col" className="lf-col-location">Location</th><th scope="col" className="lf-col-found">Found</th><th scope="col">Status</th></tr></thead>
-              <tbody>{pager.rows.map((item) => {
-                const meta = metaFor(item.status);
-                return <tr key={item.id} data-selected={selected?.id === item.id ? "true" : "false"}>
-                  <td>{foundReference(item.id)}</td>
-                  <td>
-                    <button
-                      type="button"
-                      className="lf-row-button"
-                      ref={(node) => { if (node) rowRefs.current.set(item.id, node); else rowRefs.current.delete(item.id); }}
-                      aria-current={selected?.id === item.id ? "true" : undefined}
-                      aria-label={`Open ${item.description}`}
-                      onClick={() => select(item)}
-                    >{item.description}</button>
-                  </td>
-                  <td className="lf-col-location">{item.found_location}</td>
-                  <td className="lf-col-found"><time dateTime={item.found_at}>{stamp(item.found_at)}</time></td>
-                  <td><StatusBadge status={meta.badge} label={meta.label} size="sm" /></td>
-                </tr>;
-              })}</tbody>
-            </table>
-          </div>
-            : <div className="lf-empty">
-              <h3>No matching items</h3>
-              <p>Try another search or clear the status, location and date filters.</p>
-              <button type="button" className="lf-text-action" onClick={() => { setSearch(""); setQueue("all"); setLocation("all"); setDate("all"); pager.setPage(1); }}>Clear filters</button>
-            </div>}
-
-        {rows.length > 0 && <TablePagination
-          page={pager.page}
-          pageCount={pager.pageCount}
-          start={pager.start}
-          end={pager.end}
-          total={pager.total}
-          onPageChange={pager.setPage}
-          noun="items"
-          note="Counts cover the latest 100 records"
-        />}
-      </section>
-
-      <section className="lf-panel lf-detail" aria-label="Item detail">
-        {selected && selectedMeta ? <>
-          <header className="lf-detail-head">
-            <button ref={backRef} type="button" className="lf-back" onClick={backToQueue}>
-              <ArrowLeft size={15} aria-hidden="true" />Back to items
-            </button>
-            <div className="lf-detail-title">
-              <span className="lf-reference">{foundReference(selected.id)}</span>
-              <h2>{selected.description}</h2>
-              <StatusBadge status={selectedMeta.badge} label={selectedMeta.label} size="sm" />
-            </div>
-          </header>
-
-          <div className="lf-detail-body">
-            <dl className="lf-facts">
-              <div><dt>Found location</dt><dd>{selected.found_location}</dd></div>
-              <div><dt>Date found</dt><dd>{stamp(selected.found_at)}</dd></div>
-              <div><dt>Current custodian</dt><dd>{selected.custodian_name ?? "Staff member"}</dd></div>
-              <div><dt>Storage</dt><dd>{selected.storage_location ?? "Not secured yet"}</dd></div>
-              <div><dt>Last update</dt><dd>{stamp(selectedEvents.at(-1)?.created_at ?? selected.found_at)}</dd></div>
-            </dl>
-
-            {selected.status === "disposed"
-              ? <div className="lf-callout"><Info size={16} aria-hidden="true" /><p>Disposed after custody review. The action history is retained for audit.</p></div>
-              : <section className="lf-section">
-                <h3>Release readiness</h3>
-                <ul className="lf-checklist">
-                  {readiness(selected).map((step) => <li key={step.label} data-done={step.done ? "true" : "false"}>
-                    {step.done ? <Check size={14} aria-hidden="true" /> : <PackageCheck size={14} aria-hidden="true" />}
-                    <span>{step.label}</span>
-                    <small>{step.done ? "Recorded" : "Pending"}</small>
-                  </li>)}
-                </ul>
-              </section>}
-
-            {role !== "housekeeping" && selected.claimant_note ? <section className="lf-section">
-              <h3>Claim note</h3>
-              <p className="lf-note">{selected.claimant_note}</p>
-            </section> : null}
-
-            <section className="lf-section">
-              <h3>Chain of custody</h3>
-              {selectedEvents.length ? <ol className="lf-timeline" aria-label="Chain of custody">
-                {selectedEvents.map((event) => <li key={event.id}>
-                  <div>
-                    <strong>{ACTION_LABEL[event.action] ?? humanize(event.action)}</strong>
-                    <span>{event.actor_name ?? "Staff member"}</span>
-                    <time dateTime={event.created_at}>{stamp(event.created_at)}</time>
-                    <p>{event.note}</p>
-                  </div>
-                </li>)}
-              </ol> : <p className="lf-muted">No custody events recorded yet.</p>}
-            </section>
-          </div>
-
-          <footer className="lf-actions">
-            <p>{selectedActions.length ? "Every action requires a note and is saved to the custody history." : "No action required at this stage."}</p>
-            <div>
-              {selectedActions.map((action) => <button
-                key={action.action}
-                type="button"
-                className={`lf-action ${action.tone}`}
-                disabled={busy}
-                onClick={() => void act(selected, action.action)}
-              >{action.label}</button>)}
-            </div>
-          </footer>
-        </> : <div className="lf-no-selection">
-          <Package size={26} aria-hidden="true" />
-          <h2>Select an item</h2>
-          <p>Choose an item from the register to review its facts and custody history.</p>
-        </div>}
-      </section>
+function ItemDetail({ item, events, role, busy, act }: {
+  item: FoundItem;
+  events: FoundEvent[];
+  role: Role;
+  busy: boolean;
+  act: (item: FoundItem, action: string) => Promise<void>;
+}) {
+  const meta = metaFor(item.status);
+  const history = useMemo(() => events.filter(entry => entry.item_id === item.id)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), [events, item.id]);
+  const actions = actionsFor(role, item);
+  const take = actions.find(action => action.action === "take_custody");
+  const decisions = actions.filter(action => action !== take);
+  return <section className="si-box si-body" aria-label="Item detail">
+    <header className="si-record">
+      <div><small>{foundReference(item.id)} · Found {stamp(item.found_at)}</small><h2 tabIndex={-1}>{item.description}</h2></div>
+      <StatusBadge status={meta.badge} label={meta.label} size="sm" />
+    </header>
+    <dl className="si-facts">
+      <div><dt><MapPin size={14} />Found at</dt><dd>{item.found_location}</dd></div>
+      <div><dt><Archive size={14} />Storage</dt><dd>{item.storage_location ?? "Not secured yet"}</dd></div>
+      <div><dt><UserRound size={14} />Custodian</dt><dd>{item.custodian_name ?? "Staff member"}</dd></div>
+    </dl>
+    {item.status !== "disposed" && <ol className="lf-steps" aria-label="Release readiness">
+      {readiness(item).map((step, index) => <li key={step.label} data-done={step.done}>
+        <span aria-hidden="true">{step.done ? <Check size={12} /> : index + 1}</span>
+        {step.label}<span className="sr-only">{step.done ? " recorded" : " pending"}</span>
+      </li>)}
+    </ol>}
+    <section className="si-prompt">
+      <h3><ShieldCheck size={17} />{instructions[item.status] ?? meta.label}</h3>
+      {role !== "housekeeping" && item.claimant_note && <p>{item.claimant_note}</p>}
+      {decisions.length > 0 && <>
+        <p>Include a note for the custody history.</p>
+        <div className="si-actions">{decisions.map(action => <button key={action.action} type="button"
+          className={`si-button ${action.tone}`} disabled={busy} onClick={() => void act(item, action.action)}>{action.label}</button>)}</div>
+      </>}
+    </section>
+    <div className="lf-history-head">
+      <h3><History size={17} />Chain of custody</h3>
+      {take && <button type="button" className="si-link" disabled={busy} onClick={() => void act(item, take.action)}>{take.label}</button>}
     </div>
+    {history.length ? <ol className="lf-history" aria-label="Chain of custody">
+      {history.map(event => <li key={event.id}>
+        <details><summary>
+          <span><strong>{ACTION_LABEL[event.action] ?? humanize(event.action)}</strong><small>{event.actor_name ?? "Staff member"}</small></span>
+          <time dateTime={event.created_at}>{stamp(event.created_at)}</time><ChevronDown size={15} />
+        </summary><p>{event.note}</p></details>
+      </li>)}
+    </ol> : <p>No custody events recorded yet.</p>}
   </section>;
 }

@@ -169,8 +169,6 @@
   }
   .app-shell .front-office-bookings[data-booking-list=true] .page-header-actions { width: auto; gap: 6px; }
   .app-shell .front-office-bookings[data-booking-list=true] .page-header-actions :is(.btn,.front-office-view button) { padding-inline: 9px; font-size: 12px; }
-  .app-shell .front-office-bookings[data-booking-list=true] .mod-kpis .mod-kpi { min-height: 56px; gap: 4px; padding: 8px 12px; }
-  .app-shell .front-office-bookings[data-booking-list=true] .mod-kpi small { display: none; }
 }
 @media (max-width: 930px) {
   .booking-tools { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "search filters" "range range" "advanced advanced" "queues queues" "active active"; }

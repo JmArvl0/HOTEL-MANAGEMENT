@@ -1,5 +1,23 @@
 # AI Session Handoff
 
+## Staff Inbox and guest directory (2026-12-20, local)
+
+Lost & Found and Housekeeping use Inbox and phone Focus. Guest Management
+uses the compact directory and wider profile with Requests. All three have
+workload KPI filters. Transportation is deferred. Checklist and inspection
+choices prefill existing confirmation forms. ESLint, typecheck, 3,485
+workspace tests and production build passed. Edge used sample records.
+No live mutations. See [[2026-12-20 - Staff Inbox and guest directory]].
+
+## Guest Requests Inbox, Focus and staff KPIs (2026-12-20, local)
+
+2H now uses desktop Inbox and mobile Focus with one page scroll. Shared
+workload cards replace the joined strips on requests, rooms, bookings,
+approvals and four accounting ledgers. The four other queue/detail
+screens were reviewed only. No migration, deployment or live mutations.
+Typecheck, touched-file ESLint, 3,482 workspace tests and production
+build passed. Edge used sample records. See [[2026-12-20 - Guest Requests Inbox and staff KPIs]].
+
 ## Front Desk Guest Requests 2H (2026-12-20, local)
 
 Room-first queue, filtered counts, live stock context, guest notes and

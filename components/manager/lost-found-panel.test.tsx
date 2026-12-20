@@ -45,7 +45,7 @@ function mockFetch(items: () => FoundItem[], events: () => FoundEvent[] = () => 
   return fetchMock;
 }
 
-const rowButtons = () => screen.queryAllByRole("button", { name: /^Open (?!claims,)/ });
+const rowButtons = () => screen.queryAllByRole("button", { name: /^Open (?!claims)/ });
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -54,12 +54,12 @@ describe("LostFoundPanel", () => {
     mockFetch(queueItems);
     render(<LostFoundPanel role="manager" />);
 
-    await waitFor(() => expect(rowButtons()).toHaveLength(10));
+    await waitFor(() => expect(rowButtons()).toHaveLength(5));
     expect(rowButtons()[0].getAttribute("aria-label")).toBe("Open Black umbrella");
     expect(rowButtons()[1].getAttribute("aria-label")).toBe("Open Black phone");
 
     fireEvent.click(screen.getByRole("button", { name: "Next page of items" }));
-    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search items" }), { target: { value: "umbrella" } });
     await waitFor(() => expect(rowButtons()).toHaveLength(1));
@@ -67,7 +67,7 @@ describe("LostFoundPanel", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search items" }), { target: { value: "" } });
     await waitFor(() => expect(rowButtons().length).toBeGreaterThan(1));
-    fireEvent.click(screen.getByRole("button", { name: "Open claims, 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /Open claims\s*1/ }));
     await waitFor(() => expect(rowButtons()).toHaveLength(1));
     expect(rowButtons()[0].getAttribute("aria-label")).toBe("Open Black phone");
   });
@@ -76,13 +76,13 @@ describe("LostFoundPanel", () => {
     mockFetch(queueItems);
     render(<LostFoundPanel role="manager" />);
 
-    await waitFor(() => expect(rowButtons()).toHaveLength(10));
+    await waitFor(() => expect(rowButtons()).toHaveLength(5));
     fireEvent.click(screen.getByRole("button", { name: "Next page of items" }));
-    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Status" }));
     fireEvent.click(screen.getByRole("option", { name: "In custody" }));
-    await waitFor(() => expect(screen.getByText("Page 1 of 2")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Page 1 of 3")).toBeTruthy());
   });
 
   it("shows manager release decisions only for a pending claim", async () => {
@@ -183,4 +183,17 @@ describe("LostFoundPanel", () => {
     expect(within(timeline).getByText("Locker B2.")).toBeTruthy();
     expect(within(timeline).getByText(/Nov 17, 2026/)).toBeTruthy();
   });
+});
+
+it("keeps the Focus item in sync with the desktop Inbox when paging", async () => {
+  mockFetch(queueItems);
+  render(<LostFoundPanel role="front_desk" />);
+  await screen.findByRole("heading", { name: "Black umbrella" });
+  fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+  expect(screen.getByRole("heading", { name: "Black phone" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open Black phone" }).getAttribute("aria-current")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Jump to item" }));
+  fireEvent.click(screen.getByRole("option", { name: /Towel 1 ·/ }));
+  expect(screen.getByText("Page 3 of 3")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Towel 1" })).toBeTruthy();
 });

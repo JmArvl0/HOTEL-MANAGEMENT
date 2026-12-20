@@ -24,11 +24,12 @@ above it on narrow screens. Reports use a compact view switcher, period and coho
 and an accessible trend with daily figures. Both surfaces reuse staff light and dark tokens,
 tabular figures, and the forecast workspace's bordered panels.
 
-**Lost & Found.** Four status counters filter the item register. Wide workspaces
-show the register and item details side by side with independent scrolling. Narrow
-workspaces show one pane at a time, and Back restores focus to the selected row.
-The detail pane shows release readiness and custody history. Scoped
-`.lost-found` styles use the shared staff surface, text, focus, and status tokens.
+**Lost & Found.** Use the shared staff Inbox with five reports per page and a
+selected detail from 760px of workspace width. Below that, Focus keeps one
+record, Previous, Next, jump and Up next. Keep one page scroll. The workload
+cards filter open claims, releases awaiting handover, custody and all reports.
+Status also covers released and disposed items. Show release readiness, the
+role's permitted actions and an expandable, newest-first chain of custody.
 
 **Guest My Stay (2026-12-20, local).** The guest account uses warm ivory, navy ink
 and restrained brass accents. Compact page headings replace the navy banners.
@@ -332,8 +333,9 @@ and the Room card layout control can expand all results.
 
 Front Desk uses the shared left sidebar for Room Management, Bookings and Guest
 Management. Bookings opens as a list and offers an explicit List and
-Calendar switch that keeps its search and queue. Peer metrics share a divided
-panel. Phone-sized booking and guest rows fit within the viewport, and the
+Calendar switch that keeps its search and queue. Room Rack, Booking List,
+Room Calendar, Guest Requests, Lost & Found, Housekeeping, Guest Management,
+Approvals and the four accounting ledgers use individual workload cards. Phone-sized booking and guest rows fit within the viewport, and the
 booking form keeps the selected quote next to Review reservation while completed
 steps open for editing.
 
@@ -736,15 +738,23 @@ errors include a retry action.
 
 ## 10. Module quick-overview cards (staff dashboards)
 
-**Housekeeping live workspace (2026-12-06).** Front Desk, Manager, Owner, and
-Housekeeping share the same room queue and selected handoff. A compact title and
-summary bring the queue into the first viewport; the queue contains its search
-and disclosed filters. Room cards separate room/status, arrival and assignee,
-recorded state, and role-scoped actions. The selected handoff remains beside the
-queue on wide screens; narrow screens switch panes and scroll the active pane
-into view. Workforce availability is a disclosure below the room workspace.
-Housekeeping workers keep the task-first queue with its overview disclosed below.
-Queue counts describe rooms actually listed, excluding older completed history.
+The former joined strips opt into the shared workload presentation in
+`ModuleSummaryCards`. Use `layout="workload"` for counts and
+`layout="amounts"` for ledger rows with exact currency. Give each metric
+its own neutral surface, a short operational hint and a semantic icon when
+space permits. Keep hints visible on phones. Keep filterable cards as
+buttons with a distinct pressed state. Guest Requests has its own filters
+and read-only summary. Other overview and reporting components retain
+their existing layout.
+
+**Housekeeping live workspace (2026-12-20, local).** Front Desk, Manager, Owner
+and Housekeeping share the staff Inbox and phone Focus layout. The shift cards
+filter high-priority work, arrivals due today, active cleaning and inspections.
+Keep personal work first for workers. Show assignment, arrival, holds and actions
+in one handoff. Room checks are drafts until the existing completion form is
+confirmed. Preserve assignment suggestions, workforce details and Guest Requests
+navigation. Keep completed-today work below active work, with its own filter.
+Older completed history remains in the room record.
 
 `ModuleSummaryCards` (`components/manager/module-summary-cards.tsx`, styled by the
 `.mod-kpis` / `.mod-kpi` block in `app/staff-theme.css` — dark and `.theme-light`
@@ -757,13 +767,14 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   `active`, `done`) tint only the icon chip background; the card surface stays neutral.
 - **Clickable where a filter exists.** A card with a `queue` renders as `<button
   aria-pressed>` and drives the module's existing filter state (Reservations queues,
-  Transportation queues, Approvals status pills, Guest Requests submission queues, Front
+  Transportation queues, Approvals status pills, Front
   Desk Reports status chips) — one control surface, never a parallel filter. Cards without a
   matching filter (e.g. Reservations "Active" or "Arrivals needing prep") are informational
   `<article>`s. Selected state = ring/border via `aria-pressed`, not color flips.
 - **Counts are the filters.** Values derive from the same predicates, the same grouped
   queue (Housekeeping), and the same Asia/Manila `today` string as the module's filters,
-  so card == chip == table rows.
+  so card == chip == table rows. Guest Requests keeps role-wide KPIs separate
+  from searchable queue counts as described in Front Desk 2H.
 - **Ordering is fixed.** Page title → cards → filter chips → search → table; the strip is
   the module's snapshot, read before any control.
 - **Grid: one row, any count.** `repeat(auto-fit,minmax(0,1fr))` keeps 2–6 cards on one
@@ -1216,24 +1227,29 @@ content, focus handling and form state at both sizes.
 
 **Front Desk 2H (2026-12-20, local)** keeps guest requests in a
 room-first queue with a copyable submission reference in the detail.
-The summary stays global to the role. Search, team and priority narrow
-the counts below search. Preserve the selected request during refresh.
+Three informational cards summarize the role's workload. Surface the oldest
+wait, high priorities, overdue work, stock issues and closed outcomes when
+relevant. Housekeeping sees ready and in-progress work. Show the total in
+the header. Search, team, priority and attention narrow only queue counts.
+Preserve the selected request through refresh and resizing.
 Show the shared guest instructions once, keep withdrawn lines separate
 and expose only real activity timestamps. Front Desk sees one decision
 for the pending items. Departments see completion counts and their
 own actions. Manager sees a read-only view. Review and escalation reuse
-the booking dialog and its mobile bottom sheet. Stock stays beside the
-detail above 1120px of available width and opens on demand below it.
-Below 740px, selection opens the detail and Back restores the queue.
+the booking dialog and its mobile bottom sheet. Show stock on the item
+and open the full inventory list on demand. At 740px of available width,
+Inbox pairs five submissions per page with a selected detail. Below that,
+Focus shows one submission, a jump menu, Previous, Next and an Up next
+preview. Keep one page scroll without fixed-height list or detail panes.
 
 **Front Desk 2G (2026-12-20, local)** keeps the guest directory beside
-the selected profile in a 60/40 split when the workspace has at least
+a wider selected profile in a 36/64 split when the workspace has at least
 760px available. Smaller workspaces open a single profile on selection.
-Search and loyalty narrow the queue counts. The selected row, guest ID
+Search (including room) and loyalty narrow the workload cards. The selected row, guest ID
 and phone suffix help distinguish namesakes. The overview prioritizes
 the current or next stay with a copyable booking reference and one
-Open booking action. Stays separates service activity from reservation
-history. The guest editor shares the booking dialog, phone field and
+Open booking action. A dedicated Requests tab shows service requests. Stays
+retains the complete activity history. The guest editor shares the booking dialog, phone field and
 theme. It confirms before discarding edits or reloading a changed profile.
 
 **Front Desk 2F (2026-12-20, local)** uses a single dialog for
@@ -1264,11 +1280,8 @@ progress, planning count, and next-step guidance use current ride records and
 role-gated actions. Local ride transitions and Pickup & Fleet remain connected;
 the separate development prototype keeps synthetic records for comparison.
 
-UPDATE 2026-12-05 - The approved Guest Requests prototype is integrated into
-the live staff module. Four summary cards display KPIs only. Count badges
-directly below queue search handle filtering, with All selected by default.
-The 2H layout now adapts those panels to the available width and
-retains the single-panel queue/detail flow on phones. The stock panel lists
+Guest Requests uses the 2H Inbox and Focus layouts above. Queue filters
+start at All. The on-demand stock view lists
 every active inventory-linked request type and shows live on-hand, reorder,
 and availability state. The selected submission explains the next step and
 shows item-level stock while retaining role-gated review and fulfillment.

@@ -56,7 +56,7 @@ export function GuestFlagBadges({ flags }: { flags: string[] }) {
   )}</>;
 }
 
-const tabs = ["Overview", "Stays", "Guest flags"] as const;
+const tabs = ["Overview", "Stays", "Requests", "Guest flags"] as const;
 type ProfileTab = (typeof tabs)[number];
 const openStay = (stay: RecordItem) => ["pending", "confirmed", "checked_in"].includes(String(stay.status));
 
@@ -74,15 +74,18 @@ function serviceHistory(profile: GuestProfile, includeApprovals: boolean) {
     .sort((a, b) => (Number.isNaN(b.time) ? -Infinity : b.time) - (Number.isNaN(a.time) ? -Infinity : a.time));
 }
 
-function ServiceHistory({ profile, role }: { profile: GuestProfile; role: Role }) {
-  const [expanded, setExpanded] = useState(false);
+function ServiceHistory({ profile, role, requestsOnly = false }: { profile: GuestProfile; role: Role; requestsOnly?: boolean }) {
+  const [expanded, setExpanded] = useState(requestsOnly);
   const [limit, setLimit] = useState(8);
-  const events = useMemo(() => serviceHistory(profile, role === "manager" || role === "owner"), [profile, role]);
-  if (!events.length) return null;
+  const events = useMemo(() => {
+    const entries = serviceHistory(profile, role === "manager" || role === "owner");
+    return requestsOnly ? entries.filter(entry => entry.kind === "Request") : entries;
+  }, [profile, role, requestsOnly]);
+  if (!events.length) return requestsOnly ? <p>No service requests recorded.</p> : null;
   return <section className="guest-profile-section">
-    <h3><button type="button" className="guest-history-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+    {requestsOnly ? <h3>Service requests ({events.length})</h3> : <h3><button type="button" className="guest-history-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       <History size={16} aria-hidden="true" /> Service history <span>{events.length}</span><ChevronDown size={16} aria-hidden="true" />
-    </button></h3>
+    </button></h3>}
     {expanded && <>
       <ol className="guest-history-list guest-timeline" aria-label="Recent activity">
         {events.slice(0, limit).map(entry => <li key={`${entry.kind}-${entry.id}`}>
@@ -136,11 +139,12 @@ function StayHistory({ profile, role, reservationButton }: {
   </>;
 }
 
-export function GuestProfileDetails({ profile, role, today, onViewReservation, onFlagsChanged, onProfileSaved }: {
+export function GuestProfileDetails({ directory = false, profile, role, today, onViewReservation, onFlagsChanged, onProfileSaved }: {
   profile: GuestProfile;
   role: Role;
   today: string;
   onViewReservation: (id: string) => void;
+  directory?: boolean;
   onFlagsChanged?: () => void;
   onProfileSaved?: () => void;
 }) {
@@ -151,7 +155,10 @@ export function GuestProfileDetails({ profile, role, today, onViewReservation, o
   const featured = current ?? next;
   const arrivingToday = String(next?.check_in).slice(0, 10) === today;
   const identity = (featured ?? stays.find(stay => stay.identity_status))?.identity_status ?? "unverified";
-  const sections = canEditGuestProfile(role) ? tabs : tabs.slice(0, 2);
+  const sections = tabs.filter(section => {
+    if (section === "Guest flags") return canEditGuestProfile(role);
+    return section !== "Requests" || directory;
+  });
   const reservationButton = (stay: RecordItem, primary = false) => <button type="button" className={primary ? "btn guest-open-booking" : "btn btn-soft"}
     aria-label={`Open booking ${stay.confirmation_number ?? stay.id}`} onClick={() => onViewReservation(stay.id)}>
     Open booking
@@ -228,6 +235,7 @@ export function GuestProfileDetails({ profile, role, today, onViewReservation, o
         </section>}
       </>}
       {tab === "Stays" && <StayHistory profile={profile} role={role} reservationButton={reservationButton} />}
+      {tab === "Requests" && <ServiceHistory profile={profile} role={role} requestsOnly />}
       {tab === "Guest flags" && <GuestFlagsPanel guestId={guest.id} role={role} onChanged={onFlagsChanged} />}
     </div>
   </div>;

@@ -1626,6 +1626,13 @@ Staff operations (each a named RPC with row locks + audit, §10):
 
 ### 7.5 Housekeeping workflow
 
+The staff queue uses the shared Inbox and mobile Focus controls. Urgent tasks,
+work for today’s arrivals, in-progress tasks and inspections filter the loaded
+queue. These counts may overlap. Room checklist drafts stay in the mounted
+queue by task ID and prefill the completion form. Pass and reclean choices
+prefill the inspection form. No checklist or decision is submitted until staff
+confirm the existing action form.
+
 Task types: `checkout_cleaning`, `stayover_cleaning`, `inspection`, `maintenance_cleanup`,
 `guest_request`, legacy free-text. Statuses: `pending → assigned → in_progress → (inspection) →
 completed`, with `deferred` and `cancelled`; rooms carry `housekeeping ∈ {dirty, cleaning, clean,
@@ -1822,13 +1829,15 @@ A decline requires a guest-visible reason. Only approved requests enter the depa
 uses the same lane (`components/manager/guest-requests-panel.tsx`).
 The generic `/api/resources/guest_requests` route lists requests. Creation, review, and fulfillment
 use the respective guest or staff workflow endpoints.
-The staff Guest Requests panel shows read-only Needs review, In service, Resolved,
-and All KPI counts. Separate count badges directly beneath search filter its
-submission queue, with All selected initially. Search includes the displayed request
-code. Department, priority and search narrow badge counts while the summary
-continues to show all accessible submissions. The independently scrolling queue,
-detail and stock panels adapt to available width. On narrower screens stock opens
-on demand and phones show one submission at a time.
+The staff Guest Requests header shows the accessible submission total. Three
+read-only KPIs cover review waits, open service issues and resolved outcomes.
+Housekeeping sees its approved work grouped by readiness, progress and resolution.
+The queue starts at All. Search (including the displayed request code), team,
+priority and attention filters narrow the queue counts independently of the KPIs.
+The desktop Inbox shows five submissions per page beside the selected detail.
+Mobile Focus offers a direct selection, Previous, Next and an upcoming preview.
+Both use the same selection and page scroll. Stock appears inline per service
+and the full list opens on demand at every width.
 The staff view displays the portal's towel and pillow quantities and shared guest
 instructions. These quantities are informational. The saved inventory link and
 fulfillment transaction still govern consumption. Withdrawn items remain visible
@@ -1991,7 +2000,12 @@ Detailed adds housekeeping, booking and next-arrival information and a
 catalog photo when available. The room opens its dossier and the actions
 button opens a popover. Assignment requires a compatible confirmed arrival
 and still uses the existing server validation. Summary counts and filters
-use the same room states as the cards.
+use the same room states as the cards. Workload cards show rooms needing
+attention, departures today and dirty rooms with arrivals due. Booking List
+and Room Calendar share hotel-day counts and hints for room assignment,
+positive balances on stays due out and overdue checkouts. The same card
+presentation covers Approvals and the transactions, folios, reconciliation
+and documents ledgers without changing their totals or access controls.
 Only catalog-authorized roles see Manage rooms.
 The Bookings calendar places rooms down the left and dates across the top. Guest
 names span assigned nights with checkout day excluded. Recorded room-move
@@ -2007,14 +2021,14 @@ with the shared search, applicable room filters and calendar selection.
 Front Desk Reservations uses the same shared workspace in ledger mode, while
 Manager/Accounting retain their existing role-specific reservation surfaces.
 Guest Management retains existing profiles and history. Its paginated
-directory supports name, guest ID, email, alias and phone search, including
+directory supports name, room number, guest ID, email, alias and phone search, including
 local and international Philippine mobile prefixes. Search and loyalty
 filters narrow stay and VIP counts. The selected guest remains identified
 across filters and pagination. Narrow layouts wait for selection before
 loading details. Selecting any part of a guest row opens the inline profile.
 The guest button also supports keyboard selection. The profile shows current
 and historical stays, saved preferences, identity/contact details, financial
-summary where permitted, and operational flags. Profile editing uses the
+summary where permitted, operational flags and a dedicated Requests tab. Profile editing uses the
 existing protected staff actions. Guest profiles do not offer staff rebooking;
 customers choose new stays through the guest booking flow.
 The Front Office workflow
@@ -3112,6 +3126,7 @@ applied remotely. See `docs/ROLE-IMPROVEMENT-IMPLEMENTATION.md` for deployment a
 The Operations sidebar shows Lost & Found for Manager, Front Desk, and
 Housekeeping. The workspace searches and filters the latest 100 reports from
 `/api/staff/lost-found` and sorts the returned items by found time, newest first.
+A paginated Inbox and phone Focus share one selection and four filter cards.
 Each item's detail shows release readiness, custody history, and the actions
 available to the current role. Manager and Front Desk can see claim notes.
 Release and disposition each require a note and explicit confirmation in the

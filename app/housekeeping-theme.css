@@ -656,16 +656,16 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .hk-mobile-more svg { flex: none; }
   .app-shell.housekeeping-shell .hk-more-appearance button { width: 44px; min-height: 44px; }
   .app-shell.housekeeping-shell .hk-room-index { padding: 8px; }
-  .app-shell.housekeeping-shell .mod-kpis {
+  .app-shell.housekeeping-shell .mod-kpis:not([data-layout=workload]) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     margin-block: 0 12px;
   }
-  .app-shell.housekeeping-shell .mod-kpis > :last-child:nth-child(odd) { grid-column: auto; }
-  .app-shell.housekeeping-shell .mod-kpis .mod-kpi { padding: 9px 10px; min-height: 0; }
-  .app-shell.housekeeping-shell .mod-kpi b { font-size: 1.375rem; margin: 2px 0; }
-  .app-shell.housekeeping-shell .mod-kpi > i { display: none; }
+  .app-shell.housekeeping-shell .mod-kpis:not([data-layout=workload]) > :last-child:nth-child(odd) { grid-column: auto; }
+  .app-shell.housekeeping-shell .mod-kpis:not([data-layout=workload]) .mod-kpi { padding: 9px 10px; min-height: 0; }
+  .app-shell.housekeeping-shell .mod-kpis:not([data-layout=workload]) .mod-kpi b { font-size: 1.375rem; margin: 2px 0; }
+  .app-shell.housekeeping-shell .mod-kpis:not([data-layout=workload]) .mod-kpi > i { display: none; }
   .app-shell.housekeeping-shell .haven-filter-badges { display: flex; flex-wrap: wrap; gap: 6px; }
   .app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger) { min-height: 44px; }
   .app-shell.housekeeping-shell :is(.hms-table-wrap, .lf-table-wrap) { max-width: 100%; overflow-x: auto; }

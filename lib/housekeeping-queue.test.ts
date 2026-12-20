@@ -48,10 +48,10 @@ describe("housekeeping queue grouping", () => {
 });
 
 describe("housekeeping queue surface", () => {
-  it("is a grouped card list, not a CRUD table", () => {
-    expect(panel).toContain("hk-queue-card");
+  it("shows the priority Inbox with group filters", () => {
+    expect(panel).toContain("<StaffInbox");
     expect(panel).not.toContain("<table");
-    for (const group of ["Needs attention", "My Tasks", "Waiting for inspection", "Blocked by Maintenance", "Completed today"]) expect(panel).toContain(group);
+    for (const group of ["Needs attention", "My tasks", "Inspections", "Maintenance holds", "Completed today"]) expect(panel).toContain(group);
   });
   it("reuses the existing RPC action handlers and adds no write path of its own", () => {
     expect(panel).not.toContain("supabase");
@@ -61,7 +61,10 @@ describe("housekeeping queue surface", () => {
     expect(dashboard).toContain('onSetDnd={setHousekeepingDnd}');
     expect(dashboard).toContain("HousekeepingQueuePanel");
     expect(panel).toContain('housekeepingAction(item, "start")');
-    expect(panel).toContain('housekeepingAction(item, "inspect")');
+    expect(panel).toContain('housekeepingAction(item, "inspect", "passed")');
+    expect(panel).toContain('housekeepingAction(item, "inspect", "failed")');
+    expect(dashboard).toContain('defaultValue: typeof choice === "string" ? choice : ""');
+    expect(dashboard).toContain('typeof choice === "object" && Boolean(choice[key])');
   });
   it("keeps role authority: housekeeping acts, manager prioritizes, front desk views", () => {
     expect(panel).toContain("View only");
@@ -70,9 +73,9 @@ describe("housekeeping queue surface", () => {
     expect(dashboard).toContain('role={user.role} userId={user.id} items={filtered}');
   });
   it("never claims sellability — cards show the recorded room state", () => {
-    expect(panel).toContain("Room state:");
+    expect(panel).toContain("Room state · {label(item.room_housekeeping)}");
     expect(panel).not.toContain("available now");
-    expect(panel).toContain("not sellable until inspection passes");
+    expect(panel).toContain('String(item.room_housekeeping) === "clean" && String(item.room_status) === "available"');
   });
 });
 

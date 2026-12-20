@@ -326,6 +326,100 @@ button.mod-kpi[aria-pressed="true"]{
   --kpi-danger-bg:#ef444414;      --kpi-danger-ink:#b91c1c;
 }
 
+
+
+/* The room, booking and guest request queues keep operational context
+   visible on small screens. Only button cards change the active queue. */
+.mod-kpis[data-layout=workload] {
+  container: workload / inline-size;
+  display: grid; grid-template-columns: repeat(12,minmax(0,1fr)); gap: 10px; margin: 0;
+}
+.mod-kpis[data-layout=workload] > .mod-kpi {
+  grid-column: span 4; min-height: 0; min-width: 0; padding: 12px 16px;
+  border-radius: 13px; box-shadow: var(--st-shadow-xs,0 1px 2px rgb(15 31 54 / .03)); transform: none;
+  display: grid; align-items: center; grid-template-columns: auto auto minmax(0,1fr); gap: 3px 10px;
+  transition: none; overflow-wrap: anywhere; font-family: inherit;
+}
+.mod-kpis[data-layout=workload]:has(> :nth-child(4)) > .mod-kpi { grid-column: span 3; }
+.mod-kpis[data-layout=workload]:has(> :nth-child(5)) { grid-template-columns: repeat(10,minmax(0,1fr)); }
+.mod-kpis[data-layout=workload]:has(> :nth-child(5)) > .mod-kpi { grid-column: span 2; }
+.mod-kpis[data-layout=workload] > article.mod-kpi:hover { border-color: var(--st-border-color); }
+.mod-kpis[data-layout=workload] > button.mod-kpi[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--kpi-active-ink,#3167ad);
+  border-color: var(--kpi-active-ink,#3167ad);
+  background: color-mix(in srgb,var(--kpi-active-ink,#3167ad) 7%,var(--st-bg-surface));
+}
+.mod-kpis[data-layout=workload] > button:focus-visible { outline-color: var(--st-text-primary); }
+.mod-kpis[data-layout=workload] .mod-kpi > i {
+  position: static; grid-area: 1 / 1 / 3 / 2; display: grid; place-items: center; width: 36px; height: 36px;
+  border: 0; border-radius: 11px; margin: 0 3px 0 0;
+}
+.mod-kpis[data-layout=workload] .mod-kpi > i svg { width: 19px; height: 19px; }
+.mod-kpis[data-layout=workload] .mod-kpi b {
+  grid-area: 1 / 2; margin: 0; font-size: 24px; letter-spacing: -.04em; font-weight: 650;
+}
+.mod-kpis[data-layout=workload] .mod-kpi > span {
+  grid-area: 1 / 3; color: var(--st-text-primary); font-size: 13px; font-weight: 610; line-height: 1.3;
+}
+.mod-kpis[data-layout=workload] .mod-kpi small {
+  grid-area: 2 / 2 / 3 / -1; margin: 0; color: var(--st-text-secondary); font-size: 12px; line-height: 1.45;
+}
+.mod-kpis[data-layout=workload] > .mod-kpi[data-wide] {
+  grid-template-columns: auto minmax(0,1fr); align-content: start; gap: 5px 10px;
+}
+.mod-kpis[data-layout=workload] > .mod-kpi[data-wide] > span { grid-area: 1 / 2; }
+.mod-kpis[data-layout=workload] > .mod-kpi[data-wide] > i { grid-area: 1 / 1 / 3 / 2; }
+.mod-kpis[data-layout=workload] > .mod-kpi[data-wide] b { grid-area: 2 / 2; font-size: clamp(17px, 1.7cqi, 23px); }
+.mod-kpis[data-layout=workload] > .mod-kpi[data-wide] small { grid-area: 3 / 2; }
+@media (prefers-reduced-motion:no-preference) {
+  .mod-kpis[data-layout=workload] > button.mod-kpi { transition: background-color .14s ease, border-color .14s ease; }
+}
+@media (min-width:1000px) and (max-height:830px) {
+  .mod-kpis[data-layout=workload] > .mod-kpi { padding-block: 10px; }
+}
+@container workload (max-width: 1110px) {
+  .mod-kpis[data-layout=workload] > .mod-kpi { padding-inline: 12px; gap: 3px 7px; }
+  .mod-kpis[data-layout=workload] .mod-kpi > i { width: 30px; height: 30px; margin: 0; }
+  .mod-kpis[data-layout=workload] .mod-kpi b { font-size: 22px; }
+}
+@container workload (max-width: 1120px) {
+  .mod-kpis[data-layout=workload]:has(> :nth-child(5)) > .mod-kpi { grid-column: span 3; }
+  .mod-kpis[data-layout=workload]:has(> :nth-child(5)) > .mod-kpi:nth-child(3) { grid-column: span 4; }
+  .mod-kpis[data-layout=workload]:has(> :nth-child(5)) > .mod-kpi:nth-child(n+4) { grid-column: span 5; }
+}
+@container workload (max-width: 930px) {
+  .mod-kpis[data-layout=workload] > .mod-kpi { grid-template-columns: auto 1fr; padding: 10px 12px; }
+  .mod-kpis[data-layout=workload] .mod-kpi > i { display: none; }
+  .mod-kpis[data-layout=workload] .mod-kpi b { grid-area: 1 / 1; }
+  .mod-kpis[data-layout=workload] .mod-kpi > span { grid-area: 1 / 2; }
+  .mod-kpis[data-layout=workload] .mod-kpi small { grid-area: 2 / 1 / 3 / -1; }
+}
+@container workload (max-width: 930px) {
+  .mod-kpis[data-layout=workload] > .mod-kpi[data-wide] { display: flex; flex-direction: column; align-items: start; }
+}
+@container workload (max-width: 740px) {
+  .mod-kpis[data-layout=workload]:has(> :nth-child(4):last-child) > .mod-kpi { grid-column: span 6; }
+}
+@container workload (max-width: 640px) {
+  .mod-kpis[data-layout=workload]:has(> :nth-child(5)) > .mod-kpi:nth-child(n) { grid-column: span 5; }
+  .mod-kpis[data-layout=workload]:has(> :nth-child(5)) > .mod-kpi:last-child:nth-child(5) { grid-column: 1 / -1; }
+  .mod-kpis[data-layout=workload]:has([data-wide]):not(:has(> :nth-child(4))) > .mod-kpi { grid-column: span 6; }
+  .mod-kpis[data-layout=workload]:has([data-wide]):not(:has(> :nth-child(4))) > .mod-kpi:last-child { grid-column: 1/-1; }
+}
+@container workload (max-width: 540px) {
+  .mod-kpis[data-layout=workload] > .mod-kpi { display: flex; flex-direction: column; align-items: start; gap: 4px; padding: 10px 8px; }
+  .mod-kpis[data-layout=workload] .mod-kpi > span { font-size: 12px; }
+  .mod-kpis[data-layout=workload] .mod-kpi small { font-size: 11.5px; line-height: 1.4; }
+  .mod-kpis[data-layout=workload] .mod-kpi b { order: -1; }
+  .mod-kpis[data-layout=workload] > .mod-kpi[data-wide] b { font-size: clamp(15px,4.3cqi,18px); }
+}
+@container workload (max-width: 330px) {
+  .mod-kpis[data-layout=workload]:has([data-wide]) > .mod-kpi[data-wide] { grid-column: 1/-1; }
+}
+@media (max-width:600px) {
+  .mod-kpis[data-layout=workload] { gap: 6px; }
+}
+
 /* ---- 8. Skeleton atom (.haven-skeleton) -------------------------------------
    One loading placeholder shape app-wide (Stage 3 3c): staff panels, guest
    portal, rack, notifications, and modals all pulse the same atom. Paint rides

@@ -52,9 +52,10 @@ function clickButton(name: string | RegExp) {
 
 it("loads a profile on selection and opens existing reservations only", async () => {
   const { fetchMock } = directory();
-  const table = await screen.findByRole("table", { name: "Guests" });
+  const list = await screen.findByRole("region", { name: "Guest directory" });
+  await within(list).findByText("Ana Reyes");
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  fireEvent.click(within(table).getByText("Arriving today"));
+  fireEvent.click(within(list).getByText("Arriving today"));
   expect(await screen.findByRole("heading", { name: "Mark Cruz" })).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Edit guest profile" })).toBeTruthy();
   expect(within(screen.getByRole("complementary")).getByText("Silver").getAttribute("data-tier")).toBe("silver");
@@ -64,15 +65,16 @@ it("loads a profile on selection and opens existing reservations only", async ()
 
 it("matches PH prefixes in both directions and keeps the selected record and draft stable", async () => {
   const { search, fetchMock } = directory();
-  const table = await screen.findByRole("table", { name: "Guests" });
+  const list = await screen.findByRole("region", { name: "Guest directory" });
+  await within(list).findByText("Ana Reyes");
   search("0917 000 0000");
-  expect(within(table).queryByText("Mark Cruz")).toBeNull();
-  fireEvent.click(within(table).getByText("Ana Reyes"));
+  expect(within(list).queryByText("Mark Cruz")).toBeNull();
+  fireEvent.click(within(list).getByText("Ana Reyes"));
   fireEvent.click(await screen.findByRole("button", { name: "Edit guest profile" }));
   fireEvent.change(screen.getByLabelText("Address"), { target: { value: "Draft" } });
   search("+639180000000");
-  expect(within(table).getByText("Mark Cruz")).toBeTruthy();
-  expect(within(table).queryByText("Ana Reyes")).toBeNull();
+  expect(within(list).getByText("Mark Cruz")).toBeTruthy();
+  expect(within(list).queryByText("Ana Reyes")).toBeNull();
   expect(screen.getByText(/outside this page/)).toBeTruthy();
   expect(screen.getByDisplayValue("Draft")).toBeTruthy();
   expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -169,4 +171,21 @@ it("keeps financial information behind the server visibility flag and the role c
   rerender(<GuestProfileModal {...props} role="housekeeping" />);
   expect(screen.queryByText("Financial summary")).toBeNull();
   expect(screen.queryByRole("button", { name: "Edit guest profile" })).toBeNull();
+});
+
+it("filters by arrival and room, then shows service requests without another profile fetch", async () => {
+  const { search, fetchMock } = directory();
+  const list = await screen.findByRole("region", { name: "Guest directory" });
+  await within(list).findByText("Ana Reyes");
+  const cards = within(screen.getByRole("group", { name: "Guest quick filters" }));
+  fireEvent.click(cards.getByRole("button", { name: /Arriving today/ }));
+  expect(within(list).queryByText("Ana Reyes")).toBeNull();
+  fireEvent.click(cards.getByRole("button", { name: /All guests/ }));
+  search("201");
+  expect(within(list).queryByText("Mark Cruz")).toBeNull();
+  fireEvent.click(within(list).getByText("Ana Reyes"));
+  fireEvent.click(await screen.findByRole("tab", { name: "Requests" }));
+  expect(screen.getByText(/Extra towels/i)).toBeTruthy();
+  expect(screen.queryByText("Management only")).toBeNull();
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });

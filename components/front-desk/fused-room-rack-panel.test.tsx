@@ -526,6 +526,22 @@ describe("FrontOfficeRack", () => {
     expect(within(screen.getByRole("table")).getByText("Reyes")).toBeTruthy();
   });
 
+  it("shares hotel-day counts and actionable context across list and calendar", async () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const stays = [
+      { ...reservations[0], check_in: today, check_out: "2099-09-25" },
+      { ...reservations[1], check_in: "2020-01-01", check_out: today, folio_balance: 1500 },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => bookingResponse(url, stays)));
+    render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    const summary = screen.getByRole("group", { name: "Front office summary" });
+    expect(await within(summary).findByText("1 without a room")).toBeTruthy();
+    expect(within(summary).getByText("1 with balance due")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("group", { name: "Bookings view" })).getByRole("button", { name: /Calendar/ }));
+    expect(summary.dataset.layout).toBe("workload");
+    expect(within(summary).getByText("1 without a room")).toBeTruthy();
+  });
+
   it("makes summary counts route to the matching in-house queue", async () => {
     renderRack();
     const summary = screen.getByRole("group", { name: "Front office summary" });
@@ -554,6 +570,10 @@ describe("FrontOfficeRack", () => {
     expect(screen.getByRole("list", { name: "Rooms by type" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Booking List" })).toBeNull();
     expect(screen.getByText("Total rooms")).toBeTruthy();
+    const summary = screen.getByRole("group", { name: "Front office summary" });
+    expect(summary.dataset.layout).toBe("workload");
+    expect(summary.textContent).toContain("needing attention");
+    expect(summary.textContent).toContain("due out today");
     expect(screen.getByRole("button", { name: /^Occupied/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Ready/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Cleaning/ })).toBeTruthy();

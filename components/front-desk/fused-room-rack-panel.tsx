@@ -35,7 +35,7 @@ import { HavenSkeleton } from "@/components/ui/haven-skeleton";
 import "./fused-room-rack-panel.css";
 
 const asRecord = (value: object): RecordItem => value as unknown as RecordItem;
-const isDailyQueue = (queue?: BoardTab) => queue === "arrivals" || queue === "departures" || queue === "in_house";
+const isDailyQueue = (queue?: BoardTab): queue is "arrivals" | "departures" | "in_house" => queue === "arrivals" || queue === "departures" || queue === "in_house";
 type BookingPage = {
   page: number;
   total: number;
@@ -127,11 +127,11 @@ function BoardDateRange({ from, days, onRange, notify }: {
 }
 
 /**
- * Room Reservations as an interactive Room Board: KPI strip,
+ * Room Reservations as an interactive Room Board: workload cards,
  * shared toolbar, type-grouped room cards, ops rail, and tabbed reservations
  * below. Every mutation reuses the existing assign / check-in / folio /
  * detail / dispatch routes — the board decides nothing the server does not
- * re-validate. .mod-kpis is owned by ModuleSummaryCards and untouched.
+ * re-validate. ModuleSummaryCards owns the shared card layout.
  */
 export default function FrontOfficeRack({
   role,
@@ -243,8 +243,6 @@ export default function FrontOfficeRack({
   }, [refreshVersion, reload, reloadCurrent, separateWindow]);
   const canDispatch = canDispatchReclean(role);
 
-  const totalRooms = rooms.length;
-
   const listFilter = view === "board" ? "scope=board" : new URLSearchParams({
     scope, ...(scope === "window" ? { from, through: addDays(from, days - 1) } : {}),
     queue: tab, closed: closedStatus, search: query.trim().slice(0, 120), ...filters,
@@ -290,12 +288,30 @@ export default function FrontOfficeRack({
   const calendarView = workspace === "reservations" && view === "board";
   const historyAvailable = history !== null && !historyError;
   const dailyRows = historyAvailable ? history.daily : [];
+  // One hotel-day snapshot drives both the cards and the unfiltered queue counts.
+  const daily = useMemo(() => {
+    const rows = history?.daily ?? [];
+    const arrivals = rows.filter(stay => inReservationQueue(stay, "arrivals", today));
+    const departures = rows.filter(stay => inReservationQueue(stay, "departures", today));
+    const inHouse = rows.filter(stay => inReservationQueue(stay, "in_house", today));
+    return {
+      counts: { arrivals: arrivals.length, departures: departures.length, in_house: inHouse.length },
+      unassigned: arrivals.filter(stay => !stay.room_id).length,
+      withBalance: departures.filter(stay => Number(stay.folio_balance) > 0).length,
+      overdue: inHouse.filter(stay => stay.check_out.slice(0, 10) < today).length,
+    };
+  }, [history, today]);
   const states = useMemo(() => roomOverview(rooms, operational?.reservations ?? [], today, blockedIds), [rooms, operational, today, blockedIds]);
   const counts = useMemo(() => {
     const totals = { available: 0, occupied: 0, dirty: 0, reserved: 0, out_of_service: 0 };
-    for (const { state } of states.values()) totals[state]++;
-    return totals;
-  }, [states]);
+    let departures = 0, cleaningDue = 0;
+    for (const { state, stay, next } of states.values()) {
+      totals[state]++;
+      if (state === "occupied" && stay?.check_out.slice(0, 10) === today) departures++;
+      if (state === "dirty" && next && next.check_in.slice(0, 10) <= today) cleaningDue++;
+    }
+    return { ...totals, departures, cleaningDue };
+  }, [states, today]);
 
   const roomAttention = useMemo(() => rooms.flatMap(room => {
     const entry = states.get(room.id);
@@ -336,7 +352,8 @@ export default function FrontOfficeRack({
   }, [attentionIds, rooms, reservations, query, typeFilter, floorFilter, statusFilter, states, snapshot?.assignments]);
 
   const hasActiveFilters = query.trim() !== "" || typeFilter !== "all" || statusFilter !== "all" || floorFilter !== "all";
-  const readyRooms = currentMissing ? "—" : counts.available;
+  const rackHint = (hint: string) => operational ? hint : "Room status unavailable";
+  const dailyHint = (hint: string) => historyAvailable ? hint : "Awaiting booking data";
   const candidates = useMemo(() => {
     const byType = new Map<string, RackReservation[]>();
     if (!canAssign || workspace === "reservations") return byType;
@@ -362,7 +379,7 @@ export default function FrontOfficeRack({
   const refined = !!query.trim() || Object.keys(filters).length > 0;
   const queueCounts = Object.fromEntries(reservationQueues.map(({ value }) => [
     value, refined ? value === tab && !updating ? list?.total : undefined
-      : isDailyQueue(value) ? historyAvailable ? dailyRows.filter(r => inReservationQueue(r, value, today)).length : undefined
+      : isDailyQueue(value) ? historyAvailable ? daily.counts[value] : undefined
       : isDailyQueue(tab) ? undefined : list?.counts[value],
   ]));
 
@@ -540,22 +557,22 @@ export default function FrontOfficeRack({
           </>} />
 
       <ModuleSummaryCards
-        ariaLabel="Front office summary"
+        layout="workload" ariaLabel="Front office summary"
         activeQueue={workspace === "rooms" ? ({ available: "ready", dirty: "cleaning", occupied: "occupied" } as Record<string, string>)[statusFilter] : view === "board" ? statusFilter === "available" ? "ready" : undefined : tab}
         onSelect={selectQueue}
         cards={workspace === "rooms"
           ? [
-              { label: "Total rooms", value: totalRooms, queue: "total", hint: "All physical rooms on record", tone: "active", icon: BedDouble },
-              { label: "Occupied", value: counts.occupied, hint: "Guests currently in house", tone: "today", icon: Users, queue: "occupied" },
-              { label: "Ready", value: readyRooms, hint: "Clean and available to assign", tone: "done", icon: DoorOpen, queue: "ready" },
-              { label: "Cleaning", value: counts.dirty, hint: "Awaiting housekeeping turnover", tone: "attention", icon: ClipboardCheck, queue: "cleaning" },
+              { label: "Total rooms", value: operational ? rooms.length : "—", queue: "total", hint: rackHint(`${roomAttention.length} needing attention`), tone: "active", icon: BedDouble },
+              { label: "Occupied", value: operational ? counts.occupied : "—", hint: rackHint(`${counts.departures} due out today`), tone: "today", icon: Users, queue: "occupied" },
+              { label: "Ready", value: operational ? counts.available : "—", hint: rackHint("Clean and available to assign"), tone: "done", icon: DoorOpen, queue: "ready" },
+              { label: "Cleaning", value: operational ? counts.dirty : "—", hint: rackHint(counts.cleaningDue ? `${counts.cleaningDue} with arrivals due` : "Awaiting turnover"), tone: "attention", icon: ClipboardCheck, queue: "cleaning" },
             ]
           : [
-              { label: "Arrivals today", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "arrivals", today)).length : "—", hint: "Expected arrivals still to check in", tone: "today", icon: CalendarDays, queue: "arrivals" },
-              { label: "Departures today", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "departures", today)).length : "—", hint: "In-house stays due to check out", tone: "today", icon: LogOut, queue: "departures" },
-              { label: "In-house", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "in_house", today)).length : "—", hint: "Current checked-in stays", tone: "active", icon: BedDouble, queue: "in_house" },
+              { label: "Arrivals today", value: historyAvailable ? daily.counts.arrivals : "—", hint: dailyHint(daily.counts.arrivals ? `${daily.unassigned} without a room` : "No arrivals pending"), tone: "today", icon: CalendarDays, queue: "arrivals" },
+              { label: "Departures today", value: historyAvailable ? daily.counts.departures : "—", hint: dailyHint(daily.withBalance ? `${daily.withBalance} with balance due` : "Due to check out"), tone: "today", icon: LogOut, queue: "departures" },
+              { label: "In-house", value: historyAvailable ? daily.counts.in_house : "—", hint: dailyHint(daily.overdue ? `${daily.overdue} past checkout date` : "Current stays"), tone: "active", icon: BedDouble, queue: "in_house" },
               canViewRooms
-                ? { label: "Rooms ready", value: readyRooms, hint: currentMissing ? "Current conditions unavailable" : `${counts.dirty} awaiting turnover`, tone: "done", icon: DoorOpen, queue: "ready" }
+                ? { label: "Rooms ready", value: operational ? counts.available : "—", hint: rackHint(`${counts.dirty} awaiting turnover`), tone: "done", icon: DoorOpen, queue: "ready" }
                 : { label: "Closed", value: historyAvailable ? history.counts.closed ?? "—" : "—", hint: "Completed, cancelled and no-show", tone: "done", icon: CalendarDays, queue: "closed" },
             ]}
       />

@@ -20,12 +20,13 @@ const priorityRank: Record<string, number> = { urgent: 0, high: 1, normal: 2, lo
 
 const openTaskStatuses = ["pending", "assigned", "deferred"];
 
+const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
 const toDay = (value: unknown): string | null => {
   if (!value) return null;
   const date = new Date(String(value));
   return Number.isNaN(date.getTime())
     ? null
-    : new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(date);
+    : manilaDay.format(date);
 };
 
 export function groupQueueTask(item: RecordItem, userId: string, today: string): QueueGroup | null {

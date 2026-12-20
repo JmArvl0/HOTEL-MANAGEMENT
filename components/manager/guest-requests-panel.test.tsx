@@ -33,14 +33,17 @@ function mockFetch(requests: unknown[], inventory: unknown[], requestable: unkno
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("GuestRequestsPanel render layer", () => {
-  it("renders submissions and requestable stock side by side (manager, read-only)", async () => {
+  it("opens requestable stock on demand and keeps Manager read-only", async () => {
     mockFetch([submission()], [stock(), stock({ id: "i2", name: "Shampoo 40ml", quantity: 42, reorder_point: 80, unit: "bottles", status: "low" })], [requestable(), requestable({ requestType: "shampoo", label: "Shampoo", inventoryItemId: "i2", inventoryName: "Shampoo 40ml", quantity: 42, reorderPoint: 80, unit: "bottles", state: "low" })]);
     render(<GuestRequestsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy(), { timeout: 5000 });
-    const rail = screen.getByRole("complementary", { name: "Guest-requestable items" });
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Room 412" })).toBeTruthy(), { timeout: 5000 });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Stock/ }));
+    const rail = await screen.findByRole("dialog", { name: "Requestable stock" });
     expect(rail.textContent).toContain("Bath towels");
     expect(rail.textContent).toContain("Shampoo 40ml");
     expect(screen.getByText("1 item needs attention")).toBeTruthy();
+    fireEvent.click(within(rail).getByRole("button", { name: "Done" }));
     // Manager sees the queue read-only — no review actions.
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeTruthy();
     expect(screen.queryByRole("button", { name: "Decline" })).not.toBeTruthy();
@@ -52,9 +55,9 @@ describe("GuestRequestsPanel render layer", () => {
       submission({ id: "gr2", batch_id: "b2", request: "Extra pillows", reservation: { confirmation_number: "HVN-260907-EFGH", guest_name: "Ana Reyes", room_type: "Deluxe King", room_number: "308" } }),
     ], []);
     render(<GuestRequestsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Room 412" })).toBeTruthy());
     fireEvent.click(within(screen.getByRole("navigation", { name: "Request submissions" })).getByRole("button", { name: /Ana Reyes/ }));
-    expect(screen.getByRole("heading", { name: "Ana Reyes" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Room 308" })).toBeTruthy();
     const detail = screen.getByRole("region", { name: "Selected submission" });
     expect(within(detail).getByText("Extra pillows")).toBeTruthy();
     expect(within(detail).queryByText("Extra towels")).toBeNull();
@@ -92,11 +95,12 @@ describe("GuestRequestsPanel render layer", () => {
       { severity: "high", reason: "Need help with this delivery." }));
   });
 
-  it("keeps the stock rail present beside the empty state", async () => {
+  it("makes stock accessible from the empty state", async () => {
     mockFetch([], [stock()]);
     render(<GuestRequestsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("No submissions")).toBeTruthy());
-    expect(screen.getByRole("complementary", { name: "Guest-requestable items" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Stock/ }));
+    expect(await screen.findByRole("dialog", { name: "Requestable stock" })).toBeTruthy();
   });
 
   it("shows live requestable stock and prevents completing an out-of-stock linked item", async () => {
@@ -109,11 +113,13 @@ describe("GuestRequestsPanel render layer", () => {
       ],
     );
     render(<GuestRequestsPanel role="housekeeping" />);
-    const rail = await screen.findByRole("complementary", { name: "Guest-requestable items" });
+    fireEvent.click(await screen.findByRole("button", { name: /^Stock/ }));
+    const rail = await screen.findByRole("dialog", { name: "Requestable stock" });
     await waitFor(() => expect(rail.textContent).toContain("Bottled water"));
     expect(rail.textContent).toContain("Extra towels");
     expect(rail.textContent).toContain("Out of stock");
     expect(rail.textContent).not.toContain("Office paper");
+    fireEvent.click(within(rail).getByRole("button", { name: "Done" }));
     expect((screen.getByRole("button", { name: "Complete" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -193,16 +199,18 @@ describe("GuestRequestsPanel render layer", () => {
       submission({ id: "gr3", batch_id: "b3", approval_status: "rejected", reservation: { confirmation_number: "HVN-3", guest_name: "Lia Tan", room_type: "Deluxe King", room_number: "510" } }),
     ], [stock()]);
     render(<GuestRequestsPanel role="front_desk" />);
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Room 412" })).toBeTruthy());
     const summary = screen.getByRole("group", { name: "Guest requests summary" });
-    expect(summary.querySelectorAll("article")).toHaveLength(4);
+    expect(summary.querySelectorAll("article")).toHaveLength(3);
+    expect(summary.textContent).toContain("Oldest wait");
+    expect(summary.textContent).toContain("1 declined");
     expect(within(summary).queryAllByRole("button")).toHaveLength(0);
     expect(summary.textContent).toContain("Needs review");
     expect(summary.textContent).toContain("In service");
     expect(summary.textContent).toContain("Resolved");
     const list = screen.getByRole("navigation", { name: "Request submissions" });
-    const search = within(list).getByRole("searchbox", { name: "Search guest requests" });
-    const filters = within(list).getByRole("group", { name: "Filter guest requests" });
+    const search = screen.getByRole("searchbox", { name: "Search guest requests" });
+    const filters = screen.getByRole("group", { name: "Filter guest requests" });
     expect(search.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(filters).getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("true");
     expect(within(list).getByRole("button", { name: /Mark Cruz/ })).toBeTruthy();
@@ -255,7 +263,8 @@ describe("GuestRequestsPanel render layer", () => {
     const filters = within(screen.getByRole("group", { name: "Filter guest requests" }));
     await waitFor(() => expect(filters.getByRole("button", { name: /^All/ }).textContent).toBe("All1"));
     expect(filters.getByRole("button", { name: /In service/ }).textContent).toBe("In service0");
-    expect(screen.getByRole("group", { name: "Guest requests summary" }).textContent).toContain("All2");
+    expect(screen.getByText("2 submissions")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Guest requests summary" }).textContent).toContain("In service1");
   });
 
   it("keeps a failed decline editable, validates the guest note and sends one batch decision", async () => {
@@ -329,20 +338,83 @@ describe("GuestRequestsPanel render layer", () => {
           reservation: { guest_name: "Ana Reyes", room_number: "305" } }),
       ] });
     });
-    vi.stubGlobal("ResizeObserver", class {
-      constructor(private readonly callback: () => void) {}
-      observe() { this.callback(); }
-      disconnect() {}
-    });
-    render(<><style>{".rq-back { display: none; }"}</style><GuestRequestsPanel role="front_desk" /></>);
+
+    render(<GuestRequestsPanel role="front_desk" />);
     fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
     expect(await screen.findByRole("button", { name: "Start" })).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByRole("heading", { name: "Mark Cruz" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Room 412" })).toBeTruthy();
     expect(screen.getByText("0 of 1 done")).toBeTruthy();
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith("/api/front-desk/guest-requests/review", { batchId: "b1", decision: "approve" });
+  });
+  it("uses one selection for Focus navigation, direct jumps and Inbox pagination", async () => {
+    mockFetch(Array.from({ length: 7 }, (_, i) => submission({
+      id: "r" + i, batch_id: "b" + i, created_at: new Date(Date.now() - i * 60000).toISOString(),
+      reservation: { ...submission().reservation, room_number: String(701 + i) },
+    })), []);
+    render(<GuestRequestsPanel role="front_desk" />);
+    const list = within(await screen.findByRole("navigation", { name: "Request submissions" }));
+    await screen.findByRole("heading", { name: /Room 70/ });
+    const first = screen.getByRole("heading", { name: /Room 70/ }).textContent!;
+    const selected = () => list.getByRole("button", { pressed: true }).textContent;
+    expect(selected()).toContain(first);
+    expect(screen.getByRole("button", { name: "Previous request" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Next request" }));
+    expect(selected()).not.toContain(first);
+    fireEvent.click(screen.getByRole("button", { name: "Previous request" }));
+    expect(selected()).toContain(first);
+    fireEvent.click(screen.getByRole("button", { name: "Next page of submissions" }));
+    expect(list.getAllByRole("button", { pressed: false })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Next request" }));
+    expect(screen.getByRole("button", { name: "Next request" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Jump to request" }));
+    fireEvent.click(screen.getAllByRole("option")[0]);
+    expect(selected()).toContain(first);
+  });
+
+  it("bounds the Focus menu and crosses a block boundary without losing the queue", async () => {
+    mockFetch(Array.from({ length: 103 }, (_, n) => submission({
+      id: "r" + n, batch_id: "batch" + n, reservation: { ...submission().reservation, room_number: String(500 + n) },
+    })), []);
+    render(<GuestRequestsPanel role="front_desk" />);
+    const jump = await screen.findByRole("button", { name: "Jump to request" });
+    fireEvent.click(jump);
+    expect(screen.getAllByRole("option")).toHaveLength(51);
+    fireEvent.click(screen.getByRole("option", { name: /Go to 51/ }));
+    expect(jump.textContent).toContain("51 of 103");
+    fireEvent.click(screen.getByRole("button", { name: "Previous request" }));
+    expect(jump.textContent).toContain("50 of 103");
+    expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe("All103");
+  });
+
+  it("counts late and blocked submissions once and keeps the role summary stable when filtered", async () => {
+    const late = { approval_status: "approved", inventory_item_id: "i1", due_at: "2026-01-03T02:00:00Z" };
+    mockFetch([submission(late), submission({ ...late, id: "gr2" }),
+      submission({ id: "gr3", batch_id: "b2", approval_status: "approved", status: "in_progress" })],
+      [stock({ quantity: 0 })]);
+    render(<GuestRequestsPanel role="front_desk" />);
+    const summary = screen.getByRole("group", { name: "Guest requests summary" });
+    await waitFor(() => expect(summary.textContent).toContain("1 awaiting stock"));
+    expect(summary.textContent).toContain("1 overdue");
+    expect(summary.textContent).toContain("In service2");
+    fireEvent.click(screen.getByRole("button", { name: "More filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Attention" }));
+    fireEvent.click(screen.getByRole("option", { name: "Out of stock" }));
+    expect(screen.getByRole("button", { name: /^In service/ }).textContent).toBe("In service1");
+    expect(summary.textContent).toContain("In service2");
+  });
+
+  it("shows Housekeeping only its department workload and no review filter", async () => {
+    mockFetch([submission({ approval_status: "approved" }),
+      submission({ id: "gr2", batch_id: "b2", approval_status: "approved", status: "in_progress" }),
+      submission({ id: "gr3", batch_id: "b3", department: "front_desk", approval_status: "approved" })], []);
+    render(<GuestRequestsPanel role="housekeeping" />);
+    const summary = screen.getByRole("group", { name: "Guest requests summary" });
+    await waitFor(() => expect(summary.textContent).toContain("Ready to start1"));
+    expect(summary.textContent).toContain("In progress1");
+    expect(screen.queryByRole("button", { name: /^Needs review/ })).toBeNull();
   });
 });

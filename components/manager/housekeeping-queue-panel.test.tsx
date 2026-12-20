@@ -26,8 +26,7 @@ function renderPanel(items: RecordItem[], role: "housekeeping" | "manager" = "ho
   />);
 }
 
-function openQueueOverview() {
-  fireEvent.click(screen.getByText("Queue overview", { selector: "summary" }));
+function queueSummary() {
   return screen.getByRole("group", { name: "Housekeeping summary" });
 }
 
@@ -49,25 +48,25 @@ describe("HousekeepingQueuePanel summary cards", () => {
     const groups = items.map((item) => groupQueueTask(item, "u1", TODAY));
     expect(groups).toEqual(["needs_attention", "in_progress", "waiting_inspection", "blocked", "completed_today", null, "my_tasks", "blocked"]);
     renderPanel(items);
-    const summary = openQueueOverview();
-    // Card values are the <b> inside each article; assert by label order.
-    const cards = Array.from(summary.querySelectorAll("article")).map((card) => ({
-      label: card.querySelector("span")?.textContent,
-      value: card.querySelector("b")?.textContent,
+    const summary = queueSummary();
+    const cards = within(summary).getAllByRole("button").map(card => ({
+      label: card.querySelector("span")?.textContent, value: card.querySelector("b")?.textContent,
     }));
     expect(cards).toEqual([
-      { label: "Needs attention", value: "1" },
+      { label: "Urgent", value: "0" },
+      { label: "Arrivals due", value: "0" },
       { label: "In progress", value: "3" },
-      { label: "Waiting for inspection", value: "1" },
-      { label: "Blocked by Maintenance", value: "2" },
-      { label: "Completed today", value: "1" },
+      { label: "Inspections", value: "1" },
     ]);
+    expect(screen.getByText("2 maintenance holds · 1 completed today")).toBeTruthy();
+    fireEvent.click(within(summary).getByText("In progress"));
+    expect(screen.getByText("Showing 3 of 3 tasks")).toBeTruthy();
   });
 
   it("renders valid zero counts instead of hiding cards", () => {
     renderPanel([task({ id: "t1", status: "cancelled" })]);
-    const cards = Array.from(openQueueOverview().querySelectorAll("article")).map((card) => card.querySelector("b")?.textContent);
-    expect(cards).toEqual(["0", "0", "0", "0", "0"]);
+    const cards = Array.from(queueSummary().querySelectorAll("button")).map((card) => card.querySelector("b")?.textContent);
+    expect(cards).toEqual(["0", "0", "0", "0"]);
   });
 });
 
@@ -89,35 +88,28 @@ describe("HousekeepingQueuePanel workspace", () => {
     const handoff = screen.getByRole("region", { name: "Selected room handoff" });
     expect(within(handoff).getByRole("heading", { name: "Room 205" })).toBeTruthy();
     expect(handoff.textContent).toContain("Replace extra pillows.");
-    expect(handoff.textContent).toContain("2026-12-05");
-    const nextRoom = screen.getByRole("article", { name: "Room 301" });
-    fireEvent.click(within(nextRoom).getByRole("button", { name: "View handoff" }));
+    expect(handoff.textContent).toContain("Dec 5");
+    fireEvent.click(within(screen.getByRole("region", { name: "Room care queue" })).getByText("Room 301"));
     expect(within(handoff).getByRole("heading", { name: "Room 301" })).toBeTruthy();
     expect(handoff.textContent).toContain("Check minibar stock.");
     expect(handoff.textContent).not.toContain("Replace extra pillows.");
   });
 
-  it("brings the handoff and queue into view when switching panes on a narrow screen", () => {
-    const originalMatchMedia = window.matchMedia;
-    const originalScrollIntoView = Element.prototype.scrollIntoView;
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { callback(0); return 1; });
-    try {
-      renderPanel([task({ id: "t1", room_number: "205" }), task({ id: "t2", room_number: "301" })]);
-      fireEvent.click(within(screen.getByRole("article", { name: "Room 301" })).getByRole("button", { name: "View handoff" }));
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
-      scrollIntoView.mockClear();
-      fireEvent.click(screen.getByRole("button", { name: "Back to rooms" }));
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
-    } finally {
-      frame.mockRestore();
-      window.matchMedia = originalMatchMedia;
-      Element.prototype.scrollIntoView = originalScrollIntoView;
-    }
+  it("shares selection across pages and Focus controls and keeps it after a reorder", () => {
+    const items = Array.from({ length: 8 }, (_, i) => task({ id: "t" + i, room_number: String(301 + i) }));
+    const props = { role: "manager" as const, userId: "u1", items, search: "", setSearch: noop,
+      housekeepingAction: noop, coordinate: noop, onViewMaintenance: noop, onViewRoom: noop };
+    const { rerender } = render(<HousekeepingQueuePanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next page of tasks" }));
+    expect(screen.getByRole("heading", { name: "Room 306" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Previous task" }));
+    expect(screen.getByRole("heading", { name: "Room 305" })).toBeTruthy();
+    rerender(<HousekeepingQueuePanel {...props} items={[...items].reverse()} />);
+    expect(screen.getByRole("heading", { name: "Room 305" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Jump to task" }));
+    fireEvent.click(screen.getByRole("option", { name: /Room 302/ }));
+    expect(screen.getByRole("heading", { name: "Room 302" })).toBeTruthy();
   });
-
   it("routes handoff pass and reclean choices through Housekeeping inspection only", () => {
     const item = task({ status: "completed", inspection_status: "pending", completed_at: nowIso, room_housekeeping: "inspection" });
     const action = vi.fn();
@@ -150,8 +142,8 @@ describe("HousekeepingQueuePanel workspace", () => {
 
   it("keeps inspection available to Housekeeping even when another worker cleaned", () => {
     renderPanel([task({ status: "completed", assigned_user_id: "other", inspection_status: "pending", completed_at: nowIso })]);
-    expect(screen.getByRole("button", { name: "Inspect" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Complete Task" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Pass inspection" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Complete cleaning" })).toBeNull();
   });
 
   it("lets the Manager prioritize without offering cleaning execution", () => {
@@ -183,7 +175,7 @@ describe("HousekeepingQueuePanel workspace", () => {
 
   it("does not offer completion for another worker's running task", () => {
     renderPanel([task({ status: "in_progress", assigned_user_id: "someone-else", assigned_to: "Another worker" })]);
-    expect(screen.queryByRole("button", { name: "Complete Task" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Complete cleaning" })).toBeNull();
   });
 
   it("opens the work order for the blocked room selected by the worker", () => {
@@ -200,13 +192,14 @@ describe("HousekeepingQueuePanel workspace", () => {
       task({ id: "first", room_floor: 1, room_number: "101" }),
       task({ id: "third", room_floor: 3, room_number: "301" }),
     ]);
-    fireEvent.click(screen.getByText("Filters", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Filter by floor" }));
     fireEvent.click(screen.getByRole("option", { name: "Floor 3" }));
     const queue = screen.getByRole("region", { name: "Room care queue" });
     expect(within(queue).getByText("Room 301")).toBeTruthy();
     expect(within(queue).queryByText("Room 101")).toBeNull();
-    expect(openQueueOverview().querySelector("article b")?.textContent).toBe("2");
+    expect(queueSummary().querySelector("button b")?.textContent).toBe("0");
+    expect(screen.getByText("1 of 2 tasks")).toBeTruthy();
   });
 
   it("keeps the current worker's cleaning controls connected to the selected task", () => {
@@ -221,15 +214,11 @@ describe("HousekeepingQueuePanel workspace", () => {
   it("renders the hero, the typical-path legend, and prominent active work", () => {
     renderPanel([task({ status: "in_progress", assigned_user_id: "u1" })]);
     expect(screen.getByRole("heading", { name: "Tasks" })).toBeTruthy();
-    const flow = screen.getByRole("list", { name: "Typical room-care path" });
+    const flow = screen.getByRole("list", { name: "Room turnover progress" });
     expect(flow.textContent).toContain("Pending");
     expect(flow.textContent).toContain("Ready");
-    // The non-empty work group carries primary emphasis.
-    expect(document.querySelector(".hk-group-primary")).toBeTruthy();
-    // Complete Task leads the actions on an in-progress card.
-    const card = document.querySelector(".hk-group-primary .hk-queue-card")!;
-    const actions = Array.from(card.querySelectorAll("button")).map((b) => b.textContent);
-    expect(actions[0]).toBe("Complete Task");
+    const detail = screen.getByRole("region", { name: "Room readiness" });
+    expect(within(detail).getAllByRole("button")[0].textContent).toBe("Complete cleaning");
   });
 
   it("puts active owned rooms first, ahead of urgent assigned and unclaimed work", () => {
@@ -240,13 +229,10 @@ describe("HousekeepingQueuePanel workspace", () => {
     ]);
 
     const queue = screen.getByRole("region", { name: "Room care queue" });
-    const myTasks = within(queue).getByRole("region", { name: "My Tasks" });
-    const attention = within(queue).getByRole("region", { name: "Needs attention" });
-    const roomCards = within(myTasks).getAllByRole("article");
-    expect(roomCards.map((card) => card.querySelector("header b")?.textContent)).toEqual(["Room 103", "Room 102"]);
-    expect(myTasks.compareDocumentPosition(attention) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(attention).getAllByRole("button").slice(0, 2).map((button) => button.textContent)).toEqual(["Start cleaning", "Claim"]);
-    expect(screen.getByText("Queue overview", { selector: "summary" }).closest("details")?.open).toBe(false);
+    expect(within(queue).getAllByText(/^Room \d+/).map(el => el.textContent)).toEqual(["Room 103", "Room 102", "Room 101"]);
+    fireEvent.click(within(queue).getByText("Room 101"));
+    const detail = screen.getByRole("region", { name: "Room readiness" });
+    expect(within(detail).getAllByRole("button").slice(0, 2).map(button => button.textContent)).toEqual(["Start cleaning", "Claim"]);
   });
 
   it("filters the queue by work type and status while cards stay global", () => {
@@ -255,15 +241,15 @@ describe("HousekeepingQueuePanel workspace", () => {
       task({ id: "t2", task: "Stayover tidy", task_type: "stayover_cleaning", status: "in_progress", assigned_user_id: null, assigned_to: "Unassigned" }),
     ]);
     // Narrow to stayover work: only the stayover card remains listed.
-    fireEvent.click(screen.getByText("Filters", { selector: "summary" }));
+    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
     fireEvent.click(screen.getByRole("button", { name: "Filter by work type" }));
     fireEvent.click(screen.getByRole("option", { name: "stayover cleaning" }));
     const queue = screen.getByRole("region", { name: "Room care queue" });
     expect(within(queue).queryByText("checkout cleaning")).toBeNull();
     expect(within(queue).getByText("stayover cleaning")).toBeTruthy();
     // Cards still describe the whole loaded queue.
-    const cards = Array.from(openQueueOverview().querySelectorAll("article")).map((card) => card.querySelector("b")?.textContent);
-    expect(cards).toEqual(["1", "1", "0", "0", "0"]);
+    const cards = Array.from(queueSummary().querySelectorAll("button")).map((card) => card.querySelector("b")?.textContent);
+    expect(cards).toEqual(["0", "0", "1", "0"]);
   });
 
   it("counts the summary from the full load even when the queue arrives pre-filtered", () => {
@@ -278,22 +264,20 @@ describe("HousekeepingQueuePanel workspace", () => {
       role="housekeeping" userId="u1" items={[full[1]]} allItems={full} search="" setSearch={noop}
       housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop}
     />);
-    const cards = Array.from(openQueueOverview().querySelectorAll("article")).map((card) => card.querySelector("b")?.textContent);
-    expect(cards).toEqual(["1", "0", "1", "0", "0"]);
+    const cards = Array.from(queueSummary().querySelectorAll("button")).map((card) => card.querySelector("b")?.textContent);
+    expect(cards).toEqual(["0", "0", "0", "1"]);
     expect(within(screen.getByRole("region", { name: "Room care queue" })).getByText(/Showing 1 of 1 task/)).toBeTruthy();
     expect(screen.getByText(/Summary counts cover all loaded tasks/)).toBeTruthy();
   });
 
-  it("excludes collapsed history from the visible footer count", () => {
-    // The completed-today group starts collapsed: its cards are counted by
-    // the queue total but not visible, so the footer reports both numbers.
-    render(<HousekeepingQueuePanel
-      role="housekeeping" userId="u1"
-      items={[task({ id: "t1" }), task({ id: "t2", status: "completed", inspection_status: "passed", completed_at: nowIso })]}
-      search="" setSearch={noop}
-      housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop}
-    />);
-    expect(within(screen.getByRole("region", { name: "Room care queue" })).getByText(/Showing 1 of 2 tasks/)).toBeTruthy();
+  it("uses only active tasks in the arrivals and priority filters", () => {
+    renderPanel([task({ priority: "high", next_arrival: TODAY }), task({ id: "t2", room_number: "201", status: "completed", inspection_status: "passed", completed_at: nowIso, next_arrival: TODAY })]);
+    const cards = within(queueSummary());
+    for (const filter of ["Urgent", "Arrivals due"]) {
+      fireEvent.click(cards.getByText(filter));
+      expect(screen.getByText("Showing 1 of 1 tasks")).toBeTruthy();
+      expect(screen.getByRole("heading", { name: "Room 101" })).toBeTruthy();
+    }
   });
 
   it("does not count older completed history as rooms shown in the live queue", () => {
@@ -302,9 +286,9 @@ describe("HousekeepingQueuePanel workspace", () => {
     render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[current, history]} search="" setSearch={noop}
       housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
     const queue = screen.getByRole("region", { name: "Room care queue" });
-    expect(within(queue).getByRole("heading", { name: "Shared room queue 1" })).toBeTruthy();
+    expect(within(queue).getByRole("heading", { name: "Room care queue" })).toBeTruthy();
     expect(within(queue).getByText(/Showing 1 of 1 task/)).toBeTruthy();
-    expect(within(queue).queryByRole("article", { name: "Room 999" })).toBeNull();
+    expect(within(queue).queryByText("Room 999")).toBeNull();
   });
 
   it("links to Guest Requests with the live open count and no duplicate actions", () => {
@@ -334,21 +318,31 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(screen.queryByRole("region", { name: "Guest service requests" })).toBeNull();
   });
 
-  it("keeps completed history collapsible and the maintenance block explicit", () => {
+  it("filters completed history and keeps the maintenance hold explicit", () => {
     renderPanel([
       task({ id: "t1", status: "completed", inspection_status: "passed", completed_at: nowIso }),
       task({ id: "t2", task: "Stayover tidy", maintenance_blocked: true }),
     ]);
-    // Completed-today starts collapsed behind its toggle (task text lives in
-    // the card body, so assert on the section's content, not a bare text node).
-    const completedSection = () => screen.getByRole("region", { name: "Completed today" });
-    expect(completedSection().textContent).not.toContain("Turnover clean");
-    const toggle = screen.getByRole("button", { name: /Completed today/ });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(toggle);
-    expect(completedSection().textContent).toContain("Turnover clean");
-    // Blocked work names the blocker (card + section) and links the work order.
-    expect(within(openQueueOverview()).getByText("Blocked by Maintenance")).toBeTruthy();
     expect(screen.getByRole("button", { name: "View work order" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Room care filter" }));
+    fireEvent.click(screen.getByRole("option", { name: /Completed today/ }));
+    expect(screen.getByText("Turnover clean")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View work order" })).toBeNull();
+  });
+
+  it("keeps completion checks with the individual room until staff confirm", () => {
+    const action = vi.fn();
+    const items = [task({status: "in_progress"}), task({id: "other", room_number: "102", status: "in_progress"})];
+    render(<HousekeepingQueuePanel role="housekeeping" userId="u1" items={items} search="" setSearch={noop}
+      housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+    const bathroom = () => screen.getByRole<HTMLInputElement>("checkbox", {name: "Bathroom complete"});
+    fireEvent.click(bathroom());
+    fireEvent.click(screen.getByRole("button", { name: "Next task" }));
+    expect(bathroom().checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Previous task" }));
+    expect(bathroom().checked).toBe(true);
+    expect(action).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Complete cleaning" }));
+    expect(action).toHaveBeenCalledWith(items[0], "complete", { bathroom: true });
   });
 });

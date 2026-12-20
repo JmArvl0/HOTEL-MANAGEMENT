@@ -24,8 +24,10 @@ export type ModuleSummaryCard = {
   extra?: ReactNode;
 };
 
-export function ModuleSummaryCards({ cards, activeQueue, onSelect, ariaLabel }: {
+export function ModuleSummaryCards({ cards, activeQueue, onSelect, ariaLabel, layout }: {
   cards: ModuleSummaryCard[];
+  /** Compact operational cards with short, visible shift context. */
+  layout?: "workload" | "amounts";
   /** Current filter value, so a linked card can show its selected state. */
   activeQueue?: string;
   /** Activates the module's existing filter when a card is clicked. */
@@ -34,7 +36,8 @@ export function ModuleSummaryCards({ cards, activeQueue, onSelect, ariaLabel }: 
   ariaLabel?: string;
 }) {
   if (cards.length === 0) return null;
-  return <div className="mod-kpis" role="group" aria-label={ariaLabel ?? "Module summary"}>
+  const wide = layout === "amounts";
+  return <div className="mod-kpis" data-layout={layout && "workload"} role="group" aria-label={ariaLabel ?? "Module summary"}>
     {cards.map((card) => {
       const Icon = card.icon;
       const clickable = Boolean(card.queue && onSelect) && !card.disabled;
@@ -46,8 +49,8 @@ export function ModuleSummaryCards({ cards, activeQueue, onSelect, ariaLabel }: 
         {Icon && <i className={card.tone} aria-hidden="true"><Icon size={16} /></i>}
       </>;
       return clickable
-        ? <button type="button" className="mod-kpi" key={card.label} aria-pressed={activeQueue === card.queue} disabled={card.disabled} aria-disabled={card.disabled || undefined} onClick={() => onSelect!(card.queue!)}>{content}</button>
-        : <article className="mod-kpi" key={card.label}>{content}</article>;
+        ? <button type="button" className="mod-kpi" data-wide={wide || undefined} key={card.label} aria-pressed={activeQueue === card.queue} disabled={card.disabled} aria-disabled={card.disabled || undefined} onClick={() => onSelect!(card.queue!)}>{content}</button>
+        : <article className="mod-kpi" data-wide={wide || undefined} key={card.label}>{content}</article>;
     })}
   </div>;
 }

@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, ContactRound } from "lucide-react";
+import { ArrowLeft, BedDouble, CalendarClock, ContactRound, Star, UsersRound } from "lucide-react";
+import { InboxEntry, InboxHeader, inboxPageSize } from "./staff-inbox";
+import { ModuleSummaryCards } from "./module-summary-cards";
 import { GuestAvatar, GuestFlagBadges, GuestLoyalty, GuestProfileDetails, guestDate, type GuestProfile } from "./guest-profile";
 import { useHotelResource } from "./hotel-operations-client";
-import { HavenFilterBadges, HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
+import { HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { sortTableRows, TablePagination, useTablePagination } from "@/components/ui/table-pagination";
@@ -12,12 +14,13 @@ import { ALL_LOYALTY_TIERS, loyaltyTierOptions, matchesLoyaltyTier } from "@/lib
 import type { GuestDirectory, GuestDirectoryRow } from "@/lib/guest-directory";
 import type { Role } from "@/lib/types";
 
+const allGuests = { value: "all", label: "All guests", icon: UsersRound, tone: "active", hint: "Directory records", matches: () => true } as const;
 const queues = [
-  { value: "all", label: "All guests", matches: () => true },
-  { value: "in_house", label: "In house", matches: (row: GuestDirectoryRow) => row.inHouse },
-  { value: "arriving", label: "Arriving today", matches: (row: GuestDirectoryRow) => row.arrivingToday },
-  { value: "vip", label: "VIP", matches: (row: GuestDirectoryRow) => row.flags.includes("vip") },
-];
+  { value: "in_house", label: "In house", icon: BedDouble, tone: "done", hint: "Currently staying", matches: (row: GuestDirectoryRow) => row.inHouse },
+  { value: "arriving", label: "Arriving today", icon: CalendarClock, tone: "today", hint: "Expected at Front Desk", matches: (row: GuestDirectoryRow) => row.arrivingToday },
+  { value: "vip", label: "VIP guests", icon: Star, tone: "gold", hint: "Guests with a VIP flag", matches: (row: GuestDirectoryRow) => row.flags.includes("vip") },
+  allGuests,
+] as const;
 const emptyRows: GuestDirectoryRow[] = [];
 
 // Search both local and international PH prefixes, including partial input.
@@ -47,17 +50,18 @@ function ProfileRecord({ row, role, today, outsideResults, onViewReservation, on
     <header className="guest-profile-header">
       <div className="guest-profile-identity">
         <GuestAvatar name={name} />
-        <div><h2 tabIndex={-1} data-guest-profile-title>{name}</h2><p>{guest.id}</p></div>
+        <div><h2 tabIndex={-1} data-guest-profile-title>{name}</h2>
+          <p>{guest.id} <GuestFlagBadges flags={row.flags} /></p>
+        </div>
         <GuestLoyalty guest={guest} />
       </div>
-      {row.flags.length > 0 && <div className="guest-profile-badges"><GuestFlagBadges flags={row.flags} /></div>}
       {outsideResults && <p className="guest-profile-pinned" role="status">Selected guest is outside this page of results.</p>}
     </header>
     {loading && !data && <div className="guest-workspace-feedback"><HavenSkeletonList lines={3} /></div>}
     {error && <div className="guest-workspace-feedback" role="alert"><p>{error}</p>
       <button type="button" className="btn btn-soft" onClick={() => void refresh()}>Retry profile</button>
     </div>}
-    {data && <GuestProfileDetails profile={data} role={role} today={today} onViewReservation={onViewReservation} onFlagsChanged={onFlagsChanged}
+    {data && <GuestProfileDetails directory profile={data} role={role} today={today} onViewReservation={onViewReservation} onFlagsChanged={onFlagsChanged}
       onProfileSaved={() => { void refresh(); onFlagsChanged(); }} />}
   </>;
 }
@@ -81,14 +85,15 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
   }, [refresh]);
 
   const rows = data?.rows ?? emptyRows;
-  const activeQueue = queues.find(item => item.value === queue && (queue !== "vip" || data?.flagsAvailable)) ?? queues[0];
+  const options = useMemo(() => queues.filter(item => item.value !== "vip" || data?.flagsAvailable), [data?.flagsAvailable]);
+  const activeQueue = options.find(item => item.value === queue) ?? allGuests;
   const tiers = useMemo(() => loyaltyTierOptions(rows.map(row => row.guest)), [rows]);
   const activeTier = tiers.some(option => option.value === tier) ? tier : ALL_LOYALTY_TIERS;
   const index = useMemo(() => sortTableRows(rows, row => String(row.guest.name ?? row.guest.id)).map(row => {
     const { name, email, phone, id, merge_alias_search } = row.guest;
     return {
       row,
-      text: [name, email, phone, id, merge_alias_search].join(" ").toLowerCase(),
+      text: [name, email, phone, id, merge_alias_search, row.currentRoom, row.nextRoom].join(" ").toLowerCase(),
       digits: phoneDigits(String(phone ?? "")),
     };
   }), [rows]);
@@ -98,8 +103,11 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
     return index.filter(item => matchesLoyaltyTier(item.row.guest, activeTier) &&
       (item.text.includes(query) || (digits && item.digits.includes(digits)))).map(item => item.row);
   }, [index, search, activeTier]);
+  const cards = useMemo(() => options.map(({ value, matches, ...card }) => ({
+    ...card, queue: value, value: matching.filter(matches).length,
+  })), [matching, options]);
   const filtered = useMemo(() => matching.filter(activeQueue.matches), [matching, activeQueue]);
-  const page = useTablePagination(filtered);
+  const page = useTablePagination(filtered, inboxPageSize);
   const selected = useMemo(() => rows.find(row => row.guest.id === selectedId), [rows, selectedId]);
   const firstId = page.rows[0]?.guest.id;
   // Only the split view needs an initial record. Keep that identity stable
@@ -135,66 +143,57 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
     });
   }
 
-  return <div className="guest-management" ref={workspace}>
-    <header className="guest-management-heading">
-      <h1>Guest Management</h1>
-      {data && <span>{rows.length.toLocaleString("en-PH")} {rows.length === 1 ? "guest" : "guests"}</span>}
+  function changeQueue(value: string) {
+    setQueue(value);
+    page.setPage(1);
+  }
+
+  return <div className="guest-management si-workspace" ref={workspace} data-profile-open={Boolean(selected)}>
+    <header className="si-title">
+      <div><small>{role === "front_desk" ? "Front Desk" : "Hotel operations"}</small><h1>Guest Management</h1></div>
     </header>
-    <div className="guest-management-grid" data-profile-open={Boolean(selected)}>
-      <section className="guest-directory" aria-label="Guest directory">
-        <div className="guest-directory-filters">
-          <div className="guest-directory-controls">
-            <HavenSearchInput value={search} label="Search guests" placeholder="Name, email, phone or guest ID"
-              onValueChange={value => { setSearch(value); page.setPage(1); }} debounceMs={120} />
-            <HavenSelect value={activeTier} ariaLabel="Filter by loyalty tier" options={tiers}
-              onChange={value => { setTier(value); page.setPage(1); }} />
-          </div>
-          <HavenFilterBadges label="Guest quick filters" value={activeQueue.value}
-            onChange={value => { setQueue(value); page.setPage(1); }}
-            options={queues.filter(item => item.value !== "vip" || data?.flagsAvailable).map(item => ({
-              value: item.value, label: item.label, count: data ? matching.filter(item.matches).length : undefined,
-            }))} />
-        </div>
+    {data && <ModuleSummaryCards layout="workload" ariaLabel="Guest quick filters" cards={cards}
+      activeQueue={activeQueue.value} onSelect={value => changeQueue(value === activeQueue.value ? "all" : value)} />}
+    <div className="si-tools">
+      <HavenSearchInput value={search} label="Search guests" placeholder="Name, room, email or phone"
+        onValueChange={value => { setSearch(value); page.setPage(1); }} debounceMs={120} />
+      <HavenSelect value={activeQueue.value} ariaLabel="Filter guests" options={options} onChange={changeQueue} />
+      <HavenSelect value={activeTier} ariaLabel="Filter by loyalty tier" options={tiers}
+        onChange={value => { setTier(value); page.setPage(1); }} />
+      {activeFilters && <button type="button" className="si-link" onClick={() => {
+        setSearch(""); setTier(ALL_LOYALTY_TIERS); changeQueue("all");
+      }}>Clear filters</button>}
+      {data && <span className="si-result">{filtered.length} of {rows.length} guests</span>}
+    </div>
+    <div className="guest-management-grid">
+      <section className="guest-directory si-box si-list" aria-label="Guest directory">
+        <InboxHeader icon={ContactRound} title="Guest directory" hint="By name" />
         {error && <div className="guest-workspace-feedback" role="alert"><p>{data ? "Could not refresh the directory. Showing the last loaded results." : error}</p>
           <button type="button" className="btn btn-soft" onClick={() => void refresh()}>Retry directory</button>
         </div>}
-        <div className="guest-directory-list">
-          {loading && !data && <div className="guest-workspace-feedback"><HavenSkeletonList lines={5} /></div>}
-          {data && <table aria-label="Guests">
-            <thead><tr><th scope="col">Guest</th><th scope="col" className="guest-tier-col">Loyalty</th>
-              <th scope="col">Stay status</th><th scope="col" className="guest-last-col">Last checkout</th></tr></thead>
-            <tbody>{page.rows.map(row => {
-              const { guest } = row;
-              const name = String(guest.name || "Unnamed guest");
-              const lastFour = String(guest.phone ?? "").replace(/\D/g, "").slice(-4);
-              const stay = stayStatus(row);
-              const isSelected = guest.id === selected?.guest.id;
-              return <tr key={guest.id} data-selected={isSelected}
-                onClick={event => selectProfile(guest.id, event.currentTarget.querySelector("button"))}>
-                <td><button type="button" className="guest-directory-person" aria-current={isSelected ? "true" : undefined}>
-                  <GuestAvatar name={name} />
-                  <span><span className="guest-directory-name"><strong>{name}</strong><GuestFlagBadges flags={row.flags} /></span>
-                    <small className="guest-directory-contact">{guest.email || guest.id}</small>
-                    <small className="guest-directory-id">{guest.id}{lastFour.length === 4 && ` · •••• ${lastFour}`}</small>
-                  </span>
-                </button></td>
-                <td className="guest-tier-col"><GuestLoyalty guest={guest} /></td>
-                <td><StatusBadge status={stay.status} label={stay.label} showIcon={false} />{stay.detail && <small>{stay.detail}</small>}</td>
-                <td className="guest-last-col">{guestDate(row.lastCheckout)}</td>
-              </tr>;
-            })}</tbody>
-          </table>}
+        {loading && !data && <div className="guest-workspace-feedback"><HavenSkeletonList lines={5} /></div>}
+        {data && <div className="si-entries">
+          {page.rows.map(row => {
+            const { guest } = row;
+            const name = String(guest.name || "Unnamed guest");
+            const lastFour = String(guest.phone ?? "").replace(/\D/g, "").slice(-4);
+            const stay = stayStatus(row);
+            const context = stay.detail || (row.lastCheckout ? `Last stay · ${guestDate(row.lastCheckout)}` : guest.email);
+            return <div key={guest.id}>
+              <InboxEntry selected={guest.id === selected?.guest.id} onSelect={button => selectProfile(guest.id, button)}
+                icon={<GuestAvatar name={name} />}
+                title={<span className="guest-directory-name">{name}<GuestFlagBadges flags={row.flags} /></span>}
+                subtitle={<>{context && <span>{context} · </span>}<GuestLoyalty guest={guest} />
+                  <span className="guest-directory-id">{guest.id}{lastFour.length === 4 && ` · •••• ${lastFour}`}</span></>}
+                status={<StatusBadge status={stay.status} label={stay.label} showIcon={false} size="sm" />} />
+            </div>;
+          })}
+        </div>}
           {data && page.total === 0 && <div className="guest-workspace-feedback guest-directory-empty">
             <h3>{activeFilters ? "No guests match these filters" : "No guest records"}</h3>
             {activeFilters && <p>Try another search or clear the filters.</p>}
           </div>}
-        </div>
-        {data && <footer className="guest-directory-footer">
-          <TablePagination {...page} onPageChange={page.setPage} noun="guests" />
-          {activeFilters && <button type="button" className="btn btn-soft" onClick={() => {
-            setSearch(""); setQueue("all"); setTier(ALL_LOYALTY_TIERS); page.setPage(1);
-          }}>Clear filters</button>}
-        </footer>}
+        {data && page.total > 0 && <TablePagination {...page} onPageChange={page.setPage} noun="guests" />}
       </section>
       <aside className="guest-profile-rail" aria-label="Guest profile">
         <button ref={backButton} type="button" className="btn btn-soft guest-back" onClick={backToDirectory}>

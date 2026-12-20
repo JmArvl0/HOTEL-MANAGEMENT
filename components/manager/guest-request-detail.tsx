@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, Boxes, CheckCircle2, Clock3, History, MessageSquareText, X } from "lucide-react";
+import { Boxes, CheckCircle2, Clock3, History, MessageSquareText, X } from "lucide-react";
 import { BookingReference } from "@/components/front-desk/booking-reference";
 import { RoomPopover } from "@/components/front-desk/room-presentation";
 import type { Role } from "@/lib/types";
@@ -32,15 +32,14 @@ export function RequestSignals({ batch }: { batch: Submission }) {
   return <span className="rq-signals">
     {batch.overdue && <span data-tone="out">Overdue</span>}
     {batch.escalated && <span data-tone="low">Escalated</span>}
-    {["high", "urgent", "critical"].includes(batch.priority) && <span data-tone="out">{display(batch.priority)} priority</span>}
+    {batch.highPriority && <span data-tone="out">{display(batch.priority)} priority</span>}
     {batch.blocked && <span data-tone="out">Out of stock</span>}
   </span>;
 }
 
-export function RequestDetail({ batch, role, onBack, decide, progress, canEscalate, disabled, showStock, stockLoading, saving }: {
+export function RequestDetail({ batch, role, decide, progress, canEscalate, disabled, showStock, stockLoading, saving }: {
   batch: Submission;
   role: Role;
-  onBack: () => void;
   decide: (task: RequestTask) => void;
   progress: (item: StaffRequest, action: "start" | "complete") => void;
   canEscalate: boolean;
@@ -60,20 +59,18 @@ export function RequestDetail({ batch, role, onBack, decide, progress, canEscala
     batch.fulfilled ? "Fulfilled" : batch.queue === "done" ? "No further action" :
     batch.blocked ? "Replenish before completion" : batch.working ? batch.working + " in progress" : "Ready for service";
   return <section className="rq-detail" aria-label="Selected submission">
-    <div className="rq-scroll">
-      <button type="button" className="rq-back rq-link" onClick={onBack}><ArrowLeft size={16} />Back to requests</button>
+    <div className="rq-body">
       <div className="rq-identity">
-        <div className="rq-between">
-          <span className="rq-room">{batch.guest ? batch.room : "Housekeeping"}</span>
+        <div className="rq-room">
+          <h2 aria-live="polite" tabIndex={-1}>{batch.room}</h2>
           <span className="rq-approval" data-tone={batch.approval}>{approvalLabels[batch.approval]}</span>
+          <RequestSignals batch={batch} />
         </div>
-        <h2 tabIndex={-1}>{batch.guest || batch.room}</h2>
+        {batch.guest && <p><strong>{batch.guest}</strong> <small>{batch.items[0].reservation?.room_type}</small></p>}
         <div className="rq-meta">
           <BookingReference code={batch.code} />
           <span><Clock3 size={13} aria-hidden />{hotelTime.format(Date.parse(stamp))}</span>
         </div>
-        {batch.booking && <small>Booking {batch.booking}{batch.items[0].reservation?.room_type && " · " + batch.items[0].reservation.room_type}</small>}
-        <RequestSignals batch={batch} />
       </div>
       {batch.notes.length > 0 && <div className="rq-note">
         <strong><MessageSquareText size={15} />Guest instructions</strong>
@@ -92,11 +89,12 @@ export function RequestDetail({ batch, role, onBack, decide, progress, canEscala
           const blocked = line.supply?.state === "out";
           return <article className="rq-item" key={item.id}>
             <div className="rq-between">
-              <strong>{title}{quantity && <span className="rq-count">×{quantity}</span>}</strong>
-              {routed && <span className="rq-state" data-tone={item.status}>{display(item.status)}</span>}
+              <div>
+                <strong>{title}{quantity && <span className="rq-count">×{quantity}</span>}</strong>
+                <small>{display(item.department)}{routed && " · " + display(item.status)}{open && item.due_at && " · Due " + hotelTime.format(Date.parse(item.due_at))}</small>
+              </div>
+              {showStock && open && item.inventory_item_id && <StockHint line={line} loading={stockLoading} />}
             </div>
-            <small>{display(item.department)}{open && item.due_at && " · Due " + hotelTime.format(Date.parse(item.due_at))}</small>
-            {showStock && open && item.inventory_item_id && <StockHint line={line} loading={stockLoading} />}
             {blocked && <small data-tone="out">Restock this item before marking it complete.</small>}
             {item.escalation_status === "escalated" && <small data-tone="low">Escalated to Manager</small>}
             {(work || escalate) && <div className="rq-actions">
@@ -116,6 +114,7 @@ export function RequestDetail({ batch, role, onBack, decide, progress, canEscala
       </div>}
       <details className="rq-history">
         <summary><History size={15} />Activity history</summary>
+        {batch.booking && <div className="rq-between"><span>Booking</span><strong>{batch.booking}</strong></div>}
         {events.map(event => <div className="rq-between" key={event.label + event.at}>
           <span>{event.label}</span><time>{hotelTime.format(event.at)}</time>
         </div>)}

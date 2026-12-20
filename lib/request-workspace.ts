@@ -24,12 +24,17 @@ export const display = (value: string) => value.replaceAll("_", " ").replace(/^.
 export const hotelTime = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" });
 export const clockTime = new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", timeStyle: "short" });
 
+export function waitDuration(start: number, now: number) {
+  const mins = Math.floor((now - start) / 60000);
+  if (!Number.isFinite(mins) || mins < 1) return "";
+  if (mins < 60) return `${mins} min`;
+  if (mins >= 1440) return `${Math.floor(mins / 1440)}d`;
+  return Math.floor(mins / 60) + "h" + (mins % 60 ? " " + (mins % 60) + "m" : "");
+}
+
 export function elapsed(created: string, now: number) {
-  const mins = Math.floor((now - Date.parse(created)) / 60000);
-  if (!Number.isFinite(mins) || mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
-  if (mins >= 1440) return `${Math.floor(mins / 1440)}d ago`;
-  return [Math.floor(mins / 60) + "h", mins % 60 ? (mins % 60) + "m" : "", "ago"].filter(Boolean).join(" ");
+  const duration = waitDuration(Date.parse(created), now);
+  return duration ? duration + " ago" : "Just now";
 }
 
 // The portal repeats a shared description on each line. Only its generated
@@ -86,14 +91,15 @@ export function requestQueue(requests: StaffRequest[], role: Role, stock: Return
     const priority = Math.max(-1, ...outstanding.map(({ item }) => Math.max(priorityLevels.indexOf(item.priority), priorityLevels.indexOf(item.severity ?? ""))));
     const escalated = outstanding.some(line => line.item.escalation_status === "escalated");
     const blocked = outstanding.some(line => line.supply?.state === "out");
-    const attention = priority >= 2 || overdue || escalated;
+    const highPriority = priority >= 2;
+    const attention = highPriority || overdue || escalated;
     const preview = (active.length ? active : lines).map(line => line.quantity ? `${line.title} ×${line.quantity}` : line.title).join(" · ");
     const notes = [...new Set((active.length ? active : lines).map(line => line.note).filter(Boolean))];
     const search = [code, batch.key, room, guest, booking, preview, ...lines.flatMap(({ item }) =>
       [item.id, item.request, item.request_type, display(item.department)])].join(" ").toLowerCase();
     return {
       ...batch, approval, code, room, guest, booking, lines, active, approved, pending, done, working, queue, overdue, blocked,
-      escalated, attention, preview, notes, search, priority: priorityLevels[priority],
+      escalated, highPriority, attention, preview, notes, search, priority: priorityLevels[priority],
       fulfilled: approved.length > 0 && done === approved.length && !pending.length,
       age: elapsed(first.created_at, now),
     };
