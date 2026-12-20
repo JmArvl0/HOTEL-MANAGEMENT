@@ -51,7 +51,7 @@ export async function buildExplainContext(type: ExplainType, focus?: string): Pr
       };
     }
     case "inventory": {
-      const forecast = forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today });
+      const forecast = forecastInventory({ items: inputs.inventoryItems, movements: inputs.movements, today, reservations: inputs.reservations });
       return {
         label: EXPLAIN_LABELS.inventory,
         method: forecast.method,

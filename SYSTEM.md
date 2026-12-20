@@ -2595,7 +2595,14 @@ tasks deduplicated. Cleaning and guest-request labor is estimated by task type w
 history supports each required category);
 **inventory demand** (three full Manila dates, based on recorded usage within eligible closed
 days. The forecast, projected shortage and reorder quantity retain the ledger's two-decimal
-precision. Gaps stay unrecorded and stock at the reorder threshold is visible independently);
+precision. Gaps stay unrecorded and stock at the reorder threshold is visible independently.
+Since 2026-12-19 (branch `task-22-supplies-guests`, model `inventory-v5`) the forecast follows
+guests: use per guest-night on the recorded days × guests already booked for the next 3 nights
+(party size from `reservations.guests`, a missing size counts as one; past nights include
+checked-out stays). An item whose recorded days covered fewer than 10 guest-nights keeps the
+plain daily average, and the view says which basis each item uses. The Inventory view adds one
+plain sentence comparing guests booked with the usual guests per night. The Manager home
+"stock shortage forecast" count still uses the plain daily average);
 **maintenance recurring-issue risk** (90-day history with cancelled orders removed, trend
 compared across two completed 30-day periods, and named equipment when the order matches one
 registered asset in the same room). `runner.ts` orchestrates the four,
