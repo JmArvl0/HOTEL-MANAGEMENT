@@ -17,9 +17,9 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
   const guest=(await q("insert into guests(name,email,user_account_id) values('Test guest',$1,$2) returning id",[tag+'@example.invalid',roleIds.guest]))[0].id;
   const type='HK-test-'+tag;await q("insert into room_types(name,description,max_guests,beds,base_rate) values($1,'Isolated test',2,'Twin',100)",[type]);
   const room=(await q("insert into rooms(number,floor,type,rate,status,housekeeping) values($1,1,$2,100,'occupied','clean') returning id",['HK-'+tag,type]))[0].id;
-  const res=(await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total) values($1,$2,'Test guest',$3,$4,$5,current_date-1,current_date+1,'checked_in',0) returning id",[guest,roleIds.guest,room,'HK-'+tag,type]))[0].id;
+  const res=(await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total) values($1,$2,'Test guest',$3,$4,$5,hotel_today()-1,hotel_today()+1,'checked_in',0) returning id",[guest,roleIds.guest,room,'HK-'+tag,type]))[0].id;
   await q("insert into invoices(reservation_id,guest_name,amount,paid,balance,status) values($1,'Test guest',0,0,0,'paid')",[res]);
-  await q("insert into reservation_room_assignments(reservation_id,room_id,check_in,check_out,status) values($1,$2,current_date-1,current_date+1,'active')",[res,room]);
+  await q("insert into reservation_room_assignments(reservation_id,room_id,check_in,check_out,status) values($1,$2,hotel_today()-1,hotel_today()+1,'active')",[res,room]);
   await q("update hotel_operational_policies set housekeeping_inspection_required=true where key='default'");
   await q("update hotel_automation_settings set automatic_checkout_folio_enabled=true where key='default'");
   const preliminary=(await call('accounting_generate_document',['folio',res,null,randomUUID(),roleIds.front_desk]))[0].result;
@@ -58,7 +58,7 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
   state=(await q('select housekeeping from rooms where id=$1',[room]))[0];check('start updates room to cleaning',state.housekeeping==='cleaning');
   await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.housekeeping],'INSPECTION_ALREADY_RECORDED');
   await call('housekeeping_complete_task',[task.id,JSON.stringify({bed_and_linen:true,bathroom:true,amenities:true,safety_check:true}),'Isolated completion',roleIds.housekeeping]);
-  state=(await q('select housekeeping,public.room_is_sellable(id,current_date,null) as sellable from rooms where id=$1',[room]))[0];
+  state=(await q('select housekeeping,public.room_is_sellable(id,hotel_today(),null) as sellable from rooms where id=$1',[room]))[0];
   // Same-day sale no longer waits for housekeeping (20261209050000); assignment and check-in still do.
   check('completed cleaning waits for inspection but stays sellable for same-day booking',state.housekeeping==='inspection'&&state.sellable===true);
   await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.front_desk],'HOUSEKEEPING_INSPECTION_FORBIDDEN');
@@ -68,7 +68,7 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
   await call('housekeeping_start_task',[reclean.id,roleIds.housekeeping]);
   await call('housekeeping_complete_task',[reclean.id,'{}','Reclean complete',roleIds.housekeeping]);
   await call('housekeeping_inspect_task',[reclean.id,'passed',null,randomUUID(),roleIds.housekeeping]);
-  state=(await q('select status,housekeeping,public.room_is_sellable(id,current_date,null) as sellable from rooms where id=$1',[room]))[0];
+  state=(await q('select status,housekeeping,public.room_is_sellable(id,hotel_today(),null) as sellable from rooms where id=$1',[room]))[0];
   check('passed inspection makes room available clean and sellable',state.status==='available'&&state.housekeeping==='clean'&&state.sellable===true);
   const original=(await q('select inspection_status from housekeeping_tasks where id=$1',[task.id]))[0];check('reclean preserves original failed inspection history',original.inspection_status==='failed');
   await q("update rooms set status='occupied' where id=$1",[room]);
@@ -328,15 +328,15 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
    // Earlier steps committed, so this fixture runs in its own rolled-back transaction.
    await q('begin');
    const legacyRoom=(await q("insert into rooms(number,floor,type,rate,status,housekeeping) values($1,1,$2,100,'available','clean') returning id",['LEG-'+tag,type]))[0].id;
-   const legacy=(await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total,checked_out_at) values($1,$2,'Test guest',$3,$4,$5,current_date-2,current_date-1,'checked_out',0,now()) returning id",[guest,roleIds.guest,legacyRoom,'LEG-'+tag,type]))[0].id;
+   const legacy=(await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total,checked_out_at) values($1,$2,'Test guest',$3,$4,$5,hotel_today()-2,hotel_today()-1,'checked_out',0,now()) returning id",[guest,roleIds.guest,legacyRoom,'LEG-'+tag,type]))[0].id;
    await q("insert into audit_logs(user_id,action,entity_type,entity_id,before_data,after_data) values($1,'reservation_checkout','reservation',$2,'{}'::jsonb,'{\"folioState\":\"settled\"}'::jsonb)",[roleIds.front_desk,legacy]);
    await rejected('front_desk_recover_departure_turnover',[legacy,roleIds.housekeeping],'HOTEL_FORBIDDEN');
    await q('savepoint legacy_occupied');
-   await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total) values($1,$2,'Occupant',$3,$4,$5,current_date-1,current_date+1,'checked_in',0)",[guest,roleIds.guest,legacyRoom,'LEG-'+tag,type]);
+   await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total) values($1,$2,'Occupant',$3,$4,$5,hotel_today()-1,hotel_today()+1,'checked_in',0)",[guest,roleIds.guest,legacyRoom,'LEG-'+tag,type]);
    await rejected('front_desk_recover_departure_turnover',[legacy,roleIds.front_desk],'ROOM_IN_USE');
    await q('rollback to savepoint legacy_occupied');
    // Audit history is immutable, so an unrecorded departure is a separate checked-out stay with no audit row.
-   const unrecorded=(await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total,checked_out_at) values($1,$2,'Test guest',$3,$4,$5,current_date-3,current_date-2,'checked_out',0,now()) returning id",[guest,roleIds.guest,legacyRoom,'LEG-'+tag,type]))[0].id;
+   const unrecorded=(await q("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total,checked_out_at) values($1,$2,'Test guest',$3,$4,$5,hotel_today()-3,hotel_today()-2,'checked_out',0,now()) returning id",[guest,roleIds.guest,legacyRoom,'LEG-'+tag,type]))[0].id;
    await rejected('front_desk_recover_departure_turnover',[unrecorded,roleIds.front_desk],'DEPARTURE_NOT_RECORDED');
    const recovery=(await call('front_desk_recover_departure_turnover',[legacy,roleIds.front_desk]))[0].result;
    const legacyTasks=await q("select id,status,checkout_approval_id from housekeeping_tasks where source_type='checkout' and source_id=$1 and task_type='checkout_cleaning' and status<>'cancelled'",[legacy]);
