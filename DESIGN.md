@@ -53,6 +53,10 @@ confirmation centered. Use anchored quantity controls for towels and pillows.
 Show password requirements with the new password. Put live match feedback
 directly below the confirmation input and keep space for it while typing.
 The count describes rule completion only.
+Guest reviews in the booking flow use `components/booking/booking-trust`: amber
+stars (#b45309), a Playfair score, white 12px cards, a sideways snap row on
+phones. Ways to pay sit under the booking terms as small bordered chips with the
+GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 Room search results on phones use compact cards (108px photo beside the
 name and facts) under a sticky results bar with 44px bed and availability

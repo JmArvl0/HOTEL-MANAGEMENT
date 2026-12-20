@@ -1119,6 +1119,11 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    more than one kind exists) and hide sold-out types; filters are client-only (`RoomOrder`). On
    phones (≤640px) the results bar sticks under the header and each type is a compact card
    (small photo beside name and facts, no description). The
+   Unavailable with booking disabled (details page redirects them back to search). Search
+   and room pages show completed-stay reviews (`lib/stay-reviews.getBookingReviews`: newest 500,
+   average per room type and hotel-wide, newest three comments, names masked, low ratings not
+   filtered out; nothing shown when there are no reviews) and the ways to pay: GCash/Maya for the
+   online deposit (hidden when deposits are off) and card or cash at the hotel. The
    hotel day for the same-day rule comes from the `hotel_timezone` policy, matching
    `hotel_today(policy)`. **The SQL gates apply the same four
    predicates**: every inventory count in Postgres goes through `room_is_sellable(room_id,

@@ -15,6 +15,8 @@ import { BackButton } from "@/components/booking/back-button";
 import { RoomResults } from "@/components/booking/room-results";
 import { RoomFocus } from "@/components/booking/room-focus";
 import { calculateNights, bookingGuestCapacity, getDepositPolicy, getAvailability, getRoomCatalog, parseSearchIntent, type AvailableRoomType, type RoomTypeSummary } from "@/lib/booking";
+import { GuestReviews, PaymentMethods } from "@/components/booking/booking-trust";
+import { getBookingReviews } from "@/lib/stay-reviews";
 import "./search.css";
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -32,7 +34,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const timeZone = await getBookingTimezone();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
   const intent = parseSearchIntent(raw, today);
-  const [depositPolicy, operationalPolicy] = await Promise.all([getDepositPolicy(), getOperationalPolicy()]);
+  const [depositPolicy, operationalPolicy, reviews] = await Promise.all([getDepositPolicy(), getOperationalPolicy(), getBookingReviews()]);
   const priceTerms = roomPriceTerms(operationalPolicy, intent.mode === "availability" ? intent.checkIn : undefined, today);
   let rooms: (AvailableRoomType | RoomTypeSummary)[] = [];
   let lookupError: string | undefined;
@@ -121,12 +123,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {lookupError && <p className="booking-results__count">{availability ? "Availability unavailable" : "Room catalog unavailable"}</p>}
         <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError}
           retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details}
-          resultSummary={resultSummary} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} />
+          resultSummary={resultSummary} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} ratings={reviews.byType} />
+
+        <GuestReviews id="search-reviews" title="What guests say" summary={reviews.hotel} reviews={reviews.latest} />
 
         <aside className="booking-help" aria-label="Booking help">
           <div>
             <h2>Before you book</h2>
             <p>{availability ? "Your room is held only after you submit guest details. You’ll see the deposit and payment terms before you submit." : "Choose your dates and guest count to see available rooms, stay totals and estimated deposits."}</p>
+            <PaymentMethods online={depositPolicy.enabled} />
           </div>
           <div>
             <Link href="/booking-policy">Deposit &amp; cancellation terms <ArrowRight size={16} aria-hidden="true" /></Link>
