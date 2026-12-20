@@ -26,7 +26,7 @@
 .booking-page .nav-links a:hover:after,.booking-page .nav-links a[aria-current="page"]:after{transform:scaleX(1)}
 .booking-page .nav-links a[aria-current="page"]{font-weight:700}
 .booking-page .landing-actions{display:flex;align-items:center;gap:10px}
-.booking-page .sign-in-link{display:inline-flex;align-items:center;min-height:40px;padding:9px 18px;border:1px solid #ffffff70;border-radius:99px;color:inherit;background:#ffffff12;font-size:12px}
+.booking-page .sign-in-link{display:inline-flex;align-items:center;min-height:44px;padding:9px 18px;border:1px solid #ffffff70;border-radius:99px;color:inherit;background:#ffffff12;font-size:12px}
 .booking-page .landing-nav.is-scrolled .sign-in-link{border-color:var(--search-line);background:#fff}
 .booking-page .btn-nav-cta{min-height:42px;border-radius:99px;background:#f3f3f3;color:var(--search-ink);padding:10px 20px}
 .booking-page .btn-nav-cta:hover{background:#f3f3f3;color:var(--search-ink)}

@@ -60,6 +60,11 @@ GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
 The stay calendar shows each day's lowest nightly rate under the date (10.5px,
 pine green) and “Full” in amber with the date struck through; day cells grow to
 50px rounded squares when prices are on and a one-line legend sits above Cancel.
+Booking flow accessibility floor (2026-12-19): `components/booking/booking-a11y.css`
+is loaded by every booking page; it stops motion under reduced motion and keeps
+header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
+(axe WCAG 2.2 AA, 44px targets, focus rings, reduced motion; first pass found
+no axe violations).
 Narrow layouts stack the room/photo, use a two-column booking timeline and
 Room search results on phones use compact cards (108px photo beside the
 name and facts) under a sticky results bar with 44px bed and availability
