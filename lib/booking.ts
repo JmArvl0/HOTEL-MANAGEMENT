@@ -3,6 +3,7 @@ import { calendarDate, isCalendarDate, integerInput, phoneInput, localTimePatter
 import { z } from "zod";
 import { fleetOptionsSchema, validateFleetVehiclePreference } from "@/lib/fleet-pickup-input";
 import { formatPeso } from "@/lib/format";
+import { promoCodeInput } from "@/lib/promo-codes";
 import { supabase } from "@/lib/supabase";
 import { readAllRows } from "@/lib/read-all-rows";
 import { nightlyRates, stayTotal, uniformRate, fromRate, type RatePlan } from "@/lib/rate-plans";
@@ -105,6 +106,7 @@ export type TransportationPreferencesInput = z.infer<typeof transportationPrefer
 
 export const guestDetailsSchema = z.object({
   breakfastOfferId: z.string().uuid().optional(),
+  promoCode: promoCodeInput.optional(),
   roomId: z.string().min(1).max(100).optional(),
   holdToken: z.string().uuid().optional(),
   roomType: z.string().min(1).max(100),

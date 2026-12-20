@@ -4,7 +4,7 @@ const historyKey = "havenGuestDetailsEntry";
 const maxDrafts = 5;
 const fields = [
   "firstName", "lastName", "email", "address", "nationality", "expectedArrival", "noArrival",
-  "breakfast", "specialRequests", "needRide", "serviceType", "pickupLocation", "dropoffLocation",
+  "breakfast", "promoCode", "specialRequests", "needRide", "serviceType", "pickupLocation", "dropoffLocation",
   "returnLocation", "pickupDate", "pickupTime", "returnDate", "returnTime", "passengerCount",
   "rideNote", "vehicleSeats", "luggageCount", "sharingEnabled",
 ] as const;

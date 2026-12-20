@@ -97,6 +97,30 @@ export const fromRate = (baseRate: number | string, plans: RatePlan[]) => {
   return Math.min(...candidates);
 };
 
+/** A booking's frozen nights, its promo discount, and the date from which nights have no discount. */
+export type FrozenStay = { nightly_rates: unknown; discount_amount?: number | string | null; promo_snapshot?: unknown };
+
+/**
+ * What the guest pays for each night: the frozen rate less its share of the promo discount.
+ * Mirrors `promo_net_night`. Rounding is cumulative, so the shares add up to the discount.
+ */
+export function netFrozenRates(stay: FrozenStay): NightlyRate[] {
+  const nights = parseFrozenRates(stay.nightly_rates);
+  const discount = Math.round(Number(stay.discount_amount ?? 0) * 100);
+  const until = (stay.promo_snapshot as { discountedTo?: string } | null | undefined)?.discountedTo;
+  if (!(discount > 0) || !until) return nights;
+  const cents = (rate: number) => Math.round(rate * 100);
+  const total = nights.reduce((sum, night) => night.date < until ? sum + cents(night.rate) : sum, 0);
+  let before = 0;
+  return [...nights].sort((a, b) => a.date.localeCompare(b.date)).map((night) => {
+    if (night.date >= until || total <= 0) return night;
+    const after = before + cents(night.rate);
+    const share = Math.round(discount * after / total) - Math.round(discount * before / total);
+    before = after;
+    return { date: night.date, rate: (cents(night.rate) - share) / 100 };
+  });
+}
+
 /**
  * Parse a frozen nightly_rates jsonb array (from booking_holds/reservations).
  * Legacy rows have null → empty array; callers fall back to a base-rate display.

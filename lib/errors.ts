@@ -61,7 +61,8 @@ const labels: Record<string, string> = {
   amount: "the amount", actualCash: "the counted cash", settledAmount: "the settled amount", quantity: "the quantity", unitCost: "the unit cost", nightlyRate: "the nightly rate",
   method: "a payment method", reference: "the transaction reference", source: "a booking source", role: "an available role", status: "an available status",
   rating: "a rating", comment: "your review", review: "your review", message: "a message", decision: "a decision", priority: "a priority", label: "a label",
-  alt: "a photo description", imageKind: "a photo category", hotelTimezone: "the hotel time zone", startDate: "a start date", endDate: "an end date",
+  alt: "a photo description", imageKind: "a photo category", hotelTimezone: "the hotel time zone", discountValue: "the discount", minNights: "the minimum nights", minRoomAmount: "the minimum room charge", maxUses: "the total uses", maxUsesPerGuest: "the uses per guest",
+  bookFrom: "the first booking day", bookTo: "the last booking day", stayFrom: "the first night", stayTo: "the last night", startDate: "a start date", endDate: "an end date",
 };
 const internalField = /^(?:id|.*Id|.*Token|token|version|.*Version|idempotencyKey|attemptId)$/;
 

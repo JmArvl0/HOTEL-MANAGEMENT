@@ -544,17 +544,20 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, excep
         // otherwise. Preview only — the exception RPC stamps the real financials.
         const rates = targetNightlyRates.map((night) => night.rate);
         const uniform = rates.length > 0 && rates.every((rate) => rate === rates[0]);
-        const previewTotal = rates.length > 0
+        const roomCharge = rates.length > 0
           ? round2(rates.reduce((sum, rate) => sum + rate, 0))
           : targetRate !== null ? round2(Number(targetRate) * nights) : null;
-        if (previewTotal === null) return null;
+        if (roomCharge === null) return null;
+        // A promo code keeps the discount agreed at booking.
+        const discount = Number(reservation.discount_amount || 0);
+        const previewTotal = round2(Math.max(0, roomCharge - discount));
         const previewDiff = round2(previewTotal - Number(reservation.total || 0));
         const payer = roomTypeChangeResponsibility(requestedReasonCode);
         return (
           <small className="arrival-exception-hint">
             {uniform
-              ? <>Target rate {moneyExact(rates[0])} × {nights} night{nights === 1 ? "" : "s"} = {moneyExact(previewTotal)}</>
-              : <>{nights} night{nights === 1 ? "" : "s"} at varying rates ({moneyExact(Math.min(...rates))}–{moneyExact(Math.max(...rates))}) = {moneyExact(previewTotal)}</>}{" "}
+              ? <>Target rate {moneyExact(rates[0])} × {nights} night{nights === 1 ? "" : "s"} = {moneyExact(roomCharge)}</>
+              : <>{nights} night{nights === 1 ? "" : "s"} at varying rates ({moneyExact(Math.min(...rates))}–{moneyExact(Math.max(...rates))}) = {moneyExact(roomCharge)}</>}{discount > 0 && <>, {moneyExact(previewTotal)} after the promo discount</>}{" "}
             vs the agreed total {moneyExact(reservation.total)} —{" "}
             {payer === "hotel"
               ? previewDiff > 0 ? `the hotel absorbs ${moneyExact(previewDiff)}; the guest keeps the agreed price.` : "no guest charge; the guest keeps the agreed price."

@@ -54,6 +54,9 @@ export const canViewAccountingLedger = (role: Role) => ["owner", "manager"].incl
 // proposes rates; only Owner/Admin decide them (or set rates directly).
 export const canSetRoomTypeRate = (role: Role) => role === "owner" || role === "admin";
 export const canProposeRoomTypeRate = (role: Role) => role === "manager";
+// Promo codes change what guests pay, so they follow the same split.
+export const canProposePromoCode = canProposeRoomTypeRate;
+export const canReviewPromoCode = canSetRoomTypeRate;
 export const canReviewManagerApprovals = (role: Role) => role === "manager";
 export const canRequestManagerApproval = (role: Role) => ["front_desk", "housekeeping", "maintenance"].includes(role);
 export const canRequestApprovalType = (role: Role, type: string) => {

@@ -13,6 +13,7 @@ import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
 import { getPreArrivalOptions } from "@/lib/inventory-request-options";
 import { getBreakfastChoice } from "@/lib/breakfast-server";
 import { breakfastOfferId } from "@/lib/breakfast";
+import { bookedPromo } from "@/lib/promo-codes";
 import "@/components/customer/breakfast-pass.css";
 import "./details.css";
 export default async function DetailsPage({searchParams}:{searchParams:Promise<Record<string,string|undefined>>}){
@@ -42,7 +43,8 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
  const initialArrival=usableHold?.expected_arrival??"";const initialTransport=usableHold?(usableHold.transportation_preferences as Parameters<typeof GuestDetailsForm>[0]["initialTransport"]):null;
   const policy=await getOperationalPolicy();
   const preArrival=await getPreArrivalOptions();
-  const quote = calculateReservationDeposit(room.subtotal, await getDepositPolicy());
+  const depositPolicy = await getDepositPolicy();
+  const quote = calculateReservationDeposit(room.subtotal, depositPolicy);
   if (!(await bookingCheckoutEnabled()) || quote.requiredDeposit <= 0) {
     return <BookingPageFrame session={session}><PaymentRecovery title="Online checkout unavailable" detail="Contact Front Desk for help reserving this room." /></BookingPageFrame>;
   }
@@ -61,6 +63,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
        checkInFrom={displayTime(policy.checkInTime)} defaults={defaults} initialRequests={initialRequests}
        initialArrival={initialArrival} initialTransport={initialTransport} preArrival={preArrival} breakfast={breakfast}
        initialBreakfast={Boolean(usableHold?.breakfast_snapshot || (offerFromSearch && offerFromSearch === breakfast?.id))}
+       initialPromo={usableHold && bookedPromo(usableHold)} depositPolicy={depositPolicy}
        intro={<>
          <h1>Guest details</h1>
          {session && selectedRoom && <p><strong>Room {selectedRoom.number} · {room.name}</strong></p>}
