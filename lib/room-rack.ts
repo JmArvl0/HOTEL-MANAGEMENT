@@ -62,36 +62,42 @@ export function unassignedArrivals(reservations: RackReservation[]): RackReserva
   return reservations.filter((r) => r.status === "confirmed" && !r.room_id);
 }
 
-/** Bars for one room row: stays overlapping the window, clamped to it. */
-export function barsForRoom(
+/** Resolve room-move segments once per window, even for large properties. */
+export function calendarBars(
   reservations: RackReservation[],
-  roomId: string,
   from: string,
   days: number,
   assignments?: RackAssignment[],
-): RackBar[] {
+): Map<string, RackBar[]> {
   const start = day(from);
+  const byId = new Map(reservations.map(r => [r.id, r]));
   const segmentRows = assignments?.flatMap(assignment => {
-    const reservation = reservations.find(row => row.id === assignment.reservation_id);
+    const reservation = byId.get(assignment.reservation_id);
     if (!reservation || assignment.status === "cancelled" || (!assignment.effective_from && assignment.status !== "active")) return [];
     return [{ ...reservation, room_id: assignment.room_id, check_in: assignment.effective_from ?? assignment.check_in,
       check_out: assignment.effective_to ?? assignment.check_out, segmentId: assignment.id, historyKnown: Boolean(assignment.effective_from) }];
   });
   const represented = new Set(segmentRows?.map(row => row.id));
   const rows = segmentRows ? [...segmentRows, ...reservations.filter(row => !represented.has(row.id))] : reservations;
-  return rows
-    .filter(
-      (r) =>
-        r.room_id === roomId && (r.status === "confirmed" || r.status === "checked_in" || ("segmentId" in r && r.status === "checked_out")) &&
+  const grouped = new Map<string, RackBar[]>();
+  for (const r of rows) {
+    if (!(r.room_id && (r.status === "confirmed" || r.status === "checked_in" || ("segmentId" in r && r.status === "checked_out")) &&
         day(r.check_out) > day(r.check_in) &&
         day(r.check_out) > start && day(r.check_in) < start + days * DAY_MS
-    )
-    .map((reservation) => {
-      const s = Math.max(0, Math.round((day(reservation.check_in) - start) / DAY_MS));
-      const e = Math.min(days, Math.round((day(reservation.check_out) - start) / DAY_MS));
-      return { reservation, start: s, span: Math.max(1, e - s), ...("segmentId" in reservation ? { segmentId: String(reservation.segmentId), historyKnown: "historyKnown" in reservation && Boolean(reservation.historyKnown) } : {}) };
-    })
-    .sort((a, b) => a.start - b.start);
+    )) continue;
+    const offset = Math.max(0, Math.round((day(r.check_in) - start) / DAY_MS));
+    const end = Math.min(days, Math.round((day(r.check_out) - start) / DAY_MS));
+    const bars = grouped.get(r.room_id) ?? [];
+    bars.push({ reservation: r, start: offset, span: Math.max(1, end - offset),
+      ...("segmentId" in r ? { segmentId: String(r.segmentId), historyKnown: "historyKnown" in r && Boolean(r.historyKnown) } : {}) });
+    grouped.set(r.room_id, bars);
+  }
+  for (const bars of grouped.values()) bars.sort((a, b) => a.start - b.start);
+  return grouped;
+}
+
+export function barsForRoom(reservations: RackReservation[], roomId: string, from: string, days: number, assignments?: RackAssignment[]) {
+  return calendarBars(reservations, from, days, assignments).get(roomId) ?? [];
 }
 
 export type CellBlock = { ok: true } | { ok: false; reason: string };
@@ -104,7 +110,7 @@ export function assignableCell(
 ): CellBlock {
   if (room.administratively_active === false) return { ok: false, reason: "Room is retired from inventory." };
   if (room.type !== reservation.room_type) return { ok: false, reason: `Needs a ${reservation.room_type} room.` };
-  if (room.status === "maintenance" || room.housekeeping === "reclean_required")
+  if (["maintenance", "out_of_service"].includes(room.status) || room.housekeeping === "reclean_required")
     return { ok: false, reason: "Room is out of service." };
   if (room.housekeeping !== "clean" || room.status !== "available")
     return { ok: false, reason: "Room is not ready — dispatch housekeeping first." };
@@ -207,7 +213,7 @@ export function roomBoardState(
 ): { state: RackBoardState; stay: RackReservation | null; upcoming: RackReservation | null } {
   if (
     room.administratively_active === false ||
-    room.status === "maintenance" ||
+    ["maintenance", "out_of_service"].includes(room.status) ||
     room.housekeeping === "reclean_required"
   )
     return { state: "out_of_service", stay: null, upcoming: null };
@@ -219,7 +225,10 @@ export function roomBoardState(
   // when its stored status/housekeeping still read clean+available. An
   // in-house stay keeps precedence above (the guest is physically there).
   if (blockedIds?.has(room.id)) return { state: "out_of_service", stay: null, upcoming: null };
+  if (room.status === "occupied") return { state: "occupied", stay: null, upcoming: null };
   if (linked) return { state: "reserved", stay: null, upcoming: linked };
+  if (room.housekeeping === "inspection" || room.housekeeping === "cleaning")
+    return { state: "dirty", stay: null, upcoming: null };
   if (room.status === "available" && room.housekeeping === "clean")
     return { state: "available", stay: null, upcoming: null };
   return { state: "reserved", stay: null, upcoming: null };
@@ -268,4 +277,23 @@ export function rackSummary(
     arrivalsToday: reservations.filter((r) => r.check_in.slice(0, 10) === today && r.status === "confirmed").length,
     departuresToday: reservations.filter((r) => r.check_out.slice(0, 10) === today && r.status === "checked_in").length,
   };
+}
+
+/** Room cards, counts and the current-condition column share this single pass. */
+export function roomOverview(rooms: RackRoom[], reservations: RackReservation[], today: string, blocked: Set<string>) {
+  const byRoom = new Map<string, RackReservation[]>();
+  for (const stay of reservations) {
+    if (!stay.room_id) continue;
+    const list = byRoom.get(stay.room_id) ?? [];
+    list.push(stay);
+    byRoom.set(stay.room_id, list);
+  }
+  return new Map(rooms.map(room => {
+    const stays = byRoom.get(room.id) ?? [];
+    const board = roomBoardState(room, stays, today, blocked);
+    const linked = board.stay ?? board.upcoming ?? linkedRoomStay(room.id, stays, today);
+    const next = stays.filter(r => r.status === "confirmed" && r.check_out.slice(0, 10) > today)
+      .sort((a, b) => a.check_in.localeCompare(b.check_in))[0];
+    return [room.id, { ...board, linked, next }] as const;
+  }));
 }

@@ -1,23 +1,24 @@
 "use client";
 
-import { BedDouble, Calendar, Crown, Layers, MoreHorizontal, Sparkles, User } from "lucide-react";
+import { BedDouble, ChevronDown, MoreHorizontal } from "lucide-react";
 import Image from "next/image";
-import { useId, useState, type CSSProperties } from "react";
-import { Modal } from "@/components/ui/Modal";
+import { useState } from "react";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
-import { roomPhotoNeedsDirectUrl, roomPrimaryPhoto } from "@/lib/room-images";
-import { groupRoomsByType, linkedRoomStay, roomBoardState, type RackBoardState, type RackReservation, type RackRoom } from "@/lib/room-rack";
+import { HavenEmptyState } from "@/components/ui";
+import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
+import { groupRoomsByType, type RackReservation, type RackRoom, type roomBoardState } from "@/lib/room-rack";
+import { housekeepingLabel, RoomPopover, roomReason, RoomStatus } from "./room-presentation";
 import styles from "./room-board.module.css";
 
-export type BoardAction = { label: string; hint?: string; onSelect: () => void };
-
-const HOUSEKEEPING_LABEL: Record<string, string> = {
-  clean: "Clean",
-  dirty: "Dirty",
-  cleaning: "Cleaning in progress",
-  inspection: "Inspection",
-  reclean_required: "Reclean required",
+export type BoardAction = {
+  label: string;
+  hint?: string;
+  onSelect: () => void;
+  primary?: boolean;
+  kind?: "check-in" | "check-out";
 };
+type BoardState = ReturnType<typeof roomBoardState>;
+type RoomEntry = BoardState & { linked?: RackReservation | null; next?: RackReservation };
 
 const stayDate = new Intl.DateTimeFormat("en-US", {
   month: "short", day: "numeric", year: "numeric", timeZone: "UTC",
@@ -30,263 +31,109 @@ export function roomCardStayDates(stay: RackReservation): string {
   return stayDate.formatRange(start, end);
 }
 
-function outOfServiceReason(room: RackRoom, blocked: boolean): string {
-  if (blocked) return "Maintenance-blocked";
-  if (room.administratively_active === false) return "Retired";
-  if (room.status === "maintenance") return "Maintenance";
-  return "Cleanup pending";
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function RoomCard({ room, entry, blocked, large, actions, onOpen, today }: {
+  room: RackRoom; entry: RoomEntry; blocked: boolean; large: boolean; actions: BoardAction[];
+  onOpen: (room: RackRoom, tab?: "housekeeping" | "maintenance") => void; today: string;
+}) {
+  const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
+  const [failedImage, setFailedImage] = useState("");
+
+  const { state, stay, upcoming, linked, next } = entry;
+  const reservation = stay ?? upcoming ?? linked;
+  const reason = roomReason(room, blocked);
+  const maintenance = blocked || ["maintenance", "out_of_service"].includes(room.status);
+  const tab = room.administratively_active === false ? undefined : maintenance ? "maintenance" : reason ? "housekeeping" : undefined;
+  const floor = `Floor ${room.floor ?? "—"}`;
+  const occupancy = { available: "Available", occupied: "Occupied", dirty: "Turnover due", reserved: "Reserved", out_of_service: "Out of service" }[state];
+  const guest = reservation?.guest_name || reservation?.confirmation_number;
+  const arrivalDue = next && next.check_in.slice(0, 10) <= today;
+  const primary: BoardAction = actions.find(action => action.primary) ?? {
+    label: tab === "maintenance" ? "View issue" : tab === "housekeeping" ? "Review turnover" : "Room details",
+    onSelect: () => onOpen(room, tab),
+  };
+  const photo = room.room_type_photo_url;
+  const housekeeping = housekeepingLabel(room.housekeeping);
+  const extra = next && next.id !== reservation?.id ? next : null;
+  const label = `Room ${room.number}, ${floor.toLowerCase()}, ${occupancy}, housekeeping ${housekeeping}${guest ? ", guest " + guest : ""}`;
+  return <article className={styles.card} data-variant={large ? "large" : "compact"} data-selected={!!anchor}>
+    <button type="button" className={styles.openRoom} aria-label={label} aria-haspopup="dialog" onClick={() => onOpen(room)} />
+    <div className={styles.heading}>
+      <h3>Room {room.number}</h3>
+      <button type="button" aria-label={`Room ${room.number} actions`} aria-haspopup="dialog" aria-expanded={!!anchor}
+        className={styles.menu} onClick={e => setAnchor(anchor ? null : e.currentTarget)}><MoreHorizontal size={18} aria-hidden="true" /></button>
+    </div>
+    <div className={styles.meta}>
+      <RoomTypeBadge name={room.type} colorKey={room.room_type_color} />
+      <span>{floor}{maintenance ? ` · ${reason}` : ""}</span>
+    </div>
+    {large && photo && photo !== failedImage && <div className={styles.photo}>
+      <Image fill src={photo} alt={`${room.type} room interior`} sizes="360px" unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={() => setFailedImage(photo)} />
+    </div>}
+    <div className={styles.status}><RoomStatus state={state} room={room} />
+      {!maintenance && reason && reason !== "Inactive inventory" && <span>{reason}</span>}
+    </div>
+    <div className={styles.stay}>
+      {reservation ? <>
+        <strong>{guest ?? "Guest"}</strong>
+        {arrivalDue && <span className={styles.due}>Arrival due{reason ? " · Room not ready" : ""}</span>}
+        {stay && stay.check_out.slice(0, 10) <= today && <span className={styles.due}>Checkout due</span>}
+        <span>{roomCardStayDates(reservation)}</span>
+      </> : state === "available" ? <span>Ready for check-in</span> : !reason && <span>Review occupancy</span>}
+    </div>
+    {large && <dl className={styles.facts}>
+      <div><dt>Housekeeping</dt><dd>{housekeeping}</dd></div>
+      {reservation?.confirmation_number && <div><dt>Booking</dt><dd>{reservation.confirmation_number}</dd></div>}
+      {stay && <div><dt>Checkout</dt><dd>{shortDate.format(new Date(stay.check_out))}</dd></div>}
+      <div><dt>Next arrival</dt><dd>{next ? <>{extra && `${extra.guest_name || extra.confirmation_number || "Guest"} · `}{shortDate.format(new Date(next.check_in))}</> : "None in view"}</dd></div>
+    </dl>}
+    <button className={styles.primary} type="button" data-action={primary.kind} onClick={primary.onSelect} aria-label={`${primary.label} · Room ${room.number}`}>
+      {primary.label.replace(/…$/, "")}
+    </button>
+    {anchor && <RoomPopover anchor={anchor} label={`Room ${room.number} — ${occupancy}`} onClose={() => setAnchor(null)}>
+      <strong>Room {room.number}</strong>
+      {[{ label: "Room details", onSelect: () => onOpen(room) }, ...actions].map(action =>
+        <button key={action.label} type="button" onClick={() => { setAnchor(null); anchor.focus(); action.onSelect(); }}>
+          {action.label}{action.hint && <small>{action.hint}</small>}
+        </button>)}
+    </RoomPopover>}
+  </article>;
 }
 
-const OCCUPANCY_LABEL: Record<RackBoardState, string> = {
-  available: "Available",
-  occupied: "Occupied",
-  dirty: "Turnover due",
-  reserved: "Reserved",
-  out_of_service: "Out of service",
+function RoomGroup({ group, ...board }: Omit<BoardProps, "rooms"> & { group: ReturnType<typeof groupRoomsByType>[number] }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const counts = { available: 0, occupied: 0, dirty: 0, reserved: 0, out_of_service: 0 };
+  for (const room of group.rooms) counts[board.entries.get(room.id)!.state]++;
+  return <section className="board-group" role="listitem" aria-label={`${group.type}, ${group.rooms.length} rooms`}>
+    <header className="board-group-head">
+      <button type="button" className="room-group-toggle" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
+        <ChevronDown size={16} aria-hidden="true" />{group.type}<span>{group.rooms.length}</span>
+      </button>
+      <ul className="board-group-breakdown" aria-label={`${group.type} condition`}>
+        {counts.available > 0 && <li className="breakdown-available">{counts.available} ready</li>}
+        {counts.occupied > 0 && <li className="breakdown-occupied">{counts.occupied} occupied</li>}
+        {counts.dirty > 0 && <li className="breakdown-dirty">{counts.dirty} turnover</li>}
+        {counts.reserved > 0 && <li className="breakdown-reserved">{counts.reserved} reserved</li>}
+        {counts.out_of_service > 0 && <li className="breakdown-out_of_service">{counts.out_of_service} out of service</li>}
+      </ul>
+    </header>
+    {!collapsed && <div className={styles.cards} data-layout={board.largeCards ? "large" : "compact"}>
+      {group.rooms.map(room => <RoomCard key={room.id} room={room} entry={board.entries.get(room.id)!} today={board.today}
+        large={board.largeCards} blocked={board.blockedRoomIds.has(room.id)} onOpen={board.onSelectRoom} actions={board.roomActions(room)} />)}
+    </div>}
+  </section>;
+}
+
+type BoardProps = {
+  rooms: RackRoom[]; today: string; entries: Map<string, RoomEntry>; blockedRoomIds: Set<string>; largeCards: boolean;
+  onSelectRoom: (room: RackRoom, tab?: "housekeeping" | "maintenance") => void;
+  roomActions: (room: RackRoom) => BoardAction[];
 };
 
-// The same measured curve clips the photo and draws the thin gold edge.
-const SIDE_CURVE = "M 77 0 C 90 2 100 11 100 20 C 100 31 87 41 87 51 C 87 63 96 70 96 79 C 96 89 88 98 70 100";
-const BOTTOM_CURVE = "M 100 77 C 93 91 83 100 70 100 C 59 100 50 88 38 89 C 25 89 13 99 0 85";
-
-function RoomCardPhoto({ room, large }: { room: RackRoom; large: boolean }) {
-  const curveId = useId();
-  const [failedUrls, setFailedUrls] = useState<string[]>([]);
-  const catalogUrl = room.room_type_photo_url;
-  const fallbackUrl = roomPrimaryPhoto(room.type);
-  const src = [catalogUrl, fallbackUrl].find((url) => url && !failedUrls.includes(url));
-  const photoAlt = src === catalogUrl ? `${room.type} room interior` : `Illustrative ${room.type} room interior`;
-
-  return (
-    <div className={styles.photo}>
-      <svg className={styles.edge} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <clipPath id={`${curveId}-side`} clipPathUnits="objectBoundingBox">
-            <path d={`${SIDE_CURVE} H 0 V 0 Z`} transform="scale(.01)" />
-          </clipPath>
-          <clipPath id={`${curveId}-bottom`} clipPathUnits="objectBoundingBox">
-            <path d={`${BOTTOM_CURVE} V 0 H 100 Z`} transform="scale(.01)" />
-          </clipPath>
-        </defs>
-        <path className={styles.sideEdge} d={SIDE_CURVE} vectorEffect="non-scaling-stroke" />
-        <path className={styles.bottomEdge} d={BOTTOM_CURVE} vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div
-        className={styles.photoSurface}
-        style={{ "--photo-side": `url("#${curveId}-side")`, "--photo-bottom": `url("#${curveId}-bottom")` } as CSSProperties}
-      >
-        {src ? (
-          <Image
-            src={src}
-            alt={photoAlt}
-            fill
-            sizes={large ? "(max-width: 680px) 100vw, 36vw" : "(max-width: 680px) 100vw, 320px"}
-            unoptimized={roomPhotoNeedsDirectUrl(src)}
-            onError={() => setFailedUrls((failed) => [...failed, src])}
-          />
-        ) : (
-          <div className={styles.photoPlaceholder} role="img" aria-label={`No photo available for ${room.type}`}>
-            <BedDouble aria-hidden="true" />
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function RoomCard({
-  room,
-  reservation,
-  state,
-  blocked,
-  selected,
-  large,
-  onSelect,
-  onActions,
-}: {
-  room: RackRoom;
-  reservation: RackReservation | null;
-  state: RackBoardState;
-  blocked: boolean;
-  selected: boolean;
-  large: boolean;
-  onSelect: () => void;
-  onActions: () => void;
-}) {
-  const occupancy = blocked ? "out_of_service" : state;
-  const housekeeping = HOUSEKEEPING_LABEL[room.housekeeping] ?? room.housekeeping.replaceAll("_", " ");
-  const guest = reservation?.guest_name?.trim();
-  const floor = room.floor == null || room.floor === "" ? "Floor not set" : `Floor ${room.floor}`;
-  const type = room.type || "Unspecified";
-
-  return (
-    <div className={styles.cardFrame}>
-      <article className={styles.card} data-variant={large ? "large" : "compact"} data-selected={selected}>
-        <button
-          type="button"
-          className={styles.openRoom}
-          aria-haspopup="dialog"
-          aria-label={`Room ${room.number}, ${floor.toLowerCase()}, ${OCCUPANCY_LABEL[occupancy]}, housekeeping ${housekeeping}${guest ? `, guest ${guest}` : ""}`}
-          onClick={onSelect}
-        />
-        <RoomCardPhoto room={room} large={large} />
-        <div className={styles.content}>
-          <div className={styles.summary}>
-            <div className={styles.heading}>
-              <RoomTypeBadge name={type} colorKey={room.room_type_color} className={styles.roomType} icon={<Crown aria-hidden="true" />} />
-              <button type="button" className={styles.menu} aria-label={`Room ${room.number} actions`} aria-haspopup="dialog" onClick={onActions}>
-                <MoreHorizontal aria-hidden="true" />
-              </button>
-            </div>
-            <h3 className={styles.number}>Room {room.number}</h3>
-            <div className={styles.statuses}>
-              <span className={styles.status} data-status={occupancy}>{OCCUPANCY_LABEL[occupancy]}</span>
-              <span className={styles.status} data-status={room.housekeeping}>
-                {room.housekeeping === "clean" && <Sparkles aria-hidden="true" />}
-                {housekeeping || "Unknown"}
-              </span>
-            </div>
-            <p className={styles.floor}>
-              <Layers aria-hidden="true" />
-              <span>{floor}{occupancy === "out_of_service" ? ` · ${outOfServiceReason(room, blocked)}` : ""}</span>
-            </p>
-            {!reservation && occupancy === "available" && <p className={styles.ready}>Ready for check-in</p>}
-          </div>
-          {reservation && (
-            <dl className={styles.details}>
-              <div className={styles.detail}>
-                <dt><User className={styles.detailIcon} aria-hidden="true" />Guest</dt>
-                <dd>{guest || "No guest assigned"}</dd>
-              </div>
-              <div className={styles.detail}>
-                <dt><Calendar className={styles.detailIcon} aria-hidden="true" />Stay dates</dt>
-                <dd>{roomCardStayDates(reservation)}</dd>
-              </div>
-            </dl>
-          )}
-        </div>
-      </article>
-    </div>
-  );
-}
-
-export function RoomActionSheet({
-  room,
-  state,
-  stay,
-  upcoming,
-  blocked,
-  actions,
-  onClose,
-}: {
-  room: RackRoom;
-  state: RackBoardState;
-  stay: RackReservation | null;
-  upcoming: RackReservation | null;
-  blocked: boolean;
-  actions: BoardAction[];
-  onClose: () => void;
-}) {
-  const occupancy = OCCUPANCY_LABEL[blocked ? "out_of_service" : state];
-  const guest = stay?.guest_name ?? upcoming?.guest_name ?? null;
-  return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      title={`Room ${room.number} — ${occupancy}`}
-      description={`${room.type} · Floor ${String(room.floor ?? "—")}${guest ? ` · ${guest}` : ""}`}
-      size="md"
-      headerVariant="branded"
-      portal
-      footer={<button type="button" className="btn btn-soft" onClick={onClose}>Close</button>}
-    >
-      <div className="board-actions">
-        {actions.map((action) => (
-          <button key={action.label} type="button" className="board-action" onClick={action.onSelect}>
-            <span><b>{action.label}</b>{action.hint && <small>{action.hint}</small>}</span>
-            <span aria-hidden="true">›</span>
-          </button>
-        ))}
-        {actions.length === 0 && <p>No actions are available for your role on this room.</p>}
-      </div>
-    </Modal>
-  );
-}
-
-/**
- * Interactive room board: rooms grouped by live type with a labeled group
- * header (type name, room count, occupancy/condition counts) and redesigned
- * room cards below.
- */
-export default function RoomBoard({
-  rooms,
-  reservations,
-  today,
-  blockedRoomIds,
-  selectedRoomId,
-  largeCards = false,
-  onSelectRoom,
-  onRoomActions,
-}: {
-  rooms: RackRoom[];
-  reservations: RackReservation[];
-  today: string;
-  blockedRoomIds?: Set<string> | string[] | null;
-  selectedRoomId: string | null;
-  largeCards?: boolean;
-  onSelectRoom: (room: RackRoom) => void;
-  onRoomActions: (room: RackRoom) => void;
-}) {
-  const blocked = blockedRoomIds instanceof Set ? blockedRoomIds : new Set(blockedRoomIds ?? []);
-  const groups = groupRoomsByType(rooms);
-  const large = largeCards || rooms.length === 1;
-  return (
-    <div className="board-groups" role="list" aria-label="Rooms by type">
-      {groups.map((group) => {
-        const states = group.rooms.map((room) => roomBoardState(room, reservations, today, blocked).state);
-        const counts = {
-          available: states.filter((s) => s === "available").length,
-          occupied: states.filter((s) => s === "occupied").length,
-          dirty: states.filter((s) => s === "dirty").length,
-          reserved: states.filter((s) => s === "reserved").length,
-          out_of_service: states.filter((s) => s === "out_of_service").length,
-        };
-        return (
-          <section key={group.type} className="board-group" role="listitem" aria-label={`${group.type}, ${group.rooms.length} rooms`}>
-            <header className="board-group-head">
-              <span className="board-group-name">{group.type}</span>
-              <span className="board-group-count">{group.rooms.length}</span>
-              <ul className="board-group-breakdown" aria-label={`${group.type} condition`}>
-                {counts.available > 0 && <li className="breakdown-available">{counts.available} ready</li>}
-                {counts.occupied > 0 && <li className="breakdown-occupied">{counts.occupied} occupied</li>}
-                {counts.dirty > 0 && <li className="breakdown-dirty">{counts.dirty} dirty</li>}
-                {counts.reserved > 0 && <li className="breakdown-reserved">{counts.reserved} reserved</li>}
-                {counts.out_of_service > 0 && <li className="breakdown-out_of_service">{counts.out_of_service} out of service</li>}
-              </ul>
-            </header>
-            <div className={styles.cards} data-layout={large ? "large" : "compact"}>
-              {group.rooms.map((room) => {
-                const board = roomBoardState(room, reservations, today, blocked);
-                const reservation = board.stay ?? board.upcoming ??
-                  (board.state === "dirty" || board.state === "out_of_service" ? linkedRoomStay(room.id, reservations, today) : null);
-                return (
-                  <RoomCard
-                    key={room.id}
-                    room={room}
-                    reservation={reservation}
-                    state={board.state}
-                    blocked={blocked.has(room.id)}
-                    selected={selectedRoomId === room.id}
-                    large={large}
-                    onSelect={() => onSelectRoom(room)}
-                    onActions={() => onRoomActions(room)}
-                  />
-                );
-              })}
-            </div>
-          </section>
-        );
-      })}
-    </div>
-  );
+export default function RoomBoard({ rooms, ...board }: BoardProps) {
+  if (!rooms.length) return <HavenEmptyState icon={<BedDouble size={22} />} title="No rooms match" body="Clear the search or change your filters." />;
+  return <div className="board-groups" role="list" aria-label="Rooms by type">
+    {groupRoomsByType(rooms).map(group => <RoomGroup key={group.type} group={group} {...board} />)}
+  </div>;
 }

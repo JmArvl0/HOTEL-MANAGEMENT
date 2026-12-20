@@ -1,5 +1,18 @@
 # AI Session Handoff
 
+## Front Desk room planning 2D (2026-12-20, local)
+
+Calendar and Rack now share room states, search and quick navigation.
+Compact and Detailed cards, the mobile agenda and sheet actions are local.
+The rack query retains checked-in guests and balances on departure day
+without adding a calendar night. Both approved Option A designs are local.
+Attention buttons show status dots and reasons. Inset room actions emphasize
+ready check-in and due checkout in both themes and densities.
+Production build, typecheck, touched-file ESLint and 3,443 tests passed.
+Edge exercised the components with sample responses. Authenticated staff
+QA and real device performance remain unverified. No migration or deployment.
+See [[2026-12-20 - Room calendar and room rack]].
+
 ## Homepage rooms and location (2026-12-20, deployment pending)
 
 The homepage keeps each section's last good public data during failed refreshes.

@@ -1185,6 +1185,22 @@ the archive, while their current live equivalents keep their supported routes.
 The Manager Overview uses the current command-center data because the older
 `managerOverview` payload no longer exists.
 
+**Front Desk 2D (2026-12-20, local)** supersedes the earlier Room Management
+card sizing and calendar controls. Keep Compact as the initial rack density.
+Detailed adds catalog imagery when available, booking and housekeeping facts,
+and the next known arrival. Keep the chosen density even for a single result.
+In Rooms needing attention, pair each room number with a written reason
+and a small dot. Amber means an arrival is due, red indicates a blocked
+room and neutral marks other pending work. The whole button opens the room.
+In both densities, center one full-width action inside the bottom of each
+card. Use high contrast for a ready check-in or due checkout, soft neutral
+buttons for routine work and a popover for secondary actions. Omit repeated
+diagonal arrows on these controls.
+In both views, distinguish the room's present condition from assigned nights.
+The timeline keeps its dates and room column pinned. Use the daily agenda
+first on small screens and keep both layouts available. Prioritize arriving
+guests with room blockers and expose unassigned stays above the calendar.
+
 UPDATE 2026-12-03 - The approved Guest Management prototype is integrated into
 the live Front Desk and Manager guest section. Its archived directory and inline
 profile design now read the current protected guest APIs; the full row selects

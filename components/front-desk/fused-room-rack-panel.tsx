@@ -4,8 +4,8 @@ import { userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
-import { useEffect, useMemo, useState } from "react";
-import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List, LayoutGrid, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ConfirmDialog } from "@/components/ui/Modal";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { HavenDataToolbar, HavenSearchInput, HavenFilterBadges, PageHeader } from "@/components/ui";
@@ -13,14 +13,14 @@ import { inReservationQueue, reservationQueues } from "@/lib/reservation-workspa
 import { HavenSelect } from "@/components/ui/haven-select";
 import { useFrontOfficeRack } from "@/hooks/use-front-office-rack";
 import BoardReservationTabs, { type BoardTab } from "./board-reservation-tabs";
-import RoomBoard, { RoomActionSheet, roomCardStayDates, type BoardAction } from "./room-board";
+import RoomBoard, { roomCardStayDates, type BoardAction } from "./room-board";
+import { roomReason } from "./room-presentation";
 import RoomBoardOps from "./room-board-ops";
-import RoomCalendar from "./room-calendar";
+import RoomCalendar, { type CalendarSelection } from "./room-calendar";
 import {
   assignableCell,
-  barsForRoom,
-  rackSummary,
-  roomBoardState,
+  calendarBars,
+  roomOverview,
   unassignedArrivals,
   type RackReservation,
   type RackRoom,
@@ -40,6 +40,12 @@ type BookingPage = {
   rows: RackReservation[];
 };
 
+export type RackFilters = {
+  query: string; type: string; floor: string; status: string;
+  calendar?: { from: string; days: number; selection: CalendarSelection };
+};
+
+const DENSITY = "haven-room-rack-density";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (iso: string, delta: number) =>
   new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
@@ -49,7 +55,7 @@ const fullDay = (iso: string) => `${iso.slice(5).replace("-", "/")}/${iso.slice(
 /**
  * Single stay-window control: the trigger shows the range ("09/28 –
  * 10/05/2026"), opening two native date inputs that apply immediately on
- * valid change. End date derives the 1–14 day window; no presets, no new
+ * valid change. End date derives the 1–14 day window; no new
  * dependencies — native inputs per the repo date standard.
  */
 function BoardDateRange({ from, days, onRange, notify }: {
@@ -59,6 +65,7 @@ function BoardDateRange({ from, days, onRange, notify }: {
   notify: (message: string, tone?: "info" | "success" | "warning" | "error") => void;
 }) {
   const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const [draftFrom, setDraftFrom] = useState(from);
   const [draftTo, setDraftTo] = useState(addDays(from, days - 1));
   const end = addDays(from, days - 1);
@@ -70,14 +77,19 @@ function BoardDateRange({ from, days, onRange, notify }: {
       notify("End date must be on or after the start date.", "warning");
       return;
     }
-    if (span > 14) notify("Window capped at 14 days.", "warning");
+    if (span > 14) {
+      setDraftTo(addDays(nextFrom, 13));
+      notify("Window capped at 14 days.", "warning");
+    }
     onRange(nextFrom, Math.min(14, span));
   };
   return (
-    <div className="board-range">
+    <div className="board-range" onKeyDown={e => {
+      if (open && e.key === "Escape") { setOpen(false); toggle.current?.focus(); }
+    }}>
       <button
         type="button"
-        className="board-range-trigger"
+        ref={toggle} className="board-range-trigger"
         aria-label={`Stay window, currently ${label}. Change dates`}
         aria-expanded={open}
         onClick={() => { setDraftFrom(from); setDraftTo(end); setOpen((v) => !v); }}
@@ -87,16 +99,21 @@ function BoardDateRange({ from, days, onRange, notify }: {
       </button>
       {open && (
         <>
-          <button type="button" className="board-range-backdrop" aria-label="Close date picker" onClick={() => setOpen(false)} />
+          <button type="button" className="board-range-backdrop" tabIndex={-1} aria-label="Close date picker" onClick={() => setOpen(false)} />
           <div className="board-range-pop" role="dialog" aria-label="Choose stay window">
             <label>From
               <input type="date" className="board-date-input" data-range="from" value={ISO_DAY.test(draftFrom) ? draftFrom : ""} required aria-required="true"
-                onChange={(e) => { setDraftFrom(e.target.value); if (ISO_DAY.test(e.target.value)) apply(e.target.value, draftTo); }} />
+                onChange={(e) => { setDraftFrom(e.target.value); if (ISO_DAY.test(e.target.value)) {
+                    const nextTo = e.target.value > draftTo ? addDays(e.target.value, days - 1) : draftTo;
+                    setDraftTo(nextTo);
+                    apply(e.target.value, nextTo);
+                  } }} />
             </label>
             <label>To
               <input type="date" className="board-date-input" data-range="to" value={ISO_DAY.test(draftTo) ? draftTo : ""} min={ISO_DAY.test(draftFrom) ? draftFrom : undefined} required aria-required="true"
                 onChange={(e) => { setDraftTo(e.target.value); if (ISO_DAY.test(e.target.value)) apply(draftFrom, e.target.value); }} />
             </label>
+            <button type="button" className="btn btn-soft" onClick={() => { setOpen(false); toggle.current?.focus(); }}>Done</button>
           </div>
         </>
       )}
@@ -126,6 +143,9 @@ export default function FrontOfficeRack({
   refreshVersion = 0,
   workspace = "combined",
   onNavigateRooms,
+  onSwitchView,
+  initialFilters,
+  onOpenReservation = onOpenFolio,
   onManageRooms,
   initialRoomStatus,
   onOpenOversight,
@@ -144,6 +164,9 @@ export default function FrontOfficeRack({
   initialTab?: BoardTab;
   workspace?: "combined" | "rooms" | "reservations";
   onNavigateRooms?: () => void;
+  onSwitchView?: (filters: RackFilters) => void;
+  initialFilters?: RackFilters;
+  onOpenReservation?: (id: string) => void;
   onManageRooms?: () => void;
   onOpenOversight?: () => void;
   initialRoomStatus?: "available";
@@ -152,15 +175,21 @@ export default function FrontOfficeRack({
 }) {
   const canViewRooms = canAccess(role, "rooms");
   const canAssign = canManageReservation(role);
-  const { from, days, setDays, setFrom, shift, goToday, snapshot, loading, error, reload } = useFrontOfficeRack(canViewRooms);
-  useEffect(() => {
-    if (refreshVersion > 0) void reload(true);
-  }, [refreshVersion, reload]);
-  const [query, setQuery] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<string>(initialRoomStatus ?? "all");
-  const [floorFilter, setFloorFilter] = useState("all");
-  const [cardLayout, setCardLayout] = useState("auto");
+  const { from, days, setDays, setFrom, shift, goToday, snapshot, loading, error, reload } = useFrontOfficeRack(canViewRooms, workspace === "reservations" ? initialFilters?.calendar : undefined);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [calendarSelection, setCalendarSelection] = useState<CalendarSelection>(initialFilters?.calendar?.selection ?? {});
+  const [query, setQuery] = useState(initialFilters?.query ?? "");
+  const [typeFilter, setTypeFilter] = useState(initialFilters?.type ?? "all");
+  const [statusFilter, setStatusFilter] = useState<string>(initialRoomStatus ?? initialFilters?.status ?? "all");
+  const [floorFilter, setFloorFilter] = useState(initialFilters?.floor ?? "all");
+  const [cardLayout, setCardLayout] = useState(() => {
+    try { return localStorage.getItem(DENSITY) === "large" ? "large" : "compact"; }
+    catch { return "compact"; }
+  });
+  function changeLayout(value: string) {
+    setCardLayout(value);
+    try { localStorage.setItem(DENSITY, value); } catch { /* Keep it for this visit. */ }
+  }
   const [tab, setTab] = useState<BoardTab>(initialTab ?? "all");
   const entryView = !canViewRooms ? "all" : workspace === "rooms" ? "board" : initialView ?? (workspace === "reservations" ? "all" : "board");
   const [view, setView] = useState<"board" | BoardTab>(entryView);
@@ -186,20 +215,27 @@ export default function FrontOfficeRack({
     else setNotice(message);
   };
 
-  const rooms = useMemo(() => snapshot?.rooms ?? [], [snapshot]);
   const reservations = useMemo(() => snapshot?.reservations ?? [], [snapshot]);
-  // MGR-002: Maintenance-blocked rooms render as out of service and refuse
-  // assignment, even when their stored status still reads clean+available.
-  const blockedIds = useMemo(() => new Set(snapshot?.blockedRoomIds ?? []), [snapshot]);
   const today = useMemo(
     () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()),
     []
   );
-  const summary = useMemo(() => rackSummary(rooms, reservations, today), [rooms, reservations, today]);
+  // Changing the date range must not move today's room conditions or action targets.
+  const separateWindow = canViewRooms && workspace === "reservations" && (from !== today || days !== 7);
+  const { snapshot: currentSnapshot, error: currentError, reload: reloadCurrent, loading: loadingCurrent } = useFrontOfficeRack(separateWindow);
+  const operational = separateWindow ? currentSnapshot : snapshot;
+  const currentMissing = separateWindow && !operational;
+  const rooms = useMemo(() => operational?.rooms ?? [], [operational]);
+  const blockedIds = useMemo(() => new Set(operational?.blockedRoomIds ?? []), [operational]);
+  const previousVersion = useRef(refreshVersion);
+  useEffect(() => {
+    if (previousVersion.current === refreshVersion) return;
+    previousVersion.current = refreshVersion;
+    void reload(true);
+    if (separateWindow) void reloadCurrent(true);
+  }, [refreshVersion, reload, reloadCurrent, separateWindow]);
   const canDispatch = canDispatchReclean(role);
 
-  const occupiedCount = rooms.filter((r) => r.status === "occupied").length;
-  const cleaningCount = rooms.filter((r) => r.housekeeping === "dirty" || r.status === "dirty").length;
   const totalRooms = rooms.length;
 
   const listFilter = view === "board" ? "scope=board" : new URLSearchParams({
@@ -244,60 +280,85 @@ export default function FrontOfficeRack({
   const queue = useMemo(() => unassignedArrivals(reservations), [reservations]);
   const types = useMemo(() => [...new Set(rooms.map((r) => r.type))], [rooms]);
   const floors = useMemo(() => [...new Set(rooms.map((r) => String(r.floor ?? "—")))], [rooms]);
-  const states = useMemo(
-    () => new Map(rooms.map((room) => [room.id, roomBoardState(room, reservations, today, blockedIds)] as const)),
-    [rooms, reservations, today, blockedIds]
-  );
+  const calendarView = workspace === "reservations" && view === "board";
+  const historyAvailable = history !== null && !historyError;
+  const dailyRows = historyAvailable ? history.daily : [];
+  const states = useMemo(() => roomOverview(rooms, operational?.reservations ?? [], today, blockedIds), [rooms, operational, today, blockedIds]);
+  const counts = useMemo(() => {
+    const totals = { available: 0, occupied: 0, dirty: 0, reserved: 0, out_of_service: 0 };
+    for (const { state } of states.values()) totals[state]++;
+    return totals;
+  }, [states]);
 
-  const roomAttention = useMemo(() => {
-    const arrivals = new Map<string, RackReservation>();
-    for (const stay of reservations) {
-      if (!stay.room_id || stay.status !== "confirmed" || stay.check_out.slice(0, 10) <= today) continue;
-      const previous = arrivals.get(stay.room_id);
-      if (!previous || stay.check_in < previous.check_in) arrivals.set(stay.room_id, stay);
-    }
-    return rooms.flatMap(room => {
-      const arrival = arrivals.get(room.id);
-      const due = arrival && arrival.check_in.slice(0, 10) <= today;
-      const reason = room.administratively_active === false ? (due ? "Inactive inventory" : "")
-        : blockedIds.has(room.id) || ["maintenance", "out_of_service"].includes(room.status) ? "Maintenance block"
-        : room.housekeeping === "reclean_required" ? "Reclean required"
-        : room.housekeeping === "inspection" ? "Inspection pending"
-        : room.housekeeping !== "clean" ? "Turnover pending"
-        : due && room.status === "occupied" ? "Guest still in house" : "";
-      return reason ? [{ room, reason, due }] : [];
-    }).sort((a, b) => Number(Boolean(b.due)) - Number(Boolean(a.due)) || a.room.number.localeCompare(b.room.number, undefined, { numeric: true }));
-  }, [blockedIds, reservations, rooms, today]);
+  const roomAttention = useMemo(() => rooms.flatMap(room => {
+    const entry = states.get(room.id);
+    const arrival = entry?.next;
+    const due = !!arrival && arrival.check_in.slice(0, 10) <= today;
+    if (room.administratively_active === false && !due) return [];
+    const blocked = blockedIds.has(room.id);
+    const reason = roomReason(room, blocked) || (due && entry?.state === "occupied" ? "Guest still in house" : "");
+    if (!reason) return [];
+    const tone = due ? "due" : blocked || entry?.state === "out_of_service" ? "blocked" : "pending";
+    return [{ room, reason, due, tone, date: arrival?.check_in ?? "9999-12-31" }];
+  }).sort((a, b) => a.date.localeCompare(b.date) || a.room.number.localeCompare(b.room.number, undefined, { numeric: true })),
+  [blockedIds, rooms, states, today]);
   const attentionIds = useMemo(() => new Set(roomAttention.map(entry => entry.room.id)), [roomAttention]);
 
   const visibleRooms = useMemo(() => {
     const needle = query.trim().toLowerCase();
+    const matchingRooms = new Set<string>();
+    if (needle) {
+      const matchingBookings = new Set<string>();
+      for (const r of reservations) {
+        if (!`${r.guest_name ?? ""} ${r.confirmation_number ?? ""} ${r.id}`.toLowerCase().includes(needle)) continue;
+        matchingBookings.add(r.id);
+        if (r.room_id) matchingRooms.add(r.room_id);
+      }
+      for (const segment of snapshot?.assignments ?? []) {
+        if (segment.status !== "cancelled" && matchingBookings.has(segment.reservation_id)) matchingRooms.add(segment.room_id);
+      }
+    }
     return rooms.filter((room) => {
       if (typeFilter !== "all" && room.type !== typeFilter) return false;
       if (floorFilter !== "all" && String(room.floor ?? "—") !== floorFilter) return false;
       if (statusFilter === "attention" ? !attentionIds.has(room.id) : statusFilter !== "all" && states.get(room.id)?.state !== statusFilter) return false;
       if (!needle) return true;
       if (`${room.number} ${room.type} ${room.floor ?? ""}`.toLowerCase().includes(needle)) return true;
-      return reservations.some(
-        (r) =>
-          (r.room_id === room.id || snapshot?.assignments?.some(a => a.reservation_id === r.id && a.room_id === room.id && a.status !== "cancelled")) &&
-          `${r.guest_name ?? ""} ${r.confirmation_number ?? ""} ${r.id}`.toLowerCase().includes(needle)
-      );
+      return matchingRooms.has(room.id);
     });
   }, [attentionIds, rooms, reservations, query, typeFilter, floorFilter, statusFilter, states, snapshot?.assignments]);
 
   const hasActiveFilters = query.trim() !== "" || typeFilter !== "all" || statusFilter !== "all" || floorFilter !== "all";
-  const historyAvailable = history !== null && !historyError;
-  const dailyRows = historyAvailable ? history.daily : [];
-  const readyRooms = Array.from(states.values()).filter(state => state.state === "available").length;
+  const readyRooms = currentMissing ? "—" : counts.available;
+  const candidates = useMemo(() => {
+    const byType = new Map<string, RackReservation[]>();
+    if (!canAssign || workspace === "reservations") return byType;
+    for (const guest of queue) {
+      const waiting = byType.get(guest.room_type) ?? [];
+      waiting.push(guest);
+      byType.set(guest.room_type, waiting);
+    }
+    return byType;
+  }, [queue, canAssign, workspace]);
+  const allocations = useMemo(() => candidates.size ? calendarBars(reservations, from, days, snapshot?.assignments) : null,
+    [candidates, reservations, from, days, snapshot?.assignments]);
+  function compatible(room: RackRoom) {
+    if (states.get(room.id)?.state !== "available" || blockedIds.has(room.id)) return [];
+    const waiting = candidates.get(room.type) ?? [];
+    const bars = allocations?.get(room.id);
+    return bars?.length ? waiting.filter(r => assignableCell(room, r, bars).ok) : waiting;
+  }
+  const selectedRoom = arrivalPick && rooms.find(r => r.id === arrivalPick.id);
+  const arrivals = selectedRoom ? compatible(selectedRoom) : [];
   const list = history?.key === historyKey && !historyError ? history : null;
   function selectQueue(target: string) {
     setQuery("");
     if (workspace === "rooms") {
-      if (target === "ready") { setTypeFilter("all"); setFloorFilter("all"); setStatusFilter("available"); setView("board"); return; }
-      if (target === "occupied") { setTypeFilter("all"); setFloorFilter("all"); setStatusFilter("occupied"); setView("board"); return; }
-      if (target === "cleaning") { setTypeFilter("all"); setFloorFilter("all"); setStatusFilter("dirty"); setView("board"); return; }
-      setTypeFilter("all"); setFloorFilter("all"); setStatusFilter("all"); setView("board"); return;
+      setTypeFilter("all");
+      setFloorFilter("all");
+      setStatusFilter(({ ready: "available", occupied: "occupied", cleaning: "dirty" } as Record<string, string>)[target] ?? "all");
+      setView("board");
+      return;
     }
     if (target === "ready") {
       if (workspace === "reservations" && onNavigateRooms) { onNavigateRooms(); return; }
@@ -315,8 +376,15 @@ export default function FrontOfficeRack({
       setConfirm(null);
       return;
     }
-    const bars = barsForRoom(reservations, room.id, from, days, snapshot?.assignments);
-    const check = assignableCell(room, reservation, bars);
+    const latestRoom = rooms.find(r => r.id === room.id);
+    const latestArrival = latestRoom && compatible(latestRoom).find(r => r.id === reservation.id);
+    if (!latestRoom || !latestArrival || latestArrival.check_in !== reservation.check_in || latestArrival.check_out !== reservation.check_out) {
+      say("This assignment has changed. Review the room and arrival again.", "warning");
+      setConfirm(null);
+      return;
+    }
+    const bars = allocations?.get(room.id) ?? [];
+    const check = assignableCell(latestRoom, latestArrival, bars);
     if (!check.ok) {
       say((check as { reason: string }).reason, "warning");
       setConfirm(null);
@@ -328,7 +396,7 @@ export default function FrontOfficeRack({
       const res = await fetchPublic(`/api/front-desk/reservations/${reservation.id}/assign`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ room: room.number, reason: "Assigned from Room Rack" }),
+        body: JSON.stringify({ room: latestRoom.number, reason: "Assigned from Room Rack" }),
       });
       const body = (await readResponse(res)) as { error?: string };
       if (!res.ok) throw new Error(body.error ?? "Unable to assign room.");
@@ -365,39 +433,40 @@ export default function FrontOfficeRack({
   }
 
   function roomActions(room: RackRoom): BoardAction[] {
-    const board = states.get(room.id) ?? roomBoardState(room, reservations, today, blockedIds);
-    const stay = board.stay ?? board.upcoming;
+    const board = states.get(room.id);
     const actions: BoardAction[] = [];
-    // Card click opens room details directly — no "View room details" row.
-    if (stay)
-      actions.push({
-        label: stay.status === "checked_in" ? "View folio" : "View reservation",
-        hint: `${stay.guest_name ?? stay.confirmation_number ?? "Stay"} · ${roomCardStayDates(stay)}`,
-        onSelect: () => { setActiveRoom(null); onOpenFolio(stay.id); },
-      });
-    if (canAssign && board.state === "available" && queue.length > 0)
-      actions.push({
-        label: "Assign arrival…",
-        hint: `${queue.filter((r) => r.room_type === room.type).length} compatible arrival${queue.filter((r) => r.room_type === room.type).length === 1 ? "" : "s"}`,
-        onSelect: () => { setActiveRoom(null); setArrivalPick(room); },
-      });
-    if (canAssign && stay?.status === "confirmed")
-      actions.push({ label: "Check in guest", hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckIn(stay.id); } });
+    if (!board) return actions;
+    const stay = board.stay ?? board.upcoming;
+    const canStart = canAssign && board.state === "reserved" && stay?.status === "confirmed" && stay.check_in.slice(0, 10) === today &&
+      room.status === "available" && room.housekeeping === "clean" && !blockedIds.has(room.id);
+    const departure = canAssign && !!onCheckOut && stay?.status === "checked_in" && stay.check_out.slice(0, 10) <= today;
+    if (stay) actions.push({
+      label: stay.status === "checked_in" ? "View folio" : "View reservation",
+      primary: !canStart && !departure && !roomReason(room, blockedIds.has(room.id)),
+      hint: `${stay.guest_name ?? stay.confirmation_number ?? "Stay"} · ${roomCardStayDates(stay)}`,
+      onSelect: () => { setActiveRoom(null); (stay.status === "checked_in" ? onOpenFolio : onOpenReservation)(stay.id); },
+    });
+    const matches = compatible(room);
+    if (matches.length) actions.push({
+      label: "Assign arrival…", primary: true,
+      hint: `${matches.length} compatible arrival${matches.length === 1 ? "" : "s"}`,
+      onSelect: () => { setActiveRoom(null); setArrivalPick(room); },
+    });
+    if (canStart && stay)
+      actions.push({ kind: "check-in", label: "Check in guest", primary: true, hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckIn(stay.id); } });
     if (canAssign && stay?.status === "checked_in" && onCheckOut)
-      actions.push({ label: "Check out guest", hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckOut(asRecord(stay)); } });
-    if (board.state === "dirty" && canDispatch)
+      actions.push({ kind: "check-out", label: "Check out guest", primary: departure, hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckOut(asRecord(stay)); } });
+    if (board.state === "dirty" && (room.status === "dirty" || room.housekeeping === "dirty") && !blockedIds.has(room.id) && canDispatch)
       actions.push({ label: "Dispatch reclean", hint: "Creates an urgent housekeeping task", onSelect: () => { setActiveRoom(null); setDispatchRoom(room); } });
     if (!canAssign && board.state === "available")
       actions.push({ label: "Assignment is Front Desk only", hint: "This view is read-only for your role",         onSelect: () => { setActiveRoom(null); say("Room assignment and check-in are Front Desk operations — this view is read-only for your role."); } });
     return actions;
   }
 
-  // Card click opens room details directly with its operational actions
-  // attached (rendered in the detail modal footer). Only the unwired
-  // fallback (no onViewRoom) keeps the legacy action sheet.
-  function openRoom(room: RackRoom) {
+  // The dossier and quick menu use the same role-checked actions.
+  function openRoom(room: RackRoom, tab?: "maintenance" | "housekeeping") {
     if (onViewRoom) {
-      onViewRoom(asRecord({ id: room.id, number: room.number, type: room.type, floor: room.floor, status: room.status, housekeeping: room.housekeeping }), roomActions(room));
+      onViewRoom(asRecord({ id: room.id, number: room.number, type: room.type, floor: room.floor, status: room.status, housekeeping: room.housekeeping, initial_tab: tab }), roomActions(room));
       return;
     }
     setActiveRoom(room);
@@ -406,15 +475,24 @@ export default function FrontOfficeRack({
   if (canViewRooms && loading && !snapshot) return <div className="rack-skeleton" role="status" aria-label="Loading room rack"><HavenSkeleton radius={8} /><HavenSkeleton radius={8} /><HavenSkeleton radius={8} width="60%" /></div>;
   if (canViewRooms && error && !snapshot) return <div className="rack-error" role="alert"><p>{error}</p><button type="button" onClick={() => void reload()}>Retry</button></div>;
 
-  const activeBoard = activeRoom ? states.get(activeRoom.id) ?? roomBoardState(activeRoom, reservations, today, blockedIds) : null;
+  const attentionCount = roomAttention.filter(entry => entry.due).length;
+  const switchView = () => onSwitchView?.({
+    query, floor: floorFilter, type: typeFilter, status: statusFilter === "attention" ? "all" : statusFilter,
+    calendar: calendarView ? { from, days, selection: calendarSelection } : initialFilters?.calendar,
+  });
 
   return (
-    <div className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
+    <div data-room-view={view === "board"} className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
       <PageHeader variant="default" title={workspace === "rooms" ? "Room Management" : workspace === "reservations" ? "Bookings" : "Room Bookings"} subtitle={workspace === "combined" ? "Prepare arrivals, manage in-house stays, and review departures." : undefined} actions={(workspace === "reservations" || onScan || onNewReservation || onWalkIn || onManageRooms) && <>
             {workspace === "reservations" && canViewRooms && <div className="front-office-view" role="group" aria-label="Bookings view">
               <button type="button" aria-pressed={view !== "board"} onClick={() => setView(tab)}><List size={17} aria-hidden="true" /> List</button>
               <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><CalendarDays size={16} aria-hidden="true" /> Calendar</button>
             </div>}
+            {onSwitchView && canViewRooms && (calendarView || workspace === "rooms") &&
+              <button type="button" className="btn btn-soft" onClick={switchView}>
+                {calendarView ? <LayoutGrid size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}
+                {calendarView ? "Room Rack" : "Room Calendar"}
+              </button>}
             {workspace === "rooms" && onManageRooms && <button type="button" className="btn btn-soft" onClick={onManageRooms}>Manage rooms</button>}
             {onOpenOversight && role === "manager" && <button type="button" className="btn btn-soft" onClick={onOpenOversight}>Manager oversight</button>}
             {onScan && (
@@ -436,25 +514,42 @@ export default function FrontOfficeRack({
         onSelect={selectQueue}
         cards={workspace === "rooms"
           ? [
-              { label: "Total rooms", value: totalRooms, hint: "All physical rooms on record", tone: "active", icon: BedDouble },
-              { label: "Occupied", value: occupiedCount, hint: "Guests currently in house", tone: "today", icon: Users, queue: "occupied" },
+              { label: "Total rooms", value: totalRooms, queue: "total", hint: "All physical rooms on record", tone: "active", icon: BedDouble },
+              { label: "Occupied", value: counts.occupied, hint: "Guests currently in house", tone: "today", icon: Users, queue: "occupied" },
               { label: "Ready", value: readyRooms, hint: "Clean and available to assign", tone: "done", icon: DoorOpen, queue: "ready" },
-              { label: "Cleaning", value: cleaningCount, hint: "Awaiting housekeeping turnover", tone: "attention", icon: ClipboardCheck, queue: "cleaning" },
+              { label: "Cleaning", value: counts.dirty, hint: "Awaiting housekeeping turnover", tone: "attention", icon: ClipboardCheck, queue: "cleaning" },
             ]
           : [
               { label: "Arrivals today", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "arrivals", today)).length : "—", hint: "Expected arrivals still to check in", tone: "today", icon: CalendarDays, queue: "arrivals" },
               { label: "Departures today", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "departures", today)).length : "—", hint: "In-house stays due to check out", tone: "today", icon: LogOut, queue: "departures" },
               { label: "In-house", value: historyAvailable ? dailyRows.filter(r => inReservationQueue(r, "in_house", today)).length : "—", hint: "Current checked-in stays", tone: "active", icon: BedDouble, queue: "in_house" },
               canViewRooms
-                ? { label: "Rooms ready", value: readyRooms, hint: `${summary.dirty} awaiting turnover`, tone: "done", icon: DoorOpen, queue: "ready" }
+                ? { label: "Rooms ready", value: readyRooms, hint: currentMissing ? "Current conditions unavailable" : `${counts.dirty} awaiting turnover`, tone: "done", icon: DoorOpen, queue: "ready" }
                 : { label: "Closed", value: historyAvailable ? history.counts.closed : "—", hint: "Completed, cancelled and no-show", tone: "done", icon: CalendarDays, queue: "closed" },
             ]}
       />
 
       {workspace === "rooms" && roomAttention.length > 0 && <section className="data-panel rack-attention" aria-label="Rooms needing attention">
-        <div><h2>Rooms needing attention</h2><p>{roomAttention.filter(entry => entry.due).length} with arrivals due today or earlier</p></div>
-        <div className="rack-attention-rooms">{roomAttention.slice(0, 3).map(({ room, reason, due }) => <button type="button" key={room.id} onClick={() => openRoom(room)}><strong>Room {room.number}</strong><span>{reason}{due ? " · Arrival due" : ""}</span></button>)}</div>
-        <button type="button" className="btn btn-soft" aria-pressed={statusFilter === "attention"} onClick={() => { setStatusFilter(statusFilter === "attention" ? "all" : "attention"); setFloorFilter("all"); setTypeFilter("all"); setQuery(""); }}>{statusFilter === "attention" ? "Show all rooms" : `Show ${roomAttention.length} rooms`}</button>
+        <div>
+          <h2>Rooms needing attention</h2>
+          <p>{attentionCount ? `${attentionCount} ${attentionCount === 1 ? "arrival" : "arrivals"} due` : "No arrivals due in these rooms"}</p>
+        </div>
+        <div className="rack-attention-rooms">
+          {roomAttention.slice(0, 3).map(({ room, reason, due, tone }) => (
+            <button type="button" key={room.id} data-tone={tone} aria-haspopup="dialog" onClick={() => openRoom(room)}>
+              <strong>Room {room.number}</strong>{" "}
+              <span>{reason}{due ? " · Arrival due" : ""}</span>
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-soft" aria-pressed={statusFilter === "attention"} onClick={() => {
+          setStatusFilter(statusFilter === "attention" ? "all" : "attention");
+          setFloorFilter("all");
+          setTypeFilter("all");
+          setQuery("");
+        }}>
+          {statusFilter === "attention" ? "Show all rooms" : `Show ${roomAttention.length} ${roomAttention.length === 1 ? "room" : "rooms"}`}
+        </button>
       </section>}
     <section aria-label={workspace === "rooms" ? "Room management" : canViewRooms ? "Room reservations" : "Booking list and filters"} className="data-panel room-rack">
       {workspace === "combined" && <div className="board-viewtabs" role="group" aria-label="Room bookings views">
@@ -464,7 +559,31 @@ export default function FrontOfficeRack({
       {notice && !notify && <p role="status" className="rack-notice">{notice}</p>}
       {error && snapshot && <div role="alert" className="rack-notice">{error} Displayed room data may be out of date. <button type="button" className="btn btn-soft" onClick={() => void reload()}>Retry room board</button></div>}
       <div className={`board-layout${view === "board" ? " room-calendar-layout" : ""}`}>
-        <div className="board-main">
+        <div className="board-main" data-filters-open={filtersOpen}>
+          {view === "board" && <div className="calendar-toolbar">
+            {calendarView ? <div className="board-date-nav" role="group" aria-label="Calendar date navigation">
+              <div className="calendar-step">
+                <button type="button" className="board-nav-btn" onClick={() => shift(-days)} aria-label="Previous dates"><ChevronLeft size={16} /></button>
+                <button type="button" className="board-nav-btn board-nav-btn-today" onClick={() => { setCalendarSelection({ ...calendarSelection, date: today }); goToday(); }}>Today</button>
+                <button type="button" className="board-nav-btn" onClick={() => shift(days)} aria-label="Next dates"><ChevronRight size={16} /></button>
+              </div>
+              <BoardDateRange from={from} days={days} notify={message => say(message, "warning")} onRange={(nextFrom, nextDays) => { setFrom(nextFrom); setDays(nextDays); }} />
+              <div className="front-office-view" role="group" aria-label="Days in calendar">
+                {[3, 7, 14].map(n => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{n} days</button>)}
+              </div>
+            </div> : <div className="front-office-view" role="group" aria-label="Room card layout">
+              <button type="button" aria-pressed={cardLayout === "compact"} onClick={() => changeLayout("compact")}><LayoutGrid size={15} aria-hidden="true" />Compact</button>
+              <button type="button" aria-pressed={cardLayout === "large"} onClick={() => changeLayout("large")}><List size={16} aria-hidden="true" />Detailed</button>
+            </div>}
+            <button type="button" className="room-refresh" aria-label="Refresh room data" disabled={loading}
+              onClick={() => { void reload(); if (separateWindow) void reloadCurrent(); if (calendarView) retryHistory(); }}>
+              <RefreshCw size={14} aria-hidden="true" />{loading ? "Refreshing…" : error ? "Refresh failed" : snapshot?.fetchedAt ?
+                `Updated ${new Date(snapshot.fetchedAt).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}` : "Refresh"}
+            </button>
+          </div>}
+          {view === "board" && <button type="button" className="room-filters-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+            Filters{[typeFilter, floorFilter, statusFilter].some(value => value !== "all") ? " · Active" : ""}
+          </button>}
           <HavenDataToolbar
             label={workspace === "reservations" || view !== "board" ? "Booking search and filters" : "Room search and filters"}
             filtersLayout={view === "board" ? "compact" : "stacked"}
@@ -472,7 +591,7 @@ export default function FrontOfficeRack({
               value={query}
               onValueChange={setQuery}
               label={workspace === "reservations" || view !== "board" ? "Search bookings" : "Search rooms"}
-              placeholder="Room, guest or booking reference"
+              placeholder={view === "board" ? "Room, guest or reference" : "Room, guest or booking reference"}
               autoFocus={workspace === "reservations" && isDailyQueue(initialTab)}
             />}
             quickFilters={view !== "board" ? <HavenFilterBadges value={tab} onChange={value => {
@@ -488,36 +607,33 @@ export default function FrontOfficeRack({
             advancedFilters={<>
               {view === "board" ? <>
                 <div className="haven-filter"><HavenSelect value={typeFilter} onChange={setTypeFilter} ariaLabel="Filter by room type" options={[{ value: "all", label: "All room types" }, ...types.map(t => ({ value: t, label: t }))]} /></div>
-                <div className="haven-filter"><HavenSelect value={statusFilter} onChange={setStatusFilter} ariaLabel="Filter by room status" options={[{ value: "all", label: "All statuses" }, ...(workspace === "rooms" ? [{ value: "attention", label: "Needs attention" }] : []), { value: "available", label: "Available / Clean" }, { value: "occupied", label: "Occupied" }, { value: "dirty", label: "Dirty" }, { value: "reserved", label: "Reserved" }, { value: "out_of_service", label: "Out of service" }]} /></div>
+                <div className="haven-filter"><HavenSelect value={statusFilter} onChange={setStatusFilter} ariaLabel="Filter by room status" options={[{ value: "all", label: "All statuses" }, ...(workspace === "rooms" ? [{ value: "attention", label: "Needs attention" }] : []), { value: "available", label: "Ready" }, { value: "occupied", label: "Occupied" }, { value: "dirty", label: "Turnover due" }, { value: "reserved", label: "Reserved" }, { value: "out_of_service", label: "Out of service" }]} /></div>
                 <div className="haven-filter"><HavenSelect value={floorFilter} onChange={setFloorFilter} ariaLabel="Filter by floor" options={[{ value: "all", label: "All floors" }, ...floors.map(f => ({ value: f, label: `Floor ${f}` }))]} /></div>
-                {workspace === "rooms" && <div className="haven-filter"><HavenSelect value={cardLayout} onChange={setCardLayout} ariaLabel="Room card layout" options={[{ value: "auto", label: "Automatic card size" }, { value: "large", label: "Large cards" }]} /></div>}
               </> : <>
                 <div className="haven-filter"><HavenSelect value={scope} onChange={setScope} ariaLabel="Booking date scope" options={[{ value: "window", label: "Selected window" }, { value: "history", label: "Full history · all dates" }]} /></div>
                 {tab === "closed" && <div className="haven-filter"><HavenSelect value={closedStatus} onChange={setClosedStatus} ariaLabel="Closed booking outcome" options={[{ value: "all", label: "All closed outcomes" }, { value: "checked_out", label: "Completed" }, { value: "cancelled", label: "Cancelled" }, { value: "no_show", label: "No-show" }]} /></div>}
               </>}
-              {workspace === "reservations" && (view === "board" || scope === "window") && <div className="haven-filter"><BoardDateRange from={from} days={days} notify={message => say(message, "warning")} onRange={(nextFrom, nextDays) => { setFrom(nextFrom); setDays(nextDays); }} /></div>}
+              {workspace === "reservations" && view !== "board" && scope === "window" && <div className="haven-filter"><BoardDateRange from={from} days={days} notify={message => say(message, "warning")} onRange={(nextFrom, nextDays) => { setFrom(nextFrom); setDays(nextDays); }} /></div>}
             </>}
             onClearFilters={() => { setQuery(""); setTypeFilter("all"); setStatusFilter("all"); setFloorFilter("all"); setTab("all"); setClosedStatus("all"); if (view !== "board") setView("all"); setScope("window"); }}
             hasActiveFilters={view === "board" ? hasActiveFilters : Boolean(query.trim() || tab !== "all" || scope !== "window" || closedStatus !== "all")}
           />
-          {workspace !== "rooms" && <div className="board-date-context">
-            {workspace === "reservations" && view === "board" && <div className="board-date-nav" role="group" aria-label="Calendar date navigation">
-              <button type="button" className="board-nav-btn" onClick={() => shift(-days)} aria-label="Previous dates"><span aria-hidden="true">←</span> Previous</button>
-              <button type="button" className="board-nav-btn board-nav-btn-today" onClick={goToday}>Today</button>
-              <button type="button" className="board-nav-btn" onClick={() => shift(days)} aria-label="Next dates">Next <span aria-hidden="true">→</span></button>
-            </div>}
-            <p className="board-window-note" aria-live="polite">{view !== "board" && scope === "history" ? "Full booking history · All dates" : `${fullDay(from)} – ${fullDay(addDays(from, days - 1))} · ${view === "board" ? "Room status is current" : "Stays overlapping these dates"}`}</p>
+          {workspace !== "rooms" && view !== "board" && <p className="board-window-note" aria-live="polite">
+            {scope === "history" ? "Full booking history · All dates" : `${fullDay(from)} – ${fullDay(addDays(from, days - 1))} · Stays overlapping these dates`}
+          </p>}
+          {separateWindow && currentError && <div role="alert" className="rack-notice">
+            Current room conditions {currentMissing ? "unavailable" : "may be outdated"}. <button type="button" className="btn btn-soft" onClick={() => void reloadCurrent()}>Retry current rooms</button>
           </div>}
-          {view === "board" ? workspace === "reservations" ? (snapshot?.from !== from || snapshot?.days !== days) ? <p role="status">{loading ? "Loading assignments for selected dates…" : "Booking allocations unavailable for selected dates. Retry the calendar."}</p> : <RoomCalendar rooms={visibleRooms} reservations={reservations} assignments={snapshot?.assignments} from={from} days={days} today={today} blockedRoomIds={blockedIds} onSelectRoom={openRoom} onOpenReservation={onOpenFolio} /> : (
+          {calendarView && <RoomBoardOps compact reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenReservation} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
+          {view === "board" ? workspace === "reservations" ? (snapshot?.from !== from || snapshot?.days !== days || currentMissing) ? <p role="status">{loading || loadingCurrent && currentMissing ? "Loading assignments for selected dates…" : "Booking allocations unavailable for selected dates. Retry the calendar."}</p> : <RoomCalendar states={states} rooms={visibleRooms} reservations={reservations} assignments={snapshot?.assignments} from={from} days={days} today={today} blockedRoomIds={blockedIds} selection={calendarSelection} onSelection={setCalendarSelection} onSelectRoom={openRoom} onOpenReservation={onOpenReservation} /> : (
             <RoomBoard
               rooms={visibleRooms}
-              reservations={reservations}
+              entries={states}
               today={today}
               blockedRoomIds={blockedIds}
-              selectedRoomId={activeRoom?.id ?? null}
               largeCards={cardLayout === "large"}
               onSelectRoom={openRoom}
-              onRoomActions={setActiveRoom}
+              roomActions={roomActions}
             />
           ) : historyError ? <div className="rack-error" role="alert"><p>{historyError}</p><button type="button" disabled={historyLoading} onClick={retryHistory}>Retry history</button></div> : !list ? <div className="rack-skeleton" role="status" aria-label="Loading booking history"><HavenSkeleton /></div> : <BoardReservationTabs reservations={list.rows} serverPage={{ page: list.page, total: list.total, onChange: page => setRequestedPage({ filter: listFilter, page }) }} today={today} tab={tab} onOpenFolio={onOpenFolio} onCheckIn={onCheckIn} canOperate={canAssign} showRoom={canViewRooms} search={query} rooms={rooms} blockedRoomIds={blockedIds} closedStatus={closedStatus} refreshVersion={refreshVersion} />}
           {view === "board" && (
@@ -528,22 +644,17 @@ export default function FrontOfficeRack({
             </div>
           )}
         </div>
-        {workspace !== "rooms" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
+        {!calendarView && workspace !== "rooms" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
       </div>
-      {activeRoom && activeBoard && (
-        <RoomActionSheet
-          room={activeRoom}
-          state={activeBoard.state}
-          stay={activeBoard.stay}
-          upcoming={activeBoard.upcoming}
-          blocked={blockedIds.has(activeRoom.id)}
-          actions={roomActions(activeRoom)}
-          onClose={() => setActiveRoom(null)}
-        />
-      )}
+      {activeRoom && <Modal isOpen className="desk-sheet" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}>
+        <p>{activeRoom.type} · Floor {activeRoom.floor ?? "—"} · {roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping}</p>
+        <div className="board-actions">{roomActions(activeRoom).map(action =>
+          <button type="button" className="board-action" key={action.label} onClick={action.onSelect}>{action.label}</button>)}</div>
+      </Modal>}
 
       {arrivalPick && (
         <Modal
+          className="desk-sheet"
           isOpen
           onClose={() => setArrivalPick(null)}
           title={`Assign arrival to room ${arrivalPick.number}?`}
@@ -553,13 +664,13 @@ export default function FrontOfficeRack({
           footer={<button type="button" className="btn btn-soft" onClick={() => setArrivalPick(null)}>Close</button>}
         >
           <div className="board-actions" role="listbox" aria-label="Compatible arrivals">
-            {queue.filter((r) => r.room_type === arrivalPick.type).map((r) => (
+            {arrivals.map((r) => (
               <button key={r.id} type="button" role="option" aria-selected="false" className="board-action" onClick={() => setConfirm({ reservation: r, room: arrivalPick })}>
                 <span><b>{r.guest_name ?? r.confirmation_number ?? r.id}</b><small>{r.check_in.slice(0, 10)} → {r.check_out.slice(0, 10)}</small></span>
                 <span aria-hidden="true">›</span>
               </button>
             ))}
-            {queue.filter((r) => r.room_type === arrivalPick.type).length === 0 && <p>No compatible arrivals waiting.</p>}
+            {arrivals.length === 0 && <p>No compatible arrivals waiting.</p>}
           </div>
         </Modal>
       )}
@@ -579,6 +690,7 @@ export default function FrontOfficeRack({
 
       {dispatchRoom && (
         <Modal
+          className="desk-sheet"
           isOpen
           onClose={() => setDispatchRoom(null)}
           title={`Dispatch reclean for room ${dispatchRoom.number}?`}

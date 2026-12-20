@@ -158,6 +158,58 @@ describe("FrontOfficeRack", () => {
     expect(screen.getByText("Rooms ready")).toBeTruthy();
   });
 
+  describe("Room Rack priorities", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-09-22T01:00:00+08:00"));
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("keeps the blocker readable and the entire attention button actionable for a due arrival", () => {
+      const onViewRoom = vi.fn();
+      stubRack([{ ...reservations[0], room_id: "RM-102", room_number: "102" }]);
+      render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={onViewRoom} />);
+      const attention = within(screen.getByRole("region", { name: "Rooms needing attention" }));
+      expect(attention.getByText("1 arrival due")).toBeTruthy();
+      const due = attention.getByRole("button", { name: "Room 102 Dirty · Arrival due" });
+      expect(due.dataset.tone).toBe("due");
+      expect(due.getAttribute("aria-haspopup")).toBe("dialog");
+      expect(attention.getByRole("button", { name: /Room 103 Maintenance/ }).dataset.tone).toBe("blocked");
+      fireEvent.click(due);
+      expect(onViewRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "RM-102" }), expect.any(Array));
+      fireEvent.click(attention.getByRole("button", { name: "Show 2 rooms" }));
+      expect(screen.queryByRole("heading", { name: "Room 101" })).toBeNull();
+      fireEvent.click(attention.getByRole("button", { name: "Show all rooms" }));
+      expect(screen.getByRole("heading", { name: "Room 101" })).toBeTruthy();
+    });
+
+    it("emphasizes only a ready check-in and leaves routine card actions neutral", () => {
+      const onCheckIn = vi.fn();
+      stubRack([{ ...reservations[0], room_id: "RM-104", room_number: "104" }, { ...reservations[1], check_in: "2026-09-21" }]);
+      render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={onCheckIn} onCheckOut={vi.fn()} />);
+      const checkIn = screen.getByRole("button", { name: "Check in guest · Room 104" });
+      expect(checkIn.dataset.action).toBe("check-in");
+      expect(screen.getByRole("button", { name: "View folio · Room 101" }).dataset.action).toBeUndefined();
+      expect(screen.getByRole("button", { name: "Review turnover · Room 102" }).dataset.action).toBeUndefined();
+      fireEvent.click(checkIn);
+      expect(onCheckIn).toHaveBeenCalledWith(reservations[0].id);
+    });
+
+    it("offers checkout for today's in-house departure even when another guest is arriving in the same room", () => {
+      const departing = { ...reservations[1], check_in: "2026-09-20", check_out: "2026-09-22" };
+      const arriving = { ...reservations[0], room_id: "RM-101", room_number: "101" };
+      stubRack([arriving, departing]);
+      const onCheckOut = vi.fn();
+      render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onCheckOut={onCheckOut} />);
+      const room = within(screen.getByRole("heading", { name: "Room 101" }).closest("article")!);
+      expect(room.getByText("Checkout due")).toBeTruthy();
+      const checkout = room.getByRole("button", { name: "Check out guest · Room 101" });
+      expect(checkout.dataset.action).toBe("check-out");
+      fireEvent.click(checkout);
+      expect(onCheckOut).toHaveBeenCalledWith(expect.objectContaining({ id: departing.id }));
+    });
+  });
+
   it("lands on the deep-linked rack tab from overview shortcuts", () => {
     render(<FrontOfficeRack role="front_desk" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} initialView="departures" initialTab="departures" />);
     expect(screen.getByRole("button", { name: "Booking List" }).getAttribute("aria-pressed")).toBe("true");
@@ -219,6 +271,18 @@ describe("FrontOfficeRack", () => {
       expect.objectContaining({ method: "POST" })
     ));
     vi.unstubAllGlobals();
+  });
+
+  it("does not offer an empty assignment picker or check-in for a future stay", () => {
+    stubRack([{ ...reservations[0], room_type: "Suite" }, { ...reservations[0], id: "FUTURE", room_id: "RM-101", room_number: "101", check_in: "2099-10-22", check_out: "2099-10-24" }]);
+    renderRack();
+    fireEvent.click(screen.getByRole("button", { name: "Room 104 actions" }));
+    expect(screen.queryByText("Assign arrival…")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Room 104 actions" }));
+    fireEvent.click(screen.getByRole("button", { name: "Room 101 actions" }));
+    expect(screen.queryByText("Check in guest")).toBeNull();
+    expect(screen.getByRole("button", { name: "View reservation · Room 101" })).toBeTruthy();
   });
 
   it("offers no assign action on a dirty room", () => {
@@ -303,11 +367,13 @@ describe("FrontOfficeRack", () => {
     expect(screen.getByText(/Front Desk operations/)).toBeTruthy();
   });
 
-  it("offers a single range control with no steppers, presets, or captions", () => {
+  it("keeps custom dates alongside the quick calendar windows", () => {
     render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} onNewReservation={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
     const trigger = screen.getByRole("button", { name: /Stay window, currently/ });
     expect(trigger.textContent).toContain("09/22");
+    fireEvent.click(screen.getByRole("button", { name: "14 days" }));
+    expect(vi.mocked(hook.useFrontOfficeRack).mock.results.at(-1)?.value.setDays).toHaveBeenCalledWith(14);
     expect(screen.getByRole("button", { name: "Today" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Previous period" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Next period" })).toBeNull();
@@ -436,16 +502,45 @@ describe("FrontOfficeRack", () => {
     expect(screen.getByRole("button", { name: /^Cleaning/ })).toBeTruthy();
   });
 
-  it("features a single search result and can expand the whole card grid", async () => {
+  it("keeps density stable when filtering and remembers a detailed grid", async () => {
     render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Room 101" }).closest("article")?.dataset.variant).toBe("compact");
     const search = screen.getByRole("searchbox", { name: "Search rooms" });
     fireEvent.change(search, { target: { value: "101" } });
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Room 101" }).closest("article")?.dataset.variant).toBe("large"));
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Room 101" }).closest("article")?.dataset.variant).toBe("compact"));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Room 104" })).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Clear search rooms" }));
-    fireEvent.click(screen.getByRole("button", { name: "Room card layout" }));
-    fireEvent.click(screen.getByRole("option", { name: "Large cards" }));
+    fireEvent.click(screen.getByRole("button", { name: "Detailed" }));
+    expect(screen.getAllByText("Housekeeping")).toHaveLength(4);
+    cleanup();
+    render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Detailed" }).getAttribute("aria-pressed")).toBe("true");
+    localStorage.removeItem("haven-room-rack-density");
     expect(screen.getByRole("heading", { name: "Room 104" }).closest("article")?.dataset.variant).toBe("large");
+  });
+
+  it("retains the range, selected agenda day and room filters when jumping to the rack", async () => {
+    const switchView = vi.fn();
+    render(<FrontOfficeRack role="front_desk" workspace="reservations" initialView="board" onSwitchView={switchView} onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Agenda" }));
+    fireEvent.click(screen.getByRole("button", { name: /Sep 24/ }));
+    fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: "Cruz" } });
+    await waitFor(() => expect(screen.queryByText("Room 104")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Room Rack" }));
+    expect(switchView).toHaveBeenCalledWith(expect.objectContaining({
+      query: "Cruz", calendar: { from: "2026-09-22", days: 7, selection: { mode: "agenda", date: "2026-09-24" } },
+    }));
+  });
+
+  it("counts and filters occupied rooms from the same linked stay even when the stored status lags", () => {
+    render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    const occupied = screen.getByRole("button", { name: /^Occupied/ });
+    expect(occupied.querySelector("b")?.textContent).toBe("1");
+    fireEvent.click(occupied);
+    expect(screen.getByRole("heading", { name: "Room 101" })).toBeTruthy();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Total rooms/ }));
+    expect(screen.getAllByRole("article")).toHaveLength(4);
   });
 
   it("opens Bookings directly in the calendar and routes Rooms ready back to room management", async () => {

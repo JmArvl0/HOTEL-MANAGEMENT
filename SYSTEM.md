@@ -1975,18 +1975,28 @@ Workspaces offered per role:
 **Front Office modules (2026-11-04).** Staff navigation separates Room Management
 (`room_rack`), Reservations (`reservations`), and Guest Management (`guests`).
 Room Management uses `FrontOfficeRack` in rooms mode and shows live room cards.
-The card grid is compact for multiple results, features a single result at full
-size, and offers Large cards for the full result set. Cards use the rack's
-occupancy, housekeeping and linked stays, plus the room type's first catalog
-photo when available. Cards with a linked stay show its guest and dates. An
-available room with no linked stay shows Ready for check-in. Clicking a room
-opens its dossier. Its actions button opens the existing role-scoped actions.
+The rack keeps the browser's Compact or Detailed choice across searches.
+Both show room condition, linked guest, stay dates and a contextual action.
+When a stay ends on the first day of the rack window and is still checked
+in, the rack keeps the guest and folio balance available for checkout.
+This does not add a night to room assignments or the calendar.
+Detailed adds housekeeping, booking and next-arrival information and a
+catalog photo when available. The room opens its dossier and the actions
+button opens a popover. Assignment requires a compatible confirmed arrival
+and still uses the existing server validation. Summary counts and filters
+use the same room states as the cards.
 Only catalog-authorized roles see Manage rooms.
 The Bookings calendar places rooms down the left and dates across the top. Guest
 names span assigned nights with checkout day excluded. Recorded room-move
 segments determine each room's allocation, overlapping records occupy separate
-lanes, and unassigned stays appear separately. Clicking a stay opens its
-reservation details.
+lanes, and unassigned stays appear above the schedule. The default is a
+seven-day timeline or a daily agenda on small screens. Both support the
+3/7/14 day shortcuts and a custom 1–14 day window. Current conditions
+come from the operational rack even when viewing a different period.
+An empty cell records no allocation and does not guarantee availability.
+Hover or focus previews a stay, while touch opens a preview with a link
+to the reservation. Front Desk and Manager can switch between the views
+with the shared search, applicable room filters and calendar selection.
 Front Desk Reservations uses the same shared workspace in ledger mode, while
 Manager/Accounting retain their existing role-specific reservation surfaces.
 Guest Management retains existing profiles and history. Its directory is a

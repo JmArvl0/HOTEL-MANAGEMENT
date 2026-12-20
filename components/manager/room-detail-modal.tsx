@@ -53,9 +53,9 @@ function readiness(room: RecordItem, blocked: boolean): string[] {
   return notes;
 }
 
-export type RoomDetailAction = { label: string; hint?: string; onSelect: () => void };
+export type RoomDetailAction = { primary?: boolean; label: string; hint?: string; onSelect: () => void };
 
-export default function RoomDetailModal({ room, role, onClose, onViewReservation, initialTab = "overview", actions = [] }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; initialTab?: "overview" | "maintenance"; actions?: RoomDetailAction[] }) {
+export default function RoomDetailModal({ sheet, room, role, onClose, onViewReservation, initialTab = "overview", actions = [] }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; sheet?: boolean; initialTab?: "overview" | "maintenance" | "housekeeping"; actions?: RoomDetailAction[] }) {
   const [detail, setDetail] = useState<RoomDetail | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<string>(initialTab);
@@ -98,9 +98,9 @@ export default function RoomDetailModal({ room, role, onClose, onViewReservation
   const shown = (key: string, count = 6) => expanded[key] ?? count;
 
   return (
-    <Modal isOpen onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" headerVariant="branded" footer={
+    <Modal isOpen className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" headerVariant="branded" footer={
       actions.length > 0 ? <div className="reservation-detail-actions">
-        {actions.map((action) => <button key={action.label} type="button" className="btn btn-soft" title={action.hint} onClick={action.onSelect}>{action.label}</button>)}
+        {actions.map((action) => <button key={action.label} type="button" className={action.primary ? "btn btn-accent" : "btn btn-soft"} title={action.hint} onClick={action.onSelect}>{action.label}</button>)}
       </div> : undefined
     }>
       <div className="room-detail">

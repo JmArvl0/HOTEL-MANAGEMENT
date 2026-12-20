@@ -39,11 +39,31 @@ describe("room assignment calendar", () => {
     expect(screen.getByRole("button", { name: /Aileen Tan.*room 101/ }).style.gridRow).toBe("2");
   });
 
+  it("keeps one-night references in the accessible name, supports agenda dates and collapses groups", () => {
+    render(<RoomCalendar {...base} reservations={[stay]} />);
+    const current = screen.getByRole("button", { name: /Mariel Santos.*H-041/ });
+    expect(current.textContent).not.toContain("H-041");
+    fireEvent.click(screen.getByRole("button", { name: "Agenda" }));
+    fireEvent.click(screen.getByRole("button", { name: /Nov 5/ }));
+    expect(screen.queryByRole("button", { name: /Mariel Santos/ })).toBeNull();
+    expect(screen.getByText("No allocation")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Deluxe/ }));
+    expect(screen.queryByText("No allocation")).toBeNull();
+  });
+
+  it("marks a current block only on today and never invents its future duration", () => {
+    const { rerender } = render(<RoomCalendar {...base} reservations={[]} blockedRoomIds={new Set([room.id])} />);
+    expect(screen.getByText("Blocked now")).toBeTruthy();
+    rerender(<RoomCalendar {...base} from="2026-11-07" reservations={[]} blockedRoomIds={new Set([room.id])} />);
+    expect(screen.queryByText("Blocked now")).toBeNull();
+    expect(screen.getByText("Maintenance block")).toBeTruthy();
+  });
+
   it("keeps unassigned bookings out of physical room lanes and exposes their review action", () => {
     const open = vi.fn();
     render(<RoomCalendar {...base} onOpenReservation={open} reservations={[{ ...stay, status: "confirmed", room_id: null }]} />);
     expect(screen.queryByRole("button", { name: /Mariel Santos.*room 101/ })).toBeNull();
-    fireEvent.click(screen.getByText(/bookings awaiting room assignment/));
+    fireEvent.click(screen.getByText(/booking awaiting room assignment/));
     fireEvent.click(screen.getByRole("button", { name: "Review H-041" }));
     expect(open).toHaveBeenCalledWith("current");
   });

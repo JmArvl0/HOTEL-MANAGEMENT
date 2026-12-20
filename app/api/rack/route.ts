@@ -1,18 +1,19 @@
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
-import { numericInput } from "@/lib/input-validation";
+import { calendarDate, numericInput } from "@/lib/input-validation";
 import { getServerSession } from "next-auth";
 
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { readAllRows } from "@/lib/read-all-rows";
 import { getBookingTimezone, hotelToday } from "@/lib/booking";
-import { supabase } from "@/lib/supabase"; import { maintenanceBlockedRoomIds } from "@/lib/room-rack";
+import { supabase } from "@/lib/supabase";
+import { maintenanceBlockedRoomIds } from "@/lib/room-rack";
 
 const allowed = new Set(["front_desk", "manager", "owner"]);
 
 const query = z.object({
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  from: calendarDate.optional(),
   days: numericInput(z.number().int().min(1).max(14)).default(7),
 });
 
@@ -35,6 +36,9 @@ export async function GET(request: Request) {
   const toDate = new Date(`${from}T00:00:00Z`);
   toDate.setUTCDate(toDate.getUTCDate() + parsed.data.days);
   const to = toDate.toISOString().slice(0, 10);
+  // The guest and folio stay actionable on departure day. Room assignments
+  // still cover only booked nights, excluding the checkout date.
+  const stayFilter = `check_out.gt.${from},and(status.eq.checked_in,check_out.eq.${from})`;
 
   try {
   const [rooms, reservations, invoices, types, orders, assignments] = await Promise.all([
@@ -47,11 +51,13 @@ export async function GET(request: Request) {
       .from("reservations")
       .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,status,payment_status,identity_status,source,total")
       .lt("check_in", to)
-      .gt("check_out", from)
+      .or(stayFilter)
       .not("status", "in", "(cancelled,no_show)")
       .order("check_in", { ascending: true })),
     readAllRows(() => supabase!.from("invoices").select("reservation_id,balance,reservations!inner(id)")
-      .lt("reservations.check_in", to).gt("reservations.check_out", from).not("reservations.status", "in", "(cancelled,no_show)")),
+      .lt("reservations.check_in", to)
+      .or(stayFilter, { referencedTable: "reservations" })
+      .not("reservations.status", "in", "(cancelled,no_show)")),
     readAllRows(() => supabase!.from("room_types").select("name,badge_color_key,photo_urls")),
     readAllRows(() => supabase!.from("maintenance_orders").select("room_id,room_number,status,serviceability_impact").in("status", ["open", "assigned", "in_progress", "waiting_parts", "deferred"]).in("serviceability_impact", ["blocked", "out_of_service"])),
     readAllRows(() => supabase!.from("reservation_room_assignments").select("id,reservation_id,room_id,check_in,check_out,effective_from,effective_to,status").lt("check_in",to).gt("check_out",from)),

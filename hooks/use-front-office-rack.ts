@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RackAssignment, RackReservation, RackRoom } from "@/lib/room-rack";
 
 export interface RackSnapshot {
+  /** Local time of the last successful response, including background refreshes. */
+  fetchedAt?: number;
   from: string;
   days: number;
   rooms: RackRoom[];
@@ -24,11 +26,11 @@ const todayManila = () =>
  * and refreshes on the workspace 30s cadence. All writes happen in the
  * panel through the existing assign / check-in / prioritize routes.
  */
-export function useFrontOfficeRack(enabled = true) {
-  const [from, setFrom] = useState(todayManila);
+export function useFrontOfficeRack(enabled = true, initialWindow?: { from: string; days: number }) {
+  const [from, setFrom] = useState(() => initialWindow?.from ?? todayManila());
   // Free window length 1–14 days (the /api/rack cap); the range control
   // derives it from the picked end date.
-  const [days, setDaysState] = useState<number>(7);
+  const [days, setDaysState] = useState(initialWindow?.days ?? 7);
   const setDays = useCallback((value: number) => {
     setDaysState(Math.min(14, Math.max(1, Math.floor(value) || 1)));
   }, []);
@@ -47,11 +49,11 @@ export function useFrontOfficeRack(enabled = true) {
         const res = await fetchPublic(`/api/rack?from=${from}&days=${days}`, { cache: "no-store", signal });
         const body = (await readResponse(res)) as { data?: RackSnapshot; error?: string };
         if (signal?.aborted) return;
-        if (!res.ok) throw new Error(body.error ?? "Unable to load the room rack.");
-        setSnapshot(body.data ?? null);
+        if (!res.ok || !body.data) throw new Error(body.error ?? "Unable to load the room rack.");
+        setSnapshot({ ...body.data, fetchedAt: Date.now() });
         setError("");
       } catch (cause) {
-        if (!quiet && !signal?.aborted) setError(userMessage(cause, "Unable to load the room rack."));
+        if (!signal?.aborted) setError(userMessage(cause, "Unable to load the room rack."));
       } finally {
         if (!quiet && !signal?.aborted) setLoading(false);
       }
