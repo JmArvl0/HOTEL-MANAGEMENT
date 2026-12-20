@@ -114,7 +114,7 @@ async function checkRackBadge(page) {
   assert.equal(await roomManagement.count(), 1, `Room Management is present in Front Office (${await navigation.innerText()})`);
   await roomManagement.click({ timeout: 10000 });
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Room 701" }) });
-  const badge = card.locator('[data-status="available"]').first();
+  const badge = card.locator('.room-condition[data-state="available"]').first();
   await badge.waitFor();
   assert.equal(await card.locator(".room-type.rt-ocean").count(), 1, "Room type retains its catalog color class");
   const contrast = await badge.evaluate(element => {
