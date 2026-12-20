@@ -78,4 +78,4 @@ function BookingPreview() {
   </main>;
 }
 
-mount("Guest booking", <BookingPreview />);
+mount(<BookingPreview />);
