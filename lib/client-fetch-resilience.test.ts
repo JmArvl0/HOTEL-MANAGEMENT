@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +17,7 @@ describe("client fetch resilience", () => {
   });
 
   it("turns an initial manager dashboard fetch rejection into a retryable state", () => {
-    const source = read("components/manager/manager-dashboard-client.tsx");
+    const source = managerDashboardSource();
     expect(source).toContain("setLoadError");
     expect(source).toContain("catch (cause)");
     expect(source).toContain("Unable to reach the hotel service");

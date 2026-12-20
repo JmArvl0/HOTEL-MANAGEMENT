@@ -1,10 +1,11 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // Global database header badge: no role header may render a "Supabase live"
 // indicator. System Administrator → System Health is the single authoritative
 // surface for database status (live probe in app/api/admin/data?section=system).
-const manager = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const manager = managerDashboardSource();
 const admin = readFileSync("components/admin/admin-dashboard-client.tsx", "utf8");
 const owner = readFileSync("components/owner/owner-dashboard-client.tsx", "utf8");
 const customer = readFileSync("components/customer/customer-shell.tsx", "utf8");

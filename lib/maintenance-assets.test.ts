@@ -3,6 +3,7 @@
 // is DERIVED in the database (generated column), the registry starts empty
 // (no fake assets are ever seeded), and a due service NEVER blocks a room —
 // no code path in the migration, routes, or UI touches room state.
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { describe, expect, it } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -98,7 +99,7 @@ describe("route contracts", () => {
 });
 
 describe("surface contract (manager-dashboard-client.tsx)", () => {
-  const ui = read("components/manager/manager-dashboard-client.tsx");
+  const ui = managerDashboardSource();
 
   it("keeps linked maintenance history on the Hotel work-order page", () => {
     expect(ui).toContain("<PreventiveWorkPanel");

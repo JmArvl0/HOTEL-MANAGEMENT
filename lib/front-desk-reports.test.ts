@@ -1,3 +1,4 @@
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { canGenerateFrontDeskReport, canReviewFrontDeskReports } from "@/lib/permissions";
@@ -7,7 +8,7 @@ import type { Role } from "@/lib/types";
 const migration = readFileSync("supabase/migrations/20260912010000_front_desk_reports.sql", "utf8");
 const submitRoute = readFileSync("app/api/front-desk/reports/route.ts", "utf8");
 const reviewRoute = readFileSync("app/api/front-desk/reports/[id]/review/route.ts", "utf8");
-const dashboard = readFileSync("components/manager/manager-dashboard-client.tsx", "utf8");
+const dashboard = managerDashboardSource();
 const performanceReports = readFileSync("components/manager/performance-reports.tsx", "utf8");
 const transportationPanel = readFileSync("components/manager/transportation-panel.tsx", "utf8");
 const reportsPanel = readFileSync("components/manager/front-desk-reports-panel.tsx", "utf8");
