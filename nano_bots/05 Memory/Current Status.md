@@ -1,11 +1,23 @@
 # Current Status
 
-## Waiting for review: plan tasks on branches (2026-12-19)
+## Merged to main, not deployed: plan tasks 13-18, 22, 23, 35-40 (2026-12-20)
 
-Tasks 13, 14–18, 22, 23 and 35–40 plus the Playwright Accounting cleanup are on separate pushed
-branches, not merged. Only Task 37 needs a hosted migration (`20261219010000`, not applied). Task 36
-needs the Owner's backup decision; Task 40's squash needs the Owner for the ledger repair. Branch list,
-tests and merge order: [[2026-12-19 - Plan Tasks 13-40 Branches]].
+Main `741e25b0` has every task branch listed in [[2026-12-19 - Plan Tasks 13-40 Branches]], merged with the
+owner's go-ahead. The live site still runs `31ca7927`; pushing main does not deploy (`vercel.json`), so the
+new screens need a production deploy.
+
+- Hosted migration `20261219010000_retire_purchase_order_and_asset_writes` applied on 2026-12-20 without
+  errors. All 197 migrations match the repo. Before applying: 0 purchase orders, 0 registered assets, and no
+  other live function or object used the seven dropped functions. Receiving, cancelling and linked service
+  functions are still there. Rollback: `HAVEN-db-backups\rollback-functions-before-20261219010000.sql`.
+- Checks on the merged code: typecheck and lint have no errors, 3,497 unit tests (one source check had to
+  follow the split dashboard files, then passed), production build passes, and home, room search, the price
+  calendar and `/api/health` work from that build against the hosted database. Signed-in staff screens were
+  checked only with sample data.
+- Task 39 was redone on the current dashboard file so the shared sidebar and Front Desk folio work stayed.
+- No-sign-in preview of the new screens: branch `preview-ui-tasks`, folder `previews/ui-tasks` (not for main).
+- Still open: Owner's backup decision (Task 36), the squash ledger repair (Task 40), and the
+  `HAVEN_HEALTH_URL` repository variable (Task 35). Next plan task: 24, promo codes.
 
 ## Production release: Owner, Front Desk Today and Maintenance home (2026-12-19)
 

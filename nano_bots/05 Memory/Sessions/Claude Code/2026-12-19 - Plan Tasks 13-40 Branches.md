@@ -1,4 +1,7 @@
-# 2026-12-19 — Plan tasks 13, 14–18, 22, 23, 35–40 (branches, not merged)
+# 2026-12-19 — Plan tasks 13, 14–18, 22, 23, 35–40 (merged 2026-12-20)
+
+Update 2026-12-20: all branches below are merged to main `741e25b0` and migration `20261219010000` is applied.
+Not deployed yet. The rest of this note describes the branches as they were on 2026-12-19.
 
 Each task is on its own pushed branch from `origin/main` (31ca7927 / e42c7290). Nothing merged,
 deployed or applied to the live database. Tasks 3, 4 and 24–34 were skipped on purpose.
