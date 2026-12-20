@@ -4,7 +4,7 @@
 // unit costs are re-read server-side, an audit row records creation, and no
 // code path submits or sends anything to a vendor.
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildDraftPurchaseOrder, draftPurchaseTotal, DRAFT_PO_STATUS, suggestedQuantity, resolvePoSubmission, validateReceivedItems, PO_AUTO_APPROVE_THRESHOLD_DEFAULT } from "./purchase-orders";
 
@@ -60,9 +60,9 @@ describe("draft purchase order helpers", () => {
 describe("route contract (app/api/inventory/purchase-orders/route.ts)", () => {
   const route = read("app/api/inventory/purchase-orders/route.ts");
 
-  it("reads history and routes new procurement to Supply Chain without performing writes", () => {
+  it("reads history and has no create handler (Supply Chain owns new orders) without performing writes", () => {
     expect(route).toContain('from("purchase_orders").select(');
-    expect(route).toContain("Supply Chain handles new purchase orders");
+    expect(route).not.toContain("export async function POST");
     expect(route).not.toMatch(/\.(?:insert|update|delete|rpc)\(|fetch\(/);
   });
 
@@ -146,13 +146,17 @@ describe("action route contracts", () => {
     expect(actions).toMatch(/\["manager",\s*"owner",\s*"admin"\]/);
   });
 
-  it("owner/admin can resolve legacy PO approvals through the dedicated route", () => {
-    const review = read("app/api/inventory/purchase-orders/approvals/[id]/review/route.ts");
-    expect(review).toContain('rpc("review_purchase_order_approval"');
-    expect(review).toMatch(/\["owner",\s*"admin"\]/);
+  it("routes pending legacy approvals to cancellation, not a separate review route", () => {
+    expect(existsSync("app/api/inventory/purchase-orders/approvals/[id]/review/route.ts")).toBe(false);
+    expect(existsSync("app/api/inventory/purchase-orders/[id]/submit/route.ts")).toBe(false);
     const generic = read("app/api/manager/approvals/[id]/review/route.ts");
     expect(generic).toContain("purchase_order_approval");
     expect(generic).toContain("PO_REVIEW_ELSEWHERE");
+    const drop = read("supabase/migrations/20261219010000_retire_purchase_order_and_asset_writes.sql");
+    expect(drop).toContain("'submit_purchase_order'");
+    expect(drop).toContain("'review_purchase_order_approval'");
+    expect(drop).not.toContain("'cancel_purchase_order'");
+    expect(drop).not.toContain("'inventory_receive_purchase_order'");
   });
 });
 

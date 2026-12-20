@@ -48,9 +48,3 @@ export async function GET(request: Request) {
   }
 }
 
-export async function POST() {
-  const session = await getAuthenticatedSession();
-  if (!session) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
-  if (!PURCHASE_HISTORY_ROLES.includes(session.user.role)) return publicJson({ error: "Hotel purchase history access required." }, { status: 403 });
-  return publicJson({ error: "Supply Chain handles new purchase orders. Receive or close existing Hotel orders from Hotel Supplies." }, { status: 410 });
-}

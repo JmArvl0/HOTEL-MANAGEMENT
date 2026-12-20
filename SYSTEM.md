@@ -1777,10 +1777,11 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 requires a diagnosis, and if `cleanup_required` it creates the housekeeping cleanup task. Room-level
 departments are coordinated, not owned, by maintenance (escalation is a Manager action, §7.8).
 
-The legacy equipment registry (`maintenance_assets`) created by migrations
-`20260932010000` and `20260933010000` remains readable by Maintenance and
-Manager. Hotel routes retire new equipment registration, registry updates and
-preventive scheduling. The Maintenance workspace reads existing links through
+The legacy equipment registry table (`maintenance_assets`, migrations
+`20260932010000` and `20260933010000`) stays as history only. Facilities owns
+the register: the Hotel registry routes and the functions behind them were
+removed on 2026-12-19 (migration `20261219010000`, Task 37), so new
+registration, registry updates and preventive scheduling no longer exist here. The Maintenance workspace reads existing links through
 `GET /api/maintenance/asset-work`. An authorized user can record completed
 service on an existing linked order, preserving service evidence and the audit
 log. Hotel work-order diagnosis and room inspection govern room serviceability.
@@ -3305,12 +3306,15 @@ advisory assignment plan, §7.5; applying still goes through the audited assign 
 
 **Maintenance** (`/api/maintenance`): `POST orders`, `POST orders/[id]/[action]`
 (action ∈ assign, start, diagnose, defer, progress, resolve, close, cancel);
-`GET /api/maintenance/assets` (legacy registry reference); `GET/POST /api/maintenance/asset-work`
-(existing linked work and service completion for Maintenance and Manager).
+`GET/POST /api/maintenance/asset-work` (existing linked work and service completion
+for Maintenance and Manager; `record_service` is the only action).
 
 **Hotel supplies** (§7.15): `GET /api/inventory/purchase-orders` (existing
 delivery records); `POST /api/inventory/purchase-orders/[id]/receive | cancel`
-for eligible existing orders.
+for eligible existing orders. Creating, submitting and approving purchase orders
+belongs to Supply Chain: those Hotel routes and `submit_purchase_order` /
+`review_purchase_order_approval` were removed on 2026-12-19 (migration
+`20261219010000`, Task 37); a pending legacy approval is closed by cancelling the order.
 
 **Transportation** (`/api/transportation`, staff): `GET /transportation` (workspace rows + vehicle
 types), `POST /transportation/[id]/transition` (action ∈ review, schedule, assign, start, complete,
