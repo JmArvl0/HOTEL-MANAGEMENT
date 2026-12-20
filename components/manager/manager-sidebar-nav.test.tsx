@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 // Role-authorized navigation and the shared sidebar presentation.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 import { badgeLabel, groupedNav, ForecastLinks, nav, NAV_GROUPS } from "./manager-dashboard-client";
 
@@ -135,7 +134,7 @@ describe("sidebar module badges", () => {
 
 describe("Housekeeping overview boundaries", () => {
   it("shows room-readiness activity instead of linking to forbidden reservations", () => {
-    const dashboard = readFileSync(resolve(process.cwd(), "components/manager/manager-dashboard-client.tsx"), "utf8");
+    const dashboard = managerDashboardSource();
 
     expect(dashboard).toContain('allowed.includes("reservations")?<article className="panel arrivals"');
     expect(dashboard).toContain("Room readiness activity");
