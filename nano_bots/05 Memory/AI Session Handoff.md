@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Brief (local)
+
+[[2026-12-21 - Haven Brief 2R]] covers the Manager overview, agenda and weekly planner. Local checks passed with isolated sample data. Authenticated staff QA remains open. Keep concurrent Fleet and mobile-map changes separate.
+
 ## Haven Operations Hub 2P (2026-12-21, local)
 
 Role-scoped brief, follow-up agenda, emergency register, investigation comparison,

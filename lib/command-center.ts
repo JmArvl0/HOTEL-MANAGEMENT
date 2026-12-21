@@ -4,7 +4,7 @@ import { maintenanceBlockedRoomIds, roomBoardState, type RackReservation, type R
 import { inReservationQueue } from "@/lib/reservation-workspace";
 import type { ManagerContext } from "@/lib/manager-route";
 import { shiftDate } from "@/lib/analytics/types";
-import { forecastInventory } from "@/lib/analytics/inventory";
+import { forecastInventory, FORECAST_DAYS } from "@/lib/analytics/inventory";
 
 export const canReadHotelOverview = (role: string) => role === "manager" || role === "owner";
 const maintenanceStatuses = ["open", "assigned", "in_progress", "waiting_parts", "deferred"];
@@ -12,6 +12,15 @@ const maintenanceStatuses = ["open", "assigned", "in_progress", "waiting_parts",
 async function source<T>(load: () => Promise<T>) {
   try { return { data: await load(), at: new Date().toISOString() }; }
   catch { return { data: null, at: null }; }
+}
+
+// Keep the payload small without using the preview length as the total.
+export function inventoryPreview({ items, shortageCount }: ReturnType<typeof forecastInventory>) {
+  return {
+    shortageCount,
+    unknownCount: items.filter(item => item.projectedShortage === null).length,
+    forecast: items.filter(item => (item.projectedShortage ?? 0) > 0).slice(0, 3),
+  };
 }
 
 export async function loadCommandCenter({ client: db, actorId, role }: ManagerContext) {
@@ -85,14 +94,16 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
       const moves = await readAllRows<{ id: string; item_id: string; direction: string; quantity: number; created_at: string }>(() => db.from("inventory_movements").select("id,item_id,direction,quantity,created_at").eq("direction", "consumption").gte("created_at", `${shiftDate(today, -31)}T00:00:00Z`));
       const lowStock = rows.filter(item => Number(item.quantity) <= Number(item.reorder_point));
       return { low: lowStock.length, lowStock: lowStock.slice(0, 8).map(({ id, name, quantity, unit, reorder_point }) => ({ id, name, quantity, unit, reorderPoint: Number(reorder_point) })),
-        forecast: forecastInventory({ items: rows, movements: moves, today }).items.filter(item => (item.projectedShortage ?? 0) > 0).slice(0, 3), through: shiftDate(today, 3) };
+        ...inventoryPreview(forecastInventory({ items: rows, movements: moves, today })), through: shiftDate(today, FORECAST_DAYS) };
     }),
     source(async () => {
       const { data, error } = await db.from("analytics_predictions").select("target_date,generated_at,risk_level,data_quality,predicted_value,metadata").eq("prediction_type", "occupancy")
         .gte("target_date", today).order("generated_at", { ascending: false }).limit(7);
       if (error) throw error;
       const stamp = data[0]?.generated_at;
-      return data.filter(row => row.generated_at === stamp && row.risk_level === "high" && row.metadata?.knownOnly === false)
+      const estimated = data.filter(row => row.generated_at === stamp && row.metadata?.knownOnly === false && row.predicted_value != null);
+      if (role === "manager" && !estimated.length) return null;
+      return estimated.filter(row => row.risk_level === "high")
         .map(row => ({ date: row.target_date, generatedAt: row.generated_at, quality: row.data_quality, occupancy: Number(row.predicted_value), issuedOn: localDay.format(new Date(row.generated_at)) }));
     })
   ]);

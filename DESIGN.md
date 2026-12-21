@@ -18,9 +18,10 @@ and the occupancy estimate use a divided summary, backed by a gap-aware chart an
 records. A plain-language result above the summary gives the expected rooms for an exact
 date or explains when earlier records are missing.
 
-**Hotel Command Center and Reports.** Manager and Owner use a divided hotel summary and
-an arrivals/departures board. Needs attention sits beside the board on wide screens and
-above it on narrow screens. Reports use a compact view switcher, period and cohort filters,
+**Hotel Command Center and Reports.** Haven Brief gives Managers four workload cards,
+a ranked decision list beside department queues, a single daily agenda and the
+seven-night planner. Owner keeps the executive summary and operating board.
+Reports use a compact view switcher, period and cohort filters,
 and an accessible trend with daily figures. Both surfaces reuse staff light and dark tokens,
 tabular figures, and the forecast workspace's bordered panels.
 
@@ -1048,14 +1049,13 @@ Each role chooses the composition and queues that support its work.
   checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
   table view). Segmented controls and links are 44px; entry motion is a short rise, off under
   reduced motion; skeleton while loading. No new tokens.
-- **Manager week ahead (2026-12-19):** under the Manager command center and Today list. Same
-  card language and chart pair as the Owner business view (booked line `#176773` / `#7ea4e8`,
-  expected line gray dashed, legend plus table view). Cleaning rows pair a "needed" bar (accent)
-  with a "scheduled" bar (gray) on one scale and always end in a worded chip (Covered, Tight,
-  Short, No shifts, Hours unknown, No cleaning) from the §21 good/watch/danger pairs. Reviews use
-  amber stars with an "n out of 5 stars" label; ratings of 2 or less get an amber outline. Three
-  columns at ≥1200px, chart full width over two columns to 720px, one column below. 44px taps,
-  short rise on entry, off under reduced motion. No new tokens.
+- **Manager · Haven Brief (2R)** leads with the three highest priorities and one
+  primary action. Use a separate filter for decisions, keep cleared areas optional,
+  and show source failures outside the clear count. The daily agenda combines arrival
+  notes per stay and distinguishes overdue departures. The weekly trend pairs solid
+  booked circles with dashed expected squares. Break at missing estimates. Date buttons
+  update both occupancy and scheduling. The full table stacks on phones. Finish with
+  the dated financial snapshot and masked guest reviews with expandable comments.
 - **Front Desk · Haven Today (2026-12-20)** uses a personal greeting, hotel date and
   update time, four linked workload cards and a single list ranked by urgency and time.
   Each booking gets one row with the current blocker, the next permitted action and

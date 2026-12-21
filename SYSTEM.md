@@ -2593,17 +2593,21 @@ Management approval counts follow the actor's authority level. The financial pro
 the existing operating-day summary and labels its date when the operating day differs from the
 calendar. Queue cards route to the role's permitted module. The overview distinguishes failed
 reads from actual zero counts, with local disclosure for partial data.
-**Manager layout (2026-12-08, local).** The Manager home renders a compact
-title band, four snapshot cards with a room-status strip, an arrivals/departures
-table (readiness: Ready, Occupied, Room care needed, Unassigned, Blocked), a ranked
-Needs attention list with live counts, department queues, high-occupancy forecast
-days, and a read-only financial snapshot. The same payload and routes are used; Owner keeps
-the previous layout. The payload has no 7-day occupancy series, so the outlook shows only
-high-risk forecast days. Prototype: `/prototypes/manager-command-center` (development only).
+**Manager home · Haven Brief (2R, local).** A single refresh updates the command
+center, Manager's restricted Today agenda and week ahead independently. Failed
+reads retain a labelled last successful snapshot if available. Only the agenda
+also refreshes every two minutes. Owner retains the separate executive layout.
+The four workload cards link to the corresponding Room Rack and reservation views.
+Manager priorities count affected areas. Each area shows its own workload. Inventory
+uses the full shortage count before trimming the sample to three items and reports
+missing estimates. Saved high-occupancy alerts require an estimated prediction.
+Today's operations uses `GET /api/front-desk/today` to group flags and notes per stay,
+separate due and overdue departures, open individual transfer legs and compare readiness
+by room type. It falls back to the command center's limited booking preview. Individual
+balances and desk payment actions stay off the Manager agenda. The operating-day snapshot
+links to the internal night audit.
 
-**Manager week ahead (2026-12-19, branch `task-13-manager-dashboard`).** Below the command
-center and the Today list, the Manager home shows "Plan the next 7 days"
-(`components/manager/manager-outlook-panel.tsx`, CSS module). Data comes from
+**Manager week ahead.** The seven-night planner uses
 `GET /api/manager/outlook` (Manager only; every other role gets 403; errors return a short 503)
 via `lib/manager-outlook.ts`. No migration; read only.
 - Next 7 nights: booked occupancy per night (a fact, from the occupancy forecast's known nights)
@@ -2613,10 +2617,11 @@ via `lib/manager-outlook.ts`. No migration; read only.
   forecast (measured durations; hours stay "unknown" without at least 5 timed cleanings per type)
   against scheduled housekeeping hours from `staff_roster` (department housekeeping, status
   scheduled, clipped to the Manila hotel day). Each day reads Covered, Tight (85% or more of the
-  scheduled hours), Short, No shifts, Hours unknown or No cleaning. Links to Operational Handover,
-  where the roster lives.
+  scheduled hours), Short, No shifts, Hours unknown or No cleaning. Choosing a date
+  updates both occupancy and housekeeping. The inline table compares scheduled cover
+  across the week. Open handover goes to Operational Handover.
 - Recent guest reviews: the 5 newest `stay_reviews` with masked names (`maskGuestName`), and the
-  average rating for the last 30 days. Ratings of 2 or less are outlined.
+  average rating for the last 30 days. Ratings of 2 or less have a Low rating label. Comments expand inline.
 This replaces the earlier gap where the Manager home had no 7-day occupancy series.
 
 **Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
