@@ -102,7 +102,7 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
       if (error) throw error;
       const stamp = data[0]?.generated_at;
       const estimated = data.filter(row => row.generated_at === stamp && row.metadata?.knownOnly === false && row.predicted_value != null);
-      if (role === "manager" && !estimated.length) return null;
+      if (!estimated.length) return null;
       return estimated.filter(row => row.risk_level === "high")
         .map(row => ({ date: row.target_date, generatedAt: row.generated_at, quality: row.data_quality, occupancy: Number(row.predicted_value), issuedOn: localDay.format(new Date(row.generated_at)) }));
     })

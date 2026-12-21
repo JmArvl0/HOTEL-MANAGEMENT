@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import type { CommandCenterData } from "@/lib/command-center";
 import type { FrontDeskToday } from "@/lib/front-desk-today";
+import type { BusinessPerformance } from "@/lib/analytics/performance";
 import type { ManagerOutlook } from "@/lib/manager-outlook";
 import ManagerCommandCenter from "./manager-command-center";
 import OwnerCommandCenter from "@/components/owner/owner-command-center";
@@ -55,11 +56,19 @@ function ManagerBrief({ request, command, onRefresh, onNavigate, onScan, onHando
     agenda={agenda} outlook={outlook} onRefresh={onRefresh} onNavigate={onNavigate} onScan={onScan} onHandover={onHandover} />;
 }
 
+function OwnerExecutive({ request, command, onNavigate, onRefresh }: {
+  request: string; command: Snapshot<CommandCenterData>; onNavigate: Props["onNavigate"]; onRefresh: () => void;
+}) {
+  const performance = useSnapshot<BusinessPerformance>("/api/owner/performance", request);
+  return <OwnerCommandCenter data={command.data} error={command.error} busy={command.busy || performance.busy}
+    performance={performance} onRefresh={onRefresh} onNavigate={onNavigate} />;
+}
+
 export default function HotelCommandCenter(props: Props) {
   const [version, setVersion] = useState(0);
   const request = (props.refreshKey ?? 0) + "/" + version;
   const command = useSnapshot<CommandCenterData>("/api/staff/command-center", request);
   const refresh = () => setVersion(value => value + 1);
   if (props.role === "manager") return <ManagerBrief {...props} request={request} command={command} onRefresh={refresh} />;
-  return <OwnerCommandCenter data={command.data} error={command.error} busy={command.busy} onRefresh={refresh} onNavigate={props.onNavigate} />;
+  return <OwnerExecutive request={request} command={command} onNavigate={props.onNavigate} onRefresh={refresh} />;
 }

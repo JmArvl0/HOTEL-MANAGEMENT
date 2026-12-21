@@ -32,7 +32,7 @@ const data = {
 } as unknown as CommandCenterData;
 
 function renderCenter(overrides: Partial<Parameters<typeof OwnerCommandCenter>[0]> = {}) {
-  const props = { data, error: false, busy: false, onRefresh: vi.fn(), onNavigate: vi.fn(), ...overrides };
+  const props = { data, performance: { data: null, error: false, busy: true, at: null }, error: false, busy: false, onRefresh: vi.fn(), onNavigate: vi.fn(), ...overrides };
   render(<OwnerCommandCenter {...props} />);
   return props;
 }
@@ -42,8 +42,9 @@ describe("OwnerCommandCenter", () => {
     renderCenter();
     expect(screen.getByText("78%")).toBeTruthy();
     expect(screen.getByText("39 of 50 rooms occupied right now")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Requires your decision" })).toBeTruthy();
-    expect(screen.getByText("4 Owner-level items. Department teams keep execution.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Haven Executive" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "2 exceptions need your authorization" })).toBeTruthy();
+    expect(screen.getByText("14 tasks")).toBeTruthy();
   });
 
   it("routes each decision to its owning module", () => {
@@ -54,19 +55,19 @@ describe("OwnerCommandCenter", () => {
     expect(props.onNavigate).toHaveBeenCalledWith("maintenance");
   });
 
-  it("hides medium-priority decisions when the high-priority filter is selected", () => {
+  it("filters watch items independently of owner authorizations", () => {
     renderCenter();
     expect(screen.getByText("High occupancy forecast")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "High priority" }));
     expect(screen.queryByText("High occupancy forecast")).toBeNull();
-    expect(screen.getByText("Owner exceptions awaiting authorization")).toBeTruthy();
+    expect(screen.getByText("2 exceptions need your authorization")).toBeTruthy();
   });
 
   it("flags overdue department work and routes department rows", () => {
     const props = renderCenter();
     const health = screen.getByRole("heading", { name: "Department health" }).closest("section") as HTMLElement;
     expect(within(health).getByText("3 overdue")).toBeTruthy();
-    fireEvent.click(within(health).getByRole("button", { name: "Housekeeping backlog" }));
+    fireEvent.click(within(health).getByRole("button", { name: "Review Housekeeping" }));
     expect(props.onNavigate).toHaveBeenCalledWith("housekeeping");
   });
 
@@ -86,7 +87,22 @@ describe("OwnerCommandCenter", () => {
   it("says when there are no high-occupancy days and marks finance as not activated", () => {
     renderCenter({ data: { ...data, alerts: { data: [], at: now }, money: { data: null, at: now } } as unknown as CommandCenterData });
     expect(screen.getByText(/No high-risk occupancy days/)).toBeTruthy();
-    expect(screen.getAllByText("Not activated").length).toBe(3);
+    const summary = within(screen.getByRole("region", { name: "Financial position" }));
+    expect(screen.getAllByText("Settled collections")).toHaveLength(1);
+    expect(summary.getByText("Settled collections").parentElement?.textContent).toContain("Not activated");
+    expect(summary.getByText("Outstanding folio balance").parentElement?.textContent).toContain("Not activated");
+    expect(summary.getByText("No active operating day")).toBeTruthy();
+  });
+
+  it("never marks an absent forecast as safe or counts monitoring as owner decisions", () => {
+    const { onNavigate } = renderCenter({ data: { ...data, alerts: { data: null, at: now }, approvals: { data: 0, at: now } } });
+    expect(screen.getByText("No usable forecast available")).toBeTruthy();
+    expect(screen.queryByText(/No high-risk occupancy/)).toBeNull();
+    expect(screen.getByText("No pending authorizations")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View forecast" }));
+    expect(onNavigate).toHaveBeenCalledWith("forecast", "occupancy");
+    fireEvent.click(screen.getByRole("button", { name: "Executive reports" }));
+    expect(onNavigate).toHaveBeenCalledWith("reports");
   });
 
   it("labels missing room data as unavailable rather than zero", () => {

@@ -14,12 +14,12 @@ export type PerformancePeriod = typeof PERFORMANCE_PERIODS[number];
 export type PerformanceStay = RevenueBooking & { id: string; status: string; source: string | null; created_at: string };
 export type Totals = { nights: number; available: number; roomsSold: number; revenue: number; occupancy: number | null; adr: number | null; revpar: number | null };
 export type Compared = { current: Totals; previous: { label: string; totals: Totals | null }[] };
-export type TrendPoint = { day: number; date: string; revenue: number; previousDate: string; previous: number };
+export type TrendPoint = { day: number; date: string; revenue: number | null; previousDate: string; previous: number | null };
 export type SourceShare = { source: string; bookings: number; revenue: number; share: number };
 export type LossCounts = { bookings: number; cancelled: number; noShow: number };
 export type PeriodView = {
   days: PerformancePeriod;
-  trend: TrendPoint[]; revenue: number; previousRevenue: number | null;
+  trend: TrendPoint[]; revenue: number | null; previousRevenue: number | null;
   sources: SourceShare[]; sourceBookings: number;
   losses: { current: LossCounts; previous: LossCounts | null };
 };
@@ -105,12 +105,14 @@ export function businessPerformance({ stays, rooms, today, earliest }: {
   };
   const ahead = always(today, shiftDate(today, 29));
 
+  // A zero is meaningful only once hotel history has begun.
+  const revenueOn = (date: string) => earliest && date >= earliest ? peso(sold.get(date)?.revenue ?? 0) : null;
   const periods = PERFORMANCE_PERIODS.map((days): PeriodView => {
     // Past periods end last night, so today's unfinished night never skews the comparison.
     const start = shiftDate(today, -days), before = shiftDate(start, -days);
     const trend = Array.from({ length: days }, (_, index) => {
       const date = shiftDate(start, index), previousDate = shiftDate(before, index);
-      return { day: index + 1, date, revenue: peso(sold.get(date)?.revenue ?? 0), previousDate, previous: peso(sold.get(previousDate)?.revenue ?? 0) };
+      return { day: index + 1, date, revenue: revenueOn(date), previousDate, previous: revenueOn(previousDate) };
     });
     const previous = totals(before, shiftDate(start, -1));
 
@@ -133,7 +135,7 @@ export function businessPerformance({ stays, rooms, today, earliest }: {
       return { bookings: due.length, cancelled: due.filter(stay => stay.status === "cancelled").length, noShow: due.filter(stay => stay.status === "no_show").length };
     };
     return {
-      days, trend, revenue: peso(trend.reduce((sum, point) => sum + Math.round(point.revenue * 100), 0)),
+      days, trend, revenue: earliest && earliest < today ? measure(start, shiftDate(today, -1)).revenue : null,
       previousRevenue: previous ? previous.revenue : null,
       sources, sourceBookings: made.length,
       losses: { current: losses(start, shiftDate(today, -1)), previous: earliest && before >= earliest ? losses(before, shiftDate(start, -1)) : null }

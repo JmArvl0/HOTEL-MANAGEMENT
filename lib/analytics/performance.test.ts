@@ -76,6 +76,17 @@ describe("businessPerformance", () => {
     expect(result.periods[0].losses).toEqual({ current: { bookings: 4, cancelled: 1, noShow: 1 }, previous: { bookings: 1, cancelled: 1, noShow: 0 } });
   });
 
+  it("leaves nights before coverage blank and preserves a measured zero", () => {
+    const period = run([stay("2026-11-10", "2026-11-11", { total: 3200 })], "2026-11-10").periods[0];
+    expect(period.previousRevenue).toBeNull();
+    expect(period.trend[0].previous).toBeNull();
+    expect(period.trend.find(p => p.previousDate === "2026-11-10")?.previous).toBe(3200);
+    expect(period.trend.at(-1)).toMatchObject({ revenue: 0, previous: 0 });
+    const empty = run([], null).periods[0];
+    expect(empty.revenue).toBeNull();
+    expect(empty.trend.every(p => p.revenue === null && p.previous === null)).toBe(true);
+  });
+
   it("counts stays that had no price per night", () => {
     expect(run([stay("2026-12-10", "2026-12-12", { total: 2000 })]).withoutNightlyPrice).toBe(1);
   });

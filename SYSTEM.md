@@ -2624,19 +2624,16 @@ via `lib/manager-outlook.ts`. No migration; read only.
   average rating for the last 30 days. Ratings of 2 or less have a Low rating label. Comments expand inline.
 This replaces the earlier gap where the Manager home had no 7-day occupancy series.
 
-**Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
-`components/owner/owner-command-center.tsx` (scoped `.ocd` CSS): a title band with Executive
-reports and Refresh, four snapshot cards (occupancy, settled collections, arrivals remaining,
-rooms ready), Department health beside Low-stock supplies, a full-width "Requires your
-decision" panel (All / High priority filter; Owner exceptions, critical maintenance, and
-high-occupancy forecast days route to their modules), then High-occupancy days, Arrivals and
-departures, and a read-only Financial position. It uses the same `/api/staff/command-center`
-payload; `lib/command-center.ts` low-stock rows now include `reorderPoint`. The Scan QR action
-is no longer on the Owner home. Prototype: `/prototypes/owner-dashboard` (development only).
+**Owner home · Haven Executive (2S, local).** The Owner / Super Admin overview uses
+`components/owner/owner-command-center.tsx` with a single Refresh for the staff command
+center and Owner performance requests. Each keeps its last successful result on failure.
+Only escalations requiring Owner authorization count as decisions. Operational watch
+separates critical maintenance, current low stock with reorder points and saved occupancy
+risks. Bookings alone cannot establish that forecast risk is clear. Department rows show
+workload, overdue or critical counts when available, and update times. Financial position
+uses the existing read-only audit preview. The overview does not execute department work.
 
-**Owner business performance (2026-12-15, branch `owner-dashboard`).** Above that layout the
-Owner home now shows "How the business is doing" (`components/owner/business-performance.tsx`,
-CSS module). Data comes from `GET /api/owner/performance` (Owner only; every other role gets 403;
+**Owner business performance.** Data comes from `GET /api/owner/performance` (Owner only; every other role gets 403;
 errors return a short 503) via `lib/analytics/performance-data.ts` and the pure
 `lib/analytics/performance.ts`. No migration; it reads `reservations` and `rooms` with the
 service-role client.
@@ -2649,13 +2646,15 @@ service-role client.
   Rooms in service = rooms not administratively inactive. Periods before the first booking show
   "No data" (not enough history), never zero.
 - Revenue trend (last 30 or 90 nights, ending last night) against the period before, with a
-  table view; Next 30 nights on the books (links to the Revenue Forecast tab); booking sources
+  shared selected date in Trend and Calendar and an accessible nightly table. Earlier
+  nights without history leave gaps and partial periods show recorded night counts.
+  Next 30 nights on the books (links to the Revenue Forecast tab); booking sources
   by revenue share for bookings made in the period (cancelled and pending left out; a missing
   source shows as "Not recorded"; OTA sources are not recorded today); cancellation and
   no-show rates for bookings due to arrive in the period vs the period before (links to the
   Occupancy tab, where the cancellation forecast card lives).
-- The old Owner snapshot title is now "Operations today" and its occupancy card reads "Guests in
-  house now", so it is not confused with rooms sold for tonight.
+- Operations today shows current room occupancy among serviceable rooms, arrivals and
+  departures remaining, and ready rooms. Booked occupancy uses active room nights.
 
 
 ### 7.13 Innovation layer — Predictive Analytics, Gemini AI assistance, QR operations

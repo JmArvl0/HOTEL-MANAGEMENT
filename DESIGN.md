@@ -20,7 +20,8 @@ date or explains when earlier records are missing.
 
 **Hotel Command Center and Reports.** Haven Brief gives Managers four workload cards,
 a ranked decision list beside department queues, a single daily agenda and the
-seven-night planner. Owner keeps the executive summary and operating board.
+seven-night planner. Haven Executive separates Owner decisions,
+business performance and the current operating board.
 Reports use a compact view switcher, period and cohort filters,
 and an accessible trend with daily figures. Both surfaces reuse staff light and dark tokens,
 tabular figures, and the forecast workspace's bordered panels.
@@ -1042,13 +1043,14 @@ Each role chooses the composition and queues that support its work.
   chip carries an icon or words. Work-order rows are full-width 64px buttons with a room badge;
   all taps are at least 44px; empty sections are hidden and a single "All clear" line replaces
   them. Short rise on entry, off under reduced motion; skeleton while loading. No new tokens.
-- **Owner business performance (2026-12-15):** top of the Owner home. Shell tokens only, plus
-  the Owner home's existing good/watch pair (§21) for change chips, which always carry an arrow
-  and signed text. KPI cards: 16px radius, big tabular numbers, small chips. Trend chart: current
-  period `#176773` light / `#7ea4e8` dark, earlier period gray dashed (`#94a3b8` / `#5b6472`);
-  checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
-  table view). Segmented controls and links are 44px; entry motion is a short rise, off under
-  reduced motion; skeleton while loading. No new tokens.
+- **Owner · Haven Executive (2S)** gives authorization requests their own row. Lead
+  with room revenue, then booked occupancy, ADR and RevPAR. One comparison selector
+  drives signed changes and keyboard-accessible details. Pair completed nights with
+  the next 30 booked nights. Solid and dashed lines, distinct markers, persistent
+  values, a calendar and a table expose the same comparison. Group booking sources
+  with cancellations, then current operations with department follow-ups. Keep
+  operational monitoring separate from authorization. Use the staff theme in both
+  modes, with button actions and a compact two-column layout on phones where it fits.
 - **Manager · Haven Brief (2R)** leads with the three highest priorities and one
   primary action. Use a separate filter for decisions, keep cleared areas optional,
   and show source failures outside the clear count. The daily agenda combines arrival

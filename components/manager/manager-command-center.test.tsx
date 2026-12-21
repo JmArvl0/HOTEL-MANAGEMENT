@@ -170,13 +170,13 @@ it("refreshes all three sources, retries failure and retains the last good agend
 });
 
 it("keeps the Owner overview independent of both Manager detail feeds", async () => {
-  const request = vi.fn(async () => Response.json({ data }));
+  const request = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async url => url.includes("performance") ? Response.json({}, { status: 503 }) : Response.json({ data }));
   vi.stubGlobal("fetch", request);
   render(<HotelCommandCenter role="owner" onNavigate={vi.fn()} />);
   await screen.findByText("78%");
   expect(screen.getByRole("heading", { name: "Operations today" })).toBeTruthy();
   expect(screen.queryByText("Haven Brief")).toBeNull();
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(request.mock.calls.map(call => call[0]).sort()).toEqual(["/api/owner/performance", "/api/staff/command-center"]);
   expect(request).toHaveBeenCalledWith("/api/staff/command-center", expect.objectContaining({ cache: "no-store" }));
 });
 

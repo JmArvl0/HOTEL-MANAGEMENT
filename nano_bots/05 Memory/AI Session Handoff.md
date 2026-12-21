@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Executive (local)
+
+[[2026-12-21 - Haven Executive 2S]] covers the Owner dashboard. Isolated local tests, build and sample Edge checks passed. Authenticated end-to-end QA remains open. Preserve concurrent Fleet and mobile-map changes.
+
 ## Haven Brief (local)
 
 [[2026-12-21 - Haven Brief 2R]] covers the Manager overview, agenda and weekly planner. Local checks passed with isolated sample data. Authenticated staff QA remains open. Keep concurrent Fleet and mobile-map changes separate.
