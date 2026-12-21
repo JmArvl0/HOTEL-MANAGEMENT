@@ -1,6 +1,8 @@
 "use client";
 import { OwnerOversight, type OversightStart } from "./owner-oversight";
 import type { OversightData } from "@/lib/owner-oversight";
+import { OwnerDecisions } from "./owner-decisions";
+import type { DecisionData } from "@/lib/owner-decisions";
 import { AccountSidebar, governanceGroups } from "@/components/ui/account-sidebar";
 
 
@@ -70,7 +72,6 @@ const roleLabel = (role: unknown) => String(role) === "admin" ? "System Administ
 const money = (value: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(Number(value || 0));
 const badge = (value: unknown) => <StatusBadge status={String(value ?? "")} label={label(value)} />;
 const shortId = (value: unknown) => { const text = String(value ?? ""); return text.length > 12 ? `${text.slice(0, 8)}…` : text; };
-const sub = (main: unknown, secondary: unknown) => <>{label(main)}{secondary !== null && secondary !== undefined && String(secondary) !== "" ? <><br /><small>{String(secondary)}</small></> : null}</>;
 // Presentation-only value formatting (delegates to the shared primitive so
 // day/hour counts and basis points never render as currency). Stored values
 // are never touched.
@@ -199,7 +200,10 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
       const response = await fetchPublic(`/api/owner/data?section=${requestedSection}`, { cache: "no-store" });
       const body = await readResponse(response);
       if (requestId !== loadRequest.current) return;
-      if (!response.ok || body.data == null) throw new Error(body.error ?? "Unable to load executive data.");
+      if (!response.ok || body.data == null || (requestedSection === "exceptions" && !Array.isArray(body.data.items))) {
+        if (response.status === 401 || response.status === 403) setData(null);
+        throw new Error(body.error ?? "Unable to load executive data.");
+      }
       setData(body.data);
       setLoadedSection(requestedSection);
     } catch (cause) {
@@ -256,21 +260,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     const body = await send(`/api/admin/users/${item.id}/action`, payload);
     if (body && action === "recovery") { await navigator.clipboard.writeText(String(body.data.recoveryUrl)); notify(`One-time recovery link copied. Expires ${new Date(body.data.expiresAt).toLocaleString()}.`); }
   }
-  async function reviewException(item: Row, decision: "approve" | "reject") {
-    const reason = await dialogs.askPrompt({
-      title: decision === "approve" ? "Authorize exception" : "Reject exception",
-      message: decision === "approve"
-        ? "Authorizing permits the responsible department to execute this escalation. It does not perform their work."
-        : "Rejecting records the decision and returns the exception to the responsible department.",
-      label: `${decision === "approve" ? "Authorization" : "Rejection"} reason`,
-      placeholder: "Record your executive justification…",
-      required: true,
-      submitText: decision === "approve" ? "Authorize" : "Reject",
-    });
-    if (!reason) return;
-    const body = await send(`/api/owner/exceptions/${item.id}/review`, { decision, reason, version: item.version });
-    if (body) notify(decision === "approve" ? "Exception authorized. The responsible department must execute it." : "Exception rejected and recorded.");
-  }
   async function editPolicy(item: Row, groupTitle?: string) {
     const time = (raw: unknown) => String(raw ?? "").slice(0, 5);
     const pct = Number(item.cancellation_partial_refund_basis_points) / 100;
@@ -313,7 +302,8 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const rows = Array.isArray(data) ? data as Row[] : [];
   const oversight = section === "operations" || section === "departments";
   const hasOversight = oversight && loadedSection === section && data != null;
-  const contentLoading = !hasOversight && (loading || loadedSection !== section);
+  const hasDecisions = section === "exceptions" && loadedSection === section && data != null;
+  const contentLoading = !hasOversight && !hasDecisions && (loading || loadedSection !== section);
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -331,7 +321,8 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
         <OwnerOversight key={section} mode={section} start={start} data={data as OversightData}
           busy={loading} error={loadError} refresh={() => void load(true)} open={setSection} />
         {section === "operations" && <HotelOperationsPanel role="owner" actorId={user.id} />}
-      </> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "financial" ? <Financial data={data as Row} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "exceptions" ? <Exceptions rows={rows} review={reviewException} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
+      </> : hasDecisions ? <OwnerDecisions data={data as DecisionData} actorId={user.id} busy={loading} error={loadError}
+        refresh={() => load(true)} /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "financial" ? <Financial data={data as Row} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
     </main><AiDrawerEntry role="owner" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;
 }
@@ -384,18 +375,6 @@ function policyFieldIcon(key: string): React.ElementType {
   return CircleDot;
 }
 function Policy({ item, trail, edit }: { item: Row; trail?: Row[]; edit: (item: Row, group?: string) => void }) { const known = new Set(POLICY_GROUPS.flatMap((group) => group.fields.map(([key]) => key))); const extras = Object.entries(item ?? {}).filter(([key]) => !known.has(key) && !["key", "version", "updated_at"].includes(key)); const groups = [...POLICY_GROUPS, ...(extras.length ? [{ title: "Additional settings", note: "Recorded on the policy row", fields: extras.map(([key]) => [key, label(key)] as [string, string]) }] : [])]; const value = (key: string) => key === "gcash_qr_storage_path" ? (item?.[key] ? "Configured" : "Not configured") : formatValue(key, item?.[key]); const changes = (trail ?? []).map((entry) => ({ ...entry, id: String(entry.id ?? entry.created_at) })); return <><Title eyebrow="Final policy authority" title="Critical hotel policy" subtitle="Updates affect future operations only. Historical reservation and financial snapshots remain unchanged." action={<button className="btn btn-accent" onClick={() => edit(item)}>Update critical policy</button>} />{item?.updated_at && <p className="owner-policy-meta">Version {label(item.version)} · updated {formatOwnerDate(item.updated_at)}</p>}<div className="owner-policy-groups">{groups.map((group) => { const GroupIcon = POLICY_GROUP_ICONS[group.title] ?? Tag; const editable = POLICY_EDITABLE_GROUPS.has(group.title); return <section className="data-panel owner-panel owner-policy-card" key={group.title} aria-label={group.title}><div className="panel-heading owner-policy-head"><span className="owner-policy-icon" aria-hidden="true"><GroupIcon size={18} /></span><div><h3>{group.title}</h3><p>{group.note}</p></div>{editable && <button type="button" className="table-action" onClick={() => edit(item, group.title)} aria-label={`Edit ${group.title}`}><Pencil size={13} aria-hidden="true" />Edit</button>}</div><dl>{group.fields.filter(([key]) => key in (item ?? {})).map(([key, name]) => { const FieldIcon = policyFieldIcon(key); return <div key={key} className="owner-policy-field"><span className="owner-policy-field-icon" aria-hidden="true"><FieldIcon size={15} /></span><div className="owner-policy-field-copy"><dt>{name}</dt><dd>{value(key)}</dd></div></div>; })}</dl></section>; })}</div><OwnerSectionHead title="Policy change history" note="Every policy update is recorded with its reason." /><OwnerTablePanel title="Policy change history" noun="changes" note="Newest first · Executive source order retained." rows={changes} columns={[{ key: "created_at", header: "When", render: (row) => formatOwnerDate(row.created_at) }, { key: "actorName", header: "Changed by", render: (row) => String(row.actorName ?? "—") }, { key: "after_data", header: "New values", render: (row) => <span>{summarizePolicyChanges((row.after_data ?? {}) as Row).map((line) => <span key={line} className="owner-change-line">{line}</span>)}</span> }, { key: "reason", header: "Reason", render: (row) => String(((row.after_data ?? {}) as Row).reason ?? "—") }]} empty={<OwnerEmpty icon={<FileText size={22} />} title="No policy changes" body="Recorded policy updates will appear here." />} /></>; }
-function Exceptions({ rows, review }: { rows: Row[]; review: (item: Row, decision: "approve" | "reject") => void }) {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("all");
-  const [severity, setSeverity] = useState("all");
-  const [department, setDepartment] = useState("all");
-  const searched = useOwnerSearch(rows, search);
-  const visible = searched.filter((item) => (status === "all" || String(item.status) === status) && (severity === "all" || String(item.severity) === severity) && (department === "all" || String(item.department) === department));
-  const options = (values: unknown[], all: string) => [{ value: "all", label: all }, ...Array.from(new Set(values.map((value) => String(value ?? "")).filter(Boolean))).sort().map((value) => ({ value, label: label(value) }))];
-  const clearAll = () => { setSearch(""); setStatus("all"); setSeverity("all"); setDepartment("all"); };
-  const pending = rows.filter((item) => item.status === "pending");
-  return <><Title eyebrow="Authorization, not execution" title="Owner-level exceptions" subtitle="High-risk Manager escalations. Approval authorizes the responsible department; it does not execute their work." /><Cards items={[["Pending", pending.length, "Awaiting Owner decision", pending.length > 0 ? "warn" : "good"], ["Authorized", rows.filter((item) => item.status === "approved").length, "Departments may execute", "good"], ["Rejected", rows.filter((item) => item.status === "rejected").length, "Returned with reason"], ["High severity", pending.filter((item) => ["high", "critical"].includes(String(item.severity))).length, "Pending high-risk decisions", pending.some((item) => ["high", "critical"].includes(String(item.severity))) ? "bad" : "good"]]} />{rows.length === 0 ? <OwnerEmpty icon={<ClipboardCheck size={22} aria-hidden="true" />} title="No Owner-level exceptions" body="No Manager escalation currently requires Owner authorization." /> : <><OwnerToolbar search={search} setSearch={setSearch} searchLabel="Search exceptions" searchPlaceholder="Search reservation, guest, reason…" filters={[{ label: "Status", value: status, onChange: setStatus, options: options(rows.map((item) => item.status), "All statuses") }, { label: "Severity", value: severity, onChange: setSeverity, options: options(rows.map((item) => item.severity), "All severities") }, { label: "Department", value: department, onChange: setDepartment, options: options(rows.map((item) => item.department), "All departments") }]} resultCount={visible.length} resultNoun="exceptions" onClear={clearAll} />{visible.length === 0 ? <OwnerEmpty icon={<ClipboardCheck size={22} aria-hidden="true" />} title="No exceptions match" body="Try clearing the search and filters to see every escalation." action={<button type="button" className="table-action" onClick={clearAll}>Clear filters</button>} /> : <Table title="Owner exception requests" rows={visible} columns={[{ key: "requested_at", header: "Requested", render: (item) => formatOwnerDate(item.requested_at) }, { key: "request_type", header: "Type", render: (item) => <strong>{label(item.request_type)}</strong> }, { key: "reservation_reference", header: "Reservation", render: (item) => sub(item.reservation_reference, item.guest_name) }, { key: "department", header: "Department", render: (item) => label(item.department) }, { key: "severity", header: "Severity", render: (item) => badge(item.severity) }, { key: "reason", header: "Reason", render: (item) => label(item.reason) }, { key: "owner_escalation_reason", header: "Escalation", render: (item) => sub(item.owner_escalation_reason, item.escalator_name) }, { key: "status", header: "Status", render: (item) => <>{badge(item.status)}<br /><small>{label(item.execution_status)}</small></> }, { key: "actions", header: "Actions", render: (item) => (item.status === "pending" ? <div className="reservation-actions"><button className="table-action" onClick={() => review(item, "approve")}>Authorize</button><button className="table-action danger-action" onClick={() => review(item, "reject")}>Reject</button></div> : <small>{label(item.decision_reason)}</small>) }]} noun="exceptions" note="Executive escalation order retained." />}</>}</>;
-}
 function Audit({ rows, security }: { rows: Row[]; security: boolean }) {
   const [search, setSearch] = useState("");
   const [eventType, setEventType] = useState("all");

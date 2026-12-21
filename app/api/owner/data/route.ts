@@ -106,22 +106,39 @@ export async function GET(request: Request) {
         : row) });
     }
     if (section === "exceptions") {
-      const { data, error } = await db.from("manager_approval_requests").select("id,request_type,related_entity_type,related_entity_id,reservation_id,department,severity,reason,requested_action,normal_policy_result,requested_by,requested_at,status,reviewed_by,reviewed_at,decision_reason,execution_status,executed_by,executed_at,version,authority_level,owner_escalated_by,owner_escalated_at,owner_escalation_reason,owner_reviewed_by,owner_reviewed_at").eq("authority_level", "owner").order("requested_at", { ascending: false }).limit(150);
-      if (error) throw error;
-      const rows = (data ?? []) as Row[];
-      const reservationIds = [...new Set(rows.map((row) => String(row.reservation_id || "")).filter(Boolean))];
-      const userIds = [...new Set(rows.flatMap((row) => [row.requested_by, row.owner_escalated_by, row.owner_reviewed_by].map((value) => String(value || ""))).filter(Boolean))];
-      const [reservations, users] = await Promise.all([
-        reservationIds.length ? db.from("reservations").select("id,confirmation_number,guest_name,room_type,room_number,check_in,check_out,status,payment_status").in("id", reservationIds) : Promise.resolve({ data: [] }),
-        userIds.length ? db.from("user_accounts").select("id,name,role").in("id", userIds) : Promise.resolve({ data: [] })
+      // Embed only the display fields. A bounded page never needs an unbounded IN list.
+      // The ungenerated client infers arrays even for these to-one foreign keys.
+      type Relation<T> = T | T[] | null;
+      const one = <T>(value: Relation<T>) => Array.isArray(value) ? value[0] : value;
+      type Person = Relation<{ name: string }>;
+      type Case = Row & {
+        stay: Relation<{ confirmation_number: string; guest_name: string; room_type: string; room_number: string | null;
+          check_in: string; check_out: string; status: string }>;
+        requester: Person; escalator: Person; reviewer: Person; executor: Person;
+      };
+      const [rows, timeZone] = await Promise.all([
+        readAllRows<Case>(() => db.from("manager_approval_requests").select(`
+          id,request_type,related_entity_type,related_entity_id,reservation_id,department,severity,reason,
+          requested_action,normal_policy_result,requested_by,requested_at,status,reviewed_by,reviewed_at,
+          decision_reason,execution_status,executed_by,executed_at,guest_accepted_at,version,authority_level,
+          owner_escalated_by,owner_escalated_at,owner_escalation_reason,owner_reviewed_by,owner_reviewed_at,
+          stay:reservations!reservation_id(confirmation_number,guest_name,room_type,room_number,check_in,check_out,status),
+          requester:user_accounts!requested_by(name),escalator:user_accounts!owner_escalated_by(name),
+          reviewer:user_accounts!owner_reviewed_by(name),executor:user_accounts!executed_by(name)
+        `).eq("authority_level", "owner")),
+        getBookingTimezone(),
       ]);
-      const enriched = rows.map((row) => {
-        const reservation = reservations.data?.find((item) => item.id === row.reservation_id);
-        const requester = users.data?.find((item) => item.id === row.requested_by);
-        const escalator = users.data?.find((item) => item.id === row.owner_escalated_by);
-        return { ...row, reservation_reference: reservation?.confirmation_number ?? row.reservation_id, guest_name: reservation?.guest_name ?? null, stay_dates: reservation ? `${reservation.check_in} to ${reservation.check_out}` : null, reservation_status: reservation?.status ?? null, requester_name: requester?.name ?? "Unknown", escalator_name: escalator?.name ?? "Unknown" };
+      const items = rows.map(({ stay: reservation, requester, escalator, reviewer, executor, ...row }) => {
+        const stay = one(reservation);
+        return {
+          ...row, reservation_reference: stay?.confirmation_number ?? row.reservation_id, guest_name: stay?.guest_name,
+          current_room: stay?.room_number, current_room_type: stay?.room_type, reservation_status: stay?.status,
+          stay_dates: stay ? stay.check_in + " to " + stay.check_out : null,
+          requester_name: one(requester)?.name, escalator_name: one(escalator)?.name, reviewer_name: one(reviewer)?.name,
+          executor_name: one(executor)?.name,
+        };
       });
-      return publicJson({ data: enriched });
+      return publicJson({ data: { items, timeZone, at: Date.now() } });
     }
 
     // Overview reads only what it reports: active/upcoming stays plus 90 days

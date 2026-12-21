@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Decisions (local)
+
+[[2026-12-21 - Haven Decisions 2U]] covers the Owner decision inbox, comparisons, confirmation and history. Isolated checks and sample Edge QA passed. Authenticated QA remains open. Preserve separate transportation and mobile-map work.
+
 ## Haven Oversight (local)
 
 [[2026-12-21 - Haven Oversight 2T]] covers Owner operations, department queues and room impact. Local checks passed. Authenticated QA remains open. Keep concurrent Fleet and mobile-map edits separate.

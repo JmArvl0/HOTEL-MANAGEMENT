@@ -1,0 +1,5 @@
+# Haven Decisions 2U
+
+Owner Exceptions now uses the shared staff Inbox, mobile Focus, comparisons, timeline and versioned decision dialog. Owner data reads complete pages with linked display fields. Pending cases rank by severity and escalation age. History and execution have separate filters. Unknown outcomes and failed refreshes block further decisions until refreshed. No new permissions or migrations.
+
+Local QA isolated from concurrent work on top of d54c6411. Full run passed 3,677 tests in 394 suites before final styling, status refinements and route coverage. Final focused checks passed 117 tests in 18 suites, including six route cases with synthetic data. Standalone typecheck, touched-file ESLint and production build passed (169 static pages, nested test lockfile warning). Offline Edge checked both themes at 320, 390, 768, 1024 and 1340 px, including search, history, keyboard, Focus navigation and dialog placement. No live DB, authenticated end-to-end, Finance or load test. Verify the embedded relationships against the deployed schema before release. The API reads the complete Owner history on refresh for one property.

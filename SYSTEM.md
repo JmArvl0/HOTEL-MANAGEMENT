@@ -2633,6 +2633,19 @@ risks. Bookings alone cannot establish that forecast risk is clear. Department r
 workload, overdue or critical counts when available, and update times. Financial position
 uses the existing read-only audit preview. The overview does not execute department work.
 
+**Owner exceptions · Haven Decisions (2U, local).** The Owner data route reads
+all Owner-scoped requests in stable pages, including recorded policy, proposed
+changes and the related display names. The exceptions section returns items,
+hotel timezone and snapshot timestamp. The shared Inbox pages the filtered
+snapshot. Critical is a subset of pending. Awaiting execution is a subset of
+history. Date filters use hotel-local escalation or review dates respectively.
+
+The Owner uses the existing versioned review endpoint for one request at a
+time. Approval can record guest coordination or create a pending refund
+request. The screen exposes no payment, credit or room execution controls.
+Failed refreshes keep the prior snapshot read-only. A changed or uncertain
+decision requires a refresh before retrying. Loss of access clears the data.
+
 **Owner operations and departments · Haven Oversight (2T, local).** Executive Operations
 and Departments share a read-only review surface. The Owner guard runs before either
 section loads. The section loader reads active queues and the room-board window, and

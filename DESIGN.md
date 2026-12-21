@@ -1043,6 +1043,11 @@ Each role chooses the composition and queues that support its work.
   chip carries an icon or words. Work-order rows are full-width 64px buttons with a room badge;
   all taps are at least 44px; empty sections are hidden and a single "All clear" line replaces
   them. Short rise on entry, off under reduced motion; skeleton while loading. No new tokens.
+- **Owner · Haven Decisions (2U)** opens on pending exceptions, critical first,
+  then oldest escalation. Keep the decision inbox next to one case on desktop
+  and use Focus on phones. Compare the recorded policy with the requested
+  outcome, then show the next step. Repeat the impact inside the confirmation.
+  History separates the Owner's decision from guest acceptance and execution.
 - **Owner · Haven Oversight (2T)** opens the selected dashboard queue. Use four
   workload cards and switch between Attention, Room impact and All. Keep search and
   sort visible and reveal secondary filters on demand. The department matrix pairs

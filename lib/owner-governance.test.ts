@@ -105,7 +105,12 @@ describe("Owner exception authorization", () => {
     expect(ownerMigration).toContain("actor<>'manager'");
     expect(ownerMigration).toContain("a.severity not in('high','critical')");
     expect(managerEscalate).toContain("escalate_manager_approval_to_owner");
-    expect(ownerDashboard).toContain("Owner-level exceptions");
+    expect(ownerDashboard).toContain("<OwnerDecisions");
+    expect(read("components/owner/owner-decisions.tsx")).toContain("Owner-level exceptions");
+    const section = ownerData.split('if (section === "exceptions")')[1].split("return publicJson")[0];
+    expect(section).toContain("readAllRows");
+    expect(section).toContain('.eq("authority_level", "owner")');
+    expect(section).not.toContain(".limit(");
   });
 
   it("requires Owner review and keeps authorization separate from execution", () => {
@@ -115,7 +120,10 @@ describe("Owner exception authorization", () => {
     expect(ownerReview).toContain("review_owner_exception");
     expect(ownerReview).not.toContain("front_desk_execute_manager_approval");
     expect(ownerReview).not.toContain("accounting_execute_manager_financial_approval");
-    expect(ownerDashboard).toContain("responsible department must execute");
+    const decisions = read("components/owner/owner-decisions.tsx");
+    expect(decisions).toContain('"/api/owner/exceptions/"');
+    expect(decisions).not.toContain('/execute');
+    expect(read("lib/owner-decisions.ts")).toContain("Front Desk must apply the approved change separately.");
   });
 
   it("audits escalation and Owner decisions without weakening immutable history", () => {
