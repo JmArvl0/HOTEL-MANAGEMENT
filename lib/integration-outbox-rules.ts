@@ -3,32 +3,54 @@ import { z } from "zod";
 /**
  * Client-safe rules for the shared integration outbox (plan Task 31,
  * migration 20261221030000). The database is authoritative for state; these
- * pure helpers build the envelope, choose retry delays and redact what the
- * delivery log may keep, so they can be unit-tested without a database.
+ * pure helpers mirror its limits in UTF-8 bytes, choose retry delays, define
+ * the receiver's deduplication identity and keep logs to an allowlist.
  */
 export const INTEGRATION_PARTNERS = ["finance", "workforce", "fleet", "restaurant", "inventory", "facilities"] as const;
 export type IntegrationPartner = (typeof INTEGRATION_PARTNERS)[number];
 
-export const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "failed", "dead"] as const;
+export const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "failed", "dead", "superseded"] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
-/** Same patterns and limits as the table's check constraints. */
+/** 'live' messages are real; 'mock' rows exist only when enqueued as such, for mock transports. */
+export const DELIVERY_MODES = ["live", "mock"] as const;
+export type DeliveryMode = (typeof DELIVERY_MODES)[number];
+
+export const PAYLOAD_MAX_BYTES = 1_048_576;
+const encoder = new TextEncoder();
+export const utf8Bytes = (value: string) => encoder.encode(value).length;
+const withinBytes = (max: number) => (value: string) => utf8Bytes(value) <= max;
+
+/**
+ * Byte length of `value` as PostgreSQL prints jsonb (`payload::text`), which
+ * the table's size check measures: jsonb adds a space after every `:` and `,`.
+ */
+export function jsonbTextBytes(value: unknown): number {
+  if (value === null || typeof value !== "object") return utf8Bytes(JSON.stringify(value) ?? "null");
+  if (Array.isArray(value)) {
+    return 2 + value.reduce<number>((sum, item, i) => sum + jsonbTextBytes(item === undefined ? null : item) + (i ? 2 : 0), 0);
+  }
+  const entries = Object.entries(value as Record<string, unknown>).filter(([, item]) => item !== undefined);
+  return 2 + entries.reduce((sum, [key, item], i) => sum + utf8Bytes(JSON.stringify(key)) + 2 + jsonbTextBytes(item) + (i ? 2 : 0), 0);
+}
+
+/** Same patterns and byte limits as the table's check constraints. */
 export const integrationEventSchema = z.object({
   partner: z.enum(INTEGRATION_PARTNERS),
   eventType: z.string().max(80).regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/),
   schemaVersion: z.number().int().min(1).max(1000).default(1),
   source: z.object({
     table: z.string().regex(/^[a-z][a-z0-9_]{1,62}$/),
-    id: z.string().min(1).max(200),
+    id: z.string().min(1).refine(withinBytes(200), "at most 200 bytes"),
     version: z.number().int().min(1).default(1),
   }).strict(),
-  orderingKey: z.string().min(1).max(200).nullable().default(null),
+  orderingKey: z.string().min(1).refine(withinBytes(200), "at most 200 bytes").nullable().default(null),
   occurredAt: z.string().datetime({ offset: true }),
-  payload: z.record(z.string(), z.unknown()),
+  payload: z.record(z.string(), z.unknown()).refine(value => jsonbTextBytes(value) <= PAYLOAD_MAX_BYTES, "payload over 1 MB"),
   eventId: z.string().uuid().optional(),
+  deliveryMode: z.enum(DELIVERY_MODES).default("live"),
 }).strict();
 export type IntegrationEventInput = z.input<typeof integrationEventSchema>;
-export type IntegrationEvent = z.output<typeof integrationEventSchema>;
 
 /** The stable message every partner transport receives. */
 export type IntegrationEnvelope = {
@@ -39,32 +61,76 @@ export type IntegrationEnvelope = {
   occurredAt: string;
   source: { table: string; id: string; version: number };
   orderingKey: string | null;
+  /** Retry metadata: changes on every attempt and is never part of the operation identity. */
   attempt: number;
   payload: Record<string, unknown>;
 };
 
 /** A row returned by integration_outbox_claim. */
-export type ClaimedMessage = IntegrationEnvelope & { id: string; maxAttempts: number };
+export type ClaimedMessage = IntegrationEnvelope & { id: string; maxAttempts: number; leaseUntil: string };
 
 export function envelopeOf(message: ClaimedMessage): IntegrationEnvelope {
   const { eventId, partner, eventType, schemaVersion, occurredAt, source, orderingKey, attempt, payload } = message;
   return { eventId, partner, eventType, schemaVersion, occurredAt, source, orderingKey, attempt, payload };
 }
 
-/** What a transport reports for one attempt. */
+const stable = (value: unknown): string => Array.isArray(value) ? `[${value.map(stable).join(",")}]`
+  : value && typeof value === "object"
+    ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable((value as Record<string, unknown>)[key])}`).join(",")}}`
+    : JSON.stringify(value ?? null);
+
+/**
+ * What a receiver compares when the same `eventId` arrives again: everything
+ * except retry metadata. Same event ID and fingerprint is a replay (return the
+ * original result); same event ID with a different fingerprint is a conflict.
+ */
+export function operationFingerprint(envelope: IntegrationEnvelope): string {
+  const { attempt: _attempt, ...operation } = envelope;
+  void _attempt;
+  return stable(operation);
+}
+
+/** Error codes the log may keep (same list as integration_error_code_allowed). */
+export const DELIVERY_ERROR_CODES = [
+  "DELIVERY_FAILED", "DELIVERY_UNCERTAIN", "DELIVERY_TIMEOUT", "DELIVERY_UNCONFIRMED", "PARTNER_UNAVAILABLE",
+  "RATE_LIMITED", "AUTH_FAILED", "SCOPE_FORBIDDEN", "SCHEMA_REJECTED", "MAPPING_MISSING", "STATE_CONFLICT",
+  "IDEMPOTENCY_CONFLICT", "REFERENCE_NOT_SAFE",
+] as const;
+export type DeliveryErrorCode = (typeof DELIVERY_ERROR_CODES)[number];
+
+/** Anything not on the list, including partner free text, becomes DELIVERY_FAILED. */
+export function errorCode(value: unknown): DeliveryErrorCode {
+  return (DELIVERY_ERROR_CODES as readonly unknown[]).includes(value) ? value as DeliveryErrorCode : "DELIVERY_FAILED";
+}
+
+/** What a transport reports for one attempt. `uncertain`: it may have been sent; the result is unknown. */
 export type TransportResult =
-  | { outcome: "delivered"; reference?: string | null; detail?: Record<string, unknown> }
-  | { outcome: "retry"; code: string; retryAfterSeconds?: number | null; detail?: Record<string, unknown> }
-  | { outcome: "rejected"; code: string; detail?: Record<string, unknown> };
+  | { outcome: "delivered"; reference?: string | null; httpStatus?: number }
+  | { outcome: "retry" | "uncertain"; code: DeliveryErrorCode | string; retryAfterSeconds?: number | null; httpStatus?: number }
+  | { outcome: "rejected"; code: DeliveryErrorCode | string; httpStatus?: number };
+
+/** Partner references are identifiers only (same rule as integration_reference_safe). */
+export function safeReference(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  return /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(value) && !/(^|[^A-Za-z0-9])[0-9]{10,}([^A-Za-z0-9]|$)/.test(value) ? value : null;
+}
+
+/** The only detail the delivery log keeps: an HTTP status and a Retry-After, as bounded integers. */
+export function logDetail(result: TransportResult): { httpStatus?: number; retryAfterSeconds?: number } {
+  const detail: { httpStatus?: number; retryAfterSeconds?: number } = {};
+  if (Number.isInteger(result.httpStatus) && result.httpStatus! >= 100 && result.httpStatus! <= 599) detail.httpStatus = result.httpStatus;
+  const retryAfter = "retryAfterSeconds" in result ? result.retryAfterSeconds : null;
+  if (Number.isInteger(retryAfter) && retryAfter! >= 0 && retryAfter! <= 86400) detail.retryAfterSeconds = retryAfter!;
+  return detail;
+}
 
 export const RETRY_BASE_SECONDS = 30;
 export const RETRY_MAX_SECONDS = 3600;
-export const DEFAULT_MAX_ATTEMPTS = 8;
 
 /**
- * Exponential backoff with full jitter in the upper half: attempt 1 waits
- * 15-30 s, attempt 2 30-60 s, ... capped at one hour. A partner's Retry-After
- * wins when it asks for longer, up to one day (the database clamps the same way).
+ * Exponential backoff with jitter in the upper half: attempt 1 waits 15-30 s,
+ * attempt 2 30-60 s, ... capped at one hour. A partner's Retry-After wins when
+ * it asks for longer, up to one day (the database clamps the same way).
  */
 export function retryDelaySeconds(attempt: number, retryAfterSeconds?: number | null, random: () => number = Math.random) {
   const ceiling = Math.min(RETRY_MAX_SECONDS, RETRY_BASE_SECONDS * 2 ** Math.max(0, Math.min(attempt, 20) - 1));
@@ -78,42 +144,4 @@ export function statusAfter(outcome: TransportResult["outcome"], attempt: number
   if (outcome === "delivered") return "delivered";
   if (outcome === "rejected" || attempt >= maxAttempts) return "dead";
   return "failed";
-}
-
-/** Error codes are the only error text the log keeps: UPPER_SNAKE, at most 64 characters. */
-export function errorCode(value: unknown, fallback = "DELIVERY_FAILED") {
-  // Free text that may carry an email or phone number is never turned into a code.
-  if (typeof value === "string" && (value.includes("@") || /\d[\d\s().-]{6,}\d/.test(value))) return fallback;
-  const code = typeof value === "string" ? value.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, "_").replace(/^_+|_+$/g, "") : "";
-  return /^[A-Z][A-Z0-9_]{1,63}$/.test(code) ? code : fallback;
-}
-
-const SENSITIVE_KEY = /name|email|phone|mobile|address|contact|passport|identity|id_?image|photo|selfie|birth|token|secret|password|authorization|cookie|api_?key|credential|card|account_?number/i;
-const EMAIL = /[^\s@",;<>()]+@[^\s@",;<>()]+\.[A-Za-z]{2,}/g;
-const PHONE = /\+?\d[\d\s().-]{7,}\d/g;
-const BEARER = /bearer\s+[\w.~+/=-]+/gi;
-
-/**
- * Keep the delivery log free of personal data and credentials: sensitive keys
- * are replaced, emails, phone numbers and bearer tokens inside text are masked,
- * and depth, array length and string length are bounded.
- */
-export function redactForLog(value: unknown, depth = 0): unknown {
-  if (value === null || typeof value === "number" || typeof value === "boolean") return value;
-  if (typeof value === "string") {
-    return value.replace(BEARER, "[redacted]").replace(EMAIL, "[redacted]").replace(PHONE, "[redacted]").slice(0, 200);
-  }
-  if (depth >= 4) return "[truncated]";
-  if (Array.isArray(value)) return value.slice(0, 20).map(item => redactForLog(item, depth + 1));
-  if (typeof value === "object") {
-    return Object.fromEntries(Object.entries(value as Record<string, unknown>).slice(0, 30).map(([key, item]) =>
-      [key, SENSITIVE_KEY.test(key) ? "[redacted]" : redactForLog(item, depth + 1)]));
-  }
-  return undefined;
-}
-
-/** Redacted detail that also fits the log's 4 KB column limit. */
-export function logDetail(detail: Record<string, unknown> | undefined): Record<string, unknown> {
-  const safe = redactForLog(detail ?? {}) as Record<string, unknown>;
-  return JSON.stringify(safe).length <= 3500 ? safe : { truncated: true };
 }

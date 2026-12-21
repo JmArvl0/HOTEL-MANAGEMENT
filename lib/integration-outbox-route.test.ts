@@ -49,7 +49,7 @@ describe("/api/admin/integration-outbox", () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body.data.worker).toBe("off");
-    expect(body.data.counts).toEqual({ pending: 2, delivering: 2, delivered: 2, failed: 2, dead: 2 });
+    expect(body.data.counts).toEqual({ pending: 2, delivering: 2, delivered: 2, failed: 2, dead: 2, superseded: 2 });
     expect(boundary.select.mock.calls.every(([, fields]) => !String(fields).includes("payload"))).toBe(true);
   });
 
@@ -60,21 +60,52 @@ describe("/api/admin/integration-outbox", () => {
     expect(boundary.rpc).not.toHaveBeenCalled();
   });
 
-  it("runs one mock pass, audits it and never calls the network", async () => {
+  it("runs one mock pass, audits before and after, and never calls the network", async () => {
     vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "mock");
-    boundary.rpc.mockImplementation(async (name: string) => name === "integration_outbox_claim"
-      ? { data: [{ id: "m1", eventId: "e1", partner: "finance", eventType: "finance_handoff.cash_shift", schemaVersion: 1,
-        occurredAt: "2026-12-21T00:00:00Z", source: { table: "finance_handoffs", id: "h1", version: 1 }, orderingKey: null,
-        attempt: 1, maxAttempts: 8, payload: {} }], error: null }
-      : { data: { id: "m1", saved: true, status: "delivered" }, error: null });
+    let claimed = false;
+    boundary.rpc.mockImplementation(async (name: string, args: Record<string, unknown>) => {
+      if (name === "integration_outbox_claim") {
+        expect(args.p_mode).toBe("mock");
+        if (claimed) return { data: null, error: null };
+        claimed = true;
+        return { data: { id: "m1", eventId: "e1e1e1e1-0000-4000-8000-000000000001", partner: "finance", eventType: "finance_handoff.cash_shift",
+          schemaVersion: 1, occurredAt: "2026-12-21T00:00:00Z", source: { table: "finance_handoffs", id: "h1", version: 1 }, orderingKey: null,
+          attempt: 1, maxAttempts: 8, leaseUntil: "2026-12-21T00:01:00Z", payload: {} }, error: null };
+      }
+      return { data: { id: "m1", saved: true, status: "delivered" }, error: null };
+    });
     const response = await route.POST(post({ action: "run" }));
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual({ transport: "mock", partners: [
-      { partner: "finance", claimed: 1, delivered: 1, failed: 0, dead: 0, stale: 0 }] });
+    expect((await response.json()).data).toMatchObject({ transport: "mock", partners: [
+      { partner: "finance", claimed: 1, delivered: 1, failed: 0, dead: 0, stopped: null }] });
     expect(boundary.rpc).toHaveBeenCalledWith("integration_outbox_finish", expect.objectContaining({
-      p_transport: "mock-finance", p_outcome: "delivered", p_partner_reference: "mock-e1" }));
-    expect(boundary.insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: "admin-1", action: "integration_outbox_mock_run" }));
+      p_transport: "mock-finance", p_outcome: "delivered", p_partner_reference: "mock-e1e1e1e1000040008000000000000001" }));
+    expect(boundary.insert.mock.calls.map(([row]) => row.action)).toEqual(["integration_outbox_mock_run_started", "integration_outbox_mock_run_finished"]);
+    expect(boundary.insert.mock.calls.every(([row]) => row.user_id === "admin-1")).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("M3: does not run when the start cannot be audited", async () => {
+    vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "mock");
+    boundary.insert.mockResolvedValueOnce({ error: { message: "insert failed" } });
+    expect((await route.POST(post({ action: "run" }))).status).toBe(503);
+    expect(boundary.rpc).not.toHaveBeenCalled();
+  });
+
+  it("M3: reports an unaudited finish instead of claiming success", async () => {
+    vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "mock");
+    boundary.rpc.mockResolvedValue({ data: null, error: null });
+    boundary.insert.mockResolvedValueOnce({ error: null }).mockRejectedValueOnce(new Error("network"));
+    const response = await route.POST(post({ action: "run" }));
+    expect(response.status).toBe(500);
+    expect((await response.json()).code).toBe("AUDIT_NOT_SAVED");
+  });
+
+  it("audits a failed pass", async () => {
+    vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "mock");
+    boundary.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    expect((await route.POST(post({ action: "run" }))).status).toBe(503);
+    expect(boundary.insert.mock.calls.map(([row]) => row.action)).toEqual(["integration_outbox_mock_run_started", "integration_outbox_mock_run_failed"]);
   });
 
   it("rejects unknown actions", async () => {

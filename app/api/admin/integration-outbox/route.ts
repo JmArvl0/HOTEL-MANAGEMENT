@@ -6,7 +6,7 @@ import { logServerError, publicJson } from "@/lib/server-errors";
 
 export const runtime = "nodejs";
 
-const MESSAGE_FIELDS = "id,event_id,partner,event_type,schema_version,source_table,source_id,source_version,status,attempts,max_attempts,next_attempt_at,last_error,partner_reference,delivered_at,created_at";
+const MESSAGE_FIELDS = "id,event_id,partner,delivery_mode,event_type,schema_version,source_table,source_id,source_version,status,attempts,max_attempts,next_attempt_at,last_error,partner_reference,delivered_at,created_at";
 
 /**
  * Admin/Owner read of the shared integration outbox: counts per status and the
@@ -37,6 +37,8 @@ const runSchema = z.object({ action: z.literal("run"), limit: z.number().int().m
 /**
  * Run one delivery pass with the mock transports. Disabled (503) unless
  * INTEGRATION_OUTBOX_WORKER=mock outside production; no scheduler calls it.
+ * Mock transports can only claim rows enqueued as 'mock', never real messages.
+ * The run is audited before it starts (no audit, no run) and after it ends.
  */
 export async function POST(request: Request) {
   const c = await guardAdmin();
@@ -44,15 +46,23 @@ export async function POST(request: Request) {
   if (outboxWorkerMode() !== "mock") return publicJson({ error: "The integration delivery worker is turned off." }, { status: 503 });
   const body = runSchema.safeParse(await request.json().catch(() => null));
   if (!body.success) return publicJson({ error: "Invalid delivery request." }, { status: 400 });
+  const runId = crypto.randomUUID();
+  const audit = (action: string, after: Record<string, unknown>) => c.client.from("audit_logs").insert({
+    user_id: c.actorId, action, entity_type: "integration_outbox", entity_id: runId, after_data: { transport: "mock", ...after },
+  }).then(result => !result.error, () => false);
+  if (!await audit("integration_outbox_mock_run_started", { limit: body.data.limit ?? 10 })) {
+    return publicJson({ error: "The delivery pass was not started because it could not be audited." }, { status: 503 });
+  }
+  let partners;
   try {
-    const partners = await runIntegrationOutboxWorker(c.client, mockTransports(), { limit: body.data.limit });
-    await c.client.from("audit_logs").insert({
-      user_id: c.actorId, action: "integration_outbox_mock_run", entity_type: "integration_outbox",
-      entity_id: "mock", after_data: { partners },
-    });
-    return publicJson({ data: { transport: "mock", partners } }, { headers: { "Cache-Control": "no-store" } });
+    partners = await runIntegrationOutboxWorker(c.client, mockTransports(), { limit: body.data.limit });
   } catch (error) {
     logServerError("integration_outbox_run", error);
+    await audit("integration_outbox_mock_run_failed", {});
     return publicJson({ error: "The delivery pass did not finish. Messages stay queued and can be retried." }, { status: 503 });
   }
+  if (!await audit("integration_outbox_mock_run_finished", { partners })) {
+    return publicJson({ error: "The delivery pass ran, but its summary could not be audited. Each attempt is in the delivery log.", code: "AUDIT_NOT_SAVED", outcome: "unknown" }, { status: 500 });
+  }
+  return publicJson({ data: { runId, transport: "mock", partners } }, { headers: { "Cache-Control": "no-store" } });
 }
