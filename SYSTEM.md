@@ -1649,6 +1649,26 @@ guests see "Refund in process". The Owner records Finance's outcome
 settlement. A token-guarded inbound route (`/api/integrations/finance/handoffs/[id]/outcome`,
 `FINANCE_HANDOFF_TOKEN`, 503 when unset) is the placeholder for Finance itself.
 
+**Shared integration outbox (plan Task 31, migration `20261221030000`, local branch only: not
+applied, not executed).** One outbox for every outgoing partner message. `integration_outbox`
+holds a stable envelope (event ID, partner, event type, schema version, `occurred_at`, source
+table/ID/version, optional ordering key, payload) and a status: `pending → delivering →
+delivered`, or `failed` (retry after backoff) and `dead` (parked after `max_attempts`, default 8,
+or a permanent refusal). `integration_outbox_enqueue` is idempotent per partner, event type and
+source version; changed content under the same identity raises `INTEGRATION_OUTBOX_CONFLICT`.
+`integration_outbox_claim` leases due rows with `FOR UPDATE SKIP LOCKED`, releases messages that
+share an ordering key one at a time in source-version order, and logs abandoned leases as
+`DELIVERY_UNCONFIRMED`. `integration_outbox_finish` accepts only the current lease and writes one
+row to the append-only `integration_delivery_attempts` log; parking is audited.
+`integration_outbox_requeue` lets an active Admin/Owner return a parked message with a reason.
+Every new `finance_handoffs` row also queues one `finance_handoff.<kind>` message through an
+added insert trigger (no backfill; the Finance tables, routes and contract are unchanged). Fleet
+keeps its own `fleet_transport_outbox`; Workforce and Restaurant are inbound only. Transports are
+pluggable per partner in `lib/integration-outbox.ts`, and only an in-memory mock exists. The worker
+runs from `POST /api/admin/integration-outbox` (Admin/Owner) only when `INTEGRATION_OUTBOX_WORKER=mock`
+and not in production; `GET` returns status counts and undelivered messages without payloads. No
+scheduler calls it. The delivery log keeps redacted codes and counts only.
+
 Accounting records the payout method and transaction reference. The refund form
 checks the current shared drawer before offering cash and sends that drawer's ID
 when saving. A replacement drawer requires a new confirmation. Settled cash

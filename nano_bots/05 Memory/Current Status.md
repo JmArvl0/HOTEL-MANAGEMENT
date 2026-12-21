@@ -1,5 +1,11 @@
 # Current Status
 
+## Local branch only: Task 31, shared integration outbox (2026-12-21)
+
+Branch `task-31-integration-outbox`, committed locally and NOT pushed. Migration `20261221030000_integration_outbox`
+is NOT applied and was NOT executed (no local Postgres); its DB test runs only in CI. Mock transports only.
+Details: [[2026-12-21 - Task 31 Integration Outbox]].
+
 ## Merged and migrated: Tasks 24 and 25, promo codes and stay rules (2026-12-21)
 
 Merged to main (`569e04df`). Migrations `20261220010000_promo_codes` and `20261220020000_stay_rules` are APPLIED

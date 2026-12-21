@@ -55,6 +55,18 @@ describe business intent and are not advertised as running APIs.
 | Reconciliation | Compare source, accepted, rejected, pending and reversed counts and amounts or quantities. Identify unmatched IDs and queue age. Agree an operational reviewer, support contact, cadence and escalation action. |
 | Cutover | Reconcile opening records, pause conflicting writers, record the effective authority/version and verify first acknowledgments. After the partner accepts writes, pause/reconcile before a switchback. |
 
+### Hotel-side outbox (local, Task 31)
+
+On the Hotel side, the "Outgoing events" and "Delivery retry" rows above are
+prepared by one shared outbox (migration `20261221030000`, not yet applied).
+Each outgoing message is saved with its business fact and carries a stable
+`eventId`, `partner`, `eventType`, `schemaVersion`, `occurredAt`, source
+table/ID/version and payload. A retry resends the same `eventId`. Delivery is
+tracked per message with attempts, bounded backoff, parking for review and an
+append-only attempt log without personal data. Only a mock transport exists:
+no message is sent to any partner. The partner terms in this document,
+including retry limits and payload fields, remain pending partner acceptance.
+
 ### Occurrence, receipt and posting dates
 
 | Time/date | Responsible system | Meaning |
