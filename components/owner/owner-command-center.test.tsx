@@ -52,7 +52,7 @@ describe("OwnerCommandCenter", () => {
     fireEvent.click(screen.getByRole("button", { name: "Review exceptions" }));
     expect(props.onNavigate).toHaveBeenCalledWith("approvals");
     fireEvent.click(screen.getByRole("button", { name: "Open operations" }));
-    expect(props.onNavigate).toHaveBeenCalledWith("maintenance");
+    expect(props.onNavigate).toHaveBeenCalledWith("maintenance", "critical");
   });
 
   it("filters watch items independently of owner authorizations", () => {

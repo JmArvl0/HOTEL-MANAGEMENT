@@ -10,10 +10,12 @@ describe("Owner executive workspace layout", () => {
     expect(dashboard).toContain("app-shell owner-workspace");
     expect(dashboard).toContain("workspace-body owner-module");
     expect(dashboard).toContain("metric-grid owner-metric-grid");
-    expect(dashboard).toContain("dashboard-grid owner-insight-grid");
+    expect(dashboard).toContain("<OwnerOversight");
     expect(dashboard).toContain("dashboard-grid owner-dual-grid");
     expect(dashboard).toContain("dashboard-grid owner-role-grid");
-    expect(dashboard).toContain('className="owner-risk-stack"');
+    const oversight = readFileSync("components/owner/owner-oversight.tsx", "utf8");
+    expect(oversight).toContain("<DepartmentMatrix");
+    expect(oversight).toContain("<RiskExplorer");
   });
 
   it("keeps payment configuration on the shared Owner grammar", () => {

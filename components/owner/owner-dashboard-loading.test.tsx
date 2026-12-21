@@ -3,7 +3,16 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import OwnerDashboardClient from "./owner-dashboard-client";
 
-vi.mock("@/components/manager/hotel-command-center", () => ({ default: () => <div>Owner overview</div> }));
+vi.mock("@/components/manager/hotel-command-center", () => ({
+  default: ({ onNavigate }: { onNavigate: (key: string, detail?: string) => void }) => <>
+    <div>Owner overview</div>
+    <button onClick={() => onNavigate("rooms", "ready")}>Ready queue</button>
+    <button onClick={() => onNavigate("maintenance", "critical")}>Repair queue</button>
+    <button onClick={() => onNavigate("stock")}>Supply queue</button>
+    <button onClick={() => onNavigate("arrivals")}>Arrival queue</button>
+    <button onClick={() => onNavigate("departures")}>Departure queue</button>
+  </>,
+}));
 vi.mock("@/components/owner/business-performance", () => ({ default: () => null }));
 vi.mock("@/components/manager/hotel-operations-panel", () => ({ default: () => <div>Hotel operations</div>, OperatingDateBanner: () => null }));
 vi.mock("@/components/ai/ai-drawer-entry", () => ({ default: () => null }));
@@ -18,6 +27,21 @@ vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Owner dashboard section loading", () => {
+  it.each([
+    ["Ready queue", "operations", "Ready rooms"],
+    ["Repair queue", "operations", "Critical repairs"],
+    ["Supply queue", "departments", "Supplies"],
+    ["Arrival queue", "operations", "Arrivals left"],
+    ["Departure queue", "operations", "Departures left"],
+  ])("opens the requested view from %s", async (action, section, heading) => {
+    const fetch = vi.fn(async () => Response.json({ data: { metrics: {}, items: [] } }));
+    vi.stubGlobal("fetch", fetch);
+    render(<OwnerDashboardClient user={{ id: "owner-1", name: "Owner", role: "owner" }} />);
+    fireEvent.click(screen.getByRole("button", { name: action }));
+    await screen.findByRole("heading", { name: heading });
+    expect(fetch).toHaveBeenCalledWith("/api/owner/data?section=" + section, { cache: "no-store" });
+  });
+
   it("waits for Executive Operations data before rendering its metrics", async () => {
     let finishRequest!: (response: Response) => void;
     const request = new Promise<Response>((resolve) => { finishRequest = resolve; });

@@ -1043,6 +1043,11 @@ Each role chooses the composition and queues that support its work.
   chip carries an icon or words. Work-order rows are full-width 64px buttons with a room badge;
   all taps are at least 44px; empty sections are hidden and a single "All clear" line replaces
   them. Short rise on entry, off under reduced motion; skeleton while loading. No new tokens.
+- **Owner · Haven Oversight (2T)** opens the selected dashboard queue. Use four
+  workload cards and switch between Attention, Room impact and All. Keep search and
+  sort visible and reveal secondary filters on demand. The department matrix pairs
+  workload with attention counts and becomes a selector on phones. Review a room
+  with its linked work in a centered desktop dialog or mobile bottom sheet.
 - **Owner · Haven Executive (2S)** gives authorization requests their own row. Lead
   with room revenue, then booked occupancy, ADR and RevPAR. One comparison selector
   drives signed changes and keyboard-accessible details. Pair completed nights with

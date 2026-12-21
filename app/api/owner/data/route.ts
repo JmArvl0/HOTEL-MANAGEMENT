@@ -1,3 +1,4 @@
+import { loadOversight } from "@/lib/owner-oversight-data";
 import { publicJson } from "@/lib/server-errors";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
 import { xenditConfigured } from "@/lib/xendit";
@@ -35,6 +36,9 @@ export async function GET(request: Request) {
   const section = new URL(request.url).searchParams.get("section") ?? "overview";
   const db = context.client;
   try {
+    if (section === "operations" || section === "departments") {
+      return publicJson({ data: await loadOversight(db, section === "departments") });
+    }
     if (section === "financial") {
       const ledger = await getAccountingLedger("owner");
       return publicJson({ data: ledger });
@@ -168,8 +172,6 @@ export async function GET(request: Request) {
       management: { pending: approvals.filter((row) => row.status === "pending" && row.authority_level !== "owner").length, ownerEscalations: approvals.filter((row) => row.status === "pending" && row.authority_level === "owner").length }
     };
     const data = { timeZone, today, metrics: { occupancy: Math.round((occupied / Math.max(serviceableRooms.length, 1)) * 100), occupied, availableRooms: rooms.filter((row) => row.administratively_active !== false && row.status === "available" && row.housekeeping === "clean" && !blockedRoomIds.has(row.id)).length, blockedRooms: blockedRoomIds.size, outOfServiceRooms: blockedOrders.filter((row) => row.serviceability_impact === "out_of_service").length, overdueHousekeeping: overdueTasks.length, criticalMaintenance: departmentSummary.maintenance.critical, unresolvedEscalations: departmentSummary.guestService.escalated, activeStaff: users.filter((row) => row.role !== "guest" && row.active).length, inactiveStaff: users.filter((row) => row.role !== "guest" && !row.active).length, securityWarnings: users.filter((row) => row.recovery_required || row.account_status === "suspended").length, pendingOwnerExceptions: departmentSummary.management.ownerEscalations }, financial, trend, roleCounts, departmentSummary, risks: { blockedRooms: blockedOrders.slice(0, 20), overdueHousekeeping: overdueTasks.slice(0, 20), overdueGuestRequests: overdueRequests.slice(0, 20), criticalMaintenance: maintenance.filter((row) => activeMaintenance.has(String(row.status)) && ["urgent", "critical"].includes(String(row.priority || row.severity))).slice(0, 20) }, recentAudit: auditResult.data ?? [] };
-    if (section === "operations") return publicJson({ data: { metrics: data.metrics, departmentSummary, risks: data.risks, trend } });
-    if (section === "departments") return publicJson({ data: { departmentSummary, risks: data.risks } });
     return publicJson({ data });
   } catch {
     return publicJson({ error: "Unable to load executive governance data." }, { status: 500 });

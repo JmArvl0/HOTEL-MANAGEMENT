@@ -1,13 +1,13 @@
 import { hotelToday } from "@/lib/booking";
 import { readAllRows } from "@/lib/read-all-rows";
-import { maintenanceBlockedRoomIds, roomBoardState, type RackReservation, type RackRoom } from "@/lib/room-rack";
+import type { RackReservation, RackRoom } from "@/lib/room-rack";
 import { inReservationQueue } from "@/lib/reservation-workspace";
 import type { ManagerContext } from "@/lib/manager-route";
 import { shiftDate } from "@/lib/analytics/types";
 import { forecastInventory, FORECAST_DAYS } from "@/lib/analytics/inventory";
+import { activeApprovals, careStatuses, dueTime, isCritical, maintenanceStatuses, operatingRooms, requestStatuses } from "./operating-workload";
 
 export const canReadHotelOverview = (role: string) => role === "manager" || role === "owner";
-const maintenanceStatuses = ["open", "assigned", "in_progress", "waiting_parts", "deferred"];
 
 async function source<T>(load: () => Promise<T>) {
   try { return { data: await load(), at: new Date().toISOString() }; }
@@ -30,7 +30,6 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
   const today = hotelToday(zone);
   const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
   const now = Date.now();
-  const overdue = (start: string, limit: number) => now - Date.parse(start) > limit * 60000;
   const [board, work, approvals, money, stock, alerts] = await Promise.all([
     source(async () => {
       const [rooms, reservations, orders] = await Promise.all([
@@ -40,19 +39,14 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
         readAllRows<{ id: string; room_id: string | null; room_number: string; status: string; serviceability_impact: string }>(() => db.from("maintenance_orders")
           .select("id,room_id,room_number,status,serviceability_impact").in("status", maintenanceStatuses))
       ]);
-      const blocked = maintenanceBlockedRoomIds(orders, rooms);
-      const active = rooms.filter(room => room.administratively_active !== false);
-      const isBlocked = (room: RackRoom) => blocked.has(room.id) || ["maintenance", "out_of_service"].includes(room.status);
-      const serviceable = active.filter(room => !isBlocked(room));
-      const occupied = serviceable.filter(room => room.status === "occupied").length;
-      const states = new Map(active.map(room => [room.id, roomBoardState(room, reservations, today, blocked).state]));
+      const { active, serviceable, isBlocked, occupied, states } = operatingRooms(rooms, reservations, orders, today);
       const selectedRows = (queue: "arrivals" | "departures") => reservations.filter(row => inReservationQueue(row, queue, today));
       const entries = (rows: ReturnType<typeof selectedRows>) => [...rows]
         .sort((a, b) => (a.expected_arrival || "~").localeCompare(b.expected_arrival || "~") || a.id.localeCompare(b.id))
         .slice(0, 5).map(row => {
           const room = active.find(candidate => candidate.id === row.room_id);
           const readiness = !row.room_id ? "Unassigned" : !room ? "Unavailable"
-            : blocked.has(room.id) || ["maintenance", "out_of_service"].includes(room.status) ? "Blocked"
+            : isBlocked(room) ? "Blocked"
               : room.housekeeping === "clean" && room.status !== "occupied" ? "Ready" : room.status === "occupied" ? "Occupied" : "Room care needed";
           // Owner can review the executive operating board without guest identity details.
           return { id: row.id, reference: row.confirmation_number ?? row.id, time: row.expected_arrival?.match(/^([01]\d|2[0-3]):[0-5]\d/)?.[0] ?? null, room: room?.number ?? row.room_number ?? null, readiness, status: row.status };
@@ -70,16 +64,16 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
     }),
     source(async () => {
       const [tasks, maintenance, requests, trips] = await Promise.all([
-        source(() => readAllRows<{ id: string; created_at: string }>(() => db.from("housekeeping_tasks").select("id,created_at").in("status", ["pending", "assigned", "in_progress", "deferred"]))),
+        source(() => readAllRows<{ id: string; created_at: string }>(() => db.from("housekeeping_tasks").select("id,created_at").in("status", careStatuses))),
         source(() => readAllRows<{ id: string; priority: string; severity: string }>(() => db.from("maintenance_orders").select("id,priority,severity").in("status", maintenanceStatuses))),
-        source(() => readAllRows<{ id: string; created_at: string; due_at: string | null }>(() => db.from("guest_requests").select("id,created_at,due_at").in("status", ["open", "in_progress"]).in("approval_status", ["pending", "approved"]))),
+        source(() => readAllRows<{ id: string; created_at: string; due_at: string | null }>(() => db.from("guest_requests").select("id,created_at,due_at").in("status", requestStatuses).in("approval_status", activeApprovals))),
         source(() => readAllRows<{ id: string }>(() => db.from("transportation_requests").select("id").eq("pickup_date", today).in("status", ["REQUESTED", "REVIEWED", "SCHEDULED", "ASSIGNED", "IN_PROGRESS"])))
       ]);
       return { housekeeping: tasks.data?.length ?? null, maintenance: maintenance.data?.length ?? null, requests: requests.data?.length ?? null, trips: trips.data?.length ?? null,
         freshness: { housekeeping: tasks.at, maintenance: maintenance.at, requests: requests.at, transport: trips.at },
-        overdueHousekeeping: tasks.data?.filter(task => overdue(task.created_at, Number(clock.data.housekeeping_turnover_overdue_minutes))).length ?? null,
-        overdueRequests: requests.data?.filter(request => request.due_at ? Date.parse(request.due_at) < now : overdue(request.created_at, Number(clock.data.guest_request_overdue_minutes))).length ?? null,
-        criticalMaintenance: maintenance.data?.filter(row => row.severity === "critical" || ["critical", "urgent"].includes(row.priority)).length ?? null };
+        overdueHousekeeping: tasks.data?.filter(task => dueTime(task, Number(clock.data.housekeeping_turnover_overdue_minutes)) < now).length ?? null,
+        overdueRequests: requests.data?.filter(request => dueTime(request, Number(clock.data.guest_request_overdue_minutes)) < now).length ?? null,
+        criticalMaintenance: maintenance.data?.filter(isCritical).length ?? null };
     }),
     source(async () => (await readAllRows<{ id: string }>(() => db.from("manager_approval_requests").select("id").eq("status", "pending").eq("authority_level", role === "owner" ? "owner" : "manager"))).length),
     source(async () => {

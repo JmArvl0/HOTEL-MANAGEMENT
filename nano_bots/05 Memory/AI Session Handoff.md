@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Oversight (local)
+
+[[2026-12-21 - Haven Oversight 2T]] covers Owner operations, department queues and room impact. Local checks passed. Authenticated QA remains open. Keep concurrent Fleet and mobile-map edits separate.
+
 ## Haven Executive (local)
 
 [[2026-12-21 - Haven Executive 2S]] covers the Owner dashboard. Isolated local tests, build and sample Edge checks passed. Authenticated end-to-end QA remains open. Preserve concurrent Fleet and mobile-map changes.

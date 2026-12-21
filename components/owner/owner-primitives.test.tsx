@@ -177,8 +177,7 @@ describe("owner redesign consolidation contracts", () => {
     for (const token of [
       "OwnerToolbar",
       "OwnerEmpty",
-      "OwnerTabs",
-      "OwnerCollapse",
+      "OwnerOversight",
       "useOwnerSearch",
     ]) {
       expect(dashboard).toContain(token);
@@ -195,9 +194,9 @@ describe("owner redesign consolidation contracts", () => {
   it("keeps the pinned Owner layout classes and data flow", () => {
     for (const token of [
       "metric-grid owner-metric-grid",
-      "dashboard-grid owner-insight-grid",
+      "hasOversight",
       "dashboard-grid owner-dual-grid",
-      'className="owner-risk-stack"',
+      'mode={section} start={start}',
       "/api/owner/data?section=",
     ]) {
       expect(dashboard).toContain(token);

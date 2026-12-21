@@ -2633,6 +2633,23 @@ risks. Bookings alone cannot establish that forecast risk is clear. Department r
 workload, overdue or critical counts when available, and update times. Financial position
 uses the existing read-only audit preview. The overview does not execute department work.
 
+**Owner operations and departments · Haven Oversight (2T, local).** Executive Operations
+and Departments share a read-only review surface. The Owner guard runs before either
+section loads. The section loader reads active queues and the room-board window, and
+only Departments requests the pending approval and accounting summaries. The existing
+Hotel Operations panel remains accessible under the operations overview.
+
+- The command center and Oversight use `lib/operating-workload.ts` for serviceable
+  capacity, active statuses, critical severity or urgent priority and explicit request
+  deadlines. Turnover age applies to open room care. A guest request falls back to
+  elapsed time only when no due time was recorded.
+- A blocked room counts once. Orders remain distinct. Room impact groups by active
+  room ID with a room-number fallback for orders and tasks without an ID. Stays use
+  assigned IDs, and requests link through checked-in stays. No guest identity is needed.
+- The review queue searches and pages the complete matching set. Refresh is manual
+  with a hotel-local timestamp. A failed refresh retains the last successful snapshot
+  with a warning. The Owner decision queue remains separate from operational work.
+
 **Owner business performance.** Data comes from `GET /api/owner/performance` (Owner only; every other role gets 403;
 errors return a short 503) via `lib/analytics/performance-data.ts` and the pure
 `lib/analytics/performance.ts`. No migration; it reads `reservations` and `rooms` with the

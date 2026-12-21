@@ -32,7 +32,8 @@ function Rooms({ data, navigate }: SectionProps) {
       {data.board.at ? "Room status · " + localTime(data.board.at, data.zone) : "Room status unavailable"}</small></div>
     {!b && <p className="he-message" role="status">Room and reservation data is unavailable. Refresh to retry.</p>}
     <ModuleSummaryCards ariaLabel="Hotel snapshot" layout="workload" onSelect={key => {
-      if (key === "rooms" || key === "arrivals" || key === "departures") navigate(key);
+      if (key === "ready") navigate("rooms", "ready");
+      else if (key === "rooms" || key === "arrivals" || key === "departures") navigate(key);
     }} cards={[
       { label: "Current room occupancy", icon: BedDouble, tone: "active", queue: "rooms",
         value: b?.serviceable ? Math.round(b.occupied / b.serviceable * 100) + "%" : "—",
@@ -41,7 +42,7 @@ function Rooms({ data, navigate }: SectionProps) {
         hint: !b ? "Unavailable" : b.arrivalTotal ? b.arrivalTotal - b.arrivalRemaining + " of " + b.arrivalTotal + " arrived" : "None scheduled" },
       { label: "Departures left", icon: LogOut, tone: "today", queue: "departures", value: b?.departureRemaining ?? "—",
         hint: !b ? "Unavailable" : b.departureTotal ? b.departureTotal - b.departureRemaining + " of " + b.departureTotal + " checked out" : "None scheduled" },
-      { label: "Rooms ready", icon: DoorOpen, tone: "done", queue: "rooms", value: b?.ready ?? "—",
+      { label: "Rooms ready", icon: DoorOpen, tone: "done", queue: "ready", value: b?.ready ?? "—",
         hint: b ? b.dirty + " need cleaning · " + b.blocked + " blocked" : "Unavailable" },
     ]} />
   </>;
@@ -84,12 +85,12 @@ function Watch({ data, navigate }: SectionProps) {
     </header>
     <div className="he-watch">
       <div><strong>Critical maintenance</strong><small>{orders == null ? "Unavailable" : orders + " critical or urgent " + (orders === 1 ? "order" : "orders")}</small></div>
-      <button type="button" className="si-button" onClick={() => navigate("maintenance")}>Open operations</button>
+      <button type="button" className="si-button" onClick={() => navigate("maintenance", "critical")}>Open operations</button>
     </div>
     {!urgent && <>
       <div className="he-watch">
         <div><strong>Low-stock supplies</strong><small>{stock ? stock.low + " at or below reorder point" : "Supply levels unavailable"}</small></div>
-        <button type="button" className="si-button" onClick={() => navigate("stock")}>View departments</button>
+        <button type="button" className="si-button" onClick={() => navigate("stock")}>Review supplies</button>
         {!!stock?.lowStock.length && <details><summary>Compare stock ({stock.lowStock.length} of {stock.low})</summary>
           {stock.lowStock.map(item => <div className="he-pair" key={item.id}>
             <div>{item.name}<small>Reorder point {item.reorderPoint} {item.unit}</small></div><b>{item.quantity} {item.unit}</b>
