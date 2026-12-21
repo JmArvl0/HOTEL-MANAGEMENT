@@ -1177,17 +1177,16 @@ Each role chooses the composition and queues that support its work.
   headers use existing Haven photography and the staff sidebar retains
   its standard background.
 
-## 20. System Health module conformance (2026-09-26)
+## 20. Haven Pulse · System Health (2Z)
 
-The System Health module (`SystemHealthView`, `SystemHealthLedger`,
-`system-health.css` — self-scoped, no shared-theme edits) follows the §16
-staff grammar with four module-specific applications: health cards use the
-24px stat step with tone-tinted icon chips and base-card hover lift; ledger
-and job states use honest badge names (`applied`, `succeeded`, `failed`,
-`info` — `paid` stays a payment word); pending filenames wrap to two lines
-instead of truncating; payment/audit panels own skeleton and empty-with-action
-states per the Honest Feed Rule. Severity still travels on chips, never
-border bars; tone stays on value lines and theme-flipping tokens.
+Use four interactive workload totals and a severity-ordered service directory.
+On small screens, switch to one service selector above its evidence. Show the
+recorded time, service state, staff impact and relevant action together. Keep
+unmonitored services, unavailable evidence, failed refreshes and confirmed
+outages distinct. Diagnostic copies exclude audit actors. Show pending and
+remote-only migrations together in Differences. Keep dates marked when
+approximate. Wrap identifiers and names on mobile. Confirm a reminder run or
+retry before sending and keep its returned outcome with the job.
 
 ## 21. Canonical severity color code (2026-09-26)
 

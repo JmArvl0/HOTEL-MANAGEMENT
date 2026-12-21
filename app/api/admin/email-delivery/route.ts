@@ -5,25 +5,18 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { guardAdmin, adminGuardFailed } from "@/lib/admin-route";
-import { checkConnection } from "@/lib/security-delivery";
+import { checkConnection, recentMailChecks } from "@/lib/security-delivery";
 import { otpIssuable } from "@/lib/auth-otp";
 import { sendTestEmail, smtpConfigured, smtpSender } from "@/lib/otp-transport";
 
 export async function GET() {
   const c = await guardAdmin();
   if (adminGuardFailed(c)) return c;
-  const { data, error } = await c.client.from("audit_logs").select("created_at,action,after_data")
-    .in("action", ["smtp_connection_tested", "smtp_test_email_sent"])
-    .eq("entity_id", "smtp").order("created_at", { ascending: false }).order("id", { ascending: false }).limit(8);
   const configured = smtpConfigured();
-  const checks = (data ?? []).map(row => {
-    const ok = (row.after_data as { ok?: unknown } | null)?.ok;
-    return { at: row.created_at, kind: row.action === "smtp_connection_tested" ? "connection" : "send",
-      result: ok === true ? "passed" : ok === false ? "failed" : "unknown" };
-  });
+  const checks = await recentMailChecks(c.client);
   // A historical handshake cannot prove delivery with today's configuration.
   return publicJson({ data: { configured, sender: configured ? smtpSender() : null,
-    codesConfigured: otpIssuable().ok, checks: error ? null : checks } }, { headers: { "Cache-Control": "private, no-store" } });
+    codesConfigured: otpIssuable().ok, checks } }, { headers: { "Cache-Control": "private, no-store" } });
 }
 
 const testSchema = z.object({ action: z.enum(["verify", "send"]) });

@@ -15,7 +15,8 @@ import { shiftDate } from "./types";
  * sees a forecasting task.
  */
 
-export const GENERATION_COOLDOWN_MS = 60 * 60 * 1000; // manual refresh + cron both respect 1h between runs
+import { GENERATION_COOLDOWN_MS } from "./cooldown";
+export { GENERATION_COOLDOWN_MS };
 
 export interface InsightsResult {
   generatedAt: string;

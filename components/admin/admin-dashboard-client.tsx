@@ -10,15 +10,13 @@ import { userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useCallback, useEffect, useRef, useState, type ElementType } from "react"; import { signOut } from "next-auth/react";
-import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-panel";import { MapPin, Activity, AlertTriangle, BedDouble, Building2, CarTaxiFront, CheckCircle2, CheckSquare, ChevronDown, ClipboardCheck, Clock, Cpu, CreditCard, Database, FileText, Globe, HardDrive, HeartPulse, Info, KeyRound, Layers, LogOut, Mail, Pencil, Percent, Receipt, RefreshCw, Search, Settings, ShieldCheck, Tag, Timer, User, UserCheck, Users, CalendarDays, CircleDot } from "lucide-react"; import { ThemeToggle } from "@/components/theme-toggle"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import type { RecordItem, Role } from "@/lib/types";
+import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-panel";import { MapPin, Activity, BedDouble, Building2, CarTaxiFront, ChevronDown, ClipboardCheck, Clock, FileText, Globe, HeartPulse, KeyRound, LogOut, Pencil, Percent, Receipt, Search, Settings, ShieldCheck, Tag, Timer, User, UserCheck, Users, CalendarDays, CircleDot } from "lucide-react"; import { ThemeToggle } from "@/components/theme-toggle"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import type { RecordItem, Role } from "@/lib/types";
 import { ProfilePopover } from "@/components/ui/ProfilePopover";
 import { useNotificationSound } from "@/components/ui/sound-toggle";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { HavenActivity } from "@/components/activity/haven-activity";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageHeader } from "@/components/ui/Navigation";
-import { formatHotelDateTime } from "@/lib/format";
 import "./security-config.css";
 import "./system-health.css";
 import { HavenSelect } from "@/components/ui/haven-select";
@@ -31,10 +29,10 @@ import RoomCatalogPanel from "@/components/catalog/room-catalog-panel";
 import TransportServicesPanel from "@/components/catalog/transport-vehicle-types-panel";
 import WebsiteContentPanel from "@/components/admin/website-content-panel";
 import LocationContentPanel from "@/components/admin/location-content-panel";
-import { PendingMigrationsModal } from "@/components/admin/pending-migrations-modal";
+import { usePulse } from "./pulse/use-pulse";
 import OccupantPolicySection from "@/components/admin/occupant-policy-section";
-import { SystemHealthLedger } from "@/components/admin/system-health-ledger";
-import { migrationStatus, type SystemHealth } from "@/lib/system-health";
+import { SystemHealthView } from "./pulse/haven-pulse";
+
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 import WorkforcePanel from "@/components/manager/workforce-panel";
 import AdminOverview, { type AdminOverviewData } from "@/components/admin/admin-overview";
@@ -52,8 +50,7 @@ const timeField = (msg: string) => (value: unknown) => typeof value === "string"
 
 export default function AdminDashboardClient({ user, sessionExpiresAt }: { user: User; sessionExpiresAt?: string | null }) {
   const [section, setSection] = useState<Section>("overview"), [data, setData] = useState<unknown>(null), [loadedSection, setLoadedSection] = useState<Section | null>(null), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState(""), [menu, setMenu] = useState(false), [aiOpen, setAiOpen] = useState(false), [profileOpen, setProfileOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false); const profileBtn = useRef<HTMLButtonElement>(null); const [soundOn, setSoundOn] = useNotificationSound(); const loadRequest = useRef(0);
-  const [overviewSystem, setOverviewSystem] = useState<SystemHealth | null>(null);
-  const [overviewSystemState, setOverviewSystemState] = useState<"loading" | "ready" | "error">("loading");
+  const pulse = usePulse(section === "system" || section === "overview");
   const changeAiOpen = useCallback((next: boolean) => {
     setAiOpen(next);
     if (!next) return;
@@ -120,27 +117,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
 
   const toastController = useToasts(); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
 
-  const load = useCallback(async (silent = false) => { const requestedSection = section; const requestId = ++loadRequest.current; if (requestedSection === "password_resets" || requestedSection === "users" || requestedSection === "audit" || requestedSection === "security" || requestedSection === "website_content" || requestedSection === "website_location" || requestedSection === "room_types" || requestedSection === "transport_services" || requestedSection === "insights") { setLoadedSection(requestedSection); setLoadError(""); setLoading(false); return } if (!silent) { setLoading(true); setLoadError("") } const url = requestedSection === "security_config" ? "/api/admin/security-policy" : `/api/admin/data?section=${requestedSection}`; try { const response = await fetchPublic(url, { cache: "no-store" }), body = await readResponse(response).catch(() => ({})); if (requestId !== loadRequest.current) return; if (!response.ok) throw new Error(body.error ?? "Unable to load administrative data."); setData(body.data); setLoadedSection(requestedSection); setLoadError("") } catch (cause) { if (requestId !== loadRequest.current || silent) return; setLoadError(userMessage(cause, "Unable to reach the administration service. Check your connection and try again.")) } finally { if (requestId === loadRequest.current && !silent) setLoading(false) } }, [section]); useEffect(() => { const timer = setTimeout(() => load(), 0); return () => clearTimeout(timer) }, [load]);
-  // System Health re-probes every minute while open; the silent flag keeps the
-  // loading state off so the refresh does not blank the cards.
-  useEffect(() => { if (section !== "system") return; const timer = setInterval(() => { load(true) }, 60000); return () => clearInterval(timer) }, [section, load]);
-  // The overview's account and audit snapshot remains usable if a technical
-  // probe fails. System Health keeps its own guarded endpoint and refresh cycle.
-  useEffect(() => {
-    if (section !== "overview") return;
-    let active = true;
-    const loadOverviewSystem = async () => {
-      try {
-        const response = await fetchPublic("/api/admin/data?section=system", { cache: "no-store" });
-        const body = await readResponse(response);
-        if (!response.ok || !body.data) throw new Error("System Health unavailable");
-        if (active) { setOverviewSystem(body.data as SystemHealth); setOverviewSystemState("ready") }
-      } catch { if (active) { setOverviewSystem(null); setOverviewSystemState("error") } }
-    };
-    const start = window.setTimeout(() => { setOverviewSystem(null); setOverviewSystemState("loading"); void loadOverviewSystem() }, 0);
-    const interval = window.setInterval(() => { void loadOverviewSystem() }, 60000);
-    return () => { active = false; window.clearTimeout(start); window.clearInterval(interval) };
-  }, [section]);
+  const load = useCallback(async () => { const requestedSection = section; const requestId = ++loadRequest.current; if (requestedSection === "system" || requestedSection === "password_resets" || requestedSection === "users" || requestedSection === "audit" || requestedSection === "security" || requestedSection === "website_content" || requestedSection === "website_location" || requestedSection === "room_types" || requestedSection === "transport_services" || requestedSection === "insights") { setLoadedSection(requestedSection); setLoadError(""); setLoading(false); return } setLoading(true); setLoadError(""); const url = requestedSection === "security_config" ? "/api/admin/security-policy" : `/api/admin/data?section=${requestedSection}`; try { const response = await fetchPublic(url, { cache: "no-store" }), body = await readResponse(response).catch(() => ({})); if (requestId !== loadRequest.current) return; if (!response.ok) throw new Error(body.error ?? "Unable to load administrative data."); setData(body.data); setLoadedSection(requestedSection); setLoadError("") } catch (cause) { if (requestId !== loadRequest.current) return; setLoadError(userMessage(cause, "Unable to reach the administration service. Check your connection and try again.")) } finally { if (requestId === loadRequest.current) setLoading(false) } }, [section]); useEffect(() => { const timer = setTimeout(() => load(), 0); return () => clearTimeout(timer) }, [load]);
   async function patch(url: string, payload: Record<string, unknown>) { const response = await fetchPublic(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }), body = await readResponse(response); if (!response.ok) { notify(body.error ?? "Configuration update failed.", body.outcome === "unknown" ? "warning" : "error"); return null } await load(); return body }
   async function editRoom(item: RecordItem) {
     const data = await dialogs.askForm({
@@ -248,7 +225,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
       groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
       assistantOpen={aiOpen} onExpand={() => setAiOpen(false)} />
-    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => { if (!menu) setAiOpen(false); setMenu(!menu); }}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "A").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel={roleLabel(user.role)} triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><ToastStack controller={toastController} /><div className={`workspace-body admin-workspace admin-section-${section}`} aria-busy={contentLoading}>{section === "password_resets" ? <PasswordResetAuditView notify={notify} onSettings={() => setSection("security_config")} /> : section === "users" ? <><HavenAccess scope="admin" actorId={user.id} creating={creating} setCreating={setCreating} /><WorkforcePanel /></> : section === "audit" || section === "security" ? <HavenActivity role="admin" view={section} onView={setSection} /> : contentLoading ? <HavenSkeletonCard hasHeader /> : loadError ? <HavenErrorAlert title="Administrative data unavailable" body={loadError} action={<button className="btn btn-accent" onClick={() => void load()}>Try again</button>} variant="internal" /> : section === "insights" ? <ForecastEvaluationPanel snapshotAt={null} /> : section === "overview" ? <AdminOverview data={data as Overview} system={overviewSystem} systemState={overviewSystemState} onNavigate={setSection} /> : section === "rooms" ? <RoomsView rows={rows} configure={editRoom} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="admin" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "security_config" ? <SecurityConfigView item={data as RecordItem} saveSession={saveSessionPolicy} saveOtp={saveOtpPolicy} notify={notify} onRecovery={() => setSection("password_resets")} refresh={() => load()} /> : section === "policy" ? <PolicyView item={data as RecordItem} edit={editPolicy} /> : section === "roles" ? <RolesView data={data} /> : section === "system" ? <SystemHealthView data={data as SystemHealth} onRefresh={() => load()} notify={notify} goSection={(s) => setSection(s)} /> : <Reports data={data as Overview} />}</div></main><AiDrawerEntry role="admin" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}{review && <PolicyReview draft={review} close={() => setReview(undefined)} onRefresh={async () => { setReview(undefined); await load() }} saved={() => notify("Security policy updated and audited.")} />}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
+    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace" aria-label="System Administration"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => { if (!menu) setAiOpen(false); setMenu(!menu); }}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "A").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel={roleLabel(user.role)} triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><ToastStack controller={toastController} /><div className={`workspace-body admin-workspace admin-section-${section}`} aria-busy={contentLoading}>{section === "system" ? <SystemHealthView data={pulse.snapshot} stale={pulse.failed} checking={pulse.busy} onRefresh={() => pulse.check(true)} notify={notify} goSection={setSection} /> : section === "password_resets" ? <PasswordResetAuditView notify={notify} onSettings={() => setSection("security_config")} /> : section === "users" ? <><HavenAccess scope="admin" actorId={user.id} creating={creating} setCreating={setCreating} /><WorkforcePanel /></> : section === "audit" || section === "security" ? <HavenActivity role="admin" view={section} onView={setSection} /> : contentLoading ? <HavenSkeletonCard hasHeader /> : loadError ? <HavenErrorAlert title="Administrative data unavailable" body={loadError} action={<button className="btn btn-accent" onClick={() => void load()}>Try again</button>} variant="internal" /> : section === "insights" ? <ForecastEvaluationPanel snapshotAt={null} /> : section === "overview" ? <AdminOverview data={data as Overview} system={pulse.snapshot ?? null} systemState={pulse.failed ? "error" : pulse.snapshot ? "ready" : "loading"} onNavigate={setSection} /> : section === "rooms" ? <RoomsView rows={rows} configure={editRoom} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="admin" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "security_config" ? <SecurityConfigView item={data as RecordItem} saveSession={saveSessionPolicy} saveOtp={saveOtpPolicy} notify={notify} onRecovery={() => setSection("password_resets")} refresh={() => load()} /> : section === "policy" ? <PolicyView item={data as RecordItem} edit={editPolicy} /> : section === "roles" ? <RolesView data={data} /> : <Reports data={data as Overview} />}</div></main><AiDrawerEntry role="admin" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}{review && <PolicyReview draft={review} close={() => setReview(undefined)} onRefresh={async () => { setReview(undefined); await load() }} saved={() => notify("Security policy updated and audited.")} />}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
 }
 // Room metadata workspace. Operational state (status, housekeeping) is shown
 // read-only for orientation; the only write path is administrative metadata
@@ -322,133 +299,5 @@ function Reports({ data }: { data: Overview }) {
       <section className="data-panel" aria-labelledby="admin-report-config"><div className="panel-heading"><div><h3 id="admin-report-config">Configuration summary</h3><p>Live hotel configuration state</p></div></div><ul className="admin-config-list"><li><span>Room types in catalogue</span><b>{Number(m.roomTypes ?? 0)}</b></li><li><span>Room types inactive</span><b>{Number(m.inactiveRoomTypes ?? 0)}</b></li><li><span>Rooms administratively inactive</span><b>{Number(m.inactiveRooms ?? 0)}</b></li><li><span>Unused recovery links</span><b>{Number(m.activeRecoveryTokens ?? 0)}</b></li><li><span>Accounts needing attention</span><b>{Number(m.attention ?? 0)}</b></li></ul></section>
     </div></>
 }
-// Exported for the jsdom render test (system-health-view.test.tsx). All
-// figures arrive server-computed; the view only formats them. Auto-refreshes
-// Payment configuration health: Owner-controlled business values are masked
-// and read-only here; System Administration maintains only the technical
-// integration status below. No control exists on this panel that could
-// redirect customer funds.
-// PaymentHealthPanel lives in ./system-health-ledger (single definition);
-// re-exported here so governance-contract tests and external readers keep one name.
 export { PaymentHealthPanel } from "./system-health-ledger";
-
-// every minute while the section is open (AdminDashboardClient interval).
-// Tiers, in reading order: verdict → 8 service cards → the items no card
-// already reports → the evidence ledger beside the automations rail. Every
-// figure arrives server-computed; the view only formats. Tabs switch visibility
-// only — no refetch, the single `data` prop feeds all three.
-export function SystemHealthView({ data, onRefresh, notify, goSection }: { data: SystemHealth; onRefresh: () => void | Promise<unknown>; notify?: (message: string, tone?: "info" | "success" | "warning" | "error") => void; goSection?: (s: "security_config") => void }) {
-  // Shape-safe: during a section switch the view renders once with the previous
-  // section's data before the new fetch lands (and a failed fetch keeps it), so
-  // every field is defaulted rather than assumed.
-  const db = data?.db ?? {}, activity = data?.activity ?? {}, rows = data?.migrations?.applied ?? [];
-  const appliedCount = data?.migrations?.appliedCount ?? rows.length, localCount = data?.migrations?.localCount ?? null;
-  const status = migrationStatus(appliedCount, localCount);
-  const behind = (localCount ?? 0) - appliedCount;
-  const checked = db.checkedAt ? new Date(db.checkedAt).toLocaleTimeString() : "—";
-  // Extended sections default to honest Unknowns while data is still loading.
-  const app = data?.application ?? { environment: "Unknown", version: "Unknown", commit: null };
-  const storageStatus = data?.storage?.status ?? "unknown";
-  const emailLabel = !data?.email ? "Unknown" : data.email.status === "configured" ? "Configured" : "Not configured";
-  const automations = data?.automations ?? [];
-  const gateway = data?.gateway ?? null;
-  const gatewayLabel = !gateway ? "Unknown" : gateway.xenditConfigured ? "Configured · Test" : "Not configured";
-  const deploy = data?.deployment ?? null;
-  const domainStatus = data?.domain?.status ?? "not_connected";
-  const issues = data?.issues ?? [];
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [pendingOpen, setPendingOpen] = useState(false);
-  const [runningJob, setRunningJob] = useState<string | null>(null);
-  const pending = data?.migrations?.pending ?? [];
-  const refresh = async () => { if (isRefreshing) return; setIsRefreshing(true); try { await onRefresh(); notify?.("System probes refreshed successfully.") } finally { setIsRefreshing(false) } };
-  // A manual run reports through the toast only. The durable record of what
-  // happened is the server-side run timestamp the panel reads on refresh —
-  // keeping a second, weaker "did it run" flag in local state meant two
-  // sources of truth for the same fact.
-  const runJob = async (job: string, retryFailed = false) => {
-    if (runningJob) return; setRunningJob(job); try {
-      const url = job === "Guest reminders" ? "/api/guest-reminders" : "/api/analytics/generate";
-      const response = await fetchPublic(retryFailed ? url + "?retryFailed=1" : url, { method: "POST" }); const body = await readResponse(response); const ok = response.ok;
-      notify?.(ok ? `${job} triggered successfully.` : body.outcome === "unknown" ? "We couldn't confirm this job. Refresh System Health to check its latest run before trying again." : userMessage(body.error, `${job} could not run. Please review System Health.`), ok ? "success" : body.outcome === "unknown" ? "warning" : "error");
-    } catch { notify?.("We couldn't confirm this job. Refresh System Health to check its latest run before trying again.", "warning") } finally { setRunningJob(null) }
-  };
-  const verifyEmail = async () => { try { const response = await fetchPublic("/api/admin/email-delivery", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "verify" }) }); const body = await readResponse(response).catch(() => ({})); notify?.(response.ok ? "SMTP connection passed." : (body?.error ?? "Delivery check failed."), response.ok ? "success" : "error") } catch { notify?.("Delivery check failed.", "error") } };
-  // Overall posture is a pure count over the existing probe states — no
-  // invented health algorithm. Deployment now reports a real state when the
-  // Vercel API is reachable (VERCEL_TOKEN); without it the serving deployment's
-  // own facts are shown but the newest build's outcome stays Unknown, so it is
-  // counted as undetermined rather than healthy.
-  const svcStates: { key: string; state: "healthy" | "attention" | "unknown" | "critical" }[] = [
-    { key: "db", state: !db.checkedAt ? "unknown" : db.live ? "healthy" : "critical" },
-    { key: "storage", state: storageStatus === "operational" ? "healthy" : storageStatus === "unavailable" ? "attention" : "unknown" },
-    { key: "email", state: !data?.email ? "unknown" : data.email.status === "configured" ? "healthy" : "attention" },
-    { key: "gateway", state: gateway?.xenditConfigured ? "attention" : "unknown" },
-    { key: "migrations", state: status === "in_sync" ? "healthy" : status === "remote_behind" ? "attention" : "unknown" },
-    { key: "app", state: app.environment === "Unknown" ? "unknown" : "healthy" },
-    { key: "deployment", state: !deploy || deploy.buildStatus === "unknown" ? "unknown" : deploy.buildStatus === "ready" ? "healthy" : "attention" },
-  ];
-  const svcCount = (s: string) => svcStates.filter(svc => svc.state === s).length;
-  const verdict = !db.live && db.checkedAt ? "critical" : svcCount("attention") > 0 ? "attention" : "steady";
-  const verdictCopy = verdict === "critical" ? "Critical infrastructure issue detected." : verdict === "attention" ? `${svcCount("attention")} monitored service${svcCount("attention") === 1 ? " requires" : "s require"} attention.` : "No critical issues. Statuses the system cannot determine are listed as Unknown.";
-  // Only the facts the service cards above do NOT already carry. An item earns a
-  // place here by adding information, not by restating a card: drift, storage,
-  // gateway test-mode and unconfigured email were all removed because their card
-  // already states them (with the same action) — repeating them three times is
-  // what made this page read as noise. What remains is genuinely different in
-  // kind: an unreachable database (role="alert"), the public domain, which has
-  // no card at all, and free-form server notices.
-  const alertItems: { severity: "critical" | "attention" | "info"; title: string; body: string; action?: { label: string; run: () => void } }[] = [
-    ...(!db.live && db.checkedAt ? [{ severity: "critical" as const, title: "Database unreachable", body: db.error ?? "The live database did not respond to the health probe." }] : []),
-    ...(domainStatus === "not_connected" ? [{ severity: "info" as const, title: "Public domain", body: "Not connected — no domain feed exists, so domain health is not measured here." }] : []),
-    ...issues.filter(issue => !issue.startsWith("Database unreachable") && !issue.includes("not applied")).map(issue => ({ severity: "info" as const, title: "System notice", body: issue })),
-  ];
-  const alertSeverity = alertItems.some(item => item.severity === "critical") ? "critical" : alertItems.length > 0 ? "attention" : "clear";
-  // Service-health rows: name + real state words + honest explanation + the
-  // one existing action, if any. Tone is text + icon, never color alone. The
-  // tone class lands on the value line only (see the markup below) — tinting a
-  // whole card turned every label and paragraph into colored body text, which
-  // both looked like noise and failed contrast at those sizes.
-  type CardTone = "ok" | "warn" | "bad" | "neutral";
-  type HealthCard = { name: string; Icon: React.ElementType; value: string; tone: CardTone; explain: string; action?: { label: string; aria: string; run: () => void } };
-  const cardIcon = (tone: CardTone) => tone === "ok" ? <CheckCircle2 size={14} aria-hidden="true" /> : tone === "neutral" ? <Info size={14} aria-hidden="true" /> : <AlertTriangle size={14} aria-hidden="true" />;
-  const dbTone: CardTone = !db.checkedAt ? "neutral" : db.live ? "ok" : "bad";
-  // Deployment: the headline is the newest build's outcome, which is the signal
-  // that actually matters. Without VERCEL_TOKEN the newest build cannot be read,
-  // so the card reports the facts of the deployment serving this request and
-  // says plainly which part is missing — an honest partial, not a bare Unknown
-  // and not a claim of health.
-  const buildTone: CardTone = !deploy || deploy.buildStatus === "unknown" ? "neutral" : deploy.buildStatus === "ready" ? "ok" : deploy.buildStatus === "error" || deploy.buildStatus === "canceled" ? "bad" : "warn";
-  const buildValue = !deploy || deploy.buildStatus === "unknown" ? (deploy?.environment ? "Serving" : "Undetermined") : ({ ready: "Ready", building: "Building", error: "Build failed", canceled: "Canceled", queued: "Queued" } as const)[deploy.buildStatus];
-  const deployFacts = [deploy?.environment, deploy?.branch && deploy?.commit ? `${deploy.branch}@${deploy.commit}` : deploy?.commit].filter(Boolean).join(" · ");
-  const deployExplain = !deploy ? "No deployment facts available." : deploy.source === "api" ? `${deployFacts} · newest build status read from the Vercel API` : deploy.source === "environment" ? `${deployFacts} · serving this request — newest build status needs VERCEL_TOKEN` : "No deployment facts — running outside Vercel, or without its environment variables.";
-  const cards: HealthCard[] = [
-    { name: "Database (Postgres)", Icon: Database, value: db.checkedAt ? (db.live ? "Connected" : "Unreachable") : "Checking…", tone: dbTone, explain: db.live ? `${db.latencyMs !== null ? `${db.latencyMs} ms response · ` : ""}Supabase PostgreSQL` : db.checkedAt ? "Connection failed — the live database did not respond." : "Waiting for first probe", action: { label: "Re-probe", aria: "Re-probe database connectivity", run: () => void refresh() } },
-    { name: "Application Env", Icon: Cpu, value: app.environment, tone: app.environment === "Unknown" ? "neutral" : "ok", explain: `v${app.version}${app.commit ? ` · ${app.commit}` : " · commit unknown"}` },
-    { name: "Storage Bucket", Icon: HardDrive, value: storageStatus === "operational" ? "Operational" : storageStatus === "unavailable" ? "Unavailable" : "Unknown", tone: storageStatus === "operational" ? "ok" : storageStatus === "unavailable" ? "warn" : "neutral", explain: storageStatus === "unknown" ? "Photo bucket probe has not reported yet" : "Photo bucket probe" },
-    { name: "Email Service (SMTP)", Icon: Mail, value: emailLabel, tone: !data?.email ? "neutral" : data.email.status === "configured" ? "ok" : "warn", explain: !data?.email ? "Delivery state not reported yet" : data.email.status === "configured" ? "Delivery configured" : "SMTP configuration is not available — guest email copies are skipped, in-app notifications are unaffected", action: { label: "Test connection", aria: "Test email delivery connection", run: () => void verifyEmail() } },
-    { name: "Deployment (Vercel)", Icon: Globe, value: buildValue, tone: buildTone, explain: deployExplain },
-    { name: "Xendit sandbox", Icon: CreditCard, value: gatewayLabel, tone: gateway?.xenditConfigured ? "warn" : "neutral", explain: "Test GCash and Maya payments · /api/webhooks/xendit" },
-    { name: "Migrations Applied", Icon: Layers, value: `${appliedCount}${localCount !== null ? ` / ${localCount}` : ""}`, tone: status === "in_sync" ? "ok" : status === "remote_behind" ? "warn" : "neutral", explain: status === "in_sync" ? "Schema in sync" : status === "remote_behind" ? `${behind} local migration${behind === 1 ? " is" : "s are"} not applied to the live database` : "Local files unavailable — status could not be determined", action: status === "remote_behind" ? { label: "View pending", aria: `View ${behind} pending migrations`, run: () => setPendingOpen(true) } : undefined },
-    { name: "Pending Approvals", Icon: CheckSquare, value: `${activity.pendingApprovals ?? 0} Pending`, tone: (activity.pendingApprovals ?? 0) > 0 ? "warn" : "neutral", explain: "Awaiting Manager review in the approvals queue" },
-  ];
-  const verdictWord = verdict === "critical" ? "Critical" : verdict === "attention" ? "Attention required" : "System steady";
-  return <><PageHeader variant="band" className="sys-health-title" eyebrow="Technical operations" title={<><span className="sys-ico" aria-hidden="true"><Activity size={18} /></span>System Health & Infrastructure</>} subtitle={`${verdictWord} · ${svcStates.length} monitored · ${svcCount("healthy")} healthy · ${svcCount("attention")} need attention · ${svcCount("unknown")} undetermined · Last checked ${checked} · auto-refresh every 60 seconds.`} actions={<>
-          <button className="btn btn-accent" onClick={() => void refresh()} disabled={isRefreshing} aria-busy={isRefreshing}><RefreshCw size={15} aria-hidden="true" className={isRefreshing ? "sys-spin" : ""} />Run Health Probes</button>
-          <button type="button" className="btn btn-soft" onClick={() => goSection?.("security_config")}><ShieldCheck size={14} aria-hidden="true" />Open Security Configuration</button>
-        </>} />
-    <div className="sys-health-grid-4" role="list" aria-label="Service health indicators">{cards.map(card => (
-      <article key={card.name} role="listitem" className="data-panel sys-health-card"><p className="sys-card-name"><span className={`sys-ico sys-ico-${card.tone}`} aria-hidden="true"><card.Icon size={15} /></span>{card.name}</p><p className={`sys-card-value sys-tone-${card.tone}`}>{cardIcon(card.tone)}<b>{card.value}</b></p><p className="sys-card-explain">{card.explain}</p><div className="sys-card-action">{card.action ? <button type="button" className="table-action" onClick={card.action.run} aria-label={card.action.aria}>{card.action.label}</button> : null}</div></article>))}
-    </div>
-    <div className="sys-lower-split">
-      <div className="sys-main">
-        <SystemHealthLedger data={data} checked={checked} onProbe={() => void refresh()} notify={notify} />
-      </div>
-      <aside className="sys-rail" aria-label="Operational panels">
-        {alertItems.length > 0 ?
-          <section className="data-panel sys-attention" aria-labelledby="sys-attention"><div className="panel-heading"><div><h3 id="sys-attention"><span className="sys-ico" aria-hidden="true"><AlertTriangle size={16} /></span>Needs attention</h3><p>Only what the service cards above do not already report. Most urgent first.</p></div><StatusBadge status={alertSeverity === "critical" ? "expired" : "pending"} label={alertSeverity === "critical" ? "Critical" : "Attention"} /></div>
-            <ul className="sys-queue">{alertItems.map(item => <li key={item.title} className={`sys-queue-row sys-sev-${item.severity}`} {...(item.severity === "critical" ? { role: "alert" } : {})}><StatusBadge status={item.severity === "critical" ? "expired" : item.severity === "attention" ? "pending" : "info"} label={item.severity === "critical" ? "Critical" : item.severity === "attention" ? "Attention" : "Info"} /><div><strong>{item.title}</strong><p>{item.body}</p>{item.action && <button type="button" className="table-action" onClick={item.action.run}>{item.action.label}</button>}</div></li>)}</ul></section>
-          : <section className="data-panel sys-attention" aria-labelledby="sys-attention"><div className="panel-heading"><div><h3 id="sys-attention"><span className="sys-ico" aria-hidden="true"><CheckCircle2 size={16} /></span>Needs attention</h3></div><StatusBadge status="healthy" label="Clear" /></div><p className="sys-steady"><CheckCircle2 size={14} aria-hidden="true" />Nothing beyond the service cards needs attention. {verdictCopy} Last checked {checked}.</p></section>}
-        <section className="data-panel sys-automations" aria-labelledby="sys-automations"><div className="panel-heading"><div><h3 id="sys-automations"><span className="sys-ico" aria-hidden="true"><Clock size={16} /></span>Scheduled Automations</h3><p>Last run is read from the table each job writes</p></div></div>{automations.length > 0 ? <ul className="sys-jobs" aria-label="Scheduled automations">{automations.map(job => { const runCopy = job.lastRun ? `${job.lastRunLabel} ${formatHotelDateTime(job.lastRun)}` : job.lastRunLabel === "Last send" ? "No sends recorded" : "No runs recorded"; return <li key={job.name} className="sys-job"><div className="sys-job-main"><strong>{job.name}</strong><span>{job.schedule}</span></div><div className="sys-job-foot"><span className="sys-job-status">{runCopy}</span><div className="sys-job-tail">{job.lastStatus !== "unknown" && <StatusBadge status={job.lastStatus === "succeeded" ? "succeeded" : "failed"} label={job.lastStatus === "succeeded" ? "Succeeded" : "Failed"} />}<button type="button" className="table-action" onClick={() => void runJob(job.name)} disabled={runningJob === job.name} aria-label={`Run ${job.name} now`}>{runningJob === job.name ? <RefreshCw size={12} aria-hidden="true" className="sys-spin" /> : <Clock size={12} aria-hidden="true" />}{runningJob === job.name ? "Running…" : "Run Now"}</button>{job.name === "Guest reminders" && <button type="button" className="table-action" onClick={() => void runJob(job.name, true)} disabled={Boolean(runningJob)}>Retry failed reminders</button>}</div></div></li> })}</ul> : <p>No scheduled jobs registered.</p>}</section>
-      </aside>
-    </div><PendingMigrationsModal open={pendingOpen} onClose={() => setPendingOpen(false)} pending={pending} onCopied={() => notify?.("Deploy command copied to clipboard.")} /></>
-}
+export { SystemHealthView } from "./pulse/haven-pulse";

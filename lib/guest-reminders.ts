@@ -3,11 +3,8 @@
  * check-in) and pre-departure (~24h before checkout) reminders, run by the
  * daily /api/guest-reminders cron.
  *
- * Idempotency is the core constraint: the INSERT into guest_reminder_deliveries
- * claims the send — its unique (reservation_id, kind) index means a cron retry,
- * redeploy, or manual re-run hits a duplicate-key error and skips. Email is
- * secondary (never-throw): a provider outage marks the delivery failed and
- * nothing else happens. Hotel operations never depend on this module.
+ * Recheck each stay before delivery. Standard claims are idempotent.
+ * Manual retries may only reclaim existing failed emails, without a new notification.
  */
 import { supabase } from "@/lib/supabase";
 import { escapeEmailText, guestEmailHtml } from "@/lib/email";
@@ -135,7 +132,7 @@ async function sendReminder(
     .gte("sent_at", new Date(Date.now() - 86400000).toISOString()).maybeSingle();
   if (previous.error) return "error";
   if (previous.data) return "skipped";
-  if (row.user_id) {
+  if (row.user_id && !retryFailed) {
     await recordNotification({ userId: row.user_id, type: message.notification.type, title: message.notification.title,
       detail: message.notification.detail, href: `/my-reservations/${row.id}#${kind}-${tomorrow}` });
   }

@@ -2318,25 +2318,17 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   `supabase_migrations.schema_migrations`; EXECUTE revoked from
   public/anon/authenticated). `next.config.mjs`
   (`outputFileTracingIncludes`) bundles `supabase/migrations/**` with the route
-  so the local count works on Vercel; when the files are unavailable the module
-  degrades to remote-count-only (`unknown` status). The section auto-refreshes
-  silently every minute while open plus a manual "Run checks now" button. It is
-  the single authoritative UI surface for database/Supabase status — no role
-  header shows a database badge (the manager header keeps a "Demo data" pill in
-  demo mode only). The view reads top-down as verdict → eight service cards →
-  the items no card already reports → the evidence ledger beside the automations
-  rail; the attention list is **de-duplicated against the cards**, so a fact a
-  card already states (storage unavailable, gateway test mode, unconfigured
-  email, migration drift) is never repeated as an alert — only items different in
-  kind earn a row (an unreachable database, which carries `role="alert"`; the
-  domain, which has no card; free-form server notices). Tone is applied to the
-  card's value line only, via the theme-flipping `--color-*-fg` tokens; no card
-  is tinted, because colored 12px body text both read as noise and failed
-  contrast. The ledger's padding is **restated in `system-health.css` on purpose**:
-  the admin theme resets headings with a child combinator
-  (`.admin-workspace .data-panel>.panel-heading`) that cannot reach headings nested
-  inside `[role=tabpanel]`, and `.data-panel` itself carries no padding in any
-  stylesheet — so the strip and those headings are inset in the module at the
+  so local versions can be compared with the remote ledger. Only a verified
+  empty ledger counts as zero. Compare in both directions, including equal-length
+  lists. Missing files or unavailable remote versions yield Unknown.
+  **Haven Pulse (2Z)** shares a visibility-aware, one-minute check with Admin
+  Overview. A failed refresh preserves the last Pulse snapshot with a warning.
+  Dashboard review counts use only confirmed signals. Eight technical services
+  contribute to four state filters. Pending approvals are separate workload
+  evidence. The service explorer links to settings, version comparison and
+  activity. A diagnostic copy excludes actor history. The ledger tabs stay
+  mounted for keyboard navigation. The shell's nested tab panels require
+  explicit padding in system-health.css matching the
   theme's own 16px. Do not delete them as duplicates; without them the headings sit
   flush on the card border and the pills' focus ring is clipped by the theme's
   `overflow:hidden`. The ledger tables are at `width:100%` (so the header band and
@@ -2355,16 +2347,20 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   (Unknown-first, read-only, no secrets): **Application** (environment from `NODE_ENV`,
   `package.json` version, Vercel commit short hash when present — otherwise `Unknown`),
   **Storage** (service-role `list` probe on the `room-photos` bucket — status only, never
-  keys or URLs), **Email** (SMTP host, user and password → Configured/Not configured; delivery
-  history untracked → `Unknown`), **Scheduled automations** (the two real `vercel.json`
-  crons — guest reminders daily 01:05 UTC, analytics generation daily 18:35 UTC — with a
-  delivery state read from `guest_email_deliveries` (last attempt, confirmed sends,
-  failures and explicit bounded reminder retry), and latest
-  `analytics_model_runs.generated_at`. A failed delivery stays visible and does not become
-  a confirmed send. Missing evidence remains unknown. These tables are
-  RLS-enabled, revoked from anon/authenticated and granted to `service_role`, which
-  `guardAdmin()` provides. A failed query degrades that one job to `unknown` rather than
-  failing the payload), **Deployment** (two tiers. Tier 1, always available: Vercel injects
+  keys or URLs), **Email** (setup and dated evidence shared with Haven Security,
+  with a 24-hour window for a passing connection test). **Scheduled automations**
+  show hotel-local times for daily guest reminders at 01:05 UTC and analytics at
+  18:35 UTC. Managers alone can generate forecasts manually. Admin sees the latest
+  model run, cooldown from the latest successful run and Forecast Accuracy.
+  Manual reminders require confirmation and report the returned sent, skipped
+  and error counts. A delivery attempt does not represent a full job. The
+  guest_email_deliveries table denies direct service-role reads. The restricted
+  pulse_last_reminder and pulse_retry_failed_reminder RPCs are staged in
+  docs/plans/haven-pulse-reminders.sql awaiting live-ledger verification and
+  migration numbering. Until available, the UI marks history unavailable and
+  disables retry. Failed-only claims use an atomic update with a three-attempt
+  limit and a 23-hour window. They never insert new deliveries or trigger new
+  in-app notifications. **Deployment** (two tiers. Tier 1, always available: Vercel injects
   `VERCEL_ENV`/`VERCEL_GIT_COMMIT_SHA`/`VERCEL_GIT_COMMIT_REF`/`VERCEL_DEPLOYMENT_ID` into
   the function, so the card reports the environment/branch/short commit actually serving
   the request — public identifiers only. Tier 2, when `VERCEL_TOKEN` is set: the newest
@@ -3525,8 +3521,9 @@ rate-plan proposals, never direct pricing writes).
 
 **Guest reminders** (`/api/guest-reminders`, §7.13): `GET/POST` run one reminder pass — the same
 `CRON_SECRET` bearer or manager/owner/admin session guard as analytics generate. The Vercel cron
-fires daily at 01:05 UTC (≈09:05 Manila). Sends are idempotent (§9
-`guest_reminder_deliveries`); failures mark the delivery row and never touch the reservation.
+fires daily at 01:05 UTC (≈09:05 Manila). Delivery uses event keys in guest_email_deliveries
+and also checks the legacy guest_reminder_deliveries records. Failed-only POST
+retries require an existing eligible failed delivery. Failures leave the reservation unchanged.
 
 **AI assistance** (`/api/ai`, §7.13; **manager/owner/admin only**, `guardAiSession`): `GET /brief`
 (daily cache, 20 generations per user per hour, 3 per 10 minutes for `?refresh=1`)

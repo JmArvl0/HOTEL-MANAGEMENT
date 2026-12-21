@@ -19,10 +19,12 @@ export type MigrationLedgerRow = {
 
 export type SystemHealth = {
   db: { live: boolean; latencyMs: number | null; checkedAt: string; error?: string };
-  activity: { lastAuditAt: string | null; auditEvents24h: number; pendingApprovals: number };
+  zone?: string;
+  activity: { lastAuditAt: string | null; auditEvents24h: number | null; pendingApprovals: number | null };
   migrations: {
     applied: MigrationLedgerRow[];
-    appliedCount: number;
+    appliedCount: number | null;
+    remoteOnly?: MigrationLedgerRow[];
     localCount: number | null; // null when local migration files are unavailable
     status: MigrationStatus;
     pending?: MigrationLedgerRow[];
@@ -30,24 +32,23 @@ export type SystemHealth = {
   // Extended sections (Q2). All optional so older payloads still render.
   application?: { environment: string; version: string; commit: string | null };
   storage?: { status: "operational" | "unavailable" | "unknown" };
-  email?: { status: "configured" | "not_configured" };
-  // Scheduled jobs, with the last run read from the table each job already
-  // writes (see the route). `lastRunLabel` names what the timestamp actually
-  // means per job — guest reminders only insert a row on a real send, so its
-  // newest row is the last SEND, not the last attempt. No row at all stays
-  // null/unknown rather than being reported as a success.
+  email?: { status: "configured" | "not_configured"; connection?: MailCheck | null; historyUnavailable?: boolean };
+  // A recorded delivery is evidence about one message, not an entire scheduled run.
   automations?: {
     name: string;
     schedule: string;
     lastRun: string | null;
     lastRunLabel: string;
     lastStatus: AutomationRunStatus;
+    unavailable?: boolean;
+    cooldownUntil?: string | null;
+    localSchedule?: string;
   }[];
   gateway?: { xenditConfigured: boolean };
   // Recent audit rows backing the Audit Trail tab. Safe columns only — no
   // payloads, no secrets, newest first, capped server-side. Actor is the
   // display name + role resolved from user_id, null for system rows.
-  recentProbes?: { action: string; entity: string; at: string; actor: string | null }[];
+  recentProbes?: null | { action: string; entity: string; at: string; actor: string | null }[];
   // Deployment facts, two tiers. Tier 1 ("environment") is always available
   // because Vercel injects the running deployment's own identifiers into the
   // function — so the card reports the environment/commit/branch actually
@@ -63,6 +64,8 @@ export type SystemHealth = {
     branch: string | null;
     deploymentId: string | null;
     buildStatus: DeploymentBuildStatus;
+    latestBranch?: string | null;
+    latestCommit?: string | null;
     source: "api" | "environment" | "none";
   };
   domain?: { status: "not_connected" };
@@ -76,7 +79,8 @@ export type SystemHealth = {
   };
 };
 
-export type MigrationStatus = "in_sync" | "remote_behind" | "unknown";
+export type MailCheck = { at: string; kind: "connection" | "send"; result: "passed" | "failed" | "unknown" };
+export type MigrationStatus = "in_sync" | "remote_behind" | "different" | "unknown";
 
 // "succeeded" covers both meanings honestly: an analytics model run reaching
 // "completed" and a guest reminder reaching "sent".
@@ -103,8 +107,13 @@ export const deploymentBuildStatus = (readyState: unknown): DeploymentBuildStatu
 export const automationRunStatus = (status: unknown): AutomationRunStatus =>
   status === "failed" ? "failed" : status === "sent" || status === "completed" ? "succeeded" : "unknown";
 
-export const migrationStatus = (appliedCount: number, localCount: number | null): MigrationStatus =>
-  localCount === null ? "unknown" : appliedCount < localCount ? "remote_behind" : "in_sync";
+export function compareMigrations(local: MigrationLedgerRow[] | null, remote: MigrationLedgerRow[] | null): SystemHealth["migrations"] {
+  const pending = local && remote ? pendingMigrations(local, remote) : [];
+  const remoteOnly = local && remote ? pendingMigrations(remote, local) : [];
+  const status = !local || !remote ? "unknown" : pending.length ? "remote_behind" : remoteOnly.length ? "different" : "in_sync";
+  return { applied: remote ?? [], appliedCount: remote?.length ?? null, localCount: local?.length ?? null,
+    pending, remoteOnly, status };
+}
 
 // Filenames present locally but missing from the remote ledger, by version.
 export const pendingMigrations = (local: MigrationLedgerRow[], applied: MigrationLedgerRow[]): MigrationLedgerRow[] => {

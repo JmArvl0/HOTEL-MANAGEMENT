@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Pulse (local)
+
+[[2026-12-21 - Haven Pulse 2Z]] follows 2Y commit 0bc0e10f. Admin System Health and overview refresh, service explorer, ledger and reminder safeguards are local and uncommitted. The checkpoint passed 3,725 tests. Final 151 focused tests, scoped lint, typecheck, production build and offline Edge passed. Reminder history and failed-only retry depend on the unapplied SQL draft in docs/plans/haven-pulse-reminders.sql. Check the live ledger before numbering. Preserve separate Fleet edits.
+
 ## Haven Security (local)
 
 [[2026-12-21 - Haven Security 2Y]] adds the Admin sign-in workspace, current OTP activation check, policy review and paged recovery inbox. Included in the local 2Y commit. The checkpoint passed 3,732 tests. Final scoped changes passed typecheck, lint, 204 focused tests, offline Edge and production build. Live database and SMTP checks remain open. Preserve concurrent Fleet work.

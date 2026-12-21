@@ -64,12 +64,12 @@ export function buildAdminReviewSignals(metrics: Record<string, number>, system:
     evidence: ["Database probe failed", `Checked ${system.db.checkedAt}`],
     next: "Open System Health to inspect the probe and recovery state.",
   });
-  if (system.migrations.status === "remote_behind") {
-    const pending = system.migrations.pending?.length || Math.max(0, (system.migrations.localCount ?? 0) - system.migrations.appliedCount);
+  if (system.migrations.status === "remote_behind" || system.migrations.status === "different") {
+    const pending = system.migrations.pending?.length || Math.max(0, (system.migrations.localCount ?? 0) - (system.migrations.appliedCount ?? 0));
     signals.push({
       id: "migrations", category: "system", priority: "medium", source: "system",
       title: pending ? `${plural(pending, "migration")} pending verification` : "Migration ledger needs review",
-      summary: "The remote migration ledger is behind the local migration files.",
+      summary: pending ? "The live ledger is missing local versions." : "The live ledger contains versions absent from local files.",
       evidence: [`${system.migrations.appliedCount} applied; ${system.migrations.localCount ?? "unknown"} local files`, "System Health holds the version-level ledger."],
       next: "Compare versions in System Health before applying any migration.",
     });
@@ -98,7 +98,7 @@ export function buildAdminPosture(system: SystemHealth | null): AdminPostureRow[
   return [
     { id: "database", label: "Database connectivity", detail: system?.db.live ? `${system.db.latencyMs ?? "—"} ms response` : "Latest connection probe", state: system ? system.db.live ? "healthy" : "attention" : "unknown", status: system ? system.db.live ? "Healthy" : "Unavailable" : "Unknown" },
     { id: "storage", label: "Room-photo storage", detail: "Storage presence check", state: storage === "operational" ? "healthy" : storage === "unavailable" ? "attention" : "unknown", status: storage === "operational" ? "Available" : storage === "unavailable" ? "Unavailable" : "Unknown" },
-    { id: "migrations", label: "Migration ledger", detail: system && system.migrations.localCount !== null ? `${system.migrations.appliedCount} applied / ${system.migrations.localCount} local` : "Version comparison unavailable", state: migration === "in_sync" ? "healthy" : migration === "remote_behind" ? "attention" : "unknown", status: migration === "in_sync" ? "In sync" : migration === "remote_behind" ? "Check" : "Unknown" },
+    { id: "migrations", label: "Migration ledger", detail: system && migration !== "unknown" && system.migrations.localCount !== null ? `${system.migrations.appliedCount} applied / ${system.migrations.localCount} local` : "Version comparison unavailable", state: migration === "in_sync" ? "healthy" : migration === "remote_behind" || migration === "different" ? "attention" : "unknown", status: migration === "in_sync" ? "In sync" : migration === "remote_behind" || migration === "different" ? "Check" : "Unknown" },
     { id: "deployment", label: "Latest deployment", detail: "Provider build status", state: deployment === "ready" ? "healthy" : deployment === "error" || deployment === "canceled" ? "attention" : "unknown", status: deployment === "ready" ? "Ready" : deployment === "error" ? "Failed" : deployment === "canceled" ? "Canceled" : deployment === "building" ? "Building" : deployment === "queued" ? "Queued" : "Unknown" },
   ];
 }
