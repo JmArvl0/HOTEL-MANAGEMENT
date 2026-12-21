@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const boundary = vi.hoisted(() => ({ admin: true as boolean, rpc: vi.fn(), insert: vi.fn(), select: vi.fn() }));
+
+vi.mock("@/lib/admin-route", async () => {
+  const { NextResponse } = await import("next/server");
+  const query = () => {
+    const chain: Record<string, unknown> = {};
+    for (const method of ["eq", "neq", "order"]) chain[method] = () => chain;
+    chain.limit = async () => ({ data: [{ id: "m1", status: "dead", last_error: "SCHEMA_REJECTED" }], error: null });
+    chain.then = (resolve: (value: unknown) => unknown) => resolve({ count: 2, error: null });
+    return chain;
+  };
+  return {
+    guardAdmin: async () => boundary.admin
+      ? { actorId: "admin-1", role: "admin", client: { rpc: boundary.rpc, from: (table: string) => ({
+        select: (...args: unknown[]) => { boundary.select(table, ...args); return query(); },
+        insert: boundary.insert,
+      }) } }
+      : NextResponse.json({ error: "No" }, { status: 403 }),
+    adminGuardFailed: (value: unknown) => value instanceof NextResponse,
+  };
+});
+
+const route = await import("@/app/api/admin/integration-outbox/route");
+const post = (body: unknown) => new Request("http://haven.test/api/admin/integration-outbox", {
+  method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+});
+const fetchSpy = vi.fn();
+
+beforeEach(() => {
+  boundary.admin = true;
+  boundary.rpc.mockReset();
+  boundary.insert.mockReset().mockResolvedValue({ error: null });
+  boundary.select.mockReset();
+  vi.stubGlobal("fetch", fetchSpy);
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+describe("/api/admin/integration-outbox", () => {
+  it("is Admin/Owner only", async () => {
+    boundary.admin = false;
+    expect((await route.GET()).status).toBe(403);
+    expect((await route.POST(post({ action: "run" }))).status).toBe(403);
+  });
+
+  it("returns counts and undelivered messages without payloads", async () => {
+    const response = await route.GET();
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body.data.worker).toBe("off");
+    expect(body.data.counts).toEqual({ pending: 2, delivering: 2, delivered: 2, failed: 2, dead: 2 });
+    expect(boundary.select.mock.calls.every(([, fields]) => !String(fields).includes("payload"))).toBe(true);
+  });
+
+  it("refuses to run the worker until it is switched to mock", async () => {
+    expect((await route.POST(post({ action: "run" }))).status).toBe(503);
+    vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "http");
+    expect((await route.POST(post({ action: "run" }))).status).toBe(503);
+    expect(boundary.rpc).not.toHaveBeenCalled();
+  });
+
+  it("runs one mock pass, audits it and never calls the network", async () => {
+    vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "mock");
+    boundary.rpc.mockImplementation(async (name: string) => name === "integration_outbox_claim"
+      ? { data: [{ id: "m1", eventId: "e1", partner: "finance", eventType: "finance_handoff.cash_shift", schemaVersion: 1,
+        occurredAt: "2026-12-21T00:00:00Z", source: { table: "finance_handoffs", id: "h1", version: 1 }, orderingKey: null,
+        attempt: 1, maxAttempts: 8, payload: {} }], error: null }
+      : { data: { id: "m1", saved: true, status: "delivered" }, error: null });
+    const response = await route.POST(post({ action: "run" }));
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual({ transport: "mock", partners: [
+      { partner: "finance", claimed: 1, delivered: 1, failed: 0, dead: 0, stale: 0 }] });
+    expect(boundary.rpc).toHaveBeenCalledWith("integration_outbox_finish", expect.objectContaining({
+      p_transport: "mock-finance", p_outcome: "delivered", p_partner_reference: "mock-e1" }));
+    expect(boundary.insert).toHaveBeenCalledWith(expect.objectContaining({ user_id: "admin-1", action: "integration_outbox_mock_run" }));
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown actions", async () => {
+    vi.stubEnv("INTEGRATION_OUTBOX_WORKER", "mock");
+    expect((await route.POST(post({ action: "send-real" }))).status).toBe(400);
+  });
+});
