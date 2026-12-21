@@ -22,9 +22,12 @@ date or explains when earlier records are missing.
 a ranked decision list beside department queues, a single daily agenda and the
 seven-night planner. Haven Executive separates Owner decisions,
 business performance and the current operating board.
-Reports use a compact view switcher, period and cohort filters,
-and an accessible trend with daily figures. Both surfaces reuse staff light and dark tokens,
-tabular figures, and the forecast workspace's bordered panels.
+Haven Reports pairs four selectable performance cards with a keyboard-accessible
+chart and day inspector. Compare solid selected and dashed previous periods with
+exact values, visible gaps and separate coverage counts. Keep service, maintenance
+and forecast accuracy hotel-wide. Only bookings and room types use the extra filters.
+Use a centered task dialog on desktop and the shared bottom sheet on phones.
+These surfaces reuse staff light and dark tokens and tabular figures.
 
 **Lost & Found.** Use the shared staff Inbox with five reports per page and a
 selected detail from 760px of workspace width. Below that, Focus keeps one

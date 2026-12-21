@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Reports (local)
+
+[[2026-12-21 - Haven Reports 2V]] covers Manager and Owner comparisons, saved-day navigation, exports and checkout linkage. Isolated tests, build and offline Edge checks passed. Authenticated QA and deployed relationship verification remain open. Preserve concurrent Fleet and mobile-map work.
+
 ## Haven Decisions (local)
 
 [[2026-12-21 - Haven Decisions 2U]] covers the Owner decision inbox, comparisons, confirmation and history. Isolated checks and sample Edge QA passed. Authenticated QA remains open. Preserve separate transportation and mobile-map work.

@@ -2570,21 +2570,29 @@ folio issuance remains a separate financial-document workflow.
   Snapshots are never updated — immutability comes from RLS-with-no-policies + service-role-only
   writes through the two RPCs (same trust model as `financial_documents`).
 
-**Reports workspace.** Manager and Owner have separate Analytical and Operational views.
+**Reports workspace · Haven Reports (2V, local).** Manager and Owner switch between
+Performance and Daily operations. The analytical view retains its dates, measure and
+filters when opening saved daily reports or Forecast Accuracy. The selected day opens
+the latest indexed version by ID with version and date verification.
 Only Manager reviews submitted daily snapshots. Owner can read the same saved history. Front
 Desk retains preview, submit, and resubmission. Accounting retains its financial workspace.
 
 `GET /api/staff/analytical-report` returns a completed hotel-date range of up to 90 days
-and an equal preceding period. Property booked occupancy, ADR and RevPAR are operational
+and daily values for an equal preceding period. Weekly groups start at each period's
+first day and include a final partial group. Ratios use summed inputs within each
+interval. Property booked occupancy, ADR and RevPAR are operational
 room-accrual measures based on immutable night audits and dated serviceable room supply.
 Their range totals require complete inputs. The report shows Phase 1 recorded occupancy as a
 separate daily series. Settled payments and refunds are grouped by operating posting date,
 falling back to local settlement date for older payments. Room type and source filters apply
 to reservations and contracted room accrual by type. Historical capacity by room type is
 unavailable, and the breakdown identifies the current reservation type as its grouping basis.
-Service measures use traceable checkout-task and guest-request timestamps. The report also
-shows repeated maintenance groups and links to saved occupancy forecast evaluation for the
-same period. CSV and print use the selected report.
+Service measures use traceable checkout-task and guest-request timestamps. Checkout
+turnaround follows the linked reservation even when checkout predates the period.
+The report shows repeated maintenance groups and links to saved occupancy forecast
+evaluation for the same period. CSV and print include both periods and the applied booking filters.
+A failed refresh labels the last loaded analytical report and disables export.
+An authorization denial clears the analytical snapshot.
 
 **Hotel Command Center.** Manager and Owner open the same read-only operating overview
 via `GET /api/staff/command-center`. It shows live occupancy of serviceable rooms, current

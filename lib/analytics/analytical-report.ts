@@ -1,4 +1,5 @@
 import { loadForecastEvaluation, readRecordedOccupancy } from "./evaluation-data";
+import { roundMoney as money, roomRates, summarizePeriod } from "./report-period";
 import { scoreForecasts } from "./evaluation";
 import { shiftDate } from "./types";
 import { isCalendarDate } from "@/lib/input-validation";
@@ -7,7 +8,6 @@ import { readAllRows } from "@/lib/read-all-rows";
 
 export type ReportRange = { from: string; through: string };
 export type NightAudit = { business_date: string; snapshot: { bookedNights?: number; serviceableCapacity?: number; roomAccrual?: number | null; capacityBasis?: string } };
-const money = (value: number) => Math.round(value * 100) / 100;
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 86400000;
 
 export function validateReportRange(from: string, through: string, today: string): ReportRange | null {
@@ -23,16 +23,14 @@ export function auditPerformance(nights: NightAudit[], expected: number) {
   const accrual = complete && nights.every(row => typeof row.snapshot.roomAccrual === "number")
     ? money(nights.reduce((sum, row) => sum + row.snapshot.roomAccrual!, 0)) : null;
   return { closedDays: nights.length, expected, booked, capacity, accrual,
-    bookedOccupancy: capacity && booked !== null ? booked / capacity * 100 : null,
-    adr: booked && accrual !== null ? money(accrual / booked) : null,
-    revpar: capacity && accrual !== null ? money(accrual / capacity) : null };
+    ...roomRates(booked, capacity, accrual) };
 }
 
 type Reservation = { id: string; room_type: string; source: string | null; status: string; check_in: string; check_out: string;
   created_at: string; checked_in_at: string | null; checked_out_at: string | null; nightly_rates: unknown };
 type Request = { id: string; created_at: string; completed_at: string | null };
 type Event = { id: string; entity_id: string; created_at: string; action: string };
-type Task = { id: string; reservation_id: string | null; created_at: string; completed_at: string; inspected_at: string | null; inspection_status: string };
+type Task = { id: string; reservation_id: string | null; stay: { checked_out_at: string | null } | null; completed_at: string; inspected_at: string | null; inspection_status: string };
 type Repair = { id: string; room_id: string | null; room_number: string; category: string | null; target_label: string | null };
 type Payment = { id: string; purpose: string | null; amount: number; verified_at: string | null; created_at: string; operating_date: string | null };
 
@@ -54,7 +52,8 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
   const day = (time: string | null) => time ? formatter.format(new Date(time)) : "";
   const includes = (date: string) => date >= from && date <= through;
   // A one-day UTC margin covers all supported offsets. Local-date filtering below determines cohort membership.
-  const lower = `${shiftDate(previous.from, -1)}T00:00:00Z`;
+  const lower = `${shiftDate(from, -1)}T00:00:00Z`;
+  const paymentLower = `${shiftDate(previous.from, -1)}T00:00:00Z`;
   const upper = `${shiftDate(through, 2)}T00:00:00Z`;
   const [audits, actuals, bookings, payments, tasks, requests, events, repairs, forecasts] = await Promise.all([
     readAllRows<NightAudit>(() => db.from("hotel_night_audits").select("business_date,snapshot").gte("business_date", previous.from).lte("business_date", through), "business_date"),
@@ -62,9 +61,9 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
     readAllRows<Reservation>(() => db.from("reservations").select("id,room_type,source,status,check_in,check_out,created_at,checked_in_at,checked_out_at,nightly_rates")
       .or(`and(created_at.gte.${lower},created_at.lt.${upper}),and(check_in.lte.${through},check_out.gte.${from}),and(checked_out_at.gte.${lower},checked_out_at.lt.${upper})`)),
     readAllRows<Payment>(() => db.from("payments").select("id,purpose,amount,verified_at,created_at,operating_date").eq("status", "paid")
-      .or(`and(operating_date.gte.${previous.from},operating_date.lte.${through}),and(operating_date.is.null,verified_at.gte.${lower},verified_at.lt.${upper}),and(operating_date.is.null,verified_at.is.null,created_at.gte.${lower},created_at.lt.${upper})`)),
-    readAllRows<Task>(() => db.from("housekeeping_tasks").select("id,reservation_id,created_at,completed_at,inspected_at,inspection_status").eq("task_type", "checkout_cleaning")
-      .or(`and(completed_at.gte.${lower},completed_at.lt.${upper}),and(inspected_at.gte.${lower},inspected_at.lt.${upper})`)),
+      .or(`and(operating_date.gte.${previous.from},operating_date.lte.${through}),and(operating_date.is.null,verified_at.gte.${paymentLower},verified_at.lt.${upper}),and(operating_date.is.null,verified_at.is.null,created_at.gte.${paymentLower},created_at.lt.${upper})`)),
+    readAllRows<Task>(() => db.from("housekeeping_tasks").select("id,reservation_id,completed_at,inspected_at,inspection_status,stay:reservations!reservation_id(checked_out_at)").eq("task_type", "checkout_cleaning")
+      .or(`and(completed_at.gte.${lower},completed_at.lt.${upper}),and(inspected_at.gte.${lower},inspected_at.lt.${upper})`).returns<Task[]>()),
     readAllRows<Request>(() => db.from("guest_requests").select("id,created_at,completed_at").gte("created_at", lower).lt("created_at", upper)),
     readAllRows<Event>(() => db.from("audit_logs").select("id,entity_id,created_at,action").eq("entity_type", "guest_request").eq("action", "staff_start_guest_request").gte("created_at", lower).lt("created_at", upper)),
     readAllRows<Repair & { created_at: string }>(() => db.from("maintenance_orders").select("id,room_id,room_number,category,target_label,created_at").gte("created_at", lower).lt("created_at", upper)
@@ -83,12 +82,15 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
   const trend = Array.from({ length: expected * 2 }, (_, index) => {
     const date = shiftDate(previous.from, index);
     const audit = byDate.get(date);
+    const close = auditPerformance(audit ? [audit] : [], 1);
     const receipts = receiptByDate.get(date);
     return { date, actualOccupancy: actuals.get(date)?.percent ?? null, collections: money(receipts?.collections ?? 0), refunds: money(receipts?.refunds ?? 0),
-      roomAccrual: audit?.snapshot.roomAccrual ?? null, booked: audit?.snapshot.bookedNights ?? null, supply: audit?.snapshot.serviceableCapacity ?? null };
+      closed: Boolean(audit), roomAccrual: close.accrual, booked: close.booked, supply: close.capacity };
   });
   const sourceOf = (row: Reservation) => row.source?.trim() || "Unknown";
-  const cohort = bookings.filter(row => (!roomType || row.room_type === roomType) && (!bookingSource || sourceOf(row) === bookingSource));
+  const relevant = bookings.filter(row => includes(day(row.created_at)) || includes(day(row.checked_out_at))
+    || (row.check_in <= through && row.check_out > from));
+  const cohort = relevant.filter(row => (!roomType || row.room_type === roomType) && (!bookingSource || sourceOf(row) === bookingSource));
   const created = cohort.filter(row => includes(day(row.created_at)));
   const arrivals = cohort.filter(row => includes(row.check_in) && ["checked_in", "checked_out", "no_show"].includes(row.status));
   const stays = cohort.filter(row => row.status === "checked_out" && row.checked_in_at && includes(day(row.checked_out_at)));
@@ -118,13 +120,13 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
     roomAccrual: item.pricedNights === item.bookedNights ? money(item.roomAccrual) : null,
     adr: item.pricedNights === item.bookedNights ? money(item.roomAccrual / item.bookedNights) : null }));
 
-  const checkouts = new Map(bookings.filter(row => row.checked_out_at).map(row => [row.id, row.checked_out_at]));
+  // A linked checkout may predate the booking query, even when inspection finished in range.
   const ready = new Map<string, number>();
   for (const task of tasks) {
     if (!task.reservation_id || !["passed", "not_required"].includes(task.inspection_status)) continue;
     const readyAt = task.inspection_status === "passed" ? task.inspected_at : task.completed_at;
     if (!includes(day(readyAt))) continue;
-    const [value] = elapsed(checkouts.get(task.reservation_id) ?? null, readyAt);
+    const [value] = elapsed(task.stay?.checked_out_at ?? null, readyAt);
     if (value !== undefined) ready.set(task.reservation_id, Math.min(ready.get(task.reservation_id) ?? Infinity, value));
   }
   const firstResponse = new Map<string, string>();
@@ -142,17 +144,13 @@ export async function loadAnalyticalReport(db: ManagerContext["client"], range: 
     group.count++;
     repairGroups.set(key, group);
   }
-  const summarize = (list: typeof trend, closes: NightAudit[]) => ({ ...auditPerformance(closes, expected),
-    actualDays: list.filter(row => row.actualOccupancy !== null).length,
-    actual: list.every(row => row.actualOccupancy !== null) ? average(list.map(row => row.actualOccupancy!)) : null,
-    collections: money(list.reduce((sum, row) => sum + row.collections, 0)), refunds: money(list.reduce((sum, row) => sum + row.refunds, 0)) });
+  const previousTrend = trend.slice(0, expected);
   const currentTrend = trend.slice(expected);
   const oneDayForecasts = forecasts.rows.filter(row => row.leadDays === 1);
   const model = oneDayForecasts.at(-1)?.modelVersion ?? null;
   return { range, previous, zone, generatedAt: new Date().toISOString(), trend: currentTrend,
-    current: summarize(currentTrend, audits.filter(row => includes(row.business_date))),
-    prior: summarize(trend.slice(0, expected), audits.filter(row => row.business_date < from)),
-    choices: { types: [...new Set(bookings.map(row => row.room_type))].sort(), sources: [...new Set(bookings.map(sourceOf))].sort() },
+    previousTrend, current: summarizePeriod(currentTrend), prior: summarizePeriod(previousTrend),
+    choices: { types: [...new Set(relevant.map(row => row.room_type))].sort(), sources: [...new Set(relevant.map(sourceOf))].sort() },
     booking: { count: created.length, cancelled: created.filter(row => row.status === "cancelled").length,
       arrivalCount: arrivals.length, noShows: arrivals.filter(row => row.status === "no_show").length,
       leadDays: median(created.map(row => daysBetween(day(row.created_at), row.check_in)).filter(value => value >= 0)),
