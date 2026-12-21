@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Check, ContactRound, Pencil, UserRoundCog, ChevronLeft, ChevronRight, CirclePause, Clock3, History, KeyRound, LockKeyhole, RefreshCw, ShieldCheck, SlidersHorizontal, UserRoundCheck, UserRoundPlus, Users } from "lucide-react";
 import { InboxEntry, InboxHeader } from "@/components/manager/staff-inbox";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
@@ -10,35 +10,12 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { ROLE_CAPABILITIES } from "@/lib/admin";
 import { accessPageSize, accessRestriction, accountEvents, accountState, initialFilters, roleName,
   type Account, type AccessEvent, type AccessFilters, type AccessScope, type AccessSummary } from "@/lib/access";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { useRecords } from "@/components/ui/use-records";
 import { formatHotelDateTime } from "@/lib/format";
 import { AccessDialog, type AccessTask } from "./access-task";
 import "./access.css";
 
 type Directory = { summary?: AccessSummary; rows: Account[]; total: number };
-function useRecords<T>(url: string, revision: number) {
-  const key = revision + url;
-  const [result, setResult] = useState<{ key: string; data?: T }>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function load() {
-      try {
-        const response = await fetchPublic(url, { cache: "no-store", signal: controller.signal });
-        const { data } = await readResponse(response);
-        if (!response.ok || !data) throw new Error();
-        if (!controller.signal.aborted) setResult({ key, data });
-      } catch {
-        if (!controller.signal.aborted) setResult({ key });
-      }
-    }
-    void load();
-    return () => controller.abort();
-  }, [url, key, attempt]);
-  return { data: result?.key === key ? result.data : undefined, failed: result?.key === key && !result.data,
-    retry: () => { setResult(undefined); setAttempt(n => n + 1); } };
-}
-
 function RecentChanges({ url }: { url: string }) {
   const { data, failed, retry } = useRecords<AccessEvent[]>(url, 0);
   return <section className="ax-history">

@@ -845,6 +845,11 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   Use desktop Inbox and mobile Focus for the current period only.
   Keep before and after values together. Distinguish failed attempts from verified
   attribution, missing evidence from unchanged fields and unavailable reads from zero.
+- **Haven Security (2Y)** pairs the selectable sign-in steps with dated mail
+  checks. Show the next action when delivery needs attention. Use the same
+  before/after table for reviewing a policy and reading its history. Recovery
+  uses the Activity date picker, status totals and a paged Inbox with one
+  attempt in focus on mobile. Keep absent evidence distinct from failure.
 - **Haven Access (2X)** gives Admin and Owner one searchable directory with scoped
   workload buttons, an Inbox on desktop and one focused profile on mobile. Keep
   the account identity, access state and consequences next to each action. Show

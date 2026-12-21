@@ -1,8 +1,12 @@
 # AI Session Handoff
 
-## Haven Access (local)
+## Haven Security (local)
 
-[[2026-12-21 - Haven Access 2X]] follows the Custom range commit b988f1e6. Admin and Owner Access changes are local. The initial checkpoint passed 3,722 tests and production build. The follow-up profile and role redesign passed typecheck, scoped lint, 161 focused tests and offline Edge at 320–1350 px. Live RPC and device checks remain open. Isolate the 2X sections of shared notes from Fleet and other concurrent edits.
+[[2026-12-21 - Haven Security 2Y]] adds the Admin sign-in workspace, current OTP activation check, policy review and paged recovery inbox. Included in the local 2Y commit. The checkpoint passed 3,732 tests. Final scoped changes passed typecheck, lint, 204 focused tests, offline Edge and production build. Live database and SMTP checks remain open. Preserve concurrent Fleet work.
+
+## Haven Access (local commit)
+
+[[2026-12-21 - Haven Access 2X]] follows the Custom range commit b988f1e6. Admin and Owner Access changes were committed as c2e8e881. The initial checkpoint passed 3,722 tests and production build. The follow-up profile and role redesign passed typecheck, scoped lint, 161 focused tests and offline Edge at 320–1350 px. Live RPC and device checks remain open. Isolate the 2X sections of shared notes from Fleet and other concurrent edits.
 
 ## Haven Activity (local)
 

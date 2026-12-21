@@ -1,4 +1,6 @@
 "use client";
+import { SecurityConfigView, PolicyReview, type PolicyDraft } from "@/components/security/haven-security";
+import { PasswordResetAuditView } from "@/components/security/reset-inbox";
 import { HavenAccess } from "@/components/access/haven-access";
 import { RolesView } from "@/components/access/role-explorer";
 export { RolesView, normalizeRoleCapabilities } from "@/components/access/role-explorer";
@@ -8,7 +10,7 @@ import { userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useCallback, useEffect, useRef, useState, type ElementType } from "react"; import { signOut } from "next-auth/react";
-import Image from "next/image"; import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-panel";import { MapPin, Activity, AlertTriangle, BedDouble, Building2, CarTaxiFront, CheckCircle2, CheckSquare, ChevronDown, ClipboardCheck, Clock, Cpu, CreditCard, Database, FileText, FlaskConical, Globe, HardDrive, HeartPulse, History, Hourglass, Info, KeyRound, Layers, Lock, LogOut, Mail, MailCheck, Pencil, Percent, Receipt, RefreshCw, Search, Send, Settings, Shield, ShieldCheck, Tag, Timer, User, UserCheck, Users, CalendarDays, CircleDot } from "lucide-react"; import { ThemeToggle } from "@/components/theme-toggle"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { Modal } from "@/components/ui/Modal"; import type { RecordItem, Role } from "@/lib/types";
+import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-panel";import { MapPin, Activity, AlertTriangle, BedDouble, Building2, CarTaxiFront, CheckCircle2, CheckSquare, ChevronDown, ClipboardCheck, Clock, Cpu, CreditCard, Database, FileText, Globe, HardDrive, HeartPulse, Info, KeyRound, Layers, LogOut, Mail, Pencil, Percent, Receipt, RefreshCw, Search, Settings, ShieldCheck, Tag, Timer, User, UserCheck, Users, CalendarDays, CircleDot } from "lucide-react"; import { ThemeToggle } from "@/components/theme-toggle"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import type { RecordItem, Role } from "@/lib/types";
 import { ProfilePopover } from "@/components/ui/ProfilePopover";
 import { useNotificationSound } from "@/components/ui/sound-toggle";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
@@ -16,7 +18,6 @@ import { HavenActivity } from "@/components/activity/haven-activity";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { PageHeader } from "@/components/ui/Navigation";
-import { HavenButton } from "@/components/ui/haven-button";
 import { formatHotelDateTime } from "@/lib/format";
 import "./security-config.css";
 import "./system-health.css";
@@ -61,6 +62,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
 
   const dialogs = useActionDialogs();
 
+  const [review, setReview] = useState<PolicyDraft>();
   const [creating, setCreating] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   useEffect(() => {
@@ -118,7 +120,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
 
   const toastController = useToasts(); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
 
-  const load = useCallback(async (silent = false) => { const requestedSection = section; const requestId = ++loadRequest.current; if (requestedSection === "users" || requestedSection === "audit" || requestedSection === "security" || requestedSection === "website_content" || requestedSection === "website_location" || requestedSection === "room_types" || requestedSection === "transport_services" || requestedSection === "insights") { setLoadedSection(requestedSection); setLoadError(""); setLoading(false); return } if (!silent) { setLoading(true); setLoadError("") } const url = requestedSection === "security_config" ? "/api/admin/security-policy" : `/api/admin/data?section=${requestedSection}`; try { const response = await fetchPublic(url, { cache: "no-store" }), body = await readResponse(response).catch(() => ({})); if (requestId !== loadRequest.current) return; if (!response.ok) throw new Error(body.error ?? "Unable to load administrative data."); setData(body.data); setLoadedSection(requestedSection); setLoadError("") } catch (cause) { if (requestId !== loadRequest.current || silent) return; setLoadError(userMessage(cause, "Unable to reach the administration service. Check your connection and try again.")) } finally { if (requestId === loadRequest.current && !silent) setLoading(false) } }, [section]); useEffect(() => { const timer = setTimeout(() => load(), 0); return () => clearTimeout(timer) }, [load]);
+  const load = useCallback(async (silent = false) => { const requestedSection = section; const requestId = ++loadRequest.current; if (requestedSection === "password_resets" || requestedSection === "users" || requestedSection === "audit" || requestedSection === "security" || requestedSection === "website_content" || requestedSection === "website_location" || requestedSection === "room_types" || requestedSection === "transport_services" || requestedSection === "insights") { setLoadedSection(requestedSection); setLoadError(""); setLoading(false); return } if (!silent) { setLoading(true); setLoadError("") } const url = requestedSection === "security_config" ? "/api/admin/security-policy" : `/api/admin/data?section=${requestedSection}`; try { const response = await fetchPublic(url, { cache: "no-store" }), body = await readResponse(response).catch(() => ({})); if (requestId !== loadRequest.current) return; if (!response.ok) throw new Error(body.error ?? "Unable to load administrative data."); setData(body.data); setLoadedSection(requestedSection); setLoadError("") } catch (cause) { if (requestId !== loadRequest.current || silent) return; setLoadError(userMessage(cause, "Unable to reach the administration service. Check your connection and try again.")) } finally { if (requestId === loadRequest.current && !silent) setLoading(false) } }, [section]); useEffect(() => { const timer = setTimeout(() => load(), 0); return () => clearTimeout(timer) }, [load]);
   // System Health re-probes every minute while open; the silent flag keeps the
   // loading state off so the refresh does not blank the cards.
   useEffect(() => { if (section !== "system") return; const timer = setInterval(() => { load(true) }, 60000); return () => clearInterval(timer) }, [section, load]);
@@ -194,19 +196,24 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
     const body = await patch("/api/admin/policy", { hotelTimezone: String(data.hotelTimezone), checkInTime: String(data.checkInTime), checkOutTime: String(data.checkOutTime), noShowCutoffTime: String(data.noShowCutoffTime), validIdRequired: Boolean(item.valid_id_required), minimumBookingAge: Number(data.minimumBookingAge), cancellationFullRefundDays: Number(data.full), cancellationPartialRefundDays: Number(data.partial), cancellationPartialRefundBasisPoints: Math.round(Number(data.percent) * 100), selfServiceModificationDays: Number(data.modification), earlyCheckInAllowed: Boolean(item.early_check_in_allowed), housekeepingInspectionRequired: Boolean(item.housekeeping_inspection_required), vatRateBp: Math.round(Number(data.vat) * 100), serviceChargeBp: Math.round(Number(data.serviceCharge) * 100), depositSlaHours: Number(item.deposit_sla_hours ?? 4), reason: String(data.reason), version: item.version });
     if (body) notify("Policy updated for future transactions; existing reservation snapshots were unchanged.")
   }
+  function validateSecurityReason(value: unknown) {
+    const reason = String(value ?? "").trim();
+    return reason.length >= 3 && reason.length <= 500 ? null : "Enter a reason using 3 to 500 characters.";
+  }
+
   async function saveSessionPolicy(item: RecordItem) {
     const idleOpts = [["1", "1 minute"], ["2", "2 minutes"], ["3", "3 minutes"], ["4", "4 minutes"], ["5", "5 minutes"], ["10", "10 minutes"], ["15", "15 minutes"], ["20", "20 minutes"], ["25", "25 minutes"], ["30", "30 minutes"], ["35", "35 minutes"], ["40", "40 minutes"], ["45", "45 minutes"], ["50", "50 minutes"], ["55", "55 minutes"], ["59", "59 minutes"], ["60", "1 hour"], ["120", "2 hours"], ["240", "4 hours"], ["480", "8 hours"]].map(([value, optLabel]) => ({ value, label: optLabel }));
     const absoluteOpts = [["5", "5 minutes"], ["10", "10 minutes"], ["15", "15 minutes"], ["30", "30 minutes"], ["60", "1 hour"], ["120", "2 hours"], ["240", "4 hours"], ["480", "8 hours"], ["720", "12 hours"], ["1440", "24 hours"]].map(([value, optLabel]) => ({ value, label: optLabel }));
     const data = await dialogs.askForm({
       title: "Configure session settings",
-      description: "Takes effect at the next session validation. Existing sessions are never silently revoked.",
+      description: "Changes apply on session validation. Shorter limits can sign people out.",
       size: "lg",
-      submitText: "Save changes",
+      submitText: "Review changes",
       fields: [
         { key: "cookie", label: "Cookie policy", type: "select", required: true, defaultValue: item.cookie_enabled !== false ? "on" : "off", helpText: "Off: session policy is suspended — browser-session cookies only, no countdown, no \"Keep me signed in\". On: full session policy with persistence and timeouts below.", options: [{ value: "on", label: "Enabled — Session policy on" }, { value: "off", label: "Disabled — Session policy off" }] },
         { key: "idle", label: "Inactivity timeout", type: "select", required: true, defaultValue: String(item.idle_timeout_minutes ?? 30), options: idleOpts },
         { key: "absolute", label: "Maximum session lifetime", type: "select", required: true, defaultValue: String(item.absolute_session_minutes ?? 480), options: absoluteOpts },
-        { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: requiredText("Reason for change") },
+        { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: validateSecurityReason },
       ],
     });
     if (!data) return;
@@ -214,45 +221,26 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
     // the single session-policy switch, so persistence is always submitted on.
     const cookie = String(data.cookie) !== "off", idle = Number(data.idle), absolute = Number(data.absolute);
     if (!Number.isInteger(idle) || idle < 1 || idle > 480 || !Number.isInteger(absolute) || absolute < idle) { notify("Maximum session lifetime must not be shorter than the inactivity timeout.", "warning"); return }
-    const fmt = (minutes: number) => minutes < 60 ? `${minutes} min` : `${minutes / 60} h`;
-    const changes: string[] = [];
-    if (cookie !== (item.cookie_enabled !== false)) changes.push(`Cookie policy\n${item.cookie_enabled !== false ? "Enabled" : "Disabled"} → ${cookie ? "Enabled" : "Disabled"}`);
-    if (idle !== Number(item.idle_timeout_minutes)) changes.push(`Inactivity timeout\n${fmt(Number(item.idle_timeout_minutes))} → ${fmt(idle)}`);
-    if (absolute !== Number(item.absolute_session_minutes)) changes.push(`Maximum session lifetime\n${fmt(Number(item.absolute_session_minutes))} → ${fmt(absolute)}`);
-    if (!changes.length) { notify("No session changes to apply.", "info"); return }
-    const ok = await dialogs.askConfirm({ title: "Update session settings?", message: `These changes affect authentication and session behavior for HAVEN users.\n\nSummary:\n\n${changes.join("\n\n")}`, confirmText: "Confirm update", variant: "warning" });
-    if (!ok) return;
-    const body = await patch("/api/admin/security-policy", { persistentSessionEnabled: true, cookieEnabled: cookie, idleTimeoutMinutes: idle, absoluteSessionMinutes: absolute, loginOtpEnabled: Boolean(item.login_otp_enabled), otpTtlSeconds: Number(item.otp_ttl_seconds ?? 300), otpResendCooldownSeconds: Number(item.otp_resend_cooldown_seconds ?? 60), otpMaxAttempts: Number(item.otp_max_attempts ?? 5), reason: String(data.reason), version: item.version });
-    if (body) notify("Session settings updated and audited.")
+    setReview({ title: "Session settings", before: item, payload: { persistentSessionEnabled: true, cookieEnabled: cookie, idleTimeoutMinutes: idle, absoluteSessionMinutes: absolute, loginOtpEnabled: Boolean(item.login_otp_enabled), otpTtlSeconds: Number(item.otp_ttl_seconds ?? 300), otpResendCooldownSeconds: Number(item.otp_resend_cooldown_seconds ?? 60), otpMaxAttempts: Number(item.otp_max_attempts ?? 5), reason: String(data.reason), version: item.version } });
   }
+
   async function saveOtpPolicy(item: RecordItem) {
     const data = await dialogs.askForm({
       title: "Manage OTP policy",
       description: "Password plus a single-use emailed code at login. Takes effect for new sign-ins.",
       size: "lg",
-      submitText: "Save changes",
+      submitText: "Review changes",
       fields: [
-        { key: "otp", label: "Login OTP security", type: "select", required: true, defaultValue: item.login_otp_enabled ? "on" : "off", helpText: "Off: password-only login. On: a single-use emailed code is required at every login.", options: [{ value: "on", label: "Enabled — Require Email OTP at Login (On)" }, { value: "off", label: "Disabled — Password Only Login (Off)" }] },
-        { key: "ttl", label: "OTP validity", type: "select", required: true, defaultValue: String(item.otp_ttl_seconds ?? 300), helpText: "Preserved when login OTP is disabled; applies again when re-enabled.", options: [["180", "3 minutes"], ["300", "5 minutes"], ["600", "10 minutes"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
+        { key: "otp", label: "Login OTP security", type: "select", required: true, defaultValue: item.login_otp_enabled ? "on" : "off", helpText: "Off: unverified guests still confirm their email once. On: every login requires an emailed code.", options: [{ value: "on", label: "Enabled — Require Email OTP at Login (On)" }, { value: "off", label: "Disabled — First guest verification still applies" }] },
+        { key: "ttl", label: "OTP validity", type: "select", required: true, defaultValue: String(item.otp_ttl_seconds ?? 300), helpText: "Preserved when login OTP is disabled. Password resets still use this limit.", options: [["180", "3 minutes"], ["300", "5 minutes"], ["600", "10 minutes"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
         { key: "cooldown", label: "Resend cooldown", type: "select", required: true, defaultValue: String(item.otp_resend_cooldown_seconds ?? 60), options: [["30", "30 seconds"], ["60", "60 seconds"], ["120", "120 seconds"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
         { key: "attempts", label: "Maximum attempts", type: "select", required: true, defaultValue: String(item.otp_max_attempts ?? 5), options: [["3", "3 attempts"], ["5", "5 attempts"], ["10", "10 attempts"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
-        { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: requiredText("Reason for change") },
+        { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: validateSecurityReason },
       ],
     });
     if (!data) return;
     const otp = String(data.otp) === "on", ttl = Number(data.ttl), cooldown = Number(data.cooldown), attempts = Number(data.attempts);
-    const ttlFmt = (s: number) => `${s / 60} min`;
-    const changes: string[] = [];
-    if (otp !== Boolean(item.login_otp_enabled)) changes.push(`Login OTP security\n${item.login_otp_enabled ? "Enabled" : "Disabled"} → ${otp ? "Enabled" : "Disabled"}`);
-    if (ttl !== Number(item.otp_ttl_seconds ?? 300)) changes.push(`OTP validity\n${ttlFmt(Number(item.otp_ttl_seconds ?? 300))} → ${ttlFmt(ttl)}`);
-    if (cooldown !== Number(item.otp_resend_cooldown_seconds ?? 60)) changes.push(`Resend cooldown\n${Number(item.otp_resend_cooldown_seconds ?? 60)} sec → ${cooldown} sec`);
-    if (attempts !== Number(item.otp_max_attempts ?? 5)) changes.push(`Maximum attempts\n${Number(item.otp_max_attempts ?? 5)} → ${attempts}`);
-    if (!changes.length) { notify("No OTP changes to apply.", "info"); return }
-    const enablingOtp = otp && !item.login_otp_enabled;
-    const ok = await dialogs.askConfirm({ title: "Update OTP policy?", message: `These changes affect authentication and session behavior for HAVEN users.\n\nSummary:\n\n${changes.join("\n\n")}${enablingOtp ? "\n\nEnable login OTP only after SMTP is configured and the connection test passes — without delivery, nobody can sign in." : ""}`, confirmText: "Confirm update", variant: "warning" });
-    if (!ok) return;
-    const body = await patch("/api/admin/security-policy", { persistentSessionEnabled: true, cookieEnabled: item.cookie_enabled !== false, idleTimeoutMinutes: Number(item.idle_timeout_minutes), absoluteSessionMinutes: Number(item.absolute_session_minutes), loginOtpEnabled: otp, otpTtlSeconds: ttl, otpResendCooldownSeconds: cooldown, otpMaxAttempts: attempts, reason: String(data.reason), version: item.version });
-    if (body) notify("OTP policy updated and audited.")
+    setReview({ title: "OTP policy", before: item, payload: { persistentSessionEnabled: true, cookieEnabled: item.cookie_enabled !== false, idleTimeoutMinutes: Number(item.idle_timeout_minutes), absoluteSessionMinutes: Number(item.absolute_session_minutes), loginOtpEnabled: otp, otpTtlSeconds: ttl, otpResendCooldownSeconds: cooldown, otpMaxAttempts: attempts, reason: String(data.reason), version: item.version } });
   }
 
   const rows = Array.isArray(data) ? data as RecordItem[] : []; const contentLoading = loading || (!loadError && loadedSection !== section); return <div className="app-shell">
@@ -260,7 +248,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
       groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
       assistantOpen={aiOpen} onExpand={() => setAiOpen(false)} />
-    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => { if (!menu) setAiOpen(false); setMenu(!menu); }}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "A").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel={roleLabel(user.role)} triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><ToastStack controller={toastController} /><div className={`workspace-body admin-workspace admin-section-${section}`} aria-busy={contentLoading}>{section === "users" ? <><HavenAccess scope="admin" actorId={user.id} creating={creating} setCreating={setCreating} /><WorkforcePanel /></> : section === "audit" || section === "security" ? <HavenActivity role="admin" view={section} onView={setSection} /> : contentLoading ? <HavenSkeletonCard hasHeader /> : loadError ? <HavenErrorAlert title="Administrative data unavailable" body={loadError} action={<button className="btn btn-accent" onClick={() => void load()}>Try again</button>} variant="internal" /> : section === "insights" ? <ForecastEvaluationPanel snapshotAt={null} /> : section === "overview" ? <AdminOverview data={data as Overview} system={overviewSystem} systemState={overviewSystemState} onNavigate={setSection} /> : section === "rooms" ? <RoomsView rows={rows} configure={editRoom} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="admin" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "security_config" ? <SecurityConfigView item={data as RecordItem} saveSession={saveSessionPolicy} saveOtp={saveOtpPolicy} notify={notify} /> : section === "policy" ? <PolicyView item={data as RecordItem} edit={editPolicy} /> : section === "roles" ? <RolesView data={data} /> : section === "password_resets" ? <PasswordResetAuditView rows={rows} notify={notify} /> : section === "system" ? <SystemHealthView data={data as SystemHealth} onRefresh={() => load()} notify={notify} goSection={(s) => setSection(s)} /> : <Reports data={data as Overview} />}</div></main><AiDrawerEntry role="admin" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
+    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => { if (!menu) setAiOpen(false); setMenu(!menu); }}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "A").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel={roleLabel(user.role)} triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><ToastStack controller={toastController} /><div className={`workspace-body admin-workspace admin-section-${section}`} aria-busy={contentLoading}>{section === "password_resets" ? <PasswordResetAuditView notify={notify} onSettings={() => setSection("security_config")} /> : section === "users" ? <><HavenAccess scope="admin" actorId={user.id} creating={creating} setCreating={setCreating} /><WorkforcePanel /></> : section === "audit" || section === "security" ? <HavenActivity role="admin" view={section} onView={setSection} /> : contentLoading ? <HavenSkeletonCard hasHeader /> : loadError ? <HavenErrorAlert title="Administrative data unavailable" body={loadError} action={<button className="btn btn-accent" onClick={() => void load()}>Try again</button>} variant="internal" /> : section === "insights" ? <ForecastEvaluationPanel snapshotAt={null} /> : section === "overview" ? <AdminOverview data={data as Overview} system={overviewSystem} systemState={overviewSystemState} onNavigate={setSection} /> : section === "rooms" ? <RoomsView rows={rows} configure={editRoom} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="admin" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "security_config" ? <SecurityConfigView item={data as RecordItem} saveSession={saveSessionPolicy} saveOtp={saveOtpPolicy} notify={notify} onRecovery={() => setSection("password_resets")} refresh={() => load()} /> : section === "policy" ? <PolicyView item={data as RecordItem} edit={editPolicy} /> : section === "roles" ? <RolesView data={data} /> : section === "system" ? <SystemHealthView data={data as SystemHealth} onRefresh={() => load()} notify={notify} goSection={(s) => setSection(s)} /> : <Reports data={data as Overview} />}</div></main><AiDrawerEntry role="admin" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}{review && <PolicyReview draft={review} close={() => setReview(undefined)} onRefresh={async () => { setReview(undefined); await load() }} saved={() => notify("Security policy updated and audited.")} />}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
 }
 // Room metadata workspace. Operational state (status, housekeeping) is shown
 // read-only for orientation; the only write path is administrative metadata
@@ -289,40 +277,6 @@ export function RoomsView({ rows, configure }: { rows: RecordItem[]; configure: 
       {visible.length === 0 && <div className="empty"><Search /><h3>No rooms match these filters</h3><p>Try clearing the filters to see every room.</p><button className="table-action" onClick={clearFilters}>Clear filters</button></div>}
       <TablePagination {...page} onPageChange={page.setPage} noun={`room${rows.length !== 1 ? "s" : ""}`} allTotal={rows.length} note="Occupancy and housekeeping state change only through their own departments." /></div></>
 }
-// Password reset audit: every self-service and link-based reset attempt with
-// its OTP state. Selfies are no longer collected; ones already on file open in a
-// signed-URL preview modal — paths never render as links.
-// Exported for the jsdom render test (admin-views.test.tsx).
-export function PasswordResetAuditView({ rows, notify }: { rows: RecordItem[]; notify: (message: string, tone?: "info" | "success" | "warning" | "error") => void }) {
-  const [status, setStatus] = useState("all"); const [search, setSearch] = useState("");
-  const [preview, setPreview] = useState<{ email: string; url: string } | null>(null); const [previewBusy, setPreviewBusy] = useState<string | null>(null);
-  const hasSelfies = rows.some(item => item.has_selfie);
-  const visible = rows.filter(item => (status === "all" || String(item.status) === status) && [item.email, item.ip_address, item.status].some(value => String(value ?? "").toLowerCase().includes(search.toLowerCase())));
-  const page = useTablePagination(visible);
-  const clearFilters = () => { setStatus("all"); setSearch("") };
-  const counts = { requested: rows.filter(item => String(item.status) === "requested").length, verified: rows.filter(item => String(item.status) === "otp_verified").length, completed: rows.filter(item => String(item.status) === "completed").length, failed: rows.filter(item => String(item.status) === "failed").length };
-  const stamp = (value: unknown) => new Date(String(value)).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" });
-  async function inspect(item: RecordItem) {
-    setPreviewBusy(String(item.id));
-    try {
-      const response = await fetchPublic(`/api/admin/password-resets/${item.id}/selfie`, { cache: "no-store" }); const body = await readResponse(response).catch(() => null);
-      if (!response.ok || typeof body?.data?.url !== "string") { notify(body?.error ?? "The selfie could not be loaded.", body.outcome === "unknown" ? "warning" : "error"); return }
-      setPreview({ email: String(item.email ?? "—"), url: String(body.data.url) });
-    } finally { setPreviewBusy(null) }
-  }
-  return <><PageHeader variant="band" eyebrow="Authentication & session security" title="Password reset audit" subtitle="Every reset attempt with its email-code result and status." />
-    <ModuleSummaryCards ariaLabel="Password reset summary" cards={[
-      { label: "Attempts on record", value: rows.length, hint: "Most recent first", icon: KeyRound, tone: "active" },
-      { label: "Completed", value: counts.completed, hint: "New password saved", icon: ShieldCheck, tone: "done" },
-      { label: "Awaiting completion", value: counts.requested + counts.verified, hint: "Link issued, reset not finished", icon: Activity, tone: counts.requested + counts.verified > 0 ? "today" : "done" },
-      { label: "Failed", value: counts.failed, hint: "Expired, invalid, or undelivered", icon: KeyRound, tone: counts.failed > 0 ? "attention" : "done" },
-    ]} />
-    <div className="reservation-filters approval-toolbar"><div className="approval-filters"><HavenSearchInput value={search} onValueChange={setSearch} label="Search reset attempts" placeholder="Search email, IP, or status..." /><div className="haven-filter"><HavenSelect value={status} onChange={setStatus} ariaLabel="Filter by reset status" options={[{ value: "all", label: "All statuses" }, { value: "requested", label: "Requested" }, { value: "otp_verified", label: "OTP verified" }, { value: "completed", label: "Completed" }, { value: "failed", label: "Failed" }]} /></div></div></div>
-    <div className="data-panel"><div className="table-scroll"><table aria-label="Password reset attempts"><thead><tr>{["Time", "Email", "IP address", "OTP", "Status", ...(hasSelfies ? ["Selfie on file"] : [])].map(x => <th key={x}>{x}</th>)}</tr></thead><tbody>{page.rows.map(item => <tr key={item.id}><td>{stamp(item.created_at)}</td><td><strong>{label(item.email)}</strong></td><td>{label(item.ip_address)}</td><td><span className={`badge ${item.otp_verified ? "paid" : "expired"}`}>{item.otp_verified ? "Verified" : "Pending"}</span></td><td><span className={`badge ${item.status}`}>{label(item.status)}</span></td>{hasSelfies && <td>{item.has_selfie ? <button className="table-action" onClick={() => inspect(item)} disabled={previewBusy !== null}>{previewBusy === String(item.id) ? "Loading…" : "Inspect selfie"}</button> : "—"}</td>}</tr>)}</tbody></table></div>
-      {visible.length === 0 && <div className="empty"><Search /><h3>No reset attempts match these filters</h3><p>Try clearing the filters to see every attempt.</p><button className="table-action" onClick={clearFilters}>Clear filters</button></div>}
-      <TablePagination {...page} onPageChange={page.setPage} noun="attempts" allTotal={rows.length} note="The audit log also records every completed password change." /></div>
-    {preview && <Modal isOpen onClose={() => setPreview(null)} title="Selfie on file" description={`Collected from ${preview.email} before selfies were removed from password reset.`} size="md" footer={<button type="button" className="btn btn-soft" onClick={() => setPreview(null)}>Close</button>}><Image unoptimized width={720} height={960} src={preview.url} alt={`Selfie on file for ${preview.email}`} style={{ maxWidth: "100%", height: "auto", borderRadius: 12 }} /></Modal>}</>
-}
 // Audit Logs and Security share one immutable event stream; the section only
 // changes the framing. Filters and cards are client-side over the loaded page
 // of events, same pattern as UsersView.
@@ -350,74 +304,6 @@ function adminPolicyFieldIcon(key: string): ElementType {
 }
 // Exported for the jsdom render test (admin-views.test.tsx).
 export function PolicyView({ item, edit }: { item: RecordItem; edit: (x: RecordItem, group?: string) => void }) { const entries = Object.entries(item ?? {}).filter(([key]) => !["key", "version"].includes(key)); const known = new Set(POLICY_GROUPS.flatMap(group => group.fields.map(([key]) => key))); const extras = entries.filter(([key]) => !known.has(key) && key !== "updated_at"); const groups = [...POLICY_GROUPS, ...extras.length ? [{ title: "Additional settings", note: "Recorded on the policy row", fields: extras.map(([key]) => [key, label(key).replace(/^./, c => c.toUpperCase())] as [string, string]) }] : []]; return <><PageHeader variant="band" eyebrow="Future operations" title="Operational policy" subtitle="Updates affect future transactions. Existing reservation snapshots remain unchanged." actions={<button className="btn btn-accent" onClick={() => edit(item)}>Update policy</button>} /><div className="data-panel admin-policy-panel">{item?.updated_at && <p className="admin-policy-meta">Version {label(item.version)} · updated {new Date(String(item.updated_at)).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</p>}<div className="admin-policy-groups">{groups.map(group => { const GroupIcon = ADMIN_POLICY_GROUP_ICONS[group.title] ?? Tag; const editable = ADMIN_POLICY_EDITABLE_GROUPS.has(group.title); return <section key={group.title} className="admin-policy-card"><div className="admin-policy-head"><span className="admin-policy-icon" aria-hidden="true"><GroupIcon size={17} /></span><div><h4>{group.title}</h4><p>{group.note}</p></div>{editable && <button type="button" className="table-action" onClick={() => edit(item, group.title)} aria-label={`Edit ${group.title}`}><Pencil size={13} aria-hidden="true" />Edit</button>}</div><dl>{group.fields.filter(([key]) => key in (item ?? {})).map(([key, name]) => { const FieldIcon = adminPolicyFieldIcon(key); return <div key={key} className="admin-policy-field"><span className="admin-policy-field-icon" aria-hidden="true"><FieldIcon size={14} aria-hidden="true" /></span><div className="admin-policy-field-copy"><dt>{name}</dt><dd>{policyValue(key, item?.[key])}</dd></div></div> })}</dl></section> })}</div></div><OccupantPolicySection/></> }
-// Security Configuration: the unified authentication and session-security
-// workspace. Editable policy (session + email OTP) is interactive; enforced
-// protections and delivery status are read-only facts, never styled as inputs.
-type DeliveryStatus = { configured: boolean; sender: string | null; lastChecked: string | null; lastResult: string | null; otpReady: boolean };
-function EmailDeliveryPanel({ notify, onStatus }: { notify: (message: string, tone?: "info" | "success" | "warning" | "error") => void; onStatus?: (status: DeliveryStatus | null) => void }) {
-  const [status, setStatus] = useState<DeliveryStatus | null>(null);
-  const [busy, setBusy] = useState<"verify" | "send" | null>(null);
-  const statusRef = useRef<((status: DeliveryStatus | null) => void) | undefined>(undefined);
-  useEffect(() => { statusRef.current = onStatus });
-  const load = useCallback(async () => { const response = await fetchPublic("/api/admin/email-delivery", { cache: "no-store" }); const body = await readResponse(response).catch(() => null); if (response.ok && body?.data) { setStatus(body.data); statusRef.current?.(body.data) } }, []);
-  useEffect(() => { const timer = window.setTimeout(() => void load(), 0); return () => window.clearTimeout(timer) }, [load]);
-  async function act(action: "verify" | "send") {
-    setBusy(action);
-    const response = await fetchPublic("/api/admin/email-delivery", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-    const body = await readResponse(response).catch(() => null);
-    setBusy(null);
-    if (response.ok) { notify(action === "verify" ? "SMTP connection passed." : "Test email sent to your address."); await load() }
-    else notify(body?.error ?? "Delivery check failed.", body.outcome === "unknown" ? "warning" : "error");
-  }
-  const state = status ? (status.otpReady ? "Ready" : status.configured ? (status.lastResult === "passed" ? "Configured" : "Not ready") : "Not configured") : "Checking…";
-  return <div className="data-panel sec-panel"><div className="panel-heading"><div><h3><Send size={17} aria-hidden="true" />Email delivery (SMTP)</h3><p>Real delivery state — Ready appears only after a passing connection test.</p></div><StatusBadge status={status ? (status.otpReady ? "passed" : status.configured ? "not_ready" : "not_configured") : "pending"} /></div><dl className="sec-rows">
-    <div><dt>SMTP configuration</dt><dd>{status ? (status.configured ? "Configured" : "Not configured") : state}</dd></div>
-    <div><dt>Last connection test</dt><dd>{status ? (status.lastResult === "passed" ? "Passed" : status.lastResult === "failed" ? "Failed" : "Not yet tested") : state}</dd></div>
-    <div><dt>Delivery readiness</dt><dd>{state}</dd></div>
-  </dl>
-    {status && !status.configured && <p className="sec-warn">Configure SMTP before enabling login OTP — without delivery, nobody can sign in.</p>}
-    <div className="sec-actions"><HavenButton variant="neutral" icon={<FlaskConical size={15} aria-hidden="true" />} onClick={() => act("verify")} disabled={busy !== null}>{busy === "verify" ? "Testing…" : "Test connection"}</HavenButton><HavenButton variant="neutral" icon={<Mail size={15} aria-hidden="true" />} onClick={() => act("send")} disabled={busy !== null}>{busy === "send" ? "Sending…" : "Send test email"}</HavenButton></div></div>;
-}
-export function SecurityConfigView({ item, saveSession, saveOtp, notify }: { item: RecordItem; saveSession: (x: RecordItem) => void; saveOtp: (x: RecordItem) => void; notify: (message: string, tone?: "info" | "success" | "warning" | "error") => void }) {
-  const fmt = (minutes: number) => Number.isFinite(minutes) ? (minutes < 60 ? `${minutes} min` : `${minutes / 60} h`) : "—";
-  const [delivery, setDelivery] = useState<DeliveryStatus | null>(null);
-  if (!item || item.idle_timeout_minutes == null) return <><div className="sec-wrap"><PageHeader variant="band" eyebrow="Authentication & session security" title="Security configuration" subtitle="Manage how HAVEN protects account access." /><div className="empty admin-module-empty"><ShieldCheck /><h3>Security configuration unavailable</h3><p>The security policy could not be read. Refresh the module to try again.</p></div></div></>;
-  const cookie = item.cookie_enabled !== false;
-  const idle = Number(item.idle_timeout_minutes), absolute = Number(item.absolute_session_minutes);
-  const otp = item.login_otp_enabled === true;
-  const ttlMin = Math.round(Number(item.otp_ttl_seconds ?? 300) / 60), cooldownSec = Number(item.otp_resend_cooldown_seconds ?? 60), attempts = Number(item.otp_max_attempts ?? 5);
-  const history = (item.history ?? null) as null | { updatedAt?: unknown; updatedBy?: unknown; reason?: unknown; version?: unknown; changes?: { label?: unknown; from?: unknown; to?: unknown }[] };
-  const historyChanges = Array.isArray(history?.changes) ? (history?.changes ?? []).filter((c) => c && typeof c.label === "string") : [];
-  return <><div className="sec-wrap"><PageHeader variant="band" eyebrow="Authentication & session security" title="Security configuration" subtitle="Manage how HAVEN protects account access." />
-    <ModuleSummaryCards ariaLabel="Security summary" cards={[
-      { label: "Login OTP", value: otp ? "Enabled" : "Disabled", hint: otp ? `${ttlMin} min code · ${attempts} attempts` : "Password only", icon: KeyRound, tone: otp ? "active" : "attention" },
-      { label: "Idle timeout", value: fmt(idle), hint: "Inactivity limit", icon: Hourglass, tone: "today" },
-      { label: "Max session lifetime", value: fmt(absolute), hint: "Absolute session limit", icon: Hourglass, tone: "today" },
-      { label: "Email delivery", value: delivery ? (delivery.otpReady ? "SMTP Connected" : delivery.configured ? "Configured" : "Not configured") : "Checking…", hint: "Live SMTP state", icon: MailCheck, tone: delivery ? (delivery.otpReady ? "active" : "attention") : "today" },
-    ]} />
-    <div className="sec-grid">
-      <section className="data-panel sec-panel" aria-labelledby="sec-session"><div className="panel-heading"><div><h3 id="sec-session"><Lock size={17} aria-hidden="true" />Session & cookie security</h3><p>The cookie-policy toggle is the single session-policy switch — it governs persistence, timeouts, and the header countdown, always with a recorded reason.</p></div></div><dl className="sec-rows">
-        <div><dt>Cookie policy</dt><dd><StatusBadge status={cookie ? "enabled" : "disabled"} icon={cookie ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />} className={cookie ? "sec-badge-on" : "sec-badge-off"} /></dd></div>
-        <div><dt>Keep me signed in</dt><dd>Always available</dd></div>
-        <div><dt>Inactivity timeout</dt><dd>{fmt(idle)}</dd></div>
-        <div><dt>Maximum session lifetime</dt><dd>{fmt(absolute)}</dd></div>
-      </dl>{!cookie && <p className="sec-warn"><AlertTriangle size={13} aria-hidden="true" />Cookie policy is disabled — sessions do not expire. Re-enable to restore timeouts.</p>}<div className="sec-actions"><HavenButton variant="secondary" icon={<Settings size={15} aria-hidden="true" />} onClick={() => saveSession(item)}>Configure session settings</HavenButton></div></section>
-      <section className="data-panel sec-panel" aria-labelledby="sec-otp"><div className="panel-heading"><div><h3 id="sec-otp"><KeyRound size={17} aria-hidden="true" />Email OTP security</h3><p>Password plus a single-use emailed code at login. Account recovery links stay separate.</p></div><StatusBadge status={otp ? "enabled" : "disabled"} icon={otp ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />} className={otp ? "sec-badge-on" : "sec-badge-off"} /></div><dl className="sec-rows">
-        <div><dt>Require email OTP at login</dt><dd><StatusBadge status={otp ? "enabled" : "disabled"} icon={otp ? <CheckCircle2 size={12} aria-hidden="true" /> : <AlertTriangle size={12} aria-hidden="true" />} className={otp ? "sec-badge-on" : "sec-badge-off"} /></dd></div>
-        <div><dt>OTP validity window</dt><dd>{ttlMin} min</dd></div>
-        <div><dt>Resend cooldown</dt><dd>{cooldownSec} sec</dd></div>
-        <div><dt>Maximum attempt limit</dt><dd>{attempts} attempts</dd></div>
-      </dl><div className="sec-actions"><HavenButton variant="secondary" icon={<Shield size={15} aria-hidden="true" />} onClick={() => saveOtp(item)}>Manage OTP policy</HavenButton></div></section>
-      <EmailDeliveryPanel notify={notify} onStatus={setDelivery} />
-      <section className="data-panel sec-panel sec-locked" aria-labelledby="sec-enforced"><div className="panel-heading"><div><h3 id="sec-enforced"><ShieldCheck size={17} aria-hidden="true" />Enforced security protections</h3><p>Always on. No administrator control can disable these.</p></div></div><dl className="sec-rows">
-        <div><dt>HttpOnly cookies</dt><dd>Enforced</dd></div>
-        <div><dt>Secure transport (TLS/SSL)</dt><dd>Enforced in production</dd></div>
-        <div><dt>SameSite policy</dt><dd>Strict</dd></div>
-        <div><dt>Password hashing</dt><dd>bcrypt (cost 12)</dd></div>
-      </dl><div className="sec-actions"><StatusBadge status="active" /></div></section>
-      <section className="data-panel sec-panel sec-audit" aria-labelledby="sec-audit"><div className="panel-heading"><div><h3 id="sec-audit"><History size={17} aria-hidden="true" />Security configuration audit log</h3><p>Latest audited security-policy change.</p></div></div>{historyChanges.length > 0 ? <div className="table-scroll"><table aria-label="Security configuration audit log"><thead><tr><th>Time</th><th>Admin</th><th>Setting modified</th><th>Previous value</th><th>New value</th></tr></thead><tbody>{historyChanges.map((c) => <tr key={String(c.label)}><td>{history?.updatedAt ? formatHotelDateTime(String(history.updatedAt)) : "—"}</td><td>{String(history?.updatedBy ?? "—")}</td><td>{String(c.label)}</td><td>{String(c.from)}</td><td>{String(c.to)}</td></tr>)}</tbody></table></div> : <div className="empty admin-module-empty"><History size={22} aria-hidden="true" /><h3>No configuration changes yet</h3><p>Audited security-policy changes will appear here.</p></div>}</section>
-    </div></div></>
-}
 // Governance report over the same overview payload the landing section uses:
 // account totals, role distribution with shares, and configuration state.
 // Reporting only — operational and financial execution stay in departments.

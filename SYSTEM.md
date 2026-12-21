@@ -2242,18 +2242,21 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   approvals). Scope: staff account lifecycle
    (`admin_create_staff` — a taken email raises speakable `EMAIL_TAKEN`, email stays unique,
    status changes, role changes, metadata), **secure account recovery** tokens,
-   room/room-type/policy editing, plus **Security Configuration** (Governance group,
-   `GET/PATCH /api/admin/security-policy`, `SecurityConfigView`): the unified
-   authentication and session-security workspace — status summary cards, the session/cookie
-   panel, the email-OTP panel (toggle, validity, cooldown, attempts), a live **email
-   delivery** panel (Configured/Not configured, connection test, last checked, Ready only
-   after a passing test, plus admin-only test-email to the requester's own address via
-   `GET/POST /api/admin/email-delivery`), read-only enforced protections (HttpOnly, Secure,
-   SameSite, bcrypt, server-side verification), and configuration history (last change with
-   actor, reason, version, and field diff, served with the policy read). Enabling login OTP
-   is gated behind an explicit SMTP warning in the confirm modal. Saves go through a values
-   form, a confirm modal with a field diff, and a required reason; the RPC is
-   version-checked (`POLICY_STALE`) and audited with safe old/new values.
+   room/room-type/policy editing, plus **Haven Security (2Y)** in Governance.
+   Security Configuration (GET/PATCH /api/admin/security-policy) shows the sign-in
+   flow, session limits, OTP rules, a 24-hour reset count and the five most recent
+   policy revisions. Admin reviews the field differences, impact and required
+   reason before the version-checked, audited update. Switching login OTP from
+   off to on requires email and code configuration and a fresh, recorded SMTP
+   connection check. Other edits and disabling OTP do not require mail availability.
+   GET/POST /api/admin/email-delivery separates current setup from the eight most
+   recent checks. The connection test sends no message. An explicit test email
+   goes only to the signed-in administrator. A submission cannot prove delivery.
+   Password Reset Audit (admin data section password_resets) filters and counts
+   records on the server before returning five attempts per page. The rolling
+   24-hour default, inclusive hotel dates, all dates, search and status controls
+   cover records beyond the former 100-row limit. A request alone proves neither
+   delivery nor completion. Legacy selfies use the existing guarded viewer.
   **Haven Access (2X)** shares the Admin Users & Staff directory and the Owner's
   privileged-account directory. The existing guarded data sections return five accounts
   per page, ordered by name then ID, with server-side search (name, email, employee

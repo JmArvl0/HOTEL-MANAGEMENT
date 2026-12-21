@@ -4,7 +4,7 @@ import { CalendarPopover } from "@/components/ui/calendar-popover";
 import { CompactCalendar, offsetDate } from "@/components/ui/compact-calendar";
 import type { ActivityData, ActivityQuery } from "@/lib/activity";
 
-type Props = { data: ActivityData; query: ActivityQuery; update: (patch: Partial<ActivityQuery>) => void };
+type Props = { data: Pick<ActivityData, "from" | "to" | "today" | "zone">; query: ActivityQuery; update: (patch: Partial<ActivityQuery>) => void };
 const periods = [["24h", "Last 24 hours"], ["7", "7 days"], ["30", "30 days"]];
 const dateLabel = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 
