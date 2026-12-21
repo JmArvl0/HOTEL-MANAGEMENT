@@ -107,51 +107,38 @@
 .ha-dialog :is(dt,p) { color: var(--task-muted); font-size: 13px; }
 .ha-dialog dd { margin: 0; overflow-wrap: anywhere; }
 .ha-workspace .ha-options button[aria-expanded=true] { color: var(--si-blue); border-color: var(--si-blue); }
-.ha-range { flex: 1 1 100%; display: grid; gap: 12px; margin: 0; padding: 16px; }
-.ha-dates { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
-.ha-range label { display: grid; gap: 2px; color: var(--si-muted); font-size: 12px; font-weight: 550; min-width: 0;
-  padding: 6px 12px; border: 1px solid var(--si-line); border-radius: 10px; background: var(--si-soft); }
-.ha-range label:focus-within { outline: 2px solid var(--si-blue); outline-offset: 1px; }
-.ha-workspace .ha-range input[type=date] {
-  display: block; width: 100%; min-width: 0; min-height: 24px; height: auto; margin: 0; padding: 0; border: 0;
-  outline: none; background: transparent; color: var(--si-fg); font: inherit; font-size: 14px; font-weight: 620; color-scheme: dark;
+.hc-popover.ha-period[role=dialog] { width: min(344px, calc(100vw - 16px)); padding: 14px; }
+.ha-period .ha-range { display: grid; gap: 0; margin: 0; padding: 0; }
+.ha-period .ha-selection, .ha-period .ha-range-actions { display: flex; align-items: center; gap: 6px; }
+.ha-period .ha-selection { justify-content: space-between; border-bottom: 1px solid var(--hc-line); padding-bottom: 10px; margin-bottom: 9px; }
+.ha-period .ha-selection strong { color: var(--hc-accent); background: var(--hc-wash); padding: 5px 9px; border-radius: 9px; font-size: 12px; white-space: nowrap; }
+.ha-period .ha-selection .ha-summary { gap: 7px; font-size: 14px; font-weight: 650; padding: 0 5px; letter-spacing: -.02em; }
+.ha-period .ha-summary svg { flex: none; color: var(--hc-muted); }
+.ha-period .ha-entry { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.ha-period .ha-entry label { display: grid; gap: 2px; min-width: 0; padding: 5px 8px; color: var(--hc-muted); background: var(--hc-wash); border-radius: 9px; font-size: 12px; }
+.ha-period .ha-entry input[type=date] { width: 100%; min-width: 0; height: 26px; padding: 0; background: transparent; border: 0; color: var(--hc-ink); font: inherit; font-size: 13px; }
+.ha-period .ha-entry input::-webkit-calendar-picker-indicator { display: none; }
+.ha-period .hc-days { margin-bottom: 6px; }
+.ha-period .hc-calendar .hc-days button { min-height: 36px; }
+.ha-period .hc-calendar .hc-days button.in-range { background: var(--hc-wash); color: var(--hc-accent); font-weight: 630; }
+.ha-period [role=status] { position: relative; color: var(--hc-muted); font-size: 12px; line-height: 18px; padding: 4px 0 12px; text-align: center; }
+.ha-period [data-error=true] { color: #ffada6; }
+.theme-light .ha-period [data-error=true] { color: #ae281d; }
+.ha-period .ha-announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ha-period .ha-range-actions { padding-top: 10px; border-top: 1px solid var(--hc-line); }
+.ha-period .ha-range-actions button { min-height: 38px; padding: 0 12px; border-color: var(--hc-line); font-weight: 600; }
+.ha-period .ha-range-actions button:first-child { margin-right: auto; color: var(--hc-accent); padding: 0 6px; border-color: transparent; }
+.ha-period .ha-range-actions button[type=submit] { color: var(--hc-paper); background: var(--hc-ink); border-color: var(--hc-ink); }
+@media (pointer: coarse) {
+  .ha-period .hc-calendar .hc-days button, .ha-period .ha-range-actions button { min-height: 40px; }
 }
-.theme-light .ha-workspace .ha-range input[type=date] { color-scheme: light; }
-.ha-range [role=status] { flex: 1 1 165px; display: grid; gap: 2px; }
-.ha-range [data-error=true] strong { color: var(--si-red); }
-.ha-range-actions, .ha-range-nav { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.ha-range-nav { padding-top: 12px; border-top: 1px solid var(--si-line); }
-.ha-range-nav strong { margin-right: auto; font-size: 13px; font-weight: 610; }
-.ha-range-nav .si-button { min-width: 34px; min-height: 34px; padding: 6px 8px; }
-.ha-strip { display: grid; gap: 3px; grid-template-columns: repeat(14, minmax(0,1fr)); }
-.ha-strip button {
-  display: grid; gap: 2px; padding: 7px 1px; background: transparent; color: var(--si-fg);
-  border: 1px solid transparent; border-radius: 9px; min-width: 0; font-size: 14px; text-align: center;
-}
-.ha-strip button span { color: var(--si-muted); font-size: 12px; }
-.ha-strip button[aria-pressed=true] { background: var(--si-tint); color: var(--si-blue); }
-.ha-strip button[data-edge=true] { background: var(--si-fg); color: var(--si-paper); }
-.ha-strip button[data-edge=true] span { color: inherit; }
-.ha-strip button:hover { border-color: var(--si-blue); }
-@container staff-inbox (max-width: 840px) {
-  .ha-range { padding: 12px; }
-  .ha-range label { flex: 1 1 42%; }
-  .ha-dates { gap: 9px; }
-  .ha-strip { grid-template-columns: repeat(7, minmax(0,1fr)); }
-}
-@container staff-inbox (max-width: 480px) {
-  .ha-dates { display: contents; }
-  .ha-range { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 6px; }
-  .ha-range label { padding: 5px; }
-  .ha-workspace .ha-range input[type=date] { font-size: 12px; }
-  .ha-range :is([role=status],.ha-range-actions,.ha-range-nav,.ha-strip) { grid-column: 1/-1; }
-  .ha-range-nav { justify-content: center; gap: 5px; }
-  .ha-range-nav strong { width: 100%; text-align: center; }
-  .ha-range .ha-range-actions { order: 1; }
-  .ha-range-actions .si-button { flex: auto; min-height: 42px; }
-  .ha-strip { gap: 2px; }
-  .ha-strip button span { font-size: 11px; }
-  .ha-strip button { border-radius: 7px; }
+@media (max-height: 700px) {
+  .hc-popover.ha-period[role=dialog] { padding: 10px; }
+  .ha-period .ha-selection { margin-bottom: 4px; padding-bottom: 5px; }
+  .ha-period .hc-days { margin-block: 3px; row-gap: 1px; }
+  .ha-period .hc-calendar .hc-days button { min-height: 34px; }
+  .ha-period [role=status] { padding: 2px 0 6px; }
+  .ha-period .ha-range-actions { padding-top: 6px; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .ha-workspace .ha-options button, .ha-key > button { transition: background-color .14s ease; }

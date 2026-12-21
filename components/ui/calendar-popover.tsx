@@ -20,7 +20,8 @@ export function CalendarPopover({ anchor, label, onDismiss, children, className 
       const rect = anchor.getBoundingClientRect();
       const left = (viewport?.offsetLeft ?? 0) + 8;
       const top = (viewport?.offsetTop ?? 0) + 8;
-      const right = left + (viewport?.width ?? innerWidth) - 16;
+      const width = Math.min(viewport?.width ?? innerWidth, document.documentElement.clientWidth || innerWidth);
+      const right = left + width - 16;
       const bottom = top + (viewport?.height ?? innerHeight) - 16;
       if (rect.height && (rect.bottom < top || rect.top > bottom)) return dismiss.current();
       popup.style.maxWidth = Math.max(0, right - left) + "px";
@@ -28,7 +29,9 @@ export function CalendarPopover({ anchor, label, onDismiss, children, className 
       const height = popup.offsetHeight;
       const below = rect.bottom + 6;
       const y = below + height > bottom && rect.top - top > bottom - rect.bottom ? rect.top - height - 6 : below;
-      popup.style.left = Math.max(left, Math.min(rect.left, right - popup.offsetWidth)) + "px";
+      // Align the trailing edges near a scrollbar instead of covering the page gutter.
+      const x = rect.left + popup.offsetWidth > right ? rect.right - popup.offsetWidth : rect.left;
+      popup.style.left = Math.max(left, Math.min(x, right - popup.offsetWidth)) + "px";
       popup.style.top = Math.max(top, Math.min(y, bottom - height)) + "px";
     }
     function schedule(event?: Event) {

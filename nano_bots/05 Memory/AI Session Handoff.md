@@ -2,7 +2,7 @@
 
 ## Haven Activity (local)
 
-[[2026-12-21 - Haven Activity 2W]] covers Owner and Admin activity, Breakdown, Compare and inline Custom dates. [[2026-12-21 - Compact date pickers]] adds the shared calendar to the app. Isolated checks, production build and offline Edge passed. The calendar preview covered blank and populated fields in both themes across four screens. Physical mobile, authenticated and database performance checks remain open. Preserve concurrent Fleet and mobile-map work.
+[[2026-12-21 - Haven Activity 2W]] covers Owner and Admin activity at 72af9e2a. The follow-up Custom range simplification passed isolated focused tests, lint, typecheck and offline Edge. [[2026-12-21 - Compact date pickers]] adds the shared calendar to the app. The earlier 2W checkpoint passed the isolated full suite and production build. The calendar preview covered blank and populated fields in both themes across four screens. Physical mobile, authenticated and database performance checks remain open. Preserve concurrent Fleet and mobile-map work.
 
 ## Haven Reports (local)
 

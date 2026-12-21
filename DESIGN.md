@@ -839,8 +839,9 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   adjacent periods on a shared scale. Place a thin guide behind the curves and show
   counts together below them. For coincident points, select the interval before
   choosing a category. Support tap, keyboard and a compact interval picker.
-  Keep Custom inline below the period controls. Pair direct date entry with a
-  14-day strip, inclusive count, hotel time zone and explicit Apply and Cancel.
+  Open Custom beside its trigger with the shared compact calendar. Select one day
+  or pick two dates in either order. Limit the inclusive range to 31 hotel days.
+  Keep direct entry behind the pencil and commit only on Apply dates.
   Use desktop Inbox and mobile Focus for the current period only.
   Keep before and after values together. Distinguish failed attempts from verified
   attribution, missing evidence from unchanged fields and unavailable reads from zero.

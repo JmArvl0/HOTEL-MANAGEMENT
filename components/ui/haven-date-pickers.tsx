@@ -31,6 +31,8 @@ export function HavenDatePickers() {
       const keyboard = event instanceof KeyboardEvent;
       if (keyboard && (event.repeat || !(event.key === " " || event.key === "F4" || (event.altKey && event.key === "ArrowDown")))) return;
       event.preventDefault();
+      // A range editor already has the shared month beside its editable dates.
+      if (input.closest(".hc-popover")) return;
       setTarget(current => current?.input === input ? null : { input, keyboard });
     }
     document.documentElement.classList.add("haven-dates");

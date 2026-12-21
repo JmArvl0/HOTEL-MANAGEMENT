@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { activityDefaults, activityPage, activityWindow, type ActivitySource } from "@/lib/activity";
+import { HavenDatePickers } from "@/components/ui/haven-date-pickers";
 import { HavenActivity } from "./haven-activity";
 
 const now = new Date("2026-12-21T04:00:00Z");
@@ -87,13 +88,17 @@ describe("Haven Activity", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("opens Custom inline, previews dates locally and applies only a valid inclusive range", async () => {
+  it("opens Custom without a modal, previews dates locally and applies only a valid inclusive range", async () => {
     const { request } = show();
+    render(<HavenDatePickers />);
     await click("Custom");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Activity period" }).getAttribute("aria-modal")).not.toBe("true");
     expect(screen.getByRole("region", { name: "Activity timeline" })).toBeTruthy();
     const range = within(screen.getByRole("form", { name: "Custom activity dates" }));
+    await click("Type dates");
     const from = range.getByLabelText("From");
+    fireEvent.click(from);
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
     const calls = request.mock.calls.length;
     fireEvent.change(from, { target: { value: "2026-11-20" } });
     expect((button("Apply dates") as HTMLButtonElement).disabled).toBe(true);
@@ -104,10 +109,12 @@ describe("Haven Activity", () => {
     expect(button("Custom").getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(button("Custom"));
     await click("Custom");
-    await click("Previous 14 days");
-    await click("Next 14 days");
-    await click("Dec 21, 2026");
-    await click("Dec 19, 2026");
+    await click("Previous month");
+    await click("Next month");
+    expect((button(/December 22, 2026/) as HTMLButtonElement).disabled).toBe(true);
+    await click(/December 21, 2026/);
+    await click(/December 19, 2026/);
+    expect(button(/December 20, 2026/).classList.contains("in-range")).toBe(true);
     expect(screen.getByText("3 days selected")).toBeTruthy();
     expect(request.mock.calls).toHaveLength(calls);
     await click("Apply dates");
@@ -119,6 +126,19 @@ describe("Haven Activity", () => {
     expect(screen.getByText("1 day selected")).toBeTruthy();
     await click("Cancel");
     expect(request.mock.calls).toHaveLength(calls + 1);
+  });
+
+  it("offers a single month, limits the second click to 31 days and supports a cross-month range", async () => {
+    const { request } = show();
+    await click("Custom");
+    await click(/December 21, 2026/);
+    await click("Previous month");
+    expect((button(/November 20, 2026/) as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Previous month") as HTMLButtonElement).disabled).toBe(true);
+    await click(/November 21, 2026/);
+    expect(screen.getByText("31 days selected")).toBeTruthy();
+    await click("Apply dates");
+    await waitFor(() => expect(request.mock.calls.at(-1)?.[0]).toContain("from=2026-11-21&to=2026-12-21"));
   });
 
   it("switches graph views locally, reveals overlaps and drills into the selected category", async () => {
