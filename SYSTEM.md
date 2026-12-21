@@ -1650,24 +1650,36 @@ settlement. A token-guarded inbound route (`/api/integrations/finance/handoffs/[
 `FINANCE_HANDOFF_TOKEN`, 503 when unset) is the placeholder for Finance itself.
 
 **Shared integration outbox (plan Task 31, migration `20261221030000`, local branch only: not
-applied, not executed).** One outbox for every outgoing partner message. `integration_outbox`
+applied to any hosted database).** One outbox for every outgoing partner message. `integration_outbox`
 holds a stable envelope (event ID, partner, event type, schema version, `occurred_at`, source
-table/ID/version, optional ordering key, payload) and a status: `pending → delivering →
-delivered`, or `failed` (retry after backoff) and `dead` (parked after `max_attempts`, default 8,
-or a permanent refusal). `integration_outbox_enqueue` is idempotent per partner, event type and
-source version; changed content under the same identity raises `INTEGRATION_OUTBOX_CONFLICT`.
-`integration_outbox_claim` leases due rows with `FOR UPDATE SKIP LOCKED`, releases messages that
-share an ordering key one at a time in source-version order, and logs abandoned leases as
-`DELIVERY_UNCONFIRMED`. `integration_outbox_finish` accepts only the current lease and writes one
-row to the append-only `integration_delivery_attempts` log; parking is audited.
-`integration_outbox_requeue` lets an active Admin/Owner return a parked message with a reason.
-Every new `finance_handoffs` row also queues one `finance_handoff.<kind>` message through an
-added insert trigger (no backfill; the Finance tables, routes and contract are unchanged). Fleet
-keeps its own `fleet_transport_outbox`; Workforce and Restaurant are inbound only. Transports are
-pluggable per partner in `lib/integration-outbox.ts`, and only an in-memory mock exists. The worker
-runs from `POST /api/admin/integration-outbox` (Admin/Owner) only when `INTEGRATION_OUTBOX_WORKER=mock`
-and not in production; `GET` returns status counts and undelivered messages without payloads. No
-scheduler calls it. The delivery log keeps redacted codes and counts only.
+table/ID/version, optional ordering key, payload) plus `delivery_mode` (`live` for real messages,
+`mock` only when explicitly enqueued so) and a status: `pending → delivering → delivered`, `failed`
+(retry after backoff), `dead` (parked after `max_attempts`, default 8, or a permanent refusal) and
+`superseded` (a version older than one already queued for its ordering key; never sent).
+`integration_outbox_enqueue` is idempotent per partner, event type and source version; changed
+content, mode or a reused event ID raises `INTEGRATION_OUTBOX_CONFLICT`. It takes a per-ordering-key
+lock. `integration_outbox_claim` leases ONE due message of one mode, right before it is sent
+(`FOR UPDATE SKIP LOCKED`, 15–300 s lease), releases an ordering key one message at a time in
+version order (a delivering, failed or dead earlier message holds later ones back), and logs
+abandoned leases as `DELIVERY_UNCONFIRMED`. `integration_outbox_finish` accepts only the current
+lease, is idempotent per lease, and refuses a mock transport on a real message (and the reverse).
+Every attempt writes one row to the append-only `integration_delivery_attempts` log, which keeps an
+allowlisted error code, HTTP status, Retry-After and a pattern-checked partner reference only.
+Every parking, including a final lease expiry, is audited. `integration_outbox_requeue` lets an
+active Admin/Owner return a parked message with a reason, up to a 100-attempt ceiling.
+Guarantee: at-least-once attempts only; not exactly-once and not guaranteed eventual delivery.
+Unknown results are resent with the same event ID, so receivers must deduplicate durably by event
+ID, ignoring the attempt number. Every new `finance_handoffs` row also queues one live
+`finance_handoff.<kind>` message through an added insert trigger; if that insert fails, the refund
+request, drawer close or day close rolls back with it. No backfill; the Finance tables, routes and
+contract are unchanged. Fleet keeps its own `fleet_transport_outbox`; Workforce and Restaurant are
+inbound only. Transports are pluggable per partner in `lib/integration-outbox.ts`; only mocks exist,
+so live messages stay pending. The worker sends one claimed message at a time, aborts a send 15 s
+before its lease ends, retries saving a result, and stops the pass on a lost lease or an unsaved
+result. It runs from `POST /api/admin/integration-outbox` (Admin/Owner) only when
+`INTEGRATION_OUTBOX_WORKER=mock` and not in production, and is audited before and after (no start
+audit, no run); `GET` returns status counts and undelivered messages without payloads. No scheduler
+calls it.
 
 Accounting records the payout method and transaction reference. The refund form
 checks the current shared drawer before offering cash and sends that drawer's ID

@@ -3,7 +3,8 @@
 ## Local branch only: Task 31, shared integration outbox (2026-12-21)
 
 Branch `task-31-integration-outbox`, committed locally and NOT pushed. Migration `20261221030000_integration_outbox`
-is NOT applied and was NOT executed (no local Postgres); its DB test runs only in CI. Mock transports only.
+is NOT applied to any hosted database. Review fixes H1–H3, M1–M5 done; the migration and all 25 DB test scripts
+passed on a throwaway local PostgreSQL 18 cluster (not CI). Mock transports only.
 Details: [[2026-12-21 - Task 31 Integration Outbox]].
 
 ## Merged and migrated: Tasks 24 and 25, promo codes and stay rules (2026-12-21)

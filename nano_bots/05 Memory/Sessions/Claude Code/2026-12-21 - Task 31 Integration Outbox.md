@@ -38,3 +38,27 @@ Migration NOT applied to any database and NOT executed (no local Postgres or Doc
   Task 34 panel).
 
 Next: apply nothing until reviewed; CI run of the DB test is the first real execution of the SQL.
+
+## Review fixes (same day)
+
+Independent review findings validated and fixed; the migration was edited in place (never applied).
+- H1 confirmed: `delivery_mode` live/mock. A mock worker claims only `mock` rows and the database refuses
+  a mock transport finishing a live row (and the reverse). Finance rows are always live.
+- H2 confirmed: claim is now one message, right before sending; the send is aborted 15 s before the
+  lease ends (measured on the app clock); a lost lease stops the pass.
+- H3 confirmed: finish is idempotent per lease (stored on each attempt), retried up to 3 times; an
+  unsaved result stops the pass; unsent rows spend no attempts; `uncertain` outcome added. The mock
+  transport deduplicates by event ID with a fingerprint that excludes `attempt`.
+- M1 confirmed: per-key advisory lock on enqueue; a late older version is saved `superseded` and never sent.
+- M2 confirmed: requeue refuses at 100 attempts; a check constraint keeps waiting rows claimable.
+- M3 confirmed: final lease expiry audits the parking; the route audits before (no audit, no run) and
+  after (500 `AUDIT_NOT_SAVED`).
+- M4 confirmed: DB checks in octet_length; TS validates UTF-8 bytes and sizes payloads as `jsonb::text`.
+- M5 confirmed: error-code allowlist (same list in SQL and TS), detail keys `httpStatus`/`retryAfterSeconds`
+  only, partner references pattern-checked (unsafe ones dropped as `REFERENCE_NOT_SAFE`).
+
+Execution: a throwaway PostgreSQL 18 cluster (`initdb` from the existing local install, trust auth,
+127.0.0.1:55432, scratchpad folder, stopped afterwards) replayed every migration; all 23 CI DB scripts plus
+audit-fixes and night-audit-rehearsal passed, including the 13 outbox tests (producer rollback for refund,
+drawer close and day close; concurrent reclaim; roles). Not executed in CI.
+Vitest: 3,739 tests in 398 files passed; build passed.
