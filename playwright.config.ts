@@ -1,5 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const mobileChrome = devices['Pixel 5'];
+
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
@@ -34,7 +36,12 @@ export default defineConfig({
     },
     {
       name: 'mobile-chrome',
-      use: { ...devices['Pixel 5'] },
+      use: {
+        ...mobileChrome,
+        // Chromium can divide a cross-site iframe viewport by the emulated DPR
+        // when the browser runs at a different scale (Playwright #44446).
+        launchOptions: { args: [`--force-device-scale-factor=${mobileChrome.deviceScaleFactor}`] },
+      },
     },
     {
       name: 'mobile-safari',
