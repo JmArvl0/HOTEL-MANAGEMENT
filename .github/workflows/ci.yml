@@ -102,3 +102,4 @@ jobs:
           node scripts/stay-rules-db-test.mjs
           node scripts/guest-request-work-order-db-test.mjs
           node scripts/maintenance-request-room-db-test.mjs
+          node scripts/integration-outbox-db-test.mjs
