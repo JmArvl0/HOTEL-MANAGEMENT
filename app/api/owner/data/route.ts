@@ -1,3 +1,4 @@
+import { activityResponse } from "@/lib/activity-data";
 import { loadOversight } from "@/lib/owner-oversight-data";
 import { publicJson } from "@/lib/server-errors";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
@@ -16,19 +17,6 @@ type Row = Record<string, unknown>;
 const activeMaintenance = new Set(["open", "assigned", "in_progress", "waiting_parts", "deferred"]);
 const localDate = (value: unknown, timeZone: string) => value ? new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(String(value))) : "";
 const sum = (rows: Row[], key: string) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
-
-function redactPartyAudit(snapshot: unknown) {
-  if (!snapshot || typeof snapshot !== "object") return snapshot;
-  const row = snapshot as Row;
-  if (!Array.isArray(row.members)) return snapshot;
-  return { ...row, members: row.members.map(member => {
-    if (!member || typeof member !== "object") return member;
-    const details = { ...member };
-    delete details.dateOfBirth;
-    delete details.verifiedAgeYears;
-    return details;
-  }) };
-}
 
 export async function GET(request: Request) {
   const context = await guardOwner();
@@ -96,15 +84,7 @@ export async function GET(request: Request) {
         })),
       } });
     }
-    if (section === "audit" || section === "security") {
-      let query = db.from("audit_logs").select("id,user_id,action,entity_type,entity_id,before_data,after_data,ip_address,created_at").order("created_at", { ascending: false }).limit(150);
-      if (section === "security") query = query.or("action.ilike.admin_%,action.ilike.owner_%,action.ilike.%recovery%,action.ilike.%password%,action.ilike.%role%,action.ilike.%status%");
-      const { data, error } = await query;
-      if (error) throw error;
-      return publicJson({ data: data.map(row => row.action === "reservation_party_update"
-        ? { ...row, before_data: redactPartyAudit(row.before_data), after_data: redactPartyAudit(row.after_data) }
-        : row) });
-    }
+    if (section === "audit" || section === "security") return activityResponse(request, db, "owner", section);
     if (section === "exceptions") {
       // Embed only the display fields. A bounded page never needs an unbounded IN list.
       // The ungenerated client infers arrays even for these to-one foreign keys.

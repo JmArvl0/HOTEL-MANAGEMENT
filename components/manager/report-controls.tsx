@@ -30,7 +30,7 @@ export function ReportFilters({ data, applied, close, apply }: Props & { apply: 
     <form id={id} className="staff-task-form" onSubmit={event => { event.preventDefault(); if (valid) apply(draft); }}>
       <strong>Hotel-wide period</strong>
       <div className="hr-pair">{(["from", "through"] as const).map(key => <label key={key}>{key === "from" ? "From" : "Through"}
-        <input type="date" required max={last} value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })} />
+        <input type="date" required data-today={data.calendarToday} max={last} value={draft[key]} onChange={event => setDraft({ ...draft, [key]: event.target.value })} />
       </label>)}</div>
       <small role={valid ? undefined : "alert"}>Choose 1–90 completed days through {dateLabel(last)}, inclusive.</small>
       <strong>Bookings &amp; rooms only</strong>

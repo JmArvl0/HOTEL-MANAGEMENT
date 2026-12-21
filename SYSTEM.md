@@ -2257,11 +2257,23 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   (role / status / recovery-required / department / search over the loaded rows, with a clear-filters
   empty state and a showing-count footer — same pattern as the approvals queue) plus
   summary cards (Accounts on record / Active / Suspended / Recovery required / Staff; the
-  status and recovery cards activate the matching selects). The other governance modules follow
-  the same presentation layer (all client-side over loaded rows, no API change): **Room
-  Configuration** shows summary cards, type/wing/status filters, search, and badges for
-   administrative + read-only operational/housekeeping state; **Audit Logs** and **Security
-   events** share one `AuditView` (cards, action/entity filters, search, `en-PH` formatted timestamps);
+  status and recovery cards activate the matching selects). **Haven Activity** is the shared read-only Owner and Admin workspace for Audit Logs
+  and Security events. Each role's guarded data route reads the audit index for the last
+  24 hours, 7 or 30 hotel days, or an inclusive custom range of up to 31 days. Owner sees
+  system history. Admin retains the administrative and authentication action scope.
+  Security narrows each scope to authentication, recovery, access and configuration.
+  Login and OTP verification failures count attempts. The full-period totals remain
+  separate from filtered results. Each interval includes a total and a breakdown by
+  permitted category after applying filters and before selecting the interval.
+  Compare adds only counts for the preceding period with the same filters and a
+  matching hotel clock cutoff for a partial last day. Legend visibility affects only
+  the graph. Changes between breakdown and total need no further data read.
+  The server fetches details for the five visible events only. Return allowlisted
+  field differences and screened reasons. IP addresses are Owner-only. Actor labels
+  use the current directory, with guests anonymized. No raw snapshots reach this view.
+  The overview summaries remain separate from this paginated read.
+  **Room Configuration** shows summary cards, type/wing/status filters, search, and badges for
+  administrative and read-only operational/housekeeping state.
   **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue as role cards with
   capability chips; **Hotel Policies** groups the raw policy columns into labeled, formatted
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under

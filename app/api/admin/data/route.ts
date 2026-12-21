@@ -1,3 +1,4 @@
+import { activityResponse, adminActions } from "@/lib/activity-data";
 import { emailConfigured } from "@/lib/email";
 import { logServerError, publicJson } from "@/lib/server-errors";
 
@@ -18,9 +19,9 @@ export async function GET(request:Request){const context=await guardAdmin();if(a
  if(section==="roles")return publicJson({data:ROLE_CAPABILITIES});
   if(section==="password_resets"){const{data,error}=await db.from("password_reset_logs").select("id,user_id,email,ip_address,otp_verified,selfie_url,status,created_at,completed_at").order("created_at",{ascending:false}).limit(100);if(error){if(error.code==="42P01")return publicJson({data:[]});throw error}return publicJson({data:(data??[]).map(row=>{const r=row as Record<string,unknown>;const{selfie_url,...rest}=r;return{...rest,has_selfie:typeof selfie_url==="string"&&selfie_url.length>0}})});}
  if(section==="system")return publicJson({data:await systemHealth(db)});
- const{data:audit,error:auditError}=await db.from("audit_logs").select("id,user_id,action,entity_type,entity_id,before_data,after_data,created_at").or("action.ilike.admin_%,action.ilike.security_%,action.ilike.otp_%,action.ilike.smtp_%,action.ilike.auth_%,action.eq.account_recovery_completed,action.eq.change_own_password").order("created_at",{ascending:false}).limit(section==="overview"?8:100);
+ if (section === "audit" || section === "security") return activityResponse(request, db, "admin", section);
+ const{data:audit,error:auditError}=await db.from("audit_logs").select("id,action,entity_type,created_at").or(adminActions).order("created_at",{ascending:false}).limit(section==="overview"?8:100);
  if(auditError)throw auditError;
- if(section==="audit"||section==="security")return publicJson({data:audit??[]});
  const since=new Date(Date.now()-24*60*60*1000).toISOString();
  const[usersResult,typesResult,roomsResult,tokensResult,failedResult]=await Promise.all([
   db.from("user_accounts").select("role,active,account_status,recovery_required"),

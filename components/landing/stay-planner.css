@@ -65,11 +65,8 @@ html:has(.stay-planner[open]) { overflow: hidden; }
 .planner-dates :is(time, strong) { font-size: clamp(14px, 4vw, 16px); font-weight: 550; }
 .stay-planner .planner-dates button:disabled { color: #52645d; }
 .stay-planner button[aria-pressed="true"], .stay-planner .planner-submit { background: var(--pine); color: white; }
-.stay-planner .stay-calendar-grid { gap: 2px 0; margin-top: 6px; }
-.stay-planner .stay-calendar-grid span { color: #626663; padding: 0; }
-.stay-planner .stay-calendar-grid span:nth-child(-n+7) { padding-bottom: 4px; }
-.stay-planner .stay-calendar-grid button { min-height: 42px; font-size: 15px; }
-.stay-planner .stay-calendar-grid .in-range, .stay-planner .planner-guests button { background: var(--wash); }
+.stay-planner .hc-calendar { --hc-ink: var(--pine); --hc-paper: #fffefa; --hc-wash: var(--wash); --hc-muted: #52645d; --hc-line: #d6ddd7; --hc-accent: var(--pine); }
+.stay-planner .planner-guests button { background: var(--wash); }
 .stay-planner .planner-guests { margin-block: 18px; font-weight: 500; }
 .planner-guests span { margin-right: auto; }
 .planner-guests strong { min-width: 44px; text-align: center; }
@@ -84,7 +81,6 @@ html:has(.stay-planner[open]) { overflow: hidden; }
   .stay-planner form { padding-block: 12px; }
   .planner-summary { margin: 2px 0 10px; }
   .planner-dates { margin-bottom: 4px; }
-  .stay-planner .stay-calendar-grid button { min-height: 36px; }
   .stay-planner .planner-guests { margin-block: 10px; }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -93,8 +89,3 @@ html:has(.stay-planner[open]) { overflow: hidden; }
   .stay-planner button:enabled:active { transform: scale(.97); }
   @keyframes planner-arrive { from { opacity: 0; transform: translateY(10px); } }
 }
-
-/* Live prices inside the planner calendar (see stay-calendar.css). */
-.stay-planner .stay-calendar-grid button .stay-day { padding: 0; color: inherit; }
-.stay-planner .stay-calendar-grid button.has-night { min-height: 48px; }
-.stay-planner .stay-calendar-grid button.has-night small { font-size: 10.5px; }

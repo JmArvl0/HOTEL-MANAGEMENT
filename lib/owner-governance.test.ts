@@ -144,6 +144,8 @@ describe("real executive reporting", () => {
 
   it("shows real security records and states its telemetry limitation", () => {
     expect(ownerData).toContain("audit_logs");
-    expect(ownerDashboard).toContain("no fabricated threat telemetry");
+    expect(ownerData).toContain('activityResponse(request, db, "owner", section)');
+    expect(ownerDashboard).toContain('<HavenActivity role="owner"');
+    expect(read("components/activity/haven-activity.tsx")).toContain("Recorded events only");
   });
 });

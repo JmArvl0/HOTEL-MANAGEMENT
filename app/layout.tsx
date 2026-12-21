@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { HavenDatePickers } from "@/components/ui/haven-date-pickers";
 import "./globals.css";
 import "./guest-booking.css";
 import "./responsive.css";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           it while parsing <body>, still before first paint. */}
       <div hidden dangerouslySetInnerHTML={{ __html: `<script>${themeScript}</script>` }} />
       {children}
+      <HavenDatePickers />
     </body>
   </html>;
 }

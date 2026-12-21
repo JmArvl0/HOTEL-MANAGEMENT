@@ -160,6 +160,7 @@ export function BookingSearchForm({
           id={`${id}-checkin`}
           name="checkIn"
           type="date"
+          data-today={today}
           min={today}
           value={checkIn}
           onInput={changeCheckIn}
@@ -176,6 +177,7 @@ export function BookingSearchForm({
           id={`${id}-checkout`}
           name="checkOut"
           type="date"
+          data-today={today}
           min={earliestCheckout}
           value={checkOut}
           onInput={(event) => setCheckOut(event.currentTarget.value)}

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// Admin governance views (rooms, audit/security, policy): the summary cards,
+// Admin governance views (rooms, policy): the summary cards,
 // filters, and footer all count the same loaded rows, card clicks drive the
 // existing filters, and the policy view groups and formats the raw columns.
 // Pure render; no fetches.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { AuditView, normalizeRoleCapabilities, PasswordResetAuditView, PolicyView, RolesView, RoomsView, SecurityConfigView } from "./admin-dashboard-client";
+import { normalizeRoleCapabilities, PasswordResetAuditView, PolicyView, RolesView, RoomsView, SecurityConfigView } from "./admin-dashboard-client";
 import type { RecordItem } from "@/lib/types";
 
 // The dashboard module imports panels that read layout/motion APIs jsdom lacks.
@@ -26,12 +26,6 @@ const rooms: RecordItem[] = [
   { id: "r1", number: "101", floor: 1, type: "Deluxe King", wing: "north", administrative_designation: null, administratively_active: true, status: "occupied", housekeeping: "clean" },
   { id: "r2", number: "102", floor: 1, type: "Deluxe Twin", wing: "north", administrative_designation: "Corner room", administratively_active: false, status: "available", housekeeping: "inspection" },
   { id: "r3", number: "201", floor: 2, type: "Premier Suite", wing: "south", administrative_designation: null, administratively_active: true, status: "dirty", housekeeping: "cleaning" },
-];
-
-const events: RecordItem[] = [
-  { id: "a1", created_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(), action: "admin_create_user", entity_type: "user_account", entity_id: "u-9" },
-  { id: "a2", created_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(), action: "account_recovery_completed", entity_type: "user_account", entity_id: "u-2" },
-  { id: "a3", created_at: new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString(), action: "admin_create_user", entity_type: "room", entity_id: "rm-8" },
 ];
 
 const policy = {
@@ -101,40 +95,6 @@ describe("RoomsView", () => {
     const search = screen.getByLabelText("Search rooms");
     const firstSelect = document.querySelector(".approval-filters .haven-select-trigger")!;
     expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-});
-
-describe("AuditView", () => {
-  it("summarizes the event stream and filters by action and search", async () => {
-    render(<AuditView security={false} rows={events} />);
-    expect(screen.getByRole("heading", { name: "Administrative audit" })).toBeTruthy();
-    const summary = screen.getByRole("group", { name: "Audit summary" });
-    expect(within(summary).getByText("Events on record")).toBeTruthy();
-    expect(within(summary).getByText("Last 24 hours").nextElementSibling?.textContent).toBe("1");
-    expect(within(summary).getByText("Action types").nextElementSibling?.textContent).toBe("2");
-    expect(screen.getByText("Showing 3 of 3 events")).toBeTruthy();
-    await chooseHaven("Filter by action", "admin create user");
-    expect(tableRows()).toHaveLength(2);
-    await chooseHaven("Filter by action", "All actions");
-    fireEvent.change(screen.getByLabelText("Search events"), { target: { value: "u-2" } });
-    await waitFor(() => expect(tableRows()).toHaveLength(1));
-    fireEvent.change(screen.getByLabelText("Search events"), { target: { value: "nothing" } });
-    expect(await screen.findByText("No events match these filters")).toBeTruthy();
-    fireEvent.click(screen.getByText("Clear filters"));
-    await waitFor(() => expect(tableRows()).toHaveLength(3));
-  });
-
-  it("places search first in the toolbar, ahead of the filter selects", () => {
-    render(<AuditView security={false} rows={events} />);
-    const search = screen.getByLabelText("Search events");
-    const firstSelect = document.querySelector(".approval-filters .haven-select-trigger")!;
-    expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("frames the same stream as security events", () => {
-    render(<AuditView security rows={events} />);
-    expect(screen.getByRole("heading", { name: "Security and account events" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Audit summary" })).toBeTruthy();
   });
 });
 

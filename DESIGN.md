@@ -63,9 +63,14 @@ Guest reviews in the booking flow use `components/booking/booking-trust`: amber
 stars (#b45309), a Playfair score, white 12px cards, a sideways snap row on
 phones. Ways to pay sit under the booking terms as small bordered chips with the
 GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
-The stay calendar shows each day's lowest nightly rate under the date (10.5px,
-pine green) and “Full” in amber with the date struck through; day cells grow to
-50px rounded squares when prices are on and a one-line legend sits above Cancel.
+Use the shared CompactCalendar for date, month and local date-time fields.
+The field opens one anchored month with a year shortcut in either theme.
+Keep empty values unselected. Leave form names, date limits, required fields
+and typed entry on the original controls. Keep time-only controls separate.
+The booking form and homepage planner use the same grid with range endpoints,
+a lighter middle and 50px cells for prices. Show each night's lowest price
+in green and “Full” in amber with the date struck through. Keep the
+availability legend above Cancel in the search picker.
 Booking flow accessibility floor (2026-12-19): `components/booking/booking-a11y.css`
 is loaded by every booking page; it stops motion under reduced motion and keeps
 header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
@@ -305,7 +310,7 @@ use CMS photos, categories and supporting captions. See
 
 **Public hotel and Website Content (2026-11-11).** The hero places Playfair
 display copy over a representative photo. The light Inter booking form sits
-below the image. Its native dialog presents a date range without clipping, and
+below the image. Its anchored calendar presents a date range without clipping, and
 the room cards retain the search intent. Location now follows the supplied
 photo/map/highlights reference described above. The account handoff
 places the room, dates and party size above the form, with secondary details in a
@@ -826,8 +831,21 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   row with equal columns. ≤1000px → 2 columns, with an odd last card spanning the full row
   so nothing dangles; ≤480px → 1 column. Zero is a valid value and renders; the workspace
   loading gate means no false zeros while fetching.
+- **Haven Activity (2W)** shares the read-only Audit trail and Security events screens
+  between Owner and Admin. Keep full-period cards separate from the filtered timeline
+  and selected interval. Default to Breakdown, with an interactive legend and distinct
+  line patterns for the permitted categories. Keep curves within measured counts.
+  Total activity combines the filtered series. Compare shows one metric across
+  adjacent periods on a shared scale. Place a thin guide behind the curves and show
+  counts together below them. For coincident points, select the interval before
+  choosing a category. Support tap, keyboard and a compact interval picker.
+  Keep Custom inline below the period controls. Pair direct date entry with a
+  14-day strip, inclusive count, hotel time zone and explicit Apply and Cancel.
+  Use desktop Inbox and mobile Focus for the current period only.
+  Keep before and after values together. Distinguish failed attempts from verified
+  attribution, missing evidence from unchanged fields and unavailable reads from zero.
 - **Admin governance modules use the same vocabulary** (2026-09-24): Users & Staff, Room
-  Configuration, Audit Logs, Security, and Admin Reports all lead with the card strip
+  Configuration and Admin Reports all lead with the card strip
   (clickable where a filter exists), and the shared filter-toolbar / table-badge / footer /
   clear-filters-empty-state kit from Users & Staff is the pattern for every admin table.
   Roles & Permissions renders role cards with capability chips; Hotel Policies groups the
