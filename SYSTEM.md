@@ -2286,17 +2286,23 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   field differences and screened reasons. IP addresses are Owner-only. Actor labels
   use the current directory, with guests anonymized. No raw snapshots reach this view.
   The overview summaries remain separate from this paginated read.
-  **Room Configuration** shows summary cards, type/wing/status filters, search, and badges for
-  administrative and read-only operational/housekeeping state.
+  **Haven Spaces (3B)** groups physical rooms by floor. Admin uses the same guarded
+  catalog roster and versioned editor as Manager and Owner. Search and filters cover
+  floor, type, wing and administrative status. Operational state remains read-only.
+  Stay and hold indicators restrict edits without treating overlapping assignment
+  and reservation records as distinct bookings. Review the changed fields and reason
+  before saving. The room-type gallery filters publication, pending rates and
+  archive state independently of physical room availability.
   **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue in a read-only
   two-role comparison. Matching capability labels appear once in the shared list.
   Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies** groups the raw policy columns into labeled, formatted
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
   "Additional settings" so schema additions are never hidden); **Admin Reports** summarizes the
   overview payload (six cards, an accounts-by-role table with shares, a configuration summary).
-  The Admin landing overview is a compact governance desk with account, security, and
-  confirmed system review signals, selected evidence and source-module links, a technical
-  posture summary, and recent audit activity. It derives account review counts from the
+  **Haven Command (3A)** prioritizes Admin account, security and service signals.
+  It reuses Pulse checks and the Admin audit endpoint for 24-hour and seven-day
+  activity, interval records and period comparisons. The chart uses the overview
+  timestamp as its cutoff. It derives account review counts from the
   Users & Staff register and counts recorded sign-in/OTP failures over the last 24 hours.
   System Health is fetched independently; failed or unknown probes stay visibly unknown
   and do not suppress available account evidence. The queue is read-only; actions remain
@@ -2411,7 +2417,7 @@ informational; separate count badges beneath search filter submissions), and the
 review, Needs revision, Acknowledged and Total reports control the status filter directly). The **admin
 governance modules** follow the same pattern: Users & Staff (Active / Setup pending / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
-inactive clickable onto the status filter; Rooms on record / Room types / Floors
+inactive and Rooms on record control the status filter, Room types and Floors
 informational), and Admin Reports (six informational cards over the overview metrics).
 Reference/summary
 surfaces (Guests, the Manager performance-report page, Insights, HAVEN AI, Room Types,

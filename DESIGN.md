@@ -1188,6 +1188,17 @@ remote-only migrations together in Differences. Keep dates marked when
 approximate. Wrap identifiers and names on mobile. Confirm a reminder run or
 retry before sending and keep its returned outcome with the job.
 
+### Haven Command and Spaces (3A–3B)
+
+Keep urgent evidence and its source action together on the Admin dashboard.
+Use the existing Pulse service vocabulary. Show the audit timeline and latest
+events for the same period. Keep unknown checks separate from confirmed alerts.
+
+For room configuration, group by floor and show occupancy and housekeeping
+apart from inventory status. Explain restricted edits before confirmation.
+Show changed fields only in the review. Keep catalog publication, rate review
+and archived states explicit and label illustrative cover photography.
+
 ## 21. Canonical severity color code (2026-09-26)
 
 One vocabulary everywhere — red is crucial, amber is attention, green is

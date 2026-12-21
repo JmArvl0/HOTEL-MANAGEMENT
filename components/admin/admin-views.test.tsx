@@ -38,7 +38,7 @@ const policy = {
   self_service_modification_days: 2, early_check_in_allowed: false, housekeeping_inspection_required: true,
 };
 
-const tableRows = () => Array.from(document.querySelectorAll<HTMLTableRowElement>("table tbody tr"));
+const roomCards = () => Array.from(document.querySelectorAll<HTMLElement>("article.hs-room"));
 // HavenSelect is a button + listbox (not a native select): open the trigger,
 // then click the option by its visible label.
 const triggerFor = (name: string) => screen.getByRole("button", { name });
@@ -62,11 +62,11 @@ describe("RoomsView", () => {
     expect(inactiveCard.querySelector("b")?.textContent).toBe("1");
     expect(within(summary).getByText("Room types").nextElementSibling?.textContent).toBe("3");
     expect(within(summary).getByText("Floors").nextElementSibling?.textContent).toBe("2");
-    // Card == filter: clicking the inactive card narrows the table to room 102.
+    // Card == filter: clicking the inactive card narrows the directory to room 102.
     fireEvent.click(inactiveCard);
     expect(inactiveCard.getAttribute("aria-pressed")).toBe("true");
-    expect(tableRows()).toHaveLength(1);
-    expect(within(tableRows()[0]).getByText("102")).toBeTruthy();
+    expect(roomCards()).toHaveLength(1);
+    expect(within(roomCards()[0]).getByText("102")).toBeTruthy();
     expect(screen.getByText("Showing 1 of 3 rooms")).toBeTruthy();
   });
 
@@ -78,24 +78,24 @@ describe("RoomsView", () => {
     expect(screen.getByText("occupied")).toBeTruthy();
     expect(screen.getByText("inspection")).toBeTruthy();
     await chooseHaven("Filter by room type", "Deluxe King");
-    expect(tableRows()).toHaveLength(1);
+    expect(roomCards()).toHaveLength(1);
     await chooseHaven("Filter by room type", "All types");
     await chooseHaven("Filter by wing", "south");
-    expect(tableRows()).toHaveLength(1);
-    expect(within(tableRows()[0]).getByText("201")).toBeTruthy();
+    expect(roomCards()).toHaveLength(1);
+    expect(within(roomCards()[0]).getByText("201")).toBeTruthy();
     await chooseHaven("Filter by wing", "All wings");
     fireEvent.change(screen.getByLabelText("Search rooms"), { target: { value: "corner" } });
-    await waitFor(() => expect(tableRows()).toHaveLength(1));
+    await waitFor(() => expect(roomCards()).toHaveLength(1));
     fireEvent.change(screen.getByLabelText("Search rooms"), { target: { value: "no such room" } });
     expect(await screen.findByText("No rooms match these filters")).toBeTruthy();
     fireEvent.click(screen.getByText("Clear filters"));
-    await waitFor(() => expect(tableRows()).toHaveLength(3));
+    await waitFor(() => expect(roomCards()).toHaveLength(3));
   });
 
   it("places search first in the toolbar, ahead of the filter selects", () => {
     render(<RoomsView rows={rooms} configure={() => {}} />);
     const search = screen.getByLabelText("Search rooms");
-    const firstSelect = document.querySelector(".approval-filters .haven-select-trigger")!;
+    const firstSelect = document.querySelector(".hs-tools .haven-select-trigger")!;
     expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

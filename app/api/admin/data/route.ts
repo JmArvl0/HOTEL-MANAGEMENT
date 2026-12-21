@@ -13,6 +13,7 @@ import { ROLE_CAPABILITIES } from "@/lib/admin";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
 import { automationRunStatus, deploymentBuildStatus, compareMigrations, type SystemHealth } from "@/lib/system-health";
 import { xenditConfigured } from "@/lib/xendit";
+import { readAllRows } from "@/lib/read-all-rows";
 import { countAccountReviews } from "@/lib/admin-overview";
 
 export async function GET(request:Request){const context=await guardAdmin();if(adminGuardFailed(context))return context;const section=new URL(request.url).searchParams.get("section")??"overview";const db=context.client;
@@ -24,20 +25,33 @@ export async function GET(request:Request){const context=await guardAdmin();if(a
  if(section==="password_resets")return resetAuditResponse(request,db);
  if(section==="system")return publicJson({data:await systemHealth(db)}, { headers: { "Cache-Control": "private, no-store" } });
  if (section === "audit" || section === "security") return activityResponse(request, db, "admin", section);
- const{data:audit,error:auditError}=await db.from("audit_logs").select("id,action,entity_type,created_at").or(adminActions).order("created_at",{ascending:false}).limit(section==="overview"?8:100);
- if(auditError)throw auditError;
- const since=new Date(Date.now()-24*60*60*1000).toISOString();
- const[usersResult,typesResult,roomsResult,tokensResult,failedResult]=await Promise.all([
-  db.from("user_accounts").select("role,active,account_status,recovery_required"),
-  db.from("room_types").select("active"),
-  db.from("rooms").select("administratively_active"),
-  db.from("account_recovery_tokens").select("id,used_at,expires_at"),
-  db.from("audit_logs").select("id",{count:"exact",head:true}).in("action",["auth_login_failed","otp_verification_failed"]).gte("created_at",since),
- ]);
- for(const result of[usersResult,typesResult,roomsResult,tokensResult,failedResult])if(result.error)throw result.error;
- const all=usersResult.data??[],types=typesResult.data??[],rooms=roomsResult.data??[],tokens=tokensResult.data??[];
- const roleCounts=Object.fromEntries(Object.keys(ROLE_CAPABILITIES).map(role=>[role,all.filter(user=>user.role===role).length]));
- const now=Date.now();return publicJson({data:{metrics:{activeUsers:all.filter(x=>x.active).length,inactiveUsers:all.filter(x=>!x.active).length,staffAccounts:all.filter(x=>x.role!=="guest").length,guestAccounts:all.filter(x=>x.role==="guest").length,...countAccountReviews(all),failedAuthEvents24h:failedResult.count??0,roomTypes:types.length,inactiveRoomTypes:types.filter(x=>!x.active).length,inactiveRooms:rooms.filter(x=>!x.administratively_active).length,activeRecoveryTokens:tokens.filter(x=>!x.used_at&&new Date(x.expires_at).getTime()>now).length},roleCounts,recentAudit:audit??[]}});}
+ const asOf = new Date().toISOString();
+ const since = new Date(Date.parse(asOf) - 86400000).toISOString();
+ try {
+  const [accounts, types, rooms, tokens, failures, audit] = await Promise.all([
+   readAllRows(() => db.from("user_accounts").select("role,active,account_status,recovery_required")),
+   readAllRows(() => db.from("room_types").select("active")),
+   readAllRows(() => db.from("rooms").select("administratively_active")),
+   db.from("account_recovery_tokens").select("id",{count:"exact",head:true}).is("used_at",null).gt("expires_at",asOf),
+   db.from("audit_logs").select("id",{count:"exact",head:true}).in("action",["auth_login_failed","otp_verification_failed"]).gte("created_at",since).lte("created_at",asOf),
+   db.from("audit_logs").select("id,action,entity_type,created_at").or(adminActions).lte("created_at",asOf).order("created_at",{ascending:false}).limit(section==="overview"?8:100),
+  ]);
+  if (tokens.error || failures.error || tokens.count == null || failures.count == null) throw tokens.error ?? failures.error ?? new Error("Missing account counts");
+  if (audit.error && section !== "overview") throw audit.error;
+  const roleCounts = Object.fromEntries(Object.keys(ROLE_CAPABILITIES).map(role => [role, accounts.filter(user=>user.role===role).length]));
+  const metrics = {
+   activeUsers: accounts.filter(x=>x.active).length, inactiveUsers: accounts.filter(x=>!x.active).length,
+   staffAccounts: accounts.filter(x=>x.role!=="guest").length, guestAccounts: accounts.filter(x=>x.role==="guest").length,
+   ...countAccountReviews(accounts), failedAuthEvents24h: failures.count, activeRecoveryTokens: tokens.count,
+   roomTypes: types.length, inactiveRoomTypes: types.filter(x=>!x.active).length,
+   inactiveRooms: rooms.filter(x=>!x.administratively_active).length,
+  };
+  return publicJson({data:{asOf, metrics, roleCounts, recentAudit:audit.data??[], auditUnavailable:!!audit.error}}, {headers:{"Cache-Control":"private, no-store"}});
+ } catch (error) {
+  logServerError("admin.overview", error);
+  return publicJson({error:"Administrative counts could not be verified. Refresh to try again."}, {status:503});
+ }
+}
 
 // System Health section: DB live/latency probe, recent activity counters, and
 // local-vs-remote migration comparison (read via admin_read_migration_ledger,
