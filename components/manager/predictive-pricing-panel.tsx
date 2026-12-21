@@ -159,8 +159,9 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
     highDemand: entry.demandTier === "high"
   }));
 
+  const highDemandDays = chartRows.filter(row => row.highDemand);
   return <>
-    <ForecastHeader title="Demand & Rate Forecast" description="Review suggested nightly rates using occupancy, recent bookings and day of week."
+    <ForecastHeader title="Demand & Rate Forecast"
       period={forecastPeriod(ordered[0]?.targetDate, ordered.at(-1)?.targetDate)}>
       {roomTypes.size > 0 && <label className={styles.control}>Room type
         <select value={room} onChange={event => { setRoomType(event.target.value); ratePage.setPage(1); }}>
@@ -195,6 +196,9 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
             <span><i data-series="rate" />Suggested nightly rate</span>
             <span><i data-series="expected" />Current selling rate</span>
           </div>
+          {highDemandDays.length > 0 && <p className={styles.description}>
+            <strong>High demand</strong> · {highDemandDays.map(row => forecastDay(row.day)).join(", ")}
+          </p>}
           <div className={styles.chart}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chartRows} accessibilityLayer>
@@ -206,16 +210,15 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
                 </defs>
                 <CartesianGrid stroke="var(--forecast-grid)" strokeDasharray="3 4" vertical={false} />
                 <XAxis dataKey="day" tickFormatter={forecastDay} axisLine={false} tickLine={false} minTickGap={12} padding={{ left: 9, right: 9 }} />
-                <YAxis yAxisId="occupancy" domain={[0, 100]} unit="%" width={44} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="rate" orientation="right" tickFormatter={peso} width={67} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="occupancy" domain={[0, 100]} unit="%" width={52} axisLine={false} tickLine={false} />
+                <YAxis yAxisId="rate" orientation="right" tickFormatter={peso} width={80} axisLine={false} tickLine={false} />
                 <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
                   content={props => <ForecastTooltip {...props} units={(name, value) => name.includes("rate") ? peso(value) : `${value}%`} />} />
-                {chartRows.filter(row => row.highDemand).map(row => <ReferenceArea key={row.day} yAxisId="occupancy" x1={row.day} x2={row.day} fill="var(--forecast-actual)" fillOpacity={0.11}
-                  label={row.day === featured.targetDate ? { value: "High demand", position: "insideBottom", fill: "var(--st-text-primary)", fontSize: 10 } : undefined} />)}
+                {highDemandDays.map(row => <ReferenceArea key={row.day} yAxisId="occupancy" x1={row.day} x2={row.day} fill="var(--forecast-actual)" fillOpacity={0.11} />)}
                 <Bar yAxisId="occupancy" dataKey="booked" name="Already booked" fill="var(--forecast-booked)" maxBarSize={19} radius={[4, 4, 0, 0]} isAnimationActive={chartAnimated} />
                 <Area yAxisId="occupancy" type="monotone" dataKey="forecast" name="Expected occupancy" stroke="var(--forecast-actual)" fill={`url(#${fillId})`} strokeWidth={2.5}
                   dot={{ r: 2.4, fill: "var(--forecast-actual)", stroke: "var(--forecast-actual)" }} isAnimationActive={chartAnimated} />
-                <Line yAxisId="rate" dataKey="selling" name="Current selling rate" stroke="var(--forecast-projection)" strokeDasharray="3 4" dot={false} isAnimationActive={false} />
+                <Line yAxisId="rate" dataKey="selling" name="Current selling rate" stroke="var(--forecast-projection)" strokeWidth={2} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
                 <Line yAxisId="rate" type="monotone" dataKey="suggested" name="Suggested nightly rate" stroke="var(--forecast-rate)" strokeWidth={2.2}
                   dot={{ r: 2.4, fill: "var(--st-bg-surface)", stroke: "var(--forecast-rate)" }} isAnimationActive={chartAnimated} />
               </ComposedChart>
@@ -323,7 +326,7 @@ export function RoomTypeDemand({ nights }: { nights: readonly RoomTypeNight[] })
   const dates = [...new Set(nights.map(night => night.date))].sort();
   const cell = (type: string, date: string) => nights.find(night => night.roomType === type && night.date === date);
   const level = (value: number) => value >= 80 ? "high" : value >= 50 ? "moderate" : "low";
-  return <ForecastCard title="Demand by room type" description="How full each room type is per night. Booked rooms are counted per type; expected bookings are shared out by each type's share of rooms.">
+  return <ForecastCard title="Demand by room type">
     <div className={`${styles.table} ${styles.typeDemand}`} tabIndex={0} role="region" aria-label="Occupancy by room type and night">
       <table>
         <thead><tr><th scope="col">Room type</th>{dates.map(date => <th scope="col" key={date}>{forecastDay(date)}</th>)}</tr></thead>

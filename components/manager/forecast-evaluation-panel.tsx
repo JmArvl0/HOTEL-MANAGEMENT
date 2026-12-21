@@ -10,15 +10,14 @@ import { shiftDate } from "@/lib/analytics/types";
 import { ForecastCard, ForecastLegend, ForecastTooltip } from "./forecast-workspace";
 import styles from "./forecast-evaluation-panel.module.css";
 import workspace from "./forecast-workspace.module.css";
-import ForecastHelp from "./forecast-help";
 
 type Evidence = { from: string; through: string; databaseMode: string; rows: EvaluationRow[] };
 
 const METRICS = {
-  occupancy: { label: "Occupancy", horizon: "1 day ahead", inputs: "historical nights", method: "Occupancy at the end of the hotel night, divided by the active room count captured on that hotel date." },
-  housekeeping: { label: "Housekeeping hours", horizon: "1 day ahead", inputs: "timed tasks", method: "Elapsed time of completed checkout cleans, stayover cleans and guest-request tasks. Inspection time and payroll hours are outside this measure." },
-  inventory: { label: "Inventory usage", horizon: "3 full days", inputs: "consumption days", method: "Recorded consumption for one item across the next three full hotel dates. Each item and unit has its own score." }
-} satisfies Record<EvaluationMetric, { label: string; horizon: string; inputs: string; method: string }>;
+  occupancy: { label: "Occupancy", horizon: "1 day ahead", inputs: "historical nights" },
+  housekeeping: { label: "Housekeeping hours", horizon: "1 day ahead", inputs: "timed tasks" },
+  inventory: { label: "Inventory usage", horizon: "3 full days", inputs: "consumption days" }
+} satisfies Record<EvaluationMetric, { label: string; horizon: string; inputs: string }>;
 
 const SERIES = [
   { key: "actual", label: "Actual", dash: undefined },
@@ -65,7 +64,11 @@ function useForecastEvidence(metric: EvaluationMetric, rangeQuery: string, snaps
       try {
         const response = await fetchPublic(`/api/analytics/evaluation?metric=${metric}&${rangeQuery}`, { cache: "no-store", signal: controller.signal });
         const body = await readResponse(response);
-        if (!controller.signal.aborted) setResult({ key: requestKey, data: response.ok ? body?.data ?? null : null });
+        const data: Evidence | null = response.ok ? body?.data ?? null : null;
+        // Demo has no saved runs. Never score illustrative values as measured model performance.
+        if (!controller.signal.aborted) setResult({
+          key: requestKey, data: data?.databaseMode === "demo" ? { ...data, rows: [] } : data
+        });
       } catch {
         if (!controller.signal.aborted) setResult({ key: requestKey, data: null });
       }
@@ -90,6 +93,7 @@ export function ForecastAccuracyPreview({ metric, description, snapshotAt, inven
   const summary = <div>
     {loading ? <p className={workspace.description}>Loading saved comparisons…</p> : !data
       ? <p className={workspace.description}>Saved comparisons are unavailable.</p>
+      : data.databaseMode === "demo" ? <p className={workspace.description}>No saved forecast comparisons in this demo.</p>
       : <><p className={workspace.description}>{modelVersion ? `Saved model ${modelVersion} · ${metric === "inventory" ? "3-day window" : "1 day ahead"}` : "No saved model results in this period."}</p><dl className={workspace.facts}>
           <div><dt>Matched in the last 30 days</dt><dd>{scores.observations}</dd></div>
           {scores.observations >= MIN_MATCHED_PAIRS ? <>
@@ -110,9 +114,9 @@ export function ForecastAccuracyPreview({ metric, description, snapshotAt, inven
             <LineChart data={rows.slice(-14)} accessibilityLayer>
               <CartesianGrid stroke="var(--forecast-grid)" strokeDasharray="3 4" vertical={false} />
               <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={18} axisLine={false} tickLine={false} />
-              <YAxis width={46} unit={errorUnit ? ` ${errorUnit}` : ""} axisLine={false} tickLine={false} />
+              <YAxis width={46} unit={rows[0]?.unit || ""} axisLine={false} tickLine={false} />
               <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
-                content={props => <ForecastTooltip {...props} units={errorUnit} />} />
+                content={props => <ForecastTooltip {...props} units={rows[0]?.unit ?? ""} />} />
               <Line dataKey="actual" name="Actual" stroke="var(--forecast-hours)" strokeWidth={2} isAnimationActive={false} />
               <Line dataKey="predicted" name="HAVEN forecast" stroke="var(--forecast-actual)" strokeWidth={2} isAnimationActive={false} />
               <Line dataKey="baseline" name="7-day average" stroke="var(--forecast-projection)" strokeDasharray="4 4" dot={false} isAnimationActive={false} />
@@ -172,11 +176,9 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
       <header className={styles.header}>
         <div>
           <h3>Forecast Accuracy</h3>
-          <p>See how close past forecasts were to what actually happened.</p>
         </div>
         <button type="button" className="btn btn-soft" disabled={!rows.length} onClick={() => data && exportEvidence(rows, metric, data)}><Download size={16} aria-hidden="true" /> Export CSV</button>
       </header>
-      <ForecastHelp view="evaluation" />
 
       <div className={styles.filters}>
         <div className={styles.field}><label htmlFor={`${filterId}-metric`}>Forecast</label><select id={`${filterId}-metric`} value={metric} onChange={event => { setMetric(event.target.value as EvaluationMetric); setModel(""); setLead(1); }}>
@@ -202,8 +204,8 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
         <div className={styles.empty} role="alert"><strong>Forecast evidence couldn’t load</strong><button type="button" className="btn btn-soft" onClick={() => setRetry(retry + 1)}><RotateCcw size={16} aria-hidden="true" /> Try again</button></div>
       ) : !rows.length ? (
         <div className={styles.empty} role="status">
-          <strong>{data.databaseMode === "demo" ? "Stored forecast history is unavailable in demo mode" : "No saved forecasts for this selection"}</strong>
-          <p>{data.databaseMode === "demo" ? "Evaluation uses forecasts and outcomes from a connected hotel database." : "Daily snapshots build the comparison as target dates close. Choose a wider period or check back after a forecast has elapsed."}</p>
+          <strong>{data.databaseMode === "demo" ? "No saved comparisons in this demo" : "No saved forecasts for this selection"}</strong>
+          <p>{data.databaseMode === "demo" ? "The sample has no saved forecast batches or timestamped actuals. Accuracy and 7-day baseline errors can’t be measured." : "Daily snapshots build the comparison as target dates close. Choose a wider period or check back after a forecast has elapsed."}</p>
         </div>
       ) : <>
         <p className={styles.scope}>{fmtDay(data.from)}–{fmtDay(data.through)} · {metric === "inventory" ? currentMetric.horizon : `${lead} ${lead === 1 ? "day" : "days"} ahead`} · Manila time · {activeModel}</p>
@@ -236,8 +238,8 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartRows} margin={{ top: 10, right: 12, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} stroke="var(--fe-line)" />
-                <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={35} tick={{ fill: "var(--fe-muted)", fontSize: 11 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fill: "var(--fe-muted)", fontSize: 11 }} tickLine={false} axisLine={false} width={38} domain={metric === "occupancy" ? [0, 100] : [0, "auto"]} />
+                <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={35} tick={{ fill: "var(--fe-muted)", fontSize: 14 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: "var(--fe-muted)", fontSize: 14 }} tickLine={false} axisLine={false} width={38} domain={metric === "occupancy" ? [0, 100] : [0, "auto"]} />
                 <Tooltip labelFormatter={fmtDay} formatter={(value: number) => fmt(value, unit)} contentStyle={{ background: "var(--fe-surface)", borderColor: "var(--fe-line)", color: "var(--fe-ink)" }} />
                 {SERIES.map(series => <Line key={series.key} dataKey={series.key} name={series.label} stroke={`var(--fe-${series.key})`} strokeDasharray={series.dash}
                   strokeWidth={2} dot={rows.filter(row => row[series.key] !== null).length <= 2 ? { r: 4 } : false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />)}
@@ -248,6 +250,7 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
 
         <details className={styles.details}>
           <summary>Forecast records <span>{rows.length}</span></summary>
+          {enoughEvidence && <p className={styles.scope}>MAPE {fmt(scores.percentageError, "%")} · {scores.percentageObservations} nonzero results · {scores.zeroActuals} zero results</p>}
           <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Forecast comparison records">
             <table>
               <thead><tr><th scope="col">Forecast for</th><th scope="col">Generated</th><th scope="col">Actual</th><th scope="col">HAVEN forecast</th><th scope="col">7-day average</th><th scope="col">History</th><th scope="col">Data quality</th><th scope="col">Included in accuracy</th></tr></thead>
@@ -260,14 +263,6 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
           </div>
         </details>
       </>}
-
-      <details className={styles.details}>
-        <summary>How we measure accuracy</summary>
-        <p>{currentMetric.method}</p>
-        <p><strong>7-day average (baseline).</strong> HAVEN averages the seven recorded hotel days available before each forecast was made. For inventory, it multiplies that daily average by three.</p>
-        {enoughEvidence && <p><strong>Mean absolute percentage error (MAPE).</strong> {fmt(scores.percentageError, "%")} for the HAVEN forecast across {scores.percentageObservations} nonzero actuals. {scores.zeroActuals > 0 ? `${scores.zeroActuals} actual results of zero still count toward the average error above.` : ""}</p>}
-        <p><strong>Mean absolute error (MAE).</strong> The average amount each forecast was off by. The head-to-head result uses the same dates or windows for both methods. {activeModel && `Model version ${activeModel}. `}HAVEN uses the earliest saved forecast per issuance date, item and model version.</p>
-      </details>
     </article>
   );
 }

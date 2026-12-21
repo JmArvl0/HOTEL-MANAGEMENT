@@ -41,10 +41,11 @@ describe("supply forecast tied to guests", () => {
     expect(forecast.notes.join(" ")).toContain("fewer than 10 guest-nights");
   });
 
-  it("explains the link in plain words", () => {
+  it("shows guest-night figures and limits per-guest quantities to guest-based estimates", () => {
     const guests = { upcoming: [{ date: TODAY, guests: 6 }, { date: "b", guests: 6 }, { date: "c", guests: 6 }], usualPerNight: 2 };
     expect(guestSentence(guests, { basis: "guests", perGuestNight: 1, unit: "pcs", predictedConsumption: 18 }))
-      .toBe("18 guests are booked over the next 3 nights, busier than the 2 a night on recorded days. The forecast follows them: about 1 pcs per guest each night.");
-    expect(guestSentence(guests, { basis: "flat", unit: "pcs", predictedConsumption: 6 })).toContain("uses its average daily use");
+      .toBe("18 booked guest-nights · Usual average 2 guests/night · 1 pcs/guest-night");
+    expect(guestSentence(guests, { basis: "flat", unit: "pcs", predictedConsumption: 6 }))
+      .toBe("18 booked guest-nights · Usual average 2 guests/night");
   });
 });

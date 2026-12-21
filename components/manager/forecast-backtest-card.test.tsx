@@ -34,7 +34,8 @@ describe("ForecastBacktestCard", () => {
     render(<ForecastBacktestCard snapshotAt={null} />);
     expect((await screen.findByText("8 to 30 days ahead")).nextSibling?.textContent).toBe("8 points");
     expect(screen.queryByText("61 to 90 days ahead")).toBeNull();
-    expect(screen.getByText(/88% of estimates had the real occupancy inside/)).toBeTruthy();
+    expect(screen.getByText("Within range beyond 7 days").nextSibling?.textContent).toBe("88%");
+    expect(screen.queryByText("How this was checked")).toBeNull();
   });
 
   it("never shows a score without enough past nights", async () => {

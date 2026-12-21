@@ -33,6 +33,17 @@ describe("forecast evaluation", () => {
     expect(previousWeekBaseline(history, newRun)).toBeNull();
   });
 
+  it("keeps a one-day-ahead occupancy baseline independent of the target and later outcomes", () => {
+    // Each issue date records the preceding closed night. Target is tomorrow.
+    const closed = [10, 20, 30, 40, 50, 60, 70].map((value, i) => run("occupancy", shiftDate(date, -i), value));
+    const current = closed[0].parameters.evaluation!;
+    for (const target of [0, 100]) {
+      const history = collectDailyEvidence([...closed, run("occupancy", shiftDate(date, 1), 90),
+        run("occupancy", shiftDate(date, 2), target), run("occupancy", shiftDate(date, 3), 100)], "occupancy");
+      expect(previousWeekBaseline(history, current)).toBe(40);
+    }
+  });
+
   it("uses first eligible snapshots at the fixed lead and suppresses booked-only values", () => {
     const first = run("occupancy", date, 10);
     const later = run("occupancy", date, 10, 21);

@@ -44,11 +44,18 @@ describe("assessMaintenanceRisk", () => {
       today: TODAY
     });
     expect(four.risks[0].risk).toBe("high");
+    expect(four.history).toHaveLength(13);
+    expect(four.history?.reduce((sum, week) => sum + week.count, 0)).toBe(four.risks[0].incidents90Days);
+    expect(four.history?.filter(week => week.count).map(week => week.date))
+      .toEqual([84, 70, 49, 28].map(days => shiftDate(TODAY, -days)));
 
     const threeIncreasing = assessMaintenanceRisk({
       orders: [-60, -20, -5].map((back) => order({ created_at: `${shiftDate(TODAY, back)}T09:00:00Z` })),
       today: TODAY
     });
+    expect(threeIncreasing.risks[0].frequency).toEqual({ recent: 2, previous: 1, windowDays: 30 });
+    expect(four.risks[0].frequency).toEqual({ recent: 1, previous: 1, windowDays: 30 });
+    expect(four.risks[0].trend).toBe("steady");
     expect(threeIncreasing.risks[0].trend).toBe("increasing");
     expect(threeIncreasing.risks[0].risk).toBe("high");
     expect(threeIncreasing.risks[0].reason).toContain("increasing frequency");

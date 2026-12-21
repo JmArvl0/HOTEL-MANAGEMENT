@@ -137,7 +137,7 @@
 .room-rack .room-calendar-scroll:focus-visible{outline:2px solid var(--dg);outline-offset:3px}
 .room-rack .room-calendar-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
 .room-rack .room-calendar-table th,.room-rack .room-calendar-table td{padding:0;border:0;text-align:left;vertical-align:middle;white-space:normal;height:1px}
-.room-rack .room-calendar-table thead th{position:sticky;top:0;z-index:3;background:var(--ds);padding:12px;border-bottom:1px solid var(--dl);font-size:12px;color:var(--dm)}
+.room-rack .room-calendar-table thead th{position:sticky;top:0;z-index:3;background:var(--ds);padding:12px;border-bottom:1px solid var(--dl);font-size:13px;color:var(--dt)}
 .room-rack .room-calendar-table thead th b,.room-rack .room-calendar-table thead th small{display:block;color:var(--dt);font-weight:600;font-variant-numeric:tabular-nums}
 .room-rack .room-calendar-table thead th[aria-current=date]{background:color-mix(in srgb,var(--dg) 8%,var(--ds));color:var(--dt)}
 .room-rack .room-calendar-table thead th:first-child{left:0;z-index:5}
@@ -146,7 +146,7 @@
 .room-calendar-group .room-group-toggle { position: sticky; left: 10px; }
 .room-rack .room-calendar-group th>span:last-child{margin-left:8px}
 .room-rack .room-calendar-room{display:grid;justify-items:start;gap:4px;width:100%;padding:10px 12px;border:0;background:transparent;color:var(--dt);font:inherit;text-align:left;cursor:pointer}
-.room-rack .room-calendar-room small{font-size:12px;color:var(--dm)}
+.room-rack .room-calendar-room small{font-size:13px;color:color-mix(in srgb,var(--dt) 40%,var(--dm))}
 .room-rack .room-calendar-track{display:grid;position:relative;height:100%;min-height:72px;border-bottom:1px solid var(--dl)}
 .room-rack .room-calendar-day{border-right:1px solid var(--dl);min-height:72px;pointer-events:none}
 .room-rack .room-calendar-day.is-today{background:color-mix(in srgb,var(--dg) 5%,transparent)}
@@ -167,14 +167,15 @@
   border-inline-start: 3px solid var(--stay);
   border-radius: 8px;
   color: var(--dt);
-  font: 500 13px/1.35 var(--font-sans, sans-serif);
+  font: 500 14px/1.4 var(--font-sans, sans-serif);
   cursor: pointer;
 }
 .room-rack .room-calendar-stay[data-stay="checked_in"] { --stay: var(--room-blue); }
 .room-rack .room-calendar-stay[data-stay="checked_out"] { --stay: var(--dm); }
 .room-rack .room-calendar-stay:is(:hover, :focus-visible) { border-color: var(--stay); }
 .room-calendar-stay > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.room-calendar-stay span { color: var(--stay); font-size: 12px; font-weight: 600; }
+.room-rack .room-calendar-stay strong { font-size: 14px; font-weight: 650; }
+.room-rack .room-calendar-stay span { color: color-mix(in srgb, var(--stay) 66%, var(--dt)); font-size: 13px; font-weight: 600; }
 .room-rack .room-calendar-stay:focus-visible,.room-rack .room-calendar-room:focus-visible { outline: 2px solid var(--dg); outline-offset: -2px; }
 .room-rack .room-calendar-unassigned {
   margin-bottom: 12px;
@@ -252,6 +253,8 @@
 /* Front Office list and calendar share one quiet frame and one row-level action. */
 .front-office-workspace .haven-toolbar-label { display: none; }
 .front-office-workspace .haven-search-input input { min-height: 44px; }
+/* Keep the labelled clear button and Escape handler from HavenSearchInput. */
+.front-office-workspace .haven-search-input input::-webkit-search-cancel-button { display: none; }
 
 .front-office-view {
   display: flex;
@@ -460,8 +463,10 @@
   box-shadow: inset 0 3px var(--room-blue);
 }
 .room-calendar-table :is(th,td) { overflow: visible; }
-.room-calendar-room b { font-size: 14px; color: var(--dt); font-weight: 650; }
+.room-calendar-room b { font-size: 15px; color: var(--dt); font-weight: 650; }
 .room-rack .room-calendar-room small { font-weight: 500; }
+.room-calendar .room-condition { font-size: 13px; color: color-mix(in srgb,var(--tone) 74%,var(--dt)); }
+.room-calendar .room-group-toggle span { color: color-mix(in srgb,var(--dt) 40%,var(--dm)); font-size: 13px; }
 .room-rack .room-calendar-room:hover { background: var(--ds2); }
 .calendar-restriction {
   display: grid; place-items: center; color: var(--room-red); font-size: 12px; font-weight: 600;
@@ -589,4 +594,27 @@
   .room-rack .ops-review summary small { display: block; margin: 4px 0 0; }
   .room-rack .calendar-toolbar .front-office-view button { font-size: 11px; padding-inline: 4px; }
   .room-rack .calendar-step button { min-width: 32px; }
+}
+
+/* Calendar focus follows the chosen night across Timeline and Agenda. */
+.room-rack .calendar-context { flex: 1 1 280px; display: grid; gap: 4px; }
+.room-rack .calendar-context strong { color: var(--dt); font-size: 16px; }
+.room-rack .calendar-tools .calendar-context .room-calendar-note { font-size: 14px; color: color-mix(in srgb,var(--dt) 32%,var(--dm)); }
+.room-rack .calendar-tools .front-office-view button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 42px; font-size: 14px; padding-inline: 14px;
+}
+.room-rack .calendar-tools .front-office-view button[aria-pressed=true],
+.room-rack .room-calendar-table thead th[data-selected=true] {
+  background: var(--dt); color: var(--ds); font-weight: 650;
+}
+.room-rack .room-calendar-table thead th[data-selected=true] b { color: inherit; }
+.room-rack .room-calendar-table thead th svg { vertical-align: middle; }
+.room-rack .room-calendar-table thead th,
+.room-rack .room-calendar-room small,
+.room-rack .room-calendar-stay small,
+.room-rack .calendar-days button { font-size: 13px; }
+@media (max-width: 700px) {
+  .room-rack .calendar-tools .front-office-view { width: 100%; }
+  .room-rack .calendar-tools .front-office-view button { flex: 1; min-height: 44px; }
 }

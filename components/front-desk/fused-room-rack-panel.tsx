@@ -681,7 +681,7 @@ export default function FrontOfficeRack({
           {view === "board" && (
             <div className="haven-toolbar-footer">
               <span className="haven-result-count" aria-live="polite">
-                Showing {visibleRooms.length} rooms
+                Showing {visibleRooms.length} {visibleRooms.length === 1 ? "room" : "rooms"}
               </span>
             </div>
           )}

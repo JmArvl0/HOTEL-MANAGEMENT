@@ -65,12 +65,14 @@ export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotA
             {ranges.map(score => <div key={score.key}><dt>{RANGE_LABELS[score.key as keyof typeof RANGE_LABELS]}</dt><dd>{points(score.meanError)}</dd></div>)}
           </dl>
           <details className={frame.details}>
-            <summary>How this was checked</summary>
-            <p>HAVEN ran its forecast again for {backtest.nightsChecked} past nights ({forecastPeriod(backtest.from, backtest.through)}), using only the bookings known at that time. It then compared each estimate with the rooms actually occupied.</p>
-            {week.baselineError !== null && <p>Simply repeating the average of the last 7 nights would be off by {about(week.baselineError)}.</p>}
-            {week.percentageError !== null && <p>Average percentage error (MAPE): {week.percentageError}%. Average occupancy on those nights: {week.averageActual}%.</p>}
-            {insideRange !== null && <p>Beyond 7 days, {insideRange}% of estimates had the real occupancy inside the likely range.</p>}
-            <p>Uses today’s number of rooms ({backtest.activeRooms}) and each booking’s latest dates.</p>
+            <summary>Accuracy figures · {backtest.nightsChecked} nights</summary>
+            <p>{forecastPeriod(backtest.from, backtest.through)} · {backtest.activeRooms} active rooms</p>
+            <dl className={styles.facts}>
+              {week.baselineError !== null && <div><dt>7-day average error</dt><dd>{points(week.baselineError)}</dd></div>}
+              {week.percentageError !== null && <div><dt>MAPE</dt><dd>{week.percentageError}%</dd></div>}
+              {week.averageActual != null && <div><dt>Average occupancy</dt><dd>{week.averageActual}%</dd></div>}
+              {insideRange !== null && <div><dt>Within range beyond 7 days</dt><dd>{insideRange}%</dd></div>}
+            </dl>
           </details>
         </>}
     {onOpen && <button className={styles.textButton} type="button" onClick={onOpen}>
