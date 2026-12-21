@@ -845,11 +845,15 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   Use desktop Inbox and mobile Focus for the current period only.
   Keep before and after values together. Distinguish failed attempts from verified
   attribution, missing evidence from unchanged fields and unavailable reads from zero.
-- **Admin governance modules use the same vocabulary** (2026-09-24): Users & Staff, Room
-  Configuration and Admin Reports all lead with the card strip
-  (clickable where a filter exists), and the shared filter-toolbar / table-badge / footer /
-  clear-filters-empty-state kit from Users & Staff is the pattern for every admin table.
-  Roles & Permissions renders role cards with capability chips; Hotel Policies groups the
+- **Haven Access (2X)** gives Admin and Owner one searchable directory with scoped
+  workload buttons, an Inbox on desktop and one focused profile on mobile. Keep
+  the account identity, access state and consequences next to each action. Show
+  read-only reasons for protected profiles. Keep recovery links out of notifications
+  and history. Use the fixed role catalogue for both profile permissions and the
+  read-only role comparison. Group matching entries once. Show account details by
+  default, with permissions and history on demand. Reset to Details on a new selection.
+- **Admin governance modules** share the workload strip, search-first toolbar,
+  filtered counts and clear-filters empty state. Hotel Policies groups the
   raw columns into labeled stat tiles (times `HH:MM`, booleans Yes/No, basis points as a
    percent) with a fallback group so schema additions are never hidden. Admin CSS lives in
    the `admin-*` block of `app/staff-theme.css` (dark + `.theme-light` mirrors).

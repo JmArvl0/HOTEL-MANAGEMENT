@@ -1,11 +1,14 @@
 "use client";
+import { HavenAccess } from "@/components/access/haven-access";
+import { RolesView } from "@/components/access/role-explorer";
+export { RolesView, normalizeRoleCapabilities } from "@/components/access/role-explorer";
 import { AccountSidebar, governanceGroups } from "@/components/ui/account-sidebar";
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
 import { userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useCallback, useEffect, useRef, useState, type ElementType } from "react"; import { signOut } from "next-auth/react";
-import Image from "next/image"; import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-panel";import { MapPin, Activity, AlertTriangle, BedDouble, Building2, CarTaxiFront, CheckCircle2, CheckSquare, ChevronDown, ClipboardCheck, CircleDollarSign, Clock, Cpu, CreditCard, Crown, Database, FileText, FlaskConical, Globe, HardDrive, HeartPulse, History, Hourglass, Info, KeyRound, Layers, Lock, LogOut, Mail, MailCheck, Pencil, Percent, Receipt, RefreshCw, Search, Send, Settings, Shield, ShieldCheck, Sparkles, Tag, Timer, User, UserCheck, Users, Wrench, CalendarDays, CircleDot } from "lucide-react"; import { ThemeToggle } from "@/components/theme-toggle"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { Modal } from "@/components/ui/Modal"; import type { RecordItem, Role } from "@/lib/types";
+import Image from "next/image"; import ForecastEvaluationPanel from "@/components/manager/forecast-evaluation-panel";import { MapPin, Activity, AlertTriangle, BedDouble, Building2, CarTaxiFront, CheckCircle2, CheckSquare, ChevronDown, ClipboardCheck, Clock, Cpu, CreditCard, Database, FileText, FlaskConical, Globe, HardDrive, HeartPulse, History, Hourglass, Info, KeyRound, Layers, Lock, LogOut, Mail, MailCheck, Pencil, Percent, Receipt, RefreshCw, Search, Send, Settings, Shield, ShieldCheck, Tag, Timer, User, UserCheck, Users, CalendarDays, CircleDot } from "lucide-react"; import { ThemeToggle } from "@/components/theme-toggle"; import { ToastStack, useToasts } from "@/components/ui/toast-stack"; import { SettingsDialog } from "@/components/ui/SettingsDialog"; import { Modal } from "@/components/ui/Modal"; import type { RecordItem, Role } from "@/lib/types";
 import { ProfilePopover } from "@/components/ui/ProfilePopover";
 import { useNotificationSound } from "@/components/ui/sound-toggle";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
@@ -44,10 +47,7 @@ const label = (value: unknown) => String(value ?? "—").replaceAll("_", " ");
 const roleLabel = (role: unknown) => String(role) === "admin" ? "System Administrator" : label(role);
 const requiredText = (msg: string) => (value: unknown) => typeof value === "string" && value.trim() ? null : `${msg} is required`;
 const requiredNumber = (msg: string) => (value: unknown) => { const n = value === "" ? NaN : Number(value); return Number.isFinite(n) ? null : `${msg} is required` };
-const emailField = (msg: string) => (value: unknown) => requiredText(msg)(value) ?? (typeof value === "string" && /^\S+@\S+\.\S+$/.test(value.trim()) ? null : "Enter a valid email address");
 const timeField = (msg: string) => (value: unknown) => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? null : `${msg} must be HH:MM (24-hour)`;
-const ROLE_OPTIONS = [["manager", "Manager"], ["front_desk", "Front desk"], ["housekeeping", "Housekeeping"], ["maintenance", "Maintenance"]].map(([value, optLabel]) => ({ value, label: optLabel }));
-const STATUS_OPTIONS = [["active", "Active"], ["inactive", "Inactive"], ["suspended", "Suspended"]].map(([value, optLabel]) => ({ value, label: optLabel }));
 
 export default function AdminDashboardClient({ user, sessionExpiresAt }: { user: User; sessionExpiresAt?: string | null }) {
   const [section, setSection] = useState<Section>("overview"), [data, setData] = useState<unknown>(null), [loadedSection, setLoadedSection] = useState<Section | null>(null), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState(""), [menu, setMenu] = useState(false), [aiOpen, setAiOpen] = useState(false), [profileOpen, setProfileOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false); const profileBtn = useRef<HTMLButtonElement>(null); const [soundOn, setSoundOn] = useNotificationSound(); const loadRequest = useRef(0);
@@ -61,6 +61,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
 
   const dialogs = useActionDialogs();
 
+  const [creating, setCreating] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -93,7 +94,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
         category: "Actions",
         hint: "Create a new inactive staff account",
         icon: Users,
-        onSelect: () => { void createStaff(); }
+        onSelect: () => { setSection("users"); setCreating(true); }
       },
       {
         id: "action-settings",
@@ -117,7 +118,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
 
   const toastController = useToasts(); const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
 
-  const load = useCallback(async (silent = false) => { const requestedSection = section; const requestId = ++loadRequest.current; if (requestedSection === "audit" || requestedSection === "security" || requestedSection === "website_content" || requestedSection === "website_location" || requestedSection === "room_types" || requestedSection === "transport_services" || requestedSection === "insights") { setLoadedSection(requestedSection); setLoadError(""); setLoading(false); return } if (!silent) { setLoading(true); setLoadError("") } const url = requestedSection === "security_config" ? "/api/admin/security-policy" : `/api/admin/data?section=${requestedSection}`; try { const response = await fetchPublic(url, { cache: "no-store" }), body = await readResponse(response).catch(() => ({})); if (requestId !== loadRequest.current) return; if (!response.ok) throw new Error(body.error ?? "Unable to load administrative data."); setData(body.data); setLoadedSection(requestedSection); setLoadError("") } catch (cause) { if (requestId !== loadRequest.current || silent) return; setLoadError(userMessage(cause, "Unable to reach the administration service. Check your connection and try again.")) } finally { if (requestId === loadRequest.current && !silent) setLoading(false) } }, [section]); useEffect(() => { const timer = setTimeout(() => load(), 0); return () => clearTimeout(timer) }, [load]);
+  const load = useCallback(async (silent = false) => { const requestedSection = section; const requestId = ++loadRequest.current; if (requestedSection === "users" || requestedSection === "audit" || requestedSection === "security" || requestedSection === "website_content" || requestedSection === "website_location" || requestedSection === "room_types" || requestedSection === "transport_services" || requestedSection === "insights") { setLoadedSection(requestedSection); setLoadError(""); setLoading(false); return } if (!silent) { setLoading(true); setLoadError("") } const url = requestedSection === "security_config" ? "/api/admin/security-policy" : `/api/admin/data?section=${requestedSection}`; try { const response = await fetchPublic(url, { cache: "no-store" }), body = await readResponse(response).catch(() => ({})); if (requestId !== loadRequest.current) return; if (!response.ok) throw new Error(body.error ?? "Unable to load administrative data."); setData(body.data); setLoadedSection(requestedSection); setLoadError("") } catch (cause) { if (requestId !== loadRequest.current || silent) return; setLoadError(userMessage(cause, "Unable to reach the administration service. Check your connection and try again.")) } finally { if (requestId === loadRequest.current && !silent) setLoading(false) } }, [section]); useEffect(() => { const timer = setTimeout(() => load(), 0); return () => clearTimeout(timer) }, [load]);
   // System Health re-probes every minute while open; the silent flag keeps the
   // loading state off so the refresh does not blank the cards.
   useEffect(() => { if (section !== "system") return; const timer = setInterval(() => { load(true) }, 60000); return () => clearInterval(timer) }, [section, load]);
@@ -138,61 +139,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
     const interval = window.setInterval(() => { void loadOverviewSystem() }, 60000);
     return () => { active = false; window.clearTimeout(start); window.clearInterval(interval) };
   }, [section]);
-  async function post(url: string, payload: Record<string, unknown>) { const response = await fetchPublic(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }), body = await readResponse(response); if (!response.ok) { notify(body.error ?? "Administrative action failed.", body.outcome === "unknown" ? "warning" : "error"); return null } await load(); return body }
   async function patch(url: string, payload: Record<string, unknown>) { const response = await fetchPublic(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }), body = await readResponse(response); if (!response.ok) { notify(body.error ?? "Configuration update failed.", body.outcome === "unknown" ? "warning" : "error"); return null } await load(); return body }
-  async function createStaff() {
-    const data = await dialogs.askForm({
-      title: "Create staff account",
-      description: "New accounts start inactive and require a secure recovery link to set a password.",
-      submitText: "Create account",
-      fields: [
-        { key: "name", label: "Full name", type: "text", required: true, validation: requiredText("Full name") },
-        { key: "email", label: "Work email", type: "email", required: true, validation: emailField("Work email") },
-        { key: "role", label: "Role", type: "select", required: true, defaultValue: "front_desk", options: ROLE_OPTIONS },
-        { key: "department", label: "Department", type: "text", defaultValue: "front desk", helpText: "Usually matches the assigned role." },
-        { key: "employeeReference", label: "Employee reference (optional)", type: "text" },
-        { key: "reason", label: "Creation reason", type: "textarea", required: true, validation: requiredText("Creation reason") },
-      ],
-    });
-    if (!data) return;
-    const email = String(data.email).trim();
-    const body = await post("/api/admin/users", { name: String(data.name), email, role: String(data.role), department: String(data.department ?? ""), employeeReference: String(data.employeeReference ?? ""), reason: String(data.reason), idempotencyKey: crypto.randomUUID() });
-    if (body) notify(`Staff account created inactive. Initiate recovery for ${email} to set a password.`)
-  }
-  async function userAction(item: RecordItem, action: "status" | "role" | "metadata" | "recovery") {
-    const converting = action === "role" && String(item.role) === "guest";
-    const title = action === "status" ? "Change account status" : converting ? "Convert guest to staff" : action === "role" ? "Change account role" : action === "metadata" ? "Edit account metadata" : "Reset account access";
-    const description = converting ? `${item.name} · ${item.email}. Conversion creates an inactive staff account and a one-hour recovery link; accounts with booking or financial history need the Owner-only history-carrying conversion.` : `${item.name} · ${item.email}`;
-    const reason: FormField = { key: "reason", label: "Reason", type: "textarea", required: true, validation: requiredText("Reason") };
-    let fields: FormField[] = [reason];
-    if (action === "status") fields = [{ key: "status", label: "New status", type: "select", required: true, defaultValue: String(item.account_status), options: STATUS_OPTIONS }, reason];
-    if (action === "role") fields = [
-      { key: "role", label: "New role", type: "select", required: true, defaultValue: converting ? "front_desk" : item.role === "accounting" ? "" : String(item.role), options: ROLE_OPTIONS },
-      ...(converting ? [{ key: "department", label: "Department", type: "text", helpText: "Leave blank to use the department assigned to this role." } as FormField, { key: "employeeReference", label: "Employee reference (optional)", type: "text" } as FormField, { key: "withHistory", label: "Carry existing booking history (Owner only)", type: "checkbox", helpText: "Converts despite holds/reservations; history is preserved and audited. Requires an active Owner session." } as FormField] : []),
-      reason
-    ];
-    if (action === "metadata") fields = [
-      { key: "name", label: "Name", type: "text", required: true, defaultValue: String(item.name ?? ""), validation: requiredText("Name") },
-      { key: "phone", label: "Phone", type: "tel", defaultValue: String(item.phone ?? "") },
-      { key: "department", label: "Department", type: "text", defaultValue: String(item.department ?? "") },
-      { key: "employeeReference", label: "Employee reference", type: "text", defaultValue: String(item.employee_reference ?? "") },
-      reason,
-    ];
-    const data = await dialogs.askForm({ title, description, submitText: "Apply change", fields });
-    if (!data) return;
-    const payload: Record<string, unknown> = { action: converting ? "convert" : action, reason: String(data.reason), version: item.auth_version };
-    if (action === "status") payload.status = String(data.status);
-    if (action === "role") payload.role = String(data.role);
-    if (converting) { payload.expectedEmail = item.email; payload.department = String(data.department ?? ""); payload.employeeReference = String(data.employeeReference ?? ""); payload.withHistory = Boolean(data.withHistory) }
-    if (action === "metadata") {
-      payload.name = String(data.name ?? "");
-      payload.phone = String(data.phone ?? "");
-      payload.department = String(data.department ?? "");
-      payload.employeeReference = String(data.employeeReference ?? "");
-    }
-    const body = await post(`/api/admin/users/${item.id}/action`, payload);
-    if (body && (action === "recovery" || converting)) { await navigator.clipboard.writeText(body.data.recoveryUrl); notify(`${converting ? "Guest converted to inactive staff. " : ""}Recovery link copied. It expires at ${new Date(body.data.expiresAt).toLocaleString()}.`) }
-  }
   async function editRoom(item: RecordItem) {
     const data = await dialogs.askForm({
       title: `Configure room ${item.number}`,
@@ -313,35 +260,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt }: { user:
       groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
       assistantOpen={aiOpen} onExpand={() => setAiOpen(false)} />
-    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => { if (!menu) setAiOpen(false); setMenu(!menu); }}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "A").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel={roleLabel(user.role)} triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><ToastStack controller={toastController} /><div className={`workspace-body admin-workspace admin-section-${section}`} aria-busy={contentLoading}>{section === "audit" || section === "security" ? <HavenActivity role="admin" view={section} onView={setSection} /> : contentLoading ? <HavenSkeletonCard hasHeader /> : loadError ? <HavenErrorAlert title="Administrative data unavailable" body={loadError} action={<button className="btn btn-accent" onClick={() => void load()}>Try again</button>} variant="internal" /> : section === "insights" ? <ForecastEvaluationPanel snapshotAt={null} /> : section === "overview" ? <AdminOverview data={data as Overview} system={overviewSystem} systemState={overviewSystemState} onNavigate={setSection} /> : section === "users" ? <><UsersView rows={rows} create={createStaff} action={userAction} /><WorkforcePanel /></> : section === "rooms" ? <RoomsView rows={rows} configure={editRoom} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="admin" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "security_config" ? <SecurityConfigView item={data as RecordItem} saveSession={saveSessionPolicy} saveOtp={saveOtpPolicy} notify={notify} /> : section === "policy" ? <PolicyView item={data as RecordItem} edit={editPolicy} /> : section === "roles" ? <RolesView data={data} /> : section === "password_resets" ? <PasswordResetAuditView rows={rows} notify={notify} /> : section === "system" ? <SystemHealthView data={data as SystemHealth} onRefresh={() => load()} notify={notify} goSection={(s) => setSection(s)} /> : <Reports data={data as Overview} />}</div></main><AiDrawerEntry role="admin" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
-}
-// Exported for the jsdom render test (users-view.test.tsx). Filters are
-// client-side over the already-loaded rows — same pattern as the
-// approvals toolbar — and the option lists derive from the data so a select
-// never offers a value that isn't there.
-export function UsersView({ rows, create, action }: { rows: RecordItem[]; create: () => void; action: (x: RecordItem, a: "status" | "role" | "metadata" | "recovery") => void }) {
-  const [role, setRole] = useState("all"); const [status, setStatus] = useState("all"); const [recovery, setRecovery] = useState("all"); const [department, setDepartment] = useState("all"); const [search, setSearch] = useState("");
-  const roles = Array.from(new Set(rows.map(item => String(item.role)))); const departments = Array.from(new Set(rows.map(item => String(item.department ?? "")).filter(Boolean)));
-  const visible = sortTableRows(rows.filter(item => (role === "all" || String(item.role) === role) && (status === "all" || String(item.account_status) === status) && (recovery === "all" || (recovery === "required") === Boolean(item.recovery_required)) && (department === "all" || String(item.department ?? "") === department) && [item.name, item.email, item.department, item.employee_reference].some(value => String(value ?? "").toLowerCase().includes(search.toLowerCase()))), item => String(item.name ?? item.email ?? ""));
-  const page = useTablePagination(visible);
-  const clearFilters = () => { setRole("all"); setStatus("all"); setRecovery("all"); setDepartment("all"); setSearch("") };
-  // Snapshot cards reuse the exact filter predicates, so a card count always
-  // equals what its filter shows (card == select == table rows).
-  const counts = { active: rows.filter(item => String(item.account_status) === "active").length, suspended: rows.filter(item => String(item.account_status) === "suspended").length, recovery: rows.filter(item => Boolean(item.recovery_required)).length, staff: rows.filter(item => String(item.role) !== "guest").length };
-  const linkedQueue = status !== "all" ? `status:${status}` : recovery === "required" ? "recovery:required" : undefined;
-  const selectCard = (queue: string) => { const [key, value] = queue.split(":"); if (key === "status") setStatus(value); if (key === "recovery") setRecovery(value) };
-  return <><PageHeader variant="band" eyebrow="Account governance" title="Users and staff accounts" subtitle="Lifecycle, role, metadata, and secure recovery. Business history is never deleted." actions={<button className="btn btn-accent" onClick={create}>Create staff account</button>} />
-    <ModuleSummaryCards ariaLabel="Accounts summary" activeQueue={linkedQueue} onSelect={selectCard} cards={[
-      { label: "Accounts on record", value: rows.length, hint: "Immutable account history", icon: Users, tone: "active" },
-      { label: "Active", value: counts.active, hint: "Enabled accounts", icon: ShieldCheck, tone: "done", queue: "status:active" },
-      { label: "Suspended", value: counts.suspended, hint: "Access suspended", icon: KeyRound, tone: "attention", queue: "status:suspended" },
-      { label: "Recovery required", value: counts.recovery, hint: "Awaiting an access reset", icon: KeyRound, tone: "today", queue: "recovery:required" },
-      { label: "Staff accounts", value: counts.staff, hint: "Operational and governance roles", icon: Users },
-    ]} />
-    <div className="reservation-filters approval-toolbar"><div className="approval-filters">   <HavenSearchInput value={search} onValueChange={setSearch} label="Search accounts" placeholder="Search name, email, department, or reference..." /><div className="haven-filter"><HavenSelect value={role} onChange={setRole} ariaLabel="Filter by role" options={[{ value: "all", label: "All roles" }, ...roles.map(value => ({ value, label: roleLabel(value) }))]} /></div><div className="haven-filter"><HavenSelect value={status} onChange={setStatus} ariaLabel="Filter by status" options={[{ value: "all", label: "All statuses" }, ...STATUS_OPTIONS.map(option => ({ value: option.value, label: option.label }))]} /></div><div className="haven-filter"><HavenSelect value={recovery} onChange={setRecovery} ariaLabel="Filter by recovery state" options={[{ value: "all", label: "All accounts" }, { value: "required", label: "Recovery required" }, { value: "no", label: "No recovery needed" }]} /></div><div className="haven-filter"><HavenSelect value={department} onChange={setDepartment} ariaLabel="Filter by department" options={[{ value: "all", label: "All departments" }, ...departments.map(value => ({ value, label: label(value) }))]} /></div></div></div>
-    <div className="data-panel"><div className="table-scroll"><table aria-label="Staff accounts"><thead><tr>{["Name", "Email", "Role", "Department", "Status", "Recovery", "Version", "Actions"].map(x => <th key={x}>{x}</th>)}</tr></thead><tbody>{page.rows.map(item => <tr key={item.id}><td><strong>{item.name}</strong></td><td>{item.email}</td><td>{roleLabel(item.role)}</td><td>{label(item.department)}</td><td><span className={`badge ${item.account_status}`}>{label(item.account_status)}</span></td><td>{item.recovery_required ? "Required" : "No"}</td><td>{item.auth_version}</td><td><div className="reservation-actions"><button className="table-action" onClick={() => action(item, "metadata")}>Edit</button><button className="table-action" onClick={() => action(item, "role")}>Role</button><button className="table-action" onClick={() => action(item, "status")}>Lifecycle</button><button className="table-action" onClick={() => action(item, "recovery")}>Recovery</button></div></td></tr>)}</tbody></table></div>
-      {visible.length === 0 && <div className="empty"><Search /><h3>No accounts match these filters</h3><p>Try clearing the filters to see every account.</p><button className="table-action" onClick={clearFilters}>Clear filters</button></div>}
-      <TablePagination {...page} onPageChange={page.setPage} noun={`account${rows.length !== 1 ? "s" : ""}`} allTotal={rows.length} note="Every lifecycle, role, and recovery change is server-authorized and audited." /></div></>
+    {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => { if (!menu) setAiOpen(false); setMenu(!menu); }}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "A").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel={roleLabel(user.role)} triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><ToastStack controller={toastController} /><div className={`workspace-body admin-workspace admin-section-${section}`} aria-busy={contentLoading}>{section === "users" ? <><HavenAccess scope="admin" actorId={user.id} creating={creating} setCreating={setCreating} /><WorkforcePanel /></> : section === "audit" || section === "security" ? <HavenActivity role="admin" view={section} onView={setSection} /> : contentLoading ? <HavenSkeletonCard hasHeader /> : loadError ? <HavenErrorAlert title="Administrative data unavailable" body={loadError} action={<button className="btn btn-accent" onClick={() => void load()}>Try again</button>} variant="internal" /> : section === "insights" ? <ForecastEvaluationPanel snapshotAt={null} /> : section === "overview" ? <AdminOverview data={data as Overview} system={overviewSystem} systemState={overviewSystemState} onNavigate={setSection} /> : section === "rooms" ? <RoomsView rows={rows} configure={editRoom} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="admin" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "security_config" ? <SecurityConfigView item={data as RecordItem} saveSession={saveSessionPolicy} saveOtp={saveOtpPolicy} notify={notify} /> : section === "policy" ? <PolicyView item={data as RecordItem} edit={editPolicy} /> : section === "roles" ? <RolesView data={data} /> : section === "password_resets" ? <PasswordResetAuditView rows={rows} notify={notify} /> : section === "system" ? <SystemHealthView data={data as SystemHealth} onRefresh={() => load()} notify={notify} goSection={(s) => setSection(s)} /> : <Reports data={data as Overview} />}</div></main><AiDrawerEntry role="admin" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={adminCommandItems} /></div>
 }
 // Room metadata workspace. Operational state (status, housekeeping) is shown
 // read-only for orientation; the only write path is administrative metadata
@@ -407,20 +326,6 @@ export function PasswordResetAuditView({ rows, notify }: { rows: RecordItem[]; n
 // Audit Logs and Security share one immutable event stream; the section only
 // changes the framing. Filters and cards are client-side over the loaded page
 // of events, same pattern as UsersView.
-// One-line framing per fixed role; the capability lists come from
-// ROLE_CAPABILITIES server-side. Display only — permissions are never edited.
-const ROLE_META: Record<string, { summary: string; Icon: React.ElementType }> = {
-  owner: { summary: "Protected authority over the platform and its administrators", Icon: Crown },
-  admin: { summary: "Governance of accounts, configuration, and policy", Icon: ShieldCheck },
-  manager: { summary: "Operational oversight, approvals, and escalations", Icon: ClipboardCheck },
-  front_desk: { summary: "Reservations, arrival, and departure coordination", Icon: Users },
-  housekeeping: { summary: "Room care, inspection, and maintenance reporting", Icon: Sparkles },
-  maintenance: { summary: "Work orders and technical serviceability", Icon: Wrench },
-  accounting: { summary: "Retired role: duties moved to the Manager and Owner; refunds to Finance", Icon: CircleDollarSign },
-  guest: { summary: "Self-service access to own reservations and requests", Icon: User },
-};
-export const normalizeRoleCapabilities = (data: unknown): [string, string[]][] => { if (!data || typeof data !== "object" || Array.isArray(data)) return []; return Object.entries(data).filter((entry): entry is [string, string[]] => entry[0] in ROLE_META && Array.isArray(entry[1]) && entry[1].every(value => typeof value === "string")).map(([role, values]) => [role, [...values].sort((a, b) => a.localeCompare(b))] as [string, string[]]).sort(([a], [b]) => a.localeCompare(b)) };
-export function RolesView({ data }: { data: unknown }) { const roles = normalizeRoleCapabilities(data); return <><PageHeader variant="band" eyebrow="Controlled catalogue" title="Roles and permissions" subtitle="Review the fixed access catalogue. Admin may assign permitted roles but cannot invent permissions or grant Owner authority." actions={<span className="admin-title-stat"><b>{roles.length}</b> fixed roles</span>} />{roles.length ? <div className="admin-roles-grid">{roles.map(([role, values]) => { const meta = ROLE_META[role]; const Icon = meta?.Icon; return <article className="panel admin-role-card" key={role}><header>{Icon && <span className="admin-role-icon"><Icon size={17} aria-hidden="true" /></span>}<div><h3>{roleLabel(role)}</h3><small>{meta?.summary ?? "Fixed system role"}</small></div><span className="admin-role-count">{values.length}</span></header><ul>{values.map(value => <li key={value}>{value}</li>)}</ul></article> })}</div> : <div className="empty admin-module-empty"><ShieldCheck /><h3>Role catalogue unavailable</h3><p>The permission catalogue could not be read. Refresh the module to try again.</p></div>}</> }
 // Policy display: raw snake_case columns become grouped, labeled, formatted
 // sections. Unknown keys (schema additions) fall into "Additional settings"
 // so nothing is ever hidden. The edit form (editPolicy) is untouched.

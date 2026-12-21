@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Access (local)
+
+[[2026-12-21 - Haven Access 2X]] follows the Custom range commit b988f1e6. Admin and Owner Access changes are local. The initial checkpoint passed 3,722 tests and production build. The follow-up profile and role redesign passed typecheck, scoped lint, 161 focused tests and offline Edge at 320–1350 px. Live RPC and device checks remain open. Isolate the 2X sections of shared notes from Fleet and other concurrent edits.
+
 ## Haven Activity (local)
 
 [[2026-12-21 - Haven Activity 2W]] covers Owner and Admin activity at 72af9e2a. The follow-up Custom range simplification passed isolated focused tests, lint, typecheck and offline Edge. [[2026-12-21 - Compact date pickers]] adds the shared calendar to the app. The earlier 2W checkpoint passed the isolated full suite and production build. The calendar preview covered blank and populated fields in both themes across four screens. Physical mobile, authenticated and database performance checks remain open. Preserve concurrent Fleet and mobile-map work.

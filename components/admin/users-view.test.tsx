@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-// Users & Staff module: the filter toolbar narrows the already-loaded account
-// rows client-side — role, status, recovery, department, and search all agree
-// with the visible table and the footer count, and Clear filters restores
-// everything. Pure render; no fetches.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { UsersView } from "./admin-dashboard-client";
+import { RolesView } from "@/components/access/role-explorer";
+import { HavenAccess } from "@/components/access/haven-access";
+import { accessResponse } from "@/lib/access-data";
 import type { RecordItem } from "@/lib/types";
 
 // The dashboard module imports panels that read layout/motion APIs jsdom lacks.
@@ -23,6 +21,7 @@ if (!window.matchMedia) {
 }
 
 const account = (overrides: Partial<RecordItem>) => ({
+  active: overrides.account_status !== "suspended",
   account_status: "active",
   recovery_required: false,
   auth_version: 1,
@@ -36,13 +35,38 @@ const rows = [
   account({ id: "u4", name: "Dino Tan", email: "dino@haven.test", role: "manager", department: "operations", account_status: "suspended", recovery_required: true }),
 ];
 
-const renderView = () => {
-  const action = vi.fn();
-  render(<UsersView rows={rows} create={() => {}} action={action} />);
-  return action;
+// Drive the actual directory handler against a local query adapter. No database or credentials.
+function directory(records: RecordItem[]) {
+  return { from(table: string) {
+    let matches = table === "user_accounts" ? [...records] : [];
+    const query = {
+      select: () => query, order: () => query,
+      eq(key: string, value: unknown) { matches = matches.filter(r => r[key] === value); return query; },
+      neq(key: string, value: unknown) { matches = matches.filter(r => r[key] !== value); return query; },
+      not(key: string) { matches = matches.filter(r => r[key] != null); return query; },
+      in(key: string, values: string[]) { matches = matches.filter(r => values.includes(String(r[key]))); return query; },
+      or(condition: string) {
+        const clauses = condition.split(",").map(part => part.split('.ilike."%'));
+        matches = matches.filter(row => clauses.some(([field, term]) =>
+          String(row[field] ?? "").toLowerCase().includes(term.slice(0,-2).toLowerCase())));
+        return query;
+      },
+      range(start: number, end: number) { return { data: matches.slice(start, end + 1), count: matches.length }; },
+      then(done: (value: unknown) => void) { done({ count: matches.length }); },
+    };
+    return query;
+  } } as unknown as Parameters<typeof accessResponse>[1];
+}
+const tableRows = () => Array.from(document.querySelectorAll<HTMLButtonElement>(".si-entry"));
+const renderView = async (records = rows, scope: "admin" | "owner" = "admin") => {
+  vi.stubGlobal("fetch", async (url: string) => {
+    const request = new Request("http://localhost" + url);
+    if (url.includes("&account=")) return Response.json({ data: [] });
+    return accessResponse(request, directory(records), scope);
+  });
+  render(<HavenAccess scope={scope} actorId="self" creating={false} setCreating={() => {}} />);
+  await screen.findByText("Accounts on record");
 };
-
-const tableRows = () => Array.from(document.querySelectorAll<HTMLTableRowElement>("table tbody tr"));
 // HavenSelect is a button + listbox (not a native select): open the trigger,
 // then click the option by its visible label.
 const triggerFor = (name: string) => screen.getByRole("button", { name });
@@ -61,14 +85,14 @@ const havenOptions = async (name: string) => {
   return labels;
 };
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("UsersView filters", () => {
-  it("renders every account and derives the role/department options from the data", async () => {
-    renderView();
+describe("Haven Access", () => {
+  it("renders every account and lists the role catalogue and only recorded departments", async () => {
+    await renderView();
     expect(tableRows()).toHaveLength(4);
     expect(await havenOptions("Filter by role")).toEqual(
-      ["All roles", "front desk", "housekeeping", "guest", "manager"],
+      ["All roles", "Owner", "System Administrator", "Manager", "Front Desk", "Housekeeping", "Maintenance", "Accounting", "Guest"],
     );
     const departmentLabels = await havenOptions("Filter by department");
     expect(departmentLabels).toEqual(
@@ -79,59 +103,60 @@ describe("UsersView filters", () => {
   });
 
   it("narrows by role", async () => {
-    renderView();
-    await chooseHaven("Filter by role", "front desk");
-    expect(tableRows()).toHaveLength(1);
+    await renderView();
+    await chooseHaven("Filter by role", "Front Desk");
+    await waitFor(() => expect(tableRows()).toHaveLength(1));
     expect(within(tableRows()[0]).getByText("Ana Reyes")).toBeTruthy();
     expect(screen.getByText("Showing 1 of 4 accounts")).toBeTruthy();
   });
 
   it("narrows by status and by recovery requirement", async () => {
-    renderView();
+    await renderView();
     await chooseHaven("Filter by status", "Suspended");
-    expect(tableRows()).toHaveLength(1);
+    await waitFor(() => expect(tableRows()).toHaveLength(1));
     expect(within(tableRows()[0]).getByText("Dino Tan")).toBeTruthy();
 
     await chooseHaven("Filter by status", "All statuses");
     await chooseHaven("Filter by recovery state", "Recovery required");
-    expect(tableRows()).toHaveLength(1);
+    await waitFor(() => expect(tableRows()).toHaveLength(1));
     expect(within(tableRows()[0]).getByText("Dino Tan")).toBeTruthy();
   });
 
   it("searches name, email, and employee reference case-insensitively", async () => {
-    renderView();
+    await renderView();
     const search = screen.getByLabelText("Search accounts");
     fireEvent.change(search, { target: { value: "ana" } });
     await waitFor(() => expect(tableRows()).toHaveLength(1));
+    expect(tableRows()[0].textContent).toContain("Ana Reyes");
     fireEvent.change(search, { target: { value: "CARLA@MAIL" } });
-    await waitFor(() => expect(tableRows()).toHaveLength(1));
+    await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Carla Cruz"));
     fireEvent.change(search, { target: { value: "FD-001" } });
-    await waitFor(() => expect(tableRows()).toHaveLength(1));
+    await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Ana Reyes"));
     fireEvent.change(search, { target: { value: "no such person" } });
     await waitFor(() => expect(tableRows()).toHaveLength(0));
   });
 
-  it("renders summary cards that match the filter counts and drive the filters", () => {
-    renderView();
+  it("renders summary cards that match the filter counts and drive the filters", async () => {
+    await renderView();
     const summary = screen.getByRole("group", { name: "Accounts summary" });
     // Counts derive from the same predicates as the selects: 3 active, 1
     // suspended, 1 recovery-required, 3 staff among the 4 accounts.
-    expect(within(summary).getByText("Accounts on record").nextElementSibling?.textContent).toBe("4");
+    expect(screen.getByText("Accounts on record").nextElementSibling?.textContent).toBe("4");
     expect(within(summary).getByRole("button", { name: /Active/ }).querySelector("b")?.textContent).toBe("3");
     const suspendedCard = within(summary).getByRole("button", { name: /Suspended/ });
     expect(suspendedCard.querySelector("b")?.textContent).toBe("1");
     expect(within(summary).getByRole("button", { name: /Recovery required/ }).querySelector("b")?.textContent).toBe("1");
-    expect(within(summary).getByText("Staff accounts").nextElementSibling?.textContent).toBe("3");
+    expect(screen.getByText("Staff accounts").nextElementSibling?.textContent).toBe("3");
     // Card == filter: clicking Suspended applies the status filter.
     fireEvent.click(suspendedCard);
     expect(suspendedCard.getAttribute("aria-pressed")).toBe("true");
-    expect(tableRows()).toHaveLength(1);
+    await waitFor(() => expect(tableRows()).toHaveLength(1));
     expect(within(tableRows()[0]).getByText("Dino Tan")).toBeTruthy();
     expect(screen.getByText("Showing 1 of 4 accounts")).toBeTruthy();
   });
 
   it("shows the clear-filters empty state and restores every row", async () => {
-    renderView();
+    await renderView();
     fireEvent.change(screen.getByLabelText("Search accounts"), { target: { value: "no such person" } });
     expect(await screen.findByText("No accounts match these filters")).toBeTruthy();
     fireEvent.click(screen.getByText("Clear filters"));
@@ -139,10 +164,90 @@ describe("UsersView filters", () => {
     expect(screen.getByText("Showing 4 of 4 accounts")).toBeTruthy();
   });
 
-  it("places search first in the toolbar, ahead of the filter selects", () => {
-    renderView();
+  it("places search first in the toolbar, ahead of the filter selects", async () => {
+    await renderView();
     const search = screen.getByLabelText("Search accounts");
-    const firstSelect = document.querySelector(".approval-filters .haven-select-trigger")!;
+    const firstSelect = document.querySelector("#ax-filters .haven-select-trigger")!;
     expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps protected accounts read-only and restricts the Owner list and active count", async () => {
+    const privileged = [
+      account({ id: "a", name: "Admin One", role: "admin", recovery_required: true }),
+      account({ id: "b", name: "Owner Two", role: "owner" }),
+    ];
+    await renderView([...privileged, ...rows], "owner");
+    expect(tableRows()).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Active.*Access enabled/ }).querySelector("b")?.textContent).toBe("1");
+    expect(screen.getByText("Issue setup link")).toBeTruthy();
+    expect(screen.queryByText("Change role")).toBeNull();
+    fireEvent.click(tableRows()[1]);
+    expect(screen.getByText(/Owner access is protected/)).toBeTruthy();
+    expect(screen.queryByText("Change status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Active.*Access enabled/ }));
+    await waitFor(() => expect(tableRows()).toHaveLength(1));
+    expect(tableRows()[0].textContent).toContain("Owner Two");
+  });
+
+  it("pages beyond five accounts and filters the entire directory by department", async () => {
+    await renderView([...rows, account({ id: "u5", name: "Fifth", role: "guest" }),
+      account({ id: "u6", name: "Sixth", role: "admin", department: "Admin" })]);
+    expect(tableRows()).toHaveLength(5);
+    fireEvent.click(within(screen.getByRole("navigation", { name: "accounts pagination" })).getAllByRole("button").at(-1)!);
+    await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Sixth"));
+    expect(screen.getByText(/Only an Owner/)).toBeTruthy();
+    expect(screen.queryByText("Reset access")).toBeNull();
+    await chooseHaven("Filter by department", "operations");
+    await waitFor(() => expect(tableRows()[0]?.textContent).toContain("Dino"));
+    expect(screen.queryByText("Issue setup link")).toBeNull();
+  });
+
+  it("loads history on request only and resets the panel when switching people", async () => {
+    await renderView();
+    const request = vi.spyOn(globalThis, "fetch");
+    fireEvent.click(triggerFor("Permissions"));
+    expect(screen.getByText("Room assignment")).toBeTruthy();
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(triggerFor("History"));
+    expect(await screen.findByText("No account changes recorded.")).toBeTruthy();
+    expect(request.mock.calls[0][0]).toContain("&account=u1");
+    fireEvent.click(tableRows()[1]);
+    expect(triggerFor("Details").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("No account changes recorded.")).toBeNull();
+    fireEvent.click(triggerFor("History"));
+    expect(await screen.findByText("No account changes recorded.")).toBeTruthy();
+    expect(request.mock.calls[1][0]).toContain("&account=u2");
+    request.mockRestore();
+  });
+
+  it("shows shared permissions once and swaps roles without changing the catalogue", async () => {
+    render(<RolesView data={{ admin: ["Shared", "User governance"], manager: ["Shared", "Approvals"], guest: ["Own requests"] }} />);
+    expect(screen.getAllByText("Shared")).toHaveLength(1);
+    expect(triggerFor("Selected role").textContent).toContain("System Administrator");
+    fireEvent.click(triggerFor("Swap roles"));
+    expect(triggerFor("Selected role").textContent).toContain("Manager");
+    expect(triggerFor("Compare with").textContent).toContain("System Administrator");
+    await chooseHaven("Compare with", "Guest");
+    expect(screen.queryByText("User governance")).toBeNull();
+    expect(screen.getByText("Own requests")).toBeTruthy();
+  });
+
+  it("retains the same one-time link when clipboard access is blocked", async () => {
+    await renderView();
+    const post = vi.fn().mockResolvedValue(Response.json({ data: {
+      recoveryUrl: "https://example.test/recover/sample", expiresAt: "2026-12-21T09:30:00Z",
+    } }));
+    const get = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => init.method === "POST" ? post(url, init) : get(url, init));
+    fireEvent.click(screen.getByText("Reset access"));
+    fireEvent.change(screen.getByLabelText("Reason for this change"), { target: { value: "Requested by recipient" } });
+    fireEvent.click(screen.getByRole("button", { name: "Issue one-time link" }));
+    fireEvent.click(await screen.findByText("Copy link"));
+    const input = await screen.findByLabelText("One-time link") as HTMLInputElement;
+    expect(input.value).toBe("https://example.test/recover/sample");
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(post.mock.calls[0][1].body)).toMatchObject({ version: 1, action: "recovery" });
+    fireEvent.click(screen.getByText("Done"));
+    expect(screen.queryByLabelText("One-time link")).toBeNull();
   });
 });

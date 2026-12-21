@@ -1,4 +1,6 @@
 "use client";
+import { HavenAccess } from "@/components/access/haven-access";
+import { RolesView } from "@/components/access/role-explorer";
 import { OwnerOversight, type OversightStart } from "./owner-oversight";
 import type { OversightData } from "@/lib/owner-oversight";
 import { OwnerDecisions } from "./owner-decisions";
@@ -27,15 +29,12 @@ import { HavenLogo } from "@/components/ui/haven-logo";
 import HotelCommandCenter, { type CommandDestination } from "@/components/manager/hotel-command-center";
 import { HotelReports } from "@/components/manager/analytical-report-panel";
 import {
-  OwnerToolbar,
   OwnerEmpty,
   OwnerSectionHead,
   OwnerTablePanel,
-  useOwnerSearch,
   formatOwnerDate,
   formatPolicyValue,
   summarizePolicyChanges,
-  OWNER_ROLE_META,
 } from "@/components/owner/owner-primitives";
 import { SettingsDialog } from "@/components/ui/SettingsDialog";
 import { ProfilePopover } from "@/components/ui/ProfilePopover";
@@ -50,7 +49,7 @@ import TransportationPanel from "@/components/manager/transportation-panel";
 import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel";
 import type { ForecastTab } from "@/components/manager/forecast-workspace";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
-import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination";
+import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import type { FormField } from "@/components/ui/FormDialog";
 
 type Section = "overview" | "insights" | "operations" | "financial" | "departments" | "admins" | "roles" | "policy" | "payments" | "exceptions" | "audit" | "security" | "reports" | "website_content" | "website_location" | "room_types" | "transport_services" | "transportation";
@@ -68,7 +67,6 @@ export const NAV_GROUPS: { id: string; label: string; sections: Section[] }[] = 
 ];
 const label = (value: unknown) => String(value ?? "—").replace(/([a-z])([A-Z])/g, "$1 $2").replaceAll("_", " ");
 // System Administrator display name: internal role id stays "admin".
-const roleLabel = (role: unknown) => String(role) === "admin" ? "System Administrator" : label(role);
 const money = (value: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(Number(value || 0));
 const badge = (value: unknown) => <StatusBadge status={String(value ?? "")} label={label(value)} />;
 const shortId = (value: unknown) => { const text = String(value ?? ""); return text.length > 12 ? `${text.slice(0, 8)}…` : text; };
@@ -78,9 +76,7 @@ const shortId = (value: unknown) => { const text = String(value ?? ""); return t
 const formatValue = (key: string, value: unknown) => formatPolicyValue(key, value);
 const requiredText = (msg: string) => (value: unknown) => typeof value === "string" && value.trim() ? null : `${msg} is required`;
 const requiredNumber = (msg: string) => (value: unknown) => { const n = value === "" ? NaN : Number(value); return Number.isFinite(n) ? null : `${msg} is required`; };
-const emailField = (msg: string) => (value: unknown) => requiredText(msg)(value) ?? (typeof value === "string" && /^\S+@\S+\.\S+$/.test(value.trim()) ? null : "Enter a valid email address");
 const timeField = (msg: string) => (value: unknown) => typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? null : `${msg} must be HH:MM (24-hour)`;
-const STATUS_OPTIONS = [["active", "Active"], ["inactive", "Inactive"], ["suspended", "Suspended"]].map(([value, optLabel]) => ({ value, label: optLabel }));
 
 export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user: User; sessionExpiresAt?: string | null }) {
   const [section, selectSection] = useState<Section>("overview");
@@ -131,6 +127,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
   const dialogs = useActionDialogs();
 
+  const [creating, setCreating] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -161,7 +158,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
       category: "Actions",
       hint: "Create a new inactive admin account",
       icon: Users,
-      onSelect: createAdmin
+      onSelect: () => { setSection("admins"); setCreating(true); }
     },
     {
       id: "action-exceptions",
@@ -192,7 +189,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const load = useCallback(async (refresh = false) => {
     const requestedSection = section;
     const requestId = ++loadRequest.current;
-    if (section === "audit" || section === "security" || section === "overview" || section === "insights" || section === "reports" || section === "website_content" || section === "website_location" || section === "room_types" || section === "transport_services" || section === "transportation" || section === "payments") { setLoading(false); return; }
+    if (section === "admins" || section === "audit" || section === "security" || section === "overview" || section === "insights" || section === "reports" || section === "website_content" || section === "website_location" || section === "room_types" || section === "transport_services" || section === "transportation" || section === "payments") { setLoading(false); return; }
     if (!refresh) { setData(null); setLoadedSection(null); }
     setLoading(true);
     setLoadError("");
@@ -221,44 +218,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     const body = await readResponse(response);
     if (!response.ok) { notify(body.error ?? "Executive action failed.", body.outcome === "unknown" ? "warning" : "error"); return null; }
     await load(); return body;
-  }
-  async function createAdmin() {
-    const data = await dialogs.askForm({
-      title: "Create Admin account",
-      description: "Admin starts inactive and requires a one-time secure recovery link to set a password.",
-      submitText: "Create Admin",
-      fields: [
-        { key: "name", label: "Admin name", type: "text", required: true, validation: requiredText("Admin name") },
-        { key: "email", label: "Admin email", type: "email", required: true, validation: emailField("Admin email") },
-        { key: "department", label: "Department", type: "text", defaultValue: "Administration" },
-        { key: "employeeReference", label: "Employee reference (optional)", type: "text" },
-        { key: "reason", label: "Why is this Admin account required?", type: "textarea", required: true, validation: requiredText("Reason") },
-      ],
-    });
-    if (!data) return;
-    const email = String(data.email).trim();
-    const body = await send("/api/admin/users", { name: String(data.name), email, role: "admin", department: String(data.department ?? ""), employeeReference: String(data.employeeReference ?? ""), reason: String(data.reason), idempotencyKey: crypto.randomUUID() });
-    if (body) notify("Admin created inactive. Initiate secure recovery to issue a one-time setup link.");
-  }
-  async function adminAction(item: Row, action: "status" | "recovery") {
-    const isStatus = action === "status";
-    const fields: FormField[] = isStatus
-      ? [
-        { key: "status", label: "New status", type: "select", required: true, defaultValue: String(item.account_status ?? "active"), options: STATUS_OPTIONS },
-        { key: "reason", label: "Reason for this Admin lifecycle change", type: "textarea", required: true, validation: requiredText("Reason") },
-      ]
-      : [{ key: "reason", label: "Reason for critical Admin recovery", type: "textarea", required: true, validation: requiredText("Reason") }];
-    const data = await dialogs.askForm({
-      title: isStatus ? "Change Admin lifecycle" : "Reset Admin access",
-      description: `${label(item.name)} · ${label(item.email)}`,
-      submitText: "Apply change",
-      fields,
-    });
-    if (!data) return;
-    const payload: Row = { action, reason: String(data.reason), version: item.auth_version };
-    if (isStatus) payload.status = String(data.status);
-    const body = await send(`/api/admin/users/${item.id}/action`, payload);
-    if (body && action === "recovery") { await navigator.clipboard.writeText(String(body.data.recoveryUrl)); notify(`One-time recovery link copied. Expires ${new Date(body.data.expiresAt).toLocaleString()}.`); }
   }
   async function editPolicy(item: Row, groupTitle?: string) {
     const time = (raw: unknown) => String(raw ?? "").slice(0, 5);
@@ -299,7 +258,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     if (body) notify("Critical policy updated for future transactions; historical snapshots remain unchanged.");
   }
 
-  const rows = Array.isArray(data) ? data as Row[] : [];
   const oversight = section === "operations" || section === "departments";
   const hasOversight = oversight && loadedSection === section && data != null;
   const hasDecisions = section === "exceptions" && loadedSection === section && data != null;
@@ -317,12 +275,12 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
     {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
 
     <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><small>Provisional Owner / Super Admin Governance Baseline</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span suppressHydrationWarning>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><OperatingDateBanner /><ToastStack controller={toastController} />
-      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "audit" || section === "security" ? <HavenActivity role="owner" view={section} onView={setSection} /> : section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
+      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "admins" ? <><HavenAccess scope="owner" actorId={user.id} creating={creating} setCreating={setCreating} /></> : section === "audit" || section === "security" ? <HavenActivity role="owner" view={section} onView={setSection} /> : section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
         <OwnerOversight key={section} mode={section} start={start} data={data as OversightData}
           busy={loading} error={loadError} refresh={() => void load(true)} open={setSection} />
         {section === "operations" && <HotelOperationsPanel role="owner" actorId={user.id} />}
       </> : hasDecisions ? <OwnerDecisions data={data as DecisionData} actorId={user.id} busy={loading} error={loadError}
-        refresh={() => load(true)} /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "financial" ? <Financial data={data as Row} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : null}</div>
+        refresh={() => load(true)} /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "financial" ? <Financial data={data as Row} /> : section === "roles" ? <RolesView data={(data as Row)?.catalogue} principles={(data as Row)?.ownerPrinciples as string[]} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : null}</div>
     </main><AiDrawerEntry role="owner" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;
 }
@@ -330,18 +288,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
 function Title({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle: string; action?: React.ReactNode }) { return <PageHeader variant="default" eyebrow={eyebrow} title={title} subtitle={subtitle} actions={action} />; }
 function Cards({ items }: { items: [string, string | number, string, ("good" | "warn" | "bad")?][] }) { return <div className="metric-grid owner-metric-grid" role="list">{items.map(([name, value, hint, tone]) => <article className={`metric-card${tone ? ` tone-${tone}` : ""}`} key={name} role="listitem"><div><span>{name}</span><b>{value}</b><small>{hint}</small></div><i><ShieldCheck size={21} aria-hidden="true" /></i></article>)}</div>; }
 function Financial({ data }: { data: Row }) { const metrics = (data?.metrics ?? {}) as Record<string, number>, transactions = (data?.transactions ?? []) as Row[], refunds = (data?.refunds ?? []) as Row[]; const txn = [{ key: "created_at", header: "Time", render: (row: Row) => formatOwnerDate(row.created_at) }, { key: "reservation_id", header: "Reservation", render: (row: Row) => <span className="owner-record-id">{shortId(row.reservation_id)}</span> }, { key: "purpose", header: "Purpose", render: (row: Row) => label(row.purpose) }, { key: "method", header: "Method", render: (row: Row) => badge(row.method) }, { key: "amount", header: "Amount", render: (row: Row) => money(row.amount) }, { key: "status", header: "Status", render: (row: Row) => badge(row.status) }]; return <><Title eyebrow="Executive financial visibility" title="Financial overview" subtitle="Read-only hotel ledger. The day-close Manager corrects folios within your limit and reconciles drawers; Finance pays refunds." /><Cards items={[["Gross collected", money(metrics.grossCollected), "Settled non-refund payments", "good"], ["Refunds issued", money(metrics.refundsIssued), "Separate immutable transactions"], ["Net collections", money(metrics.netCollections), "Collected less refunded", "good"], ["Outstanding", money(metrics.outstandingBalance), "Open folio balances", (metrics.outstandingBalance ?? 0) > 0 ? "warn" : "good"], ["Open cash shifts", metrics.openCashShifts ?? 0, "Shared drawer status", (metrics.openCashShifts ?? 0) > 0 ? "warn" : "good"], ["Awaiting Manager review", metrics.unreconciledShifts ?? 0, "Closed shifts pending review", (metrics.unreconciledShifts ?? 0) > 0 ? "warn" : "good"], ["Cash variance", money(metrics.cashVariance), "Closed shifts", (metrics.cashVariance ?? 0) !== 0 ? "warn" : "good"], ["Reconciliation variance", money(metrics.openReconciliationVariance), "Unresolved statement variance", (metrics.openReconciliationVariance ?? 0) !== 0 ? "warn" : "good"], ["Pending refunds", metrics.pendingRefunds ?? 0, "Sent to Finance", (metrics.pendingRefunds ?? 0) > 0 ? "warn" : "good"], ["Failed refunds", metrics.failedRefunds ?? 0, "Finance follow-up", (metrics.failedRefunds ?? 0) > 0 ? "bad" : "good"]]} /><OwnerCashShiftHistory shifts={(data?.cashShifts ?? []) as Row[]} transactions={transactions} /><div className="dashboard-grid owner-dual-grid owner-finance-grid"><Table title="Recent transactions" rows={transactions} columns={txn} noun="transactions" note="Settled and pending ledger entries, newest first." /><Table title="Refund attention" rows={refunds} columns={[{ key: "created_at", header: "Time", render: (row: Row) => formatOwnerDate(row.created_at) }, { key: "reservation_id", header: "Reservation", render: (row: Row) => <span className="owner-record-id">{shortId(row.reservation_id)}</span> }, { key: "eligible_amount", header: "Amount", render: (row: Row) => money(row.eligible_amount) }, { key: "status", header: "Status", render: (row: Row) => badge(row.status) }]} noun="refunds" note="Finance owns refund payouts — record outcomes in Finance handoffs." /></div></>; }
-function Admins({ rows, currentId, createAdmin, action }: { rows: Row[]; currentId: string; createAdmin: () => void; action: (item: Row, action: "status" | "recovery") => void }) {
-  const [search, setSearch] = useState("");
-  const [role, setRole] = useState("all");
-  const [status, setStatus] = useState("all");
-  const searched = useOwnerSearch(rows, search);
-  const visible = sortTableRows(searched.filter((item) => (role === "all" || String(item.role) === role) && (status === "all" || String(item.account_status) === status)), (item) => String(item.name ?? item.email ?? ""));
-  const roleOptions = [{ value: "all", label: "All roles" }, ...Array.from(new Set(rows.map((item) => String(item.role ?? "")).filter(Boolean))).map((value) => ({ value, label: roleLabel(value) }))];
-  const statusOptions = [{ value: "all", label: "All statuses" }, ...Array.from(new Set(rows.map((item) => String(item.account_status ?? "")).filter(Boolean))).map((value) => ({ value, label: label(value) }))];
-  const clearAll = () => { setSearch(""); setRole("all"); setStatus("all"); };
-  return <><Title eyebrow="Protected administration" title="Owner and Admin accounts" subtitle="Owner governs Admin accounts. Owner self-lockout and last-active-Owner protections are enforced server-side." action={<button className="btn btn-accent" onClick={createAdmin}>Create Admin</button>} /><Cards items={[["Owners", rows.filter((item) => item.role === "owner").length, "Protected executive authority"], ["System Administrators", rows.filter((item) => item.role === "admin").length, "Governed admin accounts"], ["Active privileged accounts", rows.filter((item) => item.active).length, "Can sign in today", "good"], ["Recovery required", rows.filter((item) => item.recovery_required).length, "Awaiting secure setup", rows.some((item) => item.recovery_required) ? "warn" : "good"]]} /><OwnerToolbar search={search} setSearch={setSearch} searchLabel="Search accounts" searchPlaceholder="Search by name or email…" filters={[{ label: "Role", value: role, onChange: setRole, options: roleOptions }, { label: "Status", value: status, onChange: setStatus, options: statusOptions }]} resultCount={visible.length} resultNoun="accounts" onClear={clearAll} /><Table title="Privileged accounts" rows={visible} columns={[{ key: "name", header: "Name", render: (item) => <strong>{label(item.name)}</strong> }, { key: "email", header: "Email", render: (item) => label(item.email) }, { key: "role", header: "Role", render: (item) => roleLabel(item.role) }, { key: "account_status", header: "Status", render: (item) => badge(item.account_status) }, { key: "recovery_required", header: "Recovery", render: (item) => (item.recovery_required ? "Required" : "No") }, { key: "actions", header: "Actions", render: (item) => (item.role === "admin" && item.id !== currentId ? <div className="reservation-actions"><button className="table-action" onClick={() => action(item, "status")}>Lifecycle</button><button className="table-action" onClick={() => action(item, "recovery")}>Recovery</button></div> : <span className="owner-protected">Protected Owner</span>) }]} noun="accounts" note="Alphabetical by account name." /></>;
-}
-function Roles({ data }: { data: { catalogue: Record<string, string[]>; ownerPrinciples: string[] } }) { const entries = Object.entries(data.catalogue ?? {}); const top = entries.filter(([role]) => role === "owner" || role === "admin"); const rest = entries.filter(([role]) => role !== "owner" && role !== "admin"); const allows = (data.ownerPrinciples ?? []).filter((item) => !/^no\s/i.test(item)); const limits = (data.ownerPrinciples ?? []).filter((item) => /^no\s/i.test(item)); const card = (role: string, capabilities: string[], featured: boolean) => { const meta = OWNER_ROLE_META[role]; const Icon = meta?.Icon ?? ShieldCheck; return <article className={`panel owner-role-card${featured ? " owner-role-featured" : ""}`} key={role}><header><span className="owner-role-icon" aria-hidden="true"><Icon size={18} /></span><div><h3>{roleLabel(role)}</h3><small>{meta?.summary ?? "Fixed system role"}</small></div><span className="owner-role-count">{capabilities.length}</span></header><ul>{capabilities.map((capability) => <li key={capability}>{capability}</li>)}</ul></article>; }; return <><Title eyebrow="Fixed permission catalogue" title="Authority hierarchy" subtitle="Who controls what in HAVEN. Owner controls protected governance but cannot inject arbitrary permissions or bypass departmental truth." /><OwnerSectionHead title="Highest authority" note="Protected executive roles" /><div className="dashboard-grid owner-role-grid owner-role-top">{top.map(([role, capabilities]) => card(role, capabilities, true))}</div><OwnerSectionHead title="Operational roles" note="Fixed capabilities — display only, never edited here" /><div className="dashboard-grid owner-role-grid">{rest.map(([role, capabilities]) => card(role, capabilities, false))}</div><article className="panel owner-boundaries" aria-label="Owner boundaries"><h3>Owner boundaries</h3><div className="owner-boundaries-grid"><ul>{allows.map((item) => <li className="is-allow" key={item}>{item}</li>)}</ul><ul>{limits.map((item) => <li className="is-deny" key={item}>{item}</li>)}</ul></div></article></>; }
 const POLICY_GROUPS: { title: string; note: string; fields: [string, string][] }[] = [
   { title: "Stay & arrival", note: "Identity, schedule, and eligibility for every new reservation", fields: [["hotel_timezone", "Hotel timezone"], ["check_in_time", "Check-in time"], ["check_out_time", "Checkout time"], ["no_show_cutoff_time", "No-show cutoff"], ["minimum_booking_age", "Minimum booking age"], ["valid_id_required", "Valid ID required at check-in"]] },
   { title: "Cancellation & self-service", note: "Windows count back from the arrival date", fields: [["cancellation_full_refund_days", "Full-refund window"], ["cancellation_partial_refund_days", "Partial-refund window"], ["cancellation_partial_refund_basis_points", "Partial refund rate"], ["self_service_modification_days", "Self-service modification window"]] },

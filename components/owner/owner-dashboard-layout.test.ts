@@ -12,7 +12,10 @@ describe("Owner executive workspace layout", () => {
     expect(dashboard).toContain("metric-grid owner-metric-grid");
     expect(dashboard).toContain("<OwnerOversight");
     expect(dashboard).toContain("dashboard-grid owner-dual-grid");
-    expect(dashboard).toContain("dashboard-grid owner-role-grid");
+    expect(dashboard).toContain("<RolesView data={(data as Row)?.catalogue}");
+    const roles = readFileSync("components/access/role-explorer.tsx", "utf8");
+    expect(roles).toContain("si-split ax-roles");
+    expect(roles).toContain("Owner authority and limits");
     const oversight = readFileSync("components/owner/owner-oversight.tsx", "utf8");
     expect(oversight).toContain("<DepartmentMatrix");
     expect(oversight).toContain("<RiskExplorer");

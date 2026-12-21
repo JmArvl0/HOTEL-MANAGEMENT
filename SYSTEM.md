@@ -2253,11 +2253,22 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
    actor, reason, version, and field diff, served with the policy read). Enabling login OTP
    is gated behind an explicit SMTP warning in the confirm modal. Saves go through a values
    form, a confirm modal with a field diff, and a required reason; the RPC is
-   version-checked (`POLICY_STALE`) and audited with safe old/new values. The Users & Staff module carries a client-side filter toolbar
-  (role / status / recovery-required / department / search over the loaded rows, with a clear-filters
-  empty state and a showing-count footer — same pattern as the approvals queue) plus
-  summary cards (Accounts on record / Active / Suspended / Recovery required / Staff; the
-  status and recovery cards activate the matching selects). **Haven Activity** is the shared read-only Owner and Admin workspace for Audit Logs
+   version-checked (`POLICY_STALE`) and audited with safe old/new values.
+  **Haven Access (2X)** shares the Admin Users & Staff directory and the Owner's
+  privileged-account directory. The existing guarded data sections return five accounts
+  per page, ordered by name then ID, with server-side search (name, email, employee
+  reference), role, status, department and recovery filters. Owner results, counts,
+  department choices and history targets are scoped to Owner and Admin accounts.
+  Summary counts describe the full directory. Active requires the active flag and no
+  recovery requirement. Setup pending is the inactive subset of recovery-required
+  accounts, including resets. Suspensions use the stored status. Counts can overlap.
+  Profiles read up to five matching account events by target ID from the Activity
+  audit source, with no raw payloads. The Owner workspace manages Admin status and
+  recovery only. Admins cannot govern protected accounts or convert guests with
+  booking history. Existing RPCs remain authoritative. Recovery checks the submitted
+  account version and suspension before the RPC, replaces prior links and returns the
+  one-hour setup link without caching. Copy is explicit with a manual fallback.
+  **Haven Activity** is the shared read-only Owner and Admin workspace for Audit Logs
   and Security events. Each role's guarded data route reads the audit index for the last
   24 hours, 7 or 30 hotel days, or an inclusive custom range of up to 31 days. Owner sees
   system history. Admin retains the administrative and authentication action scope.
@@ -2274,8 +2285,9 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   The overview summaries remain separate from this paginated read.
   **Room Configuration** shows summary cards, type/wing/status filters, search, and badges for
   administrative and read-only operational/housekeeping state.
-  **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue as role cards with
-  capability chips; **Hotel Policies** groups the raw policy columns into labeled, formatted
+  **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue in a read-only
+  two-role comparison. Matching capability labels appear once in the shared list.
+  Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies** groups the raw policy columns into labeled, formatted
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
   "Additional settings" so schema additions are never hidden); **Admin Reports** summarizes the
   overview payload (six cards, an accounts-by-role table with shares, a configuration summary).
@@ -2398,7 +2410,7 @@ inspection / Blocked by Maintenance / Completed today), the **Guest Requests pan
 Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / All,
 informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Awaiting
 review, Needs revision, Acknowledged and Total reports control the status filter directly). The **admin
-governance modules** follow the same pattern: Users & Staff (Active / Suspended /
+governance modules** follow the same pattern: Users & Staff (Active / Setup pending / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
 inactive clickable onto the status filter; Rooms on record / Room types / Floors
 informational), and Admin Reports (six informational cards over the overview metrics).

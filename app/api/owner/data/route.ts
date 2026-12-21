@@ -1,3 +1,4 @@
+import { accessResponse } from "@/lib/access-data";
 import { activityResponse } from "@/lib/activity-data";
 import { loadOversight } from "@/lib/owner-oversight-data";
 import { publicJson } from "@/lib/server-errors";
@@ -31,11 +32,7 @@ export async function GET(request: Request) {
       const ledger = await getAccountingLedger("owner");
       return publicJson({ data: ledger });
     }
-    if (section === "admins") {
-      const { data, error } = await db.from("user_accounts").select("id,email,name,role,active,account_status,recovery_required,phone,department,employee_reference,auth_version,created_at,updated_at").in("role", ["owner", "admin"]).order("created_at");
-      if (error) throw error;
-      return publicJson({ data });
-    }
+    if (section === "admins") return accessResponse(request, db, "owner");
     if (section === "roles") return publicJson({ data: { catalogue: ROLE_CAPABILITIES, ownerPrinciples: ["Broad executive visibility", "Admin and protected-role governance", "Critical policy authority", "Owner-level exception authorization", "No routine departmental execution", "No audit or financial-history bypass"] } });
     if (section === "policy") {
       const { data, error } = await db.from("hotel_operational_policies").select("*").eq("key", "default").single();

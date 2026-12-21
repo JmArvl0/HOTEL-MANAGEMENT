@@ -80,8 +80,10 @@ describe("protected Owner governance", () => {
     expect(adminMigration).toContain("LAST_ACTIVE_OWNER_PROTECTED");
     expect(adminMigration).toContain("SELF_LIFECYCLE_CHANGE_FORBIDDEN");
     expect(adminMigration).toContain("p_role in('owner','admin','manager','front_desk','housekeeping','maintenance','accounting')");
-    expect(ownerDashboard).toContain('role: "admin"');
-    expect(ownerDashboard).toContain("/api/admin/users");
+    expect(ownerDashboard).toContain('<HavenAccess scope="owner"');
+    const task = read("components/access/access-task.tsx");
+    expect(task).toContain('owner && { role: "admin" }');
+    expect(task).toContain("/api/admin/users");
   });
 
   it("keeps multiple-Owner support safe without creating a second root role", () => {

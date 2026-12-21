@@ -175,10 +175,10 @@ describe("owner redesign consolidation contracts", () => {
 
   it("wires every redesigned module through the shared primitives", () => {
     for (const token of [
-      "OwnerToolbar",
+      '<HavenAccess scope="owner"',
       "OwnerEmpty",
       "OwnerOversight",
-      "useOwnerSearch",
+      "<RolesView",
     ]) {
       expect(dashboard).toContain(token);
     }

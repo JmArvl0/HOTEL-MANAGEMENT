@@ -1,3 +1,4 @@
+import { accessResponse } from "@/lib/access-data";
 import { activityResponse, adminActions } from "@/lib/activity-data";
 import { emailConfigured } from "@/lib/email";
 import { logServerError, publicJson } from "@/lib/server-errors";
@@ -12,7 +13,7 @@ import { xenditConfigured } from "@/lib/xendit";
 import { countAccountReviews } from "@/lib/admin-overview";
 
 export async function GET(request:Request){const context=await guardAdmin();if(adminGuardFailed(context))return context;const section=new URL(request.url).searchParams.get("section")??"overview";const db=context.client;
- if(section==="users"){const{data,error}=await db.from("user_accounts").select("id,email,name,role,active,account_status,recovery_required,phone,department,employee_reference,auth_version,created_at,updated_at").order("created_at",{ascending:false});if(error)throw error;return publicJson({data});}
+ if (section === "users") return accessResponse(request, db, "admin");
  if(section==="rooms"){const{data,error}=await db.from("rooms").select("id,number,floor,type,wing,administrative_designation,administratively_active,configuration_version,status,housekeeping,created_at,updated_at").order("number");if(error)throw error;return publicJson({data});}
  if(section==="room_types"){const{data,error}=await db.from("room_types").select("id,name,description,max_guests,beds,size_sqm,amenities,base_rate,active,version,created_at,updated_at").order("name");if(error)throw error;return publicJson({data});}
  if(section==="policy"){const{data,error}=await db.from("hotel_operational_policies").select("*").eq("key","default").single();if(error)throw error;return publicJson({data});}
