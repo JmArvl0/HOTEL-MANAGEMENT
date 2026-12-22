@@ -172,12 +172,12 @@ try {
         const page = await context.newPage();
         assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
         await page.getByRole("main").waitFor();
-        assert.equal(await page.getByRole("heading", { name: "Your governance desk." }).count(), 0);
+        assert.equal(await page.getByRole("heading", { name: "Haven Command" }).count(), 0);
       }
       if (role === "admin") {
         const page = await context.newPage();
         assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
-        await page.getByRole("heading", { name: "Your governance desk." }).waitFor();
+        await page.getByRole("heading", { name: "Haven Command" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Review queue" }).count(), 1);
         assert.equal((await context.request.get("/api/admin/data?section=system")).status(), 200);
         if (artifacts) {
