@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Supplies (local)
+
+[[2026-12-22 - Haven Supplies 3K]] replaces the stock table and purchase-order cards with the approved Option A, including the guided count. No database or API change. Next screen is 3L Maintenance, starting with recommendations.
+
 ## Guest ride tracker (local commit)
 
 [[2026-12-22 - Guest ride tracker]] replaces the guest ride cards with the approved map tracker and adds Fleet notices and pickup reminders. It takes the place of the dropped 3J redesign. Reminders need a scheduler to be set up. Next screen is 3K Hotel Supplies, starting with recommendations.

@@ -1,107 +1,88 @@
 "use client";
+
 import { useMemo, useState } from "react";
-import { useActionDialogs } from "@/components/ui/action-dialogs";
+import { Truck } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { QuantityStepper } from "@/components/manager/quantity-stepper";
+import { amount, canReceive, outstanding, plural, type ReceiptLine, type SupplyOrder } from "@/lib/supplies";
+import { formatPeso, HOTEL_TIME_ZONE } from "@/lib/format";
 
-export type PoLine = { itemId: string; name: string; quantity: number; unit: string; unitCost?: number };
-export type PoOrder = {
-  id: string; status: string; total: number; items: PoLine[];
-  purchase_order_receipts?: { id: string; items: {itemId:string; quantity:number}[]; created_at:string }[]; received_quantities?: Record<string, number>; created_at?: string; version?: number; vendor_id?: string | null;
-};
+export type PoOrder = SupplyOrder;
+export type PoReceiptLine = ReceiptLine;
 export type PoVendor = { id: string; name: string };
-export type PoReceiptLine = { itemId: string; quantity: number };
+/** Resolves false when nothing was saved, so the entries stay open. */
+export type ReceiveOrder = (order: PoOrder, items: PoReceiptLine[]) => boolean | void | Promise<boolean | void>;
 
-const FILTERS = ["all", "draft", "pending_approval", "approved", "partially_received", "received", "cancelled"] as const;
+const STATUS: Record<string, { label: string; tone?: string }> = {
+  draft: { label: "Draft" }, pending_approval: { label: "Waiting for approval", tone: "amber" }, approved: { label: "Ready to receive", tone: "blue" },
+  partially_received: { label: "Partly received", tone: "blue" }, received: { label: "Received", tone: "green" }, cancelled: { label: "Cancelled" },
+};
+const FILTERS: { label: string; has: (order: PoOrder) => boolean }[] = [
+  { label: "All", has: () => true }, { label: "To receive", has: canReceive },
+  { label: "Not approved", has: order => ["draft", "pending_approval"].includes(order.status) },
+  { label: "Received", has: order => order.status === "received" }, { label: "Cancelled", has: order => order.status === "cancelled" },
+];
+const PAGE = 20;
+const orderDate = (order: PoOrder) => order.created_at ? new Date(order.created_at).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: HOTEL_TIME_ZONE }) : "";
+export const orderItems = (order: PoOrder) => outstanding(order).map(line => `${amount(line.remaining)} ${line.unit} of ${line.name}`).join(", ");
 
-function peso(n: number) {
-  return `₱${Number(n ?? 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function ReceiveDelivery({ order, onReceive, onClose }: { order: PoOrder; onReceive: ReceiveOrder; onClose: () => void }) {
+  const lines = outstanding(order);
+  const [got, setGot] = useState<Record<string, string>>(() => Object.fromEntries(lines.map(line => [line.itemId, String(line.remaining)])));
+  const [busy, setBusy] = useState(false);
+  const read = (line: (typeof lines)[number]) => /^\d+$/.test(got[line.itemId] ?? "") && Number(got[line.itemId]) <= line.remaining ? Number(got[line.itemId]) : null;
+  const total = lines.reduce((sum, line) => sum + (read(line) ?? 0), 0);
+  const wrong = lines.some(line => read(line) === null);
+  async function save() {
+    if (busy || wrong || !total) return;
+    setBusy(true);
+    try {
+      const saved = await onReceive(order, lines.map(line => ({ itemId: line.itemId, quantity: read(line) ?? 0 })).filter(line => line.quantity > 0));
+      if (saved !== false) onClose();
+    } finally { setBusy(false); }
+  }
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Check in delivery" description={[orderDate(order) && `Ordered ${orderDate(order)}`, `order ${order.id.slice(0, 8)}`].filter(Boolean).join(", ")}
+    headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
+      <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button>
+      <button type="button" className="btn btn-accent" disabled={busy || wrong || !total} onClick={() => void save()}>{busy ? "Adding…" : "Add to stock"}</button></div>}>
+    <div className="hs-form">
+      <p className="hs-note">Change a number if fewer arrived. Missing items stay open for the next delivery.</p>
+      {lines.map(line => { const value = read(line); return <div className="hp-got" key={line.itemId}><strong>{line.name}</strong>
+        <small id={`got-${line.itemId}`}>{amount(line.remaining)} {line.unit} expected{value !== null && value < line.remaining && `, ${amount(line.remaining - value)} stay open`}</small>
+        <QuantityStepper label={`${line.name} received`} value={got[line.itemId] ?? ""} max={line.remaining} step={1} disabled={busy} invalid={value === null} describedBy={`got-${line.itemId}`}
+          onChange={next => setGot(all => ({ ...all, [line.itemId]: next }))} />
+        {value === null && <span role="alert">Enter a whole quantity from 0 to {amount(line.remaining)}.</span>}</div>; })}
+    </div></Modal>;
 }
 
+/** Hotel orders kept for reference. New orders belong to Supply Chain. */
 export default function PurchaseOrderList({ orders, vendors, onReceive, onCancel, receivingOnly = false }: {
-  receivingOnly?: boolean; orders: PoOrder[]; vendors: PoVendor[];
-  onReceive: (o: PoOrder, items: PoReceiptLine[]) => void; onCancel: (o: PoOrder) => void;
+  receivingOnly?: boolean; orders: PoOrder[]; vendors: PoVendor[]; onReceive: ReceiveOrder; onCancel: (order: PoOrder) => void;
 }) {
-  const dialogs = useActionDialogs();
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("all");
-  const vendorName = useMemo(() => new Map(vendors.map((v) => [v.id, v.name])), [vendors]);
-  const visible = filter === "all" ? orders : orders.filter((o) => o.status === filter);
-
-  async function receive(order: PoOrder) {
-    const outstanding = (order.items ?? []).map((line) => ({
-      ...line,
-      remaining: line.quantity - (order.received_quantities?.[line.itemId] ?? 0),
-    })).filter((line) => line.remaining > 0);
-    const data = await dialogs.askForm({
-      title: `Receive PO ${order.id.slice(0, 8)}`,
-      description: "Confirming adds this delivery to inventory. Outstanding quantities stay open for the next delivery.",
-      fields: outstanding.map((line, index) => ({
-        key: `q${index}`,
-        label: `Received — ${line.name} (${line.remaining} ${line.unit} remaining)`,
-        type: "number",
-        required: true,
-        defaultValue: line.remaining,
-        min: 0,
-        max: line.remaining,
-        step: 1,
-        validation: (value) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= line.remaining
-          ? null : `Enter a whole quantity from 0 to ${line.remaining}.`,
-      })),
-      submitText: "Confirm stock restock",
-    });
-    if (!data) return;
-    const items = outstanding.map((line, index) => ({
-      itemId: line.itemId,
-      quantity: Number(data[`q${index}`]),
-    })).filter((line) => line.quantity > 0);
-    onReceive(order, items);
-  }
-
-  return (
-    <section className="hk-queue-group" aria-label="Delivery history">
-      <header>
-        <h3>Delivery history <i>{orders.length}</i></h3>
-        <p>
-          Record approved deliveries against existing Hotel orders. Contact Supply Chain for new orders.
-        </p>
-      </header>
-      <div className="haven-filter-badges" role="group" aria-label="Filter purchase orders by status">
-        {FILTERS.map((f) => (
-          <button key={f} type="button" className={`haven-filter-badge${filter === f ? " active" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === "all" ? "All" : f.replace(/_/g, " ")}
-            {f !== "all" && <span className="haven-filter-count">{orders.filter((o) => o.status === f).length}</span>}
-          </button>
-        ))}
-      </div>
-      {visible.length === 0 ? (
-        <p className="hk-queue-service">No purchase orders in this view.</p>
-      ) : visible.map((o) => (
-        <article key={String(o.id)} className="hk-queue-card">
-          <div className="hk-queue-main">
-            <header>
-              <b>PO {String(o.id).slice(0, 8)}</b>
-              <span className={`badge badge-${o.status}`}>{String(o.status).replace(/_/g, " ")}</span>
-            </header>
-            <p className="hk-queue-service">
-              <strong>{(o.items ?? []).map((l) => o.status === "received" && !Object.keys(o.received_quantities ?? {}).length ? `${l.name}: ${l.quantity} ordered · historical receipt details unavailable` : `${l.name}: ${Number(o.received_quantities?.[l.itemId] ?? 0)} / ${l.quantity} received`).join(", ")}</strong>
-            </p>
-            <small>
-              {o.vendor_id ? `${vendorName.get(o.vendor_id) ?? "Vendor"} · ` : ""}
-              {!receivingOnly && <>Total {peso(o.total)}</>}
-              {o.created_at ? ` · ${String(o.created_at).slice(0, 10)}` : ""}
-            </small>
-          </div>
-          <div className="hk-queue-actions">
-
-            {["approved", "partially_received"].includes(o.status) && <button className="table-action action-primary" onClick={() => void receive(o)}>Receive delivery</button>}
-            {!receivingOnly && (o.status === "draft" || o.status === "pending_approval" || o.status === "approved") && (
-              <button className="table-action" onClick={() => onCancel(o)}>Cancel</button>
-            )}
-            {o.status === "pending_approval" && <span>Pending order · coordinate with Supply Chain</span>}
-            {o.status === "received" && <span>Received — immutable</span>}
-            {o.status === "cancelled" && <span>Cancelled</span>}
-          </div>
-        </article>
-      ))}
-      {dialogs.view}
-    </section>
-  );
+  const [filter, setFilter] = useState(0);
+  const [limit, setLimit] = useState(PAGE);
+  const [receivingId, setReceivingId] = useState("");
+  const vendorName = useMemo(() => new Map(vendors.map(vendor => [vendor.id, vendor.name])), [vendors]);
+  const receiving = orders.find(order => order.id === receivingId && canReceive(order));
+  const visible = orders.filter(FILTERS[filter].has);
+  const lineText = (order: PoOrder) => (order.items ?? []).map(line => {
+    const got = order.received_quantities ?? {};
+    if (order.status === "received" && !Object.keys(got).length) return `${line.name}: ${amount(Number(line.quantity))} ordered, receipt details not kept`;
+    return canReceive(order) || order.status === "received" ? `${line.name}: ${amount(Number(got[line.itemId] ?? 0))} of ${amount(Number(line.quantity))} received` : `${line.name}: ${amount(Number(line.quantity))} ${line.unit}`;
+  });
+  return <section className="si-box hs-list hp-orders" aria-label="Deliveries">
+    <header><div><h2>Deliveries</h2><p className="gv-muted">Supply Chain creates new orders</p></div></header>
+    {!receivingOnly && <div className="gv-pills" role="group" aria-label="Show deliveries">{FILTERS.map((item, index) =>
+      <button key={item.label} type="button" aria-pressed={filter === index} onClick={() => { setFilter(index); setLimit(PAGE); }}>{item.label}<b>{orders.filter(item.has).length}</b></button>)}</div>}
+    {visible.length ? <ul>{visible.slice(0, limit).map(order => { const status = STATUS[order.status] ?? { label: order.status.replace(/_/g, " ") };
+      return <li key={order.id}><span className="gv-chip" data-tone={status.tone}><Truck size={20} aria-hidden /></span>
+        <div className="gv-name">{lineText(order).map((text, index) => <strong key={index}>{text}</strong>)}
+          <small>{[order.vendor_id && (vendorName.get(order.vendor_id) ?? "Supplier"), orderDate(order), `Order ${order.id.slice(0, 8)}`, !receivingOnly && formatPeso(Number(order.total ?? 0))].filter(Boolean).join(", ")}</small></div>
+        <span className="gv-pill" data-tone={status.tone}>{status.label}</span>
+        <div className="hp-acts">{!receivingOnly && ["draft", "pending_approval", "approved"].includes(order.status) && <button type="button" className="si-button" onClick={() => onCancel(order)}>Cancel order</button>}
+          {canReceive(order) && <button type="button" className="si-button primary" onClick={() => setReceivingId(order.id)}>Check in</button>}</div></li>; })}</ul>
+      : <div className="si-empty"><h3>{orders.length ? "Nothing matches" : "No deliveries"}</h3><p>{orders.length ? "Choose another filter." : receivingOnly ? "Approved orders appear here when they are ready to receive." : "Hotel orders appear here."}</p></div>}
+    {visible.length > limit && <button type="button" className="si-button hp-more" onClick={() => setLimit(value => value + PAGE)}>Show {plural(Math.min(PAGE, visible.length - limit), "more delivery", "more deliveries")}</button>}
+    {receiving && <ReceiveDelivery key={`${receiving.id}-${receiving.version}`} order={receiving} onReceive={onReceive} onClose={() => setReceivingId("")} />}
+  </section>;
 }

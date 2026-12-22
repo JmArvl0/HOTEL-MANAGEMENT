@@ -6,7 +6,7 @@
 // what it is given and report its count honestly.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { InventoryReplenishment, ResourceView } from "./manager-dashboard-client";
+import { ResourceView } from "./manager-dashboard-client";
 import { filterStaffItems } from "@/lib/staff-search";
 import type { RecordItem } from "@/lib/types";
 
@@ -100,16 +100,5 @@ describe("Billing search narrows records and count", () => {
   it("carries the search text in the toolbar input", () => {
     renderBilling(all, "Sheniel");
     expect(screen.getByRole("searchbox")).toHaveProperty("value", "Sheniel");
-  });
-});
-
-describe("Purchase order history", () => {
-  it("keeps received orders accessible without offering new purchasing", () => {
-    render(<InventoryReplenishment receivingOnly={false} receivePo={noop} cancelPo={noop} replenishment={{
-      vendors: [],
-      drafts: [{ id: "PO-QA-HISTORY", status: "received", total: 200, items: [{ itemId: "ITM-QA", name: "QA Shampoo", quantity: 20, unit: "bottles" }] }],
-    }} />);
-    expect(screen.getByRole("region", { name: "Delivery history" }).textContent).toContain("Received — immutable");
-    expect(screen.queryByRole("button", { name: /create draft|submit order/i })).toBeNull();
   });
 });

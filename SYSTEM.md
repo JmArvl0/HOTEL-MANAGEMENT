@@ -3118,6 +3118,17 @@ Migration `20261104030000` restores the partial receipt and replay behavior over
 matching PO schema and remains pending a coordinated release. See
 `docs/qa/enterprise-architecture-acceptance-2026-11-04.md` for local verification.
 
+**UI (Haven Supplies, 3K).** The Inventory section renders `components/manager/supplies-panel.tsx`
+(rules in `lib/supplies.ts`). Supplies closest to running out come first, each with a minimum mark,
+an expected number of days and any approved delivery still to arrive. Days use the existing three-day
+forecast from `GET /api/analytics/insights`; missing history, a failed estimate or an unread delivery
+list is named as such and never shown as zero or "no delivery". Housekeeping and Maintenance record
+use or correct a count in a dialog; other roles read only. "Start a count" (`supply-count.tsx`) walks
+through every supply and saves only the reviewed differences, one `hms_stock_movement` each, so one
+refusal keeps the others. A count holds the balance version seen when typing began; if stock moved
+since, it must be counted again. An unfinished count stays in memory for the same user until reload.
+Roles with delivery access also get a Deliveries tab for check-in, cancellation and history.
+
 ### 7.16 Hotel operations implementation candidate (2026-11-03)
 
 QA follow-up: the recovered remote history is present in migrations; hotel files

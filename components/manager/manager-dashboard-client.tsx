@@ -13,7 +13,7 @@ import TeamOperationsPanel from "@/components/manager/operational-handover-panel
 import { DepartureReview, folioAmount } from "@/components/front-desk/desk-finance";
 import PaymentCollectionDialog from "@/components/manager/payment-collection-dialog";
 import CashShiftsWorkspace from "@/components/manager/cash-shifts-workspace";
-import StockIntegrityPanel from "@/components/manager/stock-integrity-panel";
+import SuppliesPanel from "@/components/manager/supplies-panel";
 import LostFoundPanel from "@/components/manager/lost-found-panel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
@@ -74,12 +74,12 @@ import { useRouter } from "next/navigation";
 import { deskCommands, readDeskToday, type DeskControls, type DeskSnapshot } from "@/components/front-desk/haven-desk";
 import { type Section, label, type ReservationDetail, peso, options, pesoExact, config, accountingViews } from "./manager-dashboard-shared";
 import { Overview } from "./manager-overview";
-import { InventoryReplenishment, ResourceView } from "./manager-resource-view";
+import { ResourceView } from "./manager-resource-view";
 import { ManagerApprovalView } from "./approval-workspace";
 import { AccountingView } from "./accounting-view";
 import { ReservationDetailModal } from "./reservation-detail-modal";
 import { GuestProfileModal, type GuestProfile } from "./guest-profile";
-export { refundBasisBadge, moduleSummary, InventoryReplenishment, ResourceView } from "./manager-resource-view";
+export { refundBasisBadge, moduleSummary, ResourceView } from "./manager-resource-view";
 export { Overview, NewReservationMenu } from "./manager-overview";
 export { ManagerApprovalView } from "./approval-workspace"; type User = { id: string; name?: string | null; email?: string | null; role: Role; }; const accountingSections: AccountingSection[] = ["transactions", "folios", "cash_shifts", "reconciliation", "documents"]; const isAccountingSection = (value: Section): value is AccountingSection => (accountingSections as string[]).includes(value); const isResourceSection = (value: Section): value is Resource => value !== "overview" && value !== "reports" && value !== "approvals" && value !== "room_rack" && value !== "hotel_operations" && !isAccountingSection(value); // Sidebar categories — presentation only. RBAC (the access map + per-item roles)
 // is untouched; groupedNav simply drops a category whose items were all filtered out.
@@ -683,12 +683,18 @@ const required = (message = "This field is required.") => (v: string | number | 
   }
 
   async function receivePo(order: PoOrder, items: PoReceiptLine[]) {
-    if (!items.length) { notify("Enter a received quantity for at least one item.", "warning"); return; }
+    if (!items.length) { notify("Enter a received quantity for at least one item.", "warning"); return false; }
     const { ok, body } = await post(`/api/inventory/purchase-orders/${order.id}/receive`, { version: order.version ?? 1, items });
-    if (!ok) { notify(body.error ?? "Unable to receive the purchase order.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify("Stock restocked — inventory counts and the movement ledger are updated.");
+    if (!ok) {
+      notify(body.error ?? "Unable to receive the purchase order.", body.outcome === "unknown" ? "warning" : "error");
+      // The server answered, so show the order as it is now. An unconfirmed save keeps the entries for a safe retry.
+      if (body.outcome !== "unknown") void refreshReplenishment();
+      return false;
+    }
+    notify("Delivery added to stock.");
     setStockRefreshVersion(version => version + 1);
-    await refreshReplenishment();
+    void refreshReplenishment();
+    return true;
   }
   async function cancelPo(order: PoOrder) { const reason = await dialogs.askPrompt({ title: `Cancel PO ${String(order.id).slice(0, 8)}`, message: "Why is this order cancelled? Received orders can never be cancelled.", label: "Reason", multiline: true, rows: 3, required: true, validation: required("Please enter a reason for cancelling.") }); if (!reason) return; const { ok, body } = await post(`/api/inventory/purchase-orders/${order.id}/cancel`, { version: order.version ?? 1, reason }); if (!ok) { notify(body.error ?? "Unable to cancel the purchase order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Purchase order cancelled."); await refreshReplenishment(); } // Roadmap Phase 8 — register a REAL asset the hotel owns (nothing is seeded).
   async function viewGuestProfile(id: string) { const requestSection = sectionRef.current; const res = await fetchPublic(`/api/staff/guests/${id}`, { cache: "no-store" }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to load guest profile.", body.outcome === "unknown" ? "warning" : "error"); return; } if (sectionRef.current !== requestSection) return; setGuestProfile(body.data); } // Manager oversight shortcut: leave the detail modal, jump to the Approvals
@@ -874,10 +880,10 @@ const required = (message = "This field is required.") => (v: string | number | 
         {section === "reconciliation" && financialAuthority && <CashExceptionsPanel />}
 
         {auditDestination===section&&<button type="button" className="btn btn-soft" onClick={()=>{setCommandFinance(true);setSection("hotel_operations");}}>Return to day close</button>}
-        {section === "inventory" ? <>
-          <StockIntegrityPanel role={user.role} refreshVersion={stockRefreshVersion} />
-          {replenishmentRoles && (replenishmentError ? <div className="rack-error" role="alert"><p>{replenishmentError}</p><button type="button" onClick={() => void refreshReplenishment()}>Retry delivery records</button></div> : replenishment && <InventoryReplenishment replenishment={replenishment} receivingOnly={user.role === "housekeeping"} receivePo={receivePo} cancelPo={cancelPo} />)}
-        </> : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={transportEntry ? "today" : "all"} initialLegId={transportEntry?.legId} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView}
+        {section === "inventory" ? <SuppliesPanel role={user.role} actorId={user.id} refreshVersion={stockRefreshVersion} deliveries={replenishmentRoles ? {
+          orders: replenishment?.drafts ?? null, vendors: replenishment?.vendors ?? [], error: replenishmentError, receivingOnly: user.role === "housekeeping",
+          retry: () => void refreshReplenishment(), receive: receivePo, cancel: order => void cancelPo(order) } : undefined} />
+          : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={transportEntry ? "today" : "all"} initialLegId={transportEntry?.legId} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView}
           onOpenCalendar={allowedSections.includes("room_rack") && allowedSections.includes("reservations") ? date => {
             setBookingOversight(false);
             setRackEntry({ view: "board", tab: "all", filters: {

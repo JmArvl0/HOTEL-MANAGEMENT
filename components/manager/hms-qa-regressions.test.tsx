@@ -4,7 +4,7 @@
 // with real PostgreSQL in scripts/test-hms-integrity.mjs.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import StockIntegrityPanel from "./stock-integrity-panel";
+import SuppliesPanel from "./supplies-panel";
 import CashCountPanel from "./cash-count-panel";
 import type { AccountingLedger } from "@/lib/accounting";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -19,25 +19,23 @@ describe("HMS QA regressions", () => {
    reads++;
    return response({ data: { items: [{ ...original, ...(reads > 1 ? { quantity: 8, updated_at: "2026-11-03T08:05:00Z" } : {}) }], movements: [] } });
   }));
-  render(<StockIntegrityPanel role="housekeeping" />);
-  await screen.findByText("QA hand towels");
-  fireEvent.change(screen.getByLabelText("Movement type"), { target: { value: "count" } });
-  fireEvent.change(screen.getByLabelText("Physical quantity counted"), { target: { value: "10" } });
-  fireEvent.change(screen.getByLabelText("Room / operational reference"), { target: { value: "QA physical count" } });
-  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Counted before the other staff issue" } });
-  fireEvent.click(screen.getByRole("button", { name: "Refresh balances" }));
-  await screen.findByText("QA hand towels · 8 pieces available");
-  fireEvent.submit(screen.getByRole("button", { name: "Save movement" }).closest("form")!);
+  render(<SuppliesPanel role="housekeeping" />);
+  fireEvent.click(await screen.findByRole("button", { name: /QA hand towels/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Correct count" }));
+  fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "9" } });
+  fireEvent.change(screen.getByLabelText("Room or place"), { target: { value: "Storeroom" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save count" }));
   await waitFor(() => expect(posts).toHaveLength(1));
-  expect(posts[0].quantity).toBe(10);
-  // Keep the original optimistic-lock baseline unless the physical count is
-  // explicitly discarded/reconfirmed.
-  expect(posts[0].expectedUpdated).toBe(original.updated_at);
-  await screen.findByRole("alert");
-  // Clearing and recounting is an explicit new draft against refreshed stock.
-  fireEvent.change(screen.getByLabelText("Physical quantity counted"), { target: { value: "" } });
-  fireEvent.change(screen.getByLabelText("Physical quantity counted"), { target: { value: "8" } });
-  fireEvent.submit(screen.getByRole("button", { name: "Save movement" }).closest("form")!);
+  // Keep the original optimistic-lock baseline unless the count is explicitly started again.
+  expect(posts[0]).toMatchObject({ quantity: 9, expectedUpdated: original.updated_at });
+  // The refused save reloads the balance. The old count stays visible but cannot be saved over the newer balance.
+  await screen.findByText("The balance changed after you counted");
+  expect((screen.getByLabelText("Counted") as HTMLInputElement).value).toBe("9");
+  expect((screen.getByRole("button", { name: "Save count" }) as HTMLButtonElement).disabled).toBe(true);
+  // Counting again is an explicit new draft against the refreshed balance.
+  fireEvent.click(screen.getByRole("button", { name: "Count again" }));
+  fireEvent.change(screen.getByLabelText("Counted"), { target: { value: "9" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save count" }));
   await waitFor(() => expect(posts).toHaveLength(2));
   expect(posts[1].expectedUpdated).toBe("2026-11-03T08:05:00Z");
   expect(posts[1].idempotencyKey).not.toBe(posts[0].idempotencyKey);

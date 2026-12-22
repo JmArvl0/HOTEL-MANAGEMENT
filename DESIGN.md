@@ -1230,6 +1230,13 @@ beside each row. Edit in a centered dialog and keep changes in a draft until a
 before/after review. Withdraw Undo after a later edit. Do not place list, editor
 and preview side by side; give the guest preview its own tab.
 
+### Haven Supplies (3K)
+
+Rank by what runs out first and draw every level against the same minimum mark.
+Put the incoming delivery on the row that needs it. Offer common reasons as
+choices and keep typing for the exception. Show the balance before and after.
+Count one supply at a time and save only reviewed differences.
+
 ## 21. Canonical severity color code (2026-09-26)
 
 One vocabulary everywhere — red is crucial, amber is attention, green is
