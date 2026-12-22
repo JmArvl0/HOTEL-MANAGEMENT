@@ -38,7 +38,7 @@
 .rt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .rt-actions .wide { grid-column: 1/-1; }
 .customer-shell .rt-note { color: var(--cp-muted); font-size: 13px; line-height: 1.5; }
-.rt-track { display: grid; grid-template-columns: repeat(5, 1fr); margin-top: 20px !important; padding: 28px 12px 24px !important; border: 1px solid var(--cp-line); border-radius: 18px; background: var(--cp-panel); }
+.rt-track { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); margin-top: 20px !important; padding: 28px 12px 24px !important; border: 1px solid var(--cp-line); border-radius: 18px; background: var(--cp-panel); }
 .rt-track li { --rt-step: var(--rt-route); position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; min-width: 0; padding: 0 6px; color: var(--cp-muted); text-align: center; }
 .rt-track li:not(:first-child)::before { content: ""; position: absolute; top: 25px; right: calc(50% + 34px); left: calc(-50% + 34px); height: 6px; border-radius: 3px; background: var(--cp-line); }
 .rt-track li:is([data-state=done], [data-state=now])::before { background: var(--rt-step); }
@@ -102,7 +102,7 @@
   .rt-panel { padding: 24px 18px 20px; }
   .customer-shell .rt-say h3 { font-size: 29px; }
   .rt-legs { display: flex; } .rt-legs button { flex: 1; }
-  .rt-track { grid-template-columns: 1fr; gap: 22px; padding: 20px 18px !important; }
+  .rt-track { grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: 1fr; gap: 22px; padding: 20px 18px !important; }
   .rt-track li { grid-template-columns: 48px minmax(0, 1fr); justify-items: start; align-content: center; gap: 0 14px; min-height: 48px; padding: 0; text-align: left; }
   .rt-track li:not(:first-child)::before { top: -18px; right: auto; left: 21px; width: 6px; height: 14px; }
   .rt-node { grid-row: 1 / span 2; width: 48px; height: 48px; margin: 0; }

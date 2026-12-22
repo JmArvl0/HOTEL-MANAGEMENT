@@ -8,7 +8,7 @@ import { RideMap } from "@/components/customer/ride-map";
 import { useRideSafety } from "@/components/customer/use-ride-safety";
 import { formatHotelDateTime, formatPeso, HOTEL_TIME_ZONE } from "@/lib/format";
 import { placeFromText, type Point } from "@/lib/ride-map";
-import { hotelInstant, isRideOver, pickupTiming, RIDE_STEPS, rideCopy, rideStage, type RideLegKey, type RideProgress, type RideStage } from "@/lib/ride-progress";
+import { hotelInstant, isRideOver, pickupTiming, rideCopy, rideStage, rideSteps, type RideLegKey, type RideProgress, type RideStage } from "@/lib/ride-progress";
 import { isAssignmentVisible, rideLegs, type CustomerTransportationRequest } from "@/lib/transportation-display";
 import "./ride-tracker.css";
 
@@ -44,8 +44,9 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
   const ends = { from: toHotel ? placeFromText(trip.from) : hotel, to: toHotel ? hotel : placeFromText(trip.to) };
   const labels = { from: toHotel ? shortPlace(trip.from) : "Haven", to: toHotel ? "Haven" : shortPlace(trip.to) };
   const covered = Boolean(ends.from || ends.to) && stage !== "declined" && stage !== "cancelled";
-  const at = RIDE_STEPS.findIndex(step => step.stage === stage);
   const times = { requested: request.created_at, ...record?.times };
+  const steps = rideSteps(stage, times);
+  const at = steps.findIndex(step => step.stage === stage);
 
   return <section className="ride-tracker" aria-labelledby={`ride-${request.id}`}>
     <div className="rt-stage" data-map={covered}>
@@ -77,15 +78,15 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
     </div>
 
     {at >= 0 && <ol className="rt-track" aria-label="Ride progress">
-      {RIDE_STEPS.map((step, index) => {
+      {steps.map((step, index) => {
         const time = index <= at ? times[step.stage] : undefined;
         const state = index < at || stage === "completed" ? "done" : index === at ? "now" : "next";
-        const Icon = state === "done" && index < 4 ? Check : STEP_ICONS[step.stage] ?? Check;
+        const Icon = state === "done" && step.stage !== "completed" ? Check : STEP_ICONS[step.stage] ?? Check;
         return <li key={step.stage} data-state={state} aria-current={state === "now" ? "step" : undefined}>
           <span className="rt-node" aria-hidden="true"><Icon /></span>
           <strong>{step.label}{state === "now" && <em>Now</em>}</strong>
           {time ? <time dateTime={time}><b>{clock(time)}</b> {day(time)}</time>
-            : index === 3 && pickup !== null && at < 3 ? <span><b>{clock(pickup)}</b> {day(pickup)} pickup</span> : null}
+            : step.stage === "started" && pickup !== null && state === "next" ? <span><b>{clock(pickup)}</b> {day(pickup)} pickup</span> : null}
         </li>;
       })}
     </ol>}

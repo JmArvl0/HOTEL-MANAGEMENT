@@ -13,11 +13,15 @@ export type RideProgress = { signature: string; travelerName: string | null; leg
 
 export const RIDE_STEPS: { stage: RideStage; label: string }[] = [
   { stage: "requested", label: "Requested" },
-  { stage: "accepted", label: "Accepted" },
+  { stage: "accepted", label: "Booked" },
   { stage: "assigned", label: "Driver assigned" },
   { stage: "started", label: "Ride started" },
   { stage: "completed", label: "Dropped off" },
 ];
+
+/** Fleet usually goes straight to a driver, so "Booked" shows only for a ride that was really scheduled first. */
+export const rideSteps = (stage: RideStage, times: Partial<Record<RideStage, string>>) =>
+  RIDE_STEPS.filter(step => step.stage !== "accepted" || stage === "accepted" || Boolean(times.accepted));
 
 export const FLEET_STAGE: Record<string, RideStage> = {
   RECEIVED: "requested", ACCEPTED: "accepted", SCHEDULED: "accepted", ASSIGNED: "assigned",
@@ -83,7 +87,7 @@ export function rideCopy({ stage, timing, minutes, driver, toHotel, delivery, re
     case "cancelled": return { title: "This ride was cancelled", text: reason || "Your hotel reservation stays confirmed." };
     default:
       if (delivery === "attention") return { title: "Your ride is not confirmed yet", text: "Fleet has not confirmed this request. Ask Front Desk if you need the car soon.", attention: true };
-      if (delivery === "pending") return { title: "We’re sending your request", text: "You can close this page. We’ll tell you when Fleet accepts." };
-      return { title: "We have your request", text: "You can close this page. We’ll tell you when your ride is booked." };
+      if (delivery === "pending") return { title: "We’re sending your request", text: "You can close this page. We’ll tell you when your driver is assigned." };
+      return { title: "We have your request", text: "You can close this page. We’ll tell you when your driver is assigned." };
   }
 }

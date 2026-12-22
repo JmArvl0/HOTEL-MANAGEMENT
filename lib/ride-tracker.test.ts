@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { currentLeg, rideGroup } from "@/components/customer/transportation-request-list";
 import { placeFromText, project, RIDE_PLATES, rideScene, roadBetween } from "@/lib/ride-map";
 import { noticeId, runRideReminders, syncRideNotices } from "@/lib/ride-notices";
-import { hotelInstant, pickupTiming, rideCopy, rideSignature, rideStage } from "@/lib/ride-progress";
+import { hotelInstant, pickupTiming, rideCopy, rideSignature, rideStage, rideSteps } from "@/lib/ride-progress";
 import { legProgress } from "@/lib/ride-progress-server";
 import type { CustomerTransportationRequest } from "@/lib/transportation-display";
 
@@ -58,6 +58,13 @@ describe("ride stages", () => {
     expect(pickupTiming("assigned", pickup, pickup + minutes(11))).toBe("late");
     expect(pickupTiming("started", pickup, pickup + minutes(11))).toBeNull();
     expect(pickupTiming("requested", pickup, pickup - minutes(5))).toBeNull();
+  });
+  it("shows Booked only when Fleet or the hotel scheduled the ride first", () => {
+    const stages = (...args: Parameters<typeof rideSteps>) => rideSteps(...args).map(step => step.stage);
+    expect(stages("requested", {})).toEqual(["requested", "assigned", "started", "completed"]);
+    expect(stages("assigned", { assigned: "t1" })).not.toContain("accepted");
+    expect(stages("accepted", {})).toContain("accepted");
+    expect(stages("started", { accepted: "t1" })).toContain("accepted");
   });
   it("never claims the guest was picked up", () => {
     const copy = rideCopy({ stage: "started", timing: null, minutes: 0, driver: "Ramon Cruz", toHotel: true });

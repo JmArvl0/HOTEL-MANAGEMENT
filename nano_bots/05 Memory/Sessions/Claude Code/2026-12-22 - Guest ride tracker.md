@@ -11,6 +11,7 @@ The user dropped the 3J Transfer Vehicles redesign because Fleet runs rides. The
 
 ## Decisions
 - No database change. Notices reuse `transportation_scheduled` and `transportation_cancelled`; a fixed id per event stops duplicates.
+- Fleet goes straight to a driver, so the tracker has no "Accepted" step. "Booked" shows only when a ride was scheduled first.
 - `IN_TRANSIT` is shown as "Ride started". "Picked up" and ratings wait for Fleet to agree.
 - The Fleet quote stays hidden from guests until Front Desk confirms the fare, as before.
 - Vercel cron here is daily only, so reminders need the GitHub workflow variable and secret, or another scheduler. An open ride page also triggers them.
