@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { fleetConfiguration, limitedJson } from "@/lib/fleet-contract";
 import { fleetCreateEnvelopeSchema, fleetWireAcceptanceSchema, normalizeFleetSnapshot, type FleetWireSnapshot } from "@/lib/fleet-wire";
 import type { supabase } from "@/lib/supabase";
+import { syncRideNotices } from "@/lib/ride-notices";
 
 type Client = NonNullable<typeof supabase>;
 type FleetDeliveryScope = { requestId: string } | { reservationId: string } | { guestId: string };
@@ -65,5 +66,7 @@ export async function deliverFleetRequest(client: Client, id: string) {
   }
   const finished = await client.rpc("finish_fleet_contract_create", { p_id: id, p_lease: lease, p_reference: reference, p_snapshot: snapshot, p_event: snapshot ? normalizeFleetSnapshot(snapshot) : null, p_error: error, p_review: review });
   if (finished.error) throw new Error("FLEET_RESULT_SAVE_FAILED");
+  // Fleet may accept or assign in its first answer.
+  if (snapshot && finished.data) await syncRideNotices(client, { externalRequestId: payload.external_request_id });
   return { state: !finished.data ? "NEEDS_REVIEW" : review ? "NEEDS_REVIEW" : error ? "FAILED" : "SENT" };
 }

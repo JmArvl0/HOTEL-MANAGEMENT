@@ -59,6 +59,10 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   useEffect(() => { const onKeyDown = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setMobile(false); setCmdOpen((v) => !v) } }; window.addEventListener("keydown", onKeyDown); return () => window.removeEventListener("keydown", onKeyDown) }, []);
   useEffect(() => { if (!bellPinned) return; const outside = (event: Event) => { if (bell.current && !bell.current.contains(event.target as Node)) setBellPinned(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setBellPinned(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [bellPinned]);
   useEffect(() => { if (!accountOpen) return; const outside = (event: Event) => { if (account.current && !account.current.contains(event.target as Node)) setAccountOpen(false) }; const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setAccountOpen(false) }; document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape); return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape) } }, [accountOpen]);
+  // An open ride page announces a Fleet update; pull the matching notice into the bell.
+  const refreshBell = useRef<() => void>(() => {});
+  useEffect(() => { refreshBell.current = () => startHistoryFetch(true); });
+  useEffect(() => { const changed = () => refreshBell.current(); window.addEventListener("haven-notifications-changed", changed); return () => window.removeEventListener("haven-notifications-changed", changed); }, []);
   const menuButton = useRef<HTMLButtonElement>(null);
 
   const [shortcut, setShortcut] = useState("Ctrl K");

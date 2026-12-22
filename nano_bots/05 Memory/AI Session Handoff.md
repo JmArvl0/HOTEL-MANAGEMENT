@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Guest ride tracker (local commit)
+
+[[2026-12-22 - Guest ride tracker]] replaces the guest ride cards with the approved map tracker and adds Fleet notices and pickup reminders. It takes the place of the dropped 3J redesign. Reminders need a scheduler to be set up. Next screen is 3K Hotel Supplies, starting with recommendations.
+
 ## Haven Services (local commit)
 
 [[2026-12-22 - Haven Services 3I]] replaces the Request Types table with the approved guest-order list and one reviewed publish. 314 related tests, typecheck, scoped lint, a disposable PostgreSQL check and offline sample checks at 320–1180 px passed. Full suite, production build and signed-in checks remain open. Next screen is 3J Transfer Vehicles, starting with recommendations.

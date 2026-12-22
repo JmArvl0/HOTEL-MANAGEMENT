@@ -4,74 +4,72 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
 import { useState } from "react";
-import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
-import { CarTaxiFront, Hotel, MapPin, Users, X } from "lucide-react";
+import { CarTaxiFront, ChevronRight, X } from "lucide-react";
+import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { ConfirmDialog } from "@/components/ui/Modal";
+import { RideTracker } from "@/components/customer/ride-tracker";
 import { TransportPickupProfile } from "@/components/customer/transport-pickup-profile";
-import { FleetRideSafety } from "@/components/customer/fleet-ride-safety";
-import { formatHotelDateTime, formatPeso, formatStayDate } from "@/lib/format";
+import { formatStayDate } from "@/lib/format";
+import type { Point } from "@/lib/ride-map";
+import { hotelInstant, isRideOver, RIDE_STEPS, rideLegKeys, rideStage, type RideLegKey, type RideProgress } from "@/lib/ride-progress";
 import { stayLabel } from "./service-stay";
-import { FLEET_RIDE_STATUS_LABELS, isAssignmentVisible, isCustomerCancellable, isTerminalStatus, SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS, type CustomerTransportationRequest, type TransportationStatus } from "@/lib/transportation-display";
+import { isCustomerCancellable, SERVICE_TYPE_LABELS, type CustomerTransportationRequest } from "@/lib/transportation-display";
 
 const formatTime = (value: string) => new Date(`2000-01-01T${value.slice(0, 5)}:00`).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
 
-// Journey steps shown on the stepper — terminal states render a notice instead.
-const STEPS: { key: TransportationStatus; label: string }[] = [
-  { key: "REQUESTED", label: "Requested" },
-  { key: "REVIEWED", label: "Reviewed" },
-  { key: "SCHEDULED", label: "Scheduled" },
-  { key: "ASSIGNED", label: "Assigned" },
-  { key: "IN_PROGRESS", label: "In progress" },
-];
-const TERMINAL_COPY: Record<string, string> = {
-  COMPLETED: "This trip is completed.",
-  CANCELLED: "This request was cancelled.",
-  REJECTED: "The hotel could not accommodate this request.",
+type FilterKey = "all" | "active" | "completed" | "closed";
+const stagesOf = (request: CustomerTransportationRequest) => rideLegKeys(request.service_type).map(leg => rideStage(request, leg));
+
+/** Fleet can finish a ride before the hotel's own record closes, so the group follows the legs. */
+export function rideGroup(request: CustomerTransportationRequest): Exclude<FilterKey, "all"> {
+  const stages = stagesOf(request);
+  if (stages.some(stage => !isRideOver(stage))) return "active";
+  return stages.includes("completed") ? "completed" : "closed";
+}
+/** The leg the guest needs next: the first one that is not finished. */
+export function currentLeg(request: CustomerTransportationRequest): RideLegKey {
+  const legs = rideLegKeys(request.service_type);
+  return legs.find(leg => !isRideOver(rideStage(request, leg))) ?? legs[legs.length - 1];
+}
+const legTime = (request: CustomerTransportationRequest, leg: RideLegKey) => leg === "RETURN"
+  ? hotelInstant(request.return_date, request.return_time) : hotelInstant(request.pickup_date, request.pickup_time);
+const stageLabel = (request: CustomerTransportationRequest) => {
+  const stage = rideStage(request, currentLeg(request));
+  return stage === "declined" ? "Declined" : stage === "cancelled" ? "Cancelled" : RIDE_STEPS.find(step => step.stage === stage)!.label;
 };
 
-type FilterKey = "all" | "active" | "completed" | "closed";
-const activeRide = (request: CustomerTransportationRequest) => !isTerminalStatus(request.status);
-
-function RouteLeg({ from, to, fromHotel, caption }: { from: string; to: string; fromHotel: boolean; caption?: string }) {
-  return (
-    <div className="ctr-route">
-      {fromHotel ? <Hotel size={14} aria-hidden="true" /> : <MapPin size={14} aria-hidden="true" />}
-      <div className="ctr-route-stops">
-        <b>{from}</b>
-        <i aria-hidden="true" />
-        <b>{to}</b>
-        {caption && <small>{caption}</small>}
-      </div>
-      {fromHotel ? <MapPin size={14} aria-hidden="true" /> : <Hotel size={14} aria-hidden="true" />}
-    </div>
-  );
-}
-
-export function TransportationRequestList({ requests }: { requests: CustomerTransportationRequest[] }) {
+export function TransportationRequestList({ requests, progress = {}, hotel = null, guestName = "", initialRide }: {
+  requests: CustomerTransportationRequest[]; progress?: Record<string, RideProgress>; hotel?: Point | null; guestName?: string; initialRide?: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [confirming, setConfirming] = useState<CustomerTransportationRequest | null>(null);
+  const [picked, setPicked] = useState<{ id: string; leg?: RideLegKey } | null>(initialRide ? { id: initialRide } : null);
 
-  const counts = {
-    all: requests.length,
-    active: requests.filter(activeRide).length,
-    completed: requests.filter((request) => request.status === "COMPLETED").length,
-    closed: requests.filter((request) => request.status === "CANCELLED" || request.status === "REJECTED").length,
-  };
+  const next = requests.filter(request => rideGroup(request) === "active")
+    .sort((a, b) => (legTime(a, currentLeg(a)) ?? Infinity) - (legTime(b, currentLeg(b)) ?? Infinity))[0];
+  const shown = requests.find(request => request.id === picked?.id) ?? next ?? requests[0];
   const chips: { key: FilterKey; label: string }[] = [
     { key: "all", label: "All" },
     { key: "active", label: "Active" },
     { key: "completed", label: "Completed" },
     { key: "closed", label: "Cancelled & rejected" },
   ];
-  const visible = requests.filter((request) =>
-    filter === "all" ? true
-      : filter === "active" ? activeRide(request)
-        : filter === "completed" ? request.status === "COMPLETED"
-          : request.status === "CANCELLED" || request.status === "REJECTED");
+  const inFilter = (key: FilterKey) => key === "all" ? requests : requests.filter(request => rideGroup(request) === key);
+  const visible = inFilter(filter);
+
+  function refreshRide() {
+    router.refresh();
+    // The notice is written right after Fleet's update is saved.
+    window.setTimeout(() => window.dispatchEvent(new Event("haven-notifications-changed")), 1500);
+  }
+  function choose(id: string) {
+    setPicked({ id });
+    requestAnimationFrame(() => document.getElementById("ride-detail")?.scrollIntoView({ block: "start" }));
+  }
 
   async function cancel(request: CustomerTransportationRequest) {
     setBusy(request.id); setError("");
@@ -88,95 +86,53 @@ export function TransportationRequestList({ requests }: { requests: CustomerTran
     }
   }
 
-  if (!requests.length) return <div className="customer-empty ctr-empty"><CarTaxiFront aria-hidden="true" /><h2>No rides scheduled yet</h2><p>Your pickup, drop-off, and driver updates will appear here after you submit a request.</p></div>;
+  if (!shown) return <div className="customer-empty ctr-empty"><CarTaxiFront aria-hidden="true" /><h2>No rides scheduled yet</h2><p>Your pickup, drop-off, and driver updates will appear here after you submit a request.</p></div>;
+
+  const legs = rideLegKeys(shown.service_type);
+  const leg = picked?.id === shown.id && picked.leg ? picked.leg : currentLeg(shown);
+  const cancellable = isCustomerCancellable(shown.status) && !shown.fleetDispatched;
 
   return (
-    <div className="customer-request-list-wrap ctr-list">
-      <div className="ctr-filters" role="group" aria-label="Filter transportation requests">
-        {chips.map((chip) => (
-          <button key={chip.key} type="button" className={filter === chip.key ? "active" : ""} aria-pressed={filter === chip.key} onClick={() => setFilter(chip.key)}>
-            {chip.label}<b>{counts[chip.key]}</b>
-          </button>
-        ))}
-      </div>
+    <div className="ride-board">
       {error && <HavenErrorAlert title="Cancellation needs attention" body={error} variant="customer" />}
-      <div className="customer-request-list ctr-cards">
-        {visible.map((request) => {
-          const terminal = isTerminalStatus(request.status);
-          const currentStep = STEPS.findIndex((step) => step.key === request.status);
-          return (
-            <article key={request.id} className="ctr-card">
-              <header className="ctr-card-header">
-                <div>
-                  <b>{SERVICE_TYPE_LABELS[request.service_type]}</b>
-                  <small>{request.reservation ? stayLabel({ ...request.reservation, id: request.reservation_id }) : request.reservation_id}</small>
-                </div>
-                <div className="ctr-card-header-meta">
-                  {!request.rideUpdates.length && <span className={`customer-status ${request.status.toLowerCase()}`}>
-                    {isTerminalStatus(request.status) ? TRANSPORTATION_STATUS_LABELS[request.status]
-                      : request.fleetDelivery === "pending" ? "Sending to Fleet"
-                      : request.fleetDelivery === "attention" ? "Fleet delivery needs attention"
-                      : TRANSPORTATION_STATUS_LABELS[request.status]}
-                  </span>}
-                  {isCustomerCancellable(request.status) && !request.fleetDispatched && (
-                    <button className="btn btn-soft" disabled={busy === request.id} onClick={() => setConfirming(request)}>
-                      <X size={14} />{busy === request.id ? "Cancelling…" : "Cancel"}
-                    </button>
-                  )}
-                </div>
-              </header>
-
-              {request.service_type === "DROPOFF"
-                ? <RouteLeg from={request.pickup_location} to={request.dropoff_location} fromHotel />
-                : request.service_type === "PICKUP"
-                  ? <RouteLeg from={request.pickup_location} to={request.dropoff_location} fromHotel={false} />
-                  : <>
-                      <RouteLeg from={request.pickup_location} to={request.dropoff_location} fromHotel={false} caption="Arrival" />
-                      {request.return_location && <RouteLeg from={request.dropoff_location} to={request.return_location} fromHotel
-                        caption={request.return_date && request.return_time ? `Return · ${formatStayDate(request.return_date)} ${formatTime(request.return_time)}` : "Return"} />}
-                    </>}
-
-              <p className="ctr-card-meta">
-                <span>{formatStayDate(request.pickup_date)} · {formatTime(request.pickup_time)} Manila time</span>
-                <span><Users size={12} aria-hidden="true" />{request.passenger_count} passenger{request.passenger_count !== 1 ? "s" : ""}</span>
-                <time dateTime={request.created_at}>Requested {formatHotelDateTime(request.created_at)}</time>
-              </p>
-
-              {isAssignmentVisible(request.status) && (request.driver_name || request.vehicle_type) && (
-                <p className="ctr-assignment"><CarTaxiFront size={14} aria-hidden="true" />{[request.driver_name, request.vehicle_type].filter(Boolean).join(" · ")}</p>
-              )}
-              {request.rideUpdates.map(({ leg, status }) => <p key={leg} className="ctr-note">
-                <b>{leg === "RETURN" ? "Return ride" : "Outbound ride"}</b>{FLEET_RIDE_STATUS_LABELS[status]}
-              </p>)}
-              {request.fare_amount != null
-                ? <p className="ctr-note"><b>Confirmed fare</b>{Number(request.fare_amount) === 0 ? "No charge due" : `${formatPeso(request.fare_amount)} · added to your stay folio`}</p>
-                : !terminal && <p className="ctr-note"><b>Fare pending</b>Your confirmed fare will appear on your stay folio.</p>}
-              {request.customer_visible_notes && <p className="ctr-note"><b>Front Desk</b>{request.customer_visible_notes}</p>}
-              {request.special_instructions && <p className="ctr-note"><b>Your notes</b>{request.special_instructions}</p>}
-              <TransportPickupProfile requestId={request.id} requestVersion={request.version} />
-              <FleetRideSafety requestId={request.id} active={!terminal} />
-
-              {terminal
-                ? <p className={`ctr-terminal-notice customer-status ${request.status.toLowerCase()}`}>{TERMINAL_COPY[request.status]}{request.cancellation_reason ? ` ${request.cancellation_reason}` : ""}</p>
-                : !request.rideUpdates.length && <ol className="crd-stepper ctr-stepper" aria-label="Request progress">
-                    {STEPS.map((step, index) => (
-                      <li key={step.key} data-state={index < currentStep ? "past" : index === currentStep ? "current" : "future"} aria-current={index === currentStep ? "step" : undefined}>
-                        <i aria-hidden="true" />
-                        <span>{step.label}</span>
-                        {index < STEPS.length - 1 && <em aria-hidden="true" />}
-                      </li>
-                    ))}
-                  </ol>}
-            </article>
-          );
-        })}
-        {!visible.length && (
-          <div className="crd-activity-empty ctr-filter-empty">
-            <CarTaxiFront aria-hidden="true" /><p>No rides match this filter.</p>
-            <button type="button" className="btn btn-soft" onClick={() => setFilter("all")}>Show all rides</button>
-          </div>
-        )}
+      <div id="ride-detail" className="ride-detail">
+        {legs.length > 1 && <div className="rt-legs" role="group" aria-label="Choose a ride">
+          {legs.map(key => <button key={key} type="button" aria-pressed={key === leg} onClick={() => setPicked({ id: shown.id, leg: key })}>
+            {key === "RETURN" ? "Return ride" : "Outbound ride"}</button>)}
+        </div>}
+        <RideTracker key={`${shown.id}:${leg}`} request={shown} progress={progress[shown.id]} leg={leg} hotel={hotel} guestName={guestName} onChange={refreshRide} />
+        {(shown.customer_visible_notes || shown.special_instructions) && <dl className="rt-facts rt-notes">
+          {shown.customer_visible_notes && <div><dt>Front Desk</dt><dd>{shown.customer_visible_notes}</dd></div>}
+          {shown.special_instructions && <div><dt>Your notes</dt><dd>{shown.special_instructions}</dd></div>}
+        </dl>}
+        <div className="rt-manage">
+          <TransportPickupProfile requestId={shown.id} requestVersion={shown.version} />
+          {cancellable && <button type="button" className="btn btn-soft" disabled={busy === shown.id} onClick={() => setConfirming(shown)}>
+            <X size={16} aria-hidden="true" />{busy === shown.id ? "Cancelling…" : "Cancel ride"}</button>}
+        </div>
       </div>
+
+      <section className="ride-history" aria-labelledby="ride-history">
+        <h2 className="guest-history-title" id="ride-history">Your rides</h2>
+        {requests.length > 1 && <div className="ctr-filters" role="group" aria-label="Filter transportation requests">
+          {chips.map(chip => <button key={chip.key} type="button" className={filter === chip.key ? "active" : ""} aria-pressed={filter === chip.key} onClick={() => setFilter(chip.key)}>
+            {chip.label}<b>{inFilter(chip.key).length}</b></button>)}
+        </div>}
+        <ul>
+          {visible.map(request => <li key={request.id}>
+            <button type="button" aria-pressed={request.id === shown.id} onClick={() => choose(request.id)}>
+              <span><b>{formatStayDate(request.pickup_date)}</b><small>{formatTime(request.pickup_time)}</small></span>
+              <span><b>{SERVICE_TYPE_LABELS[request.service_type]}</b><small>{request.reservation ? stayLabel({ ...request.reservation, id: request.reservation_id }) : request.reservation_id}</small></span>
+              <span className="ride-state" data-group={rideGroup(request)}>{stageLabel(request)}</span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          </li>)}
+        </ul>
+        {!visible.length && <div className="crd-activity-empty ctr-filter-empty">
+          <CarTaxiFront aria-hidden="true" /><p>No rides match this filter.</p>
+          <button type="button" className="btn btn-soft" onClick={() => setFilter("all")}>Show all rides</button>
+        </div>}
+      </section>
 
       <ConfirmDialog
         isOpen={!!confirming}

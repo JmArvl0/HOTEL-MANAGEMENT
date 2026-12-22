@@ -1,0 +1,100 @@
+"use client";
+
+import { useRef } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { CircleAlert, ExternalLink, Share2, X } from "lucide-react";
+import { RideMap } from "@/components/customer/ride-map";
+import { useRideSafety } from "@/components/customer/use-ride-safety";
+import { formatHotelDateTime, formatPeso, HOTEL_TIME_ZONE } from "@/lib/format";
+import { placeFromText, type Point } from "@/lib/ride-map";
+import { hotelInstant, isRideOver, pickupTiming, RIDE_STEPS, rideCopy, rideStage, type RideLegKey, type RideProgress } from "@/lib/ride-progress";
+import { isAssignmentVisible, rideLegs, type CustomerTransportationRequest } from "@/lib/transportation-display";
+import "./ride-tracker.css";
+
+const clock = (value: string) => new Date(value).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: HOTEL_TIME_ZONE });
+const shortPlace = (text: string) => /terminal\s*\d/i.exec(text)?.[0] ?? (text.split(",")[0].trim().slice(0, 28) || "Pickup");
+
+export function RideTracker({ request, progress, leg, hotel, guestName, onChange }: {
+  request: CustomerTransportationRequest; progress?: RideProgress; leg: RideLegKey; hotel: Point | null; guestName: string; onChange: () => void;
+}) {
+  const sign = useRef<HTMLDialogElement>(null);
+  const stage = rideStage(request, leg);
+  const over = isRideOver(stage);
+  const { rides, error, message, now, share } = useRideSafety(request.id, !over, progress?.signature, onChange);
+  const trip = rideLegs(request)[leg === "RETURN" ? 1 : 0] ?? rideLegs(request)[0];
+  const record = progress?.legs.find(item => item.leg === leg);
+  const pickup = record?.confirmedPickup ? Date.parse(record.confirmedPickup) : hotelInstant(trip.date, trip.time);
+  const timing = pickupTiming(stage, pickup, now);
+  const car = rides.find(ride => ride.leg === leg);
+  const local = !request.rideUpdates.length && isAssignmentVisible(request.status);
+  const driver = car?.driverName ?? (local ? request.driver_name : null);
+  const vehicle = car?.vehicleDescription ?? (local ? request.vehicle_type : null);
+  const toHotel = trip.kind === "pickup";
+  const copy = rideCopy({ stage, timing, minutes: pickup === null ? 0 : Math.max(0, Math.ceil((pickup - now) / 60000)), driver, toHotel, delivery: request.fleetDelivery, reason: request.cancellation_reason });
+  const showCar = !over && Boolean(driver || vehicle || car?.plateNumber);
+  const tracking = car && Boolean(car.trackingUrl && Date.parse(car.trackingExpiresAt ?? "") > now);
+  const canSign = toHotel && (stage === "accepted" || stage === "assigned");
+  const name = progress?.travelerName || guestName;
+  const ends = { from: toHotel ? placeFromText(trip.from) : hotel, to: toHotel ? hotel : placeFromText(trip.to) };
+  const labels = { from: toHotel ? shortPlace(trip.from) : "Haven", to: toHotel ? "Haven" : shortPlace(trip.to) };
+  const covered = Boolean(ends.from || ends.to) && stage !== "declined" && stage !== "cancelled";
+  const at = RIDE_STEPS.findIndex(step => step.stage === stage);
+  const times = { requested: request.created_at, ...record?.times };
+
+  return <section className="ride-tracker" aria-labelledby={`ride-${request.id}`}>
+    <div className="rt-stage" data-map={covered}>
+      {covered && <RideMap ends={ends} labels={labels} going={stage === "started" || stage === "completed"}
+        focus={timing && ends.from ? "from" : stage === "completed" && ends.to ? "to" : "trip"} />}
+      <div className="rt-panel">
+        <div className="rt-say" role="status">
+          {copy.attention && <span className="rt-alert"><CircleAlert aria-hidden="true" />Needs attention</span>}
+          <h3 id={`ride-${request.id}`}>{copy.title}</h3>
+          <p>{copy.text}</p>
+        </div>
+        {showCar && <div className="rt-car">
+          {car?.plateNumber && <div><strong className="rt-plate">{car.plateNumber}</strong><small>Plate number</small></div>}
+          {vehicle && <p>{vehicle}</p>}
+          {driver && <p>Driver <b>{driver}</b></p>}
+        </div>}
+        {error && !over && <p className="rt-note">Ride details are temporarily unavailable. They will refresh automatically.</p>}
+        {(canSign || car || timing === "late") && <div className="rt-actions">
+          {canSign && name && <button type="button" className="btn btn-accent wide" onClick={() => sign.current?.showModal()}>Show name sign</button>}
+          {car && (tracking
+            ? <a className="btn btn-soft" href={car.trackingUrl!} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" />Live location</a>
+            : <button type="button" className="btn btn-soft" disabled><ExternalLink size={16} aria-hidden="true" />Live location</button>)}
+          {car && <button type="button" className="btn btn-soft" disabled={!tracking} onClick={() => share(car)}><Share2 size={16} aria-hidden="true" />Share ride</button>}
+          {timing === "late" && <Link className="btn btn-soft wide" href="/account/help">Contact Front Desk</Link>}
+        </div>}
+        {car && <p className="rt-note">{tracking ? "Live location opens Fleet’s page. Anyone you share it with can see your ride." : "Fleet has not sent a live location link, or it expired."}</p>}
+        <p className="rt-note" role="status" hidden={!message}>{message}</p>
+      </div>
+    </div>
+
+    {at >= 0 && <ol className="rt-track" aria-label="Ride progress">
+      {RIDE_STEPS.map((step, index) => {
+        const time = index <= at ? times[step.stage] : undefined;
+        const state = index < at || stage === "completed" ? "done" : index === at ? "now" : "next";
+        return <li key={step.stage} data-state={state} aria-current={state === "now" ? "step" : undefined}>
+          <strong>{step.label}</strong>
+          {time ? <time dateTime={time}>{clock(time)}</time> : index === 3 && pickup !== null && at < 3 ? <span>Pickup {clock(new Date(pickup).toISOString())}</span> : null}
+        </li>;
+      })}
+    </ol>}
+
+    <dl className="rt-facts">
+      <div><dt>From</dt><dd>{trip.from}</dd></div>
+      <div><dt>To</dt><dd>{trip.to}</dd></div>
+      <div><dt>{record?.confirmedPickup ? "Confirmed pickup" : "Requested pickup"}</dt><dd>{pickup === null ? "Not set" : formatHotelDateTime(pickup)}</dd></div>
+      <div><dt>Passengers</dt><dd>{request.passenger_count}</dd></div>
+      <div><dt>Fare</dt><dd>{request.fare_amount === null ? stage === "declined" || stage === "cancelled" ? "No fare added" : "Front Desk will confirm it"
+        : Number(request.fare_amount) === 0 ? "No charge due" : <>{formatPeso(request.fare_amount)}<small>added to your stay folio</small></>}</dd></div>
+    </dl>
+
+    <dialog ref={sign} className="rt-sign" aria-label="Name sign for your driver" onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+      <header><Image src="/haven-logo.png" alt="Haven" width={46} height={46} /><button type="button" aria-label="Close name sign" onClick={() => sign.current?.close()}><X size={22} aria-hidden="true" /></button></header>
+      <div><p>Haven guest</p><strong>{name}</strong></div>
+      {(driver || car?.plateNumber) && <footer>{[driver && `Driver ${driver}`, car?.plateNumber && `plate ${car.plateNumber}`].filter(Boolean).join(", ")}</footer>}
+    </dialog>
+  </section>;
+}

@@ -1417,7 +1417,15 @@ Self-service actions and their constraints:
 - **Guest requests** — submitted as a **batch** (§7.7): up to 12 structured picks per submission,
   routed to departments only after Front Desk approves the batch.
 - **Transportation** (`/account/transportation`) — request a pickup, drop-off or round trip against a
-  confirmed or current stay, view ride progress and cancel eligible requests. Links from confirmation
+  confirmed or current stay, follow the ride and cancel eligible requests. The **ride tracker**
+  (`ride-tracker.tsx`, rules in `lib/ride-progress.ts`) shows the next unfinished leg: one headline,
+  plate number, car, driver, name sign, Fleet's live location and share, five dated steps and the
+  confirmed fare. "Ride started" is Fleet's `IN_TRANSIT`; HAVEN never says "picked up", because Fleet
+  has no such event. The map (`ride-map.tsx`, `lib/ride-map.ts`) is a stored picture in
+  `public/ride-maps`, with pins from the published hotel coordinates and a named NAIA terminal or
+  dropped pin. It shows the planned trip, never the car. Other places get no pin and no road line;
+  a ride outside the pictures gets no map. An open page reloads when the ride's signature changes.
+  Links from confirmation
   and reservation details scope the page and request form to the selected stay.
 - **Notifications** — durable, user-scoped event rows for guest-request review and transportation
   schedule/cancellation actions, plus historical payment notices. The bell is
@@ -2520,7 +2528,7 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   assignment-bound tracking snapshot. Guest-only `/api/account/transportation/[id]/ride-safety`
   rechecks ownership, active identity/stay/trip and projection authority, excludes raw evidence,
   and returns no-store data. Only HTTPS tracking URLs from HAVEN_FLEET_TRACKING_ORIGINS with
-  the current assignment, plate and unexpired timestamp become guest links. Guest cards refresh
+  the current assignment, plate and unexpired timestamp become guest links. The guest tracker refreshes
   every 30 seconds/foreground and hide expired links locally. Track opens Fleet's page;
   Share uses the native share sheet with clipboard fallback. Reassignment replaces old fields;
   completion, cancellation, sharing/local-detail/stay changes clear the projection. Fleet must
@@ -3548,6 +3556,15 @@ rate-plan proposals, never direct pricing writes).
 fires daily at 01:05 UTC (≈09:05 Manila). Delivery uses event keys in guest_email_deliveries
 and also checks the legacy guest_reminder_deliveries records. Failed-only POST
 retries require an existing eligible failed delivery. Failures leave the reservation unchanged.
+
+**Ride notices** (`lib/ride-notices.ts`): after a Fleet callback or first acceptance, the guest is told
+when a leg is booked, assigned (again for a different assignment), started, completed, declined or
+cancelled. Booked, assigned, declined, cancelled and reminder notices are also emailed; emails never
+carry the plate number. The notification id is derived from the event, so repeats cannot duplicate.
+Legs under review and closed stays stay quiet. **Pickup reminders** go out once per pickup time, within
+40 minutes before it, for Fleet and hotel-run rides. They run from `GET /api/ride-reminders`
+(`CRON_SECRET` bearer only) and from an open ride page. `.github/workflows/ride-reminders.yml` calls the
+route every 10 minutes and does nothing until `HAVEN_RIDE_REMINDERS_URL` and `HAVEN_CRON_SECRET` are set.
 
 **AI assistance** (`/api/ai`, §7.13; **manager/owner/admin only**, `guardAiSession`): `GET /brief`
 (daily cache, 20 generations per user per hour, 3 per 10 minutes for `?refresh=1`)
