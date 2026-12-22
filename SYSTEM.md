@@ -2047,7 +2047,7 @@ rewrite also silently dropped unrelated charges such as transportation fares fro
 `invoices.amount`).
 
 **Early check-in and late checkout limits** (Task 26, migrations `20261221020000_stay_time_approval_limits` and
-`20261221050000_stay_time_policy`, local, not applied to the hosted database). Three things are kept apart: normal times (operational policy),
+`20261221050000_stay_time_policy`, applied to the hosted database on 2026-12-22). Three things are kept apart: normal times (operational policy),
 the fee rule and the approval limits (`stay_time_rules`, one row per kind, separate versions). The Owner edits
 the last two in the Day close tab of the Operations Hub. Every value starts unset, and bill posting starts off:
 

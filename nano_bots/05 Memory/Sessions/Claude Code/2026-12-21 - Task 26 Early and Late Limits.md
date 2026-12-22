@@ -1,7 +1,8 @@
 # 2026-12-21 - Task 26 Early and Late Limits
 
-Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Merged into local main on 2026-12-22. Not pushed or deployed.
-Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` are NOT applied to the hosted database.
+Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Merged into local main on 2026-12-22. Pushed the same day. Not deployed.
+Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` were applied to the hosted database on 2026-12-22 (one file at a time, then recorded in the ledger).
+Task 31's `20261221010000` was already there. Its 030000 and 040000 are not, and share no tables or functions with these.
 
 ## Done
 - Owner screen (Operations Hub, Day close tab): fee rule and approval limits for each kind, saved separately with a reason.
@@ -57,7 +58,7 @@ Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_t
 - Staying past checkout without a request is never charged by itself.
 
 ## Still needed
-Separate go-ahead to push, apply the migrations, deploy, and enter the policy values. Housekeeping's confirmed suite
+The Owner deploys in Vercel. Separate go-ahead to enter the policy values. Housekeeping's confirmed suite
 cleaning time: 180 minutes is only a proposal in the plan. Do not enter it in HAVEN before that, because a saved time is used
 at once even while it is marked provisional.
 
