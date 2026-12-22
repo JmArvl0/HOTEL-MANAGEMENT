@@ -4,7 +4,7 @@
 
 Owner-set limits and fee rules, one Front Desk form for early check-in and late checkout, and server checks.
 The approved policy (percentage fee, cleaning times, past checkout alerts, waivers) is built, with every setting empty.
-On GitHub's main, and its migrations are applied. Not deployed. See [[2026-12-21 - Task 26 Early and Late Limits]].
+Live since 2026-12-22 (`850e13fd`), with every setting empty. See [[2026-12-21 - Task 26 Early and Late Limits]].
 
 ## Haven main reconciliation
 
