@@ -1,0 +1,82 @@
+/* Haven Folios. The hero, tabs, map frame, list and dialog base come from haven-repairs.css. */
+.hf :where([data-key]) { --k: var(--si-blue); --dot: var(--k); }
+.hf .hf-map [data-key=bad], .hf .hf-pay [data-key=bad] { --k: var(--si-red); --dot: var(--k); }
+.hf .hf-map [data-key=warn], .hf .hf-pay [data-key=warn] { --k: var(--gv-amber); --dot: #f2b01e; }
+.hf .hf-map [data-key=ok], .hf .hf-pay [data-key=ok] { --k: var(--si-green); --dot: var(--k); }
+.hf .hf-map > ul:not(.hr-key) > li { grid-template-columns: 140px minmax(0, 1fr); }
+.hf .hf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(218px, 100%), 1fr)); gap: 10px; }
+.hf .hf-tiles button { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 14px; align-items: center; min-height: 78px; padding: 10px 14px 10px 10px; border: 0; border-radius: 14px; background: var(--si-paper); box-shadow: inset 0 0 0 1px var(--si-line); color: var(--si-fg); text-align: start; }
+.hf .hf-tiles b { grid-row: 1 / 3; display: grid; place-items: center; height: 58px; border-radius: 11px; background: color-mix(in srgb, var(--dot) 18%, var(--si-paper)); color: var(--k); font-size: 18px; font-weight: 690; letter-spacing: -.03em; overflow: hidden; }
+.hf .hf-tiles span { align-self: end; min-width: 0; font-size: 13.5px; color: var(--si-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hf .hf-tiles strong { align-self: start; white-space: nowrap; font-size: 17px; font-weight: 680; letter-spacing: -.02em; }
+/* Only money to collect now gets the full color. */
+.hf .hf-tiles [data-key=bad] { background: color-mix(in srgb, var(--k) 6%, var(--si-paper)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k) 38%, var(--si-paper)); }
+.hf .hf-tiles [data-key=bad] b { background: var(--k); color: var(--si-paper); }
+.hf .hf-tiles :is([data-key=bad], [data-key=ok]) strong { color: var(--k); }
+.hf .hf-tiles [data-key=ok] strong { font-size: 15px; }
+.hf .hf-tiles [data-key=ok] b { background: var(--si-soft); color: var(--si-muted); }
+.hf .hf-tiles .hf-more { display: flex; justify-content: center; font-size: 14px; font-weight: 600; color: var(--si-blue); }
+.hf-pay { display: flex; gap: 3px; height: 10px; }
+.hf-pay i { min-width: 5px; border-radius: 4px; background: var(--dot); }
+.hf .hr-why small { display: block; margin-top: 6px; font-size: 13px; }
+.hf .hf-money b { font-size: 15.5px; font-weight: 660; }
+.hf .hf-money[data-key=bad] b { color: var(--si-red); }
+.hf .hf-money[data-key=ok] b { font-weight: 560; color: var(--si-muted); }
+
+.hf-form:focus { outline: none; }
+.hs-form .hf-saved { display: flex; align-items: center; gap: 10px; color: var(--task-fg); font-weight: 600; }
+.hf-saved svg { flex: none; color: #34a882; }
+.hf-form [data-key] { --k: var(--task-blue); --dot: var(--k); }
+.hf-form [data-key=bad] { --k: var(--task-red); }
+.hf-form [data-key=warn] { --dot: #f2b01e; }
+.hf-form [data-key=ok] { --dot: #34a882; }
+.hf-owed { padding: 18px 20px; border-radius: 16px; background: var(--task-soft); }
+.hf-owed > span:first-child { font-size: 14px; color: var(--task-muted); }
+.hf-owed > b { display: block; margin-bottom: 14px; font-size: 32px; font-weight: 680; letter-spacing: -.04em; line-height: 1.2; }
+.hf-owed[data-key=bad] > b { color: var(--task-red); }
+.hf-owed small { display: block; margin-top: 10px; font-size: 13.5px; color: var(--task-muted); }
+.hf-bill { margin: 0; padding: 0; list-style: none; }
+.hf-bill li { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 11px 2px; font-size: 14.5px; }
+.hf-bill li + li { border-top: 1px solid var(--task-line); }
+.hf-bill span { min-width: 0; overflow-wrap: anywhere; }
+.hf-bill small { display: block; font-size: 13px; color: var(--task-muted); }
+.hf-bill b { flex: none; font-weight: 600; white-space: nowrap; }
+.hf-bill [data-fix] b { color: var(--task-blue); }
+.hf-bill [data-sum] :is(span, b) { font-weight: 690; }
+.staff-task-dialog .hs-form fieldset.hf-kinds > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.staff-task-dialog .hs-form fieldset.hf-charges > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.staff-task-dialog .hs-form fieldset:is(.hf-kinds, .hf-charges) label { position: relative; margin: 0; border: 1px solid var(--task-line); border-radius: 13px; background: var(--task-paper); color: var(--task-fg); cursor: pointer; }
+.staff-task-dialog .hs-form fieldset.hf-kinds label { display: block; justify-items: stretch; min-height: 76px; padding: 13px 15px; text-align: start; }
+.staff-task-dialog .hs-form fieldset.hf-charges label { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 8px 15px; font-size: 14.5px; font-weight: 500; }
+.hf-charges span { overflow-wrap: anywhere; }
+.hf-kinds strong { display: block; font-size: 14.5px; font-weight: 640; }
+.hf-kinds small { display: block; margin-top: 2px; font-size: 13px; font-weight: 450; line-height: 1.35; color: var(--task-muted); }
+.hs-form :is(.hf-kinds, .hf-charges) input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.staff-task-dialog .hs-form fieldset:is(.hf-kinds, .hf-charges) label:has(:checked) { border-color: var(--task-blue); background: color-mix(in srgb, var(--task-blue) 9%, var(--task-paper)); box-shadow: inset 0 0 0 1px var(--task-blue); }
+.hs-form :is(.hf-kinds, .hf-charges) label:has(:focus-visible) { outline: 2px solid var(--task-blue); outline-offset: 2px; }
+.hs-form .hf-amount { position: relative; display: block; }
+.hf-amount i { position: absolute; top: 50%; left: 16px; translate: 0 -50%; font-size: 19px; font-style: normal; color: var(--task-muted); }
+.hs-form .hf-amount input { width: 100%; height: 54px; padding: 0 16px 0 40px; border: 1px solid var(--task-line); border-radius: 13px; background: var(--task-soft); color: var(--task-fg); font: 640 21px/1 var(--font-sans); letter-spacing: -.02em; }
+.hs-form .hf-amount input[aria-invalid] { border-color: var(--task-red); }
+.hf-after { display: grid; grid-template-columns: 1fr auto 1fr; gap: 4px 14px; align-items: center; padding: 14px 18px; border-radius: 14px; background: var(--task-soft); }
+.hf-after span { font-size: 13px; color: var(--task-muted); }
+.hf-after b { display: block; font-size: 17px; font-weight: 670; letter-spacing: -.02em; }
+.hf-after svg { color: var(--task-muted); }
+
+@media (hover: hover) {
+  .hf .hf-tiles button:hover { box-shadow: inset 0 0 0 1.5px var(--k, var(--si-blue)); }
+  .hs-form :is(.hf-kinds, .hf-charges) label:hover:not(:has(:checked)) { background: var(--task-soft); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hf .hf-tiles button { transition: transform .12s cubic-bezier(.23, 1, .32, 1); }
+  .hf .hf-tiles button:active { transform: scale(.975); }
+}
+@container staff-inbox (max-width: 640px) {
+  .hf .hf-map > ul:not(.hr-key) > li { grid-template-columns: minmax(0, 1fr); }
+  .hf .hf-tiles { grid-template-columns: minmax(0, 1fr); }
+  .hf .hf-tiles .hf-more { min-height: 48px; }
+}
+@media (max-width: 700px) {
+  .staff-task-dialog .hs-form fieldset.hf-kinds > div { grid-template-columns: 1fr; }
+  .staff-task-dialog .hs-form fieldset.hf-kinds label { min-height: 62px; }
+}

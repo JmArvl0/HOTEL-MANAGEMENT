@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Folios (local commit)
+
+[[2026-12-22 - Haven Folios 3M]] replaces the Manager's folio tables with departures, a List tab and a guided correction. No database change. Next screen is 3N Drawer and Refund Review, starting with recommendations.
+
 ## Haven Repairs (local commit)
 
 [[2026-12-22 - Haven Repairs 3L]] replaces the Maintenance orders table with the floor map the user preferred, a ranked List tab and one next step per repair. No database or API change.

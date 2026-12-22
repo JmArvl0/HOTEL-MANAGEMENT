@@ -1,0 +1,86 @@
+// Client-safe rules for Haven Folios. The database functions stay the authority for every amount.
+
+export type FolioWhen = "today" | "left" | "closed" | "tomorrow" | "later" | "upcoming";
+export type FolioCharge = { id: string; name: string; amount: number; removed: number };
+export type FolioFix = { id: string; kind: string; amount: number; reason: string; at: string; chargeId: string | null };
+export type Folio = {
+  id: string; reservationId: string; guest: string; room: string | null; when: FolioWhen; stay: { status: string; checkIn: string; checkOut: string } | null;
+  overstay: boolean; closed: boolean; booking: number; charges: FolioCharge[]; fixes: FolioFix[]; total: number; paid: number; due: number; credit: number;
+};
+export type FolioDesk = { today: string; assigned: boolean; limit: number; folios: Folio[] };
+
+type Money = number | string | null;
+export type FolioSource = {
+  invoices: { id: string; reservation_id: string; guest_name: string | null; amount: Money; paid: Money; balance: Money; credit_balance: Money; status: string }[];
+  stays: { id: string; status: string; check_in: string; check_out: string; room_number: string | null }[];
+  charges: { id: string; invoice_id: string; description: string; amount: Money }[];
+  adjustments: { id: string; invoice_id: string; transaction_type: string; direction: string; amount: Money; reason: string | null; source_charge_id: string | null; created_at: string }[];
+};
+
+// Money is added in centavos so the screen matches the stored amounts exactly.
+const cents = (value: Money) => Math.round(Number(value ?? 0) * 100);
+const pesos = (value: number) => value / 100;
+const RANK: Record<FolioWhen, number> = { today: 0, left: 1, closed: 2, tomorrow: 3, later: 4, upcoming: 5 };
+
+export function whenOf(stay: { status: string; check_out: string } | undefined, today: string): FolioWhen {
+  if (!stay || stay.status === "checked_out") return "left";
+  if (stay.status === "cancelled" || stay.status === "no_show") return "closed";
+  if (stay.status !== "checked_in") return "upcoming";
+  if (stay.check_out <= today) return "today";
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return stay.check_out === tomorrow ? "tomorrow" : "later";
+}
+
+export function buildFolios(source: FolioSource, today: string): Folio[] {
+  const stays = new Map(source.stays.map(stay => [stay.id, stay]));
+  const group = <T extends { invoice_id: string }>(rows: T[]) => { const map = new Map<string, T[]>(); for (const row of rows) map.set(row.invoice_id, [...map.get(row.invoice_id) ?? [], row]); return map; };
+  const chargesBy = group(source.charges), fixesBy = group(source.adjustments);
+  const folios = source.invoices.map((invoice): Folio => {
+    const stay = stays.get(invoice.reservation_id), adjustments = fixesBy.get(invoice.id) ?? [], charges = chargesBy.get(invoice.id) ?? [];
+    const signed = (row: FolioSource["adjustments"][number]) => row.direction === "credit" ? -cents(row.amount) : cents(row.amount);
+    const added = charges.reduce((sum, row) => sum + cents(row.amount), 0) + adjustments.reduce((sum, row) => sum + signed(row), 0);
+    return {
+      id: invoice.id, reservationId: invoice.reservation_id, guest: invoice.guest_name || "Guest", room: stay?.room_number ?? null, when: whenOf(stay, today),
+      stay: stay ? { status: stay.status, checkIn: stay.check_in, checkOut: stay.check_out } : null,
+      overstay: stay?.status === "checked_in" && stay.check_out < today, closed: invoice.status === "cancelled",
+      // What the booking itself costs: the stored total without later charges and corrections.
+      booking: pesos(cents(invoice.amount) - added),
+      charges: charges.map(row => ({ id: row.id, name: row.description, amount: pesos(cents(row.amount)),
+        removed: pesos(adjustments.filter(fix => fix.source_charge_id === row.id && fix.transaction_type === "reversal").reduce((sum, fix) => sum + cents(fix.amount), 0)) })),
+      fixes: adjustments.map(row => ({ id: row.id, kind: row.transaction_type, amount: pesos(signed(row)), reason: row.reason ?? "", at: row.created_at, chargeId: row.source_charge_id })),
+      total: pesos(cents(invoice.amount)), paid: pesos(cents(invoice.paid) + cents(invoice.credit_balance)), due: pesos(cents(invoice.balance)), credit: pesos(cents(invoice.credit_balance)),
+    };
+  });
+  const open = (folio: Folio) => folio.due ? 0 : folio.credit ? 1 : 2;
+  return folios.sort((a, b) => Number(!isDue(a)) - Number(!isDue(b)) || open(a) - open(b) || RANK[a.when] - RANK[b.when] || b.due - a.due || (a.room ?? "").localeCompare(b.room ?? "", undefined, { numeric: true }) || a.id.localeCompare(b.id));
+}
+
+/** A balance the hotel should be collecting. A guest who has not arrived still has time to pay. */
+export const isDue = (folio: Folio) => folio.due > 0 && folio.when !== "upcoming";
+export const isSettled = (folio: Folio) => !folio.due && !folio.credit;
+export const folioTone = (folio: Folio) => folio.credit ? "held" : !folio.due ? "ok" : folio.when === "tomorrow" || folio.when === "later" || folio.when === "upcoming" ? "warn" : "bad";
+export const addUp = (folios: Folio[], key: "due" | "credit") => pesos(folios.reduce((sum, folio) => sum + cents(folio[key]), 0));
+
+export type FixKind = "charge" | "credit" | "add" | "off";
+export const chargeLeft = (charge: FolioCharge) => pesos(Math.max(cents(charge.amount) - cents(charge.removed), 0));
+export const fixKinds = (folio: Folio): FixKind[] => folio.closed ? [] : [
+  ...(folio.total > 0 && folio.charges.some(charge => chargeLeft(charge) > 0) ? ["charge" as const] : []), ...(folio.total > 0 ? ["credit" as const] : []), "add", ...(folio.due > 0 ? ["off" as const] : [])];
+
+/** Reads "1,250.50". Anything that is not a plain peso amount is null. */
+export function readAmount(text: string) {
+  const plain = text.trim().replace(/,/g, "");
+  return /^\d{1,8}(\.\d{1,2})?$/.test(plain) && Number(plain) > 0 ? Number(plain) : null;
+}
+export const mostFor = (folio: Folio, kind: FixKind, charge?: FolioCharge) =>
+  kind === "charge" ? charge ? chargeLeft(charge) : 0 : kind === "off" ? folio.due : kind === "credit" ? folio.total : 10_000_000;
+
+/** The balance after a correction, computed the way the database does it. */
+export function balanceAfter(folio: Folio, kind: FixKind, amount: number) {
+  const total = Math.max(cents(folio.total) + (kind === "add" ? cents(amount) : -cents(amount)), 0), net = cents(folio.paid);
+  return { due: pesos(Math.max(total - net, 0)), credit: pesos(Math.max(net - total, 0)) };
+}
+export function fixRequest(folio: Folio, kind: FixKind, amount: number, reason: string, chargeId: string) {
+  if (kind === "charge") return { url: `/api/accounting/charges/${chargeId}/reverse`, body: { amount, reason } };
+  const transactionType = kind === "add" ? "adjustment" : kind === "off" ? "write_off" : "credit";
+  return { url: "/api/accounting/adjustments", body: { reservationId: folio.reservationId, transactionType, direction: kind === "add" ? "debit" : "credit", amount, reason } };
+}

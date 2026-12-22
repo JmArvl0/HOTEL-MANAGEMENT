@@ -1846,6 +1846,18 @@ short 503) via `lib/maintenance-home.ts`.
   days, cancelled orders left out.
 - Empty sections are hidden; with nothing to do it shows one "All clear" line.
 
+**Haven Folios (3M, 2026-12-22).** For the Manager the Guest Folios section renders
+`components/folios/haven-folios.tsx`; the Owner keeps the ledger table. It reads
+`GET /api/manager/folios` (Manager only, read only, 503 instead of partial amounts).
+- It opens on departures: already left, leaves today, tomorrow, staying longer, and cancelled or
+  no-show when one is unsettled. A guest past checkout counts as today. The List tab has search,
+  filters and the paid share. Future bookings are under Not arrived and are never counted as due.
+- `lib/folios.ts` splits the stored folio total into the booking, charges and corrections, in centavos.
+- Correct this folio uses the existing adjustment and charge reversal routes. It shows the balance
+  before and after, and the Owner's limit before saving. A retry reuses its idempotency key.
+- Only the primary or backup day-close Manager sees the correction button. The database functions
+  still decide.
+
 **Haven Repairs (3L, 2026-12-22).** For Maintenance and Manager the Maintenance section renders
 `components/maintenance/haven-repairs.tsx`; the Owner keeps the read-only table. It reads the
 orders from the section's own resource and the guest impact and order from `/api/maintenance/home`.

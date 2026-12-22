@@ -1237,6 +1237,13 @@ Put the incoming delivery on the row that needs it. Offer common reasons as
 choices and keep typing for the exception. Show the balance before and after.
 Count one supply at a time and save only reviewed differences.
 
+### Haven Folios (3M)
+
+Group folios by when the guest leaves, because the balance is collected before then.
+Keep tiles light: the color sits on the room number and the amount, and only money to
+collect now gets the full color. Use plain words for corrections, never debit or credit
+direction, and show the balance before and after.
+
 ### Haven Repairs (3L)
 
 Lead with the one repair to fix first and say who it affects. Below it, show the
