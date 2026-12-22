@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // fake-supabase client with the guest_reminder_deliveries unique index simulated
 // (a second insert for the same reservation+kind raises 23505, exactly like the
 // real index), proving cron retries / redeploys never duplicate a send.
-const fake = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]> }));
+const fake = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, sent: [] as string[] }));
 vi.mock("@/lib/guest-email-delivery", () => ({
-  deliverGuestEmail: async (key: string) => {
+  deliverGuestEmail: async (key: string, ...message: unknown[]) => {
+    fake.sent.push(JSON.stringify(message));
     const rows = fake.db.guest_email_deliveries ??= [];
     if (rows.some(row => row.event_key === key)) return "skipped";
     rows.push({ event_key: key });
@@ -45,7 +46,7 @@ function reservation(over: Record<string, unknown>) {
     id: "RSV-1", user_id: "user-1", guest_email: "guest@example.com", guest_name: "Ava",
     confirmation_number: "HVN-1", room_type: "Deluxe King", room_number: null,
     check_in: TOMORROW, check_out: "2026-10-08", guests: 2, status: "confirmed",
-    early_check_in_approved_until: null, operational_policy_snapshot: null, ...over,
+    early_check_in_approved_until: null, early_check_in_from: null, operational_policy_snapshot: null, ...over,
   };
 }
 
@@ -107,6 +108,15 @@ describe("runGuestReminders", () => {
       expect.objectContaining({ type: "pre_arrival_reminder", user_id: "user-1" }),
       expect.objectContaining({ type: "pre_departure_reminder", user_id: "user-1" }),
     ]));
+  });
+
+  it("tells the guest the time an early check-in opens, not the normal check-in time", async () => {
+    const { runGuestReminders } = await import("@/lib/guest-reminders");
+    fake.sent.length = 0;
+    fake.db.reservations = [reservation({ early_check_in_from: "2026-10-05T04:00:00Z", early_check_in_approved_until: "2026-10-05T07:00:00Z" })];
+    await runGuestReminders(TOMORROW);
+    expect(fake.sent.join()).toMatch(/from <strong>[^<]*12:00/);
+    expect(fake.sent.join()).not.toMatch(/from <strong>[^<]*3:00/);
   });
 
   it("is idempotent — a second pass (cron retry / redeploy) sends nothing", async () => {

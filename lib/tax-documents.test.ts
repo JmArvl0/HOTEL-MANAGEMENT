@@ -12,6 +12,10 @@ const policyRoute = readFileSync("app/api/admin/policy/route.ts", "utf8");
 describe("inclusive tax breakdown", () => {
   it("derives net, service charge and VAT that sum exactly to the gross", () => {
     // 1000 net + 100 service charge + 132 VAT (12% of 1100) = 1232 gross.
+    // Task 26, F10: a 1,450 late checkout fee already includes both, so its total never changes.
+    const fee = inclusiveTaxBreakdown(1450, 1200, 1000)!;
+    expect(fee.grossTotal).toBe(1450);
+    expect(Math.round((fee.netSubtotal + fee.serviceCharge + fee.vatAmount) * 100)).toBe(145000);
     const breakdown = inclusiveTaxBreakdown(1232, 1200, 1000)!;
     expect(breakdown.pricingBasis).toBe("vat_inclusive");
     expect(breakdown.netSubtotal).toBe(1000);

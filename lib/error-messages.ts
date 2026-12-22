@@ -1,3 +1,5 @@
+import { STAY_TIME_ERRORS } from "./stay-time";
+
 // Authored public messages. Keep arbitrary exception text and provider diagnostics internal.
 export const BOOKING_QUOTE_CHANGED_MESSAGE = "The room rate changed. Review the updated total and select a room type again.";
 export const STAY_EXTENSION_HOLD_MESSAGE = "A guest is holding this room for one or more added nights. Refresh availability to check again.";
@@ -1846,4 +1848,6 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "Choose a last arrival date on or after the first one.": "Choose a last arrival date on or after the first one.",
   "Use a range of up to two years.": "Use a range of up to two years.",
   "None of these days fall inside the dates.": "None of these days fall inside the dates.",
+  // Early check-in and late checkout: lib/stay-time.ts.
+  ...Object.fromEntries(Object.values(STAY_TIME_ERRORS).map(message => [message, message])),
 };

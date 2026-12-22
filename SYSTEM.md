@@ -2036,10 +2036,57 @@ rewrites the invoice for an exception: the folio already reflects any posted dif
 rewrite also silently dropped unrelated charges such as transportation fares from
 `invoices.amount`).
 
+**Early check-in and late checkout limits** (Task 26, migrations `20261221020000_stay_time_approval_limits` and
+`20261221050000_stay_time_policy`, local, not applied to the hosted database). Three things are kept apart: normal times (operational policy),
+the fee rule and the approval limits (`stay_time_rules`, one row per kind, separate versions). The Owner edits
+the last two in Operating day & close. Every value starts unset, and bill posting starts off:
+
+| Setting | When unset |
+|---|---|
+| Front Desk limit | Front Desk approves nothing; every request goes to a Manager |
+| Manager limit | A Manager can approve any time. When set, anything above it needs the Owner |
+| Manager waiver limit (% of the fee) | Only the Owner can waive a fee. Front Desk never waives |
+| Fee rule / free time | No fee is quoted or charged. Flat and hourly prices come from `hotel_fee_catalog` |
+| Cleaning time | A late checkout is refused when any arrival needs the room that day |
+| Cleaning time per room type (`stay_time_cleaning`) | The general time applies. A type can only be longer; it is provisional until Housekeeping confirms |
+| Past checkout alert times | No alerts, and an overstayed room is not taken off sale |
+
+Front Desk opens **Early check-in** (confirmed) or **Late checkout** (in house) from Reservation tools. The generic
+approval form no longer offers them and `request_manager_approval` refuses them (`STAY_TIME_FORM_REQUIRED`).
+`front_desk_stay_time_quote` returns the fee, the approver and any room blocker; `front_desk_stay_time_request`
+works it all out again under the booking locks, refuses a changed fee, and records the guest's answer, the decision
+and any waiver in `stay_time_decisions`. Within the limit it applies at once. Above it, the request joins
+`manager_approval_requests` with the terms in `requested_action.stayTime`; triggers check the authority and the
+room again at review and at execution. When posting is on, a late fee posts once applied, and an early fee posts only
+if the guest checks in before the normal time. A granted late checkout blocks its room for the next guest: `stay_time_room_claims` lists each such room and night, and
+`guest_room_is_free`, `hotel_available_units` (every booking path) and the website's own count (`lib/booking.ts`) all
+read that list, by the room's real type. The room is free again at checkout, or straight away when the cleaning time
+saved with the approval (`room_ready_at`) still fits before check-in. Requests, approvals and bookings take the same
+room-type lock, so only one of them can take the last room. A guest with a late checkout cannot be moved to a room that is needed that day.
+**Percentage fee:** `fee_percent` of one night's rate up to `fee_first_minutes`, then `fee_later_percent` instead. The night is
+the first one (early) or the last one (late), taken by `promo_net_night` from the booking's saved rates. Rates include VAT and
+service charge, so the fee does too: it posts as it is and receipts take the tax out from inside it. A booking with no saved
+rate is not charged and goes to a Manager. **Waivers:** a request can waive part of a fee, and the guest agrees to the rest
+first. After approval, `manager_stay_time_fee` waives any remaining part with a reason and a cause (goodwill or hotel). A
+posted charge stays, with a reversal beside it. This action follows the waiver limit, not the Manager correction limit or the
+day-close assignment, which still cover every other correction. If the room was not ready, Front Desk records it before
+check-in (`front_desk_stay_time_delay`) and the fee stays off the bill until a Manager decides.
+
+**Past checkout:** `stay_time_overstays` lists checked-in guests after their checkout or approved later time, as Past checkout,
+Escalated, then Manager needed. `GET /api/stay-time` feeds one panel on Haven Today, Bookings, Room Rack, Approvals and the Owner
+dashboard, refreshed each minute while the page is open. A Manager records a decision with a note; it grants nothing by itself.
+No fee, task or guest message is created. Once a room can no longer be cleaned before check-in, `stay_time_room_claims` also
+lists it for tonight, so it comes off sale until checkout. This stops new sales only: a guest who already booked or is paying
+keeps the booking, and the alert shows the conflict.
+
+`reservations.early_check_in_from` is the approved time; `early_check_in_approved_until` is now the normal
+check-in time for new approvals. Not covered: staying past checkout without a
+request is never charged.
+
 **Stay extension (extra nights) is an explicit exception type — and a last resort** (migration
 20260923). A stay extension changes the checkout *date* (extra nights); a late checkout changes the
 checkout *time on the same day* — the two are never interchangeable, and the dropdown labels say so
-("Stay extension (extra nights)" vs "Late checkout (same day)"). The normal path comes first: Front
+("Stay extension (extra nights)" vs the separate Late checkout form). The normal path comes first: Front
 Desk extends in place whenever the room is free, with no Manager involved. Only when
 `front_desk_extend_stay` refuses (`EXTENSION_REQUIRES_ROOM_CHANGE` — the room is taken during the
 added nights) does the `stay_extension` request exist, filed from the Extend stay dialog's handoff
@@ -3302,7 +3349,7 @@ Provisional defaults (`docs/PROVISIONAL_BUSINESS_POLICIES.md`, `lib/hotel-policy
 | Policy | Default |
 |---|---|
 | Hotel timezone / business day | `Asia/Manila` (hotel day is policy data, never the server session's) |
-| Check-in / check-out | 15:00 / 12:00; early check-in allowed only per rule or manager approval |
+| Check-in / check-out | 15:00 / 12:00; early check-in allowed only per rule or approval within the limits in §7.8 |
 | No-show cutoff | 23:59 local on check-in day |
 | Deposit (website) | 30% of total (`reservation_deposit_policies`, `percentage_basis_points = 3000`); hold 15 min; "At hotel / check-in" balance wording |
 | Cancellation refunds | full within 14 days, 50% (5000 bp) 7–14 days, 0 after — computed on the hotel-local day |
@@ -3473,7 +3520,7 @@ Accounting role): `GET ledger`;
 **Admin** (`/api/admin`): `POST users`, `POST users/[id]/action`, `PATCH policy`,
 `PATCH rooms/[id]`, `GET data`.
 
-**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT correction-limit`
+**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT stay-time` (Manager read-only; rule, limits and cleaning times saved apart); `GET|POST /api/stay-time` (past checkout list; Front Desk delays, Manager and Owner decisions and waivers); `GET|PUT correction-limit`
 (GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
 `manager_correction_limit_update`).
 

@@ -23,10 +23,12 @@ describe("Manager review and execution UI", () => {
     expect(row.command).toBe("execute");
     expect(row.action).toBe("Extend stay");
   });
-  it("distinguishes extension, late checkout and override choices", () => {
-    for (const text of ["Room type change (mid-stay)", "Stay extension (extra nights)", "Late checkout (same day)", "Checkout exception (folio override)"]) {
+  it("distinguishes extension and override choices, and leaves same-day times to their own form", () => {
+    for (const text of ["Room type change (mid-stay)", "Stay extension (extra nights)", "Checkout exception (folio override)"]) {
       expect(dashboard).toContain(text);
     }
+    expect(dashboard).not.toContain('value: "late_checkout"');
+    expect(dashboard).not.toContain('value: "early_check_in"');
   });
   it("requests a same-type replacement after a room conflict", () => {
     expect(dashboard).toContain("conflicts with the extended stay");

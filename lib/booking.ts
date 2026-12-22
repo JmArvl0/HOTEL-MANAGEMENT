@@ -268,7 +268,15 @@ export type ActiveHoldRow = {
   room_type: string; check_in: string; check_out: string; status: string;
   expires_at: string; reservation_id?: string | null;
 };
+/** A room an approved late checkout keeps past check-in time, on the night the next guest would arrive. */
+export type LateCheckoutRow = { room_type: string; night: string };
 export type AvailabilityWindow = { checkIn: string; checkOut: string; now: string; today: string };
+
+const addNight = (date: string) => {
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+};
 
 /**
  * Sellable units of one room type over the half-open stay `[checkIn, checkOut)`.
@@ -279,7 +287,7 @@ export type AvailabilityWindow = { checkIn: string; checkOut: string; now: strin
 export function countAvailableUnits(
   roomType: string,
   window: AvailabilityWindow,
-  rows: { rooms: InventoryRoomRow[]; reservations: BlockingReservationRow[]; holds: ActiveHoldRow[]; blockedRoomIds?: ReadonlySet<string> },
+  rows: { rooms: InventoryRoomRow[]; reservations: BlockingReservationRow[]; holds: ActiveHoldRow[]; lateCheckouts?: LateCheckoutRow[]; blockedRoomIds?: ReadonlySet<string> },
 ) {
   const { checkIn, checkOut, now } = window;
   const overlaps = (row: { check_in: string; check_out: string }) =>
@@ -302,11 +310,14 @@ export function countAvailableUnits(
   const held = rows.holds.filter((hold) =>
     hold.room_type === roomType && !hold.reservation_id && overlaps(hold)
     && ["active", "payment_submitted"].includes(hold.status) && hold.expires_at > now);
+  // Mirrors hotel_available_units: the room is not ready for a guest arriving that day.
+  const late = (rows.lateCheckouts ?? []).filter((row) => row.room_type === roomType && row.night >= checkIn && row.night < checkOut)
+    .map((row) => ({ check_in: row.night, check_out: addNight(row.night) }));
   if (checkOut <= checkIn) return 0;
   // Net arrivals/departures on the same date before measuring demand. Checkout
   // is exclusive, so consecutive stays consume the same unit on different nights.
   const changes = new Map<string, number>();
-  for (const row of [...blocked, ...held]) {
+  for (const row of [...blocked, ...held, ...late]) {
     const start = row.check_in < checkIn ? checkIn : row.check_in;
     const end = row.check_out > checkOut ? checkOut : row.check_out;
     changes.set(start, (changes.get(start) ?? 0) + 1);
@@ -328,16 +339,17 @@ export async function getAvailability(input: SearchInput, retryTransientAuth = t
   if (!parsed.success) return [];
   const { checkIn, checkOut, guests } = parsed.data;
   const now = new Date().toISOString();
-  const [{ data: types, error: typeError }, { data: rooms, error: roomError }, { data: reservations, error: reservationError }, { data: holds, error: holdError }, { data: maintenance, error: maintenanceError }, { data: plans, error: planError }, rules] = await Promise.all([
+  const [{ data: types, error: typeError }, { data: rooms, error: roomError }, { data: reservations, error: reservationError }, { data: holds, error: holdError }, { data: maintenance, error: maintenanceError }, { data: plans, error: planError }, { data: lateCheckouts, error: lateError }, rules] = await Promise.all([
     supabase.from("room_types").select("id,name,description,max_guests,beds,size_sqm,amenities,base_rate,photo_urls").eq("active", true).gte("max_guests", guests),
     supabase.from("rooms").select("id,type,status,housekeeping,administratively_active"),
     supabase.from("reservations").select("room_type,check_in,check_out,status,source,payment_due_at").in("status", [...BLOCKING_RESERVATION_STATUSES]).lt("check_in", checkOut).gt("check_out", checkIn),
     supabase.from("booking_holds").select("room_type,check_in,check_out,status,expires_at,reservation_id").in("status", ["active","payment_submitted"]).gt("expires_at", now).lt("check_in", checkOut).gt("check_out", checkIn),
     supabase.from("maintenance_orders").select("room_id").in("status", ["open","assigned","in_progress","waiting_parts","deferred"]).in("serviceability_impact", ["blocked","out_of_service"]),
     supabase.from("room_rate_plans").select("id,room_type_id,name,start_date,end_date,days_of_week,nightly_rate,status,decided_at").eq("status", "active"),
+    supabase.rpc("stay_time_room_claims"),
     getActiveStayRules(checkIn, checkIn),
   ]);
-  const queryError = typeError || roomError || reservationError || holdError || maintenanceError || planError;
+  const queryError = typeError || roomError || reservationError || holdError || maintenanceError || planError || lateError;
   if (queryError) {
     if (retryTransientAuth && queryError.code === "PGRST303") {
       await new Promise((resolve) => setTimeout(resolve, 300));
@@ -347,7 +359,7 @@ export async function getAvailability(input: SearchInput, retryTransientAuth = t
   }
   const nights = calculateNights(checkIn, checkOut);
   const window = { checkIn, checkOut, now, today: hotelToday(hotelTz) };
-  const rows = { rooms: rooms ?? [], reservations: reservations ?? [], holds: holds ?? [], blockedRoomIds: new Set((maintenance ?? []).map((row) => row.room_id)) };
+  const rows = { rooms: rooms ?? [], reservations: reservations ?? [], holds: holds ?? [], lateCheckouts: lateCheckouts ?? [], blockedRoomIds: new Set((maintenance ?? []).map((row) => row.room_id)) };
   // Estimates only — the create_booking_hold RPC is the pricing authority and
   // freezes the per-night rates it actually charges.
   return (types ?? []).map((type) => {

@@ -17,6 +17,9 @@ import { PATCH as editResource, POST as createResource } from "@/app/api/resourc
 import { GET as exportFinance } from "@/app/api/accounting/exports/route";
 import { POST as userAction } from "@/app/api/admin/users/[id]/action/route";
 import { DELETE as releaseHold } from "@/app/api/booking/holds/[token]/route";
+import { GET as stayTimeSettings, PUT as saveStayTimeSettings } from "@/app/api/owner/stay-time/route";
+import { GET as stayTimeQuote, POST as stayTimeRequest } from "@/app/api/front-desk/reservations/[id]/stay-time/route";
+import { GET as stayTimeAttention, POST as stayTimeAction } from "@/app/api/stay-time/route";
 import { GET as downloadBreakfastPass } from "@/app/api/account/reservations/[id]/breakfast/[date]/route";
 
 const roles = [
@@ -89,6 +92,44 @@ describe("RBAC HTTP and navigation contracts", () => {
     }));
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ category: "not_found" });
+  });
+
+  const limits = { section: "limits", kind: "late_checkout", expectedVersion: 1, reason: "Owner decision", frontDeskMinutes: 60, managerMinutes: null, managerWaiver: null };
+  const lateCheckout = { kind: "late_checkout", time: "13:30", guestAnswer: "none", quotedFee: 0, reason: "Late flight", waiverReason: null, waivePercent: null, idempotencyKey: "b5ef6adb-3617-4f18-831d-5a26b279378a" };
+  const delay = { type: "delay", reservationId: "record", note: "Still being cleaned" };
+  const waive = { type: "fee", decisionId: "b5ef6adb-3617-4f18-831d-5a26b279378a", action: "waive", amount: 100, cause: "hotel", reason: "Room delay", idempotencyKey: "b5ef6adb-3617-4f18-831d-5a26b279378a" };
+  const checkAgain = { type: "overstay", reservationId: "record", dueAt: "2026-12-21T04:00:00.123456+00:00", action: "check_again", checkAgainAt: "2026-12-21T05:45:00.000Z", note: "Packing", idempotencyKey: "b5ef6adb-3617-4f18-831d-5a26b279378a" };
+
+  it.each(roles)("%s reaches only its part of early check-in and late checkout", async role => {
+    boundary.session = member(role);
+    const desk = role === "front_desk" ? 200 : 403;
+    expect((await stayTimeQuote(new Request("https://haven.example.test/x?kind=late_checkout&time=13:30"), context)).status).toBe(desk);
+    expect((await stayTimeRequest(write("/x", lateCheckout), context)).status).toBe(desk);
+    expect((await stayTimeSettings()).status).toBe(["owner", "manager"].includes(role) ? 200 : 403);
+    expect((await saveStayTimeSettings(write("/x", limits))).status).toBe(role === "owner" ? 200 : 403);
+    expect((await stayTimeAttention()).status).toBe(["front_desk", "manager", "owner"].includes(role) ? 200 : 403);
+    expect((await stayTimeAction(write("/x", delay))).status).toBe(desk);
+    for (const body of [waive, checkAgain]) expect((await stayTimeAction(write("/x", body))).status).toBe(["owner", "manager"].includes(role) ? 200 : 403);
+  });
+
+  it("sends the signed-in actor and an unset limit as null, never a value from the browser", async () => {
+    boundary.session = member("owner");
+    await saveStayTimeSettings(write("/x", limits));
+    expect(boundary.rpc).toHaveBeenCalledWith("owner_set_stay_time_limits", expect.objectContaining({ p_front_desk_minutes: 60, p_manager_minutes: null, p_actor: "signed-in-staff" }));
+    boundary.rpc.mockClear();
+    expect((await saveStayTimeSettings(write("/x", { ...limits, actor: "someone-else" }))).status).toBe(400);
+    expect((await saveStayTimeSettings(write("/x", { ...limits, frontDeskMinutes: -1 }))).status).toBe(400);
+    boundary.session = member("front_desk");
+    expect((await stayTimeRequest(write("/x", { ...lateCheckout, time: "25:00" }), context)).status).toBe(400);
+    expect(boundary.rpc).not.toHaveBeenCalled();
+  });
+
+  it("explains why a late checkout was refused", async () => {
+    boundary.session = member("front_desk");
+    boundary.rpc.mockResolvedValueOnce({ data: null, error: { message: "LATE_CHECKOUT_CONFLICT" } });
+    const response = await stayTimeRequest(write("/x", lateCheckout), context);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain("Another guest needs this room");
   });
 
   it("keeps export and account actions behind distinct grants", async () => {

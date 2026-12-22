@@ -1,5 +1,16 @@
 # Current Status
 
+## Local only: Task 26, early check-in and late checkout limits (2026-12-21)
+
+Worktree `.worktrees/task-26-approval-limits`, branch `task-26-approval-limits`, waiting for review. Not committed,
+pushed, merged or deployed. Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` are
+NOT applied to the hosted database.
+The approved policy is built (percentage fee, cleaning time per type, past checkout alerts, waivers) but every
+setting is empty, so nothing is active. A late checkout now also counts against
+its room type, so the last room cannot be sold twice. Waiting for: commit, release and turning the settings on, each with
+its own go-ahead, and Housekeeping's suite cleaning times. Plan: `docs/plans/stay-time-policy-implementation-plan.md`. Details:
+[[2026-12-21 - Task 26 Early and Late Limits]].
+
 ## Merged and migrated: Tasks 24 and 25, promo codes and stay rules (2026-12-21)
 
 Merged to main (`569e04df`). Migrations `20261220010000_promo_codes` and `20261220020000_stay_rules` are APPLIED

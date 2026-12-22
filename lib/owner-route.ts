@@ -2,6 +2,7 @@ import { publicJson } from "@/lib/server-errors";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { STAY_TIME_ERRORS } from "@/lib/stay-time";
 import { supabase } from "@/lib/supabase";
 
 export type OwnerContext = { actorId: string; client: NonNullable<typeof supabase> };
@@ -17,6 +18,7 @@ export async function guardOwner(): Promise<OwnerContext | NextResponse> {
 export const ownerGuardFailed = (value: OwnerContext | NextResponse): value is NextResponse => value instanceof NextResponse;
 export function ownerRpcFailure(error: { message: string }, fallback: string) {
   const messages: Record<string, string> = {
+    ...STAY_TIME_ERRORS,
     MANAGER_ESCALATION_FORBIDDEN: "Only an active Manager can escalate an exception to Owner.",
     OWNER_ESCALATION_REASON_REQUIRED: "An executive escalation reason is required.",
     OWNER_ESCALATION_REQUIRES_HIGH_RISK: "Only high or critical exceptions require Owner authority.",
@@ -29,8 +31,6 @@ export function ownerRpcFailure(error: { message: string }, fallback: string) {
     SAME_TYPE_ROOM_AVAILABLE: "A safe same-type room is available, so an upgrade is unnecessary.",
     UPGRADE_ROOM_UNAVAILABLE: "No safe upgrade room is currently available.",
     MODIFICATION_INVENTORY_UNAVAILABLE: "The requested stay cannot be supported by current inventory.",
-    EARLY_CHECKIN_NOT_SAFE: "The room is not ready and serviceable for early check-in.",
-    LATE_CHECKOUT_CONFLICT: "Late checkout would conflict with another stay.",
     REFUND_EXCEPTION_EXCEEDS_SETTLED_PAYMENT: "The exception exceeds remaining settled payment.",
     COMPENSATION_EXCEEDS_FOLIO: "The compensation exceeds the current folio obligation."
   };

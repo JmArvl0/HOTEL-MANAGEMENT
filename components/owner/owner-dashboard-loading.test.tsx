@@ -5,6 +5,7 @@ import OwnerDashboardClient from "./owner-dashboard-client";
 
 vi.mock("@/components/manager/hotel-command-center", () => ({ default: () => <div>Owner overview</div> }));
 vi.mock("@/components/owner/business-performance", () => ({ default: () => null }));
+vi.mock("@/components/front-desk/past-checkout-panel", () => ({ PastCheckoutPanel: () => null }));
 vi.mock("@/components/manager/hotel-operations-panel", () => ({ default: () => <div>Hotel operations</div>, OperatingDateBanner: () => null }));
 vi.mock("@/components/ai/ai-drawer-entry", () => ({ default: () => null }));
 vi.mock("@/components/auth/session-expiry-guard", () => ({ SessionExpiryGuard: () => null }));

@@ -100,5 +100,6 @@ jobs:
           node scripts/hold-and-identity-retention-db-test.mjs
           node scripts/promo-codes-db-test.mjs
           node scripts/stay-rules-db-test.mjs
+          node scripts/stay-time-limits-db-test.mjs
           node scripts/guest-request-work-order-db-test.mjs
           node scripts/maintenance-request-room-db-test.mjs
