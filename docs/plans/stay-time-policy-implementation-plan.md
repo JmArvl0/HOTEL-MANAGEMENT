@@ -1,7 +1,7 @@
 # Early check-in and late checkout policy: implementation plan
 
-Task 26, 2026-12-21. **Approved and built locally on 2026-12-21**, with every recommended choice below. Not committed, applied or
-turned on. Tests: `scripts/stay-time-limits-db-test.mjs`, where each test name starts with its scenario numbers.
+Task 26, 2026-12-21. **Approved and built locally on 2026-12-21**, with every recommended choice below. Committed to the local branch
+on 2026-12-22. Not applied or turned on. Tests: `scripts/stay-time-limits-db-test.mjs`, where each test name starts with its scenario numbers.
 
 Two small differences from the text below: only a delay the hotel caused is recorded at check-in (otherwise the fee simply
 stays), and the after-billing waiver sits in the Past checkout panel, not on the bill.

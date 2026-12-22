@@ -1,6 +1,6 @@
 # 2026-12-21 - Task 26 Early and Late Limits
 
-Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Not committed, merged or deployed.
+Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Committed to the local branch on 2026-12-22. Not pushed, merged or deployed.
 Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` are NOT applied to the hosted database.
 
 ## Done
@@ -39,14 +39,18 @@ Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_t
 - Approved policy, final run: all 58 plan scenarios, 3,732 unit tests, 23 database suites, three replays, types, lint and build.
 - Edge on the production build with sample data: 9 checks (Owner settings, alert, late checkout, waiver request, Manager
   decision and waiver, bill, website). Under the development server the page can reload in a loop; use the production build.
+- 2026-12-22, S5 finished in Edge on the production build: early check-in from request to check-in, "Room was not ready"
+  (fee held, then waived or kept by a Manager), and waiver requests approved and rejected in Approvals. Desktop and phone size.
+- With nothing configured, checked in the database and on screen: no fee, no alert, no Front Desk approval, no room off sale.
 
 ## Not covered
-- In the browser this round: approving a waiver request in Approvals, early check-in, and the "Room was not ready" box.
-  They have database or component tests only.
+- A real phone or tablet. Phone checks used a phone-sized browser window.
 - Staying past checkout without a request is never charged by itself.
 
 ## Still needed
-Go-ahead to commit, to release, and to enter the policy values. Housekeeping's confirmed suite cleaning times.
+Separate go-ahead to push, merge, apply the migrations, deploy, and enter the policy values. Housekeeping's confirmed suite
+cleaning time: 180 minutes is only a proposal in the plan. Do not enter it in HAVEN before that, because a saved time is used
+at once even while it is marked provisional.
 
 ## Next
 1. Review, then commit and merge with the Owner's go-ahead. Apply the migration before deploying the app:

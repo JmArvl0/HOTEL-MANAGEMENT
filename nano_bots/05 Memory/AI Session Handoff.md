@@ -4,7 +4,7 @@
 
 Owner-set limits and fee rules, one Front Desk form for early check-in and late checkout, and server checks.
 The approved policy (percentage fee, cleaning times, past checkout alerts, waivers) is built, with every setting empty.
-Not committed or applied. See [[2026-12-21 - Task 26 Early and Late Limits]].
+Committed to the local branch only. Not applied. See [[2026-12-21 - Task 26 Early and Late Limits]].
 
 ## Haven Dispatch 2O (2026-12-20, local)
 
