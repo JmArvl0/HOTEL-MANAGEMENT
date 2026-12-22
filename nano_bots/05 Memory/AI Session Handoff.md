@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Studio and Explore (local)
+
+[[2026-12-22 - Haven Studio and Explore]] follows 3A–3B commit 0d1529ca. Website Content and Location & Places now include publication checks, section previews, map/list selection and pin impact review. Isolated sample verification only. Keep concurrent transportation changes out of any 3C–3D commit.
+
 ## Haven Command and Spaces (local)
 
 [[2026-12-21 - Haven Command and Spaces]] follows local Pulse commit 2d18e383. Admin overview uses Pulse and the audit timeline. Physical rooms use the catalog editor with review and commitment restrictions. Gallery filters and photo ordering are shared across catalog roles. The 3A–3B changes are in the local Command and Spaces commit. Preserve unrelated Fleet work. No live writes or role sessions were tested.

@@ -21,8 +21,9 @@ async function mutate(request: Request, deleting: boolean) {
   if (error) return locationFailure(error);
   // A committed content save must not be reported as failed if cache invalidation
   // is temporarily unavailable. The page also has its existing five-minute TTL.
-  try { revalidatePath("/"); } catch { /* The next scheduled regeneration will reread content. */ }
-  return publicJson({ data });
+  let refreshPending = false;
+  try { revalidatePath("/"); } catch { refreshPending = true; }
+  return publicJson({ data, refreshPending });
 }
 export const POST = (request: Request) => mutate(request, false);
 export const DELETE = (request: Request) => mutate(request, true);

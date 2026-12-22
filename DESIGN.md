@@ -308,6 +308,15 @@ use CMS photos, categories and supporting captions. See
 `docs/qa/landing-gallery-2026-11-12.md` and
 `docs/qa/full-gallery-grid-2026-11-12.md`.
 
+**Haven Studio and Explore (3C–3D).** Keep the guest-facing section preview
+next to the editor on wide screens and switch between Edit and Preview on
+phones. The gallery preview shows the first three guest photos and the
+remaining count. Show which version is live, identify unsaved changes and
+link each publication check to the relevant section. In Explore, use the
+same selection across the searchable list and numbered map pins. On small
+screens, switch between list and map without losing filters. Keep a text
+alternative to pin selection and review affected records before saving.
+
 **Public hotel and Website Content (2026-11-11).** The hero places Playfair
 display copy over a representative photo. The light Inter booking form sits
 below the image. Its anchored calendar presents a date range without clipping, and

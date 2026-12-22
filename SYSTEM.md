@@ -866,6 +866,16 @@ mock contacts. Owner/Admin configure them in Contact & arrival, then save,
 review and publish through the existing editor. It shares the ivory background and adapts to
 tablet/phone widths without changing policy ownership or adding CMS fields.
 
+**Haven Studio and Explore (3C–3D).** Website Content distinguishes unsaved
+edits, the private saved draft and the published version. A damaged draft
+can only be reset from valid published content using the current version.
+An unreadable published document blocks writes. If a cache refresh fails
+after a successful publish or location mutation, the editor reports the delay
+without asking the user to repeat a completed change. Location & Places saves
+independently. Review the impact on places and routes before changing the hotel
+pin, including changes to the Google Place ID. The directory map starts with
+saved coordinates and loads external street tiles only on request.
+
 **Website Content (2026-11-11).** Owner → Catalog and System Administrator →
 Configuration expose the same versioned editor. Its nine areas cover identity,
 arrival, media, facilities, location, guest information, legal pages, footer
