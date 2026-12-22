@@ -5,6 +5,7 @@ import { CalendarDays, CarFront, CircleAlert, ClipboardList, RefreshCw } from "l
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { canOperateTransportation } from "@/lib/permissions";
+import { openFollowUp } from "@/lib/transportation-follow-up";
 import { formatStayDate } from "@/lib/format";
 import { deskTime } from "@/lib/haven-today";
 import { SERVICE_TYPE_LABELS } from "@/lib/transportation-display";
@@ -13,7 +14,6 @@ import { bookingRef, dispatchBoard, dispatchQueues, dispatchRide, dispatchRows, 
 import type { Role } from "@/lib/types";
 import { HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
-import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { FrontDeskRideBooking } from "./front-desk-ride-booking";
 import { ModuleSummaryCards } from "./module-summary-cards";
 import { StaffInbox, inboxPageSize } from "./staff-inbox";
@@ -24,7 +24,7 @@ import "./transportation-workspace.css";
 const services = [{ value: "all", label: "All services" },
   ...Object.entries(SERVICE_TYPE_LABELS).map(([value, label]) => ({ value, label }))];
 const jump = ({ trip, leg, legs }: DispatchRow) =>
-  `${deskTime(leg.time)} · ${guestName(trip)} · ${legLabel(leg, legs.length > 1)} · ${bookingRef(trip)}`;
+  `${guestName(trip)} · ${legLabel(leg, legs.length > 1)} · ${deskTime(leg.time)} · ${bookingRef(trip)}`;
 
 type Feed = { trips: StaffTrip[]; vehicles: VehicleType[]; updated: Date };
 function useDispatchFeed() {
@@ -67,10 +67,12 @@ function useDispatchFeed() {
   return { feed, error, busy, load };
 }
 
-function TripEntry({ row, heading, selected, select }: {
-  row: DispatchRow; heading?: string; selected: boolean; select: () => void;
+function TripEntry({ row, heading, selected, select, updated }: {
+  row: DispatchRow; updated: Date; heading?: string; selected: boolean; select: () => void;
 }) {
   const { trip, leg, legs } = row;
+  const open = trip.fleetLegs?.map(item => openFollowUp(item.latest)).filter(Boolean);
+  const due = open?.some(entry => entry?.next_follow_up_at && Date.parse(entry.next_follow_up_at) <= updated.getTime());
   return <>
     {heading && <h3 className="dp-group" data-urgent={row.rank === 0}>{heading}</h3>}
     <button type="button" className="si-entry" onClick={select} aria-current={selected || undefined}>
@@ -84,6 +86,7 @@ function TripEntry({ row, heading, selected, select }: {
         <span className="dp-state" data-risk={row.fleet || row.late}>
           {row.late && "Time passed · "}{dispatchStatus(trip)}
         </span>
+        {open?.length ? <small className="dp-follow-flag">{due ? "Follow-up due" : open.some(entry => entry?.action === "ESCALATED") ? "Escalated" : "Follow-up open"}</small> : null}
       </span>
     </button>
   </>;
@@ -93,8 +96,12 @@ export default function TransportationPanel({ role, initialQueue = "all", initia
   role: Role; initialQueue?: "all" | "today"; initialLegId?: string;
 }) {
   const { feed, error, busy, load } = useDispatchFeed();
-  const feedback = useToasts();
-  const noticeId = useRef(0);
+  const [notice, setNotice] = useState<{ message: string }>();
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(undefined), 5000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const [queue, setQueue] = useState<DispatchQueue>(initialQueue);
   const [service, setService] = useState("all");
   const [search, setSearch] = useState("");
@@ -115,14 +122,14 @@ export default function TransportationPanel({ role, initialQueue = "all", initia
     setTask(undefined);
     setTarget(undefined);
     void load();
-    feedback.push({ id: "dispatch-" + ++noticeId.current, title: message, tone: "success" });
+    setNotice({ message });
   };
 
   return <div className="si-workspace dp-workspace">
     <header className="si-title">
       <div>
-        <small>Transportation {board && " · " + formatStayDate(board.today)}</small>
-        <h1>Haven Dispatch</h1>
+        <small>{role === "front_desk" ? "Front Desk" : "Operations"} {board && " · " + formatStayDate(board.today)}</small>
+        <h1>Transportation</h1>
       </div>
       <div className="dp-tools">
         {board && <small>{stale ? "Last update" : "Updated"} {deskTime(board.now)} PHT</small>}
@@ -132,29 +139,31 @@ export default function TransportationPanel({ role, initialQueue = "all", initia
         {canOperateTransportation(role) && <FrontDeskRideBooking onSubmitted={() => { clear(); saved("Ride saved for Fleet delivery."); }} />}
       </div>
     </header>
+    <div className="dp-notice" role="status" aria-atomic="true">{notice && <><span>{notice.message}</span>
+      <button type="button" className="si-link" onClick={() => setNotice(undefined)}>Dismiss</button></>}</div>
     {error && <div role="alert" className="si-box dp-alert">
       <span>{error} {feed && "Showing the last update. Refresh before taking action."}</span>
       <button type="button" className="si-link" disabled={busy} onClick={() => void load()}>Try again</button>
     </div>}
     {!board && !error && <HavenSkeletonList />}
     {board && counts && feed && <>
-      <ModuleSummaryCards layout="workload" ariaLabel="Dispatch workload" activeQueue={queue}
+      <ModuleSummaryCards layout="workload" ariaLabel="Transportation workload" activeQueue={queue}
         onSelect={key => { clear(); changeQueue(key as DispatchQueue); }} cards={[
           { label: dispatchQueues.today, queue: "today", value: counts.today, icon: CalendarDays, tone: "today",
             hint: `${board.movements} ${board.movements === 1 ? "leg" : "legs"} · ${board.nextHour} next hour` },
-          { label: dispatchQueues.planning, queue: "planning", value: counts.planning, icon: ClipboardList, tone: "attention",
-            hint: board.unassigned ? board.unassigned + " awaiting assignment" : "Review & scheduling" },
+          { label: dispatchQueues.waiting, queue: "waiting", value: counts.waiting, icon: ClipboardList, tone: "attention",
+            hint: "Pending Fleet reply" },
           { label: dispatchQueues.road, queue: "road", value: counts.road, icon: CarFront, tone: "done", hint: "Trips in progress" },
           { label: dispatchQueues.fleet, queue: "fleet", value: counts.fleet, icon: CircleAlert, tone: counts.fleet ? "danger" : "active",
-            hint: counts.fleet ? "Check delivery" : "No flagged deliveries" },
+            hint: counts.fleet ? "Review exceptions" : "No exceptions" },
         ]} />
       <div className="si-tools">
-        <HavenSearchInput label="Search transportation requests" placeholder="Guest, booking, route or driver"
+        <HavenSearchInput label="Search transportation requests" placeholder="Guest or reference"
           value={search} onValueChange={searched} debounceMs={120} />
         <HavenSelect ariaLabel="Service type" options={services} value={service} onChange={value => { setTarget(undefined); setService(value); }} />
-        <div className="dp-switch" role="group" aria-label="Dispatch filters">
-          {(["all", "upcoming", "history"] as const).map(key => <button type="button" key={key}
-            aria-pressed={queue === key} onClick={() => changeQueue(key)}>{dispatchQueues[key]}</button>)}
+        <div className="dp-switch" role="group" aria-label="Transportation filters">
+          {(["all", "followups", "upcoming", "history", "planning"] as const).map(key => key === "planning" && !counts.planning && queue !== key ? null : <button type="button" key={key}
+            aria-pressed={queue === key} onClick={() => changeQueue(key)}>{dispatchQueues[key]}{key === "followups" && " (" + counts.followups + ")"}</button>)}
         </div>
         {(queue !== "all" || search || service !== "all") && <button type="button" className="si-link" onClick={clear}>Clear filters</button>}
         <small className="si-result">{rows.length} of {counts.all} trips</small>
@@ -164,22 +173,21 @@ export default function TransportationPanel({ role, initialQueue = "all", initia
         <p>Check for a time change or a closed request before proceeding.</p>
         <button className="si-link" type="button" onClick={clear}>Browse all trips</button>
       </section> : rows.length ? <StaffInbox rows={rows} name="trip" noun="trips" initialId={match?.id} onNavigate={() => setTarget(undefined)}
-        title="Dispatch queue" listLabel="Trip list" icon={CarFront} hint={dispatchQueues[queue] + " · PHT"} label={jump}
+        title="Transportation requests" listLabel="Trip list" icon={CarFront} hint={dispatchQueues[queue] + " · PHT"} label={jump}
         renderEntry={(row, selected, select) => {
           const index = rows.indexOf(row);
           const heading = index % inboxPageSize === 0 || rows[index - 1].group !== row.group ? row.group : undefined;
-          return <TripEntry row={row} heading={heading} selected={selected} select={select} />;
+          return <TripEntry updated={feed.updated} row={row} heading={heading} selected={selected} select={select} />;
         }}>
         {row => <DispatchItinerary key={row.id} role={role} row={row} stale={stale || busy}
+          onLogged={() => { void load(); setNotice({ message: "Follow-up saved" }); }}
           act={action => setTask({ trip: row.trip, action })} />}
       </StaffInbox> : <section className="si-box si-empty" role="status">
         <h3>{counts.all ? "No requests match the current filters or search." : "No transportation requests"}</h3>
-        {counts.all ? <button type="button" className="si-link" onClick={clear}>Clear filters</button>
-          : <p>Guest requests will appear here as soon as they are submitted.</p>}
+        {!counts.all && <p>Guest requests will appear here as soon as they are submitted.</p>}
       </section>}
       {task && <DispatchTaskDialog task={task} vehicles={feed.vehicles} stale={stale || Boolean(changed)} saved={saved}
         close={() => { setTask(undefined); void load(true); }} />}
     </>}
-    <ToastStack controller={feedback} />
   </div>;
 }

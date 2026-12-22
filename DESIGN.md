@@ -1439,7 +1439,10 @@ Separate required checks from advisories. Reconfirm the business date before
 close and show the resulting profile before identity merge. Only confirmed
 server outcomes receive success feedback.
 
-UPDATE 2026-12-20 - Haven Dispatch (2O) uses the shared workload cards and
+UPDATE 2026-12-21 - Transportation requests uses New request and Record follow-up.
+Keep a single inline success notice above the workload cards and one filter reset.
+Separate Awaiting confirmation from Needs attention and local requests.
+Transportation uses the shared workload cards and
 staff Inbox. Group the queue by urgency and hotel time. Keep the selected
 leg prominent with an origin, destination and time for each direction.
 Place the permitted next action and Pickup & Fleet beside the itinerary.

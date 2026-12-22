@@ -35,13 +35,13 @@ describe("TransportationPanel render layer", () => {
     mockFetch([trip()]);
     render(<TransportationPanel role="front_desk" />);
     await loaded();
-    expect(screen.getByRole("heading", { name: "Dispatch queue" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Transportation requests" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Trip list" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Itinerary" })).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Next operational step" })).getByText("Review request")).toBeTruthy();
     const allChip = screen.getByRole("button", { name: /All/ });
     expect(allChip.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByRole("button", { name: /Needs planning/ }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.getByRole("button", { name: /Awaiting confirmation/ }).getAttribute("aria-pressed")).toBe("false");
     const detail = screen.getByRole("complementary", { name: "Trip details" });
     for (const field of ["Driver", "Vehicle", "Folio fare"]) {
       expect(within(detail).getByText(field).nextElementSibling?.getAttribute("data-state")).toBe("pending");
@@ -187,7 +187,7 @@ describe("TransportationPanel render layer", () => {
     await loaded();
     fireEvent.change(screen.getByLabelText("Search transportation requests"), { target: { value: "nowhere" } });
     expect(await screen.findByText("No requests match the current filters or search.")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: /Clear filters/ })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /Clear filters/ }));
     await loaded();
   });
 
@@ -198,4 +198,86 @@ describe("TransportationPanel render layer", () => {
     expect(screen.queryByRole("button", { name: "Review request" })).not.toBeTruthy();
     expect(screen.getByText("Owner view · Read only")).toBeTruthy();
   });
+});
+
+describe("manual Fleet coordination", () => {
+  const latest = { event_id: "e1", action: "ESCALATED", recorded_at: "2026-09-07T08:00:00Z", next_follow_up_at: "2026-09-07T08:30:00Z" };
+  const ride = trip({ fleetManaged: true, fleetLegs: [
+    { leg: "OUTBOUND", delivery: "received", reference: "117", linked: true, latest },
+  ] });
+  it("records resolution against the selected leg without a Fleet command", async () => {
+    const fetchMock = mockFetch([ride]);
+    render(<TransportationPanel role="front_desk" />);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: /Open follow-ups/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Record follow-up" }));
+    fireEvent.change(screen.getByLabelText("Action"), { target: { value: "RESOLVED" } });
+    expect(screen.queryByLabelText(/Next follow-up/)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Staff note"), { target: { value: "Driver called back" } });
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ saved: true }) });
+    fireEvent.click(screen.getByRole("button", { name: "Save entry" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url, init]) => url === "/api/transportation/t1/follow-ups" &&
+      init.method === "POST" && JSON.parse(init.body).previousId === "e1")).toBe(true));
+    const posts = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0][1].body)).toMatchObject({ action: "RESOLVED", note: "Driver called back", nextAt: null, leg: "OUTBOUND" });
+  });
+
+  it("keeps the same secure fallback ID on retry when randomUUID is unavailable", async () => {
+    const fetchMock = mockFetch([ride]);
+    render(<TransportationPanel role="front_desk" />);
+    await loaded();
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
+    fireEvent.click(screen.getByText("Record follow-up"));
+    fireEvent.change(screen.getByLabelText("Staff note"), { target: { value: "Retry check" } });
+    fetchMock.mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    fireEvent.click(screen.getByText("Save entry"));
+    await screen.findByText(/Save unconfirmed/);
+    fetchMock.mockResolvedValueOnce(Response.json({ saved: true }));
+    fireEvent.click(screen.getByText("Save entry"));
+    await screen.findByText("Follow-up saved");
+    const ids = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(init.body).eventId);
+    expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(ids).toEqual([ids[0], ids[0]]);
+  });
+
+  it("preserves the note and does not send without a secure randomness source", async () => {
+    const fetchMock = mockFetch([ride]);
+    render(<TransportationPanel role="front_desk" />);
+    await loaded();
+    vi.stubGlobal("crypto", {});
+    fireEvent.click(screen.getByText("Record follow-up"));
+    fireEvent.change(screen.getByLabelText("Staff note"), { target: { value: "Keep this draft" } });
+    fireEvent.click(screen.getByText("Save entry"));
+    expect(await screen.findByText(/Unable to create a secure entry ID/)).toBeTruthy();
+    expect(screen.getByDisplayValue("Keep this draft")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+
+  it.each(["owner", "manager"] as const)("shows history without write access for %s", async role => {
+    const fetchMock = mockFetch([ride]);
+    render(<TransportationPanel role={role} />);
+    await loaded();
+    expect(screen.queryByText("Record follow-up")).toBeNull();
+    fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ ...latest, staff: "Desk", note: "Called dispatch" }] }) });
+    fireEvent.click(screen.getByRole("button", { name: "View history" }));
+    expect(await screen.findByText("Called dispatch")).toBeTruthy();
+  });
+});
+
+it("preserves the draft when another Front Desk entry arrives and blocks stale writes", async () => {
+  const leg = { leg: "RETURN", delivery: "received", linked: true };
+  const ride = trip({ fleetManaged: true, service_type: "ROUND_TRIP", return_date: "2026-09-09",
+    return_time: "09:00", return_location: "Airport", fleetLegs: [leg] });
+  const fetchMock = mockFetch([ride]);
+  render(<TransportationPanel role="front_desk" />);
+  await loaded();
+  fireEvent.click(screen.getByRole("button", { name: "Record follow-up" }));
+  fireEvent.change(screen.getByLabelText("Staff note"), { target: { value: "Guest waiting" } });
+  const latest = { event_id: "another", recorded_at: "2026-09-07T09:00:00Z", action: "CONTACT_REACHED" };
+  fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ ...ride, fleetLegs: [{ ...leg, latest }] }] }) });
+  fireEvent.click(screen.getByRole("button", { name: "Refresh trips" }));
+  expect(await screen.findByText(/Another entry was saved/)).toBeTruthy();
+  expect(screen.getByDisplayValue("Guest waiting")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "Save entry" }) as HTMLButtonElement).disabled).toBe(true);
 });

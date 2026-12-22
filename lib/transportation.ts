@@ -7,9 +7,9 @@ import { readAllRows } from "@/lib/read-all-rows";
 import { FLEET_RIDE_STATUS_LABELS, type CustomerTransportationRequest } from "@/lib/transportation-display";
 
 /**
- * Standalone internal Transportation Service (server-only helpers).
+ * Hotel transportation and Fleet read helpers (server only).
  *
- * No TomTom, no external fleet API, no GPS: locations are plain validated text.
+ * Fleet delivery and partner progress are independent of local transitions.
  * The single source of truth for state transitions is the
  * staff_transition_transportation_request RPC in
  * supabase/migrations/20260905010000_transportation_requests.sql — the maps in
@@ -72,7 +72,7 @@ export function isDateWithinStay(value: string, checkIn: string, checkOut: strin
 const customerColumns = "id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,pickup_time,return_location,return_date,return_time,passenger_count,special_instructions,status,driver_name,fare_amount,customer_visible_notes,cancellation_reason,version,created_at,transport_vehicle_types(name),fleet_transport_links(leg,needs_review,partner_status,fleet_transport_outbox(attempts,auto_dispatch,state))";
 
 type FleetDelivery = { attempts: number; auto_dispatch?: boolean; state?: string };
-type FleetGuestUpdate = {
+export type FleetGuestUpdate = {
   leg: "OUTBOUND" | "RETURN";
   needs_review: boolean;
   partner_status: string | null;
@@ -81,7 +81,7 @@ type FleetGuestUpdate = {
 
 export function wasDispatchedToFleet(links: Pick<FleetGuestUpdate, "fleet_transport_outbox">[]) {
   return links.some(({ fleet_transport_outbox: outbox }) =>
-    ((Array.isArray(outbox) ? outbox[0]?.attempts : outbox?.attempts) ?? 0) > 0);
+    [outbox].flat().some(item => item && item.attempts > 0));
 }
 
 export function getFleetDeliveryState(links: Pick<FleetGuestUpdate, "fleet_transport_outbox" | "needs_review">[]) {

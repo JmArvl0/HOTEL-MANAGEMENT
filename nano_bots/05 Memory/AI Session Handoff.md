@@ -2,7 +2,7 @@
 
 ## Haven Repairs (local commit)
 
-[[2026-12-22 - Haven Repairs 3L]] replaces the Maintenance orders table with the floor map the user preferred, a ranked List tab and one next step per repair. No database or API change. Next screen is 3M Manager Guest Folios, starting with recommendations.
+[[2026-12-22 - Haven Repairs 3L]] replaces the Maintenance orders table with the floor map the user preferred, a ranked List tab and one next step per repair. No database or API change.
 
 ## Haven Supplies (local commit)
 
@@ -68,6 +68,18 @@
 
 [[2026-12-21 - Haven Brief 2R]] covers the Manager overview, agenda and weekly planner. Local checks passed with isolated sample data. Authenticated staff QA remains open. Keep concurrent Fleet and mobile-map changes separate.
 
+## Mobile map QA (local)
+
+[[2026-12-21 - Mobile map emulation]] documents the Edge iframe scale mismatch, mobile-chrome configuration fix and regression test. 126 targeted tests passed. No production changes. Physical phone check outstanding.
+
+## Manual Fleet follow-ups (local)
+
+[[2026-12-21 - Manual Fleet follow-ups]] adds Front Desk logging and monitoring. Live reads verified. [[2026-12-21 - Manual transportation browser QA]] covers the original findings. [[2026-12-21 - Transportation UI polish]] resolves all three in isolated Edge tests. [[2026-12-21 - Front Desk Supabase follow-up QA]] verified all four manual events after reload against Supabase. QA account disabled. Deployment pending.
+
+## Transportation Phase 1 (local)
+
+[[2026-12-21 - Transportation Phase 1]] monitoring remains local. [[2026-12-21 - Transportation ledger sync]] reconciled both migrations and verified the live follow-up log. All 200 versions match.
+
 ## Haven Operations Hub 2P (2026-12-21, local)
 
 Role-scoped brief, follow-up agenda, emergency register, investigation comparison,
@@ -75,6 +87,10 @@ day-close safeguards, fee directory and merge review are implemented. The
 redesign uses flat summaries, a sortable agenda and inline pair reviews. Browser
 checks used offline samples only. No database work for 2P. Separate concurrent
 Fleet work is outside this scope. See [[2026-12-21 - Haven Operations Hub 2P]].
+
+## Transportation Phase 0 (2026-12-21)
+
+[[2026-12-21 - Fleet Phase 0]] covers the partner brief and four past pickups awaiting reconciliation. No resend. Fleet and Accounting approval pending.
 
 ## Haven Dispatch 2O (2026-12-20, local)
 

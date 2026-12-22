@@ -38,7 +38,7 @@ export function FrontDeskRideBooking({ onSubmitted }: { onSubmitted: () => void 
   }
 
   return <>
-    <button type="button" className="btn btn-accent" onClick={() => { setName(""); setSearch(null); setError(""); setOpen(true); }}>Book for a guest</button>
+    <button type="button" className="btn btn-accent" onClick={() => { setName(""); setSearch(null); setError(""); setOpen(true); }}>New request</button>
     <Modal className="staff-task-dialog" isOpen={open} onClose={() => setOpen(false)} title="Find a guest" description="Search by account name and select a confirmed stay.">
       <form className="customer-request-form" onSubmit={findGuest}>
         <label>Guest name<input type="search" value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={100} /></label>

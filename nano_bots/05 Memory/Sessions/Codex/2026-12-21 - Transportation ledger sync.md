@@ -1,0 +1,2 @@
+# Transportation ledger sync
+Restored promo_codes and stay_rules from 68070d89 after matching all 31 and 20 statements against Supabase. Dry run identified only 20261221010000. Applied with supabase db push --skip-vault. All 200 version IDs match. Live RLS and history index verified. Service role insert and read passed, invalid action and blank note failed check constraints, update and delete denied. Rolled back to zero rows. No anon or authenticated CRUD. No app deployment.

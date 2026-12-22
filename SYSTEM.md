@@ -1555,7 +1555,7 @@ Cards open today's arrivals, today's departures, in-house stays and the availabl
 Room Rack. Overdue departures remain in priorities and outside today's departure count.
 Each reservation has one priority row combining flags, payment, readiness, notes,
 requests and transfer legs. The schedule and priority list open the specific outbound or
-return leg in Haven Dispatch, including trips beyond the first page. A missing target shows
+return leg in Transportation requests, including trips beyond the first page. A missing target shows
 a recovery action without selecting another trip. Only operational flag instructions are selected. Unknown
 balances require review. The schedule uses hotel time and keeps untimed arrivals separate.
 Clean rooms by type include assigned rooms. All final checks stay in the existing workflows.
@@ -2515,11 +2515,25 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   endpoints within a leg, and require a later return time for same-day round trips.
   Departure dates default to checkout and can be changed within the stay. The staff workspace
   (`components/manager/transportation-panel.tsx`)
-  uses Haven Dispatch. Today counts open requests with at least one leg today in Manila.
+  uses Transportation requests. Today counts open requests with at least one leg today in Manila.
   The leg count and next hour hint count movements separately. A return goes from the
-  outbound drop-off to the return destination. Needs planning includes open local review,
-  scheduling and assignment work plus Fleet delivery exceptions. On the road includes
-  in-progress hotel trips and trusted Fleet transit updates. Fleet attention filters exceptions.
+  outbound drop-off to the return destination. Local requests filters open hotel review,
+  scheduling and assignment work. Awaiting confirmation counts open requests once
+  when a leg has a receipt or pending delivery without a reconciliation flag. On the road includes
+  in-progress hotel trips and trusted Fleet transit updates. Needs attention filters Fleet exceptions.
+  Staff GET /api/transportation separates per-leg delivery from partner status and
+  exposes farePosted from the posting timestamp. RECEIVED only acknowledges receipt.
+  Open Fleet requests flag missing or disputed delivery, declined legs and past Manila
+  pickup dates without completion. Needs attention focuses the affected leg unless a
+  specific leg was requested. These flags never send, charge or change a booking.
+  Migration 20261221010000 prepares an append-only manual contact log per Fleet link.
+  Applied and verified on Supabase 2026-12-21. Staff GET /api/transportation/[id]/follow-ups
+  loads history for one leg. Only Front Desk can POST a manual contact attempt, successful
+  contact, escalation or resolution. The server records the signed-in actor. Manager and
+  Owner can review entries. Open follow-ups counts requests with an unresolved latest
+  entry on either leg. Optional next-contact times use Manila time and appear in the list
+  on refresh. No external message or automatic reminder is sent. Resolution closes the
+  manual thread only. Partner discrepancies remain visible until independently reconciled.
   All, Upcoming, History, search and service type refine the queue. The visible workspace
   refreshes every 30 seconds and on tab return. Failed refreshes preserve the last itinerary
   and disable transitions. Pickup & Fleet keeps its existing permissions. Local actions retain
