@@ -259,3 +259,5 @@
 @media (max-width: 700px) {
   :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md) { width: 100%; }
 }
+.dialog .form .details .rule { color: var(--fg); font-size: 12px; font-weight: 600; }
+.dialog .form .ruleNote { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, #b7791f 45%, var(--rule)); border-radius: 10px; background: color-mix(in srgb, #b7791f 10%, var(--paper)); color: var(--fg); font-size: 13px; }

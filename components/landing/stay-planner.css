@@ -74,7 +74,7 @@ html:has(.stay-planner[open]) { overflow: hidden; }
 .stay-planner .planner-submit:disabled { background: #dfe7e3; color: #465b52; }
 .planner-note { text-align: center; color: #626663; font-size: 13px; margin-top: 10px; }
 @media (hover: hover) {
-  .stay-planner button:enabled:hover:not([aria-pressed=true], .planner-submit) { background: #dce6e2; }
+  .stay-planner button:enabled:hover:not([aria-pressed=true], [aria-disabled=true], .planner-submit) { background: #dce6e2; }
   .stay-planner .planner-submit:enabled:hover { background: #0a3026; }
 }
 @media (max-height: 700px) {
@@ -86,6 +86,6 @@ html:has(.stay-planner[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   .stay-planner[open] { animation: planner-arrive .22s cubic-bezier(.2,.8,.2,1); }
   .stay-planner button { transition: transform .14s ease; }
-  .stay-planner button:enabled:active { transform: scale(.97); }
+  .stay-planner button:enabled:active:not([aria-disabled=true]) { transform: scale(.97); }
   @keyframes planner-arrive { from { opacity: 0; transform: translateY(10px); } }
 }

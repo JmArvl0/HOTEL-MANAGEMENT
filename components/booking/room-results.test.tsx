@@ -34,6 +34,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+describe("stay rules in search results", () => {
+  it("keeps a blocked room visible, says why, and offers no booking", () => {
+    render(<RoomResults rooms={[{ ...priced(3), stayBlock: { reason: "STAY_MIN_NIGHTS", minimum: 3 } }]} resultSummary="1 room type" searched hrefFor={() => "/booking/rooms/x"} />);
+    expect(screen.getByText("Needs at least 3 nights for these dates.")).toBeTruthy();
+    expect(screen.getByText("Date limit")).toBeTruthy();
+    expect(screen.queryByText("Unavailable")).toBeNull();
+    expect(screen.getByRole("link", { name: /Change dates/ })).toBeTruthy();
+  });
+  it("says sold out, not the rule, when no room is free", () => {
+    render(<RoomResults rooms={[{ ...priced(0), stayBlock: { reason: "STAY_CLOSED_TO_ARRIVAL", date: "2026-12-24" } }, { ...priced(2), id: "free", name: "Free" }]} resultSummary="" searched hrefFor={() => "/booking/rooms/x"} />);
+    expect(screen.queryByText(/No check-in/)).toBeNull();
+    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+  });
+});
+
 describe("guest room comparison", () => {
   it("sorts by the whole stay or capacity, keeps sold-out rooms last and preserves the stay", () => {
     const rooms = [

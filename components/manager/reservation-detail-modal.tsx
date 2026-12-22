@@ -7,6 +7,7 @@ import { FolioSummary, deskMoney, folioAmount } from "@/components/front-desk/de
 import { FolioLedger } from "@/components/front-desk/folio-ledger";
 import { requestLabel } from "@/lib/request-options";
 import { parseFrozenRates } from "@/lib/rate-plans";
+import { bookedPromo } from "@/lib/promo-codes";
 import { formatPaymentSubmittedAt } from "@/lib/payment-display";
 import { Modal } from "@/components/ui/Modal";
 import type { RecordItem } from "@/lib/types";
@@ -44,6 +45,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
   const requestOptions = (Array.isArray(reservation.request_options) ? reservation.request_options : []).map(String); // Frozen nightly rates (rate plans) — uniform stays show one rate, mixed-rate
   // stays show each night. Legacy rows have none and fall back to the total.
   const frozenNightly = parseFrozenRates(reservation.nightly_rates);
+  const promo = bookedPromo(reservation);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const arrivalToday = String(reservation.check_in) === today && ["confirmed", "checked_in"].includes(String(reservation.status));
   const departureToday = String(reservation.check_out) === today && ["confirmed", "checked_in"].includes(String(reservation.status));
@@ -172,6 +174,10 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
             <dt>Nightly rate</dt>
             <dd>{peso(frozenNightly[0].rate)}</dd>
           </div>)}
+          {promo && <div>
+            <dt>Promo {promo.code}</dt>
+            <dd>{pesoExact(-promo.discount)} ({promo.offer})</dd>
+          </div>}
           <div>
             <dt>Guests</dt>
             <dd>{label(reservation.guests)}</dd>

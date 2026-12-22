@@ -4,3 +4,13 @@
 .stay-calendar-panel p { margin: 6px 0; color: var(--hc-muted); font-size: 13px; line-height: 1.5; }
 .stay-calendar-legend { padding-top: 8px; border-top: 1px solid var(--hc-line); }
 .hc-popover.stay-calendar-panel .stay-calendar-cancel { width: 100%; border: 1px solid var(--hc-line); }
+
+/* Keep restricted nights keyboard reachable so their reason can be read. */
+.hc-calendar .stay-calendar-grid button[aria-disabled="true"] { cursor: not-allowed; }
+.hc-calendar .stay-calendar-grid button[aria-disabled="true"]:not([aria-pressed="true"]) { color: var(--hc-muted); }
+.hc-calendar .stay-calendar-grid button[aria-disabled="true"] small { display: grid; place-items: center; color: inherit; }
+.stay-calendar-panel p.stay-month-key, .stay-planner p.stay-month-key {
+  display: flex; align-items: center; gap: 7px; margin: 6px 0 0; padding: 4px 0;
+  font-size: 13px; line-height: 1.4; color: var(--hc-muted, currentColor);
+}
+.stay-month-key svg { flex: none; }

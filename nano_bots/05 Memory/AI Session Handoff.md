@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven main reconciliation
+
+[[2026-12-22 - Haven main reconciliation]] combines local 6f585066 with GitHub e56fa48e. The shared compact booking calendar enforces stay rules. The three dashboards retain the authorized Promos & Stay Rules entry. The merged migration set matches the incoming main branch. No database changes or deployment.
+
 ## Haven Studio and Explore (local)
 
 [[2026-12-22 - Haven Studio and Explore]] follows 3A–3B commit 0d1529ca. Website Content and Location & Places now include publication checks, section previews, map/list selection and pin impact review. Isolated sample verification only. Keep concurrent transportation changes out of any 3C–3D commit.

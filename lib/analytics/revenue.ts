@@ -1,5 +1,5 @@
 import { fromCentavos, toCentavos } from "@/lib/booking";
-import { nightlyRates, parseFrozenRates, type RatePlan } from "@/lib/rate-plans";
+import { netFrozenRates, nightlyRates, type FrozenStay, type RatePlan } from "@/lib/rate-plans";
 import type { OutlookDay } from "./long-range";
 import { shiftDate } from "./types";
 
@@ -12,7 +12,7 @@ import { shiftDate } from "./types";
 export const REVENUE_MODEL_VERSION = "room-revenue-v1";
 export const REVENUE_PERIODS = [7, 30, 60, 90] as const;
 
-export type RevenueBooking = { room_type: string; check_in: string; check_out: string; nightly_rates: unknown; total: number | string | null };
+export type RevenueBooking = { room_type: string; check_in: string; check_out: string; total: number | string | null } & FrozenStay;
 export type RevenueRoomType = { id: string; name: string; base_rate: number | string; rooms: number };
 type Estimate = { revenue: number; low: number; high: number; rooms: number };
 export type RevenueNight = { date: string; bookedRooms: number; bookedRevenue: number; estimate: Estimate | null };
@@ -26,9 +26,9 @@ export type RevenueForecast = { today: string; periods: RevenuePeriod[]; nights:
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
-/** A stay's price per night in centavos: the agreed nightly price, else the stay total spread evenly. */
+/** A stay's price per night in centavos: the agreed nightly price after any promo discount, else the stay total spread evenly. */
 export function agreedNightPrice(booking: RevenueBooking) {
-  const agreed = new Map(parseFrozenRates(booking.nightly_rates).map(night => [night.date, toCentavos(night.rate)]));
+  const agreed = new Map(netFrozenRates(booking).map(night => [night.date, toCentavos(night.rate)]));
   const nights = daysBetween(booking.check_in, booking.check_out);
   const perNight = booking.total !== null && Number(booking.total) > 0 && nights > 0 ? toCentavos(Number(booking.total)) / nights : null;
   return { at: (date: string) => agreed.get(date), perNight };

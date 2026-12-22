@@ -11,6 +11,7 @@ import { calculateNights, depositPolicyLabel, getOwnedHold, policyFromSnapshot, 
 import { parseFrozenRates } from "@/lib/rate-plans";
 import { requestLabel } from "@/lib/request-options";
 import { breakfastLine } from "@/lib/breakfast";
+import { bookedPromo, promoLines } from "@/lib/promo-codes";
 import { SERVICE_TYPE_LABELS, type TransportationPreferences } from "@/lib/transportation-display";
 
 type TransportLineRow = { name: string; price: number | string; note?: string | null };
@@ -65,7 +66,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
       <ReviewStayCard id="stay-summary"
         depositDue={{ label: "Required deposit", amount: Number(hold.deposit_required) }}
         remainingBalance={Number(hold.total) - Number(hold.deposit_required)}
-        footnote={<a className="held-stay-return" href="#review-details">Back to review</a>} roomNumber={hold.selected_room_number??undefined} roomType={hold.room_type} checkIn={hold.check_in} checkOut={hold.check_out} guests={hold.guest_count} nights={nights} rate={hold.nightly_rate==null?null:Number(hold.nightly_rate)} total={Number(hold.total)} nightly={parseFrozenRates(hold.nightly_rates)} lines={[...breakfastLine(hold.breakfast_snapshot), ...(transport.length > 0 ? [{ label: "Hotel transfer", amount: transportTotal(transport) }] : [])]} photos={stayPhotos}/>
+        footnote={<a className="held-stay-return" href="#review-details">Back to review</a>} roomNumber={hold.selected_room_number??undefined} roomType={hold.room_type} checkIn={hold.check_in} checkOut={hold.check_out} guests={hold.guest_count} nights={nights} rate={hold.nightly_rate==null?null:Number(hold.nightly_rate)} total={Number(hold.total)} nightly={parseFrozenRates(hold.nightly_rates)} lines={[...promoLines(bookedPromo(hold), Number(hold.subtotal)), ...breakfastLine(hold.breakfast_snapshot), ...(transport.length > 0 ? [{ label: "Hotel transfer", amount: transportTotal(transport) }] : [])]} photos={stayPhotos}/>
     </section>
   </BookingPageFrame>;
 }
