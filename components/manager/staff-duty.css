@@ -1,0 +1,79 @@
+/* Haven Team. Shared cards, chips and the phone sheet come from haven-governance.css. */
+.ht .gv-main { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); }
+.ht .gv-keys { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ht .gv-hero .ht-done { background: #f9fafb; }
+.ht.gv b.ht-urgent, .ht .gv-checks b.ht-urgent { color: var(--si-red); font-size: 12px; font-weight: 620; }
+.ht .ht-tools .haven-search-input { width: min(230px, 60%); min-width: 0; margin: 0; }
+.ht .ht-tools input { font-size: 13px; }
+.ht .gv-pills { padding: 14px 16px 6px; }
+.ht .ht-only { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 16px 0; padding: 6px 6px 6px 14px; background: var(--si-soft); border-radius: 11px; }
+.ht .ht-board { padding: 0 16px 8px; }
+.ht .ht-board > section { padding: 6px 0 12px; }
+.ht .ht-board > section + section { border-top: 1px solid var(--si-line); }
+.ht .ht-board header { display: flex; align-items: center; gap: 11px; padding: 10px 0 8px; }
+.ht .ht-board h3 { margin: 0; font-size: 14px; font-weight: 640; color: var(--si-fg); }
+.ht .ht-board header > small { color: var(--si-muted); font-size: 13px; white-space: nowrap; }
+.ht .ht-board header .gv-chip { width: 32px; height: 32px; border-radius: 10px; }
+.ht .ht-lane { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 6px 14px; align-items: center; padding: 5px 0; }
+.ht .ht-lane + .ht-lane { border-top: 1px solid var(--si-line); }
+.ht .ht-who { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 50px; padding: 4px; text-align: start; color: inherit; background: none; border: 1px solid transparent; border-radius: 11px; }
+.ht .ht-who[aria-pressed=true] { background: var(--si-tint); border-color: color-mix(in srgb, var(--si-blue) 40%, var(--si-paper)); }
+.ht .ht-need { margin: 0 -8px 4px; padding: 5px 8px; background: color-mix(in srgb, var(--si-red) 5%, var(--si-paper)); border-radius: 12px; }
+.ht .ht-need .ax-avatar { color: var(--si-red); background: color-mix(in srgb, var(--si-red) 11%, var(--si-paper)); border-color: transparent; }
+.ht .ht-need + .ht-lane { border-top: 0; }
+.ht .ht-tiles { display: flex; flex-wrap: wrap; gap: 7px; min-width: 0; }
+.ht :is(.ht-tile, .ht-mate) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; max-width: 100%; font-size: 13.5px; font-weight: 600; color: var(--si-fg); background: var(--si-paper); border: 1px solid var(--si-line); }
+.ht .ht-tile { min-width: 58px; padding: 4px 13px; border-radius: 10px; }
+.ht .ht-tile[data-kind=now] { color: var(--si-green); background: color-mix(in srgb, var(--si-green) 11%, var(--si-paper)); border-color: transparent; }
+.ht .ht-tile[data-kind=open] { border-style: dashed; border-color: color-mix(in srgb, var(--si-red) 55%, var(--si-line)); }
+.ht .ht-tile svg { flex: none; }
+.ht .ht-mate { padding: 0 13px 0 6px; font-size: 13px; font-weight: 550; border-radius: 99px; }
+.ht .ht-mate .ax-avatar { width: 30px; height: 30px; font-size: 11px; }
+.ht .ht-mate[data-help] { background: var(--si-tint); border-color: color-mix(in srgb, var(--si-blue) 45%, var(--si-paper)); }
+.ht :is(.ht-tile, .ht-mate)[aria-pressed=true] { box-shadow: 0 0 0 2px var(--si-paper), 0 0 0 4px var(--si-blue); }
+.ht .ht-basis { padding: 0 16px; border-top: 1px solid var(--si-line); color: var(--si-muted); }
+.ht .ht-basis summary { min-height: 44px; padding-block: 12px; font-weight: 550; }
+.ht .ht-basis p { padding-bottom: 14px; line-height: 1.55; max-width: 75ch; }
+.ht .gv-subject .ax-avatar { width: 52px; height: 52px; font-size: 16px; color: var(--si-paper); background: var(--si-fg); }
+.ht .ht-state { padding: 0 20px 14px; }
+.ht .ht-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 20px 16px; background: var(--si-soft); border-radius: 11px; }
+.ht .ht-facts div { padding: 12px 14px; }
+.ht .ht-facts dt { font-size: 12.5px; color: var(--si-muted); }
+.ht .ht-facts dd { margin: 0; font-size: 20px; font-weight: 650; }
+.ht .ht-work { padding: 0 20px; }
+.ht .ht-work li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 60px; padding: 10px 0; }
+.ht .ht-work li + li, .ht .ht-help li + li { border-top: 1px solid var(--si-line); }
+.ht .ht-work .gv-name { flex: 1 1 130px; }
+.ht .ht-help { padding: 14px 20px 6px; }
+.ht .ht-help h3 { margin: 0; font-size: 14px; font-weight: 640; color: var(--si-fg); }
+.ht .ht-help li { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 0; }
+.ht .ht-help li > small { white-space: nowrap; }
+.ht .gv-foot .si-button { width: 100%; justify-content: center; min-height: 44px; margin: 0; }
+.ht-shifts .workforce-panel { margin: 0; border: 0; box-shadow: none; padding: 0; }
+
+@media (hover: hover) {
+  .ht :is(.ht-tile:not([data-kind=now]), .ht-mate, button.ht-who):not([aria-pressed=true]):hover { background: var(--si-soft); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ht :is(.ht-tile, .ht-mate) { transition: transform .15s cubic-bezier(.23, 1, .32, 1), background-color .15s ease; }
+  .ht :is(.ht-tile, .ht-mate):active { transform: scale(.97); }
+}
+@container staff-inbox (max-width: 1000px) {
+  .ht .gv-main { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+  .ht .ht-lane { grid-template-columns: 170px minmax(0, 1fr); }
+}
+@container staff-inbox (max-width: 759px) {
+  .ht .gv-main { grid-template-columns: minmax(0, 1fr); }
+  .ht :is(.ht-tile, .ht-mate, .ht-only .si-button) { min-height: 44px; }
+  .ht .ht-who[aria-pressed=true] { background: none; border-color: transparent; }
+  .ht .ht-board :is(.ht-tile, .ht-mate)[aria-pressed=true] { box-shadow: none; }
+  .ht .gv-checks button[aria-pressed=true] { background: none; }
+}
+@container staff-inbox (max-width: 540px) {
+  .ht .ht-lane { grid-template-columns: minmax(0, 1fr); padding: 8px 0; }
+  .ht .ht-need { padding-inline: 8px; }
+  .ht .ht-who + .ht-tiles { padding-left: 55px; }
+  .ht .gv-lead + .gv-main .gv-pills { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ht .gv-lead + .gv-main .gv-pills button { flex: none; }
+  .ht .ht-tools input { font-size: 16px; }
+}

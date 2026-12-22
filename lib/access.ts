@@ -16,7 +16,7 @@ export type AccessSummary = {
 };
 export const roleName = (role: string) => role === "admin" ? "System Administrator"
   : role.replaceAll("_", " ").replace(/\b\w/g, letter => letter.toUpperCase());
-export function accountState(row: Account) {
+export function accountState(row: Pick<Account, "active" | "account_status" | "recovery_required">) {
   if (row.account_status === "suspended") return "Suspended";
   if (row.recovery_required) return row.account_status === "inactive" ? "Setup pending" : "Recovery required";
   return row.active ? "Active" : "Inactive";

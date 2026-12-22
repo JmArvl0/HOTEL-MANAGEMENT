@@ -2307,8 +2307,12 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   two-role comparison. Matching capability labels appear once in the shared list.
   Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies** groups the raw policy columns into labeled, formatted
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
-  "Additional settings" so schema additions are never hidden); **Admin Reports** summarizes the
-  overview payload (six cards, an accounts-by-role table with shares, a configuration summary).
+  "Additional settings" so schema additions are never hidden); **Admin Reports**
+  opens **Haven Governance (3G)**. `GET /api/admin/data?section=reports` reads every account and
+  unexpired setup link, then classifies each account once with `accountState()`. Totals, role
+  counts, review checks and the five-row lists share that classifier. Missing sources return 503
+  without counts. Row actions reuse the Haven Access dialog and its restrictions. CSV and print
+  carry the role-by-status counts. Room setup counts stay in Room Configuration and Room Types.
   **Haven Command (3A)** prioritizes Admin account, security and service signals.
   It reuses Pulse checks and the Admin audit endpoint for 24-hour and seven-day
   activity, interval records and period comparisons. The chart uses the overview
@@ -2428,7 +2432,7 @@ review, Needs revision, Acknowledged and Total reports control the status filter
 governance modules** follow the same pattern: Users & Staff (Active / Setup pending / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
 inactive and Rooms on record control the status filter, Room types and Floors
-informational), and Admin Reports (six informational cards over the overview metrics).
+informational). Admin Reports uses the Haven Governance layout instead of summary cards.
 Reference/summary
 surfaces (Guests, the Manager performance-report page, Insights, HAVEN AI, Room Types,
 Transfer Vehicles, Request Types) and Staff & Duty (its own KPI cards) deliberately have
@@ -3068,13 +3072,17 @@ visibility is never the gate) serves a **read-only** workforce snapshot derived 
   Completed-today counting uses the Asia/Manila hotel day (fixed UTC+8), matching
   `buildDailyReport`. Transportation is shown only insofar as it produces work — it assigns no
   staff FK today, so it does not appear in duty derivation.
-- **UI.** The Manager dashboard sidebar (Staff & Duty, under the Management category) renders
-  `components/manager/staff-duty-panel.tsx` in the standard operations-workspace anatomy: semantic
-  KPI cards (each toggles its duty filter), a dashed derivation note, department coverage buttons
-  with on-duty meter bars, a search/filter toolbar with Clear filters, a sticky-header staff table
-  with a mobile card twin (≤720px), pulse-skeleton loading, and a branded detail modal per staff
-  member (duty status, current assignment, workload, active work). A failed request renders an
-  explicit error state — never "no staff".
+- **Unassigned work.** The snapshot also returns `unassigned`: open or in-progress tasks and orders
+  that no active operational account holds, including work still naming an inactive account.
+  `summary.completedToday` counts all work finished in the hotel day, whoever finished it.
+- **UI (Haven Team).** The Staff & Duty section renders `components/manager/staff-duty-panel.tsx`.
+  In progress, assigned and unassigned counts filter one team board and equal its tiles. Each person's
+  row shows their rooms, unassigned work has its own row per department, and "Do next" ranks unassigned,
+  then urgent unstarted, then uneven workload. Suggested teammates have the least recorded work, and
+  anyone whose received shift shows them away is left out. The screen stays read-only: buttons open the
+  matching Housekeeping, Maintenance or Cash & Shifts queue. Workforce settings and shift evidence
+  (`WorkforcePanel`) open from "Shift updates". It rechecks every minute while visible. A failed first
+  check shows no numbers; a failed refresh keeps the last board and says so.
 - **Demo mode.** Without Supabase env the snapshot is served from the demo store (assignee names
   matched by name; no cash shifts in demo data).
 
@@ -3363,7 +3371,7 @@ Grouped by domain:
 | Reservations | `reservations`, `booking_holds`, `reservation_change_requests` | `reservations` = the spine (statuses, money snapshot, policy snapshots, `request_options`, **`transportation_preferences`** (transport_lines is legacy/deprecated — superseded by `transportation_requests` + folio charges, kept read-only for history), source website/front desk, payment mirror, **`nightly_rates`** frozen per-night breakdown, **OTA-provenance columns** `external_channel`/`external_reference`/`external_synced_at` — nullable, unconsumed, §15); holds = 15-min carts keyed by `token uuid` (also carry the frozen `nightly_rates`) |
 | Housekeeping | `housekeeping_tasks`, `housekeeping_task_assignments` | Typed tasks + history; one in-progress task per room invariant |
 | Maintenance | `maintenance_orders`, `maintenance_order_events`, `maintenance_order_assignments`, **`maintenance_assets`** | Work orders + serviceability model + append-only event log; the asset registry (§7.6) has a derived `next_service_date` generated column, starts empty (real assets only, deactivated never deleted) |
-| Guest requests | `guest_requests`, `guest_request_catalog` | Structured batched requests plus the Manager-maintained active type/department catalogue used by future guest forms and routing; historical rows keep their text type even if a catalogue item is retired |
+| Guest requests | `guest_requests`, `guest_request_catalog` | Structured batched requests plus the Manager-maintained active type/department catalogue used by future guest forms and routing. **Haven Services** (`request-types-panel.tsx`, rules in `lib/guest-services.ts`) edits it as one draft in guest order and publishes after a before/after review: version check (409 when the list changed), at least one offered service, unique names, form keys that never change, Manager-only stock and booking settings, then one upsert so guests never see half a list. Deleted types are hidden in that same write before removal. Unread stock or request counts show as not checked, never zero; historical rows keep their text type even if a catalogue item is retired |
 | Transportation | `transportation_requests`, `transport_vehicle_types` | Requests: service type, text locations, pickup/return date-time, passengers, status machine, driver, `fare_amount`/`fare_posted_at`, `version`; **one active request per reservation** (partial unique index) + stay-window trigger. Vehicle types: seats, base fare, per-km/per-minute, booking fee. (The earlier `transport_services` price-list table was **dropped** in favor of vehicle types.) |
 | Money | `invoices`, `folio_charges`, `payments`, `financial_adjustments`, `refund_requests`, `refund_attempts`, `cash_shifts`, `cash_count_drafts`, `payment_reconciliations`, `financial_documents` | Folio truth is **derived** (`sync_invoice_financials`); settled payments are immutable; manual deposit payments retain private proof-storage metadata for Accounting review; documents are generated snapshots |
 | Manager/owner | `manager_approval_requests`, `manager_notes`, **`front_desk_reports`** | Exception engine with `version`, `execution_status`, `authority_level` manager/owner; reports = immutable daily snapshots (`snapshot` jsonb, `supersedes` lineage, one live per date) |
@@ -3508,7 +3516,7 @@ Accounting role): `GET ledger`;
 (GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
 `manager_correction_limit_update`).
 
-**Catalog** (`/api/catalog`): `GET/POST request-types` + `PATCH/DELETE request-types/[id]`, `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `POST photos`,
+**Catalog** (`/api/catalog`): `GET/PUT request-types` (whole-list read and publish, replaces the former POST and `[id]` PATCH/DELETE), `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `POST photos`,
 `GET/POST rooms` + `PATCH rooms/[id]` (physical-room roster and configuration, §6 — same RPCs as
 Governance's `PATCH /api/admin/rooms/[id]`, so authority lives in PL/pgSQL and the two routes cannot
 diverge),

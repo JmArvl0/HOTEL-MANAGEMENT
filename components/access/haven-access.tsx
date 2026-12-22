@@ -103,12 +103,13 @@ function Profile({ row, scope, actorId, base, open }: {
 const choices = (label: string, values: string[], format = (value: string) => value) =>
   [{ value: "", label }, ...values.map(value => ({ value, label: format(value) }))];
 
-export function HavenAccess({ scope, actorId, creating, setCreating }: {
+export function HavenAccess({ scope, actorId, creating, setCreating, startWith }: {
   scope: AccessScope; actorId: string; creating: boolean; setCreating: (value: boolean) => void;
+  startWith?: Partial<AccessFilters>;
 }) {
   const owner = scope === "owner";
   const base = owner ? "/api/owner/data?section=admins" : "/api/admin/data?section=users";
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState({ ...initialFilters, ...startWith });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState("");
   const [more, setMore] = useState(false);

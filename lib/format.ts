@@ -40,3 +40,9 @@ export function formatHotelDateTime(value: Date | string | number | null | undef
 /** Refund states an operator may still act on. Shared with the dashboard client. */
 export const REFUND_RETRYABLE_STATUSES = ["pending", "failed"] as const;
 export const isRefundActionable = (status: string) => (REFUND_RETRYABLE_STATUSES as readonly string[]).includes(status);
+
+/** First and last initials for an avatar. */
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts.at(-1)![0] : "")).toUpperCase();
+}

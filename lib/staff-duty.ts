@@ -19,8 +19,18 @@ export interface StaffDutyWorkItem {
   id: string;
   source: DutyAssignmentKind;
   label: string;
+  /** Short place for the board, such as "Room 305". */
+  place: string;
+  title: string;
   status: string;
   priority: string;
+}
+
+/** Open work that no active operational account holds. */
+export interface StaffDutyOpenItem extends StaffDutyWorkItem {
+  department: string;
+  /** Set when the record still names someone who has no active staff account here. */
+  heldBy: string | null;
 }
 
 export interface StaffDutyWorkload {
@@ -56,6 +66,8 @@ export interface StaffDutySummary {
   assigned: number;
   noActiveWork: number;
   departments: number;
+  /** All work finished in the hotel day, including work whose owner is no longer active. */
+  completedToday: number;
 }
 
 export interface StaffDutySnapshot {
@@ -64,6 +76,7 @@ export interface StaffDutySnapshot {
   databaseMode: "supabase" | "demo";
   staff: StaffDutyMember[];
   departments: StaffDutyDepartment[];
+  unassigned: StaffDutyOpenItem[];
   summary: StaffDutySummary;
   basisNote: string;
 }
@@ -105,7 +118,16 @@ export interface StaffDutyInput {
 const taskLabel = (task: StaffDutyInput["housekeepingTasks"][number]) => `Room ${task.room_number} · ${task.task || task.task_type || "Housekeeping"}`;
 const orderLabel = (order: StaffDutyInput["maintenanceOrders"][number]) => `${order.target_label || order.room_number} · ${order.issue}`;
 
-export function deriveStaffDuty(input: StaffDutyInput): Pick<StaffDutySnapshot, "staff" | "departments" | "summary"> {
+const taskItem = (task: StaffDutyInput["housekeepingTasks"][number]): StaffDutyWorkItem => ({
+  id: task.id, source: "housekeeping", label: taskLabel(task), place: `Room ${task.room_number}`,
+  title: task.task || task.task_type || "Housekeeping", status: task.status, priority: String(task.priority ?? "normal"),
+});
+const orderItem = (order: StaffDutyInput["maintenanceOrders"][number]): StaffDutyWorkItem => ({
+  id: order.id, source: "maintenance", label: orderLabel(order), place: order.target_label || `Room ${order.room_number}`,
+  title: order.issue, status: order.status, priority: String(order.priority ?? "normal"),
+});
+
+export function deriveStaffDuty(input: StaffDutyInput): Pick<StaffDutySnapshot, "staff" | "departments" | "unassigned" | "summary"> {
   const accounts = input.accounts.filter((account) => DEPARTMENT_BY_ROLE[account.role]);
   const owner = (assignedId: string | null | undefined, assignee: string | null | undefined) =>
     input.matchByName
@@ -150,9 +172,9 @@ export function deriveStaffDuty(input: StaffDutyInput): Pick<StaffDutySnapshot, 
               : null;
 
     const activeWork: StaffDutyWorkItem[] = [
-      ...activeTasks.map((task) => ({ id: task.id, source: "housekeeping" as DutyAssignmentKind, label: taskLabel(task), status: task.status, priority: String(task.priority ?? "normal") })),
-      ...activeOrders.map((order) => ({ id: order.id, source: "maintenance" as DutyAssignmentKind, label: orderLabel(order), status: order.status, priority: String(order.priority ?? "normal") })),
-      ...(cashShift ? [{ id: `cash-${account.id}`, source: "cash" as DutyAssignmentKind, label: `Open cash shift · ${cashShift.location}`, status: "open", priority: "normal" }] : [])
+      ...activeTasks.map(taskItem),
+      ...activeOrders.map(orderItem),
+      ...(cashShift ? [{ id: `cash-${account.id}`, source: "cash" as DutyAssignmentKind, label: `Open cash shift · ${cashShift.location}`, place: cashShift.location, title: "Open cash drawer", status: "open", priority: "normal" }] : [])
     ];
 
     return {
@@ -186,10 +208,26 @@ export function deriveStaffDuty(input: StaffDutyInput): Pick<StaffDutySnapshot, 
     };
   });
 
+  const held = new Set(accounts.map((account) => account.id));
+  const loose = (row: { assigned_user_id?: string | null; assignee?: string | null }) => !held.has(owner(row.assigned_user_id, row.assignee) ?? "");
+  const heldBy = (row: { assigned_user_id?: string | null; assignee?: string | null }) =>
+    row.assignee || (row.assigned_user_id ? "an account that is not active staff" : null);
+  const unassigned: StaffDutyOpenItem[] = [
+    ...input.housekeepingTasks.filter((task) => [...OPEN_TASK_STATUSES, "in_progress"].includes(task.status) && loose(task))
+      .map((task) => ({ ...taskItem(task), department: "Housekeeping", heldBy: heldBy(task) })),
+    ...input.maintenanceOrders.filter((order) => [...OPEN_ORDER_STATUSES, "in_progress"].includes(order.status) && loose(order))
+      .map((order) => ({ ...orderItem(order), department: "Maintenance", heldBy: heldBy(order) })),
+  ];
+  const completedToday =
+    input.housekeepingTasks.filter((task) => task.status === "completed" && dayKey(task.completed_at) === input.today).length +
+    input.maintenanceOrders.filter((order) => order.status === "resolved" && dayKey(order.resolved_at) === input.today).length;
+
   return {
     staff,
     departments,
+    unassigned,
     summary: {
+      completedToday,
       working: staff.filter((member) => member.dutyStatus === "working").length,
       assigned: staff.filter((member) => member.dutyStatus === "assigned").length,
       noActiveWork: staff.filter((member) => member.dutyStatus === "no_active_work").length,

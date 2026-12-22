@@ -1208,6 +1208,28 @@ apart from inventory status. Explain restricted edits before confirmation.
 Show changed fields only in the review. Keep catalog publication, rate review
 and archived states explicit and label illustrative cover photography.
 
+### Haven Governance (3G)
+
+Lead with how many accounts can sign in, then what to review first. Every number
+opens a list of the same size. Keep working accounts neutral in role meters so
+only exceptions carry color. Below 760px of workspace the detail opens in a sheet.
+When nothing needs review, say what was checked. After a failed first check, show
+no numbers.
+
+### Haven Team (3H)
+
+Show work by its place, such as a room number, beside the person who has it. Give
+unassigned work its own row and name the exact room in "Do next". Collapse people
+with no recorded work into name chips, and never call them off duty. Reuse the
+Governance hero, checks and phone sheet.
+
+### Haven Services (3I)
+
+Show guest-facing choices as one list in the order guests see them, with demand
+beside each row. Edit in a centered dialog and keep changes in a draft until a
+before/after review. Withdraw Undo after a later edit. Do not place list, editor
+and preview side by side; give the guest preview its own tab.
+
 ## 21. Canonical severity color code (2026-09-26)
 
 One vocabulary everywhere — red is crucial, amber is attention, green is

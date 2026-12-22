@@ -11,7 +11,7 @@ import { formatHotelDateTime } from "@/lib/format";
 import { WORKFORCE_STATUS_LABELS, type WorkforceMember, type WorkforceSnapshot } from "@/lib/workforce";
 import "./workforce-panel.css";
 
-function currentStatus(member: WorkforceMember, now: number) {
+export function currentStatus(member: WorkforceMember, now: number) {
   if (member.validUntil && Date.parse(member.validUntil) <= now) return "stale";
   if (member.status === "on_duty" && member.shiftEndsAt && Date.parse(member.shiftEndsAt) <= now) return "outside_shift";
   return member.status;

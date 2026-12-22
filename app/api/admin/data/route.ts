@@ -1,5 +1,6 @@
 import { resetAuditResponse } from "@/lib/reset-audit";
 import { accessResponse } from "@/lib/access-data";
+import { governanceResponse } from "@/lib/governance-data";
 import { activityResponse, adminActions } from "@/lib/activity-data";
 import { recentMailChecks } from "@/lib/security-delivery";
 import { GENERATION_COOLDOWN_MS } from "@/lib/analytics/cooldown";
@@ -18,6 +19,7 @@ import { countAccountReviews } from "@/lib/admin-overview";
 
 export async function GET(request:Request){const context=await guardAdmin();if(adminGuardFailed(context))return context;const section=new URL(request.url).searchParams.get("section")??"overview";const db=context.client;
  if (section === "users") return accessResponse(request, db, "admin");
+ if (section === "reports") return governanceResponse(request, db);
  if(section==="rooms"){const{data,error}=await db.from("rooms").select("id,number,floor,type,wing,administrative_designation,administratively_active,configuration_version,status,housekeeping,created_at,updated_at").order("number");if(error)throw error;return publicJson({data});}
  if(section==="room_types"){const{data,error}=await db.from("room_types").select("id,name,description,max_guests,beds,size_sqm,amenities,base_rate,active,version,created_at,updated_at").order("name");if(error)throw error;return publicJson({data});}
  if(section==="policy"){const{data,error}=await db.from("hotel_operational_policies").select("*").eq("key","default").single();if(error)throw error;return publicJson({data});}

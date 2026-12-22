@@ -1,172 +1,115 @@
 // @vitest-environment jsdom
-// Render-layer tests for the Staff & Duty panel: KPI summary + filtering,
-// the staff table, error ≠ "no staff", filtered-empty recovery, and the
-// detail modal. fetch is stubbed — no server calls.
+// Haven Team: counts match the board, unassigned work is visible, failures never read as "no staff".
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import StaffDutyPanel from "./staff-duty-panel";
-vi.mock("./workforce-panel", () => ({ default: () => null }));
-import { STAFF_DUTY_BASIS_NOTE, type StaffDutySnapshot } from "@/lib/staff-duty";
+import { STAFF_DUTY_BASIS_NOTE, deriveStaffDuty, hotelTodayKey } from "@/lib/staff-duty";
 
-// jsdom ships no matchMedia; Modal reads prefers-reduced-motion on every render.
-if (!window.matchMedia) {
-  Object.assign(window, {
-    matchMedia: (query: string) => ({
-      matches: false, media: query, onchange: null,
-      addListener: () => {}, removeListener: () => {},
-      addEventListener: () => {}, removeEventListener: () => {},
-      dispatchEvent: () => false,
-    }),
+if (!window.matchMedia) Object.assign(window, { matchMedia: (query: string) => ({ matches: false, media: query, onchange: null,
+  addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }) });
+
+const today = hotelTodayKey();
+const task = (id: string, room: string, status: string, owner?: string, priority = "normal", completed_at?: string) =>
+  ({ id, room_number: room, task: "Checkout clean", status, assigned_user_id: owner, priority, completed_at });
+const board = (tasks = [
+  task("T1", "305", "pending", undefined, "urgent"), task("T2", "212", "pending"),
+  task("T3", "301", "in_progress", "ana"), task("T4", "302", "pending", "ana"), task("T5", "303", "pending", "ana"),
+  task("T6", "304", "completed", "ana", "normal", `${today}T10:00:00+08:00`),
+]) => ({ generatedAt: `${today}T08:00:00Z`, databaseMode: "demo" as const, basisNote: STAFF_DUTY_BASIS_NOTE, today, ...deriveStaffDuty({
+  today, housekeepingTasks: tasks,
+  accounts: [{ id: "ana", name: "Ana Cruz", role: "housekeeping" }, { id: "lito", name: "Lito Galang", role: "housekeeping" },
+    { id: "carlo", name: "Carlo Diaz", role: "maintenance" }, { id: "mia", name: "Mia Reyes", role: "front_desk" }],
+  maintenanceOrders: tasks.length ? [{ id: "MWO-1", room_number: "407", issue: "AC not cooling", status: "assigned", assigned_user_id: "carlo", priority: "critical" }] : [],
+  openCashShifts: [{ staff_user_id: "mia", location: "Main desk" }],
+}) });
+function serve(duty: unknown = board(), workforce?: unknown) {
+  const fetcher = vi.fn(async (url: string) => {
+    const data = String(url).includes("workforce") ? workforce : duty;
+    return data ? Response.json({ data }) : Response.json({ error: "x" }, { status: 503 });
   });
+  vi.stubGlobal("fetch", fetcher); return fetcher;
 }
-
-const snapshot: StaffDutySnapshot = {
-  today: "2026-09-08", generatedAt: "2026-09-08T08:00:00Z", databaseMode: "demo",
-  basisNote: STAFF_DUTY_BASIS_NOTE,
-  summary: { working: 1, assigned: 1, noActiveWork: 1, departments: 3 },
-  departments: [
-    { name: "Housekeeping", working: 1, assigned: 0, noActiveWork: 0, total: 1, activity: { Cleaning: 1, "Work order": 0, "Cash handling": 0 } },
-    { name: "Maintenance", working: 0, assigned: 1, noActiveWork: 0, total: 1, activity: { Cleaning: 0, "Work order": 0, "Cash handling": 0 } },
-    { name: "Front Desk", working: 0, assigned: 0, noActiveWork: 1, total: 1, activity: { Cleaning: 0, "Work order": 0, "Cash handling": 0 } }
-  ],
-  staff: [
-    { id: "ana", name: "Ana Cruz", role: "housekeeping", department: "Housekeeping", dutyStatus: "working", currentAssignment: "Room 102 · Checkout clean", assignmentKind: "housekeeping", cashShiftOpen: false,
-      workload: { inProgress: 1, assigned: 0, completedToday: 2 },
-      activeWork: [{ id: "HKT-1", source: "housekeeping", label: "Room 102 · Checkout clean", status: "in_progress", priority: "normal" }] },
-    { id: "carlo", name: "Carlo Diaz", role: "maintenance", department: "Maintenance", dutyStatus: "assigned", currentAssignment: "Room 305 · AC not cooling", assignmentKind: "maintenance", cashShiftOpen: false,
-      workload: { inProgress: 0, assigned: 1, completedToday: 0 },
-      activeWork: [{ id: "MWO-1", source: "maintenance", label: "Room 305 · AC not cooling", status: "assigned", priority: "high" }] },
-    { id: "mia", name: "Mia Reyes", role: "front_desk", department: "Front Desk", dutyStatus: "no_active_work", currentAssignment: null, assignmentKind: null, cashShiftOpen: false,
-      workload: { inProgress: 0, assigned: 0, completedToday: 0 }, activeWork: [] }
-  ]
-};
-
-const serve = (body: unknown, ok = true) =>
-  vi.fn(async () => ({ ok, json: async () => body })) as unknown as typeof fetch;
+const show = async (onOpenWork = vi.fn()) => { render(<StaffDutyPanel onOpenWork={onOpenWork} />); await screen.findByText("Team board"); return onOpenWork; };
+const lanes = () => within(screen.getByRole("region", { name: "Team board" }));
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-// The table and its CSS-gated mobile card twin both render in jsdom (display
-// switching never applies), so row assertions are scoped to the table.
-const table = () => screen.getByRole("table");
-
-describe("StaffDutyPanel", () => {
-  it("renders the KPI summary, department coverage, and every staff row", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    render(<StaffDutyPanel />);
-    const working = await screen.findByRole("button", { name: /working now/i });
-    expect(within(working).getByText("1")).toBeTruthy();
-    expect(within(table()).getByText("Room 102 · Checkout clean")).toBeTruthy(); // Ana's live assignment
-    const housekeeping = screen.getByRole("button", { name: /housekeeping/i });
-    expect(within(housekeeping).getByText((_, element) => element?.textContent === "1 of 1 with active work")).toBeTruthy();
-    for (const name of ["Ana Cruz", "Carlo Diaz", "Mia Reyes"]) expect(within(table()).getByText(name)).toBeTruthy();
-  });
-
-  it("renders the teal hero, four summary cards, and the duty derivation note", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    const { container } = render(<StaffDutyPanel />);
-    expect(await screen.findByRole("heading", { name: /staff & duty/i })).toBeTruthy();
-    expect(screen.getByText(/department activity/i)).toBeTruthy();
-    const summary = screen.getByLabelText("Duty summary");
-    for (const name of ["Working now", "Assigned work", "No active work", "Departments"]) {
-      expect(within(summary).getByText(name)).toBeTruthy();
+describe("Haven Team", () => {
+  it("shows the same number of tiles as every count", async () => {
+    serve(); await show();
+    expect(screen.getByText("finished, 7 still open").parentElement?.textContent).toContain("1finished");
+    for (const [name, kind, total] of [["In progress", "now", 2], ["Assigned, waiting", "wait", 3], ["No one assigned", "open", 2]] as const) {
+      const key = within(screen.getByRole("group", { name: "Show only" })).getByRole("button", { name: new RegExp(name) });
+      expect(key.textContent).toContain(String(total));
+      fireEvent.click(key);
+      expect(document.querySelectorAll(".ht-tile")).toHaveLength(total);
+      expect(document.querySelectorAll(`.ht-tile[data-kind=${kind}]`)).toHaveLength(total);
+      fireEvent.click(key);
     }
-    expect(screen.getByText(STAFF_DUTY_BASIS_NOTE)).toBeTruthy();
-    expect(container.querySelector(".sd-hero")).toBeTruthy();
-    expect(container.querySelector(".sd-info-strip")).toBeTruthy();
   });
 
-  it("renders coverage as a right-side panel with real onDuty/total counts — no horizontal strip", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    const { container } = render(<StaffDutyPanel />);
-    await screen.findByRole("table");
-    expect(container.querySelector(".sd-depts")).toBeNull();
-    expect(container.querySelector(".sd-workspace")).toBeTruthy();
-    const panel = screen.getByLabelText("Department coverage");
-    expect(panel.tagName.toLowerCase()).toBe("aside");
-    expect(within(panel).getByText("Department Coverage")).toBeTruthy();
-    const housekeeping = within(panel).getByRole("button", { name: /housekeeping/i });
-    expect(within(housekeeping).getByText((_, element) => element?.textContent === "1 of 1 with active work")).toBeTruthy();
-    expect(within(housekeeping).getByText("100%")).toBeTruthy();
-    const frontDesk = within(panel).getByRole("button", { name: /front desk/i });
-    expect(within(frontDesk).getByText((_, element) => element?.textContent === "0 of 1 with active work")).toBeTruthy();
-    expect(within(frontDesk).getByText("0%")).toBeTruthy();
+  it("leads with urgent unassigned work, suggests the least loaded teammate and opens that room", async () => {
+    serve(); const open = await show();
+    const next = within(screen.getByRole("region", { name: "Do next" })).getAllByRole("button");
+    expect(next.map(row => row.querySelector("strong")?.textContent)).toEqual(["Room 305 needs someone", "Room 212 needs someone", "Room 407 has not started", "Ana Cruz has the most work"]);
+    const detail = within(screen.getByRole("region", { name: "Room 305" }));
+    expect(detail.getAllByRole("listitem").map(row => row.querySelector("strong")?.textContent)).toEqual(["Lito Galang", "Ana Cruz"]);
+    expect(detail.getByText("Confirm they are on shift first")).toBeTruthy();
+    fireEvent.click(detail.getByRole("button", { name: "Assign in Housekeeping" }));
+    expect(open).toHaveBeenCalledWith("housekeeping_tasks", "305");
   });
 
-  it("filters the table when a coverage department is pressed, and restores on second press", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    render(<StaffDutyPanel />);
-    await screen.findByRole("table");
-    const panel = screen.getByLabelText("Department coverage");
-    fireEvent.click(within(panel).getByRole("button", { name: /housekeeping/i }));
-    expect(within(table()).getByText("Ana Cruz")).toBeTruthy();
-    expect(within(table()).queryByText("Carlo Diaz")).toBeNull();
-    fireEvent.click(within(panel).getByRole("button", { name: /housekeeping/i }));
-    expect(within(table()).getByText("Carlo Diaz")).toBeTruthy();
+  it("opens a maintenance order by its own id", async () => {
+    serve(); const open = await show();
+    fireEvent.click(lanes().getByRole("button", { name: /Room 407/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Maintenance" }));
+    expect(open).toHaveBeenCalledWith("maintenance_orders", "MWO-1");
   });
 
-  it("keeps the staffing advisory informational — no link, no chevron action", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    render(<StaffDutyPanel />);
-    await screen.findByRole("table");
-    const advise = screen.getByText("Need additional staff?").closest(".sd-advise");
-    expect(advise).toBeTruthy();
-    expect(advise!.tagName.toLowerCase()).not.toBe("a");
-    expect(advise!.tagName.toLowerCase()).not.toBe("button");
-    expect(advise!.querySelector("a,button")).toBeNull();
+  it("does not suggest someone whose received shift says they are away", async () => {
+    const receivedAt = new Date().toISOString();
+    serve(board(), { generatedAt: receivedAt, receiverConfigured: true, staff: [{ userId: "lito", status: "off_duty", receivedAt, observedAt: receivedAt, validUntil: new Date(Date.now() + 600_000).toISOString() }] });
+    await show();
+    await waitFor(() => expect(within(screen.getByRole("region", { name: "Room 305" })).queryByText("Lito Galang")).toBeNull());
   });
 
-  it("never frames duty as login or attendance tracking", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    const { container } = render(<StaffDutyPanel />);
-    await screen.findByRole("table");
-    // The authoritative note explicitly negates these ("never used", "keeps
-    // no shift schedule"), so ban only positive tracking claims here.
-    const copy = (container.textContent ?? "").toLowerCase();
-    for (const banned of ["logged in", "log in", "online", "offline", "attendance"]) {
-      expect(copy).not.toContain(banned);
-    }
+  it("shows a person's work and never calls idle staff off duty", async () => {
+    serve(); await show();
+    fireEvent.click(lanes().getByRole("button", { name: /Ana Cruz/ }));
+    expect(within(screen.getByRole("region", { name: "Ana Cruz" })).getAllByRole("listitem")).toHaveLength(3);
+    fireEvent.click(lanes().getByRole("button", { name: /Lito Galang/ }));
+    expect(screen.getByText(/This does not mean off duty/)).toBeTruthy();
     expect(screen.getByText(STAFF_DUTY_BASIS_NOTE)).toBeTruthy();
   });
-  it("filters the table when a duty KPI is pressed, and restores on second press", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    render(<StaffDutyPanel />);
-    await screen.findByRole("table");
-    fireEvent.click(screen.getByRole("button", { name: /working now/i }));
-    expect(within(table()).getByText("Ana Cruz")).toBeTruthy();
-    expect(within(table()).queryByText("Carlo Diaz")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /working now/i }));
-    expect(within(table()).getByText("Carlo Diaz")).toBeTruthy();
+
+  it("searches by room, then recovers from no match", async () => {
+    serve(); await show();
+    const box = screen.getByRole("searchbox", { name: "Find a name or room" });
+    fireEvent.change(box, { target: { value: "302" } });
+    await waitFor(() => expect(document.querySelectorAll(".ht-tile")).toHaveLength(1));
+    fireEvent.change(box, { target: { value: "zzz" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Clear filters" }));
+    await waitFor(() => expect(document.querySelectorAll(".ht-tile")).toHaveLength(7));
   });
 
-  it("renders an explicit error state on backend failure — never 'no staff'", async () => {
-    vi.stubGlobal("fetch", serve({ error: "Unable to load staff duty." }, false));
-    render(<StaffDutyPanel />);
-    expect(await screen.findByText("Staff duty unavailable")).toBeTruthy();
-    expect(screen.getByText(/unable to load staff duty/i)).toBeTruthy();
-    expect(screen.queryByText(/no staff on record/i)).toBeNull();
-    expect(screen.getByRole("button", { name: /try again/i })).toBeTruthy();
+  it("says what is clear when nothing waits", async () => {
+    serve(board([])); await show();
+    expect(screen.getByText("Nothing is waiting on you")).toBeTruthy();
   });
 
-  it("shows a filtered-empty state with Clear filters, and clearing restores the rows", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    render(<StaffDutyPanel />);
-    await screen.findByRole("table");
-    fireEvent.change(screen.getByPlaceholderText(/search staff/i), { target: { value: "zzz" } });
-    expect(await screen.findByText("No matching staff")).toBeTruthy();
-    fireEvent.click(screen.getAllByRole("button", { name: /clear filters/i })[0]);
-    await waitFor(() => expect(within(table()).getByText("Ana Cruz")).toBeTruthy());
+  it("shows no numbers after a failed first check", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "x" }, { status: 503 })));
+    render(<StaffDutyPanel onOpenWork={vi.fn()} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.queryByText("Team board")).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
-  it("opens the detail modal with duty, assignment, workload, and the derivation note", async () => {
-    vi.stubGlobal("fetch", serve({ data: snapshot }));
-    render(<StaffDutyPanel />);
-    fireEvent.click(within(await screen.findByRole("table")).getAllByText("View")[0]);
-    const modal = await screen.findByRole("dialog");
-    expect(within(modal).getByText("Ana Cruz")).toBeTruthy();
-    expect(within(modal).getByText("Working now")).toBeTruthy();
-    expect(within(modal).getAllByText("Room 102 · Checkout clean").length).toBe(2); // hero + active work list
-    expect(within(modal).getByText("2")).toBeTruthy(); // completed today
-    expect(within(modal).getByText(STAFF_DUTY_BASIS_NOTE)).toBeTruthy();
+  it("keeps the last board and says so when a refresh fails", async () => {
+    serve(); await show();
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ error: "x" }, { status: 503 })));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Could not refresh");
+    expect(document.querySelectorAll(".ht-tile")).toHaveLength(7);
   });
 });

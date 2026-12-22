@@ -1,5 +1,17 @@
 # AI Session Handoff
 
+## Haven Services (local commit)
+
+[[2026-12-22 - Haven Services 3I]] replaces the Request Types table with the approved guest-order list and one reviewed publish. 314 related tests, typecheck, scoped lint, a disposable PostgreSQL check and offline sample checks at 320–1180 px passed. Full suite, production build and signed-in checks remain open. Next screen is 3J Transfer Vehicles, starting with recommendations.
+
+## Haven Team (local commit)
+
+[[2026-12-22 - Haven Team 3H]] replaces the Staff & Duty screen with the approved team board. Focused tests, typecheck, scoped lint and offline sample checks at 320–1180 px passed. Full suite, production build and signed-in checks remain open.
+
+## Haven Governance (local commit)
+
+[[2026-12-22 - Haven Governance 3G]] replaces the Admin Reports section with the approved Option A. Focused tests, typecheck and scoped lint passed, plus offline sample checks at 320–1180 px. Full suite, production build and signed-in checks remain open.
+
 ## Haven Studio and Explore (local)
 
 [[2026-12-22 - Haven Studio and Explore]] follows 3A–3B commit 0d1529ca. Website Content and Location & Places now include publication checks, section previews, map/list selection and pin impact review. Isolated sample verification only. Keep concurrent transportation changes out of any 3C–3D commit.
