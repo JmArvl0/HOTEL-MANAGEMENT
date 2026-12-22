@@ -27,6 +27,10 @@ describe("buildMaintenanceHome", () => {
     expect(home.arrivalsAffected).toBe(1);
   });
 
+  it("lists the rooms in number order for the floor map", () => {
+    expect(build({ rooms: [{ number: "1001", floor: 10 }, { number: "202", floor: 2 }, { number: "201", floor: 2 }] }).rooms.map(room => room.number)).toEqual(["201", "202", "1001"]);
+  });
+
   it("matches arrivals by room number when the order has no room id", () => {
     const home = build({ orders: [order("A", { room_number: "201" })], arrivals: [{ room_id: null, room_number: "201" }] });
     expect(home.orders[0].arrivalToday).toBe(true);

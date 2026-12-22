@@ -41,7 +41,6 @@ function renderBilling(items: RecordItem[], search: string, resource: "invoices"
       allItems={all}
       search={search}
       setSearch={noop}
-      createMaintenance={noop}
       checkIn={noop}
       viewPayment={noop}
       viewReservation={viewReservation}
@@ -54,13 +53,9 @@ function renderBilling(items: RecordItem[], search: string, resource: "invoices"
       progressGuestRequest={noop}
       canProgressGuestRequest={no}
       coordinateHousekeeping={noop}
-      coordinateMaintenance={noop}
       housekeepingAction={noop}
-      maintenanceAction={noop}
       createReservation={noop}
       openWalkIn={noop}
-      canMaintain={false}
-      canAssignOthers={false}
       canHousekeep={false}
       canCheckIn={false}
       canProcessRefund={false}

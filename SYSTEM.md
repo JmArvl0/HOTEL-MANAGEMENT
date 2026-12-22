@@ -1830,7 +1830,7 @@ log. Hotel work-order diagnosis and room inspection govern room serviceability.
 
 **Maintenance home (2026-12-15, branch `maintenance-dashboard`).** The Maintenance Dashboard
 opens with "What to fix first" (`components/maintenance/maintenance-home-panel.tsx`); the
-Manager sees the same panel at the top of the Maintenance section. Data: `GET
+Maintenance section itself is Haven Repairs (below). Data: `GET
 /api/maintenance/home` (Maintenance and Manager only, read only; other roles 403; errors a
 short 503) via `lib/maintenance-home.ts`.
 - Open work orders (open, assigned, in progress, waiting for parts, deferred) are sorted:
@@ -1845,6 +1845,21 @@ short 503) via `lib/maintenance-home.ts`.
 - Repeat problems: same room and same category (case-insensitive) two or more times in 90
   days, cancelled orders left out.
 - Empty sections are hidden; with nothing to do it shows one "All clear" line.
+
+**Haven Repairs (3L, 2026-12-22).** For Maintenance and Manager the Maintenance section renders
+`components/maintenance/haven-repairs.tsx`; the Owner keeps the read-only table. It reads the
+orders from the section's own resource and the guest impact and order from `/api/maintenance/home`.
+- It opens on a floor map (`repair-map.tsx`): every active room by floor, from `rooms` in the same
+  read. The color says who is affected. Orders outside a listed room get their own row, so none is
+  missing. A room with several orders opens the List tab filtered to that room. A search link opens
+  the List tab too.
+- `lib/repairs.ts` offers one next step per order: claim, start, record cause, mark fixed, close.
+  Mark fixed appears only after a cause is recorded. Hold, update, change the cause and cancel are
+  inside the open repair. The database functions stay the authority.
+- A technician gets steps only on unclaimed orders and their own. A Manager only raises the
+  priority, and is never offered a lower one.
+- Waiting and fixed orders follow the active ones. Closed and cancelled ones are under Finished.
+- If the arrivals check fails, the screen says so, shows the list when it has no map yet, and falls back to blocked rooms, priority and age.
 
 **Completing a maintenance request closes its work order (2026-12-15, migration
 `20261215100000_guest_request_closes_work_order`).** `staff_progress_guest_request` gains an

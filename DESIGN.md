@@ -1237,6 +1237,15 @@ Put the incoming delivery on the row that needs it. Offer common reasons as
 choices and keep typing for the exception. Show the balance before and after.
 Count one supply at a time and save only reviewed differences.
 
+### Haven Repairs (3L)
+
+Lead with the one repair to fix first and say who it affects. Below it, show the
+hotel floor by floor and color only the rooms with work. Use light tiles. Only work
+that affects a guest or a sale today gets the full color. Keep the ranked list in
+its own tab. Give every repair
+one next step, with the rare steps inside the open repair. Keep the dialog open
+from claim to close, with the same large step track as the guest ride.
+
 ## 21. Canonical severity color code (2026-09-26)
 
 One vocabulary everywhere — red is crucial, amber is attention, green is

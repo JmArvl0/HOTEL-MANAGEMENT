@@ -1,6 +1,10 @@
 # AI Session Handoff
 
-## Haven Supplies (local)
+## Haven Repairs (local commit)
+
+[[2026-12-22 - Haven Repairs 3L]] replaces the Maintenance orders table with the floor map the user preferred, a ranked List tab and one next step per repair. No database or API change. Next screen is 3M Manager Guest Folios, starting with recommendations.
+
+## Haven Supplies (local commit)
 
 [[2026-12-22 - Haven Supplies 3K]] replaces the stock table and purchase-order cards with the approved Option A, including the guided count. No database or API change. Next screen is 3L Maintenance, starting with recommendations.
 
