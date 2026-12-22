@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // real index), proving cron retries / redeploys never duplicate a send.
 const fake = vi.hoisted(() => ({ db: {} as Record<string, Record<string, unknown>[]>, sent: [] as string[] }));
 vi.mock("@/lib/guest-email-delivery", () => ({
-  deliverGuestEmail: async (key: string, ...message: unknown[]) => {
+  deliverGuestEmail: async (key: string, message: unknown, retry: boolean) => {
+    if (retry) return "skipped";
     fake.sent.push(JSON.stringify(message));
     const rows = fake.db.guest_email_deliveries ??= [];
     if (rows.some(row => row.event_key === key)) return "skipped";
@@ -117,6 +118,15 @@ describe("runGuestReminders", () => {
     await runGuestReminders(TOMORROW);
     expect(fake.sent.join()).toMatch(/from <strong>[^<]*12:00/);
     expect(fake.sent.join()).not.toMatch(/from <strong>[^<]*3:00/);
+  });
+
+  it("never starts first sends or in-app notifications in failed-only mode", async () => {
+    const { runGuestReminders } = await import("@/lib/guest-reminders");
+    const result = await runGuestReminders(TOMORROW, true);
+    expect(result.preArrival.skipped).toBe(1);
+    expect(result.preDeparture.skipped).toBe(1);
+    expect(fake.db.guest_email_deliveries ?? []).toHaveLength(0);
+    expect(fake.db.notifications ?? []).toHaveLength(0);
   });
 
   it("is idempotent — a second pass (cron retry / redeploy) sends nothing", async () => {

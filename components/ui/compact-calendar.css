@@ -1,0 +1,113 @@
+/* The original field remains editable. Before hydration the platform picker still works. */
+.haven-dates input:is([type=date], [type=month], [type=datetime-local]):not(:disabled, [readonly])::-webkit-calendar-picker-indicator {
+  pointer-events: none;
+  opacity: .78;
+  margin-inline: 4px 0;
+}
+.hc-popover, .hc-calendar {
+  --hc-paper: #17202e;
+  --hc-ink: #f0f5fc;
+  --hc-muted: #b7c5d8;
+  --hc-line: #354153;
+  --hc-wash: #29374b;
+  --hc-accent: #a6c9ff;
+  --hc-rate: #83dfbf;
+  --hc-full: #f2c989;
+  color-scheme: dark;
+  color: var(--hc-ink);
+  font: 500 13px/1.35 var(--font-sans, system-ui), sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  letter-spacing: normal;
+}
+:where(html.theme-light) :is(.hc-popover, .hc-calendar), .stay-planner .hc-calendar {
+  --hc-paper: #fff;
+  --hc-ink: #101b30;
+  --hc-muted: #53637a;
+  --hc-line: #dce3ed;
+  --hc-wash: #edf2f9;
+  --hc-accent: #1e50bf;
+  --hc-rate: #14523a;
+  --hc-full: #855306;
+  color-scheme: light;
+}
+.hc-popover[role=dialog] {
+  box-sizing: border-box;
+  inset: auto;
+  position: fixed;
+  margin: 0;
+  width: min(302px, calc(100vw - 20px));
+  z-index: 12000;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--hc-line);
+  background: var(--hc-paper);
+  box-shadow: 0 14px 40px #0c1c3621, 0 2px 7px #0c1c360a;
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.hc-popover[role=dialog]::backdrop { background: transparent; pointer-events: none; }
+:is(.hc-popover[role=dialog], .hc-calendar) button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 34px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  box-shadow: none;
+  color: var(--hc-ink);
+  font: 500 13px/1.35 var(--font-sans, system-ui), sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: inherit;
+  text-transform: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hc-head, .hc-foot, .hc-time label { display: flex; align-items: center; gap: 4px; }
+.hc-head button { width: 34px; }
+.hc-calendar .hc-head .hc-title { width: auto; font-size: 14px; font-weight: 660; gap: 5px; margin-right: auto; padding-inline: 6px; letter-spacing: -.02em; }
+.hc-title svg { color: var(--hc-muted); }
+.hc-days, .hc-choices { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px 2px; margin: 8px 0 12px; }
+.hc-days > span { font-size: 12px; font-weight: 600; line-height: 26px; color: var(--hc-muted); text-align: center; }
+.hc-calendar .hc-days button { position: relative; min-height: 35px; flex-direction: column; gap: 1px; }
+.hc-calendar .hc-days button[data-other] { font-weight: 400; color: var(--hc-muted); }
+.hc-days [aria-current=date]::after { content: ""; position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.hc-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-block: 15px; }
+.hc-calendar .hc-choices button { min-height: 42px; }
+.hc-foot, .hc-time { border-top: 1px solid var(--hc-line); padding-top: 8px; }
+.hc-foot, .hc-time label { justify-content: space-between; }
+.hc-popover .hc-foot button { padding: 0 8px; color: var(--hc-accent); font-size: 12.5px; font-weight: 600; }
+.hc-popover .hc-foot button:first-child { color: var(--hc-muted); }
+.hc-time { margin-bottom: 8px; }
+.hc-popover .hc-time input { width: auto; background: var(--hc-paper); color: var(--hc-ink); font: inherit; padding: 6px; border-radius: 8px; border: 1px solid var(--hc-line); }
+.hc-time small { display: block; padding: 6px 0; }
+.hc-calendar .stay-calendar-grid button { min-height: 40px; }
+.hc-calendar .stay-calendar-grid button:has(small) { min-height: 50px; }
+.hc-calendar .stay-calendar-grid button.in-range { background: var(--hc-wash); border-radius: 3px; }
+.hc-calendar .stay-calendar-grid small { color: var(--hc-rate); font: 550 10.5px/1.1 var(--font-sans, system-ui), sans-serif; }
+.hc-calendar .stay-calendar-grid .is-full span { text-decoration: line-through; }
+.hc-calendar .stay-calendar-grid .is-full small { color: var(--hc-full); }
+.hc-calendar .stay-calendar-grid button:disabled small { visibility: hidden; }
+.hc-calendar .stay-calendar-grid button[aria-pressed=true] small { color: inherit; }
+@media (hover: hover) {
+  :is(.hc-popover, .hc-calendar) button:enabled:hover { background: var(--hc-wash); color: var(--hc-accent); }
+}
+.hc-calendar button[aria-pressed=true][type], .hc-popover .hc-foot button.hc-apply {
+  background: var(--hc-ink);
+  color: var(--hc-paper);
+  font-weight: 660;
+}
+:is(.hc-popover, .hc-calendar) button[type]:disabled { opacity: .48; cursor: default; }
+:is(.hc-popover, .hc-calendar) button[type]:focus-visible { outline: 2px solid var(--hc-accent); outline-offset: -2px; z-index: 1; }
+@media (pointer: coarse) {
+  .hc-calendar .hc-days button, .hc-head button, .hc-foot button { min-height: 39px; }
+}
+@media (forced-colors: active) {
+  .hc-calendar button[aria-pressed=true] { border: 2px solid Highlight; }
+}

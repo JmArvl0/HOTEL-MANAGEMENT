@@ -586,7 +586,9 @@ describe("FrontOfficeRack", () => {
     fireEvent.change(search, { target: { value: "101" } });
     await waitFor(() => expect(screen.getByRole("heading", { name: "Room 101" }).closest("article")?.dataset.variant).toBe("compact"));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Room 104" })).toBeNull());
+    expect(screen.getByText("Showing 1 room")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear search rooms" }));
+    expect(screen.getByText("Showing 4 rooms")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Detailed" }));
     expect(screen.getAllByText("Housekeeping")).toHaveLength(4);
     cleanup();

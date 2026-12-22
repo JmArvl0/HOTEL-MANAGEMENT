@@ -38,7 +38,7 @@ export default function RevenueForecastPanel({ refreshKey, animated }: { refresh
   if (!result || result.key !== key) return <div role="status" aria-label="Working out room revenue"><HavenSkeletonCard hasHeader /></div>;
   const data = result.data;
   const period = data?.periods.find(entry => entry.days === days) ?? data?.periods[0];
-  const header = <ForecastHeader view="revenue" title="Revenue Forecast" description="See what is already booked and what rooms could still earn."
+  const header = <ForecastHeader view="revenue" title="Revenue Forecast"
     period={forecastPeriod(period?.from, period?.through)} />;
   if (!data || !period) return <>{header}<ForecastCard title={result.failed ? "Revenue forecast unavailable" : "No revenue to show"}>
     <p className={styles.description}>{result.failed ? "Please try again in a moment." : "This needs the hotel’s own bookings."}</p>
@@ -105,11 +105,8 @@ export default function RevenueForecastPanel({ refreshKey, animated }: { refresh
         </ForecastCard>
       </div>
     </div>
-    <details className={frame.details}>
-      <summary>How HAVEN estimates revenue</summary>
-      <p>Booked rooms use the price agreed with each guest, less the share that usually cancels or does not arrive. Rooms still expected to sell use the average of today’s room rates for that night.</p>
-      <p>The likely range adds up each night’s low and high, so it is wide on purpose. Extra charges, refunds and kept deposits are not included. ADR is room revenue divided by rooms sold. RevPAR is room revenue divided by all rooms that can be sold.</p>
-      {data.withoutNightlyPrice > 0 && <p>{data.withoutNightlyPrice} {data.withoutNightlyPrice === 1 ? "booking has" : "bookings have"} no saved nightly price, so the stay total was divided by its nights.</p>}
-    </details>
+    {data.withoutNightlyPrice > 0 && <p className={styles.description}>
+      {data.withoutNightlyPrice} {data.withoutNightlyPrice === 1 ? "booking has" : "bookings have"} no saved nightly price.
+    </p>}
   </>;
 }

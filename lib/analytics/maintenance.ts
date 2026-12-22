@@ -21,6 +21,7 @@ export interface MaintenanceRisk {
   incidents90Days: number;
   openIncidents: number;
   daysSinceLast: number | null;
+  frequency?: { recent: number; previous: number; windowDays: number };
   trend: "increasing" | "steady" | "isolated";
   risk: RiskLevel;
   reason: string;
@@ -51,6 +52,10 @@ const daysAgo = (today: string, timestamp: string): number => {
   const day = analyticsDay(timestamp);
   return (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000;
 };
+
+export function maintenanceTrend(recent: number, previous: number) {
+  return recent > Math.max(1, previous) ? "increasing" : "steady";
+}
 
 export function assessMaintenanceRisk(input: MaintenanceInput): MaintenanceRiskReport {
   const inWindow = input.orders.filter(order => {
@@ -95,7 +100,7 @@ export function assessMaintenanceRisk(input: MaintenanceInput): MaintenanceRiskR
       const age = daysAgo(input.today, order.created_at);
       return age > RECENT_WINDOW_DAYS && age <= RECENT_WINDOW_DAYS * 2;
     }).length;
-    const trend: MaintenanceRisk["trend"] = recentCount > Math.max(1, earlierCount) ? "increasing" : "steady";
+    const trend = maintenanceTrend(recentCount, earlierCount);
 
     const risk: RiskLevel = incidents90Days >= 4 || (incidents90Days >= 3 && trend === "increasing")
       ? "high"
@@ -114,6 +119,7 @@ export function assessMaintenanceRisk(input: MaintenanceInput): MaintenanceRiskR
       incidents90Days,
       openIncidents,
       daysSinceLast,
+      frequency: { recent: recentCount, previous: earlierCount, windowDays: RECENT_WINDOW_DAYS },
       trend,
       risk,
       reason,

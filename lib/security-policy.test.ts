@@ -298,7 +298,7 @@ describe("enforcement surface contracts", () => {
     const client = read("components/admin/admin-dashboard-client.tsx");
     expect(client).toMatch(/label:\s*"Login OTP security"/);
     expect(client).toMatch(/Enabled [-—] Require Email OTP at Login \(On\)/);
-    expect(client).toMatch(/Disabled [-—] Password Only Login \(Off\)/);
+    expect(client).toMatch(/Disabled [-—] First guest verification still applies/);
     // No second OTP boolean: exactly one loginOtpEnabled reference in the form.
     expect(client.match(/loginOtpEnabled/g)?.length).toBeGreaterThan(0);
     expect(client).not.toMatch(/\b(otp_enabled|require_email_otp|login_otp_required)\b/i);

@@ -2,18 +2,36 @@ import { Check, Clock3, History } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatDetail, waitingSince } from "@/lib/approval-display";
 import { approvalLabel, type ApprovalCommand, type ApprovalRow } from "@/lib/approval-workflow";
-import { cashMoney } from "@/lib/cash-shift-display";
-import { formatHotelDateTime, formatStayDate } from "@/lib/format";
+import { cashCountVariance, cashMoney } from "@/lib/cash-shift-display";
+import { formatHotelDateTime, formatStayDate, HOTEL_TIME_ZONE } from "@/lib/format";
 import { clockLabel, feeOutcomeLabel, stayTimeLength } from "@/lib/stay-time";
 import { financialDifference, roomTypeChangeReasonLabel } from "@/lib/room-type-change-reasons";
 
 const date = (value: string) => value && Number.isFinite(Date.parse(value)) ? formatStayDate(value) : "—";
 type Policy = { policySnapshot?: { checkInTime?: string; checkOutTime?: string }; normalPolicyRefund?: number; settledDeposit?: number };
 
-function ChangeSummary({ row }: { row: ApprovalRow }) {
+function requestedTime(value: string | undefined, zone: string) {
+  if (!value) return "Not recorded";
+  if (/^\d{2}:\d{2}/.test(value)) return value.slice(0, 5);
+  if (/(Z|[+-]\d{2}:?\d{2})$/.test(value)) return formatHotelDateTime(value, zone);
+  return value.replace("T", " ");
+}
+
+export function ChangeSummary({ row, timeZone = HOTEL_TIME_ZONE }: { row: ApprovalRow; timeZone?: string }) {
   const { item, proposal, financials: fin, extension, roomChange, type } = row;
   const details = formatDetail(proposal);
-  const policy = item.normal_policy_result as Policy | null;
+  const policy = item.normal_policy_result as (Policy & { checkIn?: string; checkOut?: string; roomType?: string }) | null;
+  if (type === "reservation_modification") {
+    const proposed = item.requested_action as { checkIn?: string; checkOut?: string; roomType?: string } | null;
+    const stay = (value: typeof proposed | undefined) => <>
+      {value?.roomType || "Type not recorded"}<br/>
+      {value?.checkIn ? date(value.checkIn) : "—"} – {value?.checkOut ? date(value.checkOut) : "—"}
+    </>;
+    return <dl className="ap-compare">
+      <div><dt>Stay at request</dt><dd>{stay(policy)}</dd></div>
+      <div><dt>Requested stay</dt><dd>{stay(proposed)}</dd></div>
+    </dl>;
+  }
   if (type === "late_checkout" || type === "early_check_in") {
     const late = type === "late_checkout";
     const original = late ? policy?.policySnapshot?.checkOutTime : policy?.policySnapshot?.checkInTime;
@@ -36,7 +54,7 @@ function ChangeSummary({ row }: { row: ApprovalRow }) {
     const requested = late ? proposal.requestedUntil : proposal.requestedTime;
     return <dl className="ap-compare">
       <div><dt>Standard {late ? "checkout" : "check-in"}</dt><dd>{original?.slice(0, 5) || "Not recorded"}</dd></div>
-      <div><dt>Requested time</dt><dd>{requested?.slice(0, 5) || "Not recorded"}</dd></div>
+      <div><dt>Requested time</dt><dd>{requestedTime(requested, timeZone)}</dd></div>
     </dl>;
   }
   if (type === "refund_exception") return <>
@@ -44,7 +62,10 @@ function ChangeSummary({ row }: { row: ApprovalRow }) {
       <div><dt>Policy refund</dt><dd>{cashMoney(policy?.normalPolicyRefund)}</dd></div>
       <div><dt>Requested refund</dt><dd>{cashMoney(proposal.amount)}</dd></div>
     </dl>
-    <dl className="ap-values"><div><dt>Settled deposit</dt><dd>{cashMoney(policy?.settledDeposit)}</dd></div></dl>
+    <dl className="ap-values">
+      <div><dt>Difference from policy</dt><dd>{cashMoney(cashCountVariance(proposal.amount, policy?.normalPolicyRefund))}</dd></div>
+      <div><dt>Settled deposit</dt><dd>{cashMoney(policy?.settledDeposit)}</dd></div>
+    </dl>
   </>;
   if (extension) return <>
     <dl className="ap-compare">
@@ -65,7 +86,8 @@ function ChangeSummary({ row }: { row: ApprovalRow }) {
   </>;
   if (roomChange) return <>
     <dl className="ap-compare">
-      <div><dt>Current room</dt><dd>{item.current_room_type || "Type unavailable"}{item.current_room && " · " + item.current_room}</dd></div>
+      <div><dt>{policy?.roomType ? "Room type at request" : "Current room"}</dt>
+        <dd>{policy?.roomType || item.current_room_type || "Type unavailable"}{!policy?.roomType && item.current_room && " · " + item.current_room}</dd></div>
       <div><dt>Requested room</dt><dd>{proposal.requestedRoomType || proposal.roomType || "Type unavailable"}{proposal.requestedRoomNumber && " · " + proposal.requestedRoomNumber}</dd></div>
     </dl>
     {fin ? <>
@@ -86,20 +108,20 @@ function ChangeSummary({ row }: { row: ApprovalRow }) {
   return <section className="ap-request"><h3>Requested action</h3><p>{details || (row.escalation ? "Manager coordination requested." : "Details unavailable")}</p></section>;
 }
 
-function Timeline({ row }: { row: ApprovalRow }) {
+export function Timeline({ row, timeZone = HOTEL_TIME_ZONE }: { row: ApprovalRow; timeZone?: string }) {
   const { item: r } = row;
   const events = [
     { label: "Submitted", time: r.requested_at, by: r.requester_name || approvalLabel(r.department) },
-    { label: "Escalated to Owner", time: r.owner_escalated_at, note: r.owner_escalation_reason },
+    { label: "Escalated to Owner", time: r.owner_escalated_at, by: r.escalator_name, note: r.owner_escalation_reason },
     { label: approvalLabel(r.status), time: r.owner_reviewed_at || r.reviewed_at, by: r.reviewer_name || (r.owner_reviewed_at ? "Owner" : "Manager"), note: r.decision_reason },
     { label: "Guest acceptance recorded", time: r.guest_accepted_at },
-    { label: "Executed", time: r.executed_at },
+    { label: row.escalation ? "Coordination recorded" : "Executed", time: r.executed_at, by: r.executor_name },
   ].filter(event => event.time).sort((a, b) => Date.parse(String(a.time)) - Date.parse(String(b.time)));
   return <section className="ap-history">
-    <h3><History size={16}/>Activity <small>Manila time</small></h3>
+    <h3><History size={16}/>Activity <small>{timeZone === HOTEL_TIME_ZONE ? "Manila time" : timeZone}</small></h3>
     <ol>{events.map(event => <li key={event.label}>
       <Check size={14} aria-hidden="true"/><div><strong>{event.label}</strong>{event.by && " · " + event.by}
-        {event.note && <p>{event.note}</p>}</div><time>{formatHotelDateTime(String(event.time))}</time>
+        {event.note && <p>{event.note}</p>}</div><time>{formatHotelDateTime(String(event.time), timeZone)}</time>
     </li>)}
     {(row.pending || r.execution_status === "awaiting_execution") && <li><Clock3 size={14}/><strong>{row.step}</strong></li>}</ol>
   </section>;

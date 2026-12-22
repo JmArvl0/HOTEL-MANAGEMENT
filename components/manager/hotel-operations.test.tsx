@@ -149,6 +149,8 @@ describe("hotel operation screens",()=>{
   expect(close.disabled).toBe(true);
   fireEvent.click(screen.getByRole("checkbox",{name:/I reviewed the assessment/}));
   fireEvent.click(close);
+  expect(request).toHaveBeenCalledTimes(2);
+  fireEvent.click(await screen.findByRole("button",{name:"Confirm day close"}));
   await screen.findByText(`Operating day ${assessment.businessDate} closed.`);
   expect(request.mock.calls[2][0]).toBe("/api/staff/night-audit/close");
   expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({businessDate:assessment.businessDate,expectedVersion:3});

@@ -65,7 +65,6 @@ import { canAdjustFolio, canCollectPayment, canManageReservation, canProcessRefu
 import HousekeepingShift from "@/components/manager/housekeeping-shift";
 import { askRepairNote } from "@/components/maintenance/repair-note";
 import MaintenanceHomePanel from "@/components/maintenance/maintenance-home-panel";
-import ManagerOutlookPanel from "@/components/manager/manager-outlook-panel";
 import { NAV_GROUPS, NAV_ITEMS, housekeepingSection, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
 import { HavenNotificationPopover } from "@/components/ui/haven-notifications";
 import { HavenNotificationBell, ProfilePopover } from "@/components/ui";
@@ -77,7 +76,6 @@ import { type PoOrder, type PoReceiptLine } from "@/components/manager/inventory
 import GuestManagementWorkspace from "@/components/manager/guest-management-workspace";
 import { useRouter } from "next/navigation";
 import { deskCommands, readDeskToday, type DeskControls, type DeskSnapshot } from "@/components/front-desk/haven-desk";
-import FrontDeskTodayPanel from "@/components/front-desk/front-desk-today-panel";
 import { type Section, label, type ReservationDetail, peso, options, pesoExact, config, accountingViews } from "./manager-dashboard-shared";
 import { Overview } from "./manager-overview";
 import { InventoryReplenishment, ResourceView } from "./manager-resource-view";
@@ -134,7 +132,9 @@ const required = (message = "This field is required.") => (v: string | number | 
   const pendingDepartures = useRef(new Set<string>());
   const [queueStale, setQueueStale] = useState(false);
   const [approvalsStale, setApprovalsStale] = useState(false);
+  const [auditDestination,setAuditDestination]=useState<"cash_shifts"|"folios"|null>(null);
   const setSection = useCallback((target: Section) => {
+    setAuditDestination(previous=>previous===target?previous:null);
     if (target !== "team_operations") {
       setCashHandoverFocus(undefined);
       setCashHandoverSource(undefined);
@@ -155,7 +155,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       }
     }
     setSelectedSection(target);
-  }, [isHousekeeping]);
+  }, [isHousekeeping,setAuditDestination]);
   const section = allowedSections.includes(selectedSection) ? selectedSection : "overview"; const [transportEntry, setTransportEntry] = useState<{ legId?: string } | null>(null); const [commandFinance, setCommandFinance] = useState(false); const [reportEntry, setReportEntry] = useState<"analytical" | "operational">("analytical"); const [rackRefreshVersion, setRackRefreshVersion] = useState(0); const [dashboard, setDashboard] = useState<DashboardData | null>(null); const [ledger, setLedger] = useState<AccountingLedger | null>(null); const [cashDrawerLedger, setCashDrawerLedger] = useState<CashDrawerLedger | null>(null); const [items, setItems] = useState<RecordItem[]>([]); const [mode, setMode] = useState("demo"); const [loading, setLoading] = useState(true); const [loadError, setLoadError] = useState(""); const [searchBySection, setSearchBySection] = useState<Record<string, string>>({}); const search = searchBySection[section] ?? ""; const sectionRef = useRef<Section>(section); useEffect(() => { sectionRef.current = section; }, [section]); const setSearchForSection = useCallback((target: Section, value: string) => {
     setSearchBySection(previous => ({ ...previous, [target]: value }));
     if (isHousekeeping && target === "housekeeping_tasks") window.history.replaceState({ housekeepingSearch: value }, "");
@@ -713,7 +713,12 @@ const required = (message = "This field is required.") => (v: string | number | 
       setSection("reservations");
       return;
     }
-    if (destination === "transport") { setTransportEntry({}); setSection("transportation"); return; }
+    if (destination === "transport") {
+      if (id) openTransportLeg(id);
+      else { setTransportEntry({}); setSection("transportation"); }
+      return;
+    }
+    if (destination === "forecast") setForecastView("occupancy");
     if (destination === "finance") setCommandFinance(true);
     const destinations = { housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", requests: "guest_requests", finance: "hotel_operations", stock: "inventory", approvals: "approvals", forecast: "insights", reports: "reports" } as const;
     const next = destinations[destination];
@@ -765,7 +770,6 @@ const required = (message = "This field is required.") => (v: string | number | 
       onOpenTransportation: openTransportLeg,
     },
   } : undefined;
-  const todayPanel = user.role === "manager" ? <FrontDeskTodayPanel refreshKey={todayVersion} actions={{ onOpenReservation: id => commandNavigate("arrivals", id), onAssignRoom: () => commandNavigate("rooms"), onOpenTransportation: openTransportLeg }} /> : null;
   const maintenanceHome = user.role === "maintenance" || user.role === "manager"
     ? <MaintenanceHomePanel title={user.role === "manager" ? "Maintenance: what to fix first" : "What to fix first"} actions={{ onOpenOrder: id => { setSearchForSection("maintenance_orders", id); setSection("maintenance_orders"); }, onOpenOrders: () => setSection("maintenance_orders") }} />
     : null;
@@ -876,13 +880,22 @@ const required = (message = "This field is required.") => (v: string | number | 
           <PastCheckoutPanel role={user.role} refreshKey={todayVersion + rackRefreshVersion} onOpen={id => void viewReservation({ id })} />}
         {section === "reconciliation" && financialAuthority && <CashExceptionsPanel />}
 
+        {auditDestination===section&&<button type="button" className="btn btn-soft" onClick={()=>{setCommandFinance(true);setSection("hotel_operations");}}>Return to day close</button>}
         {section === "inventory" ? <>
           <StockIntegrityPanel role={user.role} refreshVersion={stockRefreshVersion} />
           {replenishmentRoles && (replenishmentError ? <div className="rack-error" role="alert"><p>{replenishmentError}</p><button type="button" onClick={() => void refreshReplenishment()}>Retry delivery records</button></div> : replenishment && <InventoryReplenishment replenishment={replenishment} receivingOnly={user.role === "housekeeping"} receivePo={receivePo} cancelPo={cancelPo} />)}
-        </> : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "promo_codes" ? <BookingRulesPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={transportEntry ? "today" : "all"} initialLegId={transportEntry?.legId} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView} onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAiPanel userName={user.name} onOpenQueue={(queue) => setSection(queue)} /> : section === "staff_duty" ? <StaffDutyPanel /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? (request, draft) => escalateGuestRequest(request as unknown as RecordItem, draft) : undefined} /> : section === "overview" && user.role === "manager" ? <><HotelCommandCenter role="manager" onNavigate={commandNavigate} onScan={() => setScanOpen(true)} />{todayPanel}<ManagerOutlookPanel onOpen={target => { if (target === "forecast") { setForecastView("occupancy"); setSection("insights"); } else setSection(target === "roster" ? "team_operations" : "housekeeping_tasks"); }} /></> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id })} /> : loading ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingShift userId={user.id} staffName={user.name} onStartTask={task => operateHousekeeping(task, "start")} onOpenTasks={room => {
+        </> : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={cashHandoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "promo_codes" ? <BookingRulesPanel role={user.role} /> : section === "transport_services" ? <TransportServicesPanel /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={transportEntry ? "today" : "all"} initialLegId={transportEntry?.legId} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView}
+          onOpenCalendar={allowedSections.includes("room_rack") && allowedSections.includes("reservations") ? date => {
+            setBookingOversight(false);
+            setRackEntry({ view: "board", tab: "all", filters: {
+              query: "", type: "all", floor: "all", status: "all", calendar: { from: date, days: 7, selection: { date } },
+            } });
+            setSection("reservations");
+          } : undefined}
+          onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAiPanel userName={user.name} onOpenQueue={(queue) => setSection(queue)} /> : section === "staff_duty" ? <StaffDutyPanel /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? (request, draft) => escalateGuestRequest(request as unknown as RecordItem, draft) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" refreshKey={todayVersion} onNavigate={commandNavigate} onScan={() => setScanOpen(true)} onHandover={() => { if (allowedSections.includes("team_operations")) setSection("team_operations"); }} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} onMaintenance={() => commandNavigate("maintenance")} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id })} /> : loading ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingShift userId={user.id} staffName={user.name} onStartTask={task => operateHousekeeping(task, "start")} onOpenTasks={room => {
           if (room !== undefined) setSearchForSection("housekeeping_tasks", room);
           setSection("housekeeping_tasks");
-        }} readiness={overview} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} initialTab={commandFinance ? "audit" : "handover"} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} initialFilters={rackEntry?.filters}
+        }} readiness={overview} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} actorId={user.id} initialTab={commandFinance ? "audit" : undefined} onCash={allowedSections.includes("cash_shifts") ? () => {setAuditDestination("cash_shifts");setSection("cash_shifts");} : undefined} onFolios={allowedSections.includes("folios") ? () => {setAuditDestination("folios");setSection("folios");} : undefined} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} initialFilters={rackEntry?.filters}
       onSwitchView={["front_desk", "manager"].includes(user.role) ? filters => {
         setRackEntry({ view: "board", tab: "all", filters });
         setBookingOversight(false);

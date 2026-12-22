@@ -11,9 +11,11 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { BedDouble, Building2, CalendarRange, Check, Eye, ImagePlus, Images, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Upload, Users, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Star, BedDouble, Building2, CalendarRange, Check, Eye, ImagePlus, Images, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Upload, Users, X } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { PageHeader } from "@/components/ui";
+import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
+import "@/components/manager/staff-inbox.css";
+import "@/components/admin/spaces.css";
 import { HavenDataToolbar, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { RoomTypeDetailsBody } from "@/components/booking/room-details";
@@ -130,18 +132,42 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const keepCreatePhotos = useRef(false); // true after a successful create — the photos belong to the new type now
 
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { if ((tone === "error" || tone === "warning") && (draft || planType || photoType)) { setDialogError(message); return; } feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
+  const [view, setView] = useState("all");
+  const request = useRef(0);
   const load = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetchPublic("/api/catalog/room-types", { cache: "no-store", signal });
-    const body = await readResponse(response);
-    if (signal?.aborted) return;
-    if (!response.ok) { setError(userMessage(body.error, "Unable to load the room catalog.")); setLoading(false); return; }
-    setItems(body.data ?? []);
-    setError("");
-    setLoading(false);
+    const id = ++request.current;
+    setLoading(true);
+    try {
+      const response = await fetchPublic("/api/catalog/room-types", { cache: "no-store", signal });
+      const body = await readResponse(response);
+      if (signal?.aborted || id !== request.current) return;
+      if (!response.ok || !Array.isArray(body.data)) {
+        setError(userMessage(body.error, "Unable to load the room catalog."));
+        return;
+      }
+      setItems(body.data);
+      setError("");
+    } catch {
+      if (!signal?.aborted && id === request.current) setError("Unable to reach the room catalog. Refresh to try again.");
+    } finally {
+      if (!signal?.aborted && id === request.current) setLoading(false);
+    }
   }, []);
   useInitialLoad(load);
 
-  const visible = useMemo(() => items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.toLowerCase())), [items, search]);
+  const groups = useMemo(() => ({
+    all: items,
+    published: items.filter(item => item.active && !item.archived_at),
+    unpublished: items.filter(item => !item.active && !item.archived_at),
+    pending: items.filter(item => pendingOf(item)),
+    archived: items.filter(item => item.archived_at),
+  }), [items]);
+  const visible = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    return groups[view as keyof typeof groups].filter(item =>
+      [item.name, item.description, item.beds, item.max_guests, item.base_rate, item.size_sqm, item.amenities]
+        .join(" ").replaceAll("_", " ").toLowerCase().includes(term));
+  }, [groups, search, view]);
   const openEditor = (item: RoomType) => { setDialogError(""); setFields({});  setEditing(item); setDraft(draftFrom(item)); };
   const openCreate = () => { setDialogError(""); setFields({});  setEditing(null); setDraft(emptyDraft()); setCreatePhotos([]); setPhotoError(false); keepCreatePhotos.current = false; };
   // Closing the create modal: if the type was never created, its uploaded photos
@@ -302,10 +328,6 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
     setCreatePhotos(createPhotos.filter((_, i) => i !== index));
   };
 
-  // Gallery edits reorder in place; the first photo is the cover guests see first.
-  const movePhoto = (from: number, to: number) => { if (photoDraft == null || to < 0 || to >= photoDraft.length) return; const next = [...photoDraft]; [next[from], next[to]] = [next[to], next[from]]; setPhotos(next); };
-  const moveCreatePhoto = (from: number, to: number) => { if (to < 0 || to >= createPhotos.length) return; const next = [...createPhotos]; [next[from], next[to]] = [next[to], next[from]]; setCreatePhotos(next); };
-
   // Photos persist through the same audited, version-checked update as any other
   // edit — the type's other fields are sent back unchanged.
   const savePhotos = async () => {
@@ -451,24 +473,32 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   };
 
   return (
-    <div className="workspace-body-inner">
-      <PageHeader variant="band" eyebrow="Customer-facing catalog" title="Room types & photos" subtitle={canPropose
-        ? "Create and maintain the rooms shown to guests on Find a Room — details, photos, availability. Rate changes go to Owner/Admin for approval."
-        : "Create and maintain the rooms shown to guests on Find a Room — details, rate, availability, and photo gallery (URL or upload)."} actions={<div className="btn-row">
-          <button className="btn btn-soft" onClick={() => { if (error) void load(); else notify("Choose a room type below to edit its details and photos.", "warning"); }} title="Refresh catalog">
+    <div className="workspace-body-inner si-workspace hs-gallery">
+      <header className="si-title">
+        <div><small>Haven Spaces · Guest catalog</small><h1>Room types &amp; photos</h1></div>
+        <div className="si-actions">
+          <button className="si-button" onClick={() => void load()} disabled={loading} title="Refresh catalog">
             <RefreshCw size={16}/> Refresh
           </button>
-          <button className="btn btn-accent" onClick={openCreate}>
+          <button className="si-button primary" onClick={openCreate} disabled={loading || !!error}>
             <Plus size={16}/> Add room type
           </button>
-        </div>} />
+        </div>
+      </header>
+      {!error && !loading && <ModuleSummaryCards layout="workload" ariaLabel="Catalog filters" activeQueue={view} onSelect={setView} cards={[
+        { queue:"all", label:"All types", value:items.length, hint:"Including archived", icon:BedDouble, tone:"active" },
+        { queue:"published", label:"Published", value:groups.published.length, hint:"Guest catalog", icon:Eye, tone:"done" },
+        { queue:"unpublished", label:"Unpublished", value:groups.unpublished.length, hint:"Hidden from guests", icon:Pencil, tone:"today" },
+        { queue:"pending", label:"Rate review", value:groups.pending.length, hint:"Pending approval", icon:CalendarRange, tone:groups.pending.length ? "attention" : "active" },
+        { queue:"archived", label:"Archived", value:groups.archived.length, hint:"Retained for history", icon:Building2 },
+      ]}/>}
       <BreakfastOffers role={role} rooms={items.filter(item => !item.archived_at)} />
       <HavenDataToolbar
         search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search room types" placeholder="Search room types..." />}
         resultCount={visible.length}
         resultNoun="room types"
-        hasActiveFilters={search.trim() !== ""}
-        onClearFilters={() => setSearch("")}
+        hasActiveFilters={search.trim() !== "" || view !== "all"}
+        onClearFilters={() => { setSearch(""); setView("all"); }}
         label="Search room types"
       />
       {loading ? (
@@ -476,7 +506,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       ) : error ? (
         <div className="empty"><Building2/><h3>Catalog unavailable</h3><p>{error}</p></div>
       ) : (
-        <div className="data-panel">
+        <div>
           <div className="catalog-cards">
             {visible.map((item) => {
               const primary = roomPrimary(item.photo_urls, item.name);
@@ -485,21 +515,22 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
                 <article className="catalog-card" key={item.id}>
                   <div className="catalog-card-media">
                     {primary ? <Image src={primary} alt="" width={480} height={270} unoptimized={roomPhotoNeedsDirectUrl(primary)} /> : <span className="catalog-card-empty"><ImagePlus size={22}/></span>}
-                    <StatusBadge status={item.active ? "active" : "inactive"} label={item.archived_at ? "Archived" : item.active ? "Published" : "Unpublished"} />
+                    <span className="hs-photo-count"><Images size={15}/> {item.photo_urls?.length ? item.photo_urls.length + (item.photo_urls.length === 1 ? " photo" : " photos") : "Sample image"}</span>
+                    <span className="hs-publication">{item.archived_at ? "Archived" : item.active ? "Published" : "Unpublished"}</span>
                   </div>
                   <div className="catalog-card-body">
-                    <h3>{item.name} <RoomTypeBadge name={colorName(item.badge_color_key)} colorKey={item.badge_color_key}/></h3>
+                    <h3>{item.name} {item.badge_color_key && <RoomTypeBadge name={colorName(item.badge_color_key)} colorKey={item.badge_color_key}/>}</h3>
                     <p className="catalog-card-desc">{label(item.description.length > 120 ? item.description.slice(0, 120) + "…" : item.description)}</p>
                     <ul className="catalog-card-facts">
-                      <li><Users size={13} aria-hidden="true"/> {item.max_guests} guests</li>
+                      <li><Users size={13} aria-hidden="true"/> {item.max_guests} {item.max_guests === 1 ? "guest" : "guests"}</li>
                       <li><BedDouble size={13} aria-hidden="true"/> {label(item.beds)}</li>
                       {item.size_sqm ? <li>{item.size_sqm} m²</li> : null}
-                      <li><Building2 size={13} aria-hidden="true"/> {item.physicalRooms ?? 0} room{(item.physicalRooms ?? 0) !== 1 ? "s" : ""} · {item.activeRooms ?? 0} in service</li>
+                      <li><Building2 size={13} aria-hidden="true"/> {item.physicalRooms ?? 0} room{(item.physicalRooms ?? 0) !== 1 ? "s" : ""} · {item.activeRooms ?? 0} active</li>
                     </ul>
                     <div className="catalog-card-rate">
                       <strong>{peso(item.base_rate)}</strong>
                       <small>/ night{pending ? "" : " · base rate"}</small>
-                      {pending && <small className="muted">→ {peso(pending.proposed_rate)} awaiting approval</small>}
+                      {pending && <small className="muted">Proposed · {peso(pending.proposed_rate)}</small>}
                     </div>
                     {!item.active && <p className="catalog-card-why">{item.archived_at ? `Archived — ${item.archive_reason || "retained for history"}` : publishHint(item)}</p>}
                     <div className="btn-row catalog-card-actions">
@@ -513,7 +544,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
                       {!item.archived_at && <>
                         <button className="table-action view-action" onClick={() => setRosterType(item.name)}><Building2 size={14}/> Rooms ({item.physicalRooms ?? 0})</button>
                         <button className="table-action view-action" onClick={() => void openPlans(item)} title="Weekend, seasonal, and holiday rate overlays"><CalendarRange size={14}/> Rate plans</button>
-                        <button className="table-action view-action" onClick={() => openPhotos(item)}><Images size={14}/> Manage photos ({(item.photo_urls ?? []).length})</button>
+                        <button className="table-action view-action" onClick={() => openPhotos(item)} aria-label={"Manage photos for " + item.name}><Images size={14}/> Manage photos</button>
                         <button className="table-action view-action" onClick={() => openEditor(item)}><Pencil size={14}/> Edit</button>
                         {canArchive && <button className="table-action danger-action" onClick={() => void archiveType(item)}><Trash2 size={14}/> Archive type</button>}
                       </>}
@@ -635,21 +666,9 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
             <div className="form-field">
               <div className="form-field-wrapper">
                 <label className="form-label">Photo gallery <span className="muted">({photoDraft.length}/24)</span></label>
-                <div className="photo-manager">
-                  {photoDraft.map((url, index) => (
-                    <div className="photo-tile" key={url}>
-                      {index === 0 && <span className="photo-cover-tag">Cover</span>}
-                      <Image src={url} width={96} height={72} unoptimized={roomPhotoNeedsDirectUrl(url)} alt="" onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}/>
-                      <div className="photo-tile-actions">
-                        {index > 0 && <button type="button" className="table-action" onClick={() => movePhoto(index, index - 1)} aria-label="Move earlier">←</button>}
-                        {index > 0 && <button type="button" className="table-action" onClick={() => movePhoto(index, 0)} aria-label="Set as cover" title="Make this the cover photo">☆</button>}
-                        {index < photoDraft.length - 1 && <button type="button" className="table-action" onClick={() => movePhoto(index, index + 1)} aria-label="Move later">→</button>}
-                        <button type="button" className="table-action danger-action" onClick={() => setPhotos(photoDraft.filter((_, i) => i !== index))} aria-label="Remove photo"><Trash2 size={13}/></button>
-                      </div>
-                    </div>
-                  ))}
-                  {photoDraft.length === 0 && <p className="muted">No photos yet — guests will see the illustrative sample gallery until you add photos here.</p>}
-                </div>
+                {photoDraft.length ? <PhotoOrder photos={photoDraft} disabled={busy || uploading} onChange={setPhotos}
+                  remove={index => setPhotos(photoDraft.filter((_, i) => i !== index))}/> :
+                  <p className="muted">No photos yet. Guests see sample images until you add room photos.</p>}
                 <div className="photo-tools">
                   <button type="button" className="btn btn-soft" onClick={addUrl}><Plus size={15}/> Add URL</button>
                   <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => onPickFile(e.target.files?.[0])} />
@@ -717,20 +736,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
                     <small>JPG, PNG, or WebP · up to 5 MB each</small>
                   </button>
                   {createPhotos.length > 0 && (
-                    <div className="photo-manager">
-                      {createPhotos.map((url, index) => (
-                        <div className="photo-tile" key={url}>
-                          {index === 0 && <span className="photo-cover-tag">Cover</span>}
-                          <Image src={url} width={96} height={72} unoptimized={roomPhotoNeedsDirectUrl(url)} alt={`Room photo ${index + 1}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = "hidden"; }}/>
-                          <div className="photo-tile-actions">
-                            {index > 0 && <button type="button" className="table-action" onClick={() => moveCreatePhoto(index, index - 1)} aria-label="Move earlier">←</button>}
-                            {index > 0 && <button type="button" className="table-action" onClick={() => moveCreatePhoto(index, 0)} aria-label="Set as cover" title="Make this the cover photo">☆</button>}
-                            {index < createPhotos.length - 1 && <button type="button" className="table-action" onClick={() => moveCreatePhoto(index, index + 1)} aria-label="Move later">→</button>}
-                            <button type="button" className="table-action danger-action" onClick={() => removeCreatePhoto(index)} aria-label="Remove photo"><Trash2 size={13}/></button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <PhotoOrder photos={createPhotos} disabled={busy || uploading} onChange={setCreatePhotos} remove={removeCreatePhoto}/>
                   )}
                   {photoError && <small className="form-error" role="alert">At least one room photo is required.</small>}
                 </div>
@@ -810,4 +816,39 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       )}
     </div>
   );
+}
+
+function PhotoOrder({ photos, onChange, remove, disabled }: {
+  photos: string[]; onChange: (photos: string[]) => void; remove: (index: number) => void; disabled: boolean;
+}) {
+  const [message,setMessage] = useState("");
+  function movePhoto(from: number, to: number) {
+    const next = [...photos];
+    const [selected] = next.splice(from, 1);
+    next.splice(to, 0, selected);
+    onChange(next);
+    setMessage(to === 0 ? "Photo " + (from + 1) + " is now the cover." : "Photo moved to position " + (to + 1) + ".");
+  }
+  return <div className="hs-photos">
+    <div className="hs-photo-grid">
+      {photos.map((url,index) => (
+        <div className="photo-tile" role="group" aria-label={"Photo " + (index + 1)} key={url}>
+          <Image src={url} width={360} height={240} unoptimized={roomPhotoNeedsDirectUrl(url)} alt={"Room photo " + (index + 1)}/>
+          <div className="hs-photo-tools">
+            <div>
+              {index === 0 ? <span className="photo-cover-tag"><Star size={15}/>Cover</span> :
+                <button type="button" disabled={disabled} onClick={() => movePhoto(index, 0)} aria-label="Set as cover"><Star size={15}/>Set cover</button>}
+              <button type="button" disabled={disabled} onClick={() => { remove(index); setMessage("Removed photo " + (index + 1) + "."); }} aria-label="Remove photo" title="Remove photo"><Trash2 size={16}/></button>
+            </div>
+            <div>
+              <button type="button" disabled={disabled || index === 0} onClick={() => movePhoto(index, index - 1)} aria-label="Move earlier"><ChevronLeft size={17}/></button>
+              <span>{index + 1} of {photos.length}</span>
+              <button type="button" disabled={disabled || index === photos.length - 1} onClick={() => movePhoto(index, index + 1)} aria-label="Move later"><ChevronRight size={17}/></button>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <small role="status">{message}</small>
+  </div>;
 }

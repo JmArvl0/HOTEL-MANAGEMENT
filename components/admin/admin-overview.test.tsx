@@ -24,7 +24,7 @@ describe("Admin governance overview", () => {
   it("filters real review signals, exposes evidence, and opens the source module", () => {
     const onNavigate = vi.fn();
     render(<AdminOverview data={data} system={system} systemState="ready" onNavigate={onNavigate} />);
-    expect(screen.getByRole("heading", { name: "Your governance desk." })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Haven Command" })).toBeTruthy();
     expect(screen.getByText("126")).toBeTruthy();
     const queue = screen.getByRole("region", { name: /Review queue/ });
     expect(within(queue).getAllByRole("button", { name: /require recovery|migration/ })).toHaveLength(2);
@@ -43,4 +43,16 @@ describe("Admin governance overview", () => {
     expect(screen.getByText("No account or security signals were found. System checks are unavailable.")).toBeTruthy();
     expect(screen.queryByText("Verified healthy")).toBeNull();
   });
+});
+
+it("prioritizes a failed probe, routes account and room shortcuts, and keeps pending checks unverified", () => {
+  const onNavigate = vi.fn();
+  render(<AdminOverview data={data} system={{...system, db:{...system.db, live:false}}} systemState="ready" onNavigate={onNavigate}/>);
+  const first = within(screen.getByRole("region", {name:/Review queue/})).getAllByRole("button", {pressed:true});
+  expect(first.some(button => /database/i.test(button.textContent ?? ""))).toBe(true);
+  fireEvent.click(screen.getByRole("button", {name:/Active accounts/}));
+  expect(onNavigate).toHaveBeenLastCalledWith("users");
+  fireEvent.click(screen.getByRole("button", {name:/Room configuration/}));
+  expect(onNavigate).toHaveBeenLastCalledWith("rooms");
+  expect(screen.getByText("Not monitored")).toBeTruthy();
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays, ChartGantt, Check, ChevronDown, List } from "lucide-react";
 import { HavenEmptyState } from "@/components/ui";
 import { calendarBars, groupRoomsByType, roomBoardState, windowDays, type RackAssignment, type RackBar, type RackReservation, type RackRoom } from "@/lib/room-rack";
 import { RoomPopover, RoomStatus, roomReason } from "./room-presentation";
@@ -134,10 +134,13 @@ export default function RoomCalendar(props: CalendarProps) {
   const unassigned = reservations.filter(r => ["pending", "confirmed"].includes(r.status) && !r.room_id);
   return <section className="room-calendar" aria-label="Booking calendar" data-mode={agenda ? "agenda" : "timeline"}>
     <div className="calendar-tools">
-      <p className="room-calendar-note">Empty nights need an availability check. Checkout day is excluded.</p>
+      <div className="calendar-context">
+        <strong aria-live="polite">{agenda ? "Agenda" : "Timeline"} · {weekdayLabel(dates[index])}, {dateLabel(dates[index])}</strong>
+        <p className="room-calendar-note">Empty nights need an availability check. Checkout day is excluded.</p>
+      </div>
       <div className="front-office-view" role="group" aria-label="Calendar layout">
-        <button type="button" aria-pressed={!agenda} onClick={() => onSelection({ ...selection, mode: "timeline" })}>Timeline</button>
-        <button type="button" aria-pressed={agenda} onClick={() => onSelection({ ...selection, mode: "agenda" })}>Agenda</button>
+        <button type="button" aria-pressed={!agenda} onClick={() => onSelection({ ...selection, mode: "timeline" })}><ChartGantt size={17} aria-hidden="true" /> Timeline</button>
+        <button type="button" aria-pressed={agenda} onClick={() => onSelection({ ...selection, mode: "agenda" })}><List size={17} aria-hidden="true" /> Agenda</button>
       </div>
     </div>
     {unassigned.length > 0 && <details className="room-calendar-unassigned">
@@ -154,12 +157,12 @@ export default function RoomCalendar(props: CalendarProps) {
     </div>}
     {!rooms.length ? <HavenEmptyState icon={<CalendarDays size={22} aria-hidden="true" />} title="No rooms match" body="Clear room filters or choose another floor or room type." /> :
       <div className="room-calendar-scroll" tabIndex={0} aria-label={agenda ? "Daily agenda" : "Booking calendar, scroll horizontally for more dates"}>
-        <table className="room-calendar-table" style={{ minWidth: agenda ? 0 : 158 + days * 116 }}>
+        <table className="room-calendar-table" style={{ minWidth: agenda ? 0 : 158 + days * 132 }}>
           <caption className="sr-only">Assigned bookings per room from {dateLabel(from)} through {dateLabel(dates.at(-1)!)}</caption>
           <colgroup><col style={{ width: agenda ? "41%" : 158 }} />{(agenda ? [dates[index]] : dates).map(d => <col key={d} />)}</colgroup>
           <thead><tr><th scope="col">Room · Now</th>{(agenda ? [dates[index]] : dates).map(d =>
-            <th scope="col" key={d} aria-current={d === today ? "date" : undefined}>
-              <span>{d === today ? "Today" : weekdayLabel(d)}</span><b>{dateLabel(d)}</b>
+            <th scope="col" key={d} data-selected={d === dates[index]} aria-current={d === today ? "date" : undefined}>
+              <span>{d === today ? "Today" : weekdayLabel(d)}</span><b>{dateLabel(d)} {d === dates[index] && <Check size={15} aria-label="Selected" />}</b>
             </th>)}</tr></thead>
           {groups.map(group => <CalendarGroup key={group.type} group={group} calendar={props} dates={dates} bars={bars} agendaIndex={agenda ? index : null} />)}
         </table>

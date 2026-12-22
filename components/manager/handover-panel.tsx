@@ -2,11 +2,10 @@
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { userMessage } from "@/lib/errors";
-import { ChevronRight, ClipboardList, Link2, Plus } from "lucide-react";
+import { CalendarClock, ChevronDown, ClipboardList, Link2, Plus } from "lucide-react";
 import { HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { Modal } from "@/components/ui/Modal";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { formatHotelDateTime, HOTEL_TIME_ZONE } from "@/lib/format";
 import { canViewGuestContact } from "@/lib/permissions";
@@ -95,9 +94,9 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
       ...(!item && Object.fromEntries(refFields.map(({name})=>[name,field(name)])))});
   }
 
-  return <Modal isOpen title={item?"Edit handover":"New handover"} description="Record the follow-up and assign it to the responsible department."
+  return <Modal isOpen className="staff-task-dialog" title={item?"Edit follow-up":"New follow-up"} description="Record the follow-up and assign it to the responsible department."
     onClose={onClose} initialFocusRef={firstField} closeOnOverlayClick={!busy} closeOnEscape={!busy} showCloseButton={!busy}
-    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save handover":"Add handover"}</button></div>}>
+    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save follow-up":"Add follow-up"}</button></div>}>
     <form id={formId} className="hotel-ops hotel-handover-editor" onSubmit={submit}>
       <label>Handover note<textarea ref={firstField} name="text" defaultValue={item?.text} required minLength={3} maxLength={2000} rows={4}
         placeholder="Start with the follow-up, then add any details." /></label>
@@ -122,7 +121,8 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   </Modal>;
 }
 
-export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest}: {
+export default function HandoverPanel({actorId,focusId="",role,onReservation,onTasks,onRoom,onGuest}: {
+  actorId?:string; focusId?:string;
   role: Role;
   onReservation?: (id:string)=>void;
   onTasks?: ()=>void;
@@ -132,11 +132,12 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
   const current = useHotelResource<HandoverList>("/api/staff/handover?archived=false");
   const [now,setNow] = useState(() => Date.now());
   const {refresh:refreshCurrent} = current;
-  useEffect(()=>{const timer=window.setInterval(()=>{setNow(Date.now());void refreshCurrent();},30000);return()=>window.clearInterval(timer);},[refreshCurrent]);
+  useEffect(()=>{const timer=window.setInterval(()=>{if(document.hidden)return;setNow(Date.now());void refreshCurrent();},30000);return()=>window.clearInterval(timer);},[refreshCurrent]);
   const [filter,setFilter] = useState("active");
   const [department,setDepartment] = useState("");
   const [search,setSearch] = useState("");
-  const [expandedId,setExpandedId] = useState("");
+  const [expandedId,setExpandedId] = useState(focusId);
+  const [person,setPerson]=useState("");
   const [historyId,setHistoryId] = useState("");
   const [editor,setEditor] = useState<{item:Handover|null}|null>(null);
   const [busy,setBusy] = useState(false);
@@ -146,7 +147,7 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
   const {refresh:refreshArchive} = archived;
   useEffect(()=>{
     if(filter!=="archived")return;
-    const timer=window.setInterval(()=>void refreshArchive(),30000);
+    const timer=window.setInterval(()=>{if(!document.hidden)void refreshArchive();},30000);
     return()=>window.clearInterval(timer);
   },[filter,refreshArchive]);
   const {data:assignees} = useHotelResource<Assignee[]>("/api/staff/handover/assignees");
@@ -160,7 +161,7 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
   const bookingById = new Map(references?.reservations.map(booking=>[booking.id,booking.confirmation_number||""]));
   const canLinkGuest = canViewGuestContact(role);
   const term = search.trim().toLowerCase();
-  const matchesSearch = (item:Handover) => (!department||department===item.assigned_role) && (!term||[
+  const matchesSearch = (item:Handover) => (!person||(person==="unassigned"?!item.assigned_user:person===item.assigned_user)) && (!department||department===item.assigned_role) && (!term||[
     item.text,departmentName(item.assigned_role),assigneeById.get(item.assigned_user??""),roomById.get(item.room_id??""),bookingById.get(item.reservation_id??""),
   ].some(value=>value?.toLowerCase().includes(term)));
   const currentScope = current.data?.items.filter(matchesSearch);
@@ -168,9 +169,12 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
   const visible = ((filter==="archived"?archivedScope:currentScope)??[]).filter(item=>matches(item,filter,now)).sort((a,b)=>dueTime(a)-dueTime(b));
   const groups = new Map<string,Handover[]>();
   for (const item of visible) {
-    const group=groups.get(item.assigned_role);
+    const key=item.id===focusId?"Selected follow-up":item.archived?"Archived":item.status==="resolved"?"Resolved":
+      overdue(item,now)?"Overdue":!Number.isFinite(dueTime(item))?"No due date":
+      dayFormat.format(dueTime(item))===dayFormat.format(now)?"Due today":"Upcoming";
+    const group=groups.get(key);
     if(group)group.push(item);
-    else groups.set(item.assigned_role,[item]);
+    else groups.set(key,[item]);
   }
 
   function changeFilter(value:string) {
@@ -227,8 +231,8 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
 
   return <section className="hotel-handover" aria-labelledby="department-handover-title">
     <header className="hotel-brief-section-heading">
-      <div><h2 id="department-handover-title">Department handover</h2><p>Shift follow-ups by responsible department. Due times are in Manila time.</p></div>
-      <button type="button" className="btn btn-accent" disabled={busy} onClick={()=>openEditor(null)}><Plus size={16} aria-hidden="true"/> New handover</button>
+      <div><h2 id="department-handover-title">Department follow-ups</h2><p>Due times in Manila · Acknowledge shifts in Operational Handover.</p></div>
+      <button type="button" className="si-button primary" disabled={busy} onClick={()=>openEditor(null)}><Plus size={16} aria-hidden="true"/> New follow-up</button>
     </header>
     <div className="hotel-handover-toolbar">
       <HavenFilterBadges label="Handover status" value={filter} allValue="" onChange={changeFilter} options={filters.map(option=>({
@@ -236,15 +240,18 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
       }))}/>
       <div className="hotel-handover-search">
         <HavenSearchInput value={search} onValueChange={setSearch} label="Search handovers" placeholder="Note, room or assignee"/>
+        <HavenSelect ariaLabel="Filter by assignee" value={person} onChange={setPerson} options={[
+          {value:"",label:"All assignees"},...(actorId?[{value:actorId,label:"My follow-ups"}]:[]),
+          {value:"unassigned",label:"Unassigned"},...(assignees??[]).filter(p=>p.id!==actorId).map(p=>({value:p.id,label:p.name}))]}/>
         <HavenSelect value={department} onChange={setDepartment} ariaLabel="Filter by department" options={[{value:"",label:"All departments"},...Object.entries(departments).map(([value,label])=>({value,label}))]}/>
       </div>
     </div>
     {notice&&<p className="hotel-handover-feedback" role="status">{notice}</p>}
     {((error&&!editor)||resource.error)&&<p className="hotel-handover-feedback" role="alert">{error&&!editor?error:resource.error}</p>}
-    <div className="hotel-handover-columns" aria-hidden="true"><span>Department</span><div><span>Follow-up</span><span>Due (PHT)</span><span>Status</span></div></div>
+    {focusId&&current.data&&!current.data.items.some(t=>t.id===focusId)&&<p role="status">This follow-up is no longer in the current queue.</p>}
     {resource.loading&&!resource.data ? <p className="hotel-handover-feedback" role="status">Loading handovers…</p> : visible.length ?
-      Array.from(groups,([key,items])=><section className="hotel-handover-lane" key={key} aria-label={departmentName(key)}>
-        <header><h3>{departmentName(key)}</h3><small>{items.length} {items.length===1?"follow-up":"follow-ups"}</small></header>
+      Array.from(groups).sort(([a],[b])=>Number(b==="Selected follow-up")-Number(a==="Selected follow-up")).map(([key,items])=><section className="hotel-handover-lane si-box" key={key} aria-label={key}>
+        <header><h3><CalendarClock size={16} aria-hidden="true"/>{key}</h3><small>{items.length} {items.length===1?"follow-up":"follow-ups"}</small></header>
         <ul>{items.map(item=>{
           const expanded = expandedId===item.id;
           const [title,...description] = item.text.trim().split(/\r?\n/);
@@ -264,11 +271,11 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
           const canAct = !item.guest_id||canLinkGuest;
           return <li key={item.id}>
             <button type="button" className="hotel-handover-row" aria-expanded={expanded} aria-controls={"handover-"+item.id} onClick={()=>toggleNote(item)}>
-              <span className="hotel-handover-summary"><strong>{title||"Handover note"}</strong><small>{[assignee,room||booking].filter(Boolean).join(" · ")}</small></span>
+              <span className="hotel-handover-summary"><strong>{title||"Handover note"}</strong><small>{[departmentName(item.assigned_role),assignee,room||booking].filter(Boolean).join(" · ")}</small></span>
               <span className="hotel-handover-due"><strong>{hasDue?timeFormat.format(dueTime(item)):"No due time"}</strong>
                 {hasDue&&<small className={late?"hotel-overdue":undefined}>{late?"Overdue":dayFormat.format(dueTime(item))===dayFormat.format(now)?"Today":dateFormat.format(dueTime(item))}</small>}</span>
-              <StatusBadge status={item.archived?"archived":item.status==="open"?"pending":item.status} label={item.archived?"Archived":statusLabels[item.status]} size="sm" showIcon={false}/>
-              <ChevronRight size={16} aria-hidden="true"/>
+              <span className="ops-state">{item.archived?"Archived":statusLabels[item.status]}</span>
+              <ChevronDown size={16} aria-hidden="true"/>
             </button>
             <div className="hotel-handover-detail" id={"handover-"+item.id} hidden={!expanded}>{expanded&&<>
               <div><h4>Handover note</h4><p>{description.join("\n").trim()||item.text}</p></div>
@@ -291,12 +298,12 @@ export default function HandoverPanel({role,onReservation,onTasks,onRoom,onGuest
             </>}</div>
           </li>;
         })}</ul>
-      </section>) : !resource.error&&<HavenEmptyState icon={<ClipboardList size={22} aria-hidden="true"/>} title="No handovers in this view" body="Choose another status or clear the search and department filters."/>}
+      </section>) : !resource.error&&<HavenEmptyState icon={<ClipboardList size={22} aria-hidden="true"/>} title="No follow-ups in this view" body="Choose another status or clear the search and department filters."/>}
     <footer className="hotel-handover-footer">
-      <span aria-live="polite">{resource.data&&<>{visible.length} {visible.length===1?"note":"notes"} across {groups.size} {groups.size===1?"department":"departments"}</>}</span>
+      <span aria-live="polite">{resource.data&&<>{visible.length} {visible.length===1?"note":"notes"} across {groups.size} {groups.size===1?"group":"groups"}</>}</span>
       <div className="btn-row">
-        {(search||department||filter!=="active")&&<button type="button" className="btn btn-soft btn-sm" onClick={()=>{changeFilter("active");setSearch("");setDepartment("");}}>Clear filters</button>}
-        <button type="button" className="btn btn-soft btn-sm" disabled={resource.loading||busy} onClick={()=>void resource.refresh()}>{resource.error?"Retry handover":"Refresh handover"}</button>
+        {(search||person||department||filter!=="active")&&<button type="button" className="btn btn-soft btn-sm" onClick={()=>{changeFilter("active");setSearch("");setDepartment("");setPerson("");}}>Clear filters</button>}
+        <button type="button" className="btn btn-soft btn-sm" disabled={resource.loading||busy} onClick={()=>void resource.refresh()}>{resource.error?"Retry follow-ups":"Refresh follow-ups"}</button>
       </div>
     </footer>
     {editor&&<HandoverEditor item={editor.item} role={role} assignees={assignees??[]} references={references} referenceError={referenceError}

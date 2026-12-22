@@ -4,7 +4,10 @@ import { supabase } from "@/lib/supabase";
 export async function deliverGuestEmail(key: string, message: EmailMessage, retry = false) {
   if (!supabase) return "skipped";
   try {
-    const claim = await supabase.rpc("claim_guest_email_delivery", { p_key: key, p_retry: retry });
+    // Only an existing failed reminder can be claimed. Never fall back to the insert path.
+    const claim = retry && key.startsWith("stay-reminder:")
+      ? await supabase.rpc("pulse_retry_failed_reminder", { p_key: key })
+      : await supabase.rpc("claim_guest_email_delivery", { p_key: key, p_retry: retry });
     if (claim.error) return "error";
     if (!claim.data) return "skipped";
     const result = await sendEmail({ ...message, idempotencyKey: key });

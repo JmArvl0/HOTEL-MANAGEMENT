@@ -175,28 +175,28 @@ describe("owner redesign consolidation contracts", () => {
 
   it("wires every redesigned module through the shared primitives", () => {
     for (const token of [
-      "OwnerToolbar",
+      '<HavenAccess scope="owner"',
       "OwnerEmpty",
-      "OwnerTabs",
-      "OwnerCollapse",
-      "useOwnerSearch",
+      "OwnerOversight",
+      "<RolesView",
     ]) {
       expect(dashboard).toContain(token);
     }
   });
 
   it("opens the shared overview and reporting views with Owner access", () => {
-    expect(dashboard).toContain('section === "overview" ? <><BusinessPerformancePanel');
-    expect(dashboard).toContain('<HotelCommandCenter role="owner" onNavigate={commandNavigate} /></>');
+    expect(dashboard).toContain('section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} />');
+    expect(dashboard).toContain('setForecastTab(detail === "revenue" ? "revenue" : "occupancy")');
+    expect(dashboard).not.toContain('forecast: "reports"');
     expect(dashboard).toContain('section === "reports" ? <HotelReports role="owner"');
   });
 
   it("keeps the pinned Owner layout classes and data flow", () => {
     for (const token of [
       "metric-grid owner-metric-grid",
-      "dashboard-grid owner-insight-grid",
+      "hasOversight",
       "dashboard-grid owner-dual-grid",
-      'className="owner-risk-stack"',
+      'mode={section} start={start}',
       "/api/owner/data?section=",
     ]) {
       expect(dashboard).toContain(token);

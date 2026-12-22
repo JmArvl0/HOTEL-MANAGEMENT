@@ -18,11 +18,16 @@ and the occupancy estimate use a divided summary, backed by a gap-aware chart an
 records. A plain-language result above the summary gives the expected rooms for an exact
 date or explains when earlier records are missing.
 
-**Hotel Command Center and Reports.** Manager and Owner use a divided hotel summary and
-an arrivals/departures board. Needs attention sits beside the board on wide screens and
-above it on narrow screens. Reports use a compact view switcher, period and cohort filters,
-and an accessible trend with daily figures. Both surfaces reuse staff light and dark tokens,
-tabular figures, and the forecast workspace's bordered panels.
+**Hotel Command Center and Reports.** Haven Brief gives Managers four workload cards,
+a ranked decision list beside department queues, a single daily agenda and the
+seven-night planner. Haven Executive separates Owner decisions,
+business performance and the current operating board.
+Haven Reports pairs four selectable performance cards with a keyboard-accessible
+chart and day inspector. Compare solid selected and dashed previous periods with
+exact values, visible gaps and separate coverage counts. Keep service, maintenance
+and forecast accuracy hotel-wide. Only bookings and room types use the extra filters.
+Use a centered task dialog on desktop and the shared bottom sheet on phones.
+These surfaces reuse staff light and dark tokens and tabular figures.
 
 **Lost & Found.** Use the shared staff Inbox with five reports per page and a
 selected detail from 760px of workspace width. Below that, Focus keeps one
@@ -58,9 +63,14 @@ Guest reviews in the booking flow use `components/booking/booking-trust`: amber
 stars (#b45309), a Playfair score, white 12px cards, a sideways snap row on
 phones. Ways to pay sit under the booking terms as small bordered chips with the
 GCash and Maya wordmarks and plain Card/Cash labels (no card-network logos).
-The stay calendar shows each day's lowest nightly rate under the date (10.5px,
-pine green) and “Full” in amber with the date struck through; day cells grow to
-50px rounded squares when prices are on and a one-line legend sits above Cancel.
+Use the shared CompactCalendar for date, month and local date-time fields.
+The field opens one anchored month with a year shortcut in either theme.
+Keep empty values unselected. Leave form names, date limits, required fields
+and typed entry on the original controls. Keep time-only controls separate.
+The booking form and homepage planner use the same grid with range endpoints,
+a lighter middle and 50px cells for prices. Show each night's lowest price
+in green and “Full” in amber with the date struck through. Keep the
+availability legend above Cancel in the search picker.
 Booking flow accessibility floor (2026-12-19): `components/booking/booking-a11y.css`
 is loaded by every booking page; it stops motion under reduced motion and keeps
 header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
@@ -298,9 +308,18 @@ use CMS photos, categories and supporting captions. See
 `docs/qa/landing-gallery-2026-11-12.md` and
 `docs/qa/full-gallery-grid-2026-11-12.md`.
 
+**Haven Studio and Explore (3C–3D).** Keep the guest-facing section preview
+next to the editor on wide screens and switch between Edit and Preview on
+phones. The gallery preview shows the first three guest photos and the
+remaining count. Show which version is live, identify unsaved changes and
+link each publication check to the relevant section. In Explore, use the
+same selection across the searchable list and numbered map pins. On small
+screens, switch between list and map without losing filters. Keep a text
+alternative to pin selection and review affected records before saving.
+
 **Public hotel and Website Content (2026-11-11).** The hero places Playfair
 display copy over a representative photo. The light Inter booking form sits
-below the image. Its native dialog presents a date range without clipping, and
+below the image. Its anchored calendar presents a date range without clipping, and
 the room cards retain the search intent. Location now follows the supplied
 photo/map/highlights reference described above. The account handoff
 places the room, dates and party size above the form, with secondary details in a
@@ -821,11 +840,34 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   row with equal columns. ≤1000px → 2 columns, with an odd last card spanning the full row
   so nothing dangles; ≤480px → 1 column. Zero is a valid value and renders; the workspace
   loading gate means no false zeros while fetching.
-- **Admin governance modules use the same vocabulary** (2026-09-24): Users & Staff, Room
-  Configuration, Audit Logs, Security, and Admin Reports all lead with the card strip
-  (clickable where a filter exists), and the shared filter-toolbar / table-badge / footer /
-  clear-filters-empty-state kit from Users & Staff is the pattern for every admin table.
-  Roles & Permissions renders role cards with capability chips; Hotel Policies groups the
+- **Haven Activity (2W)** shares the read-only Audit trail and Security events screens
+  between Owner and Admin. Keep full-period cards separate from the filtered timeline
+  and selected interval. Default to Breakdown, with an interactive legend and distinct
+  line patterns for the permitted categories. Keep curves within measured counts.
+  Total activity combines the filtered series. Compare shows one metric across
+  adjacent periods on a shared scale. Place a thin guide behind the curves and show
+  counts together below them. For coincident points, select the interval before
+  choosing a category. Support tap, keyboard and a compact interval picker.
+  Open Custom beside its trigger with the shared compact calendar. Select one day
+  or pick two dates in either order. Limit the inclusive range to 31 hotel days.
+  Keep direct entry behind the pencil and commit only on Apply dates.
+  Use desktop Inbox and mobile Focus for the current period only.
+  Keep before and after values together. Distinguish failed attempts from verified
+  attribution, missing evidence from unchanged fields and unavailable reads from zero.
+- **Haven Security (2Y)** pairs the selectable sign-in steps with dated mail
+  checks. Show the next action when delivery needs attention. Use the same
+  before/after table for reviewing a policy and reading its history. Recovery
+  uses the Activity date picker, status totals and a paged Inbox with one
+  attempt in focus on mobile. Keep absent evidence distinct from failure.
+- **Haven Access (2X)** gives Admin and Owner one searchable directory with scoped
+  workload buttons, an Inbox on desktop and one focused profile on mobile. Keep
+  the account identity, access state and consequences next to each action. Show
+  read-only reasons for protected profiles. Keep recovery links out of notifications
+  and history. Use the fixed role catalogue for both profile permissions and the
+  read-only role comparison. Group matching entries once. Show account details by
+  default, with permissions and history on demand. Reset to Details on a new selection.
+- **Admin governance modules** share the workload strip, search-first toolbar,
+  filtered counts and clear-filters empty state. Hotel Policies groups the
   raw columns into labeled stat tiles (times `HH:MM`, booleans Yes/No, basis points as a
    percent) with a fallback group so schema additions are never hidden. Admin CSS lives in
    the `admin-*` block of `app/staff-theme.css` (dark + `.theme-light` mirrors).
@@ -1041,21 +1083,31 @@ Each role chooses the composition and queues that support its work.
   chip carries an icon or words. Work-order rows are full-width 64px buttons with a room badge;
   all taps are at least 44px; empty sections are hidden and a single "All clear" line replaces
   them. Short rise on entry, off under reduced motion; skeleton while loading. No new tokens.
-- **Owner business performance (2026-12-15):** top of the Owner home. Shell tokens only, plus
-  the Owner home's existing good/watch pair (§21) for change chips, which always carry an arrow
-  and signed text. KPI cards: 16px radius, big tabular numbers, small chips. Trend chart: current
-  period `#176773` light / `#7ea4e8` dark, earlier period gray dashed (`#94a3b8` / `#5b6472`);
-  checked with the dataviz validator (gray is below 3:1 on purpose, so there is a legend and a
-  table view). Segmented controls and links are 44px; entry motion is a short rise, off under
-  reduced motion; skeleton while loading. No new tokens.
-- **Manager week ahead (2026-12-19):** under the Manager command center and Today list. Same
-  card language and chart pair as the Owner business view (booked line `#176773` / `#7ea4e8`,
-  expected line gray dashed, legend plus table view). Cleaning rows pair a "needed" bar (accent)
-  with a "scheduled" bar (gray) on one scale and always end in a worded chip (Covered, Tight,
-  Short, No shifts, Hours unknown, No cleaning) from the §21 good/watch/danger pairs. Reviews use
-  amber stars with an "n out of 5 stars" label; ratings of 2 or less get an amber outline. Three
-  columns at ≥1200px, chart full width over two columns to 720px, one column below. 44px taps,
-  short rise on entry, off under reduced motion. No new tokens.
+- **Owner · Haven Decisions (2U)** opens on pending exceptions, critical first,
+  then oldest escalation. Keep the decision inbox next to one case on desktop
+  and use Focus on phones. Compare the recorded policy with the requested
+  outcome, then show the next step. Repeat the impact inside the confirmation.
+  History separates the Owner's decision from guest acceptance and execution.
+- **Owner · Haven Oversight (2T)** opens the selected dashboard queue. Use four
+  workload cards and switch between Attention, Room impact and All. Keep search and
+  sort visible and reveal secondary filters on demand. The department matrix pairs
+  workload with attention counts and becomes a selector on phones. Review a room
+  with its linked work in a centered desktop dialog or mobile bottom sheet.
+- **Owner · Haven Executive (2S)** gives authorization requests their own row. Lead
+  with room revenue, then booked occupancy, ADR and RevPAR. One comparison selector
+  drives signed changes and keyboard-accessible details. Pair completed nights with
+  the next 30 booked nights. Solid and dashed lines, distinct markers, persistent
+  values, a calendar and a table expose the same comparison. Group booking sources
+  with cancellations, then current operations with department follow-ups. Keep
+  operational monitoring separate from authorization. Use the staff theme in both
+  modes, with button actions and a compact two-column layout on phones where it fits.
+- **Manager · Haven Brief (2R)** leads with the three highest priorities and one
+  primary action. Use a separate filter for decisions, keep cleared areas optional,
+  and show source failures outside the clear count. The daily agenda combines arrival
+  notes per stay and distinguishes overdue departures. The weekly trend pairs solid
+  booked circles with dashed expected squares. Break at missing estimates. Date buttons
+  update both occupancy and scheduling. The full table stacks on phones. Finish with
+  the dated financial snapshot and masked guest reviews with expandable comments.
 - **Front Desk · Haven Today (2026-12-20)** uses a personal greeting, hotel date and
   update time, four linked workload cards and a single list ranked by urgency and time.
   Each booking gets one row with the current blocker, the next permitted action and
@@ -1134,17 +1186,27 @@ Each role chooses the composition and queues that support its work.
   headers use existing Haven photography and the staff sidebar retains
   its standard background.
 
-## 20. System Health module conformance (2026-09-26)
+## 20. Haven Pulse · System Health (2Z)
 
-The System Health module (`SystemHealthView`, `SystemHealthLedger`,
-`system-health.css` — self-scoped, no shared-theme edits) follows the §16
-staff grammar with four module-specific applications: health cards use the
-24px stat step with tone-tinted icon chips and base-card hover lift; ledger
-and job states use honest badge names (`applied`, `succeeded`, `failed`,
-`info` — `paid` stays a payment word); pending filenames wrap to two lines
-instead of truncating; payment/audit panels own skeleton and empty-with-action
-states per the Honest Feed Rule. Severity still travels on chips, never
-border bars; tone stays on value lines and theme-flipping tokens.
+Use four interactive workload totals and a severity-ordered service directory.
+On small screens, switch to one service selector above its evidence. Show the
+recorded time, service state, staff impact and relevant action together. Keep
+unmonitored services, unavailable evidence, failed refreshes and confirmed
+outages distinct. Diagnostic copies exclude audit actors. Show pending and
+remote-only migrations together in Differences. Keep dates marked when
+approximate. Wrap identifiers and names on mobile. Confirm a reminder run or
+retry before sending and keep its returned outcome with the job.
+
+### Haven Command and Spaces (3A–3B)
+
+Keep urgent evidence and its source action together on the Admin dashboard.
+Use the existing Pulse service vocabulary. Show the audit timeline and latest
+events for the same period. Keep unknown checks separate from confirmed alerts.
+
+For room configuration, group by floor and show occupancy and housekeeping
+apart from inventory status. Explain restricted edits before confirmation.
+Show changed fields only in the review. Keep catalog publication, rate review
+and archived states explicit and label illustrative cover photography.
 
 ## 21. Canonical severity color code (2026-09-26)
 
@@ -1326,6 +1388,18 @@ separate prototype still uses synthetic data for design comparison.
 UPDATE 2026-12-04 - Guest profile views no longer offer Book again. Customers
 choose new stays through the guest booking flow; staff still have the separate
 Reservations workflow.
+
+UPDATE 2026-12-21 - Haven Operations Hub (2P) uses a role-scoped workload
+brief and a mobile section picker. Keep the operating date and close status
+on a flat surface. Use labeled icons and horizontal separators in attention
+and audit lists. Avoid gradient banners and colored left borders in both
+themes. Present explicit staff row actions as visible buttons, with one
+keyboard target for a row that performs one action. Group Department follow-ups
+by urgency in Manila time. Keep recorded attendance distinct from physical presence.
+Compare system occupancy with the observation before resolving an issue.
+Separate required checks from advisories. Reconfirm the business date before
+close and show the resulting profile before identity merge. Only confirmed
+server outcomes receive success feedback.
 
 UPDATE 2026-12-20 - Haven Dispatch (2O) uses the shared workload cards and
 staff Inbox. Group the queue by urgency and hotel time. Keep the selected

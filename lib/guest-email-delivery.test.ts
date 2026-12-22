@@ -31,3 +31,18 @@ it("does not dispatch without a claim and never throws into the business operati
   rpc.mockRejectedValue(new Error("temporary network error"));
   expect(await deliverGuestEmail("fixture:5", message)).toBe("error");
 });
+
+it("never inserts or sends a fresh reminder when retrying failed emails", async () => {
+  const key = "stay-reminder:fixture:pre_arrival:2026-12-21";
+  for (const result of [{ data: null, error: null }, { data: null, error: { message: "unavailable" } }]) {
+    rpc.mockResolvedValueOnce(result);
+    expect(await deliverGuestEmail(key, message, true)).toBe(result.error ? "error" : "skipped");
+  }
+  expect(sendEmail).not.toHaveBeenCalled();
+  expect(rpc).toHaveBeenCalledTimes(2);
+  expect(rpc).toHaveBeenCalledWith("pulse_retry_failed_reminder", { p_key: key });
+  rpc.mockResolvedValueOnce({ data: 2 });
+  sendEmail.mockResolvedValueOnce({ ok: true });
+  expect(await deliverGuestEmail(key, message, true)).toBe("sent");
+  expect(rpc).toHaveBeenLastCalledWith("finish_guest_email_delivery", expect.objectContaining({ p_attempt: 2, p_state: "sent" }));
+});

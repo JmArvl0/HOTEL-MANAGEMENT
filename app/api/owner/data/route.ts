@@ -1,3 +1,6 @@
+import { accessResponse } from "@/lib/access-data";
+import { activityResponse } from "@/lib/activity-data";
+import { loadOversight } from "@/lib/owner-oversight-data";
 import { publicJson } from "@/lib/server-errors";
 import { guestDepositsEnabled } from "@/lib/online-checkout";
 import { xenditConfigured } from "@/lib/xendit";
@@ -16,34 +19,20 @@ const activeMaintenance = new Set(["open", "assigned", "in_progress", "waiting_p
 const localDate = (value: unknown, timeZone: string) => value ? new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(String(value))) : "";
 const sum = (rows: Row[], key: string) => rows.reduce((total, row) => total + Number(row[key] || 0), 0);
 
-function redactPartyAudit(snapshot: unknown) {
-  if (!snapshot || typeof snapshot !== "object") return snapshot;
-  const row = snapshot as Row;
-  if (!Array.isArray(row.members)) return snapshot;
-  return { ...row, members: row.members.map(member => {
-    if (!member || typeof member !== "object") return member;
-    const details = { ...member };
-    delete details.dateOfBirth;
-    delete details.verifiedAgeYears;
-    return details;
-  }) };
-}
-
 export async function GET(request: Request) {
   const context = await guardOwner();
   if (ownerGuardFailed(context)) return context;
   const section = new URL(request.url).searchParams.get("section") ?? "overview";
   const db = context.client;
   try {
+    if (section === "operations" || section === "departments") {
+      return publicJson({ data: await loadOversight(db, section === "departments") });
+    }
     if (section === "financial") {
       const ledger = await getAccountingLedger("owner");
       return publicJson({ data: ledger });
     }
-    if (section === "admins") {
-      const { data, error } = await db.from("user_accounts").select("id,email,name,role,active,account_status,recovery_required,phone,department,employee_reference,auth_version,created_at,updated_at").in("role", ["owner", "admin"]).order("created_at");
-      if (error) throw error;
-      return publicJson({ data });
-    }
+    if (section === "admins") return accessResponse(request, db, "owner");
     if (section === "roles") return publicJson({ data: { catalogue: ROLE_CAPABILITIES, ownerPrinciples: ["Broad executive visibility", "Admin and protected-role governance", "Critical policy authority", "Owner-level exception authorization", "No routine departmental execution", "No audit or financial-history bypass"] } });
     if (section === "policy") {
       const { data, error } = await db.from("hotel_operational_policies").select("*").eq("key", "default").single();
@@ -92,32 +81,41 @@ export async function GET(request: Request) {
         })),
       } });
     }
-    if (section === "audit" || section === "security") {
-      let query = db.from("audit_logs").select("id,user_id,action,entity_type,entity_id,before_data,after_data,ip_address,created_at").order("created_at", { ascending: false }).limit(150);
-      if (section === "security") query = query.or("action.ilike.admin_%,action.ilike.owner_%,action.ilike.%recovery%,action.ilike.%password%,action.ilike.%role%,action.ilike.%status%");
-      const { data, error } = await query;
-      if (error) throw error;
-      return publicJson({ data: data.map(row => row.action === "reservation_party_update"
-        ? { ...row, before_data: redactPartyAudit(row.before_data), after_data: redactPartyAudit(row.after_data) }
-        : row) });
-    }
+    if (section === "audit" || section === "security") return activityResponse(request, db, "owner", section);
     if (section === "exceptions") {
-      const { data, error } = await db.from("manager_approval_requests").select("id,request_type,related_entity_type,related_entity_id,reservation_id,department,severity,reason,requested_action,normal_policy_result,requested_by,requested_at,status,reviewed_by,reviewed_at,decision_reason,execution_status,executed_by,executed_at,version,authority_level,owner_escalated_by,owner_escalated_at,owner_escalation_reason,owner_reviewed_by,owner_reviewed_at").eq("authority_level", "owner").order("requested_at", { ascending: false }).limit(150);
-      if (error) throw error;
-      const rows = (data ?? []) as Row[];
-      const reservationIds = [...new Set(rows.map((row) => String(row.reservation_id || "")).filter(Boolean))];
-      const userIds = [...new Set(rows.flatMap((row) => [row.requested_by, row.owner_escalated_by, row.owner_reviewed_by].map((value) => String(value || ""))).filter(Boolean))];
-      const [reservations, users] = await Promise.all([
-        reservationIds.length ? db.from("reservations").select("id,confirmation_number,guest_name,room_type,room_number,check_in,check_out,status,payment_status").in("id", reservationIds) : Promise.resolve({ data: [] }),
-        userIds.length ? db.from("user_accounts").select("id,name,role").in("id", userIds) : Promise.resolve({ data: [] })
+      // Embed only the display fields. A bounded page never needs an unbounded IN list.
+      // The ungenerated client infers arrays even for these to-one foreign keys.
+      type Relation<T> = T | T[] | null;
+      const one = <T>(value: Relation<T>) => Array.isArray(value) ? value[0] : value;
+      type Person = Relation<{ name: string }>;
+      type Case = Row & {
+        stay: Relation<{ confirmation_number: string; guest_name: string; room_type: string; room_number: string | null;
+          check_in: string; check_out: string; status: string }>;
+        requester: Person; escalator: Person; reviewer: Person; executor: Person;
+      };
+      const [rows, timeZone] = await Promise.all([
+        readAllRows<Case>(() => db.from("manager_approval_requests").select(`
+          id,request_type,related_entity_type,related_entity_id,reservation_id,department,severity,reason,
+          requested_action,normal_policy_result,requested_by,requested_at,status,reviewed_by,reviewed_at,
+          decision_reason,execution_status,executed_by,executed_at,guest_accepted_at,version,authority_level,
+          owner_escalated_by,owner_escalated_at,owner_escalation_reason,owner_reviewed_by,owner_reviewed_at,
+          stay:reservations!reservation_id(confirmation_number,guest_name,room_type,room_number,check_in,check_out,status),
+          requester:user_accounts!requested_by(name),escalator:user_accounts!owner_escalated_by(name),
+          reviewer:user_accounts!owner_reviewed_by(name),executor:user_accounts!executed_by(name)
+        `).eq("authority_level", "owner")),
+        getBookingTimezone(),
       ]);
-      const enriched = rows.map((row) => {
-        const reservation = reservations.data?.find((item) => item.id === row.reservation_id);
-        const requester = users.data?.find((item) => item.id === row.requested_by);
-        const escalator = users.data?.find((item) => item.id === row.owner_escalated_by);
-        return { ...row, reservation_reference: reservation?.confirmation_number ?? row.reservation_id, guest_name: reservation?.guest_name ?? null, stay_dates: reservation ? `${reservation.check_in} to ${reservation.check_out}` : null, reservation_status: reservation?.status ?? null, requester_name: requester?.name ?? "Unknown", escalator_name: escalator?.name ?? "Unknown" };
+      const items = rows.map(({ stay: reservation, requester, escalator, reviewer, executor, ...row }) => {
+        const stay = one(reservation);
+        return {
+          ...row, reservation_reference: stay?.confirmation_number ?? row.reservation_id, guest_name: stay?.guest_name,
+          current_room: stay?.room_number, current_room_type: stay?.room_type, reservation_status: stay?.status,
+          stay_dates: stay ? stay.check_in + " to " + stay.check_out : null,
+          requester_name: one(requester)?.name, escalator_name: one(escalator)?.name, reviewer_name: one(reviewer)?.name,
+          executor_name: one(executor)?.name,
+        };
       });
-      return publicJson({ data: enriched });
+      return publicJson({ data: { items, timeZone, at: Date.now() } });
     }
 
     // Overview reads only what it reports: active/upcoming stays plus 90 days
@@ -168,8 +166,6 @@ export async function GET(request: Request) {
       management: { pending: approvals.filter((row) => row.status === "pending" && row.authority_level !== "owner").length, ownerEscalations: approvals.filter((row) => row.status === "pending" && row.authority_level === "owner").length }
     };
     const data = { timeZone, today, metrics: { occupancy: Math.round((occupied / Math.max(serviceableRooms.length, 1)) * 100), occupied, availableRooms: rooms.filter((row) => row.administratively_active !== false && row.status === "available" && row.housekeeping === "clean" && !blockedRoomIds.has(row.id)).length, blockedRooms: blockedRoomIds.size, outOfServiceRooms: blockedOrders.filter((row) => row.serviceability_impact === "out_of_service").length, overdueHousekeeping: overdueTasks.length, criticalMaintenance: departmentSummary.maintenance.critical, unresolvedEscalations: departmentSummary.guestService.escalated, activeStaff: users.filter((row) => row.role !== "guest" && row.active).length, inactiveStaff: users.filter((row) => row.role !== "guest" && !row.active).length, securityWarnings: users.filter((row) => row.recovery_required || row.account_status === "suspended").length, pendingOwnerExceptions: departmentSummary.management.ownerEscalations }, financial, trend, roleCounts, departmentSummary, risks: { blockedRooms: blockedOrders.slice(0, 20), overdueHousekeeping: overdueTasks.slice(0, 20), overdueGuestRequests: overdueRequests.slice(0, 20), criticalMaintenance: maintenance.filter((row) => activeMaintenance.has(String(row.status)) && ["urgent", "critical"].includes(String(row.priority || row.severity))).slice(0, 20) }, recentAudit: auditResult.data ?? [] };
-    if (section === "operations") return publicJson({ data: { metrics: data.metrics, departmentSummary, risks: data.risks, trend } });
-    if (section === "departments") return publicJson({ data: { departmentSummary, risks: data.risks } });
     return publicJson({ data });
   } catch {
     return publicJson({ error: "Unable to load executive governance data." }, { status: 500 });

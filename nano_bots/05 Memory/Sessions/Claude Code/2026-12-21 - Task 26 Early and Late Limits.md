@@ -4,7 +4,7 @@ Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Comm
 Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` are NOT applied to the hosted database.
 
 ## Done
-- Owner screen (Operating day & close): fee rule and approval limits for each kind, saved separately with a reason.
+- Owner screen (Operations Hub, Day close tab): fee rule and approval limits for each kind, saved separately with a reason.
 - Front Desk form: normal time, room check, fee, guest's answer, waiver, earlier requests.
 - Requests above a limit go to the Manager or the Owner through the existing approvals inbox.
 - The reminder email shows the approved early time.
@@ -25,6 +25,11 @@ Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_t
 - The overstay hold stops new sales only. It never refuses a deposit for a booking that already exists.
 - Alerts depend on an open HAVEN page. There is no timed job, email or text.
 
+## Local main merged into this branch (2026-12-22)
+- Merged local main `3d64ae30` (2P to 3D, plus promo codes and stay rules) into this branch with the Owner's go-ahead. Main itself was not changed.
+- Conflicts: `approval-context.tsx`, `night-audit-panel.tsx`, `owner-dashboard-client.tsx`, `guest-reminders.test.ts` and a notes file. Both sides kept.
+- The Owner's settings now sit in the Day close tab of the Operations Hub (Executive Operations in the Owner menu).
+
 ## Decisions
 - No hotel policy was chosen. Every limit and fee starts unset and bill posting starts off.
 - Staff can no longer file these two through the generic approval form.
@@ -42,6 +47,10 @@ Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_t
 - 2026-12-22, S5 finished in Edge on the production build: early check-in from request to check-in, "Room was not ready"
   (fee held, then waived or kept by a Manager), and waiver requests approved and rejected in Approvals. Desktop and phone size.
 - With nothing configured, checked in the database and on screen: no fee, no alert, no Front Desk approval, no room off sale.
+- 2026-12-22, after merging local main `3d64ae30`: 3,868 unit tests, 23 database suites, three replays, types, lint and production build pass.
+  Ten Edge checks on sample data pass: empty defaults, Owner settings, alerts for three roles, Promos & Stay Rules menus, and
+  the guest calendar's closed days and minimum stay on desktop and phone size. The S5 flows were not clicked through again.
+- The HAVEN AI pop-up can cover the buttons of the past checkout alert until it is dismissed.
 
 ## Not covered
 - A real phone or tablet. Phone checks used a phone-sized browser window.

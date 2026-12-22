@@ -14,6 +14,7 @@ const withoutSelfie = readFileSync("supabase/migrations/20261213050000_recovery_
 const requestRoute = readFileSync("app/api/password-reset/request/route.ts", "utf8");
 const verifyRoute = readFileSync("app/api/password-reset/verify/route.ts", "utf8");
 const adminSelfieRoute = readFileSync("app/api/admin/password-resets/[id]/selfie/route.ts", "utf8");
+const ledger = readFileSync("lib/reset-audit.ts", "utf8");
 const adminDataRoute = readFileSync("app/api/admin/data/route.ts", "utf8");
 
 describe("password reset audit migration", () => {
@@ -80,12 +81,14 @@ describe("self-service reset request and verification", () => {
 describe("admin reset audit surface", () => {
   it("serves reset attempts without storage paths", () => {
     expect(adminDataRoute).toContain('section==="password_resets"');
-    expect(adminDataRoute).toContain("has_selfie");
-    expect(adminDataRoute).toContain("password_reset_logs");
+    expect(adminDataRoute).toContain("resetAuditResponse(request,db)");
+    expect(ledger).toContain("has_selfie");
+    expect(ledger).toContain("password_reset_logs");
+    expect(ledger).not.toContain("...row");
   });
-  it("returns an empty list when the ledger table is not yet deployed", () => {
-    expect(adminDataRoute).toContain('error.code==="42P01"');
-    expect(adminDataRoute).toContain("return publicJson({data:[]})");
+  it("distinguishes an unavailable ledger from an empty list", () => {
+    expect(ledger).toContain('code === "42P01"');
+    expect(ledger).toContain('status: 503');
   });
   it("inspects selfies through short-lived signed URLs only", () => {
     expect(adminSelfieRoute).toContain("guardAdmin");

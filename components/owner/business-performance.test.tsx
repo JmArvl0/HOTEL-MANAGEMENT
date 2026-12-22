@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import BusinessPerformancePanel, { BusinessPerformanceView } from "./business-performance";
+import HotelCommandCenter from "@/components/manager/hotel-command-center";
+import { BusinessPerformanceView } from "./business-performance";
 import { businessPerformance, type PerformanceStay } from "@/lib/analytics/performance";
 
-vi.mock("recharts", async importOriginal => {
-  const actual = await importOriginal<typeof import("recharts")>();
-  return { ...actual, ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div style={{ width: 600, height: 220 }}>{children}</div> };
-});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const stay = (check_in: string, check_out: string, over: Partial<PerformanceStay> = {}): PerformanceStay => ({
@@ -21,8 +18,10 @@ const data = businessPerformance({
 describe("Owner business performance", () => {
   it("shows tonight's figures with change chips that never rely on color", () => {
     render(<BusinessPerformanceView data={data} onOpen={vi.fn()} />);
-    expect(screen.getByText("10%")).toBeTruthy();
-    expect(screen.getAllByText(/\+100% vs last week/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("10%").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("+100%").length).toBe(3);
+    fireEvent.click(screen.getByRole("button", { name: "Comparison period" }));
+    fireEvent.click(screen.getByRole("option", { name: "Same night last month" }));
     expect(screen.getAllByText(/No data vs last month/).length).toBeGreaterThan(0);
   });
 
@@ -30,6 +29,8 @@ describe("Owner business performance", () => {
     render(<BusinessPerformanceView data={data} onOpen={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "This month" }));
     expect(screen.getByRole("button", { name: "This month" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Comparison period" }));
+    fireEvent.click(screen.getByRole("option", { name: "Same days last year" }));
     expect(screen.getAllByText(/No data vs last year/).length).toBe(4);
   });
 
@@ -52,14 +53,49 @@ describe("Owner business performance", () => {
   });
 
   it("loads from the Owner route and offers a retry on error", async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce({ ok: false, json: async () => ({ error: "Business performance is temporarily unavailable." }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ data }) });
+    let fails = true;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === "/api/staff/command-center") return Response.json({}, { status: 503 });
+      return fails ? Response.json({}, { status: 503 }) : Response.json({ data });
+    });
     vi.stubGlobal("fetch", fetchMock);
-    render(<BusinessPerformancePanel onOpen={vi.fn()} />);
+    render(<HotelCommandCenter role="owner" onNavigate={vi.fn()} />);
     expect(screen.getByLabelText("Loading business performance")).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("temporarily unavailable"));
+    fails = false;
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => expect(screen.getByText("10%")).toBeTruthy());
-    expect(fetchMock).toHaveBeenCalledWith("/api/owner/performance", { cache: "no-store" });
+    await screen.findByRole("button", { name: "Room revenue details" });
+    expect(fetchMock).toHaveBeenCalledWith("/api/owner/performance", expect.objectContaining({ cache: "no-store" }));
+    fireEvent.click(screen.getByRole("button", { name: "This month" }));
+    fails = true;
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await screen.findByText(/last successful figures/);
+    expect(screen.getByRole("button", { name: "This month" }).getAttribute("aria-pressed")).toBe("true");
+    for (const url of ["/api/owner/performance", "/api/staff/command-center"]) {
+      expect(fetchMock.mock.calls.filter(([u]) => u === url)).toHaveLength(3);
+    }
+  });
+
+  it("keeps the selected date across views, separates zero from pre-history and resets on period change", () => {
+    render(<BusinessPerformanceView data={data} onOpen={vi.fn()} />);
+    const slider = screen.getByRole("slider", { name: "Revenue night" });
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(slider.getAttribute("aria-valuetext")).toContain("No data");
+    fireEvent.change(slider, { target: { value: "23" } });
+    expect(slider.getAttribute("aria-valuetext")).toContain("Dec 8, 2026");
+    fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
+    expect(screen.getByRole("button", { name: /^Dec 8, 2026/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /^Dec 7, 2026/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Trend" }));
+    expect(screen.getByRole("slider").getAttribute("aria-valuetext")).toContain("₱0 compared");
+    fireEvent.click(screen.getByRole("button", { name: "Last 90 days" }));
+    expect(screen.getByRole("slider").getAttribute("aria-valuenow") ?? screen.getByRole("slider").getAttribute("value")).toBe("89");
+  });
+
+  it("keeps empty history honest", () => {
+    const empty = businessPerformance({ today: data.today, rooms: 0, stays: [], earliest: null });
+    render(<BusinessPerformanceView data={empty} onOpen={vi.fn()} />);
+    expect(screen.getByText("No recorded history for the last 30 nights.")).toBeTruthy();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 });
