@@ -3,16 +3,21 @@
 import { useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CircleAlert, ExternalLink, Share2, X } from "lucide-react";
+import { CalendarCheck, CarFront, Check, CircleAlert, ExternalLink, MapPinCheck, Send, Share2, UserRoundCheck, X, type LucideIcon } from "lucide-react";
 import { RideMap } from "@/components/customer/ride-map";
 import { useRideSafety } from "@/components/customer/use-ride-safety";
 import { formatHotelDateTime, formatPeso, HOTEL_TIME_ZONE } from "@/lib/format";
 import { placeFromText, type Point } from "@/lib/ride-map";
-import { hotelInstant, isRideOver, pickupTiming, RIDE_STEPS, rideCopy, rideStage, type RideLegKey, type RideProgress } from "@/lib/ride-progress";
+import { hotelInstant, isRideOver, pickupTiming, RIDE_STEPS, rideCopy, rideStage, type RideLegKey, type RideProgress, type RideStage } from "@/lib/ride-progress";
 import { isAssignmentVisible, rideLegs, type CustomerTransportationRequest } from "@/lib/transportation-display";
 import "./ride-tracker.css";
 
-const clock = (value: string) => new Date(value).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: HOTEL_TIME_ZONE });
+// Shared formatters: creating one per step made each update noticeably slower.
+const clockFormat = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: HOTEL_TIME_ZONE });
+const dayFormat = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: HOTEL_TIME_ZONE });
+const clock = (value: string | number) => clockFormat.format(new Date(value));
+const day = (value: string | number) => dayFormat.format(new Date(value));
+const STEP_ICONS: Partial<Record<RideStage, LucideIcon>> = { requested: Send, accepted: CalendarCheck, assigned: UserRoundCheck, started: CarFront, completed: MapPinCheck };
 const shortPlace = (text: string) => /terminal\s*\d/i.exec(text)?.[0] ?? (text.split(",")[0].trim().slice(0, 28) || "Pickup");
 
 export function RideTracker({ request, progress, leg, hotel, guestName, onChange }: {
@@ -75,9 +80,12 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
       {RIDE_STEPS.map((step, index) => {
         const time = index <= at ? times[step.stage] : undefined;
         const state = index < at || stage === "completed" ? "done" : index === at ? "now" : "next";
+        const Icon = state === "done" && index < 4 ? Check : STEP_ICONS[step.stage] ?? Check;
         return <li key={step.stage} data-state={state} aria-current={state === "now" ? "step" : undefined}>
-          <strong>{step.label}</strong>
-          {time ? <time dateTime={time}>{clock(time)}</time> : index === 3 && pickup !== null && at < 3 ? <span>Pickup {clock(new Date(pickup).toISOString())}</span> : null}
+          <span className="rt-node" aria-hidden="true"><Icon /></span>
+          <strong>{step.label}{state === "now" && <em>Now</em>}</strong>
+          {time ? <time dateTime={time}><b>{clock(time)}</b> {day(time)}</time>
+            : index === 3 && pickup !== null && at < 3 ? <span><b>{clock(pickup)}</b> {day(pickup)} pickup</span> : null}
         </li>;
       })}
     </ol>}
