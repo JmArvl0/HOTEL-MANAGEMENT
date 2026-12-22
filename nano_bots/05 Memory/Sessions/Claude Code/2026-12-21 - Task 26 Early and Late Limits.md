@@ -1,6 +1,6 @@
 # 2026-12-21 - Task 26 Early and Late Limits
 
-Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Committed to the local branch on 2026-12-22. Not pushed, merged or deployed.
+Worktree `.worktrees/task-26-approval-limits`, from origin/main `15c25596`. Merged into local main on 2026-12-22. Not pushed or deployed.
 Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` are NOT applied to the hosted database.
 
 ## Done
@@ -57,10 +57,10 @@ Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_t
 - Staying past checkout without a request is never charged by itself.
 
 ## Still needed
-Separate go-ahead to push, merge, apply the migrations, deploy, and enter the policy values. Housekeeping's confirmed suite
+Separate go-ahead to push, apply the migrations, deploy, and enter the policy values. Housekeeping's confirmed suite
 cleaning time: 180 minutes is only a proposal in the plan. Do not enter it in HAVEN before that, because a saved time is used
 at once even while it is marked provisional.
 
 ## Next
-1. Review, then commit and merge with the Owner's go-ahead. Apply the migration before deploying the app:
+1. Agree the migration order with Task 31 (010000, 030000 and 040000 there; no shared tables or functions). Apply the migrations before deploying the app:
    the new reminder query reads `early_check_in_from`, and room search calls `stay_time_room_claims`.
