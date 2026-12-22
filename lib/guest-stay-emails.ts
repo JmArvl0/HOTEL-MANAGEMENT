@@ -27,6 +27,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { escapeEmailText, guestEmailHtml, type GuestEmailOptions } from "@/lib/email";
 import { deliverGuestEmail } from "@/lib/guest-email-delivery";
 import { formatPeso, formatStayDate } from "@/lib/format";
+import { bookedPromo } from "@/lib/promo-codes";
 import { roomPhotosFor } from "@/lib/room-images";
 import { after } from "next/server";
 
@@ -44,6 +45,8 @@ export interface StayEmailReservation {
   status: string;
   deposit_required: number | string | null;
   operational_policy_snapshot: Record<string, unknown> | null;
+  promo_snapshot?: unknown;
+  discount_amount?: number | string | null;
 }
 
 export interface StayEmailFolio {
@@ -62,12 +65,17 @@ export interface StayEmailMessage {
   ctaLabel?: string;
 }
 
-const STAY_COLUMNS = "id,guest_email,guest_name,confirmation_number,room_type,check_in,check_out,guests,status,deposit_required,operational_policy_snapshot";
+const STAY_COLUMNS = "id,guest_email,guest_name,confirmation_number,room_type,check_in,check_out,guests,status,deposit_required,operational_policy_snapshot,promo_snapshot,discount_amount";
 
 const policyTime = (snapshot: Record<string, unknown> | null, key: "checkInTime" | "checkOutTime") =>
   typeof snapshot?.[key] === "string" ? (snapshot[key] as string).slice(0, 5) : null;
 
 const greeting = (name: string | null) => (name?.trim() ? `Dear ${escapeEmailText(name.trim())},` : "Dear guest,");
+
+const promoRow = (reservation: StayEmailReservation) => {
+  const promo = bookedPromo(reservation);
+  return promo ? [detailRow("Promo savings", escapeEmailText(`${formatPeso(promo.discount)} with ${promo.code}`))] : [];
+};
 
 const guestsLabel = (guests: number) => `${guests} guest${guests !== 1 ? "s" : ""}`;
 
@@ -116,6 +124,7 @@ export function bookingConfirmationMessage(reservation: StayEmailReservation): S
     detailRow("Guests", escapeEmailText(guestsLabel(reservation.guests))),
     ...(checkInTime ? [detailRow("Check-in from", `${escapeEmailText(checkInTime)} on ${formatStayDate(reservation.check_in)}`)] : []),
     ...(checkOutTime ? [detailRow("Checkout by", `${escapeEmailText(checkOutTime)} on ${formatStayDate(reservation.check_out)}`)] : []),
+    ...promoRow(reservation),
     ...(deposit > 0 ? [detailRow("Deposit received", escapeEmailText(formatPeso(deposit)), true)] : []),
   ];
   const bodyHtml = `${paragraph(`${greeting(reservation.guest_name)}`)}
@@ -137,6 +146,7 @@ export function checkoutReceiptMessage(reservation: StayEmailReservation, folio:
     detailRow("Confirmation", `<span style="letter-spacing:.04em">${escapeEmailText(reservation.confirmation_number)}</span>`),
     detailRow("Room", escapeEmailText(reservation.room_type)),
     detailRow("Stay", `${formatStayDate(reservation.check_in)} to ${formatStayDate(reservation.check_out)}`),
+    ...promoRow(reservation),
     detailRow("Folio total", escapeEmailText(formatPeso(Number(folio.amount ?? 0)))),
     detailRow("Paid", escapeEmailText(formatPeso(Number(folio.paid ?? 0)))),
     detailRow("Balance", `<span style="color:#4f6b3a">Settled in full</span>`, true),

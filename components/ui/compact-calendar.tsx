@@ -30,7 +30,7 @@ type CalendarProps = {
   monthOnly?: boolean;
   allowed?: (value: string) => boolean;
   children?: ReactNode;
-  nightInfo?: (date: string) => { label: string; text: string; full: boolean };
+  nightInfo?: (date: string) => { label: string; text: ReactNode; full: boolean; disabled?: boolean; describedBy?: string };
 };
 
 export function CompactCalendar({
@@ -115,6 +115,7 @@ export function CompactCalendar({
         const night = nightInfo?.(date);
         return <button key={date} type="button" data-date={date} data-other={other || undefined}
           aria-current={date === today ? "date" : undefined} aria-label={longDay.format(utc(date)) + (night?.label || "")}
+          aria-disabled={night?.disabled} aria-describedby={night?.describedBy}
           aria-pressed={date === start || date === end} disabled={!canPick(date)} tabIndex={date === tabDate ? 0 : -1}
           className={[start && end && date > start && date < end ? "in-range" : "", night?.full ? "is-full" : ""].filter(Boolean).join(" ") || undefined}
           onKeyDown={event => {
@@ -127,6 +128,7 @@ export function CompactCalendar({
             focusDay(next);
           }}
           onClick={event => {
+            if (night?.disabled) return;
             if (other) onMonth(date.slice(0, 7));
             onPick(date);
             if (activeDate && !event.detail) focusDay();

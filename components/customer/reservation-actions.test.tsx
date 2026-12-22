@@ -115,6 +115,13 @@ describe("ReservationActions change modal", () => {
     expect(screen.getByRole("option", { name: /Deluxe King.*1 available/ })).toBeTruthy();
   });
 
+  it("says why the current room type can't take the new dates", async () => {
+    mockFetch((url) => url.includes("room-options") ? { notice: "Needs at least 3 nights for these dates.", data: [{ name: "Deluxe King", availableUnits: 1 }] } : {});
+    render(<ReservationActions {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    expect((await screen.findByText(/Needs at least 3 nights/)).textContent).toContain("Garden Twin: Needs at least 3 nights for these dates.");
+  });
+
   it("shows the current stay summary at the top of the modal", async () => {
     mockFetch(() => ({ data: [] }));
     render(<ReservationActions {...base} />);

@@ -12,6 +12,7 @@ import { BOOKING_QUOTE_CHANGED_MESSAGE } from "@/lib/error-messages";
 import { formatPeso } from "@/lib/format";
 import { isCalendarDate, normalizePhone } from "@/lib/input-validation";
 import type { AvailableRoomType } from "@/lib/booking";
+import { stayBlockMessage } from "@/lib/stay-rules";
 import styles from "./staff-booking-dialog.module.css";
 
 export type BookingSource = "Walk-In" | "Front Desk" | "Phone";
@@ -403,6 +404,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
             </div>
           </details>
         </>}
+        {step > 0 && selectedRoom?.stayBlock && <p className={styles.ruleNote} role="status"><strong>This stay is outside a stay rule.</strong> {stayBlockMessage(selectedRoom.stayBlock)} Guests can&apos;t book it online, but you can still continue.</p>}
         {step === 2 && !selectedRoom && <p role="alert">The hotel date changed. Review the stay and choose a room type again.</p>}
         {step === 2 && selectedRoom && <BookingReview guest={guestName} contact={[guestEmail, stayPhone || guestPhone].filter(Boolean).join(" · ")}
           dates={stayLabel} guests={party} source={source} room={selectedRoom} arrival={arrival} notes={notes} edit={locked ? undefined : moveTo} />}

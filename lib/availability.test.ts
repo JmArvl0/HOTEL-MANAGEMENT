@@ -58,6 +58,15 @@ describe("room-type availability arithmetic", () => {
     ], holds: [hold({ reservation_id: "converted" }), hold({ expires_at: NOW })] })).toBe(1);
   });
 
+  it("counts a late checkout only on the night the next guest would arrive, in the same room type", () => {
+    const lateCheckouts = [{ room_type: TYPE, night: "2026-09-15" }, { room_type: "Twin", night: "2026-09-15" }];
+    const free = (checkIn: string, checkOut: string) => countAvailableUnits(TYPE, { ...future, checkIn, checkOut }, { rooms: rooms(1), reservations: [], holds: [], lateCheckouts });
+    expect(free("2026-09-15", "2026-09-16")).toBe(0);
+    expect(free("2026-09-14", "2026-09-17")).toBe(0);
+    expect(free("2026-09-14", "2026-09-15")).toBe(1);
+    expect(free("2026-09-16", "2026-09-18")).toBe(1);
+  });
+
   it("sells every serviceable room when nothing is booked", () =>
     expect(count(future, { rooms: rooms(4) })).toBe(4));
 

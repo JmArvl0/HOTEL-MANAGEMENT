@@ -5,6 +5,7 @@ import { getCashDrawerShifts } from "@/lib/accounting";
 import { supabase } from "@/lib/supabase";
 import type { DailyReportSnapshot } from "@/lib/front-desk-reports";
 import type { HotelDocument } from "@/lib/hotel-document-pdf";
+import { bookedPromo } from "@/lib/promo-codes";
 
 type RecordData = Record<string, unknown>;
 const absent = "Not recorded";
@@ -37,13 +38,14 @@ export function isBookingConfirmationStatus(status: string) {
 export async function readBookingConfirmation(userId: string, reservationId: string): Promise<HotelDocument | null> {
   if (!supabase) return null;
   const reservation = exact(await supabase.from("reservations")
-    .select("id,confirmation_number,guest_name,room_type,check_in,check_out,guests,status,total,payment_method,operational_policy_snapshot")
+    .select("id,confirmation_number,guest_name,room_type,check_in,check_out,guests,status,total,payment_method,operational_policy_snapshot,promo_snapshot,discount_amount")
     .eq("id", reservationId).eq("user_id", userId).maybeSingle());
   if (!reservation || !isBookingConfirmationStatus(reservation.status)) return null;
   const deposits = exact(await supabase.from("payments").select("amount").eq("reservation_id", reservation.id)
     .eq("purpose", "reservation_deposit").eq("status", "paid"));
   const deposit = deposits?.length ? fromCentavos(deposits.reduce((sum, payment) => sum + toCentavos(Number(payment.amount)), 0)) : null;
   const bookedTotal = amount(reservation.total);
+  const promo = bookedPromo(reservation);
   const policy = operationalPolicyFromSnapshot(reservation.operational_policy_snapshot);
   const reference = display(reservation.confirmation_number, reservation.id);
   const nights = calculateNights(reservation.check_in, reservation.check_out);
@@ -55,7 +57,7 @@ export async function readBookingConfirmation(userId: string, reservationId: str
     ],
     sections: [
       { title: "Reservation details", table: { rows: [["Primary guest", display(reservation.guest_name)], ["Room type", display(reservation.room_type)], ["Party size", count(reservation.guests)], ["Nights", count(nights)]] } },
-      { title: "Booking payments", table: { rows: [["Booked stay total", withCurrency(bookedTotal)], ["Settled booking deposits", withCurrency(deposit)]] },
+      { title: "Booking payments", table: { rows: [["Booked stay total", withCurrency(bookedTotal)], ...(promo ? [[`Saved with promo ${promo.code}`, withCurrency(promo.discount)]] : []), ["Settled booking deposits", withCurrency(deposit)]] },
         totals: bookedTotal !== null && deposit !== null ? [{ label: "Booked stay total less deposits", value: withCurrency(fromCentavos(Math.max(0, toCentavos(bookedTotal) - toCentavos(deposit)))) }] : undefined },
       { title: "Before you arrive", note: [
         policy.validIdRequired ? "Bring your booking reference and a valid government-issued photo ID for check-in." : "Have your booking reference ready for check-in.",

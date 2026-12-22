@@ -1,5 +1,27 @@
 # Current Status
 
+## Live, policy off: Task 26, early check-in and late checkout limits (2026-12-21)
+
+Worktree `.worktrees/task-26-approval-limits`, branch `task-26-approval-limits`, merged into local main on 2026-12-22
+with the Owner's go-ahead. The Owner deployed main `850e13fd` the same day (production, 23:41 PHT). Public pages and the
+signed-out API answers were checked live; signed-in staff screens were not. Migrations `20261221020000_stay_time_approval_limits` and `20261221050000_stay_time_policy` are
+APPLIED to the hosted database (ledger 202, checked: functions match, every setting empty).
+Rollback outside the repo: `HAVEN-db-backups/rollback-functions-before-20261221020000.sql`.
+The approved policy is built (percentage fee, cleaning time per type, past checkout alerts, waivers) but every
+setting is empty, so nothing is active. A late checkout now also counts against
+its room type, so the last room cannot be sold twice. Waiting for: a signed-in check on a real phone or tablet, and turning the settings on, with
+its own go-ahead, and Housekeeping's suite cleaning times. Plan: `docs/plans/stay-time-policy-implementation-plan.md`. Details:
+[[2026-12-21 - Task 26 Early and Late Limits]].
+
+## Merged and migrated: Tasks 24 and 25, promo codes and stay rules (2026-12-21)
+
+Merged to main (`569e04df`). Migrations `20261220010000_promo_codes` and `20261220020000_stay_rules` are APPLIED
+to the hosted database (ledger 199). Function rollback saved outside the repo in `HAVEN-db-backups/rollback-functions-before-20261220010000.sql`.
+NOT deployed to the live site yet: waiting for the owner. The live database password was exposed in a session log on
+2026-12-21 and still needs rotating by the owner. Main CI: database job green after the housekeeping test was made to use
+the hotel date; `hotel-browser-smoke` fails since `8a042618` (room rack card "Room 701" not found), not from this merge.
+Details: [[2026-12-20 - Task 24 Promo Codes]], [[2026-12-20 - Task 25 Stay Rules]].
+
 ## Merged to main, not deployed: plan tasks 13-18, 22, 23, 35-40 (2026-12-20)
 
 Main `741e25b0` has every task branch listed in [[2026-12-19 - Plan Tasks 13-40 Branches]], merged with the

@@ -27,6 +27,8 @@ export interface ReminderReservation {
   status: string;
   guests: number;
   early_check_in_approved_until: string | null;
+  /** The time an approved early check-in opens. Older approvals only have approved_until. */
+  early_check_in_from: string | null;
   operational_policy_snapshot: Record<string, unknown> | null;
 }
 
@@ -57,7 +59,7 @@ export async function runGuestReminders(tomorrow: string | undefined = undefined
   const summary = { preArrival: { sent: 0, skipped: 0, error: 0 }, preDeparture: { sent: 0, skipped: 0, error: 0 } };
   if (!supabase) return { tomorrow, ...summary };
 
-  const columns = "id,user_id,guest_email,guest_name,confirmation_number,room_type,room_number,check_in,check_out,guests,status,early_check_in_approved_until,operational_policy_snapshot";
+  const columns = "id,user_id,guest_email,guest_name,confirmation_number,room_type,room_number,check_in,check_out,guests,status,early_check_in_approved_until,early_check_in_from,operational_policy_snapshot";
   const [arrivals, departures, policy] = await Promise.all([
     supabase.from("reservations").select(columns).eq("status", "confirmed").eq("check_in", tomorrow),
     supabase.from("reservations").select(columns).eq("status", "checked_in").eq("check_out", tomorrow),
@@ -121,11 +123,11 @@ async function sendReminder(
   kind: ReminderKind,
   message: { subject: string; heading: string; bodyHtml: string; notification: { type: NotificationType; title: string; detail: string } }, tomorrow: string, retryFailed: boolean
 ): Promise<Outcome> {
-  const checked = await supabase!.from("reservations").select("status,check_in,check_out,guest_email,room_type,room_number,early_check_in_approved_until")
+  const checked = await supabase!.from("reservations").select("status,check_in,check_out,guest_email,room_type,room_number,early_check_in_approved_until,early_check_in_from")
     .eq("id", row.id).maybeSingle();
   if (checked.error) return "error";
   const current = checked.data as ReminderReservation | null;
-  if (!current || current.guest_email !== row.guest_email || current.room_type !== row.room_type || current.room_number !== row.room_number || current.early_check_in_approved_until !== row.early_check_in_approved_until ||
+  if (!current || current.guest_email !== row.guest_email || current.room_type !== row.room_type || current.room_number !== row.room_number || current.early_check_in_approved_until !== row.early_check_in_approved_until || current.early_check_in_from !== row.early_check_in_from ||
       !(kind === "pre_arrival" ? isPreArrivalTarget(current, tomorrow) : isPreDepartureTarget(current, tomorrow))) return "skipped";
   const previous = await supabase!.from("guest_reminder_deliveries").select("id")
     .eq("reservation_id", row.id).eq("kind", kind).eq("status", "sent")
@@ -147,7 +149,7 @@ const rideLine = (ride?: { service_type: string; pickup_time: string | null }) =
 function arrivalBody(row: ReminderReservation, currentPolicy: Record<string, unknown>, ride?: { service_type: string; pickup_time: string | null }) {
   const checkInTime = policyTime(row.operational_policy_snapshot, "checkInTime") ?? policyTime(currentPolicy, "checkInTime") ?? "14:00";
   const early = row.early_check_in_approved_until
-    ? `<tr><td style="color:#8a8a8a">Early check-in</td><td>Approved — from <strong>${new Date(row.early_check_in_approved_until).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}</strong></td></tr>`
+    ? `<tr><td style="color:#8a8a8a">Early check-in</td><td>Approved — from <strong>${new Date(row.early_check_in_from ?? row.early_check_in_approved_until).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" })}</strong></td></tr>`
     : "";
   return `<p>See you tomorrow. Here is everything you need for a smooth arrival.</p>
 <table style="font-size:14px;line-height:1.8">

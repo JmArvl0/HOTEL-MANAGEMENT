@@ -366,7 +366,7 @@ export async function getCustomerOverview(userId: string) {
 export async function getCustomerReservationDetail(userId:string,id:string){
  const client = supabase;
  if(!client)return null;await client.rpc("expire_booking_holds");
- const{data:reservation,error:reservationError}=await client.from("reservations").select("id,confirmation_number,guest_id,guest_name,guest_email,room_type,room_number,check_in,check_out,guests,status,total,deposit,deposit_required,deposit_policy_snapshot,operational_policy_snapshot,amenity_snapshot,breakfast_snapshot,payment_due_at,payment_status,payment_method,source,special_requests,request_options,transport_lines,transportation_preferences,expected_arrival,cancellation_reason,identity_status,checked_out_at,created_at").eq("id",id).eq("user_id",userId).maybeSingle();
+ const{data:reservation,error:reservationError}=await client.from("reservations").select("id,confirmation_number,guest_id,guest_name,guest_email,room_type,room_number,check_in,check_out,guests,status,total,deposit,deposit_required,deposit_policy_snapshot,operational_policy_snapshot,amenity_snapshot,breakfast_snapshot,promo_snapshot,discount_amount,payment_due_at,payment_status,payment_method,source,special_requests,request_options,transport_lines,transportation_preferences,expected_arrival,cancellation_reason,identity_status,checked_out_at,created_at").eq("id",id).eq("user_id",userId).maybeSingle();
  if(reservationError)throw new Error("Could not load reservation details.",{cause:reservationError});
  if(!reservation)return null;
  const [invoiceResult,guestResult,refunds,changeRequests]=await Promise.all([

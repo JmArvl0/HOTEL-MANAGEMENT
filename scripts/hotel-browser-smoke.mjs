@@ -114,7 +114,7 @@ async function checkRackBadge(page) {
   assert.equal(await roomManagement.count(), 1, `Room Management is present in Front Office (${await navigation.innerText()})`);
   await roomManagement.click({ timeout: 10000 });
   const card = page.locator("article").filter({ has: page.getByRole("heading", { name: "Room 701" }) });
-  const badge = card.locator('[data-status="available"]').first();
+  const badge = card.locator('.room-condition[data-state="available"]').first();
   await badge.waitFor();
   assert.equal(await card.locator(".room-type.rt-ocean").count(), 1, "Room type retains its catalog color class");
   const contrast = await badge.evaluate(element => {
@@ -172,12 +172,12 @@ try {
         const page = await context.newPage();
         assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
         await page.getByRole("main").waitFor();
-        assert.equal(await page.getByRole("heading", { name: "Your governance desk." }).count(), 0);
+        assert.equal(await page.getByRole("heading", { name: "Haven Command" }).count(), 0);
       }
       if (role === "admin") {
         const page = await context.newPage();
         assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
-        await page.getByRole("heading", { name: "Your governance desk." }).waitFor();
+        await page.getByRole("heading", { name: "Haven Command" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Review queue" }).count(), 1);
         assert.equal((await context.request.get("/api/admin/data?section=system")).status(), 200);
         if (artifacts) {

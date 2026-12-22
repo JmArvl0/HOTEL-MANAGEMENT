@@ -12,6 +12,7 @@ import {OperationsConfirm} from "./operations-confirm";
 import FinanceCloseHistory from "./finance-close-history";
 import OperatingDayCoverage from "@/components/owner/operating-day-coverage";
 import ManagerCorrectionLimit from "@/components/owner/manager-correction-limit";
+import StayTimeSettingsPanel from "@/components/owner/stay-time-settings";
 import FinanceHandoffsPanel from "@/components/owner/finance-handoffs-panel";
 
 // Plain-language close checks: what is wrong and who fixes it. Unknown codes fall back
@@ -65,6 +66,6 @@ export default function NightAuditPanel({role,onReservation,onCash,onFolios,read
  {!readOnly&&role==="manager"&&data.canManage===false&&<p>Only the Owner or the assigned main and backup day-close Managers can close the day. Ask the Owner to assign you.</p>}{canManage&&<div className="ops-signoff"><label className="hotel-ops-check"><input type="checkbox" disabled={busy||!!data.blockers.length} checked={reviewed} onChange={e=>setReviewed(e.target.checked)} />I reviewed the assessment, ledger and carry-forward work.</label><button className="si-button primary" disabled={busy||!reviewed||data.blockers.length>0} onClick={()=>setConfirm(true)}>Close operating day</button></div>}
  {role==="owner"&&!readOnly ? <FinanceCloseHistory closes={data.recentCloses??[]} /> : role!=="front_desk"&&data.recentCloses?.length>0&&<><h3>Immutable close history</h3><ul className="hotel-ops-list">{data.recentCloses.map(c=><li key={c.business_date}><strong>{c.business_date} · Closed</strong><span>Booked accrual {c.snapshot.roomAccrual===null?"Unresolved":formatPeso(c.snapshot.roomAccrual)} · Receipts {formatPeso(c.snapshot.received)} · Refunds {formatPeso(c.snapshot.refunds)}</span><small>{formatHotelDateTime(c.closed_at)} PHT</small></li>)}</ul></>}
  </>:data?<><p>Operating-day tracking is not active. Existing real-time booking and security clocks continue normally.</p>{!readOnly&&role==="manager"&&data.canManage===false&&<p>Ask the Owner to assign you as a main or backup day-close Manager to start tracking.</p>}{canManage&&(activation?<><p>Start with the current hotel-local date. Historical records retain their original dates.</p><button className="btn btn-accent" disabled={busy} onClick={()=>void activate()}>Confirm tracking activation</button></>:<button className="btn btn-soft" onClick={()=>setActivation(true)}>Start operating-day tracking</button>)}</>:null}
- {role==="owner"&&!readOnly&&<><OperatingDayCoverage/><ManagerCorrectionLimit/><FinanceHandoffsPanel/></>}
+ {role==="owner"&&!readOnly&&<><OperatingDayCoverage/><ManagerCorrectionLimit/><StayTimeSettingsPanel/><FinanceHandoffsPanel/></>}
  <div className="btn-row">{!loading&&!loadError&&data?.active&&<DownloadMenu label="Download operating-day report" actions={[printDownload]} alignStart />}</div></section>;
 }

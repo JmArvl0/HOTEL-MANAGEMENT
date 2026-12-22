@@ -4,6 +4,7 @@ import { formatDetail, waitingSince } from "@/lib/approval-display";
 import { approvalLabel, type ApprovalCommand, type ApprovalRow } from "@/lib/approval-workflow";
 import { cashCountVariance, cashMoney } from "@/lib/cash-shift-display";
 import { formatHotelDateTime, formatStayDate, HOTEL_TIME_ZONE } from "@/lib/format";
+import { clockLabel, feeOutcomeLabel, stayTimeLength } from "@/lib/stay-time";
 import { financialDifference, roomTypeChangeReasonLabel } from "@/lib/room-type-change-reasons";
 
 const date = (value: string) => value && Number.isFinite(Date.parse(value)) ? formatStayDate(value) : "—";
@@ -34,6 +35,22 @@ export function ChangeSummary({ row, timeZone = HOTEL_TIME_ZONE }: { row: Approv
   if (type === "late_checkout" || type === "early_check_in") {
     const late = type === "late_checkout";
     const original = late ? policy?.policySnapshot?.checkOutTime : policy?.policySnapshot?.checkInTime;
+    const terms = proposal.stayTime;
+    if (terms) return <>
+      <dl className="ap-compare">
+        <div><dt>Normal {late ? "checkout" : "check-in"}</dt><dd>{clockLabel(terms.standardTime)}</dd></div>
+        <div><dt>Requested time</dt><dd>{clockLabel(terms.time)} ({stayTimeLength(terms.minutes)} {late ? "late" : "early"})</dd></div>
+      </dl>
+      <dl className="ap-values">
+        {terms.roomNumber && <div><dt>Room at request</dt><dd>Room {terms.roomNumber}</dd></div>}
+        <div><dt>Fee</dt><dd>{terms.feeAmount > 0 && <><strong>{cashMoney(terms.feeAmount)}</strong> · </>}{feeOutcomeLabel[terms.feeOutcome]}</dd></div>
+        {Number(terms.waivedAmount) > 0 && <div><dt>Guest agreed to pay</dt><dd>{cashMoney(terms.feeAmount - Number(terms.waivedAmount))}</dd></div>}
+        {terms.waiverReason && <div><dt>Why waive it</dt><dd>{terms.waiverReason}</dd></div>}
+      </dl>
+      {terms.feeAmount > 0 && <p className="ap-muted">{terms.feeOutcome === "waiver_requested" ? `Approving this also waives ${cashMoney(terms.waivedAmount ?? terms.feeAmount)} of the fee.` : terms.postToBill ? "The fee goes on the guest bill once this is used." : "The fee is recorded only. It is not added to the bill."}</p>}
+      {terms.feeState === "no_rate" && <p className="ap-muted">This booking has no saved nightly rate, so nothing will be charged.</p>}
+      <p className="ap-muted">The room is checked again when this is approved and when it is applied.</p>
+    </>;
     const requested = late ? proposal.requestedUntil : proposal.requestedTime;
     return <dl className="ap-compare">
       <div><dt>Standard {late ? "checkout" : "check-in"}</dt><dd>{original?.slice(0, 5) || "Not recorded"}</dd></div>

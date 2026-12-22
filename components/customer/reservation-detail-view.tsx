@@ -13,6 +13,7 @@ import {
   CheckCircle2, ChevronDown, CircleAlert, ClipboardCheck, Clock3, CreditCard,
   FileText, HelpCircle, Info, ReceiptText, RotateCcw,
 } from "lucide-react";
+import type { AppliedPromo } from "@/lib/promo-codes";
 import { formatPeso } from "@/lib/format";
 import { CheckInQr, CheckInQrExpired } from "@/components/customer/check-in-qr";
 import { ReservationActions } from "@/components/customer/reservation-actions";
@@ -60,6 +61,7 @@ export type ReservationDetailViewData = {
   checkOutTime: string;
   transportLines: { name: string; price: number; note?: string | null }[];
   breakfastLines?: { label: string; amount: number }[];
+  promo?: AppliedPromo | null;
   breakfastIncluded?: boolean;
   policyText: string;
   policyItems?: PolicyItem[];
@@ -390,6 +392,10 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
             {formatPeso(closed ? money.stayTotal : money.nightly * data.nights)}
           </DetailRow>
           {!closed && data.breakfastLines?.map(line => <DetailRow key={line.label} term={line.label}>{line.amount ? formatPeso(line.amount) : "Included"}</DetailRow>)}
+          {!closed && data.promo && <>
+            <DetailRow term={`Promo ${data.promo.code}`}>{formatPeso(-data.promo.discount)}</DetailRow>
+            <DetailRow term="Stay total">{formatPeso(money.stayTotal)}</DetailRow>
+          </>}
           {money.stayTotal !== money.folioTotal && !closed && <DetailRow term="Total after adjustments">{formatPeso(money.folioTotal)}</DetailRow>}
           {!!money.creditBalance && <DetailRow term="Refundable credit">{formatPeso(money.creditBalance)}</DetailRow>}
           {collected != null && <DetailRow term={closed ? "Original payments" : "Amount paid"}>{formatPeso(collected)}</DetailRow>}

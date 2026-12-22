@@ -9,6 +9,7 @@ import { BookingReference } from "@/components/booking/booking-reference";
 import { verifiedReceipt, VerifiedPaymentReceipt } from "@/components/booking/verified-payment-receipt";
 import { displayTime, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
 import { formatStayDate } from "@/lib/format";
+import { bookedPromo } from "@/lib/promo-codes";
 import { summarizeCollections } from "@/lib/accounting";
 import { isBookingConfirmationStatus } from "@/lib/hotel-document-data";
 import { BreakfastEntry } from "@/components/customer/breakfast-entry";
@@ -68,6 +69,7 @@ export default async function ConfirmationPage({
   const review = xendit && supabase ? await supabase.rpc("guest_xendit_review_status", { p_reservation: reservation.id, p_guest: session.user.id }) : null;
   const paymentUnderReview = review?.data === true;
   const stayTotal = Number(reservation.total);
+  const promo = bookedPromo(reservation);
   const paidInFull = xendit && stayTotal > 0 && finance.paid >= stayTotal;
   const terminal = reservation.status === "cancelled" || reservation.status === "no_show";
   const collections = terminal ? summarizeCollections(reservation.payments) : null;
@@ -220,6 +222,10 @@ export default async function ConfirmationPage({
                 <dt>Folio total</dt>
                 <dd>{formatPeso(finance.total)}</dd>
               </div>
+              {promo && !terminal && <div>
+                <dt>Saved with {promo.code}</dt>
+                <dd>{formatPeso(promo.discount)}</dd>
+              </div>}
               {!terminal && <div>
                 <dt>Required deposit</dt>
                 <dd>{formatPeso(reservation.deposit_required ?? 0)}</dd>

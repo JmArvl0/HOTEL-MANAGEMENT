@@ -1470,3 +1470,23 @@ Management cards, the Guest Requests queue/detail, and Transportation with
 real local records at a 964px browser width. Other role-specific screens and
 print layouts still need a manual visual pass. See the restoration plan and
 Codex session record for verification details.
+
+## 24. Promo codes
+
+- **Guest details:** a quiet "Have a promo code?" button opens one field with Apply. Once applied it becomes
+  a chip with the code, the offer and Remove. The stay summary then adds Room charge and Promo lines above the
+  total, and the same two lines follow the booking to review, payment, confirmation, the guest reservation,
+  receipts and staff views. A refusal is one plain sentence under the field.
+- **Staff screen:** rows, not a wide table, because each code reads as a sentence. Codes waiting for approval
+  come first. The form ends with that same sentence, updated as the Manager types.
+- Text inside a header button that also has an icon needs its own `<span>`; bare text hides on phones.
+
+## 25. Stay rules
+
+- **Calendar:** a closed check-in date has light hatching, a small calendar icon and one line under the month:
+  "No check-in on these days. You can stay through them." It uses `aria-disabled`, so it stays focusable and a
+  screen reader hears why. "Full" keeps its own look. After check-in is chosen, "Minimum 3 nights" joins the
+  prompt and check-out dates that are too early are dimmed.
+- **Room cards:** the chip says "Date limit", an amber line gives the reason and the main button is Change dates.
+- **Staff:** Promo codes and Stay rules share one menu item with two tabs and one list and form
+  (`approval-panel.tsx`, `approval-form.tsx`). Use these for the next thing a Manager proposes and the Owner approves.

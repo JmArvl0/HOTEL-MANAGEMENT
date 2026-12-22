@@ -54,7 +54,9 @@ try {
   for (const role of ["housekeeping", "maintenance"]) {
     await assert.rejects(file(role, "early_check_in"), /APPROVAL_REQUEST_FORBIDDEN/);
   }
-  const arrival = await file("front_desk", "early_check_in", { p_department: "accounting" });
+  // Early check-in and late checkout have their own form: scripts/stay-time-limits-db-test.mjs.
+  await assert.rejects(file("front_desk", "early_check_in"), /STAY_TIME_FORM_REQUIRED/);
+  const arrival = await file("front_desk", "guest_compensation", { p_department: "accounting", p_requested_action: { amount: 1 } });
   assert.equal((await approval(arrival)).department, "front_desk");
   await assert.rejects(review("front_desk", arrival), /FORBIDDEN/);
   await review("manager", arrival);

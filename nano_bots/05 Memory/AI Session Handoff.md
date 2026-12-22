@@ -28,6 +28,16 @@
 
 [[2026-12-22 - Haven Governance 3G]] replaces the Admin Reports section with the approved Option A. Focused tests, typecheck and scoped lint passed, plus offline sample checks at 320–1180 px. Full suite, production build and signed-in checks remain open.
 
+## Early and late limits, Task 26 (2026-12-21, local)
+
+Owner-set limits and fee rules, one Front Desk form for early check-in and late checkout, and server checks.
+The approved policy (percentage fee, cleaning times, past checkout alerts, waivers) is built, with every setting empty.
+Live since 2026-12-22 (`850e13fd`), with every setting empty. See [[2026-12-21 - Task 26 Early and Late Limits]].
+
+## Haven main reconciliation
+
+[[2026-12-22 - Haven main reconciliation]] combines local 6f585066 with GitHub e56fa48e. The shared compact booking calendar enforces stay rules. The three dashboards retain the authorized Promos & Stay Rules entry. The merged migration set matches the incoming main branch. No database changes or deployment.
+
 ## Haven Studio and Explore (local)
 
 [[2026-12-22 - Haven Studio and Explore]] follows 3A–3B commit 0d1529ca. Website Content and Location & Places now include publication checks, section previews, map/list selection and pin impact review. Isolated sample verification only. Keep concurrent transportation changes out of any 3C–3D commit.
