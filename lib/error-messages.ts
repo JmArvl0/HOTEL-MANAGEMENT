@@ -8,6 +8,18 @@ export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replac
 export const GROUP_PAYMENT_PENDING_MESSAGE = "These rooms share one unpaid online payment. Cancel all rooms together.";
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  "This record is being sent to Finance right now. Wait a minute, then try again.": "This record is being sent to Finance right now. Wait a minute, then try again.",
+  "This message is no longer in the list. Refresh and try again.": "This message is no longer in the list. Refresh and try again.",
+  "This message was already handled. The list shows its latest state.": "This message was already handled. The list shows its latest state.",
+  "This message changed since you opened it. Review it again.": "This message changed since you opened it. Review it again.",
+  "Finance messages can't be skipped.": "Finance messages can't be skipped.",
+  "This message reached 100 tries and can't be tried again.": "This message reached 100 tries and can't be tried again.",
+  "Enter a reason of 3 to 500 characters.": "Enter a reason of 3 to 500 characters.",
+  "The integration status could not be loaded. Try again shortly.": "The integration status could not be loaded. Try again shortly.",
+  "This request was already used with different details. Close this window and start again.": "This request was already used with different details. Close this window and start again.",
+  "Only the Owner can skip a message.": "Only the Owner can skip a message.",
+  "Only an active Admin or Owner can review integration messages.": "Only an active Admin or Owner can review integration messages.",
+  "We couldn't confirm this change. Try again with the same reason. It won't be done twice.": "We couldn't confirm this change. Try again with the same reason. It won't be done twice.",
   "You already have rooms on hold. Finish or cancel one of those bookings first.": "You already have rooms on hold. Finish or cancel one of those bookings first.",
   "Some photos still need cleanup. Please try again.": "Some photos still need cleanup. Please try again.",
   "We couldn't check the photos for cleanup. Please try again.": "We couldn't check the photos for cleanup. Please try again.",

@@ -69,6 +69,13 @@ describe("Owner stand-in records Finance outcomes", () => {
     expect(response.status).toBe(409);
     expect((await response.json()).error).not.toContain("internal context");
   });
+
+  it("asks the Owner to wait while the record is being sent to Finance", async () => {
+    boundary.rpc.mockResolvedValueOnce({ data: null, error: { message: "FINANCE_HANDOFF_SENDING" } });
+    const response = await ownerOutcome.POST(post({ status: "paid", reference: "PAYOUT-1", idempotencyKey: key }), params);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toBe("This record is being sent to Finance right now. Wait a minute, then try again.");
+  });
 });
 
 describe("Finance inbound placeholder", () => {

@@ -1,5 +1,15 @@
 # Current Status
 
+## Tasks 31 and 34, integration outbox and Integration Status page (2026-12-23)
+
+Merged to main as `14d490f0` with the Owner's go-ahead; CI passed on that commit. Migrations `20261221030000_integration_outbox`
+and `20261221040000_integration_outbox_review` are APPLIED to the hosted database (ledger 204, functions match the repo, outbox
+empty, other counts unchanged). Rollback outside the repo: `HAVEN-db-backups/rollback-functions-before-20261221030000.sql`.
+NOT deployed to the live site yet: waiting for the Owner. The signed-in page was not checked with real data.
+A refund that is already paid is no longer sent to Finance.
+Mock transports only; Finance stays disconnected (no `FINANCE_HANDOFF_TOKEN`).
+Details: [[2026-12-21 - Task 31 Integration Outbox]], [[2026-12-21 - Task 34 Integration Queue]].
+
 ## Live, policy off: Task 26, early check-in and late checkout limits (2026-12-21)
 
 Worktree `.worktrees/task-26-approval-limits`, branch `task-26-approval-limits`, merged into local main on 2026-12-22
