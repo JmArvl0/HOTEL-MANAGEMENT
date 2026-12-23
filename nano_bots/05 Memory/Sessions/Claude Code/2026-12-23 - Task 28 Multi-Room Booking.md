@@ -27,3 +27,6 @@ Branch `task-28-multi-room-booking`, with main `16cbe0ac` merged in. Not merged 
 1. The Owner reviews the screens.
 2. Apply the migration with the Owner's go-ahead, then merge and deploy.
 3. Make one sandbox booking of 2 rooms and cancel one of them.
+
+## Release
+- 2026-12-23: the migration was applied to the hosted database and the code merged to main, with the Owner's go-ahead. Earlier lines in this note that say it is not applied or not merged describe the time before that. Not deployed.

@@ -30,3 +30,6 @@ Apply the migration, then deploy the app, then do the first close.
 
 ## Follow-up
 - Combined with Task 28 on branch `task-28-multi-room-booking`. Both migrations compared function text with their own line endings and stopped with `Unexpected definition` when the file was saved with Windows line endings. They now ignore carriage returns, checked with LF and CRLF copies.
+
+## Release
+- 2026-12-23: the migration was applied to the hosted database and the code merged to main, with the Owner's go-ahead. Earlier lines in this note that say it is not applied or not merged describe the time before that. Not deployed.
