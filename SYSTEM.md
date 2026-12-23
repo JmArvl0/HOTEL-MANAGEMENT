@@ -1921,7 +1921,8 @@ being open unassigned work. Applying one still routes through the audited
 `housekeeping_assign_task` RPC via `POST /api/housekeeping/tasks/[id]/assign`: Housekeeping
 self-assigns ("Assign to me" — the RPC's `SELF_ASSIGNMENT_ONLY` rule unchanged), the Owner assigns
 the suggested teammate, and the Manager — who has no assign authority — sees the plan read-only and
-acts through Prioritize. This suggestion endpoint remains advisory. The separate,
+acts through Prioritize. The staff dashboard reads it only while Housekeeping's queue is open.
+This suggestion endpoint remains advisory. The separate,
 explicitly enabled Workforce checkout-assignment path below can assign checkout
 cleaning automatically.
 
@@ -2686,7 +2687,8 @@ Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / Al
 informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Awaiting
 review, Needs revision, Acknowledged and Total reports control the status filter directly). The **admin
 governance modules** follow the same pattern: Users & Staff (Active / Setup pending / Suspended /
-Recovery required clickable onto the selects), Room Configuration (Administratively
+Recovery required clickable onto the selects, one state per account from `accountState` in `lib/access.ts`,
+as in Haven Governance and the Admin and Owner attention counts), Room Configuration (Administratively
 inactive and Rooms on record control the status filter, Room types and Floors
 informational). Admin Reports uses the Haven Governance layout instead of summary cards.
 Reference/summary
@@ -2977,6 +2979,11 @@ Hotel Operations panel remains accessible under the operations overview.
   capacity, active statuses, critical severity or urgent priority and explicit request
   deadlines. Turnover age applies to open room care. A guest request falls back to
   elapsed time only when no due time was recorded.
+- `countOpenRequests` there is the one rule for open guest requests on the command center, the
+  Manager dashboard and the menu badges: everything a guest sent together (`batch_id`) is one request, and
+  the command center also names the number of items. The Guest Requests page uses the same grouping
+  and the same late limit (due time, else the policy's `guest_request_overdue_minutes`). Oversight lists
+  single items and says so.
 - A blocked room counts once. Orders remain distinct. Room impact groups by active
   room ID with a room-number fallback for orders and tasks without an ID. Stays use
   assigned IDs, and requests link through checked-in stays. No guest identity is needed.
@@ -4069,6 +4076,10 @@ bearer (§7.13, §11); mid-day prediction refresh happens through the Manager's
 [Refresh predictions] button. The local GitHub Actions CI workflow installs locked
 dependencies, generates Next.js route types, and runs typecheck, lint, tests, and
 build on push and pull request.
+
+**Staff dashboard sections.** `components/manager/section-source.ts` names where each section's
+records come from. The dashboard keeps the section that loaded the rows, ledger or error beside them and
+shows loading until the open section's own answer arrives, so a page never receives another page's records.
 
 **Error monitoring and uptime (Task 35, 2026-12-19).** `instrumentation.ts`
 (`onRequestError`) sends every server request error, and the browser error boundaries

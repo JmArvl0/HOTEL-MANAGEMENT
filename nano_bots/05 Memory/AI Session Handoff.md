@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Live check fixes, second round (pushed branch)
+
+[[2026-12-23 - Live Check Fixes 2]]: branch `fix-live-check-2`, no migration, not merged. Next: merge and deploy with the Owner's go-ahead, then check the signed-in pages and read the `[ai]` log lines for the HAVEN AI failure.
+
 ## Nightly room charges, Task 30 (pushed branch)
 
 [[2026-12-23 - Task 30 Nightly Room Charges]]: branch `task-30-room-charge-posting`, one new migration, not merged or applied. Next: the owner's go-ahead to merge, apply the migration, then deploy, in that order.

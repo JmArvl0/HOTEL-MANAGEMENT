@@ -1,5 +1,11 @@
 # Current Status
 
+## Live check fixes, second round (2026-12-23)
+
+Branch `fix-live-check-2`, pushed, NOT merged or deployed. Fixes the Manager crash from Approvals to Maintenance, the error page,
+the Request Types numbers in light mode, the counts that disagreed, the Demo data badge, the top bar and the several-rooms row.
+No migration. Next: the Owner's go-ahead to merge and deploy, then a signed-in check. Details: [[2026-12-23 - Live Check Fixes 2]].
+
 ## Live check fixes and speed (2026-12-23)
 
 Branch `fix-speed-and-live-check`, merged to main with the Owner's go-ahead after a second review of the session check. NOT deployed yet:
