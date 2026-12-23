@@ -4060,7 +4060,8 @@ Owner RPC — an ordinary cleaning is still Ready at once, the Manager sends tha
 then a high-priority repair makes the cleaned room wait for the Manager, not assignable, every other
 role refused, fail-with-reason → `reclean_required` + child reclean task, double-inspect refusal,
 reclean pass → clean/available + `housekeeping_room_ready` audit), Accounting (settled-payment
-immutability first, then refund processing), Manager (escalation review), **Front Desk daily
+immutability first, then the Owner processes the refund; the retired Accounting role is refused), Manager (escalation review on a
+second paid stay), **Security** (real checkout, refund and booking-change calls by every role, a disabled Owner, an unknown user and nobody), **Front Desk daily
 operations report** (submit → double-submit refused → manager returns → front desk resubmits →
 manager acknowledges; RBAC + version guards exercised), **physical rooms** (front desk refused;
 manager creates a room via `admin_create_room` — the fixture's own rooms come from the same RPC, so
