@@ -6,7 +6,7 @@ import HavenFolios from "@/components/folios/haven-folios";
 import type { Folio, FolioDesk } from "@/lib/folios";
 
 const base: Folio = { id: "I-1", reservationId: "R-1", guest: "Mateo Reyes", room: "508", when: "today", stay: { status: "checked_in", checkIn: "2026-12-19", checkOut: "2026-12-22" }, overstay: false, closed: false,
-  booking: 13500, charges: [{ id: "c-1", name: "Laundry", amount: 480, removed: 0 }], fixes: [], total: 13980, paid: 10000, due: 3980, credit: 0 };
+  booking: 13500, charges: [{ id: "c-1", name: "Laundry", amount: 480, removed: 0 }], nights: [{ date: "2026-12-19", amount: 4500 }, { date: "2026-12-20", amount: 4500 }], fixes: [], total: 13980, paid: 10000, due: 3980, credit: 0 };
 let desk: FolioDesk | null, refuse: { error: string } | null, posts: { url: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
@@ -32,6 +32,14 @@ it("leads with the guest leaving today who still owes", async () => {
   show();
   expect(await screen.findByText("Mateo Reyes leaves today with ₱3,980 unpaid")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Room 305, Aisha Karim, Settled" })).toBeTruthy();
+});
+it("lists the nights already posted without adding them to the total", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Open folio" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("2 of 3 nights posted")).toBeTruthy();
+  expect(dialog.getByText("Sun, Dec 20")).toBeTruthy();
+  expect(dialog.getByText("Folio total").parentElement!.textContent).toContain("₱13,980");
 });
 it("removes a charge, shows the new balance first and reports the saved one", async () => {
   show();

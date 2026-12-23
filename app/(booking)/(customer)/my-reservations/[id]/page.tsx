@@ -270,6 +270,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
           creditBalance: Number(invoice?.credit_balance ?? 0),
         },
         adjustments: reservation.adjustments.map((row) => ({ id: String(row.id), reason: String(row.reason), direction: String(row.direction), amount: Number(row.amount), createdAt: String(row.created_at) })),
+        roomNights: reservation.roomNights,
         charges: reservation.charges.map((charge) => ({ id: charge.id, description: charge.description, category: charge.category, amount: Number(charge.amount), status: charge.status, createdAt: String(charge.created_at) })),
         payments: reservation.payments.map((payment) => ({ id: payment.id, amount: Number(payment.amount), method: payment.method, purpose: payment.purpose, status: payment.status, createdAt: String(payment.created_at) })),
         refunds: reservation.refunds.map((refund) => ({ id: refund.id, reason: refund.reason, eligibleAmount: Number(refund.eligible_amount), status: refund.status, createdAt: String(refund.created_at) })),

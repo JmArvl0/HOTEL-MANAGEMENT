@@ -4,7 +4,7 @@ import { balanceAfter, buildFolios, fixKinds, fixRequest, folioTone, isDue, most
 const today = "2026-12-22";
 const stay = (id: string, status: string, check_out: string, room_number: string | null = "508") => ({ id, status, check_in: "2026-12-19", check_out, room_number });
 const invoice = (id: string, amount: number, paid: number, credit = 0, status = "partial") => ({ id: `I-${id}`, reservation_id: id, guest_name: id, amount: String(amount), paid: String(paid), balance: String(Math.max(amount - paid, 0)), credit_balance: String(credit), status });
-const source = (part: Partial<FolioSource>): FolioSource => ({ invoices: [], stays: [], charges: [], adjustments: [], ...part });
+const source = (part: Partial<FolioSource>): FolioSource => ({ invoices: [], stays: [], charges: [], adjustments: [], nights: [], ...part });
 
 describe("folio rules", () => {
   it("groups a folio by when the guest leaves", () => {
@@ -22,6 +22,13 @@ describe("folio rules", () => {
     expect(folios.map(folio => folio.guest)).toEqual(["now", "gone", "future", "paid"]);
     expect(folios.map(isDue)).toEqual([true, true, false, false]);
     expect(folios.map(folioTone)).toEqual(["bad", "bad", "warn", "ok"]);
+  });
+  it("lists posted room nights without changing any amount", () => {
+    const rows = { invoices: [invoice("a", 3000, 0)], stays: [stay("a", "checked_in", today)] };
+    const [plain] = buildFolios(source(rows), today);
+    const [posted] = buildFolios(source({ ...rows, nights: [{ reservation_id: "a", business_date: "2026-12-20", amount: "1500" }, { reservation_id: "a", business_date: "2026-12-19", amount: "1500" }, { reservation_id: "b", business_date: "2026-12-19", amount: "9" }] }), today);
+    expect(posted.nights).toEqual([{ date: "2026-12-19", amount: 1500 }, { date: "2026-12-20", amount: 1500 }]);
+    expect(posted).toEqual({ ...plain, nights: posted.nights });
   });
   it("splits the stored total into the booking, charges and corrections", () => {
     const [folio] = buildFolios(source({ invoices: [invoice("a", 1200.3, 1000)], stays: [stay("a", "checked_in", today)],

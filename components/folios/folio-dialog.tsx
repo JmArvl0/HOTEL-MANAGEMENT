@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { RoomNights } from "@/components/folios/room-nights";
 import { userMessage } from "@/lib/errors";
 import { balanceAfter, chargeLeft, fixKinds, fixRequest, folioTone, mostFor, readAmount, type FixKind, type Folio } from "@/lib/folios";
 
@@ -61,6 +62,7 @@ export function FolioDialog({ folio, stay, limit, canFix, readOnly = "Ask the Ow
           <li data-sum><span>Folio total</span><b>{peso(folio.total)}</b></li>
           <li><span>Paid</span><b>{folio.paid ? "-" : ""}{peso(folio.paid)}</b></li>
         </ul>
+        {folio.stay && <RoomNights nights={folio.nights} checkIn={folio.stay.checkIn} checkOut={folio.stay.checkOut} />}
         {!canFix && !folio.closed && <p className="hs-note">{readOnly}</p>}
       </>}
     </div></Modal>;

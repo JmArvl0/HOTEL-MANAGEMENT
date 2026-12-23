@@ -1,5 +1,11 @@
 # Current Status
 
+## Pushed branch, not merged: Task 30, nightly room charges (2026-12-23)
+
+Branch `task-30-room-charge-posting`. Each day close posts one room charge per booked room. Migration
+`20261223010000_nightly_room_charges` is NOT applied to the hosted database and must be applied before the app is
+deployed and before the first close (about 5 January). Details: [[2026-12-23 - Task 30 Nightly Room Charges]].
+
 ## Live, policy off: Task 26, early check-in and late checkout limits (2026-12-21)
 
 Worktree `.worktrees/task-26-approval-limits`, branch `task-26-approval-limits`, merged into local main on 2026-12-22

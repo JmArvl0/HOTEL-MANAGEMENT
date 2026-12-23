@@ -1,3 +1,5 @@
+import { toRoomNights, type RoomNight, type RoomNightRow } from "@/lib/room-nights";
+
 // Client-safe rules for Haven Folios. The database functions stay the authority for every amount.
 
 export type FolioWhen = "today" | "left" | "closed" | "tomorrow" | "later" | "upcoming";
@@ -5,7 +7,7 @@ export type FolioCharge = { id: string; name: string; amount: number; removed: n
 export type FolioFix = { id: string; kind: string; amount: number; reason: string; at: string; chargeId: string | null };
 export type Folio = {
   id: string; reservationId: string; guest: string; room: string | null; when: FolioWhen; stay: { status: string; checkIn: string; checkOut: string } | null;
-  overstay: boolean; closed: boolean; booking: number; charges: FolioCharge[]; fixes: FolioFix[]; total: number; paid: number; due: number; credit: number;
+  overstay: boolean; closed: boolean; booking: number; charges: FolioCharge[]; nights: RoomNight[]; fixes: FolioFix[]; total: number; paid: number; due: number; credit: number;
 };
 export type FolioDesk = { today: string; assigned: boolean; limit: number; folios: Folio[] };
 
@@ -15,6 +17,7 @@ export type FolioSource = {
   stays: { id: string; status: string; check_in: string; check_out: string; room_number: string | null }[];
   charges: { id: string; invoice_id: string; description: string; amount: Money }[];
   adjustments: { id: string; invoice_id: string; transaction_type: string; direction: string; amount: Money; reason: string | null; source_charge_id: string | null; created_at: string }[];
+  nights: (RoomNightRow & { reservation_id: string })[];
 };
 
 // Money is added in centavos so the screen matches the stored amounts exactly.
@@ -34,6 +37,7 @@ export function whenOf(stay: { status: string; check_out: string } | undefined, 
 export function buildFolios(source: FolioSource, today: string): Folio[] {
   const stays = new Map(source.stays.map(stay => [stay.id, stay]));
   const group = <T extends { invoice_id: string }>(rows: T[]) => { const map = new Map<string, T[]>(); for (const row of rows) map.set(row.invoice_id, [...map.get(row.invoice_id) ?? [], row]); return map; };
+  const nightsBy = Map.groupBy(source.nights, row => row.reservation_id);
   const chargesBy = group(source.charges), fixesBy = group(source.adjustments);
   const folios = source.invoices.map((invoice): Folio => {
     const stay = stays.get(invoice.reservation_id), adjustments = fixesBy.get(invoice.id) ?? [], charges = chargesBy.get(invoice.id) ?? [];
@@ -47,6 +51,7 @@ export function buildFolios(source: FolioSource, today: string): Folio[] {
       booking: pesos(cents(invoice.amount) - added),
       charges: charges.map(row => ({ id: row.id, name: row.description, amount: pesos(cents(row.amount)),
         removed: pesos(adjustments.filter(fix => fix.source_charge_id === row.id && fix.transaction_type === "reversal").reduce((sum, fix) => sum + cents(fix.amount), 0)) })),
+      nights: toRoomNights(nightsBy.get(invoice.reservation_id) ?? []),
       fixes: adjustments.map(row => ({ id: row.id, kind: row.transaction_type, amount: pesos(signed(row)), reason: row.reason ?? "", at: row.created_at, chargeId: row.source_charge_id })),
       total: pesos(cents(invoice.amount)), paid: pesos(cents(invoice.paid) + cents(invoice.credit_balance)), due: pesos(cents(invoice.balance)), credit: pesos(cents(invoice.credit_balance)),
     };

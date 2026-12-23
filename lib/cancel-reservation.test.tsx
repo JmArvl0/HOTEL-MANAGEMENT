@@ -285,6 +285,7 @@ describe("cancelled detail refund section", () => {
     pendingNotice: null,
     money: { stayTotal: 11600, folioTotal: 11600, depositRequired: 3480, paid: 3480, balance: 0, nightly: 5800 },
     charges: [],
+    roomNights: [],
     payments: [],
     refunds: [],
     changeRequests: [],

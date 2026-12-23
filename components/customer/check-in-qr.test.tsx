@@ -50,6 +50,7 @@ const data: ReservationDetailViewData = {
   pendingNotice: null,
   money: { stayTotal: 15000, folioTotal: 15000, depositRequired: 5000, paid: 15000, balance: 0, nightly: 3000 },
   charges: [],
+  roomNights: [],
   payments: [],
   refunds: [],
   changeRequests: [],
@@ -65,6 +66,14 @@ const stubFetch = () =>
   );
 
 describe("Manage reservation", () => {
+  it("lists posted room nights as part of the stay total", () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, status: "checked_in", roomNights: [{ date: "2026-09-21", amount: 3000 }] }} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Charges & payments" }));
+    expect(screen.getByRole("button", { name: /Room charges by night/ })).toBeTruthy();
+    expect(screen.getByText("Night of Sep 21, 2026")).toBeTruthy();
+    expect(screen.getByText("Already in your stay total")).toBeTruthy();
+  });
   it.each(["confirmed", "checked_in"])("opens the service sheet for the displayed %s stay", async status => {
     stubFetch();
     render(<ReservationDetailView data={{ ...data, status }} />);

@@ -5,6 +5,7 @@ import { useId, useState, useRef } from "react";
 import { BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, CircleDollarSign, ClipboardCheck, DoorClosed, Eye, FileText, ReceiptText, Scale, Users, Wallet, CheckCircle2 } from "lucide-react";
 import { FolioSummary, deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
 import { FolioLedger } from "@/components/front-desk/folio-ledger";
+import { RoomNights } from "@/components/folios/room-nights";
 import { requestLabel } from "@/lib/request-options";
 import { parseFrozenRates } from "@/lib/rate-plans";
 import { bookedPromo } from "@/lib/promo-codes";
@@ -314,6 +315,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
       <button type="button" className="btn btn-soft" onClick={refresh}>Refresh folio</button>
     </FolioSummary>}
     <div className={canManage ? "desk-activity" : undefined}>
+    <RoomNights nights={detail.roomNights ?? []} checkIn={String(reservation.check_in)} checkOut={String(reservation.check_out)} />
     {canManage && <FolioLedger detail={detail}
       onReceipt={canIssueDocument ? paymentId => generateDocument({ documentType: "receipt", paymentId }) : undefined}
       onReverse={canAdjust ? reverseCharge : undefined} />}

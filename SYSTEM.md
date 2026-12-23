@@ -3383,6 +3383,21 @@ staff walkthrough that preceded it.
   operational assessment inputs with nonwaiting table locks, rechecks, records an
   immutable snapshot and advances one day exactly once. Busy operational writes
   return a refreshable conflict rather than a mixed snapshot or deadlock wait.
+- **Nightly room charges (plan Task 30, local migration `20261223010000`, not applied to the
+  hosted database).** Inserting the `hotel_night_audits` row posts one immutable
+  `room_charge_postings` row per booked room-night of that day, in the same transaction
+  (trigger `post_room_charges`). `hotel_room_nights(day)` is the single source of the nights and
+  their price (frozen rate less the promo share), used by both `hotel_daily_metrics` and the
+  posting; the close fails with `ROOM_CHARGES_MISMATCH` if the lines differ from `roomAccrual`.
+  Each row splits the amount into net, service charge and VAT using the booking's policy snapshot.
+  A posting dates revenue. It is **not** a debt: the invoice already owes the whole stay, so
+  no invoice, payment, balance or refund changes and nothing is written to `folio_charges`.
+  Early departures keep posting their contracted nights. Earlier closed days are not backfilled.
+  The review lists the rooms and amounts to Manager and Owner (`roomCharges` in
+  `/api/staff/night-audit`); the Manager folio, the reservation folio and the guest's
+  Charges & payments tab list posted nights. **Apply the migration before deploying the app**: the
+  Manager folio desk and the guest reservation page read the new table. DB test:
+  `scripts/room-charge-posting-db-test.mjs`.
 - **Front Office bookings.** `/api/staff/bookings` returns ten bookings per page,
   complete queue counts for the selected date scope, and the current/overdue work
   used in the sidebar. Search and closed outcomes apply before paging, and folio

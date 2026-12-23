@@ -7,6 +7,7 @@ import Link from "next/link";
 import { BookingReference } from "@/components/booking/booking-reference";
 import { ReservationStay } from "@/components/booking/reservation-stay";
 import { formatArrival } from "@/lib/arrival-time-options";
+import type { RoomNight } from "@/lib/room-nights";
 import "./reservation-detail.css";
 import {
   ArrowLeft, ArrowRight, BedDouble, BookOpenText, CarTaxiFront,
@@ -84,6 +85,7 @@ export type ReservationDetailViewData = {
   };
   adjustments?: { id: string; reason: string; direction: string; amount: number; createdAt: string }[];
   charges: { id: string; description: string; category: string; amount: number; status: string; createdAt: string }[];
+  roomNights: RoomNight[];
   payments: { id: string; amount: number; method: string; purpose: string; status: string; createdAt: string }[];
   refunds: { id: string; reason: string; eligibleAmount: number; status: string; createdAt: string }[];
   changeRequests: { id: string; reason: string; status: string; executionStatus: string; requestedCheckIn: string | null; requestedCheckOut: string | null; requestedRoomType: string | null; createdAt: string }[];
@@ -404,6 +406,15 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
         {!closed && <LoyaltyRedemptionSelector reservationId={data.id} folioBalance={money.balance} />}
 
         <div className="crd-activity">
+          <ActivityGroup title="Room charges by night" icon={BedDouble} count={data.roomNights.length}>
+            {data.roomNights.map((night) => (
+              <div key={night.date} className="crd-activity-row">
+                <TimelineDot tone="charge" />
+                <div><b>Night of {formatStayDate(night.date)}</b><small>Already in your stay total</small></div>
+                <span>{formatPeso(night.amount)}</span>
+              </div>
+            ))}
+          </ActivityGroup>
           <ActivityGroup title="Additional charges" icon={CreditCard} count={data.charges.length}>
             {data.charges.map((charge) => (
               <div key={charge.id} className="crd-activity-row">
@@ -449,7 +460,7 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
               </div>
             ))}
           </ActivityGroup>
-          {!data.charges.length && !data.adjustments?.length && !data.payments.length && !data.refunds.length && !changeHistory.length && (
+          {!data.roomNights.length && !data.charges.length && !data.adjustments?.length && !data.payments.length && !data.refunds.length && !changeHistory.length && (
             <div className="crd-activity-empty"><ReceiptText /><p>Your transactions will appear here.</p></div>
           )}
         </div>

@@ -13,7 +13,7 @@ vi.mock("@/lib/supabase", () => {
     reservations: [{ id: "R-1", confirmation_number: "HV-1", guest_name: "Ana", status: "checked_out", check_in: "2026-10-01", check_out: "2026-10-02", room_number: "305" }],
     refund_requests: [{ id: "F-1", reservation_id: "R-1", eligible_amount: 100, status: "pending", created_at: "2026-10-01T01:00:00Z" }],
     finance_handoffs: [{ id: "H-1", kind: "refund_request", source_id: "F-1", business_date: "2026-10-01", amount_centavos: 10000, payload: { reservationId: "R-1" }, status: "accepted", created_at: "2026-10-01T01:00:00Z" }],
-    hotel_night_audits: [{ business_date: "2026-10-01", snapshot: { received: 1000, refunds: 0, roomAccrual: null } }], xendit_payment_reviews: [], folio_charges: [], financial_adjustments: [],
+    hotel_night_audits: [{ business_date: "2026-10-01", snapshot: { received: 1000, refunds: 0, roomAccrual: null } }], xendit_payment_reviews: [], folio_charges: [], room_charge_postings: [], financial_adjustments: [],
     payment_reconciliations: [], financial_documents: [], hotel_fee_catalog: [{ code: "LATE", name: "Late checkout", unit_amount: "800.00", active: true, version: 2 }],
     hotel_operational_policies: [{ key: "default", hotel_timezone: "Asia/Manila", day_close_primary_id: null, day_close_backup_id: null, manager_correction_limit: "5000.00", manager_correction_limit_version: 4 }],
   };
