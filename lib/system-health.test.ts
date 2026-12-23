@@ -1,20 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { migrationStatus, pendingMigrations } from "@/lib/system-health";
+import { compareMigrations, pendingMigrations } from "@/lib/system-health";
 
-describe("migrationStatus", () => {
-  it("flags remote_behind when fewer migrations are applied than exist locally", () => {
-    expect(migrationStatus(52, 53)).toBe("remote_behind");
+describe("compareMigrations", () => {
+  const rows = (...keys: string[]) => keys.map(version => ({ version, name: "fixture", appliedAt: null }));
+  it("matches versions independent of order, never by count alone", () => {
+    expect(compareMigrations(rows("1","2"), rows("2","1")).status).toBe("in_sync");
+    expect(compareMigrations(rows("1","2"), rows("1","3"))).toMatchObject({
+      status: "remote_behind", pending: rows("2"), remoteOnly: rows("3"),
+    });
+    expect(compareMigrations(rows("1"), rows("1","2")).status).toBe("different");
   });
-
-  it("reports in_sync when the ledger matches or exceeds local files", () => {
-    expect(migrationStatus(53, 53)).toBe("in_sync");
-    expect(migrationStatus(54, 53)).toBe("in_sync");
-  });
-
-  it("reports unknown when the local file count is unavailable", () => {
-    expect(migrationStatus(53, null)).toBe("unknown");
+  it("distinguishes an empty ledger from an unreadable side", () => {
+    expect(compareMigrations(rows("1"), [])).toMatchObject({ status: "remote_behind", appliedCount: 0 });
+    expect(compareMigrations(null, rows("1")).status).toBe("unknown");
+    expect(compareMigrations(rows("1"), null)).toMatchObject({ status: "unknown", appliedCount: null, pending: [] });
   });
 });
 

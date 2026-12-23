@@ -2,7 +2,7 @@ import type { FrontDeskToday, TodayArrival, TodayDeparture, TodayTransfer } from
 
 import { cashMoney } from "./cash-shift-display";
 export const tripNames = { pickup: "Pickup", dropoff: "Drop-off", return: "Return" };
-const flagNames = {
+export const flagNames = {
   do_not_rent: "Do not rent · Manager decision needed", security_alert: "Security alert",
   special_handling: "Special handling", vip: "VIP", accessibility: "Accessibility",
 };

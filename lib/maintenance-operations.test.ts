@@ -1,5 +1,6 @@
 import { managerDashboardSource } from "@/lib/testing/manager-dashboard-source";
 import { readFileSync } from "node:fs";
+import { nextAction, otherActions, type Repair } from "@/lib/repairs";
 import { describe, expect, it } from "vitest";
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -20,8 +21,10 @@ describe("Maintenance ownership and least privilege", () => {
 
   it("keeps Manager coordination separate from technical execution", () => {
     expect(migration).toContain("actor not in('owner','admin','maintenance')");
-    expect(dashboard).toContain("Maintenance remains responsible for repair completion");
-    expect(dashboard).toContain('canMaintain={user.role==="maintenance"}');
+    const order = { status: "in_progress", priority: "normal", assigned_user_id: "manager-1", diagnosis: "Leak" } as Repair;
+    expect(nextAction(order, "manager", "manager-1")).toBe("escalate");
+    expect(otherActions(order, "manager", "manager-1")).toEqual([]);
+    expect(dashboard).toMatch(/user\.role\s*===\s*"maintenance"\s*\|\|\s*user\.role\s*===\s*"manager"\)\s*\?\s*<HavenRepairs/);
   });
 });
 

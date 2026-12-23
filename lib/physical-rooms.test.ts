@@ -170,8 +170,8 @@ describe("room-inventory permission boundary", () => {
     expect(resources).toContain("return rejectWrite(request, context)");
   });
   it("keeps maintenance workflows and front-desk assignment wired", () => {
-    expect(dashboard).toContain('canMaintain={user.role === "maintenance"}');
-    expect(dashboard).toContain("maintenanceAction={operateMaintenance}");
+    expect(dashboard).toContain('onReport={user.role === "maintenance"');
+    expect(dashboard).toContain("<HavenRepairs");
     expect(dashboard).toContain("canCheckIn={operational}");
     expect(dashboard).toContain("checkIn={openArrival}");
   });

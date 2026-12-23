@@ -172,12 +172,12 @@ try {
         const page = await context.newPage();
         assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
         await page.getByRole("main").waitFor();
-        assert.equal(await page.getByRole("heading", { name: "Your governance desk." }).count(), 0);
+        assert.equal(await page.getByRole("heading", { name: "Haven Command" }).count(), 0);
       }
       if (role === "admin") {
         const page = await context.newPage();
         assert.equal((await page.goto("/manager_dashboard", { waitUntil: "domcontentloaded" })).status(), 200);
-        await page.getByRole("heading", { name: "Your governance desk." }).waitFor();
+        await page.getByRole("heading", { name: "Haven Command" }).waitFor();
         assert.equal(await page.getByRole("heading", { name: "Review queue" }).count(), 1);
         assert.equal((await context.request.get("/api/admin/data?section=system")).status(), 200);
         if (artifacts) {
@@ -229,10 +229,10 @@ try {
             await page.locator("#ai-question").fill("What does the current room status tell us, and what information is missing?");
             await page.getByRole("button", { name: "Ask", exact: true }).click();
             try {
-              await page.locator(".ai-turn.assistant .ai-md").waitFor({ timeout: 60000 });
+              await page.locator(".ha-text").waitFor({ timeout: 60000 });
             } catch {
               await page.screenshot({ path: `${artifacts}/gemini-ai-answer-unavailable.png`, fullPage: true });
-              const message = await page.locator(".ai-ask-note").allTextContents();
+              const message = await page.locator(".ha-ask [role=alert]").allTextContents();
               throw new Error(`Gemini UI answer unavailable: ${message.join(" ") || "no error note"}`);
             }
             await page.screenshot({ path: `${artifacts}/gemini-ai-answer.png`, fullPage: true });

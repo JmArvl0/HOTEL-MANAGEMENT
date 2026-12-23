@@ -94,6 +94,23 @@ describe("staff duty derivation", () => {
     expect(housekeeping.activity.Cleaning).toBe(1);
     expect(snapshot.summary.working).toBe(1);
   });
+
+  it("lists open work no active account holds, and counts work finished by anyone", () => {
+    const snapshot = deriveStaffDuty(input({
+      housekeepingTasks: [
+        { id: "H1", room_number: "305", task: "Checkout clean", status: "pending", priority: "urgent" },
+        { id: "H2", room_number: "306", task: "Turndown", status: "pending", assigned_user_id: "former" },
+        { id: "H3", room_number: "307", task: "Turndown", status: "pending", assigned_user_id: "ana" },
+        { id: "H4", room_number: "308", task: "Turndown", status: "completed", assigned_user_id: "former", completed_at: `${TODAY}T09:00:00+08:00` }
+      ],
+      maintenanceOrders: [{ id: "M1", room_number: "407", issue: "Leak", status: "open" }]
+    }));
+    expect(snapshot.unassigned.map((item) => [item.id, item.department, item.place])).toEqual([
+      ["H1", "Housekeeping", "Room 305"], ["H2", "Housekeeping", "Room 306"], ["M1", "Maintenance", "Room 407"]]);
+    expect(snapshot.unassigned[0].heldBy).toBeNull();
+    expect(snapshot.unassigned[1].heldBy).toBeTruthy();
+    expect(snapshot.summary.completedToday).toBe(1);
+  });
 });
 
 describe("staff duty authorization and wiring", () => {

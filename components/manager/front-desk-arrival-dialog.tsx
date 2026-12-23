@@ -1,4 +1,5 @@
 "use client";
+import { EarlyDelay } from "@/components/front-desk/early-delay";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
@@ -806,6 +807,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
                   <RefreshCw size={15} /> Refresh readiness
                 </button>
               </section>
+              <EarlyDelay reservationId={reservationId} />
               <dl className="arrival-review">
                 <div><dt>Guest <button type="button" disabled={busy} onClick={() => goTo(0)}>Edit guest</button></dt><dd>{human(reservation.guest_name)}{guestCount}</dd></div>
                 <div><dt>Room <button type="button" disabled={busy} onClick={() => goTo(2)}>Edit room</button></dt><dd>{selectedRoomIsEligible ? `Room ${human(selected)}` : "Not selected"}</dd></div>
@@ -813,7 +815,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
                 <div><dt>Stay</dt><dd>{stay} ({nights} night{nights === 1 ? "" : "s"})</dd></div>
                 <div><dt>Folio balance <button type="button" disabled={busy} onClick={() => goTo(1)}>Edit payment</button></dt>
                   <dd>{balance === null ? "Unavailable" : deskMoney(balance)}{invoice && !exceptionMode && <small>Applied payments · {deskMoney(invoice.paid)}</small>}</dd></div>
-                {String(reservation.expected_arrival ?? "").trim() !== "" && <div><dt>Expected arrival</dt><dd>{human(reservation.expected_arrival)} · check-in opens at this time once the room is ready</dd></div>}
+                {String(reservation.expected_arrival ?? "").trim() !== "" && <div><dt>Expected arrival</dt><dd>{human(reservation.expected_arrival)} · check-in opens at this time once the room is ready, unless the hotel requires approval for early check-in</dd></div>}
                 {exceptionMode && exceptionFinancialsActive && <>
                   {exceptionResponsibility === "hotel"
                     ? <>

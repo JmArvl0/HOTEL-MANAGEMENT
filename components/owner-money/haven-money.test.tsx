@@ -1,0 +1,86 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import HavenMoney from "@/components/owner-money/haven-money";
+import type { Folio } from "@/lib/folios";
+import type { FinanceRecord, OwnerMoney } from "@/lib/owner-money";
+
+const refund: FinanceRecord = { id: "H-1", kind: "refund", sourceId: "F-1", day: "2026-12-20", who: "Tomas Vega", about: "Cancelled 15 days before arrival", reservationId: "R-1", amount: 4500, difference: null, state: "sent", sentAt: "2026-12-20T02:00:00Z", wait: 3, reference: "", note: "" };
+const back: FinanceRecord = { ...refund, id: "H-2", sourceId: "F-2", who: "Paolo Rivera", amount: 6400, state: "back", note: "The account name does not match." };
+const folio = { id: "I-1", reservationId: "R-9", guest: "Ivy Chua", room: "412", from: "2026-12-18", to: "2026-12-21", when: "left", due: 8750, credit: 0, total: 21750, received: 13000, closed: false, charges: [], fixes: [] } as unknown as Folio;
+const empty: OwnerMoney = { at: "2026-12-23T01:15:00Z", today: "2026-12-23", folios: [], drawers: [], openDrawers: [], records: [], unsent: [], online: [], days: [], payments: [], totals: { received: 0, refunded: 0, net: 0 }, checks: [], documents: [], fees: [], limit: { amount: 5000, version: 4 } };
+const full: OwnerMoney = { ...empty, records: [refund, back], folios: [folio, { ...folio, id: "I-2", guest: "Kai Ocampo", when: "upcoming", due: 12000 } as Folio], days: [{ date: "2026-12-20", received: 58400, refunded: 0, rooms: null }], fees: [{ code: "LATE", name: "Late checkout", unit_amount: 800, active: true, version: 2 }] };
+
+let money: OwnerMoney, readFails: boolean, saveFails: boolean, sent: { url: string; method: string; body: Record<string, unknown> }[];
+beforeEach(() => {
+  money = full; readFails = false; saveFails = false; sent = [];
+  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.body) { sent.push({ url: String(input), method: init.method ?? "", body: JSON.parse(String(init.body)) }); return saveFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: { ok: true } }); }
+    return readFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: money });
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const open = async () => { render(<HavenMoney />); await screen.findByText("Who has it now"); };
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+it("leads with the refund that waited longest and leaves out guests who have not arrived", async () => {
+  await open();
+  expect(screen.getByText("Tomas Vega's ₱4,500 refund has waited the longest")).toBeTruthy();
+  expect(screen.getByText("₱8,750 to collect")).toBeTruthy();
+  expect(screen.queryByText("Kai Ocampo")).toBeNull();
+});
+it("saves Finance's payment with its reference", async () => {
+  await open(); press("Record Finance's answer");
+  press("Save answer"); expect(screen.getByRole("alert").textContent).toBe("Choose what Finance said."); expect(sent).toHaveLength(0);
+  fireEvent.click(screen.getByRole("radio", { name: /Paid it/ }));
+  press("Save as paid"); expect(screen.getByRole("alert").textContent).toBe("Enter Finance's payment reference.");
+  type("Finance's payment reference", " FIN-20431 "); press("Save as paid");
+  expect(await screen.findByText("Finance's answer is saved.")).toBeTruthy();
+  expect(sent[0]).toMatchObject({ url: "/api/owner/finance-handoffs/H-1/outcome", method: "POST", body: { status: "paid", reference: "FIN-20431", idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } });
+  expect(sent[0].body).not.toHaveProperty("note");
+});
+it("keeps the entries and the same key when a save fails, even if the refresh fails too", async () => {
+  await open(); press("Record Finance's answer");
+  fireEvent.click(screen.getByRole("radio", { name: /Sent it back/ })); type("Finance's reason", "Wrong account name");
+  saveFails = readFails = true; press("Save as returned"); await screen.findByRole("button", { name: "Save as returned" });
+  await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("alert")).toBeTruthy());
+  expect((screen.getByLabelText("Finance's reason") as HTMLTextAreaElement).value).toBe("Wrong account name");
+  saveFails = readFails = false; press("Save as returned"); await screen.findByText("Finance's answer is saved.");
+  expect(sent[1].body).toEqual(sent[0].body);
+});
+it("shows a returned refund with no way to answer or send it again", async () => {
+  await open(); press(/^Paolo Rivera/);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("The account name does not match.")).toBeTruthy();
+  expect(dialog.queryByRole("radio")).toBeNull(); expect(dialog.queryByRole("button", { name: /Save|Send/ })).toBeNull();
+});
+it("shows a figure that was not saved differently from zero and offers no file for it", async () => {
+  await open(); press("Open Sunday, Dec 20");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("Not available")).toBeTruthy(); expect(dialog.getByText("₱0")).toBeTruthy(); expect(dialog.queryByRole("button", { name: /Download/ })).toBeNull();
+});
+it("changes the correction limit with the loaded version and a reason", async () => {
+  await open(); fireEvent.click(screen.getByRole("tab", { name: "Rules" })); press("Change limit");
+  type("New limit", "0"); press("Save limit"); expect(screen.getByRole("alert").textContent).toBe("Write a short reason.");
+  type("Why are you changing it?", "Pause corrections"); press("Save limit"); await screen.findByText("Limit saved.");
+  expect(sent[0]).toEqual({ url: "/api/owner/correction-limit", method: "PUT", body: { limit: 0, reason: "Pause corrections", expectedVersion: 4 } });
+});
+it("saves a hotel fee against the version that was read", async () => {
+  await open(); fireEvent.click(screen.getByRole("tab", { name: "Rules" })); press("Edit Late checkout"); type("Price", "900.50"); press("Save fee"); await screen.findByText("Fee saved.");
+  expect(sent[0]).toMatchObject({ url: "/api/accounting/hotel-fees", body: { code: "LATE", name: "Late checkout", unitAmount: 900.5, active: true, expectedVersion: 2 } });
+});
+it("is read only when the latest update does not load", async () => {
+  await open(); readFails = true; press("Refresh"); await screen.findByText("The latest update did not load.");
+  press("Open refund"); expect(within(screen.getByRole("dialog")).queryByRole("radio")).toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" }); fireEvent.click(screen.getByRole("tab", { name: "Rules" })); expect(screen.queryByRole("button", { name: /Change limit|Add fee|Edit/ })).toBeNull();
+});
+it("shows no amounts when nothing could be read", async () => {
+  readFails = true; render(<HavenMoney />); await screen.findByText("Money records could not be loaded");
+  expect(document.body.textContent).not.toContain("₱");
+  readFails = false; press("Try again"); expect(await screen.findByText("Who has it now")).toBeTruthy();
+});
+it("says so when nothing is waiting", async () => {
+  money = empty; await open();
+  for (const text of ["Nothing needs you right now", "Nothing is waiting for you.", "Finance has answered every refund.", "No closed days yet"]) expect(screen.getByText(text), text).toBeTruthy();
+});

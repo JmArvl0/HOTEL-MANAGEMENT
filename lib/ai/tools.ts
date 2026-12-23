@@ -7,6 +7,7 @@ import { forecastInventory } from "@/lib/analytics/inventory";
 import { assessMaintenanceRisk } from "@/lib/analytics/maintenance";
 import { forecastOccupancy } from "@/lib/analytics/occupancy";
 import { shiftDate } from "@/lib/analytics/types";
+import { maintenanceStatuses } from "@/lib/operating-workload";
 
 /**
  * EXPLICIT READ-ONLY tools for the Ask HAVEN assistant. Each tool is a plain
@@ -104,13 +105,21 @@ export async function transportationSummary() {
   return { pending: 0, byServiceType: {} };
 }
 
+/** Every repair still to finish. Same statuses as the hotel overview, with no age limit, so all three show one number. */
+export async function openRepairCount(): Promise<number> {
+  if (!supabase) return demoStore.maintenance_orders.filter((order) => maintenanceStatuses.includes(String(order.status))).length;
+  const { count, error } = await supabase.from("maintenance_orders").select("id", { count: "exact", head: true }).in("status", maintenanceStatuses);
+  if (error) throw error;
+  if (count === null) throw new Error("Open repairs could not be counted.");
+  return count;
+}
+
 async function operationalSummary() {
-  const [inputs, roomCounts] = await Promise.all([getAnalyticsInputs(), roomStatusCounts()]);
+  const [inputs, roomCounts, openMaintenance] = await Promise.all([getAnalyticsInputs(), roomStatusCounts(), openRepairCount()]);
   const today = inputs.today;
   const arrivalsToday = inputs.reservations.filter((r) => r.check_in === today && ["confirmed", "checked_in"].includes(r.status)).length;
   const departuresToday = inputs.reservations.filter((r) => r.check_out === today && ["confirmed", "checked_in"].includes(r.status)).length;
   const occupiedNow = roomCounts.occupied ?? 0;
-  const openMaintenance = inputs.orders.filter((order) => !["resolved", "cancelled"].includes(order.status)).length;
   return { today, roomCounts, occupiedNow, arrivalsToday, departuresToday, openMaintenance };
 }
 

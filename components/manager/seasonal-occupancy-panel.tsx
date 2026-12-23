@@ -7,7 +7,6 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { nextHotelMonth, seasonalRange, seasonalTargetLimit, type SeasonalMatch, type SeasonalOccupancy, type SeasonalSelection, type SeasonalView } from "@/lib/analytics/seasonal-occupancy";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./seasonal-occupancy-panel.module.css";
-import ForecastHelp from "./forecast-help";
 
 type Draft = Omit<SeasonalSelection, "referenceYear"> & { referenceYear: string };
 
@@ -126,14 +125,12 @@ export default function SeasonalOccupancyPanel({ today, snapshotAt }: { today: s
       <header className={frame.header}>
         <div>
           <h3>Seasonal Occupancy</h3>
-          <p>Compare a date or month with verified occupancy from an earlier year.</p>
         </div>
         <div className={styles.views} role="group" aria-label="Outlook view">
           <button type="button" aria-pressed={!daily} onClick={() => { if (daily) selectView("month"); }}><CalendarRange size={16} aria-hidden="true" /> Month</button>
           <button type="button" aria-pressed={daily} onClick={() => { if (!daily) selectView("date"); }}><CalendarDays size={16} aria-hidden="true" /> Specific date</button>
         </div>
       </header>
-      <ForecastHelp view="seasonal" />
 
       <form className={`${frame.filters} ${styles.filters}`} onSubmit={submit}>
         <div className={frame.field}>
@@ -207,11 +204,6 @@ export default function SeasonalOccupancyPanel({ today, snapshotAt }: { today: s
           </div>
         </details>
       </>}
-
-      <details className={frame.details}>
-        <summary>How this outlook works</summary>
-        <p>HAVEN applies the earlier year’s occupancy rate to today’s active rooms and uses current bookings as the minimum. The monthly figure averages estimates for upcoming dates and recorded occupancy for completed dates. Weekday matching pairs each target with the nearest matching weekday in the chosen year. The night audit reports booked rooms over serviceable capacity. Forecast estimates use verified occupied-room snapshots.</p>
-      </details>
     </article>
   );
 }

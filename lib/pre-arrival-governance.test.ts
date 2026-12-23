@@ -4,8 +4,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-const patchRoute = readFileSync("app/api/catalog/request-types/[id]/route.ts", "utf8");
-const getRoute = readFileSync("app/api/catalog/request-types/route.ts", "utf8");
+const catalogRoute = readFileSync("app/api/catalog/request-types/route.ts", "utf8");
+const catalogData = readFileSync("lib/guest-services-data.ts", "utf8");
 const portalCatalog = readFileSync("lib/request-catalog.ts", "utf8");
 const holdsRoute = readFileSync("app/api/booking/holds/route.ts", "utf8");
 const migration = readFileSync(
@@ -15,17 +15,13 @@ const migration = readFileSync(
 
 describe("pre-arrival governance", () => {
   it("gates the inventory linkage on the Manager role alone", () => {
-    expect(patchRoute).toContain("canConfigurePreArrival(c.role)");
-    expect(patchRoute).toContain("Pre-arrival request configuration requires Manager authority.");
-    // Generic catalog administration keeps its existing roles — only the two
-    // new keys take the stricter path.
-    expect(patchRoute).toContain("guardCatalog()");
-    expect(patchRoute).toContain('"inventory_item_id", "pre_arrival_requestable"');
+    // The rule itself is tested in guest-services.test.ts. This checks that the route uses it.
+    expect(catalogRoute.match(/await guardCatalog\(\)/g)).toHaveLength(2);
+    expect(catalogData).toContain("planPublish(existing, input, canConfigurePreArrival(role))");
   });
 
-  it("exposes the new columns for the Manager panel without changing POST", () => {
-    expect(getRoute).toContain("inventory_item_id,pre_arrival_requestable");
-    expect(patchRoute).toContain("inventory_item_id,pre_arrival_requestable,created_at");
+  it("reads the booking columns for the Manager panel", () => {
+    expect(catalogData).toContain("inventory_item_id,pre_arrival_requestable");
   });
 });
 

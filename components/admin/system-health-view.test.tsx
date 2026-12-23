@@ -1,12 +1,10 @@
 // @vitest-environment jsdom
-// System Health layout: the 8-card status grid, the de-duplicated attention
-// list that sits under it, and the tabbed ledger (migrations / payment /
-// audit trail) beside the automations rail. The view formats server-computed
-// figures only. Pure render; the tabs switch visibility without refetching.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { services, diagnostic } from "./pulse/services";
+import { reminderResult } from "./pulse/automations";
 import { SystemHealthView } from "./admin-dashboard-client";
 import type { SystemHealth } from "@/lib/system-health";
 
@@ -69,138 +67,144 @@ const migrationRows = () => Array.from(document.querySelectorAll<HTMLTableRowEle
 afterEach(cleanup);
 
 describe("SystemHealthView", () => {
-  it("renders the executive header with the probes trigger", () => {
-    const onRefresh = vi.fn();
-    render(<SystemHealthView data={health()} onRefresh={onRefresh} />);
-    expect(screen.getByRole("heading", { name: /System Health & Infrastructure/ })).toBeTruthy();
-    expect(screen.getByText(/auto-refresh every 60 seconds/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Run Health Probes/ }));
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+  const click = (name: RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+  it("filters the eight services and updates selected evidence without refetching", () => {
+    const refresh = vi.fn();
+    render(<SystemHealthView data={health()} onRefresh={refresh} />);
+    expect(screen.getByRole("heading", { name: "System health" })).toBeTruthy();
+    expect(screen.getByText(/Last checked ·/)).toBeTruthy();
+    expect(screen.getByText(/Updates every minute while visible/)).toBeTruthy();
+    expect(document.querySelectorAll(".hp-choices button")).toHaveLength(8);
+    expect(document.querySelectorAll(".mod-kpi")).toHaveLength(4);
+    click(/Healthy/);
+    click(/^Database/);
+    expect(screen.getByText("142 ms")).toBeTruthy();
+    expect(screen.getByText("Pending approvals").nextElementSibling?.textContent).toBe("2");
+    click(/^Xendit sandbox/);
+    expect(screen.getByText("/api/webhooks/xendit")).toBeTruthy();
+    click(/^Critical/);
+    expect(screen.getByText("No services in this group")).toBeTruthy();
+    click(/Show all/);
+    expect(document.querySelectorAll(".hp-choices button")).toHaveLength(8);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("renders the 8-card executive health grid with live values", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    // Grid architecture: one responsive 4-column grid of status cards —
-    // never a definition-list row stack (no .sys-svc-row in this view) and
-    // never the shared KPI wall (no .mod-kpis, no .metric-grid).
-    const grid = document.querySelector(".sys-health-grid-4")!;
-    expect(grid.getAttribute("role")).toBe("list");
-    expect(grid.querySelectorAll(":scope > .sys-health-card")).toHaveLength(8);
-    expect(document.querySelector(".sys-health .mod-kpis")).toBeNull();
-    expect(document.querySelector(".metric-grid")).toBeNull();
-    expect(document.querySelector(".sys-svc-row")).toBeNull();
-    expect(screen.getByText("Database (Postgres)")).toBeTruthy();
-    expect(screen.getByText("Connected")).toBeTruthy();
-    expect(screen.getByText(/142 ms response/)).toBeTruthy();
-    expect(screen.getByText("Xendit sandbox")).toBeTruthy();
-    expect(screen.getByText("Configured · Test")).toBeTruthy();
-    expect(screen.getByText(/\/api\/webhooks\/xendit/)).toBeTruthy();
-    expect(screen.getByText("2 Pending")).toBeTruthy();
+  it("separates serving release evidence from the newest build and preserves unknowns", () => {
+    render(<SystemHealthView data={health({ deployment: { ...health().deployment!, latestBranch: "preview", latestCommit: "def5678", buildStatus: "building" } })} onRefresh={vi.fn()} />);
+    click(/^Deployment/);
+    expect(screen.getByText("production · main · abc1234")).toBeTruthy();
+    expect(screen.getByText("preview · def5678 · building")).toBeTruthy();
+    click(/^Public domain/);
+    expect(screen.getByText("Not connected")).toBeTruthy();
+    click(/^Room photos/);
+    expect(screen.getByText("room-photos")).toBeTruthy();
+    click(/^Application/);
+    expect(screen.getByText("1.0.0")).toBeTruthy();
   });
 
-  it("summarizes posture in the header from probe counts without inventing an algorithm", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    expect(screen.getByText(/Attention required · 7 monitored/)).toBeTruthy();
-    const headerLine = document.querySelector(".page-header-subtitle")!;
-    expect(headerLine.textContent).toMatch(/Last checked/);
-    // Tier 1 deployment: the serving environment is named, and the part the
-    // system cannot read (the newest build) is named as the gap — never as
-    // healthy, and never as a bare "Unknown".
-    const deployCard = screen.getByText("Deployment (Vercel)").closest(".sys-health-card")!;
-    expect(deployCard.textContent).toMatch(/newest build status needs VERCEL_TOKEN/);
-    expect(deployCard.textContent).toMatch(/Serving/);
-    expect(deployCard.querySelector(".sys-card-value")!.classList.contains("sys-tone-neutral")).toBe(true);
+  it("keeps outdated mail tests out of healthy checks and excludes personal activity from copied details", () => {
+    const record = health({email:{status:"configured",connection:{kind:"connection",result:"passed",at:"2020-01-01T00:00:00Z"}}});
+    const mail = services(record).find(item => item.key === "email")!;
+    expect(mail.state).toBe("unknown");
+    expect(diagnostic(record,mail,true)).toContain("Previous result");
+    expect(diagnostic(record,mail,true)).not.toContain("Ada");
+    record.email!.connection!.at = record.db.checkedAt;
+    expect(services(record).find(item => item.key === "email")!.state).toBe("healthy");
   });
 
-  it("escalates the header and leads the queue with the critical database failure", () => {
-    render(<SystemHealthView data={health({ db: { live: false, latencyMs: null, checkedAt: "2026-09-24T08:30:00.000Z", error: "connection refused" } })} onRefresh={() => {}} />);
-    expect(screen.getByText(/^Critical · /)).toBeTruthy();
-    const alerts = Array.from(document.querySelectorAll(".sys-queue > li.sys-queue-row"));
-    expect(alerts[0].textContent).toMatch(/Database unreachable/);
-  });
-
-  it("orders the page verdict → cards → split with ledger and rail panels", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    const order = ["page-header", "sys-health-grid-4", "sys-lower-split", "sys-panel-migrations"]
-      .map((cls) => document.body.innerHTML.indexOf(cls));
-    expect(order.every((pos, i) => i === 0 || pos > order[i - 1])).toBe(true);
-    // Right rail carries both panels: needs-attention on top, automations
-    // underneath; the ledger stands alone in the left half (equal split).
-    const split = document.querySelector(".sys-lower-split")!;
-    expect(split.querySelector(".sys-main .system-health-ledger")).toBeTruthy();
-    const rail = split.querySelector(".sys-rail")!;
-    const panels = Array.from(rail.querySelectorAll(":scope > section"));
-    expect(panels.map((p) => p.className)).toEqual([
-      expect.stringContaining("sys-attention"),
-      expect.stringContaining("sys-automations"),
-    ]);
-  });
-
-  it("puts tone on the value line only, never on the card", () => {
-    render(<SystemHealthView data={health({ gateway: { xenditConfigured: true } })} onRefresh={() => {}} />);
-    const card = screen.getByText("Xendit sandbox").closest(".sys-health-card")!;
-    // Tone classes on the <article> tinted the name and the whole explanation
-    // paragraph — colored body text at 12px, which is both noisy and below AA.
-    expect(card.className).not.toMatch(/sys-tone-/);
-    expect(card.querySelector(".sys-card-value")!.className).toMatch(/sys-tone-warn/);
-  });
-
-  it("shows a compact steady strip instead of an empty attention panel", () => {
-    const steady = health({ db: { live: true, latencyMs: 40, checkedAt: "2026-09-24T08:30:00.000Z" }, gateway: { xenditConfigured: false }, email: { status: "configured" }, domain: { status: "connected" } as unknown as SystemHealth["domain"], issues: [] });
-    render(<SystemHealthView data={steady} onRefresh={() => {}} />);
-    expect(document.querySelector(".sys-queue")).toBeNull();
-    expect(screen.getByText(/No critical issues/)).toBeTruthy();
-  });
-
-  it("links out to Security Configuration without duplicating its controls", () => {
+  it("reports missing configuration and links to security without claiming delivery", () => {
     const goSection = vi.fn();
-    render(<SystemHealthView data={health()} onRefresh={() => {}} goSection={goSection} />);
-    fireEvent.click(screen.getByRole("button", { name: /Security Configuration/ }));
+    render(<SystemHealthView data={health({ email: { status:"not_configured" }, gateway: { xenditConfigured: false } })} onRefresh={vi.fn()} goSection={goSection} />);
+    expect(screen.getByText("SMTP").nextElementSibling?.textContent).toBe("Not configured");
+    expect(screen.getByRole("button", {name:/Test connection/}).hasAttribute("disabled")).toBe(true);
+    click(/Open security/);
     expect(goSection).toHaveBeenCalledWith("security_config");
+    click(/^Xendit sandbox/);
+    expect(screen.getByText("Checkout").nextElementSibling?.textContent).toBe("Unknown");
   });
 
-  it("states a not-configured email on its card instead of repeating it as an alert", () => {
-    render(<SystemHealthView data={health({ email: { status: "not_configured" } })} onRefresh={() => {}} />);
-    const card = screen.getByText("Email Service (SMTP)").closest(".sys-health-card")!;
-    expect(card.textContent).toMatch(/SMTP configuration is not available — guest email copies are skipped/);
-    // The card already carries both the state and its action, so restating it
-    // as an alert too is exactly the triplication this page was rebuilt to
-    // remove. Only genuinely different-in-kind facts earn a queue row.
-    expect(document.querySelector(".sys-queue")!.textContent).not.toMatch(/Email Service|SMTP configuration/);
+  it("does not mistake unavailable history and counts for zero or all-pending", () => {
+    render(<SystemHealthView data={health({
+      db: { live: false, latencyMs: null, checkedAt: health().db.checkedAt },
+      migrations: { applied: [], appliedCount: null, localCount: 50, status: "unknown" },
+      activity: { lastAuditAt: null, pendingApprovals: null, auditEvents24h: null }, recentProbes: null,
+    })} onRefresh={vi.fn()} />);
+    expect(screen.getByRole("alert").textContent).toContain("Database unreachable");
+    expect(screen.getByText("Pending approvals").nextElementSibling?.textContent).toBe("Unknown");
+    expect(screen.getByText(/Comparison unavailable/)).toBeTruthy();
+    expect(screen.queryByText(/View pending files/)).toBeNull();
+    fireEvent.click(screen.getByRole("tab", {name:/Audit Trail/}));
+    expect(screen.getByText("Audit history unavailable")).toBeTruthy();
+    expect(screen.getByText(/Count unavailable/)).toBeTruthy();
   });
 
-  it("runs a scheduled automation and reports the trigger through the toast", async () => {
+  it("distinguishes a stale snapshot and unavailable data from a successful refresh", async () => {
+    const refresh = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const notify = vi.fn();
-    const fetchMock = vi.fn(async () => Response.json({ ok: true }));
-    vi.stubGlobal("fetch", fetchMock);
-    try {
-      render(<SystemHealthView data={health()} onRefresh={() => {}} notify={notify} />);
-      fireEvent.click(screen.getByRole("button", { name: /Run Guest reminders now/ }));
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/guest-reminders", { method: "POST" }));
-      await waitFor(() => expect(notify).toHaveBeenCalledWith("Guest reminders triggered successfully.", "success"));
-      // No local "did it run" flag: the durable record is the run timestamp the
-      // server writes and the panel re-reads on refresh. Keeping a second,
-      // weaker copy in local state meant two sources of truth for one fact.
-      const row = screen.getByText("Guest reminders").closest(".sys-job")!;
-      expect(row.textContent).toMatch(/No sends recorded/);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    const {rerender} = render(<SystemHealthView data={health()} stale notify={notify} onRefresh={refresh} />);
+    expect(screen.getByRole("alert").textContent).toContain("Previous results");
+    expect(screen.getByRole("button", { name: "Retry failed reminders" }).hasAttribute("disabled")).toBe(true);
+    click(/Run checks/);
+    await waitFor(() => expect(notify).toHaveBeenCalledWith(expect.stringContaining("Refresh failed"),"warning"));
+    expect(notify).not.toHaveBeenCalledWith(expect.anything(),"success");
+    click(/Run checks/);
+    await waitFor(() => expect(notify).toHaveBeenCalledWith("System checks updated.","success"));
+    rerender(<SystemHealthView data={undefined} stale onRefresh={refresh}/>);
+    expect(screen.getByRole("button", {name:"Retry"})).toBeTruthy();
+    rerender(<SystemHealthView data={{} as SystemHealth} onRefresh={refresh}/>);
+    expect(screen.getByRole("status", {name:"Loading panel"})).toBeTruthy();
   });
 
-  it("reports each job's last recorded run, and names what the timestamp means", () => {
+  it("confirms a manual retry before dispatch and surfaces partial failures", async () => {
+    const refresh = vi.fn();
+    const post = vi.fn(async () => Response.json({ data: { preArrival: {sent:2, skipped:0, error:1}, preDeparture:{sent:0, skipped:1, error:0} } }));
+    vi.stubGlobal("fetch",post);
+    try {
+      render(<SystemHealthView data={health()} onRefresh={refresh}/>);
+      click(/^Run Guest reminders/);
+      click(/^Cancel$/);
+      click(/^Retry failed reminders$/);
+      expect(post).not.toHaveBeenCalled();
+      click(/^Retry failed$/);
+      expect(await screen.findByText(/2 sent · 1 skipped · 1 error/)).toBeTruthy();
+      expect(post).toHaveBeenCalledWith("/api/guest-reminders?retryFailed=1", {method:"POST"});
+      expect(refresh).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("distinguishes missing, successful and partial outcomes", () => {
+    expect(reminderResult({}).warning).toBe(true);
+    expect(reminderResult({preArrival:{sent:1,skipped:1,error:0},preDeparture:{sent:2,skipped:0,error:0}})).toEqual({warning:false,text:"3 sent · 1 skipped · 0 errors"});
+    expect(reminderResult({preArrival:{sent:1,skipped:1,error:0},preDeparture:{sent:2,skipped:0,error:1}}).warning).toBe(true);
+  });
+
+  it("reports a single send as sent and respects the server cooldown", () => {
+    const jobs = health().automations!;
+    const navigate = vi.fn();
     render(<SystemHealthView data={health({ automations: [
-      { name: "Guest reminders", schedule: "Daily 01:05 UTC", lastRun: "2026-09-26T01:05:00.000Z", lastRunLabel: "Last send", lastStatus: "succeeded" },
-      { name: "Analytics generation", schedule: "Daily 18:35 UTC", lastRun: "2026-09-25T18:35:00.000Z", lastRunLabel: "Last run", lastStatus: "failed" },
-    ] })} onRefresh={() => {}} />);
-    // The label matters for honesty: the reminder ledger only writes a row on an
-    // actual send, so its newest row is the last SEND, not the last attempt.
-    const reminders = screen.getByText("Guest reminders").closest(".sys-job")!;
-    expect(reminders.textContent).toMatch(/Last send .+\d/);
-    expect(reminders.textContent).toMatch(/Succeeded/);
-    const analytics = screen.getByText("Analytics generation").closest(".sys-job")!;
-    expect(analytics.textContent).toMatch(/Last run .+\d/);
-    expect(analytics.textContent).toMatch(/Failed/);
+      {...jobs[0], lastRun: health().db.checkedAt, lastStatus:"succeeded"},
+      {...jobs[1], lastRun: health().db.checkedAt, lastStatus:"failed",cooldownUntil:"2026-09-24T09:00:00Z"},
+    ] })} onRefresh={vi.fn()} goSection={navigate}/>);
+    expect(screen.getByText(/Last send/)).toBeTruthy();
+    expect(screen.getByText("Sent")).toBeTruthy();
+    expect(screen.getByText("Failed")).toBeTruthy();
+    expect(screen.getByText(/Next run available/)).toBeTruthy();
+    expect(screen.queryByRole("button", {name:/Run Analytics/})).toBeNull();
+    click(/View forecast accuracy/);
+    expect(navigate).toHaveBeenCalledWith("insights");
+  });
+
+  it("shows both sides of drift and keeps pending files read-only", () => {
+    render(<SystemHealthView data={health({ migrations: { ...health().migrations, status:"remote_behind",
+      pending:[{version:"20260925010000",name:"local_change",appliedAt:null}], remoteOnly:[health().migrations.applied[0]] } })} onRefresh={vi.fn()}/>);
+    click(/^Pending$/);
+    expect(screen.getByText("local change")).toBeTruthy();
+    click(/^Differences$/);
+    expect(screen.getByRole("table",{ name: "Migration differences" }).textContent).toContain("Remote only");
+    click(/^Unknown dates$/);
+    expect(screen.getByText("All applied versions have a recorded date.")).toBeTruthy();
+    click(/^View pending files$/);
+    expect(screen.getByRole("dialog").textContent).toContain("20260925010000_local_change.sql");
   });
 
   it("keeps the migration search on the shared input without a toolbar card", () => {
@@ -210,45 +214,12 @@ describe("SystemHealthView", () => {
     expect(search.closest(".haven-data-toolbar,.reservation-filters,.table-tools")).toBeNull();
   });
 
-  it("spins the probe icon while refreshing and notifies on success", async () => {
-    let resolveRefresh!: () => void;
-    const onRefresh = vi.fn(() => new Promise<void>((resolve) => { resolveRefresh = resolve; }));
-    const notify = vi.fn();
-    render(<SystemHealthView data={health()} onRefresh={onRefresh} notify={notify} />);
-    fireEvent.click(screen.getByRole("button", { name: /Run Health Probes/ }));
-    expect(document.querySelector(".sys-spin")).toBeTruthy();
-    resolveRefresh();
-    await waitFor(() => expect(notify).toHaveBeenCalledWith("System probes refreshed successfully."));
-  });
-
-  it("opens the pending-migrations modal from the migrations row action", () => {
-    render(<SystemHealthView data={health({ migrations: { applied: [{ version: "20260923010000", name: "stay_extension_exception", appliedAt: null }], appliedCount: 1, localCount: 2, status: "remote_behind", pending: [{ version: "20261017010000", name: "express_checkin", appliedAt: null }] } })} onRefresh={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: /View \d+ pending migrations/ }));
-    expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.getByText("20261017010000_express_checkin.sql")).toBeTruthy();
-  });
-
-  it("renders the automations rail as a stacked list, with no gateway restatement", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    expect(screen.getByRole("heading", { name: /Scheduled Automations/ })).toBeTruthy();
-    expect(screen.getByText("Guest reminders")).toBeTruthy();
-    expect(screen.getByText("Analytics generation")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: /Needs attention/ })).toBeTruthy();
-    // Test mode is already the Webhook card's own state and action; repeating
-    // it as an alert is the duplication this page was rebuilt to remove.
-    expect(screen.queryByText(/Test mode active/)).toBeNull();
-    // Rail automations render as a stacked list — no table, no x-scroll wrapper.
-    const rail = document.querySelector(".sys-rail .sys-automations")!;
-    expect(rail.querySelectorAll(".sys-jobs > li.sys-job")).toHaveLength(2);
-    expect(rail.querySelector(".table-scroll")).toBeNull();
-  });
-
   it("renders the migration ledger rows with dates and the applied count", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
     expect(migrationRows()).toHaveLength(2);
     expect(screen.getByText("system health ledger")).toBeTruthy();
-    expect(screen.getByText("2 / 2")).toBeTruthy();
-    expect(screen.getAllByText("Applied", { exact: true })).toHaveLength(2);
+    expect(screen.getByText("2 applied · 2 local")).toBeTruthy();
+    expect(document.querySelectorAll(".system-health-table--migrations .haven-status")).toHaveLength(2);
     // Date column: exact date renders, approximate rows carry the marker.
     expect(screen.getByRole("columnheader", { name: "Date" })).toBeTruthy();
     expect(document.querySelector('[aria-label="approximate date"]')).toBeTruthy();
@@ -290,7 +261,7 @@ describe("SystemHealthView", () => {
     expect(screen.getByText("security policy updated")).toBeTruthy();
     expect(screen.getByText(/37 in the last 24 hours/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Payment Configuration/ }));
-    expect(screen.getByRole("status", { name: "Loading panel" })).toBeTruthy();
+    expect(screen.getByText(/Refresh checks to verify payment/)).toBeTruthy();
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
@@ -310,59 +281,6 @@ describe("SystemHealthView", () => {
   it("uses native design-system classes with zero Tailwind utilities", () => {
     render(<SystemHealthView data={health()} onRefresh={() => {}} />);
     expect(document.body.innerHTML).not.toMatch(/grid-cols-|text-emerald|text-muted|text-primary|sm:|lg:/);
-  });
-
-  it("carries migration drift on its own card, not as a duplicate alert", () => {
-    render(<SystemHealthView data={health({ migrations: { applied: [{ version: "20260923010000", name: "stay_extension_exception", appliedAt: null }], appliedCount: 1, localCount: 2, status: "remote_behind" } })} onRefresh={() => {}} />);
-    const card = screen.getByText("Migrations Applied").closest(".sys-health-card")!;
-    expect(card.textContent).toMatch(/1 \/ 2/);
-    expect(card.textContent).toMatch(/1 local migration is not applied to the live database/);
-    // The card states the drift and carries the View pending action, so the
-    // queue must not repeat it.
-    expect(document.querySelector(".sys-queue")!.textContent).not.toMatch(/migration/i);
-  });
-
-  it("shows the unreachable alert instead of a drift warning when the DB probe fails", () => {
-    render(<SystemHealthView data={health({ db: { live: false, latencyMs: null, checkedAt: "2026-09-24T08:30:00.000Z", error: "connection refused" } })} onRefresh={() => {}} />);
-    expect(screen.getByText("Unreachable")).toBeTruthy();
-    expect(screen.getByRole("alert")).toBeTruthy();
-    expect(screen.getByText(/Database unreachable/)).toBeTruthy();
-    expect(document.querySelector(".sys-queue")!.textContent).not.toMatch(/migration/i);
-  });
-
-  it("renders without crashing while the previous section's data is still in state", () => {
-    render(<SystemHealthView data={{} as SystemHealth} onRefresh={() => {}} />);
-    expect(screen.getByText("Checking…")).toBeTruthy();
-    expect(screen.getByText("0 Pending")).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("renders the extended application, storage, email, deployment, and domain facts", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    expect(screen.getByText("Production")).toBeTruthy();
-    expect(screen.getByText("v1.0.0 · abc1234")).toBeTruthy();
-    expect(screen.getByText("Operational")).toBeTruthy();
-    expect(screen.getByText("Configured")).toBeTruthy();
-    expect(screen.getByText(/Not connected/)).toBeTruthy();
-  });
-
-  it("falls back to honest Unknowns when extended sections are missing", () => {
-    render(<SystemHealthView data={{ db: health().db, activity: health().activity, migrations: health().migrations } as SystemHealth} onRefresh={() => {}} />);
-    expect(screen.getAllByText("Unknown").length).toBeGreaterThan(0);
-    expect(screen.getByText(/Not connected/)).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("lists technical issues without adding alert roles", () => {
-    render(<SystemHealthView data={health({ issues: ["Photo bucket probe failed twice."] })} onRefresh={() => {}} />);
-    expect(screen.getByText("Photo bucket probe failed twice.")).toBeTruthy();
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("renders the gateway card honestly when unconfigured", () => {
-    render(<SystemHealthView data={health({ gateway: { xenditConfigured: false } })} onRefresh={() => {}} />);
-    expect(screen.getByText("Not configured")).toBeTruthy();
-    expect(screen.queryByText(/Test mode active/)).toBeNull();
   });
 
   it("carries zero emoji characters in the rendered tree", () => {
@@ -448,46 +366,6 @@ describe("SystemHealthView", () => {
       .toContain(".sec-panel .panel-heading h3");
   });
 
-  it("shares the staff stat grammar: 24px value, tone chip, tactile hover", () => {
-    render(<SystemHealthView data={health()} onRefresh={() => {}} />);
-    const css = readFileSync(resolve(process.cwd(), "components/admin/system-health.css"), "utf8");
-    // 24px stat step (the DESIGN.md §16 30px/24px alternate for dense cards).
-    expect(css).toMatch(/\.sys-card-value b\{[^}]*font-size:24px/);
-    // Card-name icons carry the card tone as a 10% tint chip.
-    const card = screen.getByText("Xendit sandbox").closest(".sys-health-card")!;
-    expect(card.querySelector(".sys-card-name .sys-ico-warn")).toBeTruthy();
-    expect(css).toMatch(/\.sys-card-name \.sys-ico-warn\{[^}]*color-mix/);
-    // Base-card lift on the tactile curve, gated on reduced motion.
-    expect(css).toMatch(/\.sys-health-card:hover\{[^}]*translateY\(-1px\)/);
-    expect(css).toMatch(/prefers-reduced-motion/);
-  });
-
-  it("names ledger and job states honestly — paid stays a payment word", () => {
-    render(<SystemHealthView data={health({
-      automations: [
-        { name: "Guest reminders", schedule: "Daily 01:05 UTC", lastRun: "2026-09-26T01:05:00.000Z", lastRunLabel: "Last send", lastStatus: "succeeded" },
-        { name: "Analytics generation", schedule: "Daily 18:35 UTC", lastRun: "2026-09-25T18:35:00.000Z", lastRunLabel: "Last run", lastStatus: "failed" },
-      ],
-    })} onRefresh={() => {}} />);
-    // Migrations and jobs never borrow the payment-success family.
-    for (const cell of screen.getAllByText("Applied", { exact: true })) {
-      expect(cell.closest(".haven-status")?.className).toContain("haven-status--success");
-    }
-    expect(screen.getByText("Succeeded").closest(".haven-status")?.className).toContain("haven-status--success");
-    expect(screen.getByText("Failed").closest(".haven-status")?.className).toContain("haven-status--danger");
-    // Info queue rows ride the info-blue family, not healthy green.
-    const infoRow = screen.getByText("Public domain").closest("li")!;
-    expect(infoRow.querySelector(".haven-status")?.className).toContain("haven-status--info");
-    // The shared StatusBadge home carries the tones — the raw .badge family is
-    // retired from the module scope (Stage 3a single-home).
-    const css = readFileSync(resolve(process.cwd(), "components/admin/system-health.css"), "utf8");
-    expect(css).not.toMatch(/^\.badge\./m);
-    const shared = readFileSync(resolve(process.cwd(), "components/ui/haven-data-controls.css"), "utf8");
-    for (const selector of [".haven-status--success", ".haven-status--danger", ".haven-status--info"]) {
-      expect(shared).toContain(selector);
-    }
-  });
-
   it("reserves paid for genuine payment states", () => {
     render(<SystemHealthView data={health({
       payments: {
@@ -531,16 +409,12 @@ describe("SystemHealthView", () => {
     expect(rule).not.toMatch(/text-overflow/);
   });
 
-  it("owns honest loading and empty states for payment and audit", () => {
-    render(<SystemHealthView data={health({ payments: null as unknown as SystemHealth["payments"] })} onRefresh={() => {}} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Payment Configuration/ }));
-    expect(screen.getByRole("status", { name: "Loading panel" })).toBeTruthy();
-    cleanup();
-    const onRefresh = vi.fn();
-    render(<SystemHealthView data={health({ recentProbes: [] })} onRefresh={onRefresh} />);
-    fireEvent.click(screen.getByRole("tab", { name: /Audit Trail/ }));
-    expect(screen.getByText("No probe history yet")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Run health probes/ }));
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+  it("distinguishes an empty audit trail from an unavailable payment configuration", () => {
+    render(<SystemHealthView data={health({recentProbes:[]})} onRefresh={vi.fn()}/>);
+    fireEvent.click(screen.getByRole("tab",{name:/Audit Trail/}));
+    expect(screen.getByText("No audit events yet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab",{name:/Payment Configuration/}));
+    expect(screen.getByText(/Refresh checks to verify payment/)).toBeTruthy();
   });
 });

@@ -164,7 +164,8 @@ describe("action route contracts", () => {
 describe("surface contracts", () => {
   it("keeps Hotel delivery history and receiving in the Inventory section", () => {
     const ui = managerDashboardSource();
-    expect(ui).toContain("<PurchaseOrderList");
+    expect(ui).toContain("<SuppliesPanel");
+    expect(read("components/manager/supplies-panel.tsx")).toContain("<PurchaseOrderList");
     expect(ui).not.toContain("Create draft PO");
     expect(ui).toContain('await refreshReplenishment()');
   });

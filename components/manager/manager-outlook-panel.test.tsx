@@ -1,13 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import ManagerOutlookPanel, { ManagerOutlookView } from "./manager-outlook-panel";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { ManagerOutlookView } from "./manager-outlook-panel";
 import type { ManagerOutlook } from "@/lib/manager-outlook";
-
-vi.mock("recharts", async importOriginal => {
-  const actual = await importOriginal<typeof import("recharts")>();
-  return { ...actual, ResponsiveContainer: ({ children }: { children: React.ReactNode }) => <div>{children}</div> };
-});
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -25,29 +20,30 @@ const outlook = (over: Partial<ManagerOutlook> = {}): ManagerOutlook => ({
 
 describe("Manager week ahead", () => {
   it("shows the busiest booked night and explains that the forecast line needs history", () => {
-    render(<ManagerOutlookView data={outlook()} onOpen={vi.fn()} />);
-    expect(screen.getByText("60%")).toBeTruthy();
-    expect(screen.getByText(/booked rooms only/)).toBeTruthy();
+    const { container } = render(<ManagerOutlookView data={outlook()} onOpen={vi.fn()} />);
+    expect(screen.getByText(/Most booked.*Dec 25.*60%/)).toBeTruthy();
+    expect(screen.getByText(/Booked rooms only/)).toBeTruthy();
     expect(screen.getByText(/expected line appears once/)).toBeTruthy();
-    expect(screen.queryByText("Expected by the night")).toBeNull();
+    expect(container.querySelector("path[data-series=predictedPct]")).toBeNull();
   });
 
   it("labels each cleaning day in words, never by colour alone", () => {
     render(<ManagerOutlookView data={outlook()} onOpen={vi.fn()} />);
-    for (const label of ["Short", "Covered", "No shifts", "No cleaning"]) expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.getByRole("img", { name: /9 h of cleaning, 8 h scheduled · 1 person. Short/ })).toBeTruthy();
-    expect(screen.getByRole("img", { name: /No housekeeping shift scheduled. No shifts/ })).toBeTruthy();
+    const table = within(screen.getByRole("table", { hidden: true }));
+    for (const label of ["Short by 1 h", "Covered", "No shifts", "Hours unknown", "No cleaning"]) expect(table.getAllByText(label).length).toBeGreaterThan(0);
+    expect(table.getByText("9 h needed · 8 h scheduled")).toBeTruthy();
+    expect(table.getByText("3 tasks · 0 h scheduled")).toBeTruthy();
   });
 
   it("shows masked reviews with the rating in words and links to the forecast and schedule", () => {
     const onOpen = vi.fn();
     render(<ManagerOutlookView data={outlook()} onOpen={onOpen} />);
-    expect(screen.getByRole("img", { name: "2 out of 5 stars" })).toBeTruthy();
+    expect(screen.getByText(/2\/5 · Low rating/)).toBeTruthy();
     expect(screen.getByText(/Maria S. · Deluxe/)).toBeTruthy();
-    expect(screen.getByText("3.7")).toBeTruthy();
+    expect(screen.getByText(/3\.7 \/ 5 · 3 reviews/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Forecast/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Schedule/ }));
-    expect(onOpen.mock.calls).toEqual([["forecast"], ["roster"]]);
+    fireEvent.click(screen.getByRole("button", { name: /Open handover/ }));
+    expect(onOpen.mock.calls).toEqual([["forecast"], ["handover"]]);
   });
 
   it("says plainly when there are no reviews yet", () => {
@@ -55,10 +51,25 @@ describe("Manager week ahead", () => {
     expect(screen.getByText(/No guest reviews yet/)).toBeTruthy();
   });
 
-  it("offers a retry when the week ahead cannot load", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "The week ahead is temporarily unavailable." }), { status: 503 })));
-    render(<ManagerOutlookPanel onOpen={vi.fn()} />);
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("temporarily unavailable"));
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  it("selects occupancy and staffing by date without pretending missing nights have estimates", () => {
+    const data = outlook();
+    data.nights[1].predictedPct = 45;
+    data.nights[3].predictedPct = 60;
+    data.forecastReady = true;
+    data.cleaning.reverse();
+    const { container } = render(<ManagerOutlookView data={data} onOpen={vi.fn()} />);
+    const select = screen.getByRole("button", { name: /Dec 20/ });
+    fireEvent.click(select);
+    expect(select.getAttribute("aria-pressed")).toBe("true");
+    const detail = within(container.querySelector<HTMLElement>("[aria-live]")!);
+    expect(detail.getByText("45%")).toBeTruthy();
+    expect(detail.getByText("1 of 10 rooms")).toBeTruthy();
+    expect(detail.getByText("Short by 1 h")).toBeTruthy();
+    const path = container.querySelector("path[data-series=predictedPct]")?.getAttribute("d");
+    expect(path?.match(/M/g)).toHaveLength(2);
+    expect(path).not.toContain("L");
+    fireEvent.click(screen.getByRole("button", { name: /Dec 21/ }));
+    expect(detail.getByText("Unavailable")).toBeTruthy();
+    expect(detail.getByText("Covered")).toBeTruthy();
   });
 });

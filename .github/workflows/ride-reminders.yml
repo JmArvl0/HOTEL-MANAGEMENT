@@ -1,0 +1,30 @@
+name: Ride reminders
+
+# Asks the live site to send due pickup reminders. Vercel's own schedule here is
+# daily, which is too slow for a pickup. It does nothing until both are set:
+#   variable HAVEN_RIDE_REMINDERS_URL, for example https://your-domain/api/ride-reminders
+#   secret   HAVEN_CRON_SECRET, the same value as CRON_SECRET on the site
+# GitHub may start a run late, so the reminder window is 40 minutes, not an exact time.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Send due ride reminders
+        env:
+          REMINDERS_URL: ${{ vars.HAVEN_RIDE_REMINDERS_URL }}
+          CRON_SECRET: ${{ secrets.HAVEN_CRON_SECRET }}
+        run: |
+          if [ -z "$REMINDERS_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::notice::Ride reminders are not set up; skipping."
+            exit 0
+          fi
+          curl --fail --silent --show-error --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$REMINDERS_URL"

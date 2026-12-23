@@ -17,22 +17,35 @@ it("accepts only outstanding whole quantities and submits only the items deliver
   };
   const onReceive = vi.fn();
   render(<PurchaseOrderList orders={[order]} vendors={[]} onReceive={onReceive} onCancel={vi.fn()} />);
-  expect(screen.getByText(/Towels: 4 \/ 10 received/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Receive delivery" }));
+  expect(screen.getByText("Towels: 4 of 10 received")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Check in" }));
   const dialog = within(await screen.findByRole("dialog"));
-  const towels = dialog.getByRole<HTMLInputElement>("spinbutton", { name: /Towels.*6 pieces remaining/ });
-  const confirm = dialog.getByRole("button", { name: "Confirm stock restock" });
+  const towels = dialog.getByLabelText<HTMLInputElement>("Towels received");
+  const confirm = dialog.getByRole<HTMLButtonElement>("button", { name: "Add to stock" });
   expect(towels.value).toBe("6");
-  expect(dialog.queryByRole("spinbutton", { name: /Soap/ })).toBeNull();
-  expect(dialog.getByText(/Outstanding quantities stay open for the next delivery/)).toBeTruthy();
+  expect(dialog.queryByLabelText("Soap received")).toBeNull();
+  expect(dialog.getByText(/Missing items stay open for the next delivery/)).toBeTruthy();
 
-  fireEvent.change(towels, { target: { value: "7" } });
-  fireEvent.click(confirm);
-  expect(await dialog.findByText("Enter a whole quantity from 0 to 6.")).toBeTruthy();
-  expect(onReceive).not.toHaveBeenCalled();
-
+  for (const wrong of ["7", "2.5", ""]) {
+    fireEvent.change(towels, { target: { value: wrong } });
+    expect(dialog.getByText("Enter a whole quantity from 0 to 6.")).toBeTruthy();
+    expect(confirm.disabled).toBe(true);
+  }
   fireEvent.change(towels, { target: { value: "3" } });
-  fireEvent.change(dialog.getByRole("spinbutton", { name: /Shampoo/ }), { target: { value: "0" } });
+  expect(dialog.getByText("6 pieces expected, 3 stay open")).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Shampoo received"), { target: { value: "0" } });
   fireEvent.click(confirm);
   await waitFor(() => expect(onReceive).toHaveBeenCalledExactlyOnceWith(order, [{ itemId: "towels", quantity: 3 }]));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("keeps the entries open when the delivery was not saved", async () => {
+  const order: PoOrder = { id: "po-1", status: "approved", total: 10, version: 1, items: [{ itemId: "soap", name: "Soap", quantity: 5, unit: "bars" }] };
+  const onReceive = vi.fn(async () => false);
+  render(<PurchaseOrderList orders={[order]} vendors={[]} onReceive={onReceive} onCancel={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Check in" }));
+  fireEvent.change(screen.getByLabelText("Soap received"), { target: { value: "4" } });
+  fireEvent.click(screen.getByRole("button", { name: "Add to stock" }));
+  await waitFor(() => expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add to stock" }).disabled).toBe(false));
+  expect(screen.getByLabelText<HTMLInputElement>("Soap received").value).toBe("4");
 });

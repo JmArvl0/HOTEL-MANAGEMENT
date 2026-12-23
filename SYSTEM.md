@@ -100,8 +100,8 @@ The 2026-12-05 staff integration expands a selected cash shift directly beneath
 its history row, while keeping full record and Accounting reconciliation actions.
 Operational Handover opens the selected cash follow-up in the staff Inbox
 or phone Focus view. Front Desk can start a concern with the drawer linked.
-Owner Financial Overview shows read-only drawer status and
-shift history from its existing ledger response; Admin gains no cash access.
+The Owner's Haven Money shows every drawer and the full
+shift history (Records tab); Admin gains no cash access.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
 the open drawer shown in Refunds. The payout and drawer close share a lock, so
@@ -195,7 +195,7 @@ components/
               transportation-panel, front-desk-reports-panel, guest-requests-panel,
               room-roster-panel            (physical-room configuration)
               predictive-insights-panel    (Predictive Analytics workspace, §7.13)
-              haven-ai-panel               (HAVEN AI workspace — brief + Ask HAVEN, §7.13)
+  haven-ai/   haven-ai                     (HAVEN AI workspace — brief + Ask HAVEN, §7.13)
   admin/      admin-dashboard-client      (governance)
   owner/      owner-dashboard-client      (executive/exceptions)
   catalog/    room-catalog-panel, transport-vehicle-types-panel
@@ -920,6 +920,16 @@ mock contacts. Owner/Admin configure them in Contact & arrival, then save,
 review and publish through the existing editor. It shares the ivory background and adapts to
 tablet/phone widths without changing policy ownership or adding CMS fields.
 
+**Haven Studio and Explore (3C–3D).** Website Content distinguishes unsaved
+edits, the private saved draft and the published version. A damaged draft
+can only be reset from valid published content using the current version.
+An unreadable published document blocks writes. If a cache refresh fails
+after a successful publish or location mutation, the editor reports the delay
+without asking the user to repeat a completed change. Location & Places saves
+independently. Review the impact on places and routes before changing the hotel
+pin, including changes to the Google Place ID. The directory map starts with
+saved coordinates and loads external street tiles only on request.
+
 **Website Content (2026-11-11).** Owner → Catalog and System Administrator →
 Configuration expose the same versioned editor. Its nine areas cover identity,
 arrival, media, facilities, location, guest information, legal pages, footer
@@ -1461,7 +1471,15 @@ Self-service actions and their constraints:
 - **Guest requests** — submitted as a **batch** (§7.7): up to 12 structured picks per submission,
   routed to departments only after Front Desk approves the batch.
 - **Transportation** (`/account/transportation`) — request a pickup, drop-off or round trip against a
-  confirmed or current stay, view ride progress and cancel eligible requests. Links from confirmation
+  confirmed or current stay, follow the ride and cancel eligible requests. The **ride tracker**
+  (`ride-tracker.tsx`, rules in `lib/ride-progress.ts`) shows the next unfinished leg: one headline,
+  plate number, car, driver, name sign, Fleet's live location and share, five dated steps and the
+  confirmed fare. "Ride started" is Fleet's `IN_TRANSIT`; HAVEN never says "picked up", because Fleet
+  has no such event. The map (`ride-map.tsx`, `lib/ride-map.ts`) is a stored picture in
+  `public/ride-maps`, with pins from the published hotel coordinates and a named NAIA terminal or
+  dropped pin. It shows the planned trip, never the car. Other places get no pin and no road line;
+  a ride outside the pictures gets no map. An open page reloads when the ride's signature changes.
+  Links from confirmation
   and reservation details scope the page and request form to the selected stay.
 - **Notifications** — durable, user-scoped event rows for guest-request review and transportation
   schedule/cancellation actions, plus historical payment notices. The bell is
@@ -1591,7 +1609,7 @@ Cards open today's arrivals, today's departures, in-house stays and the availabl
 Room Rack. Overdue departures remain in priorities and outside today's departure count.
 Each reservation has one priority row combining flags, payment, readiness, notes,
 requests and transfer legs. The schedule and priority list open the specific outbound or
-return leg in Haven Dispatch, including trips beyond the first page. A missing target shows
+return leg in Transportation requests, including trips beyond the first page. A missing target shows
 a recovery action without selecting another trip. Only operational flag instructions are selected. Unknown
 balances require review. The schedule uses hotel time and keeps untimed arrivals separate.
 Clean rooms by type include assigned rooms. All final checks stay in the existing workflows.
@@ -1919,7 +1937,7 @@ log. Hotel work-order diagnosis and room inspection govern room serviceability.
 
 **Maintenance home (2026-12-15, branch `maintenance-dashboard`).** The Maintenance Dashboard
 opens with "What to fix first" (`components/maintenance/maintenance-home-panel.tsx`); the
-Manager sees the same panel at the top of the Maintenance section. Data: `GET
+Maintenance section itself is Haven Repairs (below). Data: `GET
 /api/maintenance/home` (Maintenance and Manager only, read only; other roles 403; errors a
 short 503) via `lib/maintenance-home.ts`.
 - Open work orders (open, assigned, in progress, waiting for parts, deferred) are sorted:
@@ -1934,6 +1952,59 @@ short 503) via `lib/maintenance-home.ts`.
 - Repeat problems: same room and same category (case-insensitive) two or more times in 90
   days, cancelled orders left out.
 - Empty sections are hidden; with nothing to do it shows one "All clear" line.
+
+**Haven Folios (3M, 2026-12-22).** For the Manager the Guest Folios section renders
+`components/folios/haven-folios.tsx`; the Owner uses Haven Money. It reads
+`GET /api/manager/folios` (Manager only, read only, 503 instead of partial amounts).
+- It opens on departures: already left, leaves today, tomorrow, staying longer, and cancelled or
+  no-show when one is unsettled. A guest past checkout counts as today. The List tab has search,
+  filters and the paid share. Future bookings are under Not arrived and are never counted as due.
+- `lib/folios.ts` splits the stored folio total into the booking, charges and corrections, in centavos.
+- Correct this folio uses the existing adjustment and charge reversal routes. It shows the balance
+  before and after, and the Owner's limit before saving. A retry reuses its idempotency key.
+- Only the primary or backup day-close Manager sees the correction button. The database functions
+  still decide.
+
+**Haven Money (3O, 2026-12-23).** The Owner's `financial` section renders
+`components/owner-money/haven-money.tsx` with Now, Records and Rules tabs. It reads
+`GET /api/owner/money` (Owner only, read only, 503 if any part fails), which reuses `loadFolioDesk`
+and `loadCashReview`.
+- Now groups open items by who holds them: You, Finance, Day-close Manager and Guests, then closed days.
+  Guests who have not arrived are not counted as owing. Short and over are never netted.
+- A closed-day figure that was not saved reads "Not available", never zero.
+- The Owner records Finance's answer. HAVEN sends no money; Paid posts the refund to the folio. A
+  returned refund stays visible and cannot be answered or sent again.
+- Records covers guest bills, payments, drawers, statement checks and receipts. Rules covers the
+  correction limit and hotel fees. Saves use the existing finance, accounting and owner routes.
+- If a refresh fails, the last records stay readable and changes are off.
+
+**Haven Cash Review (3N, 2026-12-23).** For the Manager the Drawer & Refund Review section renders
+`components/cash-review/haven-cash-review.tsx`; the Owner uses Haven Money. It reads
+`GET /api/manager/cash-review` (Manager only, read only, 503 instead of partial amounts).
+- It shows closed drawers by the hotel day they closed, cash payments with no drawer, and refunds by
+  Finance step. The List tab has search, short and over bars, and reviewed drawers from the last 60 days.
+- An open drawer review shows how the expected cash was reached. A gap between the stored total and
+  the linked payments appears as Other changes.
+- Finish review uses the existing cash-shift `reconcile` action. A reason is required when the count is
+  off. Notes on cash with no drawer use the existing cash exception route and change no payment.
+- Refunds are view only. The step comes from `refund_requests` and `finance_handoffs`; the Owner still
+  records Finance's outcome.
+- Only the primary or backup day-close Manager can review. The database functions still decide.
+
+**Haven Repairs (3L, 2026-12-22).** For Maintenance and Manager the Maintenance section renders
+`components/maintenance/haven-repairs.tsx`; the Owner keeps the read-only table. It reads the
+orders from the section's own resource and the guest impact and order from `/api/maintenance/home`.
+- It opens on a floor map (`repair-map.tsx`): every active room by floor, from `rooms` in the same
+  read. The color says who is affected. Orders outside a listed room get their own row, so none is
+  missing. A room with several orders opens the List tab filtered to that room. A search link opens
+  the List tab too.
+- `lib/repairs.ts` offers one next step per order: claim, start, record cause, mark fixed, close.
+  Mark fixed appears only after a cause is recorded. Hold, update, change the cause and cancel are
+  inside the open repair. The database functions stay the authority.
+- A technician gets steps only on unclaimed orders and their own. A Manager only raises the
+  priority, and is never offered a lower one.
+- Waiting and fixed orders follow the active ones. Closed and cancelled ones are under Finished.
+- If the arrivals check fails, the screen says so, shows the list when it has no map yet, and falls back to blocked rooms, priority and age.
 
 **Completing a maintenance request closes its work order (2026-12-15, migration
 `20261215100000_guest_request_closes_work_order`).** `staff_progress_guest_request` gains an
@@ -2089,10 +2160,57 @@ rewrites the invoice for an exception: the folio already reflects any posted dif
 rewrite also silently dropped unrelated charges such as transportation fares from
 `invoices.amount`).
 
+**Early check-in and late checkout limits** (Task 26, migrations `20261221020000_stay_time_approval_limits` and
+`20261221050000_stay_time_policy`, applied to the hosted database on 2026-12-22). Three things are kept apart: normal times (operational policy),
+the fee rule and the approval limits (`stay_time_rules`, one row per kind, separate versions). The Owner edits
+the last two in the Day close tab of the Operations Hub. Every value starts unset, and bill posting starts off:
+
+| Setting | When unset |
+|---|---|
+| Front Desk limit | Front Desk approves nothing; every request goes to a Manager |
+| Manager limit | A Manager can approve any time. When set, anything above it needs the Owner |
+| Manager waiver limit (% of the fee) | Only the Owner can waive a fee. Front Desk never waives |
+| Fee rule / free time | No fee is quoted or charged. Flat and hourly prices come from `hotel_fee_catalog` |
+| Cleaning time | A late checkout is refused when any arrival needs the room that day |
+| Cleaning time per room type (`stay_time_cleaning`) | The general time applies. A type can only be longer; it is provisional until Housekeeping confirms |
+| Past checkout alert times | No alerts, and an overstayed room is not taken off sale |
+
+Front Desk opens **Early check-in** (confirmed) or **Late checkout** (in house) from Reservation tools. The generic
+approval form no longer offers them and `request_manager_approval` refuses them (`STAY_TIME_FORM_REQUIRED`).
+`front_desk_stay_time_quote` returns the fee, the approver and any room blocker; `front_desk_stay_time_request`
+works it all out again under the booking locks, refuses a changed fee, and records the guest's answer, the decision
+and any waiver in `stay_time_decisions`. Within the limit it applies at once. Above it, the request joins
+`manager_approval_requests` with the terms in `requested_action.stayTime`; triggers check the authority and the
+room again at review and at execution. When posting is on, a late fee posts once applied, and an early fee posts only
+if the guest checks in before the normal time. A granted late checkout blocks its room for the next guest: `stay_time_room_claims` lists each such room and night, and
+`guest_room_is_free`, `hotel_available_units` (every booking path) and the website's own count (`lib/booking.ts`) all
+read that list, by the room's real type. The room is free again at checkout, or straight away when the cleaning time
+saved with the approval (`room_ready_at`) still fits before check-in. Requests, approvals and bookings take the same
+room-type lock, so only one of them can take the last room. A guest with a late checkout cannot be moved to a room that is needed that day.
+**Percentage fee:** `fee_percent` of one night's rate up to `fee_first_minutes`, then `fee_later_percent` instead. The night is
+the first one (early) or the last one (late), taken by `promo_net_night` from the booking's saved rates. Rates include VAT and
+service charge, so the fee does too: it posts as it is and receipts take the tax out from inside it. A booking with no saved
+rate is not charged and goes to a Manager. **Waivers:** a request can waive part of a fee, and the guest agrees to the rest
+first. After approval, `manager_stay_time_fee` waives any remaining part with a reason and a cause (goodwill or hotel). A
+posted charge stays, with a reversal beside it. This action follows the waiver limit, not the Manager correction limit or the
+day-close assignment, which still cover every other correction. If the room was not ready, Front Desk records it before
+check-in (`front_desk_stay_time_delay`) and the fee stays off the bill until a Manager decides.
+
+**Past checkout:** `stay_time_overstays` lists checked-in guests after their checkout or approved later time, as Past checkout,
+Escalated, then Manager needed. `GET /api/stay-time` feeds one panel on Haven Today, Bookings, Room Rack, Approvals and the Owner
+dashboard, refreshed each minute while the page is open. A Manager records a decision with a note; it grants nothing by itself.
+No fee, task or guest message is created. Once a room can no longer be cleaned before check-in, `stay_time_room_claims` also
+lists it for tonight, so it comes off sale until checkout. This stops new sales only: a guest who already booked or is paying
+keeps the booking, and the alert shows the conflict.
+
+`reservations.early_check_in_from` is the approved time; `early_check_in_approved_until` is now the normal
+check-in time for new approvals. Not covered: staying past checkout without a
+request is never charged.
+
 **Stay extension (extra nights) is an explicit exception type — and a last resort** (migration
 20260923). A stay extension changes the checkout *date* (extra nights); a late checkout changes the
 checkout *time on the same day* — the two are never interchangeable, and the dropdown labels say so
-("Stay extension (extra nights)" vs "Late checkout (same day)"). The normal path comes first: Front
+("Stay extension (extra nights)" vs the separate Late checkout form). The normal path comes first: Front
 Desk extends in place whenever the room is free, with no Manager involved. Only when
 `front_desk_extend_stay` refuses (`EXTENSION_REQUIRES_ROOM_CHANGE` — the room is taken during the
 added nights) does the `stay_extension` request exist, filed from the Extend stay dialog's handoff
@@ -2349,34 +2467,71 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   approvals). Scope: staff account lifecycle
    (`admin_create_staff` — a taken email raises speakable `EMAIL_TAKEN`, email stays unique,
    status changes, role changes, metadata), **secure account recovery** tokens,
-   room/room-type/policy editing, plus **Security Configuration** (Governance group,
-   `GET/PATCH /api/admin/security-policy`, `SecurityConfigView`): the unified
-   authentication and session-security workspace — status summary cards, the session/cookie
-   panel, the email-OTP panel (toggle, validity, cooldown, attempts), a live **email
-   delivery** panel (Configured/Not configured, connection test, last checked, Ready only
-   after a passing test, plus admin-only test-email to the requester's own address via
-   `GET/POST /api/admin/email-delivery`), read-only enforced protections (HttpOnly, Secure,
-   SameSite, bcrypt, server-side verification), and configuration history (last change with
-   actor, reason, version, and field diff, served with the policy read). Enabling login OTP
-   is gated behind an explicit SMTP warning in the confirm modal. Saves go through a values
-   form, a confirm modal with a field diff, and a required reason; the RPC is
-   version-checked (`POLICY_STALE`) and audited with safe old/new values. The Users & Staff module carries a client-side filter toolbar
-  (role / status / recovery-required / department / search over the loaded rows, with a clear-filters
-  empty state and a showing-count footer — same pattern as the approvals queue) plus
-  summary cards (Accounts on record / Active / Suspended / Recovery required / Staff; the
-  status and recovery cards activate the matching selects). The other governance modules follow
-  the same presentation layer (all client-side over loaded rows, no API change): **Room
-  Configuration** shows summary cards, type/wing/status filters, search, and badges for
-   administrative + read-only operational/housekeeping state; **Audit Logs** and **Security
-   events** share one `AuditView` (cards, action/entity filters, search, `en-PH` formatted timestamps);
-  **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue as role cards with
-  capability chips; **Hotel Policies** groups the raw policy columns into labeled, formatted
+   room/room-type/policy editing, plus **Haven Security (2Y)** in Governance.
+   Security Configuration (GET/PATCH /api/admin/security-policy) shows the sign-in
+   flow, session limits, OTP rules, a 24-hour reset count and the five most recent
+   policy revisions. Admin reviews the field differences, impact and required
+   reason before the version-checked, audited update. Switching login OTP from
+   off to on requires email and code configuration and a fresh, recorded SMTP
+   connection check. Other edits and disabling OTP do not require mail availability.
+   GET/POST /api/admin/email-delivery separates current setup from the eight most
+   recent checks. The connection test sends no message. An explicit test email
+   goes only to the signed-in administrator. A submission cannot prove delivery.
+   Password Reset Audit (admin data section password_resets) filters and counts
+   records on the server before returning five attempts per page. The rolling
+   24-hour default, inclusive hotel dates, all dates, search and status controls
+   cover records beyond the former 100-row limit. A request alone proves neither
+   delivery nor completion. Legacy selfies use the existing guarded viewer.
+  **Haven Access (2X)** shares the Admin Users & Staff directory and the Owner's
+  privileged-account directory. The existing guarded data sections return five accounts
+  per page, ordered by name then ID, with server-side search (name, email, employee
+  reference), role, status, department and recovery filters. Owner results, counts,
+  department choices and history targets are scoped to Owner and Admin accounts.
+  Summary counts describe the full directory. Active requires the active flag and no
+  recovery requirement. Setup pending is the inactive subset of recovery-required
+  accounts, including resets. Suspensions use the stored status. Counts can overlap.
+  Profiles read up to five matching account events by target ID from the Activity
+  audit source, with no raw payloads. The Owner workspace manages Admin status and
+  recovery only. Admins cannot govern protected accounts or convert guests with
+  booking history. Existing RPCs remain authoritative. Recovery checks the submitted
+  account version and suspension before the RPC, replaces prior links and returns the
+  one-hour setup link without caching. Copy is explicit with a manual fallback.
+  **Haven Activity** is the shared read-only Owner and Admin workspace for Audit Logs
+  and Security events. Each role's guarded data route reads the audit index for the last
+  24 hours, 7 or 30 hotel days, or an inclusive custom range of up to 31 days. Owner sees
+  system history. Admin retains the administrative and authentication action scope.
+  Security narrows each scope to authentication, recovery, access and configuration.
+  Login and OTP verification failures count attempts. The full-period totals remain
+  separate from filtered results. Each interval includes a total and a breakdown by
+  permitted category after applying filters and before selecting the interval.
+  Compare adds only counts for the preceding period with the same filters and a
+  matching hotel clock cutoff for a partial last day. Legend visibility affects only
+  the graph. Changes between breakdown and total need no further data read.
+  The server fetches details for the five visible events only. Return allowlisted
+  field differences and screened reasons. IP addresses are Owner-only. Actor labels
+  use the current directory, with guests anonymized. No raw snapshots reach this view.
+  The overview summaries remain separate from this paginated read.
+  **Haven Spaces (3B)** groups physical rooms by floor. Admin uses the same guarded
+  catalog roster and versioned editor as Manager and Owner. Search and filters cover
+  floor, type, wing and administrative status. Operational state remains read-only.
+  Stay and hold indicators restrict edits without treating overlapping assignment
+  and reservation records as distinct bookings. Review the changed fields and reason
+  before saving. The room-type gallery filters publication, pending rates and
+  archive state independently of physical room availability.
+  **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue in a read-only
+  two-role comparison. Matching capability labels appear once in the shared list.
+  Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies** groups the raw policy columns into labeled, formatted
   sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
-  "Additional settings" so schema additions are never hidden); **Admin Reports** summarizes the
-  overview payload (six cards, an accounts-by-role table with shares, a configuration summary).
-  The Admin landing overview is a compact governance desk with account, security, and
-  confirmed system review signals, selected evidence and source-module links, a technical
-  posture summary, and recent audit activity. It derives account review counts from the
+  "Additional settings" so schema additions are never hidden); **Admin Reports**
+  opens **Haven Governance (3G)**. `GET /api/admin/data?section=reports` reads every account and
+  unexpired setup link, then classifies each account once with `accountState()`. Totals, role
+  counts, review checks and the five-row lists share that classifier. Missing sources return 503
+  without counts. Row actions reuse the Haven Access dialog and its restrictions. CSV and print
+  carry the role-by-status counts. Room setup counts stay in Room Configuration and Room Types.
+  **Haven Command (3A)** prioritizes Admin account, security and service signals.
+  It reuses Pulse checks and the Admin audit endpoint for 24-hour and seven-day
+  activity, interval records and period comparisons. The chart uses the overview
+  timestamp as its cutoff. It derives account review counts from the
   Users & Staff register and counts recorded sign-in/OTP failures over the last 24 hours.
   System Health is fetched independently; failed or unknown probes stay visibly unknown
   and do not suppress available account evidence. The queue is read-only; actions remain
@@ -2398,25 +2553,17 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   `supabase_migrations.schema_migrations`; EXECUTE revoked from
   public/anon/authenticated). `next.config.mjs`
   (`outputFileTracingIncludes`) bundles `supabase/migrations/**` with the route
-  so the local count works on Vercel; when the files are unavailable the module
-  degrades to remote-count-only (`unknown` status). The section auto-refreshes
-  silently every minute while open plus a manual "Run checks now" button. It is
-  the single authoritative UI surface for database/Supabase status — no role
-  header shows a database badge (the manager header keeps a "Demo data" pill in
-  demo mode only). The view reads top-down as verdict → eight service cards →
-  the items no card already reports → the evidence ledger beside the automations
-  rail; the attention list is **de-duplicated against the cards**, so a fact a
-  card already states (storage unavailable, gateway test mode, unconfigured
-  email, migration drift) is never repeated as an alert — only items different in
-  kind earn a row (an unreachable database, which carries `role="alert"`; the
-  domain, which has no card; free-form server notices). Tone is applied to the
-  card's value line only, via the theme-flipping `--color-*-fg` tokens; no card
-  is tinted, because colored 12px body text both read as noise and failed
-  contrast. The ledger's padding is **restated in `system-health.css` on purpose**:
-  the admin theme resets headings with a child combinator
-  (`.admin-workspace .data-panel>.panel-heading`) that cannot reach headings nested
-  inside `[role=tabpanel]`, and `.data-panel` itself carries no padding in any
-  stylesheet — so the strip and those headings are inset in the module at the
+  so local versions can be compared with the remote ledger. Only a verified
+  empty ledger counts as zero. Compare in both directions, including equal-length
+  lists. Missing files or unavailable remote versions yield Unknown.
+  **Haven Pulse (2Z)** shares a visibility-aware, one-minute check with Admin
+  Overview. A failed refresh preserves the last Pulse snapshot with a warning.
+  Dashboard review counts use only confirmed signals. Eight technical services
+  contribute to four state filters. Pending approvals are separate workload
+  evidence. The service explorer links to settings, version comparison and
+  activity. A diagnostic copy excludes actor history. The ledger tabs stay
+  mounted for keyboard navigation. The shell's nested tab panels require
+  explicit padding in system-health.css matching the
   theme's own 16px. Do not delete them as duplicates; without them the headings sit
   flush on the card border and the pills' focus ring is clipped by the theme's
   `overflow:hidden`. The ledger tables are at `width:100%` (so the header band and
@@ -2435,16 +2582,20 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   (Unknown-first, read-only, no secrets): **Application** (environment from `NODE_ENV`,
   `package.json` version, Vercel commit short hash when present — otherwise `Unknown`),
   **Storage** (service-role `list` probe on the `room-photos` bucket — status only, never
-  keys or URLs), **Email** (SMTP host, user and password → Configured/Not configured; delivery
-  history untracked → `Unknown`), **Scheduled automations** (the two real `vercel.json`
-  crons — guest reminders daily 01:05 UTC, analytics generation daily 18:35 UTC — with a
-  delivery state read from `guest_email_deliveries` (last attempt, confirmed sends,
-  failures and explicit bounded reminder retry), and latest
-  `analytics_model_runs.generated_at`. A failed delivery stays visible and does not become
-  a confirmed send. Missing evidence remains unknown. These tables are
-  RLS-enabled, revoked from anon/authenticated and granted to `service_role`, which
-  `guardAdmin()` provides. A failed query degrades that one job to `unknown` rather than
-  failing the payload), **Deployment** (two tiers. Tier 1, always available: Vercel injects
+  keys or URLs), **Email** (setup and dated evidence shared with Haven Security,
+  with a 24-hour window for a passing connection test). **Scheduled automations**
+  show hotel-local times for daily guest reminders at 01:05 UTC and analytics at
+  18:35 UTC. Managers alone can generate forecasts manually. Admin sees the latest
+  model run, cooldown from the latest successful run and Forecast Accuracy.
+  Manual reminders require confirmation and report the returned sent, skipped
+  and error counts. A delivery attempt does not represent a full job. The
+  guest_email_deliveries table denies direct service-role reads. The restricted
+  pulse_last_reminder and pulse_retry_failed_reminder RPCs are staged in
+  docs/plans/haven-pulse-reminders.sql awaiting live-ledger verification and
+  migration numbering. Until available, the UI marks history unavailable and
+  disables retry. Failed-only claims use an atomic update with a three-attempt
+  limit and a 23-hour window. They never insert new deliveries or trigger new
+  in-app notifications. **Deployment** (two tiers. Tier 1, always available: Vercel injects
   `VERCEL_ENV`/`VERCEL_GIT_COMMIT_SHA`/`VERCEL_GIT_COMMIT_REF`/`VERCEL_DEPLOYMENT_ID` into
   the function, so the card reports the environment/branch/short commit actually serving
   the request — public identifiers only. Tier 2, when `VERCEL_TOKEN` is set: the newest
@@ -2493,10 +2644,10 @@ inspection / Blocked by Maintenance / Completed today), the **Guest Requests pan
 Front Desk, Manager, and Housekeeping (Needs review / In service / Resolved / All,
 informational; separate count badges beneath search filter submissions), and the **Front Desk Reports history** (Awaiting
 review, Needs revision, Acknowledged and Total reports control the status filter directly). The **admin
-governance modules** follow the same pattern: Users & Staff (Active / Suspended /
+governance modules** follow the same pattern: Users & Staff (Active / Setup pending / Suspended /
 Recovery required clickable onto the selects), Room Configuration (Administratively
-inactive clickable onto the status filter; Rooms on record / Room types / Floors
-informational), and Admin Reports (six informational cards over the overview metrics).
+inactive and Rooms on record control the status filter, Room types and Floors
+informational). Admin Reports uses the Haven Governance layout instead of summary cards.
 Reference/summary
 surfaces (Guests, the Manager performance-report page, Insights, HAVEN AI, Room Types,
 Transfer Vehicles, Request Types) and Staff & Duty (its own KPI cards) deliberately have
@@ -2556,11 +2707,25 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   endpoints within a leg, and require a later return time for same-day round trips.
   Departure dates default to checkout and can be changed within the stay. The staff workspace
   (`components/manager/transportation-panel.tsx`)
-  uses Haven Dispatch. Today counts open requests with at least one leg today in Manila.
+  uses Transportation requests. Today counts open requests with at least one leg today in Manila.
   The leg count and next hour hint count movements separately. A return goes from the
-  outbound drop-off to the return destination. Needs planning includes open local review,
-  scheduling and assignment work plus Fleet delivery exceptions. On the road includes
-  in-progress hotel trips and trusted Fleet transit updates. Fleet attention filters exceptions.
+  outbound drop-off to the return destination. Local requests filters open hotel review,
+  scheduling and assignment work. Awaiting confirmation counts open requests once
+  when a leg has a receipt or pending delivery without a reconciliation flag. On the road includes
+  in-progress hotel trips and trusted Fleet transit updates. Needs attention filters Fleet exceptions.
+  Staff GET /api/transportation separates per-leg delivery from partner status and
+  exposes farePosted from the posting timestamp. RECEIVED only acknowledges receipt.
+  Open Fleet requests flag missing or disputed delivery, declined legs and past Manila
+  pickup dates without completion. Needs attention focuses the affected leg unless a
+  specific leg was requested. These flags never send, charge or change a booking.
+  Migration 20261221010000 prepares an append-only manual contact log per Fleet link.
+  Applied and verified on Supabase 2026-12-21. Staff GET /api/transportation/[id]/follow-ups
+  loads history for one leg. Only Front Desk can POST a manual contact attempt, successful
+  contact, escalation or resolution. The server records the signed-in actor. Manager and
+  Owner can review entries. Open follow-ups counts requests with an unresolved latest
+  entry on either leg. Optional next-contact times use Manila time and appear in the list
+  on refresh. No external message or automatic reminder is sent. Resolution closes the
+  manual thread only. Partner discrepancies remain visible until independently reconciled.
   All, Upcoming, History, search and service type refine the queue. The visible workspace
   refreshes every 30 seconds and on tab return. Failed refreshes preserve the last itinerary
   and disable transitions. Pickup & Fleet keeps its existing permissions. Local actions retain
@@ -2584,7 +2749,7 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   assignment-bound tracking snapshot. Guest-only `/api/account/transportation/[id]/ride-safety`
   rechecks ownership, active identity/stay/trip and projection authority, excludes raw evidence,
   and returns no-store data. Only HTTPS tracking URLs from HAVEN_FLEET_TRACKING_ORIGINS with
-  the current assignment, plate and unexpired timestamp become guest links. Guest cards refresh
+  the current assignment, plate and unexpired timestamp become guest links. The guest tracker refreshes
   every 30 seconds/foreground and hide expired links locally. Track opens Fleet's page;
   Share uses the native share sheet with clipboard fallback. Reassignment replaces old fields;
   completion, cancellation, sharing/local-detail/stay changes clear the projection. Fleet must
@@ -2677,21 +2842,29 @@ folio issuance remains a separate financial-document workflow.
   Snapshots are never updated — immutability comes from RLS-with-no-policies + service-role-only
   writes through the two RPCs (same trust model as `financial_documents`).
 
-**Reports workspace.** Manager and Owner have separate Analytical and Operational views.
+**Reports workspace · Haven Reports (2V, local).** Manager and Owner switch between
+Performance and Daily operations. The analytical view retains its dates, measure and
+filters when opening saved daily reports or Forecast Accuracy. The selected day opens
+the latest indexed version by ID with version and date verification.
 Only Manager reviews submitted daily snapshots. Owner can read the same saved history. Front
 Desk retains preview, submit, and resubmission. Accounting retains its financial workspace.
 
 `GET /api/staff/analytical-report` returns a completed hotel-date range of up to 90 days
-and an equal preceding period. Property booked occupancy, ADR and RevPAR are operational
+and daily values for an equal preceding period. Weekly groups start at each period's
+first day and include a final partial group. Ratios use summed inputs within each
+interval. Property booked occupancy, ADR and RevPAR are operational
 room-accrual measures based on immutable night audits and dated serviceable room supply.
 Their range totals require complete inputs. The report shows Phase 1 recorded occupancy as a
 separate daily series. Settled payments and refunds are grouped by operating posting date,
 falling back to local settlement date for older payments. Room type and source filters apply
 to reservations and contracted room accrual by type. Historical capacity by room type is
 unavailable, and the breakdown identifies the current reservation type as its grouping basis.
-Service measures use traceable checkout-task and guest-request timestamps. The report also
-shows repeated maintenance groups and links to saved occupancy forecast evaluation for the
-same period. CSV and print use the selected report.
+Service measures use traceable checkout-task and guest-request timestamps. Checkout
+turnaround follows the linked reservation even when checkout predates the period.
+The report shows repeated maintenance groups and links to saved occupancy forecast
+evaluation for the same period. CSV and print include both periods and the applied booking filters.
+A failed refresh labels the last loaded analytical report and disables export.
+An authorization denial clears the analytical snapshot.
 
 **Hotel Command Center.** Manager and Owner open the same read-only operating overview
 via `GET /api/staff/command-center`. It shows live occupancy of serviceable rooms, current
@@ -2700,17 +2873,21 @@ Management approval counts follow the actor's authority level. The financial pro
 the existing operating-day summary and labels its date when the operating day differs from the
 calendar. Queue cards route to the role's permitted module. The overview distinguishes failed
 reads from actual zero counts, with local disclosure for partial data.
-**Manager layout (2026-12-08, local).** The Manager home renders a compact
-title band, four snapshot cards with a room-status strip, an arrivals/departures
-table (readiness: Ready, Occupied, Room care needed, Unassigned, Blocked), a ranked
-Needs attention list with live counts, department queues, high-occupancy forecast
-days, and a read-only financial snapshot. The same payload and routes are used; Owner keeps
-the previous layout. The payload has no 7-day occupancy series, so the outlook shows only
-high-risk forecast days. Prototype: `/prototypes/manager-command-center` (development only).
+**Manager home · Haven Brief (2R, local).** A single refresh updates the command
+center, Manager's restricted Today agenda and week ahead independently. Failed
+reads retain a labelled last successful snapshot if available. Only the agenda
+also refreshes every two minutes. Owner retains the separate executive layout.
+The four workload cards link to the corresponding Room Rack and reservation views.
+Manager priorities count affected areas. Each area shows its own workload. Inventory
+uses the full shortage count before trimming the sample to three items and reports
+missing estimates. Saved high-occupancy alerts require an estimated prediction.
+Today's operations uses `GET /api/front-desk/today` to group flags and notes per stay,
+separate due and overdue departures, open individual transfer legs and compare readiness
+by room type. It falls back to the command center's limited booking preview. Individual
+balances and desk payment actions stay off the Manager agenda. The operating-day snapshot
+links to the internal night audit.
 
-**Manager week ahead (2026-12-19, branch `task-13-manager-dashboard`).** Below the command
-center and the Today list, the Manager home shows "Plan the next 7 days"
-(`components/manager/manager-outlook-panel.tsx`, CSS module). Data comes from
+**Manager week ahead.** The seven-night planner uses
 `GET /api/manager/outlook` (Manager only; every other role gets 403; errors return a short 503)
 via `lib/manager-outlook.ts`. No migration; read only.
 - Next 7 nights: booked occupancy per night (a fact, from the occupancy forecast's known nights)
@@ -2720,25 +2897,53 @@ via `lib/manager-outlook.ts`. No migration; read only.
   forecast (measured durations; hours stay "unknown" without at least 5 timed cleanings per type)
   against scheduled housekeeping hours from `staff_roster` (department housekeeping, status
   scheduled, clipped to the Manila hotel day). Each day reads Covered, Tight (85% or more of the
-  scheduled hours), Short, No shifts, Hours unknown or No cleaning. Links to Operational Handover,
-  where the roster lives.
+  scheduled hours), Short, No shifts, Hours unknown or No cleaning. Choosing a date
+  updates both occupancy and housekeeping. The inline table compares scheduled cover
+  across the week. Open handover goes to Operational Handover.
 - Recent guest reviews: the 5 newest `stay_reviews` with masked names (`maskGuestName`), and the
-  average rating for the last 30 days. Ratings of 2 or less are outlined.
+  average rating for the last 30 days. Ratings of 2 or less have a Low rating label. Comments expand inline.
 This replaces the earlier gap where the Manager home had no 7-day occupancy series.
 
-**Owner layout (2026-12-08, local).** The Owner / Super Admin home renders
-`components/owner/owner-command-center.tsx` (scoped `.ocd` CSS): a title band with Executive
-reports and Refresh, four snapshot cards (occupancy, settled collections, arrivals remaining,
-rooms ready), Department health beside Low-stock supplies, a full-width "Requires your
-decision" panel (All / High priority filter; Owner exceptions, critical maintenance, and
-high-occupancy forecast days route to their modules), then High-occupancy days, Arrivals and
-departures, and a read-only Financial position. It uses the same `/api/staff/command-center`
-payload; `lib/command-center.ts` low-stock rows now include `reorderPoint`. The Scan QR action
-is no longer on the Owner home. Prototype: `/prototypes/owner-dashboard` (development only).
+**Owner home · Haven Executive (2S, local).** The Owner / Super Admin overview uses
+`components/owner/owner-command-center.tsx` with a single Refresh for the staff command
+center and Owner performance requests. Each keeps its last successful result on failure.
+Only escalations requiring Owner authorization count as decisions. Operational watch
+separates critical maintenance, current low stock with reorder points and saved occupancy
+risks. Bookings alone cannot establish that forecast risk is clear. Department rows show
+workload, overdue or critical counts when available, and update times. Financial position
+uses the existing read-only audit preview. The overview does not execute department work.
 
-**Owner business performance (2026-12-15, branch `owner-dashboard`).** Above that layout the
-Owner home now shows "How the business is doing" (`components/owner/business-performance.tsx`,
-CSS module). Data comes from `GET /api/owner/performance` (Owner only; every other role gets 403;
+**Owner exceptions · Haven Decisions (2U, local).** The Owner data route reads
+all Owner-scoped requests in stable pages, including recorded policy, proposed
+changes and the related display names. The exceptions section returns items,
+hotel timezone and snapshot timestamp. The shared Inbox pages the filtered
+snapshot. Critical is a subset of pending. Awaiting execution is a subset of
+history. Date filters use hotel-local escalation or review dates respectively.
+
+The Owner uses the existing versioned review endpoint for one request at a
+time. Approval can record guest coordination or create a pending refund
+request. The screen exposes no payment, credit or room execution controls.
+Failed refreshes keep the prior snapshot read-only. A changed or uncertain
+decision requires a refresh before retrying. Loss of access clears the data.
+
+**Owner operations and departments · Haven Oversight (2T, local).** Executive Operations
+and Departments share a read-only review surface. The Owner guard runs before either
+section loads. The section loader reads active queues and the room-board window, and
+only Departments requests the pending approval and accounting summaries. The existing
+Hotel Operations panel remains accessible under the operations overview.
+
+- The command center and Oversight use `lib/operating-workload.ts` for serviceable
+  capacity, active statuses, critical severity or urgent priority and explicit request
+  deadlines. Turnover age applies to open room care. A guest request falls back to
+  elapsed time only when no due time was recorded.
+- A blocked room counts once. Orders remain distinct. Room impact groups by active
+  room ID with a room-number fallback for orders and tasks without an ID. Stays use
+  assigned IDs, and requests link through checked-in stays. No guest identity is needed.
+- The review queue searches and pages the complete matching set. Refresh is manual
+  with a hotel-local timestamp. A failed refresh retains the last successful snapshot
+  with a warning. The Owner decision queue remains separate from operational work.
+
+**Owner business performance.** Data comes from `GET /api/owner/performance` (Owner only; every other role gets 403;
 errors return a short 503) via `lib/analytics/performance-data.ts` and the pure
 `lib/analytics/performance.ts`. No migration; it reads `reservations` and `rooms` with the
 service-role client.
@@ -2751,13 +2956,15 @@ service-role client.
   Rooms in service = rooms not administratively inactive. Periods before the first booking show
   "No data" (not enough history), never zero.
 - Revenue trend (last 30 or 90 nights, ending last night) against the period before, with a
-  table view; Next 30 nights on the books (links to the Revenue Forecast tab); booking sources
+  shared selected date in Trend and Calendar and an accessible nightly table. Earlier
+  nights without history leave gaps and partial periods show recorded night counts.
+  Next 30 nights on the books (links to the Revenue Forecast tab); booking sources
   by revenue share for bookings made in the period (cancelled and pending left out; a missing
   source shows as "Not recorded"; OTA sources are not recorded today); cancellation and
   no-show rates for bookings due to arrive in the period vs the period before (links to the
   Occupancy tab, where the cancellation forecast card lives).
-- The old Owner snapshot title is now "Operations today" and its occupancy card reads "Guests in
-  house now", so it is not confused with rooms sold for tonight.
+- Operations today shows current room occupancy among serviceable rooms, arrivals and
+  departures remaining, and ready rooms. Booked occupancy uses active room nights.
 
 
 ### 7.13 Innovation layer — Predictive Analytics, Gemini AI assistance, QR operations
@@ -2928,9 +3135,7 @@ server-side categories (`AI_TOOL_CONTEXT_ERROR` for tool-context/signature probl
 bodies, signatures, and keys never reach the browser or the logs. Access is Manager/Owner/Admin
 only (`guardAiSession`, enforced server-side before any data is fetched). Four features:
 **daily brief** (`/api/ai/brief` — Gemini narrates the analytics output into summary, priority
-actions, warnings and forecast notes; cached per hotel day, refresh rate-limited; the response also
-projects five non-AI operational indicators from the same authoritative `BriefInput`: occupied
-rooms now, tomorrow arrivals, open guest requests, high-risk supplies, and open maintenance items),
+actions, warnings and forecast notes; cached per hotel day, refresh rate-limited),
 **Ask HAVEN**
 (`/api/ai/ask` — tool-calling loop over an explicit read-only tool registry in `lib/ai/tools.ts`;
 **no generic SQL tool**; each tool returns aggregated PII-minimized payloads — "3 arrivals
@@ -2951,10 +3156,18 @@ interaction writes an `ai_interactions` audit row (user, role, feature, tool cal
 latency — no prompt/response bodies stored) which also serves as the durable rate-limit counter.
 Every AI surface carries the disclosure line: *"AI-generated operational guidance. Verify important
 decisions using authoritative HAVEN records."* Gemini never predicts, computes forecasts, or
-executes any operation. The Manager HAVEN AI workspace presents those factual indicators before a
-two-column Daily Operations Brief / Ask HAVEN decision surface and ends with the explicit
-data → HAVEN predictive analytics → Gemini explanation → human decision boundary. Missing KPI data
-is labeled `Unavailable`, never replaced with a fabricated zero.
+executes any operation. 
+
+**HAVEN AI page (3P, 2026-12-23), Manager only.** `components/haven-ai/haven-ai.tsx` shows the item to
+act on first, then figures by day, AI suggestions, and Ask in a dialog.
+- Figures come from `/api/staff/command-center` and `/api/analytics/insights`, so they show without AI.
+  Rules are in `lib/ai/hotel-figures.ts`. The first item follows a fixed order, never an AI choice.
+- A failed read shows "Could not be checked" and thin history shows "No forecast yet", never 0. Each
+  figure opens its rule, source and read time. Buttons show only for sections the role can open.
+- Suggestions show when they were written. A failed rewrite keeps the old ones.
+- Ask accepts 8 earlier turns (questions 600 characters, answers 2,400) and sends the newest that fit
+  in 6,000. It returns `failedToolCalls` and `readAt`, and the answer names records it could not read.
+- `openRepairCount()` is the one open-repairs count for the brief and Ask.
 
 **Role-aware module AI (local, migration pending):** `POST /api/ai/module/[module]`
 is a provisional implementation of seven read-only module summaries. The user
@@ -3094,13 +3307,17 @@ visibility is never the gate) serves a **read-only** workforce snapshot derived 
   Completed-today counting uses the Asia/Manila hotel day (fixed UTC+8), matching
   `buildDailyReport`. Transportation is shown only insofar as it produces work — it assigns no
   staff FK today, so it does not appear in duty derivation.
-- **UI.** The Manager dashboard sidebar (Staff & Duty, under the Management category) renders
-  `components/manager/staff-duty-panel.tsx` in the standard operations-workspace anatomy: semantic
-  KPI cards (each toggles its duty filter), a dashed derivation note, department coverage buttons
-  with on-duty meter bars, a search/filter toolbar with Clear filters, a sticky-header staff table
-  with a mobile card twin (≤720px), pulse-skeleton loading, and a branded detail modal per staff
-  member (duty status, current assignment, workload, active work). A failed request renders an
-  explicit error state — never "no staff".
+- **Unassigned work.** The snapshot also returns `unassigned`: open or in-progress tasks and orders
+  that no active operational account holds, including work still naming an inactive account.
+  `summary.completedToday` counts all work finished in the hotel day, whoever finished it.
+- **UI (Haven Team).** The Staff & Duty section renders `components/manager/staff-duty-panel.tsx`.
+  In progress, assigned and unassigned counts filter one team board and equal its tiles. Each person's
+  row shows their rooms, unassigned work has its own row per department, and "Do next" ranks unassigned,
+  then urgent unstarted, then uneven workload. Suggested teammates have the least recorded work, and
+  anyone whose received shift shows them away is left out. The screen stays read-only: buttons open the
+  matching Housekeeping, Maintenance or Cash & Shifts queue. Workforce settings and shift evidence
+  (`WorkforcePanel`) open from "Shift updates". It rechecks every minute while visible. A failed first
+  check shows no numbers; a failed refresh keeps the last board and says so.
 - **Demo mode.** Without Supabase env the snapshot is served from the demo store (assignee names
   matched by name; no cash shifts in demo data).
 
@@ -3128,6 +3345,17 @@ Migration `20261104030000` restores the partial receipt and replay behavior over
 matching PO schema and remains pending a coordinated release. See
 `docs/qa/enterprise-architecture-acceptance-2026-11-04.md` for local verification.
 
+**UI (Haven Supplies, 3K).** The Inventory section renders `components/manager/supplies-panel.tsx`
+(rules in `lib/supplies.ts`). Supplies closest to running out come first, each with a minimum mark,
+an expected number of days and any approved delivery still to arrive. Days use the existing three-day
+forecast from `GET /api/analytics/insights`; missing history, a failed estimate or an unread delivery
+list is named as such and never shown as zero or "no delivery". Housekeeping and Maintenance record
+use or correct a count in a dialog; other roles read only. "Start a count" (`supply-count.tsx`) walks
+through every supply and saves only the reviewed differences, one `hms_stock_movement` each, so one
+refusal keeps the others. A count holds the balance version seen when typing began; if stock moved
+since, it must be counted again. An unfinished count stays in memory for the same user until reload.
+Roles with delivery access also get a Deliveries tab for check-in, cancellation and history.
+
 ### 7.16 Hotel operations implementation candidate (2026-11-03)
 
 QA follow-up: the recovered remote history is present in migrations; hotel files
@@ -3148,8 +3376,13 @@ local migration files, combined with the hotel files above, and pushed with
 `docs/qa/staff-walkthrough-2026-11-03.md` remains the evidence for the local
 staff walkthrough that preceded it.
 
-- **Hotel Operations** is available to Front Desk, Housekeeping, Maintenance,
-  Accounting, Manager and Owner through existing role shells. Handover records have
+- **Hotel Operations** (Haven Operations Hub) gives Front Desk, Manager and Owner a
+  workload overview, in-house register, room issues, day close and fee catalog.
+  Housekeeping and Maintenance go directly to Department follow-ups. This agenda
+  uses `/api/staff/handover`, separate from Operational Handover acknowledgements
+  at `/api/staff/handovers`. Only Front Desk investigates and resolves room issues.
+  Manager and Owner have identity review. Owner enters via Operations.
+  Handover records have
   department/person ownership, due time, scoped room/reservation/guest/task links,
   versioned edits and audit history. Resolving and archiving are separate actions;
   reopen/restore preserves history. Guest links stay with Front Desk/Management.
@@ -3170,7 +3403,7 @@ staff walkthrough that preceded it.
   they are never invented from the reservation's full stay. Ordinary early checkout
   ends the physical segment without silently changing contracted prices/stay dates.
 - **Operating date** starts on the current hotel-local day when an assigned Manager or
-  an existing Accounting operator activates it. Booking expiry, security and calendar clocks stay real-time.
+  the Owner activates it. Booking expiry, security and calendar clocks stay real-time.
   New payments, charges, adjustments, refunds and invoices receive server-owned
   posting dates; previously posted history remains NULL/pre-cutover. Corrections use
   existing authorized ledger workflows on the current open day, with no backdating
@@ -3185,7 +3418,7 @@ staff walkthrough that preceded it.
   transport flows make that formula ambiguous. The duplicate `/api/accounting/night-audit/close`
   route was removed; the UI uses `/api/staff/night-audit/close`. Closing a day, closing a drawer
   and creating a refund request each write a `finance_handoffs` row (§7.4). The Owner can assign
-  two active Managers as primary and backup in **Operations → Operating day & close**.
+  two active Managers as primary and backup in **Operations → Day close**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
   executing `/api/staff/night-audit/close` must still be the Owner or an assigned Manager
@@ -3228,14 +3461,14 @@ staff walkthrough that preceded it.
   collection totals and preserves previously submitted snapshots. These operating
   totals use a separate basis from Finance-recognized revenue. The reporting and
   fiscal decisions pending approval are in `docs/integrations/ENTERPRISE_CONTRACTS.md`.
-- **Closed-day Finance review downloads** are in Accounting → Hotel Operations →
-  Operating day & close. Each saved close offers CSV, Excel and PDF from one
+- **Closed-day Finance review downloads** are in Owner → Operations →
+  Day close. Each saved close offers CSV, Excel and PDF from one
   stable batch reference and its immutable night-audit totals. The
-  Accounting-only `GET /api/accounting/exports` checks the date and format,
+  Owner-only `GET /api/accounting/exports` checks the date and format,
   serves a private attachment, and audits issuance. The CSV uses integer
   centavos. The review package excludes guest data and carries no confirmation
   of Finance import or journal posting.
-- **Optional fee templates** are Accounting-maintained with no seeded property fees.
+- **Optional fee templates** are Owner-maintained with no seeded property fees.
   Front Desk obtains a server quote and posts its version/quantity through the
   existing reservation charge route. The existing `folio_charges` ledger freezes
   catalog code/name/price/quantity/tax evidence. Catalog changes cannot reprice old
@@ -3355,7 +3588,7 @@ Provisional defaults (`docs/PROVISIONAL_BUSINESS_POLICIES.md`, `lib/hotel-policy
 | Policy | Default |
 |---|---|
 | Hotel timezone / business day | `Asia/Manila` (hotel day is policy data, never the server session's) |
-| Check-in / check-out | 15:00 / 12:00; early check-in allowed only per rule or manager approval |
+| Check-in / check-out | 15:00 / 12:00; early check-in allowed only per rule or approval within the limits in §7.8 |
 | No-show cutoff | 23:59 local on check-in day |
 | Deposit (website) | 30% of total (`reservation_deposit_policies`, `percentage_basis_points = 3000`); hold 15 min; "At hotel / check-in" balance wording |
 | Cancellation refunds | full within 14 days, 50% (5000 bp) 7–14 days, 0 after — computed on the hotel-local day |
@@ -3384,7 +3617,7 @@ Grouped by domain:
 | Reservations | `reservations`, `booking_holds`, `reservation_change_requests` | `reservations` = the spine (statuses, money snapshot, policy snapshots, `request_options`, **`transportation_preferences`** (transport_lines is legacy/deprecated — superseded by `transportation_requests` + folio charges, kept read-only for history), source website/front desk, payment mirror, **`nightly_rates`** frozen per-night breakdown, **OTA-provenance columns** `external_channel`/`external_reference`/`external_synced_at` — nullable, unconsumed, §15); holds = 15-min carts keyed by `token uuid` (also carry the frozen `nightly_rates`) |
 | Housekeeping | `housekeeping_tasks`, `housekeeping_task_assignments` | Typed tasks + history; one in-progress task per room invariant |
 | Maintenance | `maintenance_orders`, `maintenance_order_events`, `maintenance_order_assignments`, **`maintenance_assets`** | Work orders + serviceability model + append-only event log; the asset registry (§7.6) has a derived `next_service_date` generated column, starts empty (real assets only, deactivated never deleted) |
-| Guest requests | `guest_requests`, `guest_request_catalog` | Structured batched requests plus the Manager-maintained active type/department catalogue used by future guest forms and routing; historical rows keep their text type even if a catalogue item is retired |
+| Guest requests | `guest_requests`, `guest_request_catalog` | Structured batched requests plus the Manager-maintained active type/department catalogue used by future guest forms and routing. **Haven Services** (`request-types-panel.tsx`, rules in `lib/guest-services.ts`) edits it as one draft in guest order and publishes after a before/after review: version check (409 when the list changed), at least one offered service, unique names, form keys that never change, Manager-only stock and booking settings, then one upsert so guests never see half a list. Deleted types are hidden in that same write before removal. Unread stock or request counts show as not checked, never zero; historical rows keep their text type even if a catalogue item is retired |
 | Transportation | `transportation_requests`, `transport_vehicle_types` | Requests: service type, text locations, pickup/return date-time, passengers, status machine, driver, `fare_amount`/`fare_posted_at`, `version`; **one active request per reservation** (partial unique index) + stay-window trigger. Vehicle types: seats, base fare, per-km/per-minute, booking fee. (The earlier `transport_services` price-list table was **dropped** in favor of vehicle types.) |
 | Money | `invoices`, `folio_charges`, `payments`, `financial_adjustments`, `refund_requests`, `refund_attempts`, `cash_shifts`, `cash_count_drafts`, `payment_reconciliations`, `financial_documents` | Folio truth is **derived** (`sync_invoice_financials`); settled payments are immutable; manual deposit payments retain private proof-storage metadata for Accounting review; documents are generated snapshots |
 | Manager/owner | `manager_approval_requests`, `manager_notes`, **`front_desk_reports`** | Exception engine with `version`, `execution_status`, `authority_level` manager/owner; reports = immutable daily snapshots (`snapshot` jsonb, `supersedes` lineage, one live per date) |
@@ -3526,11 +3759,11 @@ Accounting role): `GET ledger`;
 **Admin** (`/api/admin`): `POST users`, `POST users/[id]/action`, `PATCH policy`,
 `PATCH rooms/[id]`, `GET data`.
 
-**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT correction-limit`
+**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT stay-time` (Manager read-only; rule, limits and cleaning times saved apart); `GET|POST /api/stay-time` (past checkout list; Front Desk delays, Manager and Owner decisions and waivers); `GET|PUT correction-limit`
 (GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
 `manager_correction_limit_update`).
 
-**Catalog** (`/api/catalog`): `GET/POST request-types` + `PATCH/DELETE request-types/[id]`, `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `GET/POST promo-codes` + `POST promo-codes/[id]/review` + `POST promo-codes/[id]/retire` (same roles, §6 promo codes),
+**Catalog** (`/api/catalog`): `GET/PUT request-types` (whole-list read and publish, replaces the former POST and `[id]` PATCH/DELETE), `GET/PATCH room-types[/id]`, `GET room-types/[id]/rate-plans` (list) + `POST room-types/[id]/rate-plans` (Manager proposes) + `POST rate-plans/[id]/review` (Owner/Admin approve/reject) + `POST rate-plans/[id]/retire` (any catalog role, §6 rate plans), `GET/POST promo-codes` + `POST promo-codes/[id]/review` + `POST promo-codes/[id]/retire` (same roles, §6 promo codes),
 `GET/POST stay-rules` + `POST stay-rules/[id]/review` + `POST stay-rules/[id]/retire` (same roles, §6 stay rules), `POST photos`,
 `GET/POST rooms` + `PATCH rooms/[id]` (physical-room roster and configuration, §6 — same RPCs as
 Governance's `PATCH /api/admin/rooms/[id]`, so authority lives in PL/pgSQL and the two routes cannot
@@ -3560,8 +3793,18 @@ rate-plan proposals, never direct pricing writes).
 
 **Guest reminders** (`/api/guest-reminders`, §7.13): `GET/POST` run one reminder pass — the same
 `CRON_SECRET` bearer or manager/owner/admin session guard as analytics generate. The Vercel cron
-fires daily at 01:05 UTC (≈09:05 Manila). Sends are idempotent (§9
-`guest_reminder_deliveries`); failures mark the delivery row and never touch the reservation.
+fires daily at 01:05 UTC (≈09:05 Manila). Delivery uses event keys in guest_email_deliveries
+and also checks the legacy guest_reminder_deliveries records. Failed-only POST
+retries require an existing eligible failed delivery. Failures leave the reservation unchanged.
+
+**Ride notices** (`lib/ride-notices.ts`): after a Fleet callback or first acceptance, the guest is told
+when a leg is booked, assigned (again for a different assignment), started, completed, declined or
+cancelled. Booked, assigned, declined, cancelled and reminder notices are also emailed; emails never
+carry the plate number. The notification id is derived from the event, so repeats cannot duplicate.
+Legs under review and closed stays stay quiet. **Pickup reminders** go out once per pickup time, within
+40 minutes before it, for Fleet and hotel-run rides. They run from `GET /api/ride-reminders`
+(`CRON_SECRET` bearer only) and from an open ride page. `.github/workflows/ride-reminders.yml` calls the
+route every 10 minutes and does nothing until `HAVEN_RIDE_REMINDERS_URL` and `HAVEN_CRON_SECRET` are set.
 
 **AI assistance** (`/api/ai`, §7.13; **manager/owner/admin only**, `guardAiSession`): `GET /brief`
 (daily cache, 20 generations per user per hour, 3 per 10 minutes for `?refresh=1`)

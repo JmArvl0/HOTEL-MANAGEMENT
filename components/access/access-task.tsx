@@ -1,0 +1,139 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { Copy, KeyRound, ShieldCheck } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { ADMIN_ASSIGNABLE_ROLES, ROLE_CAPABILITIES } from "@/lib/admin";
+import { roleName, type AccessScope, type Account } from "@/lib/access";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { formatHotelDateTime } from "@/lib/format";
+import "@/components/manager/staff-task-dialog.css";
+
+export type AccessTask = { action: "create" } | {
+  action: "role" | "metadata" | "recovery" | "status"; item: Account;
+};
+type Link = { recoveryUrl: string; expiresAt: string };
+
+function OneTimeLink({ link }: { link: Link }) {
+  const [manual, setManual] = useState(false);
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link.recoveryUrl);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+      setManual(true);
+    }
+  }
+  return <div className="ax-form">
+    <strong><KeyRound size={17} /> Expires {formatHotelDateTime(link.expiresAt)}</strong>
+    <p>Share privately with the verified recipient. Closing this window hides the link permanently. Issuing another link cancels this one.</p>
+    <button type="button" className="btn btn-secondary" onClick={copy}><Copy size={16} />Copy link</button>
+    <div role="status">{copied ? "Link copied." : manual ? "Clipboard unavailable. Select the link and copy it manually." : ""}</div>
+    {manual && <label>One-time link<input readOnly value={link.recoveryUrl} onFocus={event => event.target.select()} /></label>}
+  </div>;
+}
+
+export function AccessDialog({ task, scope, close, saved }: {
+  task: AccessTask; scope: AccessScope; close: () => void; saved: (message: string, email?: string) => void;
+}) {
+  const { action } = task;
+  const item = task.action === "create" ? null : task.item;
+  const creating = action === "create";
+  const converting = action === "role" && item?.role === "guest";
+  const owner = scope === "owner";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [link, setLink] = useState<Link>();
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [status, setStatus] = useState("");
+  const [role, setRole] = useState("");
+  const title = { create: owner ? "Create Admin" : "Create staff account", metadata: "Edit profile",
+    role: converting ? "Convert guest to staff" : "Change role", recovery: "Issue one-time link",
+    status: status === "suspended" ? "Suspend account" : status === "active" ? "Activate account" : status === "inactive" ? "Deactivate account" : "Change status" }[action];
+  const impact = {
+    create: "Access starts inactive. Issue a setup link after creation so the recipient can set a password.",
+    metadata: "Contact details change. The sign-in email and role stay the same.",
+    role: converting ? "Conversion creates an inactive staff account and a one-hour setup link. Only the Owner can carry booking history."
+      : "The new role replaces existing permissions. The user will need to sign in again.",
+    recovery: "Sign-in will be disabled until password setup. This replaces previous links and expires in one hour.",
+    status: status === "active" ? "This restores access with the current role."
+      : status ? "This blocks sign-in and invalidates the current session." : "Choose the new access state. Password setup must be complete before activation.",
+  }[action];
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const fields = Object.fromEntries(new FormData(event.currentTarget));
+    const payload = item
+      ? { ...fields, action: converting ? "convert" : action, version: item.auth_version,
+        ...(converting && { expectedEmail: item.email }) }
+      : { ...fields, ...(owner && { role: "admin" }), idempotencyKey: requestId };
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetchPublic(item ? "/api/admin/users/" + item.id + "/action" : "/api/admin/users", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+      const body = await readResponse(response);
+      if (!response.ok) {
+        setError(body.error || "Unable to save. Refresh the account and try again.");
+        return;
+      }
+      if (converting || action === "recovery") {
+        if (!body.data?.recoveryUrl || !body.data.expiresAt) throw new Error();
+        setLink(body.data);
+        saved("One-time link issued. Access is pending password setup.", item?.email);
+      } else {
+        saved(creating ? "Account created. Verify the recipient, then issue a setup link." : "Account updated.", String(item?.email ?? fields.email).trim());
+        close();
+      }
+    } catch {
+      setError("Change unconfirmed. Refresh the directory before trying again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <Modal isOpen onClose={() => { if (!busy) close(); }} showCloseButton={!busy} closeOnOverlayClick={false}
+    className="staff-task-dialog ax-dialog" headerVariant="plain" title={link ? "One-time link ready" : title}
+    description={item ? item.name + " · " + item.email : owner ? "System Administrator" : "Staff access"}
+    footer={<div className="staff-task-actions">
+      {!link && <button className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>}
+      {link ? <button className="btn btn-primary" onClick={close}>Done</button>
+        : <button className="btn btn-primary" type="submit" form="ax-task" disabled={busy}>{busy ? "Saving…" : title}</button>}
+    </div>}>
+    {link ? <OneTimeLink link={link} /> : <form className="ax-form" id="ax-task" onSubmit={submit}>
+      <div className="ax-impact"><ShieldCheck size={18} /><span>{impact}</span></div>
+      <fieldset disabled={busy} className={creating || action === "metadata" ? "ax-fields" : undefined}>
+        {(creating || action === "metadata") && <>
+          <label className={owner && creating ? "ax-wide" : undefined}>Full name<input name="name" required minLength={2} maxLength={120} defaultValue={item?.name} /></label>
+          {creating && <label>Email<input type="email" name="email" required maxLength={200} /></label>}
+          <label>Phone (optional)<input type="tel" name="phone" maxLength={30} defaultValue={item?.phone ?? ""} /></label>
+        </>}
+        {((creating && !owner) || action === "role") &&
+          <label>{creating ? "Role" : "New role"}<select required name="role" value={role} onChange={event => setRole(event.target.value)}>
+            <option value="" disabled>Choose a role</option>
+            {ADMIN_ASSIGNABLE_ROLES.filter(value => value !== item?.role).map(value =>
+              <option value={value} key={value}>{roleName(value)}</option>)}
+          </select></label>}
+        {role && <div className="ax-impact ax-wide" role="status">
+          <ShieldCheck size={17} /><div><strong>{roleName(role)} permissions</strong>
+            {ROLE_CAPABILITIES[role as keyof typeof ROLE_CAPABILITIES].join(" · ")}</div>
+        </div>}
+        {action === "status" && <label>New status<select name="status" required value={status} onChange={event => setStatus(event.target.value)}>
+          <option value="" disabled>Choose a status</option>
+          {["active", "inactive", "suspended"].filter(value => value !== item?.account_status && !(value === "active" && item?.recovery_required))
+            .map(value => <option key={value} value={value}>{roleName(value)}</option>)}
+        </select></label>}
+        {(creating || converting || action === "metadata") && <>
+          <label>Department (optional)<input name="department" maxLength={80} defaultValue={item?.department ?? (owner ? "Administration" : "")} /></label>
+          <label>Employee reference (optional)<input name="employeeReference" maxLength={80} defaultValue={item?.employee_reference ?? ""} /></label>
+        </>}
+        <label className="ax-wide">Reason for this change<textarea required minLength={3} maxLength={500} name="reason" rows={2} placeholder="Recorded in the audit log" /></label>
+      </fieldset>
+      {error && <div role="alert">{error}</div>}
+    </form>}
+  </Modal>;
+}

@@ -47,6 +47,10 @@ describe("room assignment calendar", () => {
     fireEvent.click(screen.getByRole("button", { name: /Nov 5/ }));
     expect(screen.queryByRole("button", { name: /Mariel Santos/ })).toBeNull();
     expect(screen.getByText("No allocation")).toBeTruthy();
+    expect(screen.getByText(/Agenda · .*Nov 5/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Timeline" }));
+    expect(screen.getByText(/Timeline · .*Nov 5/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Agenda" }));
     fireEvent.click(screen.getByRole("button", { name: /Deluxe/ }));
     expect(screen.queryByText("No allocation")).toBeNull();
   });

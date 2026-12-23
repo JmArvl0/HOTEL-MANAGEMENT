@@ -5,7 +5,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 const migration = read("supabase/migrations/20261012010000_guest_to_staff_conversion.sql")+read("supabase/migrations/20261012020000_guest_to_staff_conversion_input_hardening.sql");
 const actions = read("app/api/admin/users/[id]/action/route.ts");
 const adminGuard = read("lib/admin-route.ts");
-const dashboard = read("components/admin/admin-dashboard-client.tsx");
+const dashboard = read("components/access/access-task.tsx");
 
 describe("guest-to-staff conversion governance", () => {
   it("requires exact account identity, an eligible guest, and no booking or financial history", () => {
@@ -52,9 +52,9 @@ describe("guest-to-staff conversion governance", () => {
   });
 
   it("routes a guest Role action through conversion onboarding, never a label-only role update", () => {
-    expect(dashboard).toMatch(/const converting\s*=\s*action\s*===\s*"role"\s*&&\s*String\(item\.role\)\s*===\s*"guest"/);
+    expect(dashboard).toMatch(/const converting\s*=\s*action\s*===\s*"role"\s*&&\s*item\?\.role\s*===\s*"guest"/);
     expect(dashboard).toMatch(/action:\s*converting\s*\?\s*"convert"\s*:\s*action/);
-    expect(dashboard).toMatch(/payload\.expectedEmail\s*=\s*item\.email/);
+    expect(dashboard).toMatch(/expectedEmail:\s*item\.email/);
     expect(dashboard).toContain("Conversion creates an inactive staff account");
   });
 

@@ -19,60 +19,62 @@ const orders = [
 function renderOrders(receivingOnly = false) {
   const handlers = { onReceive: vi.fn(), onCancel: vi.fn() };
   render(<PurchaseOrderList orders={orders} vendors={[]} receivingOnly={receivingOnly} {...handlers} />);
-  return { ...handlers, panel: within(screen.getByRole("region", { name: "Delivery history" })) };
+  return { ...handlers, panel: within(screen.getByRole("region", { name: "Deliveries" })) };
 }
+
+const shown = () => [...document.querySelectorAll(".hp-orders li small")].map(item => /Order (\S+?),/.exec(item.textContent ?? "")?.[1]);
 
 describe("purchase-order workspace lifecycle", () => {
   it("filters orders and routes confirmed delivery and cancel to the selected order", async () => {
     const { panel, onReceive, onCancel } = renderOrders();
-    fireEvent.click(panel.getByRole("button", { name: /^approved/ }));
-    expect(panel.getByText("PO po-ready")).toBeTruthy();
-    expect(panel.queryByText("PO po-draft")).toBeNull();
-    fireEvent.click(panel.getByRole("button", { name: "Receive delivery" }));
+    fireEvent.click(panel.getByRole("button", { name: /^To receive/ }));
+    expect(shown()).toEqual(["po-ready", "po-part1"]);
+    fireEvent.click(panel.getAllByRole("button", { name: "Check in" })[0]);
     const delivery = within(await screen.findByRole("dialog"));
     expect(onReceive).not.toHaveBeenCalled();
-    fireEvent.click(delivery.getByRole("button", { name: "Confirm stock restock" }));
+    fireEvent.click(delivery.getByRole("button", { name: "Add to stock" }));
     await waitFor(() => expect(onReceive).toHaveBeenCalledExactlyOnceWith(orders[1], [{ itemId: "towels", quantity: 10 }]));
-    fireEvent.click(panel.getByRole("button", { name: "Cancel" }));
+    // Only the untouched order can be cancelled. A partly received one cannot.
+    expect(panel.getAllByRole("button", { name: "Cancel order" })).toHaveLength(1);
+    fireEvent.click(panel.getByRole("button", { name: "Cancel order" }));
     expect(onCancel).toHaveBeenCalledExactlyOnceWith(orders[1]);
 
-    fireEvent.click(panel.getByRole("button", { name: /^draft/ }));
-    expect(panel.queryByRole("button", { name: "Submit" })).toBeNull();
-    expect(panel.getByRole("button", { name: "Cancel" })).toBeTruthy();
-
-    fireEvent.click(panel.getByRole("button", { name: /^partially received/ }));
-    expect(panel.queryByRole("button", { name: "Cancel" })).toBeNull();
-    fireEvent.click(panel.getByRole("button", { name: "Receive delivery" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(panel.getAllByRole("button", { name: "Check in" })[1]);
     const remainder = within(await screen.findByRole("dialog"));
-    expect(remainder.getByRole<HTMLInputElement>("spinbutton", { name: /Towels.*6 pieces remaining/ }).value).toBe("6");
-    fireEvent.click(remainder.getByRole("button", { name: "Confirm stock restock" }));
-    await waitFor(() => expect(onReceive).toHaveBeenCalledTimes(2));
-    expect(onReceive).toHaveBeenLastCalledWith(orders[2], [{ itemId: "towels", quantity: 6 }]);
+    expect(remainder.getByLabelText<HTMLInputElement>("Towels received").value).toBe("6");
+    fireEvent.click(remainder.getByRole("button", { name: "Add to stock" }));
+    await waitFor(() => expect(onReceive).toHaveBeenLastCalledWith(orders[2], [{ itemId: "towels", quantity: 6 }]));
   });
 
-  it("keeps completed and cancelled orders immutable and pending approval gated", () => {
+  it("keeps completed and cancelled orders immutable and unapproved orders out of receiving", () => {
     const { panel, onReceive, onCancel } = renderOrders();
-    for (const [filter, id] of [[/^received/, "po-done1"], [/^cancelled/, "po-stop1"]] as const) {
+    for (const [filter, id] of [[/^Received/, "po-done1"], [/^Cancelled/, "po-stop1"]] as const) {
       fireEvent.click(panel.getByRole("button", { name: filter }));
-      expect(panel.getByText(`PO ${id}`)).toBeTruthy();
-      expect(panel.queryByRole("button", { name: "Submit" })).toBeNull();
-      expect(panel.queryByRole("button", { name: "Receive delivery" })).toBeNull();
-      expect(panel.queryByRole("button", { name: "Cancel" })).toBeNull();
+      expect(shown()).toEqual([id]);
+      expect(panel.queryByRole("button", { name: "Check in" })).toBeNull();
+      expect(panel.queryByRole("button", { name: "Cancel order" })).toBeNull();
     }
-    fireEvent.click(panel.getByRole("button", { name: /^pending approval/ }));
-    expect(panel.getByText("Pending order · coordinate with Supply Chain")).toBeTruthy();
-    expect(panel.queryByRole("button", { name: "Submit" })).toBeNull();
-    expect(panel.queryByRole("button", { name: "Receive delivery" })).toBeNull();
-    expect(panel.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    fireEvent.click(panel.getByRole("button", { name: /^Not approved/ }));
+    expect(shown()).toEqual(["po-draft", "po-await"]);
+    expect(panel.getByText("Waiting for approval")).toBeTruthy();
+    expect(panel.queryByRole("button", { name: /Check in|Submit|Create/ })).toBeNull();
+    expect(panel.getAllByRole("button", { name: "Cancel order" })).toHaveLength(2);
     expect(onReceive).not.toHaveBeenCalled();
     expect(onCancel).not.toHaveBeenCalled();
   });
 
+  it("does not present missing receipt details as zero received", () => {
+    const { panel } = renderOrders();
+    fireEvent.click(panel.getByRole("button", { name: /^Received/ }));
+    expect(panel.getByText("Towels: 10 ordered, receipt details not kept")).toBeTruthy();
+  });
+
   it("limits the receiving-only workspace to delivery actions and honours dialog cancellation", async () => {
     const { panel, onReceive, onCancel } = renderOrders(true);
-    expect(panel.queryByRole("button", { name: "Submit" })).toBeNull();
-    expect(panel.queryByRole("button", { name: "Cancel" })).toBeNull();
-    const receiveButtons = panel.getAllByRole("button", { name: "Receive delivery" });
+    expect(panel.queryByRole("button", { name: "Cancel order" })).toBeNull();
+    expect(panel.queryByText(/₱/)).toBeNull();
+    const receiveButtons = panel.getAllByRole("button", { name: "Check in" });
     expect(receiveButtons).toHaveLength(2);
     fireEvent.click(receiveButtons[0]);
     const delivery = within(await screen.findByRole("dialog"));

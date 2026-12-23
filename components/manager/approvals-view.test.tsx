@@ -117,6 +117,15 @@ const upgrade = {
 } as unknown as RecordItem;
 
 describe("ManagerApprovalView", () => {
+  it("shows the terms the guest was told before a late checkout is approved", () => {
+    renderView({ items: [{ ...normalCheckout, requested_action: { requestedUntil: "2026-12-21T06:00:00Z", stayTime: { time: "14:00", standardTime: "12:00", minutes: 120, feeState: "due", feeAmount: 1000, waivedAmount: 400, feeOutcome: "waiver_requested", postToBill: true, waiverReason: "Noisy room", roomNumber: "302" } } } as unknown as RecordItem] });
+    const details = within(screen.getByRole("article", { name: "Request details" }));
+    expect(details.getByText("2:00 PM (2 hr late)")).toBeTruthy();
+    expect(details.getByText("Noisy room")).toBeTruthy();
+    expect(details.getByText("Approving this also waives ₱400.00 of the fee.")).toBeTruthy();
+    expect(details.getByText("Guest agreed to pay").nextSibling?.textContent).toBe("₱600.00");
+  });
+
   it("compares policy time and refund amounts without leaking nested records", () => {
     const row = { ...normalCheckout, normal_policy_result: { policySnapshot: { checkOutTime: "12:00:00" }, roomType: "Twin" } } as unknown as RecordItem;
     const props = renderView({ items: [row] });

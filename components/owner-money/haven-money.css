@@ -1,0 +1,66 @@
+/* Haven Money. The hero, tiles, lists and dialog base come from haven-repairs.css, haven-folios.css and haven-cash-review.css. */
+.hm .hs-tabs { grid-template-columns: repeat(3, 1fr); }
+.hm .hm-what strong { font-size: 15px; font-weight: 640; }
+.hm-none { font-size: 14px; font-weight: 500; font-style: normal; letter-spacing: 0; color: var(--task-muted, var(--si-muted)); }
+.hm .hm-unsent { grid-column: 1 / -1; padding: 12px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--si-line); }
+.hm .hf-tiles .hm-unsent :is(strong, span) { display: block; white-space: normal; overflow-wrap: anywhere; }
+.hm .hf-tiles .hm-unsent strong { font-size: 15px; }
+
+.hm .hr-row.hm-day { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, .8fr) minmax(0, 1.2fr) 112px; }
+.hm .hm-sum small, .hm .hm-heard small { display: block; font-size: 13px; color: var(--si-muted); }
+.hm .hm-sum { min-width: 0; overflow-wrap: anywhere; }
+.hm .hm-sum b { font-size: 15.5px; font-weight: 640; }
+.hm-pips { display: flex; gap: 4px; height: 10px; margin-bottom: 5px; }
+.hm-pips i { flex: 1; border-radius: 5px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.hm .hm-pips [data-key] { background: var(--si-blue); }
+.hm .hm-pips [data-key=bad] { background: var(--si-red); }
+
+.hm-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 16px 18px; border-radius: 16px; background: var(--task-soft, var(--si-soft)); }
+.hm .hm-figures { margin: 0 24px 16px; }
+.hm-figures div { min-width: 0; }
+.hm-figures dt { font-size: 13px; color: var(--task-muted, var(--si-muted)); }
+.hm-figures dd { margin: 0; font-size: 19px; font-weight: 670; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.hm .hm-limit { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; }
+.hm .hm-limit h2 { margin: 0; font-size: 16px; font-weight: 620; color: var(--si-fg); }
+.hm .hm-huge { font-size: 38px; font-weight: 690; letter-spacing: -.045em; line-height: 1.3; }
+
+.hm-form h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 640; color: var(--task-fg); }
+.staff-task-dialog .hm-form fieldset.hf-kinds[data-count="3"] > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.staff-task-dialog .hm-form fieldset.hr-pick label { font-size: 14px; }
+.hm-form .hm-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.hm-form .hm-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--task-line); border-radius: 14px; }
+.hm-ask > :is(.hs-field, p) { grid-column: 1 / -1; margin: 0; }
+.hm-ask strong { display: block; font-size: 14.5px; font-weight: 640; }
+.hm-form :is(.hm-ask, .hm-sent, .hm-files) .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; margin: 0; font-size: 13.5px; }
+.hm-form .hm-sent { margin: 0; padding: 0; list-style: none; }
+.hm-sent li { display: grid; grid-template-columns: minmax(0, 1fr) auto 88px; gap: 14px; align-items: center; min-height: 64px; padding: 8px 0; border-top: 1px solid var(--task-line); }
+.hm-sent div { min-width: 0; overflow-wrap: anywhere; }
+.hm-sent strong { display: block; font-size: 14.5px; font-weight: 630; }
+.hm-sent b { font-weight: 640; }
+.hm-form .hm-files { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.hm-files + .hs-note { margin-top: 10px; }
+
+/* A list with nothing to open uses the button column for its amounts. */
+@container staff-inbox (min-width: 931px) {
+  .hm ul:not(:has(.si-button)) > .hr-row > .hr-status { grid-column: 3 / -1; }
+}
+@container staff-inbox (max-width: 930px) {
+  .hm .hr-row.hm-day { column-gap: 12px; }
+  .hm .hr-row.hm-day > :is(.hr-what, .si-button) { grid-area: auto; }
+}
+@container staff-inbox (max-width: 640px) {
+  .hm .hr-row.hm-day { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+  .hm .hr-row.hm-day > .hr-what { grid-area: 1 / 1; }
+  .hm .hr-row.hm-day > .si-button { grid-area: 1 / 2; justify-self: end; width: 88px; margin: 0; }
+  .hm .hm-day > .hm-heard { grid-column: 1 / -1; }
+  .hm .hm-figures { margin: 0 16px 16px; }
+  .hm .hm-limit { flex-direction: column; align-items: stretch; padding: 18px 16px; }
+  .hm .hm-limit .si-button { justify-content: center; }
+}
+@media (max-width: 700px) {
+  .hm-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm-figures > :last-child { grid-column: 1 / -1; }
+  .staff-task-dialog .hm-form fieldset.hf-kinds[data-count="3"] > div { grid-template-columns: minmax(0, 1fr); }
+  .hm-form .hm-ask { grid-template-columns: minmax(0, 1fr); }
+  .hm-form .hm-files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

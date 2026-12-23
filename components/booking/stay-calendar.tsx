@@ -1,15 +1,12 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { CalendarDays, CalendarX2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { CalendarDays, CalendarX2, ChevronDown } from "lucide-react";
+import { CalendarPopover } from "@/components/ui/calendar-popover";
+import { CompactCalendar, longDay, offsetDate } from "@/components/ui/compact-calendar";
+export { offsetDate };
 import "./stay-calendar.css";
 
-const dayName = new Intl.DateTimeFormat("en-PH", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
-const monthName = new Intl.DateTimeFormat("en-PH", { month: "long", year: "numeric", timeZone: "UTC" });
-const offsets: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-const utcDate = (date: string) => new Date(`${date}T00:00:00Z`);
-
 export type CalendarNight = { date: string; available: number; from: number | null; closed?: true; minNights?: number };
 type NightMap = Record<string, CalendarNight>;
 
@@ -48,12 +45,6 @@ export function useNightCalendar(month: string, guests: number | undefined, toda
   return { nights: nights?.key === key ? nights.map : undefined, failed: failed === key };
 }
 
-export function offsetDate(date: string, days: number) {
-  const value = utcDate(date);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-
 /** The shortest stay for a chosen check-in. Reads that month again, so it survives moving to the next month. */
 export function useMinimumStay(checkIn: string, guests: number | undefined, today: string, enabled = true) {
   const { nights } = useNightCalendar((checkIn || today).slice(0, 7), guests, today, enabled && checkIn !== "");
@@ -80,62 +71,28 @@ export function StayMonth({ month, onMonth, min, max, start, end, onPick, active
       if (!nights[date].available) { blockedAfter = date; break; }
     }
   }
-  const first = utcDate(`${month}-01`);
-  const count = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  const grid = useRef<HTMLDivElement>(null);
-  const tabDate = activeDate?.startsWith(month) ? activeDate : min.startsWith(month) ? min : `${month}-01`;
   const earliestOut = checkOutFrom ? offsetDate(checkOutFrom, minNights) : "";
   const noArrival = (date: string) => date >= min && (!max || date <= max) && !!nights?.[date]?.closed && (!checkOutFrom || date <= checkOutFrom);
-  function move(offset: number) {
-    const next = new Date(first);
-    next.setUTCMonth(next.getUTCMonth() + offset);
-    onMonth(next.toISOString().slice(0, 7));
+  const hasClosed = nights && Object.keys(nights).some(date => date.startsWith(month) && noArrival(date));
+  function nightInfo(date: string) {
+    const night = nights?.[date];
+    const full = checkOutFrom ? !!blockedAfter && date > blockedAfter : !!night && night.available === 0;
+    const price = !checkOutFrom && night?.from != null && night.available > 0 ? night.from : null;
+    if (noArrival(date)) return {
+      label: ", no check-in this day", text: <CalendarX2 size={13}/>, full:false, disabled:true, describedBy:reasonId,
+    };
+    if (checkOutFrom && date > checkOutFrom && date < earliestOut) return {
+      label: ", too early, minimum " + minNights + " nights", text: "\u00a0", full:false, disabled:true,
+    };
+    const minimum = !checkOutFrom && night?.minNights ? ", minimum " + night.minNights + " nights" : "";
+    const label = full ? (checkOutFrom ? ", a night before this is sold out" : ", sold out")
+      : price != null ? ", from " + peso.format(price) + " a night" + minimum : minimum;
+    return { label, full, text: full ? "Full" : price != null ? shortPeso(price) : "\u00a0" };
   }
-
   return <>
-    <header>
-      <button type="button" aria-label="Previous month" disabled={month <= min.slice(0, 7)} onClick={() => move(-1)}><ChevronLeft size={18} /></button>
-      <strong aria-live="polite">{monthName.format(first)}</strong>
-      <button type="button" aria-label="Next month" disabled={!!max && month >= max.slice(0, 7)} onClick={() => move(1)}><ChevronRight size={18} /></button>
-    </header>
-    {children}
-    <div className="stay-calendar-grid" ref={grid}>
-      {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map(day => <span key={day} aria-hidden="true">{day}</span>)}
-      {Array.from({ length: first.getUTCDay() }, (_, i) => <span key={`blank${i}`} />)}
-      {Array.from({ length: count }, (_, i) => {
-        const date = `${month}-${String(i + 1).padStart(2, "0")}`;
-        const night = nights?.[date];
-        const full = checkOutFrom ? !!blockedAfter && date > blockedAfter : !!night && night.available === 0;
-        const price = !checkOutFrom && night?.from != null && night.available > 0 ? night.from : null;
-        const closed = noArrival(date);
-        const tooShort = !!checkOutFrom && date > checkOutFrom && date < earliestOut;
-        const minimum = !checkOutFrom && !closed && night?.minNights ? `, minimum ${night.minNights} nights` : "";
-        const note = closed ? ", no check-in this day" : tooShort ? `, too early, minimum ${minNights} nights` : full ? (checkOutFrom ? ", a night before this is sold out" : ", sold out") : price != null ? `, from ${peso.format(price)} a night${minimum}` : minimum;
-        return <button key={date} type="button" data-date={date} disabled={date < min || (!!max && date > max)}
-          aria-disabled={closed || tooShort || undefined} aria-describedby={closed ? reasonId : undefined}
-          tabIndex={activeDate && date !== tabDate ? -1 : undefined}
-          aria-label={`${dayName.format(utcDate(date))}${note}`} aria-pressed={date === start || date === end}
-          className={[date > start && date < end ? "in-range" : "", closed ? "is-closed" : tooShort ? "is-short" : full ? "is-full" : "", nights ? "has-night" : ""].filter(Boolean).join(" ") || undefined}
-          onKeyDown={event => {
-            const offset = offsets[event.key];
-            if (!offset) return;
-            event.preventDefault();
-            const next = offsetDate(date, offset);
-            if (next < min || (max && next > max)) return;
-            if (!next.startsWith(month)) onMonth(next.slice(0, 7));
-            requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>(`[data-date="${next}"]`)?.focus());
-          }} onClick={event => {
-            // Still focusable, so keyboard and screen reader users can reach the reason.
-            if (closed || tooShort) return;
-            onPick(date);
-            if (activeDate && event.detail === 0) {
-              requestAnimationFrame(() => grid.current?.querySelector<HTMLButtonElement>("button:not([tabindex])")?.focus());
-            }
-          }}><span className="stay-day">{i + 1}</span>{nights && <small aria-hidden="true">{closed ? <CalendarX2 size={13} /> : tooShort ? "\u00a0" : full ? "Full" : price != null ? shortPeso(price) : "\u00a0"}</small>}</button>;
-      })}
-    </div>
-    {Array.from({ length: count }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`).some(noArrival)
-      && <p className="stay-month-key" id={reasonId}><CalendarX2 size={14} aria-hidden="true" /> No check-in on these days. You can stay through them.</p>}
+    <CompactCalendar month={month} onMonth={onMonth} min={min} max={max} start={start} end={end}
+      activeDate={activeDate} onPick={onPick} nightInfo={nights || earliestOut ? nightInfo : undefined}>{children}</CompactCalendar>
+    {hasClosed && <p className="stay-month-key" id={reasonId}><CalendarX2 size={14} aria-hidden="true" /> No check-in on these days. You can stay through them.</p>}
   </>;
 }
 
@@ -144,63 +101,48 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false,
   /** Party size for the live prices; leave out to show a plain calendar. */
   guests?: number;
 }) {
-  const dialog = useRef<HTMLDialogElement | null>(null);
-  const rangeTrigger = useRef<HTMLButtonElement>(null);
-  const checkInTrigger = useRef<HTMLButtonElement>(null);
-  const checkOutTrigger = useRef<HTMLButtonElement>(null);
-  const title = useId();
-  const [field, setField] = useState<"range" | "checkIn" | "checkOut" | null>(null);
+  const [picker, setPicker] = useState<{ field: "range" | "checkIn" | "checkOut"; anchor: HTMLButtonElement; keyboard: boolean } | null>(null);
+  const field = picker?.field;
   const [month, setMonth] = useState((checkIn || today).slice(0, 7));
   const [start, setStart] = useState("");
   const editingCheckout = field === "checkOut" && checkIn !== "";
-  const { nights, failed } = useNightCalendar(month, guests, today, field !== null);
+  const { nights, failed } = useNightCalendar(month, guests, today, !!picker);
   const checkOutFrom = start || (editingCheckout ? checkIn : "");
 
-  const minNights = useMinimumStay(checkOutFrom, guests, today, field !== null);
+  const minNights = useMinimumStay(checkOutFrom, guests, today, !!picker);
 
-  function openCalendar(nextField: NonNullable<typeof field>) {
+  function openCalendar(nextField: NonNullable<typeof field>, event: React.MouseEvent<HTMLButtonElement>) {
+    if (field === nextField) { close(); return; }
     setMonth(((nextField === "checkOut" && checkOut) || checkIn || today).slice(0, 7));
     setStart(nextField === "checkOut" ? checkIn : "");
-    setField(nextField);
+    setPicker({ field: nextField, anchor: event.currentTarget, keyboard: event.detail === 0 });
   }
 
   function close() {
-    dialog.current?.close();
-    setField(null);
-    const trigger = field === "checkIn" ? checkInTrigger : field === "checkOut" ? checkOutTrigger : rangeTrigger;
-    trigger.current?.focus();
+    setPicker(null);
+    picker?.anchor.focus({ preventScroll: true });
   }
 
   return <>
     {hero ? (["checkIn", "checkOut"] as const).map(name => {
       const value = name === "checkIn" ? checkIn : checkOut;
-      return <button key={name} ref={name === "checkIn" ? checkInTrigger : checkOutTrigger} type="button" className="hero-booking-field hero-booking-date" data-date-field={name}
-        aria-haspopup="dialog" aria-expanded={field === name} onClick={() => openCalendar(name)}>
+      return <button key={name} type="button" className="hero-booking-field hero-booking-date" data-date-field={name}
+        aria-haspopup="dialog" aria-expanded={field === name} onClick={event => openCalendar(name, event)}>
         <span className="hero-booking-label">{name === "checkIn" ? "Check in" : "Check out"}</span>
         <span className="hero-booking-value">
           <CalendarDays size={18} aria-hidden="true" />
-          {value ? <time dateTime={value} aria-label={dayName.format(utcDate(value))}>{shortDate.format(utcDate(value))}</time> :
+          {value ? <time dateTime={value} aria-label={longDay.format(Date.parse(value))}>{shortDate.format(Date.parse(value))}</time> :
             <><span className="hero-date-desktop">Select date</span><span className="hero-date-mobile">Add date</span></>}
           <ChevronDown className="hero-field-chevron" size={16} aria-hidden="true" />
         </span>
       </button>;
     }) : <div className="stay-calendar">
-      <button ref={rangeTrigger} type="button" className="stay-calendar-toggle" aria-haspopup="dialog" aria-expanded={field === "range"} onClick={() => openCalendar("range")}>
+      <button type="button" className="stay-calendar-toggle" aria-haspopup="dialog" aria-expanded={field === "range"} onClick={event => openCalendar("range", event)}>
         <CalendarDays size={18} aria-hidden="true" /> Choose stay dates
       </button>
     </div>}
-    {field && createPortal(<dialog ref={element => {
-      dialog.current = element;
-      if (element && !element.open) element.showModal();
-    }} className={hero ? "stay-calendar-panel stay-calendar-panel--hero" : "stay-calendar-panel"} aria-labelledby={title} onCancel={event => {
-      event.preventDefault();
-      close();
-    }} onClick={event => {
-      if (event.target !== event.currentTarget) return;
-      const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) close();
-    }}>
-      <h2 id={title}>Choose your stay</h2>
+    {picker && <CalendarPopover anchor={picker.anchor} keyboard={picker.keyboard} label="Choose your stay"
+      className="stay-calendar-panel" onDismiss={() => setPicker(null)}>
       <StayMonth month={month} onMonth={setMonth} min={editingCheckout ? offsetDate(checkIn, 1) : today}
         start={start || checkIn} end={!start || editingCheckout ? checkOut : ""}
         nights={nights} checkOutFrom={checkOutFrom || undefined} minNights={minNights}
@@ -214,6 +156,6 @@ export function StayCalendar({ checkIn, checkOut, today, onChange, hero = false,
         : nights ? `Lowest nightly rate for ${guests} ${guests === 1 ? "guest" : "guests"}. “Full” means no room fits that night.`
         : "Loading prices…"}</p>}
       <button type="button" className="stay-calendar-cancel" onClick={close}>Cancel</button>
-    </dialog>, document.body)}
+    </CalendarPopover>}
   </>;
 }

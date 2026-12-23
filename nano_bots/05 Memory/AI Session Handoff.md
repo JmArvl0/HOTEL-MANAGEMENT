@@ -1,5 +1,119 @@
 # AI Session Handoff
 
+## Haven Money and HAVEN AI
+
+[[2026-12-23 - Haven Money 3O and HAVEN AI 3P]] finishes the 3G to 3P list. No database change. Next: check both in a signed-in session with real data before any deploy.
+
+## Haven Cash Review
+
+[[2026-12-23 - Haven Cash Review 3N]] replaces the Manager's Drawer & Refund Review tables with drawers by day, refunds by Finance step and a guided drawer review. No database change.
+
+## Haven Folios (local commit)
+
+[[2026-12-22 - Haven Folios 3M]] replaces the Manager's folio tables with departures, a List tab and a guided correction. No database change. Next screen is 3N Drawer and Refund Review, starting with recommendations.
+
+## Haven Repairs (local commit)
+
+[[2026-12-22 - Haven Repairs 3L]] replaces the Maintenance orders table with the floor map the user preferred, a ranked List tab and one next step per repair. No database or API change.
+
+## Haven Supplies (local commit)
+
+[[2026-12-22 - Haven Supplies 3K]] replaces the stock table and purchase-order cards with the approved Option A, including the guided count. No database or API change. Next screen is 3L Maintenance, starting with recommendations.
+
+## Guest ride tracker (local commit)
+
+[[2026-12-22 - Guest ride tracker]] replaces the guest ride cards with the approved map tracker and adds Fleet notices and pickup reminders. It takes the place of the dropped 3J redesign. Reminders need a scheduler to be set up. Next screen is 3K Hotel Supplies, starting with recommendations.
+
+## Haven Services (local commit)
+
+[[2026-12-22 - Haven Services 3I]] replaces the Request Types table with the approved guest-order list and one reviewed publish. 314 related tests, typecheck, scoped lint, a disposable PostgreSQL check and offline sample checks at 320–1180 px passed. Full suite, production build and signed-in checks remain open. Next screen is 3J Transfer Vehicles, starting with recommendations.
+
+## Haven Team (local commit)
+
+[[2026-12-22 - Haven Team 3H]] replaces the Staff & Duty screen with the approved team board. Focused tests, typecheck, scoped lint and offline sample checks at 320–1180 px passed. Full suite, production build and signed-in checks remain open.
+
+## Haven Governance (local commit)
+
+[[2026-12-22 - Haven Governance 3G]] replaces the Admin Reports section with the approved Option A. Focused tests, typecheck and scoped lint passed, plus offline sample checks at 320–1180 px. Full suite, production build and signed-in checks remain open.
+
+## Early and late limits, Task 26 (2026-12-21, local)
+
+Owner-set limits and fee rules, one Front Desk form for early check-in and late checkout, and server checks.
+The approved policy (percentage fee, cleaning times, past checkout alerts, waivers) is built, with every setting empty.
+Live since 2026-12-22 (`850e13fd`), with every setting empty. See [[2026-12-21 - Task 26 Early and Late Limits]].
+
+## Haven main reconciliation
+
+[[2026-12-22 - Haven main reconciliation]] combines local 6f585066 with GitHub e56fa48e. The shared compact booking calendar enforces stay rules. The three dashboards retain the authorized Promos & Stay Rules entry. The merged migration set matches the incoming main branch. No database changes or deployment.
+
+## Haven Studio and Explore (local)
+
+[[2026-12-22 - Haven Studio and Explore]] follows 3A–3B commit 0d1529ca. Website Content and Location & Places now include publication checks, section previews, map/list selection and pin impact review. Isolated sample verification only. Keep concurrent transportation changes out of any 3C–3D commit.
+
+## Haven Command and Spaces (local)
+
+[[2026-12-21 - Haven Command and Spaces]] follows local Pulse commit 2d18e383. Admin overview uses Pulse and the audit timeline. Physical rooms use the catalog editor with review and commitment restrictions. Gallery filters and photo ordering are shared across catalog roles. The 3A–3B changes are in the local Command and Spaces commit. Preserve unrelated Fleet work. No live writes or role sessions were tested.
+
+## Haven Pulse (local)
+
+[[2026-12-21 - Haven Pulse 2Z]] follows 2Y commit 0bc0e10f. Admin System Health and overview refresh, service explorer, ledger and reminder safeguards are in local commit 2d18e383. The checkpoint passed 3,725 tests. Final 151 focused tests, scoped lint, typecheck, production build and offline Edge passed. Reminder history and failed-only retry depend on the unapplied SQL draft in docs/plans/haven-pulse-reminders.sql. Check the live ledger before numbering. Preserve separate Fleet edits.
+
+## Haven Security (local)
+
+[[2026-12-21 - Haven Security 2Y]] adds the Admin sign-in workspace, current OTP activation check, policy review and paged recovery inbox. Included in the local 2Y commit. The checkpoint passed 3,732 tests. Final scoped changes passed typecheck, lint, 204 focused tests, offline Edge and production build. Live database and SMTP checks remain open. Preserve concurrent Fleet work.
+
+## Haven Access (local commit)
+
+[[2026-12-21 - Haven Access 2X]] follows the Custom range commit b988f1e6. Admin and Owner Access changes were committed as c2e8e881. The initial checkpoint passed 3,722 tests and production build. The follow-up profile and role redesign passed typecheck, scoped lint, 161 focused tests and offline Edge at 320–1350 px. Live RPC and device checks remain open. Isolate the 2X sections of shared notes from Fleet and other concurrent edits.
+
+## Haven Activity (local)
+
+[[2026-12-21 - Haven Activity 2W]] covers Owner and Admin activity at 72af9e2a. The follow-up Custom range simplification passed isolated focused tests, lint, typecheck and offline Edge. [[2026-12-21 - Compact date pickers]] adds the shared calendar to the app. The earlier 2W checkpoint passed the isolated full suite and production build. The calendar preview covered blank and populated fields in both themes across four screens. Physical mobile, authenticated and database performance checks remain open. Preserve concurrent Fleet and mobile-map work.
+
+## Haven Reports (local)
+
+[[2026-12-21 - Haven Reports 2V]] covers Manager and Owner comparisons, saved-day navigation, exports and checkout linkage. Isolated tests, build and offline Edge checks passed. Authenticated QA and deployed relationship verification remain open. Preserve concurrent Fleet and mobile-map work.
+
+## Haven Decisions (local)
+
+[[2026-12-21 - Haven Decisions 2U]] covers the Owner decision inbox, comparisons, confirmation and history. Isolated checks and sample Edge QA passed. Authenticated QA remains open. Preserve separate transportation and mobile-map work.
+
+## Haven Oversight (local)
+
+[[2026-12-21 - Haven Oversight 2T]] covers Owner operations, department queues and room impact. Local checks passed. Authenticated QA remains open. Keep concurrent Fleet and mobile-map edits separate.
+
+## Haven Executive (local)
+
+[[2026-12-21 - Haven Executive 2S]] covers the Owner dashboard. Isolated local tests, build and sample Edge checks passed. Authenticated end-to-end QA remains open. Preserve concurrent Fleet and mobile-map changes.
+
+## Haven Brief (local)
+
+[[2026-12-21 - Haven Brief 2R]] covers the Manager overview, agenda and weekly planner. Local checks passed with isolated sample data. Authenticated staff QA remains open. Keep concurrent Fleet and mobile-map changes separate.
+
+## Mobile map QA (local)
+
+[[2026-12-21 - Mobile map emulation]] documents the Edge iframe scale mismatch, mobile-chrome configuration fix and regression test. 126 targeted tests passed. No production changes. Physical phone check outstanding.
+
+## Manual Fleet follow-ups (local)
+
+[[2026-12-21 - Manual Fleet follow-ups]] adds Front Desk logging and monitoring. Live reads verified. [[2026-12-21 - Manual transportation browser QA]] covers the original findings. [[2026-12-21 - Transportation UI polish]] resolves all three in isolated Edge tests. [[2026-12-21 - Front Desk Supabase follow-up QA]] verified all four manual events after reload against Supabase. QA account disabled. Deployment pending.
+
+## Transportation Phase 1 (local)
+
+[[2026-12-21 - Transportation Phase 1]] monitoring remains local. [[2026-12-21 - Transportation ledger sync]] reconciled both migrations and verified the live follow-up log. All 200 versions match.
+
+## Haven Operations Hub 2P (2026-12-21, local)
+
+Role-scoped brief, follow-up agenda, emergency register, investigation comparison,
+day-close safeguards, fee directory and merge review are implemented. The
+redesign uses flat summaries, a sortable agenda and inline pair reviews. Browser
+checks used offline samples only. No database work for 2P. Separate concurrent
+Fleet work is outside this scope. See [[2026-12-21 - Haven Operations Hub 2P]].
+
+## Transportation Phase 0 (2026-12-21)
+
+[[2026-12-21 - Fleet Phase 0]] covers the partner brief and four past pickups awaiting reconciliation. No resend. Fleet and Accounting approval pending.
+
 ## Haven Dispatch 2O (2026-12-20, local)
 
 Transportation uses shared workload cards, Inbox, mobile Focus and versioned

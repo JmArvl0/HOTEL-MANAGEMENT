@@ -36,6 +36,8 @@ export type MaintenanceHome = {
   arrivalsAffected: number;
   preventive: { overdue: HomeService[]; dueSoon: HomeService[] } | null;
   repeats: RepeatRoom[];
+  /** Every room in use, for the floor map. */
+  rooms: { number: string; floor: number }[];
 };
 
 export type MaintenanceSource = {
@@ -43,6 +45,7 @@ export type MaintenanceSource = {
     status: string; serviceability_impact: string | null; assigned_user_id: string | null; created_at: string }[];
   arrivals: { room_id: string | null; room_number: string | null }[];
   occupiedRooms: { id: string; number: string }[];
+  rooms?: { number: string; floor: number }[];
   assets: { id: string; name: string; room_number: string | null; location: string | null; next_service_date: string | null }[] | null;
 };
 
@@ -103,6 +106,7 @@ export function buildMaintenanceHome(source: MaintenanceSource, { today, actorId
     today, total: orders.length, byStatus, byPriority,
     oldest: oldestOrder ? { id: oldestOrder.id, room: oldestOrder.room, days: oldestOrder.ageDays } : null,
     orders, arrivalsAffected: orders.filter(order => order.arrivalToday).length, preventive, repeats,
+    rooms: [...source.rooms ?? []].sort((a, b) => a.number.localeCompare(b.number, undefined, { numeric: true })),
   };
 }
 
@@ -118,7 +122,7 @@ export async function loadMaintenanceHome(db: Client, actorId: string): Promise<
       .or(`status.in.(${OPEN_ORDER_STATUSES.join(",")}),created_at.gte.${since}`)),
     readAllRows<MaintenanceSource["arrivals"][number] & { id: string }>(() => db.from("reservations").select("id,room_id,room_number")
       .in("status", ["pending", "confirmed"]).eq("check_in", today)),
-    readAllRows<{ id: string; number: string; status: string }>(() => db.from("rooms").select("id,number,status")),
+    readAllRows<{ id: string; number: string; floor: number; status: string; administratively_active: boolean }>(() => db.from("rooms").select("id,number,floor,status,administratively_active")),
     // The legacy equipment register may be missing on older databases: then the section is hidden.
     readAllRows<{ id: string; name: string; room_id: string | null; location: string | null; next_service_date: string | null }>(() => db.from("maintenance_assets")
       .select("id,name,room_id,location,next_service_date").eq("active", true).not("next_service_date", "is", null).lte("next_service_date", soon))
@@ -128,6 +132,7 @@ export async function loadMaintenanceHome(db: Client, actorId: string): Promise<
   return buildMaintenanceHome({
     orders, arrivals,
     occupiedRooms: rooms.filter(room => room.status === "occupied"),
+    rooms: rooms.filter(room => room.administratively_active).map(({ number, floor }) => ({ number, floor })),
     assets: assets && assets.map(({ room_id, ...asset }) => ({ ...asset, room_number: room_id ? roomNumber.get(room_id) ?? null : null })),
   }, { today, actorId, zone });
 }

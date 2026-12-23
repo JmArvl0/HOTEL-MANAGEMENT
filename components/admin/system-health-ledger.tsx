@@ -3,17 +3,14 @@
 import { useRef, useState } from "react";
 import { CreditCard, FileText, Layers, ShieldAlert } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
+import { PendingMigrationsModal } from "./pending-migrations-modal";
+import { formatHotelDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { DepositMethodSwitch } from "@/components/ui/deposit-method-switch";
 import type { SystemHealth } from "@/lib/system-health";
 
 const label = (value: unknown) => String(value ?? "—").replaceAll("_", " ");
-
-const stamp = (at: string | null | undefined) =>
-  at
-    ? new Date(at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })
-    : "—";
 
 const tabs = [
   { key: "migrations", label: "Applied Migrations", Icon: Layers },
@@ -69,20 +66,22 @@ export function PaymentHealthPanel({ payments, gateway, notify, onRefresh }: { p
 
 export function SystemHealthLedger({
   data,
-  checked,
+  checked, stale,
   onProbe,
   notify,
 }: {
   data: SystemHealth;
-  checked: string;
+  checked: string; stale?: boolean;
   onProbe?: () => void;
   notify?: (message: string, tone?: "info" | "success" | "warning" | "error") => void;
 }) {
-  const rows = data?.migrations?.applied ?? [];
-  const appliedCount = data?.migrations?.appliedCount ?? rows.length;
-  const localCount = data?.migrations?.localCount ?? null;
-  const status =
-    localCount === null ? "unknown" : appliedCount < localCount ? "remote_behind" : "in_sync";
+  const [view, setView] = useState("Applied");
+  const [pendingOpen, setPendingOpen] = useState(false);
+  const { applied, appliedCount, status, pending = [], remoteOnly = [] } = data.migrations;
+  const gap = (view === "Differences" || view === "Pending") && status === "unknown";
+  const rows = view === "Applied" ? applied : view === "Pending" ? pending : view === "Unknown dates"
+    ? applied.filter(row => !row.appliedAt) : [...pending, ...remoteOnly];
+  const stamp = (at: string) => formatHotelDateTime(at, data.zone);
   const activity = data?.activity ?? {};
   const probes = data?.recentProbes ?? [];
   const [tab, setTab] = useState<TabKey>("migrations");
@@ -147,15 +146,21 @@ export function SystemHealthLedger({
         >
           <div className="panel-heading">
             <div>
-              <h3>Applied migrations</h3>
-              <p>Newest first — the live supabase migration ledger, read server-side</p>
+              <h3>Migration ledger</h3>
+              <p>{appliedCount == null ? "Applied count unavailable" : appliedCount + " applied"} · {data.migrations.localCount ?? "Unknown"} local</p>
             </div>
             <StatusBadge
-              status={status === "in_sync" ? "healthy" : status === "remote_behind" ? "pending" : ""}
-              label={label(status)}
+              status={status === "in_sync" ? "healthy" : status !== "unknown" ? "pending" : ""}
+              label={status === "in_sync" ? "In sync" : status === "unknown" ? "Unknown" : "Versions differ"}
             />
           </div>
-          <div className="system-health-searchrow">
+          <div className="hp-filters" role="group" aria-label="Migration comparison">
+            {["Applied","Pending","Differences","Unknown dates"].map(option =>
+              <button key={option} aria-pressed={view === option} className="si-button" onClick={() => setView(option)}>{option}</button>)}
+            {pending.length > 0 && status !== "unknown" && !stale && <button className="si-button" onClick={() => setPendingOpen(true)}>View pending files</button>}
+          </div>
+          <PendingMigrationsModal open={pendingOpen && !stale && !!pending.length} onClose={() => setPendingOpen(false)} pending={pending} onCopied={() => notify?.("Command copied.", "success")} />
+          {!gap && appliedCount != null && <div className="system-health-searchrow">
             <HavenSearchInput
               value={search}
               onValueChange={setSearch}
@@ -163,10 +168,10 @@ export function SystemHealthLedger({
               placeholder="Search version or name..."
             />
             <span className="system-health-count" aria-live="polite">
-              {filtered.length} of {appliedCount} shown
+              {filtered.length} of {rows.length} shown
             </span>
-          </div>
-          {filtered.length === 0 ? (
+          </div>}
+          {gap || appliedCount == null ? <div className="si-empty">Comparison unavailable. Run checks to refresh the ledger.</div> : !rows.length ? <div className="si-empty">{view === "Applied" ? "No migrations recorded." : view === "Pending" ? "No pending migrations." : view === "Unknown dates" ? "All applied versions have a recorded date." : "No version differences."}</div> : filtered.length === 0 ? (
             <div className="empty">
               <ShieldAlert size={21} aria-hidden="true" />
               <h3>No migrations match this search</h3>
@@ -177,7 +182,7 @@ export function SystemHealthLedger({
             </div>
           ) : (
             <div className="system-health-tablewrap">
-              <table className="system-health-table system-health-table--migrations" aria-label="Applied migrations">
+              <table className="system-health-table system-health-table--migrations" aria-label={view === "Differences" ? "Migration differences" : view === "Unknown dates" ? "Unknown migration dates" : view + " migrations"}>
                 {/* Column minimums live in system-health.css as --sys-col-*. The
                     LAST column (Status) deliberately carries no width: it is the
                     only unconstrained one, so the browser hands it the leftover
@@ -202,7 +207,10 @@ export function SystemHealthLedger({
                   {page.rows.map((row) => (
                     <tr key={row.version}>
                       <td>
-                        <code className="version-code">{row.version}</code>
+                        <button className="hp-copy" aria-label={"Copy version " + row.version} onClick={async () => {
+                          try { await navigator.clipboard.writeText(row.version); notify?.("Version copied.", "success"); }
+                          catch { notify?.("Select the version to copy it manually.", "warning"); }
+                        }}><code className="version-code">{row.version}</code></button>
                       </td>
                       <td>{label(row.name)}</td>
                       <td>
@@ -210,15 +218,15 @@ export function SystemHealthLedger({
                           <>
                             {stamp(row.appliedAt)}
                             {row.approximate ? (
-                              <span title="First recorded by this ledger — approximate for migrations applied before tracking began" aria-label="approximate date"> *</span>
+                              <span title="First recorded by this ledger — approximate for migrations applied before tracking began" aria-label="approximate date"> · Approx.</span>
                             ) : null}
                           </>
                         ) : (
-                          "—"
+                          pending.includes(row) ? "Not applied" : "Unknown"
                         )}
                       </td>
                       <td>
-                        <StatusBadge status="applied" />
+                        {pending.includes(row) ? <StatusBadge status="pending" /> : remoteOnly.includes(row) ? <StatusBadge status="info" label="Remote only" /> : <StatusBadge status="applied" />}
                       </td>
                     </tr>
                   ))}
@@ -226,12 +234,12 @@ export function SystemHealthLedger({
               </table>
             </div>
           )}
-          <TablePagination
+          {!gap && appliedCount != null && <TablePagination
             {...page}
             onPageChange={page.setPage}
-            noun={`applied migration${appliedCount !== 1 ? "s" : ""}`}
+            noun={view === "Applied" ? "applied migrations" : "versions"}
             note={`Last checked ${checked} · auto-refresh every minute`}
-          />
+          />}
         </div>
         <div
           role="tabpanel"
@@ -239,7 +247,7 @@ export function SystemHealthLedger({
           aria-labelledby="sys-tab-payment"
           hidden={tab !== "payment"}
         >
-          <PaymentHealthPanel payments={data?.payments} gateway={data?.gateway} notify={notify} onRefresh={onProbe} />
+          {!data.payments || stale ? <p className="si-empty">Refresh checks to verify payment configuration.</p> : <PaymentHealthPanel payments={data.payments} gateway={data.gateway} notify={notify} onRefresh={onProbe} />}
         </div>
         <div
           role="tabpanel"
@@ -251,8 +259,7 @@ export function SystemHealthLedger({
             <div>
               <h3>Audit trail</h3>
               <p>
-                Latest system probes and administrative events · {activity.auditEvents24h ?? 0} in
-                the last 24 hours
+                Recent hotel events · {activity.auditEvents24h ?? "Count unavailable"} in the last 24 hours
               </p>
             </div>
           </div>
@@ -278,12 +285,12 @@ export function SystemHealthLedger({
                   </tr>
                 </thead>
                 <tbody>
-                  {probes.map((probe) => (
-                    <tr key={`${probe.at}-${probe.action}`}>
-                      <td>{stamp(probe.at || null)}</td>
+                  {probes.map((probe, index) => (
+                    <tr key={`${probe.at}-${probe.action}-${index}`}>
+                      <td>{stamp(probe.at)}</td>
                       <td>{label(probe.action)}</td>
                       <td>{label(probe.entity)}</td>
-                      <td>{probe.actor ?? "—"}</td>
+                      <td><span className="hp-by">By </span>{probe.actor ?? "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -292,9 +299,8 @@ export function SystemHealthLedger({
           ) : (
             <div className="empty">
               <ShieldAlert size={21} aria-hidden="true" />
-              <h3>No probe history yet</h3>
-              <p>Probes record here on every refresh — run one to populate this trail.</p>
-              {onProbe ? <button className="table-action" onClick={onProbe}>Run health probes</button> : null}
+              <h3>{data.recentProbes == null ? "Audit history unavailable" : "No audit events yet"}</h3>
+              {onProbe ? <button className="si-button" onClick={onProbe}>Run checks again</button> : null}
             </div>
           )}
         </div>

@@ -10,16 +10,16 @@ import {
 } from "@/lib/chart-tokens";
 
 // Chart color ownership contract (Stage 1 of the reference-design roadmap).
-// Recharts needs raw hexes in SVG attributes, so the values live in one
-// shared module (lib/chart-tokens.ts) and chart panels import them instead
-// of declaring private palettes. Rendered-chart color results remain a
-// manual browser checklist item - these tests cannot be visual verification.
+// The Outlook panel delegates SVG rendering to ForecastTimeline. Guard both
+// sides of that boundary, including the shared fallback behind the theme.
+const renderers = [
+  ["manager-overview", "CHART_OCCUPANCY"],
+  ["forecast-workspace", "CHART_GRID"],
+  ["performance-reports", "CHART_REPORT_OCCUPANCY"],
+] as const;
 
-const PANELS = [
-  "components/manager/manager-overview.tsx",
-  "components/manager/predictive-insights-panel.tsx",
-  "components/manager/performance-reports.tsx",
-];
+const sourceOf = (name: string) =>
+  readFileSync(join(process.cwd(), "components/manager", name), "utf8");
 
 describe("chart color source contract", () => {
   it("keeps the canonical values in the token module", () => {
@@ -30,17 +30,22 @@ describe("chart color source contract", () => {
     expect(CHART_FORECAST).toBe("#b8860b");
   });
 
-  it("consumes the tokens instead of private chart palettes", () => {
-    for (const panel of PANELS) {
-      const source = readFileSync(join(process.cwd(), panel), "utf8");
-      expect(source, `${panel} must import from @/lib/chart-tokens`).toMatch(
-        /@\/lib\/chart-tokens/
-      );
-      // Any later series/grid/axis hex literal added to these files breaks
-      // single-source; the var(--line, ...) grid exception stays allowed.
-      const rawHex = source.match(/(?:stroke|fill|stopColor)="#[0-9a-fA-F]{6}"/g) ?? [];
-      expect(rawHex.filter((v) => !v.includes("currentColor")), `${panel} ${rawHex.join(", ")}`)
-        .toEqual([]);
-    }
+  it.each(renderers)("%s imports and uses its shared chart token", (name, token) => {
+    const source = sourceOf(`${name}.tsx`);
+    expect(source).toMatch(new RegExp(`import\\s*\\{[^}]*\\b${token}\\b[^}]*\\}\\s*from\\s*["']@/lib/chart-tokens["']`));
+    expect(source).toMatch(new RegExp(`(?:stroke|fill|stopColor)=\\{[^}]*\\b${token}\\b`));
+  });
+
+  it("keeps Outlook charts in the shared renderer and the grid theme-aware", () => {
+    const panel = sourceOf("predictive-insights-panel.tsx");
+    expect(panel).toMatch(/import\s*\{[^}]*\bForecastTimeline\b[^}]*\}\s*from\s*["']\.\/forecast-workspace["']/);
+    expect(panel).toContain("<ForecastTimeline");
+    expect(panel).not.toMatch(/from\s*["']recharts["']/);
+    expect(sourceOf("forecast-workspace.tsx")).toContain("var(--forecast-grid, ${CHART_GRID})");
+    expect(sourceOf("forecast-workspace.module.css")).toMatch(/--forecast-grid:\s*[^;]*var\(--st-text-secondary\)/);
+  });
+
+  it.each(["predictive-insights-panel", ...renderers.map(([name]) => name)])("%s has no private hex palette", name => {
+    expect(sourceOf(`${name}.tsx`)).not.toMatch(/#[\da-f]{3,8}\b/i);
   });
 });

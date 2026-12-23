@@ -3,50 +3,98 @@ import { validationMessage, userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import Image from "next/image";
-import { DEFAULT_WEBSITE_CONTENT, WEBSITE_AMENITY_ICONS, WEBSITE_GALLERY_CATEGORIES, websiteContentSchema, websiteContentChanges, type WebsiteContent, type WebsiteImage } from "@/lib/website-content";
+import { HavenSelect } from "@/components/ui/haven-select";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowUpRight, CheckCircle2, CircleAlert, Eye, FilePenLine, RefreshCw } from "lucide-react";
+import { formatHotelDateTime } from "@/lib/format";
+import { publicationChecks, websiteArea, websiteAreas as areas } from "@/lib/website-publication";
+import { StudioPreview, PublicationReview } from "./studio-publication";
+import { StudioMedia, UploadTarget } from "./studio-media";
+import "@/components/manager/staff-inbox.css";
+import { WEBSITE_AMENITY_ICONS, WEBSITE_GALLERY_CATEGORIES, websiteContentSchema, websiteContentChanges, type WebsiteContent, type WebsiteImage } from "@/lib/website-content";
 import { galleryCategory } from "@/lib/website-gallery";
-import { WEBSITE_SAMPLE_PHOTOS, websitePhoto } from "@/lib/website-media";
+import { WEBSITE_SAMPLE_PHOTOS } from "@/lib/website-media";
 import type { LocationHotel } from "@/lib/location-content";
 import type { PublicBookingInformation } from "@/lib/public-booking-information";
-import { HotelHero, HotelAmenities, HotelContact, HotelGallery, HotelFaq } from "@/components/landing/hotel-information";
 import LocationContentPanel from "./location-content-panel";
-import { WebsiteFooter } from "@/components/landing/website-footer";
 import { WebsiteSocialEditor } from "./website-social-editor";
 import { isDemoSocialLink, validSocialUrl } from "@/lib/website-social";
 import "./website-content-panel.css";
 
-const areas = ["Identity & hero", "Contact & arrival", "Photos & gallery", "Amenities & dining", "Location & places", "Guest information", "Legal pages", "Footer & social links", "Visibility & roles"] as const;
-type EditorState = { draft: WebsiteContent; published: WebsiteContent; version: number; published_version: number; images: WebsiteImage[]; published_at: string | null };
-function normalized(data: EditorState): EditorState { return { ...data, draft: websiteContentSchema.safeParse(data.draft).success ? websiteContentSchema.parse(data.draft) : structuredClone(DEFAULT_WEBSITE_CONTENT), published: websiteContentSchema.safeParse(data.published).success ? websiteContentSchema.parse(data.published) : structuredClone(DEFAULT_WEBSITE_CONTENT) }; }
-function Field({ label, value, change, multiline = false, type = "text", maxLength }: { label: string; value: string | number; change: (value: string) => void; multiline?: boolean; type?: string; maxLength?: number }) { return <label className="website-field"><span>{label}</span>{multiline ? <textarea rows={4} value={value} maxLength={maxLength ?? 1000} onChange={e => change(e.target.value)} /> : <input type={type} value={value} maxLength={maxLength ?? 150} onChange={e => change(e.target.value)} />}</label>; }
+type EditorState = { draft: WebsiteContent; published: WebsiteContent; version: number; published_version: number; images: WebsiteImage[]; published_at: string | null; updated_at?: string };
+function normalized(data: EditorState): EditorState {
+  const draft = websiteContentSchema.safeParse(data.draft), published = websiteContentSchema.safeParse(data.published);
+  if (!draft.success || !published.success || !Array.isArray(data.images)) throw Error("Content is incomplete. Reload to verify the saved version.");
+  return { ...data, draft:draft.data, published:published.data };
+}
+function Field({ label, value, change, multiline = false, type = "text", maxLength }: { label: string; value: string | number; change: (value: string) => void; multiline?: boolean; type?: string; maxLength?: number }) { return <label className="website-field" data-field={label}><span>{label}</span>{multiline ? <textarea rows={4} value={value} maxLength={maxLength ?? 1000} onChange={e => change(e.target.value)} /> : <input type={type} value={value} maxLength={maxLength ?? 150} onChange={e => change(e.target.value)} />}</label>; }
 function Check({ label, checked, change }: { label: string; checked: boolean; change: (value: boolean) => void }) { return <label className="website-check"><input type="checkbox" checked={checked} onChange={e => change(e.target.checked)} /><span>{label}</span></label>; }
 
 export default function WebsiteContentPanel() {
   const [state, setState] = useState<EditorState | null>(null), [draft, setDraft] = useState<WebsiteContent | null>(null), [area, setArea] = useState(0);
   const [hotel, setHotel] = useState<LocationHotel | null>(null), [information, setInformation] = useState<PublicBookingInformation | null>(null);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [review, setReview] = useState(false), [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [review, setReview] = useState(false), [preview, setPreview] = useState(false);
   const [upload, setUpload] = useState<File | null>(null), [alt, setAlt] = useState(""), [kind, setKind] = useState("property");
-  const load = useCallback(async () => { setBusy(true); setError(""); try { const r = await fetchPublic("/api/admin/website", { cache: "no-store" }), body = await readResponse(r); if (!r.ok) throw Error(body.error || "Unable to load website content."); const next = normalized(body.data); setState(next); setDraft(structuredClone(next.draft)); setHotel(body.location); setInformation(body.information); setReview(false); } catch (e) { setError(userMessage(e, "Unable to load website content.")); } finally { setBusy(false); } }, []);
+  const [locationUnavailable,setLocationUnavailable] = useState(false);
+  const syncLocation = useCallback((value:LocationHotel|null) => { setHotel(value); setLocationUnavailable(false); },[]);
+  const [restoreVersion,setRestoreVersion] = useState<number | null>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  const navigate = (index:number, focus = false) => {
+    setArea(index); setReview(false); setPreview(false);
+    if (focus) requestAnimationFrame(() => {
+      const target = editor.current?.querySelector<HTMLElement>(index === 0 ?
+        "[data-field='Hero headline'] input" : "input:not([disabled]),textarea,select,button:not([disabled])");
+      target?.focus({preventScroll:true});
+      target?.scrollIntoView?.({block:"center"});
+    });
+  };
+  const load = useCallback(async () => { setBusy(true); setError(""); setRestoreVersion(null); try { const r = await fetchPublic("/api/admin/website", { cache: "no-store" }), body = await readResponse(r); if (!r.ok) { setRestoreVersion(body.restoreVersion ?? null); throw Error(body.error || "Unable to load website content."); } setLocationUnavailable(!!body.locationUnavailable); const next = normalized(body.data); setState(next); setDraft(structuredClone(next.draft)); setHotel(body.location); setInformation(body.information); setReview(false); } catch (e) { setError(userMessage(e, "Unable to load website content.")); } finally { setBusy(false); } }, []);
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
   const dirty = !!draft && !!state && JSON.stringify(draft) !== JSON.stringify(state.draft);
-  function change(edit: (next: WebsiteContent) => void) { if (!draft) return; const next = structuredClone(draft); edit(next); setDraft(next); setReview(false); setMessage(""); }
-  async function write(action: "save" | "publish" | "discard") {
-    if (!state || !draft) return;
-    if (action === "save") { const valid = websiteContentSchema.safeParse(draft); if (!valid.success) { setError(validationMessage(valid.error)); return; } }
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener("beforeunload",warn);
+    return () => window.removeEventListener("beforeunload",warn);
+  },[dirty]);
+  function change(edit: (next: WebsiteContent) => void) { if (!draft) return; const next = structuredClone(draft); edit(next); setDraft(next); setError(""); setReview(false); setMessage(""); }
+  async function write(action: "save" | "publish" | "discard", reason = "") {
+    const version = state?.version ?? restoreVersion;
+    if (busy || !version || (!draft && action !== "discard")) return;
+    if (action === "save") { const valid = websiteContentSchema.safeParse(draft); if (!valid.success) { navigate(websiteArea(valid.error.issues[0].path.join(".")),true); setError(validationMessage(valid.error)); return; } }
     setBusy(true); setError(""); setMessage("");
-    try { const r = await fetchPublic("/api/admin/website", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, version: state.version, ...(action === "save" ? { content: draft } : action === "publish" ? { reason } : {}) }) }), body = await readResponse(r); if (!r.ok) throw Error(body.error || "The change could not be saved."); const next = normalized(body.data); setState(next); setDraft(structuredClone(next.draft)); setReview(false); setReason(""); setMessage(action === "publish" ? "Website published. Guests now see this version." : action === "save" ? "Draft saved. The public website has not changed." : "Draft restored to the published version."); } catch (e) { setError(userMessage(e, "Unable to reach the website service. Your edits remain here.")); } finally { setBusy(false); }
+    try { const r = await fetchPublic("/api/admin/website", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, version, ...(action === "save" ? { content: draft } : action === "publish" ? { reason } : {}) }) }), body = await readResponse(r); if (!r.ok) throw Error(body.error || "The change could not be saved."); const next = normalized(body.data); setState(next); setDraft(structuredClone(next.draft)); setReview(false); if (!state) await load(); setMessage(action === "publish" ? body.refreshPending ? "Website published. Page refresh is delayed. Do not publish again." : "Website published. Check the live website." : action === "save" ? "Draft saved. The public website has not changed." : "Draft restored to the published version."); } catch (e) { setError(userMessage(e, "Unable to reach the website service. Your edits remain here.")); } finally { setBusy(false); }
   }
   async function uploadPhoto() { if (!upload) return; setBusy(true); setError(""); try { const form = new FormData(); form.set("file", upload); form.set("alt", alt); form.set("imageKind", kind); const r = await fetchPublic("/api/admin/website/images", { method: "POST", body: form }), body = await readResponse(r); if (!r.ok) throw Error(body.error); setState(previous => previous ? { ...previous, images: [body.data, ...previous.images] } : previous); setUpload(null); setAlt(""); setMessage("Photo uploaded privately. Choose it below, save, then publish to show it to guests."); } catch (e) { setError(userMessage(e, "Photo upload failed.")); } finally { setBusy(false); } }
   async function removePhoto(id: string) { if (!window.confirm("Delete this unused uploaded photo? Photos referenced by a draft or published page cannot be deleted.")) return; setBusy(true); setError(""); try { const r = await fetchPublic("/api/admin/website/images", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }), body = await readResponse(r); if (!r.ok) throw Error(body.error); setState(previous => previous ? { ...previous, images: previous.images.filter(image => image.id !== id) } : previous); setMessage("Unused photo deleted."); } catch (e) { setError(userMessage(e, "Photo deletion failed.")); } finally { setBusy(false); } }
-  if (!state || !draft) return <section className="website-editor"><h1>Website content</h1>{error ? <div role="alert"><p>{error}</p><button onClick={() => void load()} disabled={busy}>Try again</button></div> : <p role="status">Loading website editor…</p>}</section>;
+  if (!state || !draft) return <section className="si-workspace website-editor"><h1>Haven Studio</h1>
+    {error ? <div className="si-box studio-recover"><p role="alert">{error}</p>
+      <button className="si-button" disabled={busy} onClick={() => void load()}>Retry</button>
+      {restoreVersion && <button className="si-button" disabled={busy} onClick={() => {
+        if (window.confirm("Replace the unreadable draft with the published version? This discards all draft edits.")) void write("discard");
+      }}>Restore published version</button>}
+    </div> : <p role="status">Loading website content…</p>}</section>;
   const images = state.images.filter(image => !image.deleting);
   function photoSelect(label: string, value: string, select: (key: string) => void) { return <label className="website-field"><span>{label}</span><select value={value} onChange={e => select(e.target.value)}><optgroup label="Sample images">{Object.entries(WEBSITE_SAMPLE_PHOTOS).map(([key, photo]) => <option key={key} value={key}>{photo.label}{photo.isIllustrative ? " · illustrative" : " · area photo"}</option>)}</optgroup><optgroup label="Uploaded photos">{images.map(image => <option key={image.id} value={image.id}>{image.alt} · {image.image_kind}</option>)}</optgroup></select></label>; }
   let form: ReactNode;
   if (area === 0) form = <><h2>Identity & hero</h2>{Object.entries(draft.identity).map(([key, value]) => <Field key={key} label={{ name: "Hotel name", shortName: "Short wordmark (10 characters)", city: "City", district: "District", headline: "Hero headline", heroLead: "Hero introduction", introduction: "About the hotel", metaTitle: "Search result title" }[key] || key} value={value} multiline={key === "introduction"} maxLength={key === "shortName" ? 10 : undefined} change={value => change(next => { next.identity[key as keyof WebsiteContent["identity"]] = value; })} />)}{photoSelect("Hero photo", draft.media.heroImageKey, key => change(next => { next.media.heroImageKey = key; }))}</>;
   else if (area === 1) form = <><h2>Contact & arrival</h2>{Object.entries(draft.contact).map(([key, value]) => <Field key={key} label={{ phone: "Front Desk phone", email: "Front Desk email", frontDeskHours: "Front Desk hours" }[key] || key} value={value} type={key === "email" ? "email" : "text"} change={value => change(next => { next.contact[key as keyof WebsiteContent["contact"]] = value; })} />)}<Field label="Fictional demo address" multiline value={draft.location.demoAddress} change={value => change(next => { next.location.demoAddress = value; })} /><p>The real address, map pin and verification are managed in Location & places. Demo addresses never replace that verified record.</p><Field label="Entrance & arrival instructions" multiline value={draft.location.entranceNotes} change={value => change(next => { next.location.entranceNotes = value; })} /><Field label="Local guide introduction" multiline value={draft.location.localGuide} change={value => change(next => { next.location.localGuide = value; })} />{photoSelect("Contact background", draft.media.contactBackgroundImageKey, key => change(next => { next.media.contactBackgroundImageKey = key; }))}</>;
-  else if (area === 2) form = <><h2>Photos & gallery</h2><p>Upload JPEG, PNG or WebP, up to 5 MB. Use photos you have permission to publish. Property photos must depict the actual client property.</p><label className="website-field"><span>Photo file</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => setUpload(e.target.files?.[0] ?? null)} /></label><Field label="Photo description (alt text)" value={alt} change={setAlt} /><label className="website-field"><span>Photo category</span><select value={kind} onChange={e => setKind(e.target.value)}><option value="property">Actual property</option><option value="area">Nearby area</option></select></label><button type="button" disabled={busy || !upload || alt.trim().length < 3} onClick={() => void uploadPhoto()}>Upload private photo</button><h3>Gallery order</h3><p>The untouched fictional sample uses a curated concept gallery. Editing these entries replaces it with your saved selection. Put the front façade first in Exterior.</p>{draft.media.gallery.map((photo, index) => <fieldset key={index}><legend>Photo {index + 1}</legend>{photoSelect("Image", photo.key, key => change(next => { next.media.gallery[index].key = key; }))}<Field label="Caption" value={photo.label} change={value => change(next => { next.media.gallery[index].label = value; })} /><Field label="Alt text" value={photo.alt} change={value => change(next => { next.media.gallery[index].alt = value; })} /><label className="website-field"><span>Gallery category</span><select value={galleryCategory(photo)} onChange={event => change(next => { next.media.gallery[index].category = event.target.value as NonNullable<typeof photo.category>; })}>{WEBSITE_GALLERY_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label><Field label="Supporting caption" value={photo.caption ?? ""} maxLength={250} change={value => change(next => { next.media.gallery[index].caption = value; })} /><div className="website-inline"><button disabled={index === 0} onClick={() => change(next => { [next.media.gallery[index - 1], next.media.gallery[index]] = [next.media.gallery[index], next.media.gallery[index - 1]]; })}>Move up</button><button onClick={() => change(next => { next.media.gallery.splice(index, 1); })}>Remove from gallery</button></div></fieldset>)}<button disabled={draft.media.gallery.length >= 24} onClick={() => change(next => { next.media.gallery.push({ key: "room", label: "Room photo", alt: "Illustrative hotel room" }); })}>Add gallery photo</button><h3>Uploaded library</h3><div className="website-library">{state.images.map(image => <figure key={image.id}>{!image.deleting && <Image src={websitePhoto(image.id, images, true)!.src} alt={image.alt} width={200} height={130} unoptimized />}<figcaption>{image.alt} · {image.image_kind}</figcaption><button disabled={busy} onClick={() => void removePhoto(image.id)}>{image.deleting ? "Retry file cleanup" : "Delete unused photo"}</button></figure>)}</div></>;
+  else if (area === 2) form = <>
+    <h2>Photos &amp; gallery</h2>
+    <UploadTarget file={upload} choose={file => {
+      const invalid = file && (!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size > 5*1024*1024);
+      setError(invalid ? "Choose a JPEG, PNG or WebP photo up to 5 MB." : "");
+      setUpload(invalid ? null : file);
+    }}/>
+    {upload && <>
+      <Field label="Photo description (alt text)" value={alt} change={setAlt}/>
+      <label className="website-field"><span>Photo category</span><select value={kind} onChange={e => setKind(e.target.value)}>
+        <option value="property">Actual property</option><option value="area">Nearby area</option></select></label>
+      <button className="si-button primary" disabled={busy || alt.trim().length < 3} onClick={() => void uploadPhoto()}>Upload private photo</button>
+    </>}
+    <StudioMedia images={state.images} draft={draft} published={state.published} saved={state.draft}
+      change={change} remove={removePhoto} fields={(photo,index) => <fieldset key={index}><legend>Photo {index + 1}</legend>{photoSelect("Image", photo.key, key => change(next => { next.media.gallery[index].key = key; }))}<Field label="Caption" value={photo.label} change={value => change(next => { next.media.gallery[index].label = value; })} /><Field label="Alt text" value={photo.alt} change={value => change(next => { next.media.gallery[index].alt = value; })} /><label className="website-field"><span>Gallery category</span><select value={galleryCategory(photo)} onChange={event => change(next => { next.media.gallery[index].category = event.target.value as NonNullable<typeof photo.category>; })}>{WEBSITE_GALLERY_CATEGORIES.map(category => <option key={category} value={category}>{category}</option>)}</select></label><Field label="Supporting caption" value={photo.caption ?? ""} maxLength={250} change={value => change(next => { next.media.gallery[index].caption = value; })} /><div className="website-inline"><button onClick={() => change(next => { next.media.gallery.splice(index, 1); })}>Remove from gallery</button></div></fieldset>}/>
+  </>;
   else if (area === 3) form = <>
     <h2>Amenities & dining</h2><p>These are property facilities. Room amenities remain in Room types & photos and the physical room editor. Up to eight enabled facilities appear first; guests can expand the rest.</p>
     {draft.amenities.map((item, index) => <fieldset key={item.id}>
@@ -75,12 +123,71 @@ export default function WebsiteContentPanel() {
     <Field label="Dining action text" value={draft.dining.ctaText ?? "Add breakfast when you book"} change={value => change(next => { next.dining.ctaText = value.trim() ? value : undefined; })} />
     <Field label="Dining action website path" maxLength={500} value={draft.dining.ctaLink ?? "/booking/search"} change={value => change(next => { next.dining.ctaLink = value.trim() ? value : undefined; })} />
   </>;
-  else if (area === 4) form = <><h2>Location & places</h2><p>This module saves separately and keeps its existing verified-location workflow.</p><LocationContentPanel /></>;
+  else if (area === 4) form = <LocationContentPanel embedded onHotelChange={syncLocation}/>;
   else if (area === 5) form = <><h2>Guest information</h2><p>Check-in times, deposits, cancellation, minimum age and other operational rules come from Hotel Policies and Payment Settings.</p><Field multiline label="Children & family policy" value={draft.family.summary} change={value => change(next => { next.family.summary = value; })} /><Field multiline label="Extra beds, cots & charges" value={draft.family.extraBeds} change={value => change(next => { next.family.extraBeds = value; })} /><Field multiline label="Access facilities & assistance" value={draft.accessibility.summary} change={value => change(next => { next.accessibility.summary = value; })} />{draft.customFaq.map((item, index) => <fieldset key={index}><legend>Additional FAQ {index + 1}</legend><Field label="Question" value={item.question} change={value => change(next => { next.customFaq[index].question = value; })} /><Field multiline label="Answer" value={item.answer} change={value => change(next => { next.customFaq[index].answer = value; })} /><button onClick={() => change(next => { next.customFaq.splice(index, 1); })}>Remove FAQ</button></fieldset>)}<button disabled={draft.customFaq.length >= 20} onClick={() => change(next => { next.customFaq.push({ question: "New question", answer: "Add a verified answer." }); })}>Add FAQ</button></>;
   else if (area === 6) form = <><h2>Legal pages</h2><p>Public pages use this copy. Demo content is explicitly marked as a draft; have client terms and privacy practices reviewed before publishing a real property.</p><Field multiline maxLength={8000} label="Privacy policy" value={draft.legal.privacyDraft} change={value => change(next => { next.legal.privacyDraft = value; })} /><Field multiline maxLength={8000} label="Booking terms" value={draft.legal.termsDraft} change={value => change(next => { next.legal.termsDraft = value; })} /></>;
   else if (area === 7) form = <WebsiteSocialEditor isDemo={draft.isDemo} links={draft.socialLinks} busy={busy} onChange={links => change(next => { next.socialLinks = links; })} />;
   else form = <><h2>Visibility & roles</h2>{Object.entries(draft.pageVisibility).map(([key, value]) => <Check key={key} label={`Show ${key}`} checked={value} change={value => change(next => { next.pageVisibility[key as keyof WebsiteContent["pageVisibility"]] = value; })} />)}<Check label="Fictional demo hotel (sample details remain clearly labelled)" checked={draft.isDemo} change={value => change(next => { next.isDemo = value; next.clientInformationReviewed = false; if (!value) next.socialLinks = next.socialLinks.filter(link => !isDemoSocialLink(link)); })} /><Check label="I have reviewed the client identity, contacts, facilities, guest information and legal copy" checked={draft.clientInformationReviewed} change={value => change(next => { next.clientInformationReviewed = value; })} /><p>A real-property publication also requires a verified published location and uploaded property photos for the hero and gallery.</p><table><caption>Configuration permissions</caption><thead><tr><th>Role</th><th>Website content</th><th>Room catalog</th></tr></thead><tbody><tr><th>Owner</th><td>Draft, upload, publish, discard</td><td>Configure, archive, approve rates</td></tr><tr><th>System Administrator</th><td>Draft, upload, publish, discard</td><td>Configure, archive, approve rates</td></tr><tr><th>Manager</th><td>No website publishing</td><td>Content, photos, rooms, rate proposals</td></tr><tr><th>Other staff / guest</th><td>View published site</td><td>No catalog configuration</td></tr></tbody></table></>;
-  const changes = websiteContentChanges(state.published, draft);
   const invalidSocial = draft.socialLinks.find(link => !validSocialUrl(link.platform, link.url, draft.isDemo));
-  return <section className="website-editor" aria-busy={busy}><header className="website-toolbar"><div><h1>Website content</h1><p>{draft.isDemo ? "Fictional demo profile" : "Client property"} · Draft v{state.version} · Published v{state.published_version}{dirty ? " · Unsaved edits" : ""}</p></div><div className="website-inline"><a href="/" target="_blank" rel="noopener noreferrer">View live website</a><button disabled={busy || !dirty || !!invalidSocial} onClick={() => void write("save")}>Save draft</button><button disabled={busy || dirty} onClick={() => setReview(!review)}>Review & publish</button></div></header>{invalidSocial && area !== 7 && <p role="alert">Complete the {invalidSocial.platform} link in Footer &amp; social links before saving.</p>}{error && <div className="website-alert" role="alert"><p>{error} Your unsaved edits remain in this editor.</p><button disabled={busy} onClick={() => { if (!dirty || window.confirm("Reload the saved version and replace your unsaved edits?")) void load(); }}>Reload saved version</button></div>}{message && <p className="website-notice" role="status">{message}</p>}{review && <section className="website-review"><h2>Review publication</h2><p>Publication changes: {changes.length ? `${changes.length} field changes` : "No content differences"}. Publishing makes the saved draft visible to guests.</p>{changes.length > 0 && <div className="website-diff"><table><thead><tr><th>Field</th><th>Published</th><th>Saved draft</th></tr></thead><tbody>{changes.map(item => <tr key={item.field}><th>{item.field}</th><td>{item.before}</td><td>{item.after}</td></tr>)}</tbody></table></div>}<Field label="Publication reason" value={reason} maxLength={500} change={setReason} /><div className="website-inline"><button disabled={busy || dirty || reason.trim().length < 3} onClick={() => void write("publish")}>Publish saved draft</button><button disabled={busy} onClick={() => { if (window.confirm("Discard the saved draft and restore the published version?")) void write("discard"); }}>Discard draft</button><button onClick={() => setReview(false)}>Close review</button></div></section>}<nav className="website-area-nav" aria-label="Website content areas">{areas.map((name, index) => <button key={name} aria-current={index === area ? "page" : undefined} onClick={() => setArea(index)}>{name}</button>)}</nav><div className={`website-editor-grid${area === 4 ? " website-editor-location" : ""}`}><div className="website-form">{form}</div>{area !== 4 && <aside className="website-preview"><h2>Guest preview</h2><p>Current edits · not published</p>{area === 7 ? <div className="website-footer-preview" inert><WebsiteFooter content={draft} hotel={hotel} /></div> : <div className="hotel-public"><HotelHero content={draft} images={images} preview />{area === 1 && <HotelContact content={draft} images={images} hotel={hotel} preview />}{area === 2 && <HotelGallery content={draft} images={images} preview />}{area === 3 && <HotelAmenities content={draft} images={images} preview />}{area === 5 && information && <HotelFaq content={draft} information={information} />}{area === 6 && <p style={{ whiteSpace: "pre-line" }}>{draft.legal.privacyDraft}</p>}</div>}</aside>}</div></section>;
+  const changes = websiteContentChanges(state.published, draft);
+  const changed = new Set<number>(changes.map(item => websiteArea(item.field)));
+  const blockers = publicationChecks(draft,images,hotel,locationUnavailable).filter(item => !item.ready);
+  const content = { draft, published:state.published, images, hotel, edit:(index:number) => navigate(index,true) };
+  const separate = area === 4;
+  return <section className="website-editor si-workspace" aria-busy={busy}>
+    <header className="si-title">
+      <div><small>Website content · {draft.isDemo ? "Demo property" : "Client property"}</small><h1>Haven Studio</h1></div>
+      <div className="si-actions">
+        <a className="si-button" href="/" target="_blank" rel="noopener noreferrer">View live website <ArrowUpRight size={15}/></a>
+        {!separate && !review && <>
+          <button className="si-button" disabled={busy || !dirty || !!invalidSocial} onClick={() => void write("save")}>Save draft</button>
+          <button className="si-button primary" disabled={busy || dirty} onClick={() => setReview(true)}>Review &amp; publish</button>
+        </>}
+      </div>
+    </header>
+    <div className="si-box studio-progress">
+      <div><CheckCircle2 size={17}/><span><strong>Published v{state.published_version}</strong><small>{state.published_at ? formatHotelDateTime(state.published_at) : "Original website"}</small></span></div>
+      <div><FilePenLine size={17}/><span><strong>{dirty ? "Unsaved edits" : "Saved draft v" + state.version}</strong>
+        <small>{state.updated_at && !dirty ? "Updated " + formatHotelDateTime(state.updated_at) : changes.length + " field differences"}</small></span></div>
+      <div>{blockers.length || dirty ? <CircleAlert size={17}/> : <CheckCircle2 size={17}/>}
+        <span><strong>{blockers.length ? blockers.length + " publication checks" : dirty ? "Save before review" : "Ready for review"}</strong>
+          <small>{separate ? "Location saves separately" : blockers[0]?.label ?? (draft.isDemo ? "Demo content" : "Client content")}</small></span>
+        {!!blockers.length && <button className="si-button" onClick={() => navigate(blockers[0].area,true)}>Fix issue</button>}
+      </div>
+    </div>
+    {invalidSocial && area !== 7 && <p role="alert">Complete the {invalidSocial.platform} link in Footer &amp; social links before saving.</p>}
+    {locationUnavailable && !separate && <p className="website-notice">Location check unavailable. Open Location &amp; places to recheck the published pin.</p>}
+    {error && <div className="website-alert" role="alert"><p>{error}</p><button className="si-button" disabled={busy} onClick={() => {
+      if (!dirty || window.confirm("Reload the saved version and replace your unsaved edits?")) void load();
+    }}><RefreshCw size={15}/>Reload saved version</button></div>}
+    {message && <p className="website-notice" role="status">{message}</p>}
+    {review ? <PublicationReview {...content} unavailable={locationUnavailable} busy={busy} close={() => setReview(false)}
+      submit={reason => void write("publish",reason)} discard={() => {
+        if (window.confirm("Discard the saved draft and restore the published version?")) void write("discard");
+      }}/> :
+    <div className="studio-layout">
+      <div className="studio-section-picker">
+        <HavenSelect ariaLabel="Choose website section" disabled={busy} value={String(area)}
+          options={areas.map((name,index) => ({value:String(index),label:name+(changed.has(index) ? " · Changed" : "")}))}
+          onChange={value => navigate(Number(value))}/>
+      </div>
+      <nav className="website-area-nav" aria-label="Website content areas">
+        <small>Sections</small>
+        {areas.map((name,index) => <button key={name} disabled={busy} aria-current={index === area ? "page" : undefined}
+          onClick={() => navigate(index)}>{name}{changed.has(index) && <span aria-hidden="true" title="Changed from published"/>}</button>)}
+      </nav>
+      <div className="studio-main" data-location={separate}>
+        {!separate && <div className="studio-toggle studio-mobile" role="group" aria-label="Workspace">
+          <button aria-pressed={!preview} onClick={() => setPreview(false)}><FilePenLine size={15}/>Edit</button>
+          <button aria-pressed={preview} onClick={() => setPreview(true)}><Eye size={15}/>Preview</button>
+        </div>}
+        <div ref={editor} className="website-editor-grid" data-separate={separate} data-preview={preview}>
+          {separate ? form : <>
+            <fieldset disabled={busy} className="website-form si-box">{form}</fieldset>
+            <StudioPreview {...content} area={area} information={information}/>
+          </>}
+        </div>
+      </div>
+    </div>}
+  </section>;
 }

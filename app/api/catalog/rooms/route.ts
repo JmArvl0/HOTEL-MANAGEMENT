@@ -1,3 +1,4 @@
+import { readAllRows } from "@/lib/read-all-rows";
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import{guardCatalog,adminGuardFailed,adminRpcFailure}from"@/lib/admin-route";
@@ -8,22 +9,26 @@ import { resolveRoomAmenities } from "@/lib/room-amenities";
 // belong to the front-desk, housekeeping, and maintenance workflows.
 export async function GET(){
   const c=await guardCatalog();if(adminGuardFailed(c))return c;
-  const[roomsResult,typesResult,assignmentsResult,reservationsResult,holdsResult]=await Promise.all([
-    c.client.from("rooms").select("id,number,floor,type,status,housekeeping,wing,administrative_designation,administratively_active,deactivated_at,deactivation_reason,configuration_version,amenity_additions,amenity_exclusions").order("floor",{ascending:true}).order("number",{ascending:true}),
-    c.client.from("room_types").select("id,name,base_rate,active,archived_at,amenities,badge_color_key").order("name",{ascending:true}),
-    // One pass each for the forward commitments that block a retype, so the
-    // dialog can disable the type field before the RPC has to refuse it.
-    c.client.from("reservation_room_assignments").select("room_id").eq("status","active"),
-    c.client.from("reservations").select("room_id").in("status",["pending","confirmed","checked_in"]).not("room_id","is",null),
-    c.client.from("booking_holds").select("selected_room_id").in("status",["active","payment_submitted"]).is("reservation_id",null).gt("expires_at",new Date().toISOString()).not("selected_room_id","is",null),
-  ]);
-  if(roomsResult.error||typesResult.error||assignmentsResult.error||reservationsResult.error||holdsResult.error)return publicJson({error:"Unable to load the physical room roster."},{status:500});
-  const committed=new Map<string,number>();
-  for(const row of[...(assignmentsResult.data??[]),...(reservationsResult.data??[])]){const key=String(row.room_id);committed.set(key,(committed.get(key)??0)+1);}
-  for(const row of holdsResult.data??[]){const key=String(row.selected_room_id);committed.set(key,(committed.get(key)??0)+1);}
-  const standards=new Map((typesResult.data??[]).map(type=>[type.name,type.amenities]));
-  const data=(roomsResult.data??[]).map(room=>({...room,commitments:committed.get(String(room.id))??0,amenityDetails:resolveRoomAmenities(standards.get(room.type),room.amenity_additions,room.amenity_exclusions)}));
-  return publicJson({data,roomTypes:typesResult.data??[]});
+  try {
+    const [rooms, roomTypes, assignments, reservations, holds] = await Promise.all([
+      readAllRows(() => c.client.from("rooms").select("id,number,floor,type,status,housekeeping,wing,administrative_designation,administratively_active,deactivated_at,deactivation_reason,configuration_version,amenity_additions,amenity_exclusions").order("floor",{ascending:true}).order("number",{ascending:true})),
+      readAllRows(() => c.client.from("room_types").select("id,name,base_rate,active,archived_at,amenities,badge_color_key").order("name",{ascending:true})),
+      readAllRows(() => c.client.from("reservation_room_assignments").select("room_id").eq("status","active")),
+      readAllRows(() => c.client.from("reservations").select("room_id").in("status",["pending","confirmed","checked_in"]).not("room_id","is",null)),
+      readAllRows(() => c.client.from("booking_holds").select("selected_room_id").in("status",["active","payment_submitted"]).is("reservation_id",null).gt("expires_at",new Date().toISOString()).not("selected_room_id","is",null), "token"),
+    ]);
+    // An assignment and its reservation can refer to the same stay. Only the lock is significant.
+    const protectedIds = new Set([...assignments, ...reservations].map(row => row.room_id));
+    for (const hold of holds) protectedIds.add(hold.selected_room_id);
+    const standards = new Map(roomTypes.map(type => [type.name, type.amenities]));
+    const data = rooms.map(room => ({
+      ...room, commitments: Number(protectedIds.has(room.id)),
+      amenityDetails: resolveRoomAmenities(standards.get(room.type), room.amenity_additions, room.amenity_exclusions),
+    }));
+    return publicJson({data, roomTypes}, {headers:{"Cache-Control":"private, no-store"}});
+  } catch {
+    return publicJson({error:"Unable to load the physical room roster."},{status:500});
+  }
 }
 export async function POST(request:Request){
   const c=await guardCatalog();if(adminGuardFailed(c))return c;

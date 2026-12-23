@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { assessMaintenanceRisk } from "@/lib/analytics/maintenance";
+import { forecastOccupancy } from "@/lib/analytics/occupancy";
 import PredictiveInsightsPanel from "./predictive-insights-panel";
 
 // jsdom has no ResizeObserver and no layout; recharts' ResponsiveContainer needs both.
@@ -53,7 +55,7 @@ const insights = {
   maintenance: {
     today: "2026-09-08",
     risks: [
-      { roomId: "rm1", roomNumber: "305", category: "air_conditioning", incidents90Days: 4, openIncidents: 1, daysSinceLast: 6, trend: "increasing", risk: "high", reason: "Room 305: 4 air conditioning work orders in 90 days with increasing frequency", suggestedAction: "Schedule a full inspection", dataQuality: "medium" }
+      { roomId: "rm1", roomNumber: "305", category: "air_conditioning", incidents90Days: 4, openIncidents: 1, daysSinceLast: 6, risk: "high", reason: "Room 305: 4 air conditioning work orders in 90 days.", suggestedAction: "Schedule a full inspection", dataQuality: "medium" }
     ],
     elevatedCount: 1,
     method: "Repeat-incidence grouping per room and category, 90-day window",
@@ -90,6 +92,7 @@ describe("PredictiveInsightsPanel", () => {
     render(<PredictiveInsightsPanel role="manager" />);
     fireEvent.click(await screen.findByRole("tab", { name: "Seasonal Outlook" }));
     expect(await screen.findByText("No occupancy records for the matching dates yet.")).toBeTruthy();
+    expect(screen.queryByText("How this outlook works")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Specific date" }));
     await waitFor(() => expect((screen.getByRole("button", { name: "Show outlook" }) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.change(screen.getByLabelText("Target date"), { target: { value: "2027-01-21" } });
@@ -106,7 +109,7 @@ describe("PredictiveInsightsPanel", () => {
     expect(screen.getByText("Already booked")).toBeTruthy();
   });
 
-  it("shows a longer outlook with its range and certainty, and can return to 7 days", async () => {
+  it("shows a longer outlook with its range and certainty, and can return to the inclusive eight-night range", async () => {
     const day = (date: string, confidence: string, over = {}) => ({
       date, totalRooms: 20, serviceableRooms: 20, roomsAvailableToSell: 16, overbookedRooms: 0, knownOccupied: 4, knownOccupancyPct: 20, predictedOccupied: 11, predictedOccupancyPct: 55,
       lowPct: 40, highPct: 70, pickupRooms: 7, riskLevel: "low", dataQuality: "limited", basisObservations: 24, confidence, ...over
@@ -114,15 +117,15 @@ describe("PredictiveInsightsPanel", () => {
     const requests = mockFetch({ "/api/analytics/insights": { data: insights }, "/api/analytics/long-range": { data: { today: "2026-09-08", usesLastYear: false,
       days: [day("2026-09-09", "standard", { predictedOccupancyPct: 10, predictedOccupied: 2 }), day("2026-09-20", "less_certain"), day("2026-10-20", "rough")] } } });
     render(<PredictiveInsightsPanel role="owner" />);
-    fireEvent.click(await screen.findByRole("button", { name: "60 days" }));
+    fireEvent.click(await screen.findByRole("button", { name: "61 nights" }));
     await waitFor(() => expect(requests).toHaveBeenCalledWith("/api/analytics/long-range?days=60", expect.anything()));
     expect(await screen.findByText(/no records from last year yet/)).toBeTruthy();
     expect(screen.getByText(/expects 16 rooms to be occupied \(80%\)/)).toBeTruthy(); // Tomorrow keeps the standard estimate.
     fireEvent.change(screen.getByLabelText("View a hotel night"), { target: { value: "2026-10-20" } });
     expect(screen.getByText(/Likely between 40% and 70%/).textContent).toContain("Rough guide only.");
     expect(screen.queryByRole("button", { name: /Explain with Gemini/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "7 days" }));
-    expect(screen.getByText("7-day occupancy outlook")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "8 nights" }));
+    expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy();
     expect(screen.queryByText(/Rough guide only/)).toBeNull();
   });
 
@@ -130,19 +133,19 @@ describe("PredictiveInsightsPanel", () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input).includes("long-range")
       ? { ok: false, json: async () => ({ error: "Unavailable" }) } as Response : { ok: true, json: async () => ({ data: String(input).includes("insights") ? insights : null }) } as Response));
     render(<PredictiveInsightsPanel role="manager" />);
-    fireEvent.click(await screen.findByRole("button", { name: "90 days" }));
+    fireEvent.click(await screen.findByRole("button", { name: "91 nights" }));
     expect(await screen.findByText(/90-day outlook couldn’t load/)).toBeTruthy();
-    expect(screen.getByText("7-day occupancy outlook")).toBeTruthy();
+    expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy();
     cleanup();
     render(<PredictiveInsightsPanel role="front_desk" />);
-    await screen.findByText("7-day occupancy outlook");
-    expect(screen.queryByRole("button", { name: "90 days" })).toBeNull();
+    await screen.findByText("Occupancy outlook · 2 nights");
+    expect(screen.queryByRole("button", { name: "91 nights" })).toBeNull();
   });
 
   it("renders inventory risk and maintenance risk detail with honest data-quality notes", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Inventory Consumption" }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Bath towels" })).toBeTruthy());
     expect(screen.getByText("26")).toBeTruthy(); // projected shortage
@@ -150,6 +153,49 @@ describe("PredictiveInsightsPanel", () => {
     expect(screen.getByText(/3 recorded days · more history needed/)).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Recurring Maintenance Risk" }));
     await waitFor(() => expect(screen.getByText(/Room 305: 4 air conditioning work orders/)).toBeTruthy());
+    expect(screen.getByText(/Weekly counts unavailable/)).toBeTruthy();
+    expect(screen.getByText("Trend unavailable")).toBeTruthy();
+    expect(screen.queryByText(/increasing/i)).toBeNull();
+    expect(screen.queryByText("Weekly work-order counts")).toBeNull();
+  });
+
+  it.each([undefined, {}, { recent: 3, windowDays: 30 }, { previous: 0, recent: null, windowDays: 30 }])(
+    "suppresses stale maintenance claims when comparison counts are missing (%j)", async frequency => {
+      const issue = { ...insights.maintenance.risks[0], frequency, trend: "increasing",
+        reason: "Room 305: 4 air conditioning work orders in 90 days with increasing frequency." };
+      const maintenance = { ...insights.maintenance, risks: [issue] };
+      mockFetch({ "/api/analytics/insights": { data: { ...insights, maintenance } } });
+      render(<PredictiveInsightsPanel role="manager" view="maintenance" onOpenWork={vi.fn()} />);
+      expect(await screen.findByText("Trend unavailable")).toBeTruthy();
+      const panel = within(screen.getByRole("tabpanel"));
+      fireEvent.click(panel.getByText("Data quality"));
+      expect(panel.getByText(/90-day total alone cannot establish a trend/)).toBeTruthy();
+      expect(panel.queryByText(/increasing|steady|undefined work orders/i)).toBeNull();
+      expect(panel.getByText("Last reported", { selector: "dt" }).nextSibling?.textContent).toBe("6 days ago");
+      expect(panel.getByRole("button", { name: "Review maintenance work orders" })).toBeTruthy();
+    }
+  );
+
+  it("shows the actual week-ending buckets from dated repeat orders, including zero weeks", async () => {
+    const maintenance = assessMaintenanceRisk({
+      today: insights.maintenance.today,
+      orders: ["2026-09-02", "2026-09-01"].map(date => ({
+        id: date, room_id: "rm1", room_number: "305", category: "air_conditioning", status: "resolved",
+        created_at: date + "T09:00:00Z"
+      }))
+    });
+    mockFetch({ "/api/analytics/insights": { data: { ...insights, maintenance } } });
+    render(<PredictiveInsightsPanel role="maintenance" view="maintenance" />);
+    fireEvent.click(await screen.findByText("Weekly work-order counts"));
+    const counts = within(screen.getByRole("region", { name: "Weekly work-order counts" }));
+    expect(counts.getByText("Week ending")).toBeTruthy();
+    expect(screen.getByText("Increasing")).toBeTruthy();
+    expect(screen.getByText("Aug 9 – Sep 7").nextSibling?.textContent).toBe("2 work orders");
+    expect(screen.getByText("Jul 10 – Aug 8").nextSibling?.textContent).toBe("0 work orders");
+    expect(counts.getByText("Sep 8").nextSibling?.textContent).toBe("1");
+    expect(counts.getByText("Sep 1").nextSibling?.textContent).toBe("1");
+    expect(counts.getByText("Aug 25").nextSibling?.textContent).toBe("0");
+    expect(screen.queryByText(/Weekly counts unavailable/)).toBeNull();
   });
 
   it("opens Forecast Accuracy and shows empty evidence without implying zero error", async () => {
@@ -165,6 +211,22 @@ describe("PredictiveInsightsPanel", () => {
     fireEvent.change(screen.getByLabelText("Forecast"), { target: { value: "inventory" } });
     await waitFor(() => expect(requests).toHaveBeenCalledWith("/api/analytics/evaluation?metric=inventory&days=30", expect.anything()));
   });
+  it("does not treat illustrative demo outcomes as measured model accuracy", async () => {
+    const rows = Array.from({ length: 14 }, (_, i) => ({
+      targetDate: `2026-08-${10 + i}`, actual: 70, baseline: 70, predicted: 60, unit: "%",
+      modelVersion: "demo", leadDays: 1, actualSnapshotAt: null, exclusion: null
+    }));
+    mockFetch({
+      "/api/analytics/insights": { data: { ...insights, databaseMode: "demo", lastSnapshotAt: null } },
+      "/api/analytics/evaluation": { data: { from: "2026-08-09", through: "2026-09-07", rows, databaseMode: "demo" } }
+    });
+    render(<PredictiveInsightsPanel role="manager" view="evaluation" />);
+    expect(await screen.findByText("No saved comparisons in this demo")).toBeTruthy();
+    expect(screen.getByText(/no saved forecast batches or timestamped actuals/)).toBeTruthy();
+    expect(screen.queryByText(/0 pp|Last saved forecast batch|forecast was closer/)).toBeNull();
+    expect((screen.getByRole("button", { name: "Export CSV" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
   it("states which forecast was closer and keeps the technical metric in the accuracy details", async () => {
     const rows = Array.from({ length: 7 }, (_, i) => {
       const targetDate = `2026-09-0${i + 1}`;
@@ -182,7 +244,8 @@ describe("PredictiveInsightsPanel", () => {
     const summary = within(screen.getByLabelText("Forecast accuracy summary"));
     expect(summary.getByText("10 pp")).toBeTruthy();
     expect(summary.getByText("5 pp")).toBeTruthy();
-    expect(screen.getByText("Mean absolute percentage error (MAPE).").closest("details")?.open).toBe(false);
+    expect(screen.getByText(/^MAPE /).closest("details")?.open).toBe(false);
+    expect(screen.queryByText("How we measure accuracy")).toBeNull();
   });
   it("refreshes predictions through the generate endpoint", async () => {
     const fetchMock = mockFetch({
@@ -212,7 +275,7 @@ describe("PredictiveInsightsPanel", () => {
   it("keeps the outlook first and exposes Forecast Accuracy alongside it", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
     const { container } = render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Occupancy Forecast",
@@ -234,10 +297,10 @@ describe("PredictiveInsightsPanel", () => {
   it("switches forecast panels without reloading the operational forecast", async () => {
     const fetchMock = mockFetch({ "/api/analytics/insights": { data: insights } });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Housekeeping Workload" }));
     expect(screen.getByRole("heading", { name: "Housekeeping Workload Forecast" })).toBeTruthy();
-    expect(screen.queryByText("7-day occupancy outlook")).toBeNull();
+    expect(screen.queryByText("Occupancy outlook · 2 nights")).toBeNull();
     fireEvent.click(screen.getByRole("tab", { name: "Inventory Consumption" }));
     expect(screen.getByRole("button", { name: "Bath towels" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Recurring Maintenance Risk" }));
@@ -249,7 +312,7 @@ describe("PredictiveInsightsPanel", () => {
   it("moves tab selection with arrow keys", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
     expect(screen.getByRole("tabpanel", { name: "Demand & Rate Forecast" })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight" });
@@ -266,7 +329,7 @@ describe("PredictiveInsightsPanel", () => {
       "/api/analytics/generate": { data: { generatedAt: "2026-09-08T03:00:00Z", persisted: true } }
     });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Inventory Consumption" }));
     expect(screen.getByRole("button", { name: "Bath towels" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Refresh predictions/ }));
@@ -279,7 +342,7 @@ describe("PredictiveInsightsPanel", () => {
   it("keeps every housekeeping and inventory column in the full-width views", async () => {
     mockFetch({ "/api/analytics/insights": { data: insights } });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Housekeeping Workload" }));
     const hkTable = screen.getByRole("table", { name: "Housekeeping workload forecast" });
     expect(within(hkTable).getAllByRole("columnheader")).toHaveLength(11);
@@ -294,11 +357,11 @@ describe("PredictiveInsightsPanel", () => {
   it("renders the designed empty maintenance state with its disclaimer", async () => {
     mockFetch({ "/api/analytics/insights": { data: { ...insights, maintenance: { ...insights.maintenance, risks: [], elevatedCount: 0 } } } });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("tab", { name: "Recurring Maintenance Risk" }));
     await waitFor(() => expect(screen.getByRole("heading", { name: "No repeat issues" })).toBeTruthy());
     expect(screen.getByText("No rooms show recurring work-order patterns in the last 90 days.")).toBeTruthy();
-    expect(screen.getByText("How HAVEN flags repeat issues").closest("details")?.open).toBe(false);
+    expect(screen.queryByText("How HAVEN flags repeat issues")).toBeNull();
   });
 
   it("surfaces the AI explanation with its disclosure line", async () => {
@@ -307,11 +370,125 @@ describe("PredictiveInsightsPanel", () => {
       "/api/ai/explain": { data: explanation, model: "gemini-2.5-flash" }
     });
     render(<PredictiveInsightsPanel role="manager" />);
-    await waitFor(() => expect(screen.getByText("7-day occupancy outlook")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Explain with Gemini" }));
     // The read-only explanation opens in the shared accessible dialog.
     await waitFor(() => expect(screen.getByRole("dialog", { name: "Gemini explanation" })).toBeTruthy());
     expect(screen.getByText(/Late pickup pattern/)).toBeTruthy();
     expect(screen.getByText(/AI-generated operational guidance/)).toBeTruthy();
+  });
+});
+
+describe("Haven Outlook", () => {
+  it("shows stock and use in the same units and distinguishes zero from missing usage", async () => {
+    const stocked = { ...insights.inventory.items[0], itemId: "i3", name: "Hand soap", currentStock: 100,
+      predictedConsumption: 0, projectedShortage: 0, recommendedReorder: 0, risk: "low", riskBasis: "none" };
+    const inventory = { ...insights.inventory, items: [...insights.inventory.items, stocked] };
+    mockFetch({ "/api/analytics/insights": { data: { ...insights, inventory } } });
+    render(<PredictiveInsightsPanel role="front_desk" view="inventory" />);
+    const review = within(await screen.findByRole("region", { name: "Stock review" }));
+    expect(review.getByText("40 pcs")).toBeTruthy();
+    expect(review.getByText("66 pcs")).toBeTruthy();
+    expect(review.getByText("26 pcs short")).toBeTruthy();
+    expect(review.getByText("86 pcs")).toBeTruthy();
+    expect(review.queryByRole("progressbar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Next supply" }));
+    expect(review.getByText("Expected use").nextSibling?.textContent).toBe("Unavailable");
+    expect(review.getByText("50 bottles")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next supply" }));
+    expect(review.getByText("No shortage projected")).toBeTruthy();
+    expect(review.getByText("Expected use").nextSibling?.textContent).toBe("0 pcs");
+    expect(screen.queryByText("How HAVEN estimates stock use")).toBeNull();
+  });
+
+  it("opens housekeeping from a single role-specific action", async () => {
+    const open = vi.fn();
+    mockFetch({ "/api/analytics/insights": { data: insights } });
+    render(<PredictiveInsightsPanel role="housekeeping" onOpenWork={open} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open housekeeping tasks" }));
+    expect(open).toHaveBeenCalledWith("housekeeping_tasks");
+  });
+
+  it("compares cleans and hours by date without implying zero for an untimed day", async () => {
+    const days = insights.housekeeping.days.map((day, i) => i ? day : { ...day, estimatedLaborHours: undefined });
+    mockFetch({ "/api/analytics/insights": { data: { ...insights, housekeeping: { ...insights.housekeeping, days } } } });
+    render(<PredictiveInsightsPanel role="housekeeping" view="housekeeping" />);
+    const chart = within(await screen.findByRole("table", { name: "Daily housekeeping comparison" }));
+    expect(screen.getByText("Peak workload · Sep 9")).toBeTruthy();
+    expect(screen.getByText("Today’s queue · Sep 8")).toBeTruthy();
+    expect(chart.getByText("Most tasks").closest("tr")?.textContent).toContain("10.1 h");
+    expect(chart.getByText("No estimate").closest("tr")?.textContent).toContain("Sep 8");
+    expect(chart.getByText("4")).toBeTruthy();
+    expect(screen.queryByText("How HAVEN estimates the work")).toBeNull();
+  });
+
+  it("keeps the chosen night through tab changes and opens the calendar for its hotel date", async () => {
+    const request = mockFetch({ "/api/analytics/insights": { data: insights } });
+    const calendar = vi.fn();
+    render(<PredictiveInsightsPanel role="front_desk" onOpenCalendar={calendar} onOpenWork={vi.fn()} />);
+    const nights = await screen.findAllByRole<HTMLInputElement>("radio");
+    expect(nights[1].checked).toBe(true);
+    expect(nights[1].closest("label")?.textContent).toContain("5 available now");
+    fireEvent.click(nights[0]);
+    expect(screen.getByText(/12 of 20 rooms are already booked/)).toBeTruthy();
+    expect(screen.getByText(/needs more saved booking snapshots/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /View supply risks/ }));
+    expect(screen.getByText("26 pcs short")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Review stock in Inventory/ })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("tablist"), { key: "Home" });
+    fireEvent.click(screen.getByRole("button", { name: "View room calendar" }));
+    expect(calendar).toHaveBeenCalledWith("2026-09-08");
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["manager", "housekeeping", "maintenance"] as const)("opens only permitted supply work for %s", async role => {
+    const onOpenWork = vi.fn();
+    mockFetch({ "/api/analytics/insights": { data: insights } });
+    render(<PredictiveInsightsPanel role={role} view="inventory" onOpenWork={onOpenWork} />);
+    await screen.findByText("26 pcs short");
+    fireEvent.click(screen.getByRole("button", { name: "Next supply" }));
+    expect(screen.getByText("Usage estimate unavailable")).toBeTruthy();
+    expect(screen.queryByText("26 pcs short")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Review stock in Inventory" }));
+    expect(onOpenWork).toHaveBeenCalledWith("inventory", "Shampoo 40ml");
+  });
+
+  it("keeps the last management night in context when closed history is unavailable", async () => {
+    const occupancy = forecastOccupancy({
+      today: insights.occupancy.today, reservations: [],
+      rooms: [{ id: "room", number: "101", status: "available" }],
+    });
+    const data = { ...insights, occupancy: { ...occupancy, historyUnavailable: true } };
+    mockFetch({ "/api/analytics/insights": { data } });
+    const calendar = vi.fn();
+    render(<PredictiveInsightsPanel role="manager" onOpenCalendar={calendar} />);
+    await screen.findByText("Recorded occupancy is temporarily unavailable.");
+    const night = occupancy.days.at(-1)!.date;
+    expect(screen.getByText("Occupancy outlook · 8 nights")).toBeTruthy();
+    expect(screen.getByText(/Sep 8 – Sep 15 · 8 nights including today/)).toBeTruthy();
+    fireEvent.click(screen.getAllByRole("radio").at(-1)!);
+    const nights = screen.getAllByRole<HTMLInputElement>("radio");
+    expect(nights).toHaveLength(8);
+    expect(nights.find(input => input.checked)?.value).toBe(night);
+    expect(screen.getByText("No estimates yet")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View room calendar" }));
+    expect(calendar).toHaveBeenCalledWith(night);
+  });
+
+  it("recovers from missing data without inventing a forecast or an inventory route", async () => {
+    const data = { ...insights, databaseMode: undefined, lastSnapshotAt: null,
+      occupancy: { ...insights.occupancy, days: [] }, inventory: { ...insights.inventory, items: [] } };
+    const request = vi.fn().mockResolvedValueOnce(Response.json({data:null}))
+      .mockResolvedValueOnce(Response.json({data}));
+    vi.stubGlobal("fetch", request);
+    render(<PredictiveInsightsPanel role="front_desk" onOpenWork={vi.fn()} />);
+    expect(screen.getByRole("status").textContent).toContain("Preparing Haven Outlook");
+    fireEvent.click(await screen.findByRole("button", {name:"Try again"}));
+    await screen.findByText(/No hotel nights/);
+    expect(screen.queryByText(/Live forecast calculated/)).toBeNull();
+    expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["Occupancy Forecast", "Inventory Consumption"]);
+    fireEvent.change(screen.getByLabelText("Forecast view"), {target:{value:"inventory"}});
+    expect(screen.getByText("No inventory items")).toBeTruthy();
+    expect(screen.queryByRole("button", {name:"Review stock in Inventory"})).toBeNull();
   });
 });

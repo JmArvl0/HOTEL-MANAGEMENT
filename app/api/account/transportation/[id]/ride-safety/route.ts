@@ -1,6 +1,8 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { z } from "zod";
 import { guestFleetSafety, type FleetSafetyRow } from "@/lib/fleet-safety";
+import { syncRideNotices } from "@/lib/ride-notices";
+import { rideSignature } from "@/lib/ride-progress";
 import { guardPickupRequest, pickupJson } from "@/lib/transport-pickup-route";
 
 export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
@@ -9,11 +11,17 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   const guard = await guardPickupRequest(id);
   if (guard instanceof NextResponse) return guard;
   if (guard.role !== "guest") return pickupJson({ error: "Please sign in with a guest account to continue." }, 403);
-  if (["COMPLETED", "CANCELLED", "REJECTED"].includes(guard.trip.status)) return pickupJson({ rides: [] });
-  const reservation = await guard.client.from("reservations").select("status").eq("id", guard.trip.reservation_id).maybeSingle();
-  if (reservation.error) return pickupJson({ error: "Ride details unavailable." }, 503);
-  if (!reservation.data || !["confirmed", "checked_in"].includes(reservation.data.status)) return pickupJson({ rides: [] });
-  const result = await guard.client.from("fleet_transport_links").select("id,leg,partner_status,partner_version,assignment_active,needs_review,guest_safety").eq("request_id", id).order("leg");
+  const { client, trip } = guard;
+  const result = await client.from("fleet_transport_links").select("id,leg,partner_status,partner_version,assignment_active,needs_review,guest_safety").eq("request_id", id).order("leg");
   if (result.error) return pickupJson({ error: "Ride details unavailable." }, 503);
-  return pickupJson({ rides: guestFleetSafety(result.data as FleetSafetyRow[], process.env.HAVEN_FLEET_TRACKING_ORIGINS ?? "") });
+  const links = result.data as FleetSafetyRow[];
+  // Lets an open page notice a new status and reload, without exposing the Fleet record.
+  const signature = rideSignature(trip.status, trip.version, links);
+  if (["COMPLETED", "CANCELLED", "REJECTED"].includes(trip.status)) return pickupJson({ rides: [], signature });
+  const reservation = await client.from("reservations").select("status").eq("id", trip.reservation_id).maybeSingle();
+  if (reservation.error) return pickupJson({ error: "Ride details unavailable." }, 503);
+  if (!reservation.data || !["confirmed", "checked_in"].includes(reservation.data.status)) return pickupJson({ rides: [], signature });
+  // An open ride page also covers a reminder that a scheduled run has not sent yet.
+  after(() => syncRideNotices(client, { requestId: id }));
+  return pickupJson({ rides: guestFleetSafety(links, process.env.HAVEN_FLEET_TRACKING_ORIGINS ?? ""), signature });
 }

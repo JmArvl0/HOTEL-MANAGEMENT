@@ -1,201 +1,282 @@
 "use client";
 
-import { useInitialLoad } from "@/hooks/use-initial-load";
-import { ToastStack, useToasts } from "@/components/ui/toast-stack";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
-
-import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, EyeOff, ListChecks, Loader2, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { ArrowDown, ArrowDownWideNarrow, ArrowRight, ArrowUp, Baby, Bed, CalendarPlus, Check, ChevronRight, Clock, ConciergeBell, DoorOpen,
+  Droplets, GripVertical, Layers, Package, Plus, RefreshCw, Sparkles, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
-import { PageHeader } from "@/components/ui";
-import { HavenDataToolbar, HavenSearchInput } from "@/components/ui/haven-data-controls";
-import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination";
+import { ToastStack, useToasts } from "@/components/ui/toast-stack";
+import { useRecords } from "@/components/ui/use-records";
+import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { userMessage } from "@/lib/errors";
+import { isNewService, labelProblem, newServiceId, serviceChanges, serviceDepartments,
+  type GuestServicesSnapshot, type ServiceDepartment, type ServiceDraft } from "@/lib/guest-services";
+import "@/components/manager/staff-inbox.css";
+import "@/components/manager/staff-task-dialog.css";
+import "@/components/access/access.css";
+import "@/components/admin/haven-governance.css";
+import "./haven-services.css";
 
-// Manager-maintained guest request catalog. What is active here is exactly
-// what the portal Requests module offers guests — nothing else can be
-// submitted (the /api/account/requests route validates against this table).
-// The Booking column is the independent pre-arrival (checkout) signal: a row
-// linked to an in-stock inventory item with pre-arrival enabled is offered in
-// Guest Details. Toggling it never changes in-stay visibility.
-type RequestType = { id: string; value: string; label: string; department: string; active: boolean; sort_order: number; inventory_item_id: string | null; pre_arrival_requestable: boolean };
-type Draft = { label: string; department: string; active: boolean; inventory_item_id: string | null; pre_arrival_requestable: boolean };
-type InventoryItem = { id: string; name: string; quantity: number | string };
+const url = "/api/catalog/request-types";
+const departmentIcons: Record<ServiceDepartment, LucideIcon> = { housekeeping: Sparkles, front_desk: ConciergeBell, maintenance: Wrench };
+const departmentKeys = Object.keys(serviceDepartments) as ServiceDepartment[];
+const serviceIcons: Record<string, LucideIcon> = { extra_towels: Layers, extra_pillows: Bed, toiletries: Droplets, baby_crib: Baby,
+  room_change: DoorOpen, stay_extension: CalendarPlus, late_check_out: Clock };
+const views = ["Services", "Guest view"];
+const undoToast = "haven-services-undo";
+const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
+const toDraft = ({ id, label, department, active, inventory_item_id, pre_arrival_requestable }: ServiceDraft): ServiceDraft =>
+  ({ id, label, department, active, inventory_item_id, pre_arrival_requestable });
+const nameOf = (row: ServiceDraft) => row.label.trim() || "New service";
 
-const DEPARTMENTS = [["front_desk", "Front Desk"], ["housekeeping", "Housekeeping"], ["maintenance", "Maintenance"]] as const;
-const departmentLabel = (value: string) => DEPARTMENTS.find(([key]) => key === value)?.[1] ?? value;
-const emptyDraft = (): Draft => ({ label: "", department: "front_desk", active: true, inventory_item_id: null, pre_arrival_requestable: false });
+// Unpublished edits survive a visit to another section. A reload clears them, after the browser asks.
+let parked: { version: string; draft: ServiceDraft[] } | undefined;
 
+/** Haven Services: what guests can ask for, who handles it and in what order. Guests see nothing until it is published. */
 export default function RequestTypesPanel() {
-  const [items, setItems] = useState<RequestType[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [revision, setRevision] = useState(0);
+  const [base, setBase] = useState<GuestServicesSnapshot>();
+  const [draft, setDraft] = useState<ServiceDraft[]>([]);
+  const [view, setView] = useState(0);
+  const [show, setShow] = useState<"" | "hidden" | ServiceDepartment>("");
   const [search, setSearch] = useState("");
-  const [editing, setEditing] = useState<RequestType | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null);
-  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState("");
+  const [review, setReview] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [failure, setFailure] = useState<{ message: string; stale: boolean }>();
+  const [busy, setBusy] = useState(false);
+  const [cleared, setCleared] = useState(false);
+  const [undoable, setUndoable] = useState<ServiceDraft[]>();
+  const [held, setHeld] = useState("");
+  const [over, setOver] = useState("");
+  const nameField = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useToasts();
-  const [error, setError] = useState("");
-  const [inventory, setInventory] = useState<InventoryItem[]>([]);
+  const records = useRecords<GuestServicesSnapshot>(url, revision);
+  if (records.data && records.data !== base) {
+    setBase(records.data);
+    setCleared(!!parked && parked.version !== records.data.version);
+    setDraft(parked?.version === records.data.version ? parked.draft : records.data.services.map(toDraft));
+  }
 
-  const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => feedback.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) });
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const response = await fetchPublic("/api/catalog/request-types", { cache: "no-store", signal });
-    const body = await readResponse(response);
-    if (signal?.aborted) return;
-    if (!response.ok) { setError(userMessage(body.error, "Unable to load the request types.")); setLoading(false); return; }
-    setItems(body.data ?? []);
-    setError("");
-    setLoading(false);
-  }, []);
-  useInitialLoad(load);
-  // Inventory names for the pre-arrival link picker (quantities shown for context only).
+  const saved = base?.services ?? [];
+  const stockItem = (id: string | null) => base?.stock?.find(item => item.id === id);
+  const changes = serviceChanges(saved, draft, id => stockItem(id)?.name ?? "Linked item");
+  const dirty = !!base && changes.length > 0;
+  const version = base?.version;
+  useEffect(() => { if (version) parked = dirty ? { version, draft } : undefined; }, [dirty, version, draft]);
   useEffect(() => {
-    void fetchPublic("/api/resources/inventory", { cache: "no-store" })
-      .then((response) => readResponse(response))
-      .then((body) => {
-        if (Array.isArray(body?.data)) {
-          setInventory(
-            (body.data as Record<string, unknown>[])
-              .filter((item) => typeof item.id === "string" && typeof item.name === "string")
-              .map((item) => ({ id: String(item.id), name: String(item.name), quantity: Number(item.quantity) || 0 }))
-          );
-        }
-      })
-      .catch(() => {});
-  }, []);
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
-  const visible = useMemo(() => sortTableRows(items.filter((item) => JSON.stringify(item).toLowerCase().includes(search.toLowerCase())), (item) => item.label), [items, search]);
-  const page = useTablePagination(visible);
-  const close = () => { setEditing(null); setCreating(false); setDraft(null); };
-  const inventoryName = (id: string | null) => inventory.find((item) => item.id === id)?.name ?? id ?? "—";
+  const { push, dismiss } = feedback;
+  useEffect(() => { if (undoable && draft !== undoable) dismiss(undoToast); }, [draft, undoable, dismiss]);
 
-  const save = async () => {
-    if (!draft || draft.label.trim().length < 2) { notify("Enter a request type label.", "warning"); return; }
-    setSaving(true);
-    const response = await fetchPublic(editing ? `/api/catalog/request-types/${editing.id}` : "/api/catalog/request-types", {
-      method: editing ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editing ? { label: draft.label.trim(), department: draft.department, active: draft.active, inventory_item_id: draft.inventory_item_id, pre_arrival_requestable: draft.pre_arrival_requestable } : { label: draft.label.trim(), department: draft.department }),
-    });
-    const body = await readResponse(response);
-    setSaving(false);
-    if (!response.ok) { notify(body.error ?? "Unable to save this request type.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify(editing ? `${draft.label} updated.` : `${draft.label} added to the request list.`);
-    close();
-    await load();
+  const title = <div><small>Guest services</small><h1>Haven Services</h1>
+    <p className="gv-muted">{base ? "What guests can ask for, and who handles it" : records.failed ? "The last check did not finish" : "Loading services…"}</p></div>;
+  if (!base) return <section className="si-workspace gv hs" aria-label="Haven Services"><header className="si-title">{title}</header>
+    {records.failed ? <div className="si-box si-empty" role="alert"><h3>Services could not be loaded</h3>
+      <p>Guests still see the last published list. Nothing was changed.</p>
+      <button className="si-button primary gv-retry" onClick={records.retry}><RefreshCw size={15} aria-hidden />Try again</button></div>
+      : <div role="status" aria-label="Loading services"><HavenSkeletonCard hasHeader /></div>}
+  </section>;
+
+  const live = draft.filter(row => row.active);
+  const source = (id: string) => saved.find(row => row.id === id);
+  const askedOf = (row: ServiceDraft) => isNewService(row.id) ? 0 : source(row.id)?.asked ?? null;
+  const iconOf = (row: ServiceDraft) => serviceIcons[source(row.id)?.value ?? ""] ?? departmentIcons[row.department];
+  const atBooking = (row: ServiceDraft) => row.active && row.pre_arrival_requestable && !!row.inventory_item_id;
+  const inStock = (row: ServiceDraft) => (stockItem(row.inventory_item_id)?.quantity ?? 0) > 0;
+  const isOut = (row: ServiceDraft) => atBooking(row) && !!base.stock && !inStock(row);
+  const booking = draft.filter(row => atBooking(row) && inStock(row));
+  const offered = (row: ServiceDraft) => !row.active ? "Hidden" : isOut(row) ? "No stock for booking" : !atBooking(row) ? "Stay only"
+    : base.stock ? "Stay and booking" : "Stay, booking not checked";
+  const canCount = saved.every(row => row.asked !== null);
+  const mostAsked = [...live].sort((a, b) => (askedOf(b) ?? 0) - (askedOf(a) ?? 0));
+  const inAskedOrder = mostAsked.every((row, index) => row === live[index]);
+  const topAsked = Math.max(1, ...draft.map(row => askedOf(row) ?? 0));
+  // Older services were saved without a place, which puts them above everything else.
+  const unplaced = live.length > 1 && source(live[0].id)?.sort_order === 0 && saved[0].id === live[0].id ? [live[0]] : [];
+  const alerts = [
+    ...draft.filter(isOut).map(row => ({ row, tone: "red", icon: Package, title: `${nameOf(row)} is out of stock`, hint: "Guests cannot choose it at booking" })),
+    ...unplaced.map(row => ({ row, tone: "amber", icon: ArrowDown, title: `${nameOf(row)} shows first to guests`, hint: "It was added without a place in the list" })),
+  ];
+  const text = search.trim().toLowerCase();
+  const visible = draft.filter(row => (!show || (show === "hidden" ? !row.active : row.active && row.department === show))
+    && (!text || `${row.label} ${serviceDepartments[row.department]}`.toLowerCase().includes(text)));
+  const canDrag = !show && !text;
+  const service = draft.find(row => row.id === editing);
+
+  // Undo belongs to one step. The effect above withdraws it after any later edit, so it can never erase newer work.
+  function step(next: ServiceDraft[], message: string) {
+    const before = draft;
+    dismiss(undoToast);
+    setDraft(next); setUndoable(next);
+    push({ id: undoToast, title: message, tone: "info", actionLabel: "Undo", onAction: () => setDraft(before) });
+  }
+  const edit = (id: string, next: Partial<ServiceDraft>) => { setProblem(""); setDraft(list => list.map(row => row.id === id ? { ...row, ...next } : row)); };
+  const place = (id: string, target: string) => setDraft(list => {
+    const next = [...list], [row] = next.splice(next.findIndex(item => item.id === id), 1);
+    next.splice(list.findIndex(item => item.id === target), 0, row);
+    return next;
+  });
+  function open(id: string) { setProblem(""); setEditing(id); }
+  function closeEdit() {
+    // A service that was never named was never really added.
+    if (service && isNewService(service.id) && !service.label.trim()) setDraft(list => list.filter(row => row !== service));
+    setEditing(""); setProblem("");
+  }
+  function add() {
+    const row: ServiceDraft = { id: newServiceId(), label: "", department: "front_desk", active: true, inventory_item_id: null, pre_arrival_requestable: false };
+    setDraft(list => { const last = list.findLastIndex(item => item.active) + 1; return [...list.slice(0, last), row, ...list.slice(last)]; });
+    setView(0); setShow(""); setSearch(""); open(row.id);
+  }
+  function remove(id: string) {
+    setEditing("");
+    window.setTimeout(() => heading.current?.focus(), 0);
+    step(draft.filter(row => row.id !== id), "Deleted from the draft. Publish to finish.");
+  }
+  function discard() {
+    setFailure(undefined);
+    window.setTimeout(() => heading.current?.focus(), 0);
+    step(saved.map(toDraft), "Changes discarded");
+  }
+  function startReview() {
+    const wrong = labelProblem(draft);
+    if (wrong) { setEditing(wrong.id); setProblem(wrong.message); return; }
+    setFailure(undefined); setReview(true);
+  }
+  function loadLatest() { parked = undefined; setReview(false); setFailure(undefined); setBase(undefined); setRevision(value => value + 1); }
+  async function publish() {
+    if (busy) return;
+    setBusy(true); setFailure(undefined);
+    try {
+      const response = await fetchPublic(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version, services: draft,
+        deleted: saved.filter(row => !draft.some(item => item.id === row.id)).map(row => row.id) }) });
+      const body = await readResponse(response);
+      if (!response.ok) {
+        const unknown = body.outcome === "unknown";
+        setFailure({ stale: unknown || response.status === 409, message: unknown ? "We could not confirm that this was published. Load the latest list to check."
+          : userMessage(body.error, "The services could not be published.") });
+        return;
+      }
+      const left = body.data?.undeleted ?? 0;
+      loadLatest();
+      if (left) push({ title: `Published. ${plural(left, "deleted service")} could not be removed and stayed hidden.`, tone: "warning", duration: 0 });
+      else push({ title: "Published. Guests see the new list.", tone: "success" });
+    } catch (error) {
+      setFailure({ stale: true, message: userMessage(error, "We could not confirm that this was published. Load the latest list to check.") });
+    } finally { setBusy(false); }
+  }
+
+  function tabKey(event: KeyboardEvent) {
+    const next = { ArrowRight: 1 - view, ArrowLeft: 1 - view, Home: 0, End: 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault(); setView(next); document.getElementById(`hs-tab-${next}`)?.focus();
+  }
+  const drag = (row: ServiceDraft) => canDrag && row.active ? {
+    draggable: true,
+    onDragStart: (event: DragEvent) => { setHeld(row.id); event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", nameOf(row)); },
+    onDragOver: (event: DragEvent) => { if (!held) return; event.preventDefault(); setOver(row.id === held ? "" : row.id); },
+    onDrop: (event: DragEvent) => { if (!held) return; event.preventDefault(); if (row.id !== held) place(held, row.id); setHeld(""); setOver(""); },
+    onDragEnd: () => { setHeld(""); setOver(""); },
+  } : {};
+  const line = (row: ServiceDraft) => {
+    const Icon = iconOf(row), position = live.indexOf(row) + 1, asked = askedOf(row);
+    const edge = over !== row.id ? undefined : draft.findIndex(item => item.id === held) > draft.indexOf(row) ? "above" : "below";
+    return <li key={row.id} className="hs-row" data-hidden={!row.active || undefined} data-held={held === row.id || undefined} data-drop={edge} {...drag(row)}>
+      <span className="hs-grip" aria-hidden="true">{canDrag && row.active && <GripVertical size={16} />}</span>
+      <button onClick={() => open(row.id)}>
+        <span className="hs-place">{position > 0 && <><span className="sr-only">Place </span>{position}</>}</span>
+        <span className="gv-chip" data-tone={row.active ? "blue" : undefined}><Icon size={21} aria-hidden /></span>
+        <span className="gv-name"><strong>{nameOf(row)}</strong><small>{serviceDepartments[row.department]}</small></span>
+        <span className="hs-offer" data-out={isOut(row) || undefined}>{isOut(row) && <Package size={16} aria-hidden />}{offered(row)}</span>
+        <span className="hs-asked">{asked === null ? <small>Not counted</small> : <><b>{asked}</b><small> asked<span className="sr-only"> in 30 days</span></small>
+          <i aria-hidden="true"><i style={{ width: `${asked / topAsked * 100}%` }} /></i></>}</span>
+        <span className="hs-edit" aria-hidden="true">Edit</span>
+      </button></li>;
   };
+  const shown = visible.filter(row => row.active), hidden = visible.filter(row => !row.active);
+  const count = (key: typeof show) => key === "hidden" ? draft.length - live.length : key ? live.filter(row => row.department === key).length : draft.length;
 
-  const toggleActive = async (item: RequestType) => {
-    const response = await fetchPublic(`/api/catalog/request-types/${item.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: !item.active }) });
-    const body = await readResponse(response);
-    if (!response.ok) { notify(body.error ?? "Unable to change this request type.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify(`${item.label} is now ${item.active ? "hidden from guests" : "offered to guests"}.`);
-    await load();
-  };
+  const services = <>
+    {cleared && <div className="si-box hs-cleared" role="status"><p><strong>Your unpublished changes were cleared</strong> Someone else changed this list while you were away.</p>
+      <button className="si-button" onClick={() => setCleared(false)}>Got it</button></div>}
+    <section className="gv-hero hs-hero" aria-labelledby="hs-now"><div><h2 id="hs-now">Offered now</h2>
+      <p className="gv-total">{live.length}<span>{live.length === 1 ? "service" : "services"} during a stay</span></p></div>
+      <dl><div><dt>At booking</dt><dd>{base.stock ? booking.length + base.alwaysAtBooking.length : "Not checked"}</dd></div>
+        <div><dt>Hidden</dt><dd>{draft.length - live.length}</dd></div></dl></section>
+    {alerts.length > 0 && <section className="hs-alerts" aria-label="Review first">{alerts.slice(0, 4).map(({ row, tone, icon: Icon, title: name, hint }) =>
+      <button key={tone + row.id} className="si-box" onClick={() => open(row.id)}><span className="gv-chip" data-tone={tone}><Icon size={19} aria-hidden /></span>
+        <span className="gv-name"><strong>{name}</strong><small>{hint}</small></span><span className="hs-go"><span>Review</span><ChevronRight size={16} aria-hidden /></span></button>)}
+      {alerts.length > 4 && <p className="gv-muted">{plural(alerts.length - 4, "more service")} to review in the list below</p>}</section>}
+    <div className="hs-tools"><div className="gv-pills" role="group" aria-label="Show only">{(["", ...departmentKeys, "hidden"] as const).map(key =>
+      <button key={key} aria-pressed={show === key} onClick={() => setShow(key)}>{!key ? "All" : key === "hidden" ? "Hidden" : serviceDepartments[key]}<b>{count(key)}</b></button>)}</div>
+      <HavenSearchInput value={search} onValueChange={setSearch} label="Find a service" placeholder="Find a service" /></div>
+    <section className="si-box hs-list" aria-labelledby="hs-order"><header><div><h2 id="hs-order" ref={heading} tabIndex={-1}>Guest order</h2>
+      <p className="gv-muted">Guests see the services from top to bottom</p></div>
+      {canCount && live.length > 1 && <button className="si-button" disabled={inAskedOrder} onClick={() => step([...mostAsked, ...draft.filter(row => !row.active)], "Most asked first. Not published yet.")}>
+        {inAskedOrder ? <Check size={16} aria-hidden /> : <ArrowDownWideNarrow size={16} aria-hidden />}{inAskedOrder ? "Most asked first" : "Put most asked first"}</button>}</header>
+      {visible.length > 0 && <div className="hs-cols" aria-hidden="true"><span>Service</span><span>Offered</span><span>Asked in 30 days</span></div>}
+      {shown.length > 0 && <ol>{shown.map(line)}</ol>}
+      {hidden.length > 0 && <><h3>Hidden from guests</h3><ul>{hidden.map(line)}</ul></>}
+      {!visible.length && <div className="si-empty"><h3>{draft.length ? "Nothing matches" : "No services yet"}</h3><p>{draft.length ? "Try another name or filter." : "Guests see the standard list until you publish one."}</p>
+        {draft.length > 0 && <button className="si-button gv-retry" onClick={() => { setSearch(""); setShow(""); }}>Clear filters</button>}</div>}
+    </section></>;
 
-  const remove = async (item: RequestType) => {
-    if (!window.confirm(`Delete "${item.label}"? Guests can no longer request it; past submissions keep their history.`)) return;
-    const response = await fetchPublic(`/api/catalog/request-types/${item.id}`, { method: "DELETE" });
-    const body = await readResponse(response);
-    if (!response.ok) { notify(body.error ?? "Unable to delete this request type.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify(`${item.label} deleted.`);
-    await load();
-  };
+  const phone = (name: string, note: string, prompt: string, rows: string[]) => <section aria-label={name}><header><h2>{name}</h2><p className="gv-muted">{note}</p></header>
+    <div className="hs-phone"><strong>{prompt}</strong><ul>{rows.map((label, index) => <li key={index}><i aria-hidden="true" />{label}</li>)}</ul></div></section>;
+  const guest = <div className="hs-guest">
+    {phone("During a stay", `${plural(live.length, "service")} in the Requests page`, "Make a request", live.map(nameOf))}
+    {phone("At booking", base.stock ? `${plural(booking.length, "item")} in stock, plus ${base.alwaysAtBooking.length} always offered` : "Stock was not checked, so linked items are not shown",
+      "What can we prepare before you arrive?", [...booking.map(nameOf), ...base.alwaysAtBooking])}</div>;
 
-  return (
-    <div className="workspace-body-inner">
-      <PageHeader variant="band" eyebrow="Guest services" title="Request types" subtitle="The request types guests can choose in the Requests module. Active types appear in the guest form exactly as listed here — guests cannot submit anything outside this list, and each type routes to its department for handling." actions={<button className="btn btn-accent" onClick={() => { setCreating(true); setEditing(null); setDraft(emptyDraft()); }}><Plus size={16}/> Add request type</button>} />
-      <HavenDataToolbar
-        search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search request types" placeholder="Search request types..." />}
-        resultCount={visible.length}
-        resultNoun="request types"
-        hasActiveFilters={search.trim() !== ""}
-        onClearFilters={() => setSearch("")}
-        label="Search request types"
-      />
-      {loading ? (
-        <div className="empty"><Loader2 className="spin"/><h3>Loading request types…</h3></div>
-      ) : error ? (
-        <div className="empty"><ListChecks/><h3>Request types unavailable</h3><p>{error}</p></div>
-      ) : (
-        <div className="data-panel">
-          <div className="table-scroll">
-            <table>
-              <thead><tr>{["Request type", "Form key", "Routed to", "Status", "Booking", "Actions"].map((x, i) => <th key={i}>{x}</th>)}</tr></thead>
-              <tbody>
-                {page.rows.map((item) => (
-                  <tr key={item.id}>
-                    <td><strong>{item.label}</strong></td>
-                    <td><code>{item.value}</code></td>
-                    <td>{departmentLabel(item.department)}</td>
-                    <td><span className={`badge ${item.active ? "active" : "inactive"}`}>{item.active ? "Offered" : "Hidden"}</span></td>
-                    <td>{item.pre_arrival_requestable && item.inventory_item_id ? <span className="badge active">Pre-arrival · {inventoryName(item.inventory_item_id)}</span> : <span className="badge inactive">Not at booking</span>}</td>
-                    <td className="rt-actions">
-                      <div className="reservation-actions">
-                        <button className="table-action view-action" onClick={() => toggleActive(item)}>{item.active ? <><EyeOff size={14}/> Hide</> : <><Eye size={14}/> Offer</>}</button>
-                        <button className="table-action view-action" onClick={() => { setEditing(item); setCreating(false); setDraft({ label: item.label, department: item.department, active: item.active, inventory_item_id: item.inventory_item_id ?? null, pre_arrival_requestable: item.pre_arrival_requestable ?? false }); }}><Pencil size={14}/> Edit</button>
-                        <button className="table-action danger-action" onClick={() => remove(item)}><Trash2 size={14}/> Delete</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <TablePagination {...page} onPageChange={page.setPage} noun="request types" allTotal={items.length} />
-          {visible.length === 0 && <div className="empty"><Search/><h3>No request types match</h3><p>Try a different search, or add a request type above.</p></div>}
-        </div>
-      )}
-      <ToastStack controller={feedback} />
+  const position = service ? live.indexOf(service) : -1;
+  const lastOne = !!service?.active && live.length === 1;
+  const linked = service && stockItem(service.inventory_item_id);
+  return <section className="si-workspace gv hs" aria-label="Haven Services">
+    <header className="si-title">{title}<div className="si-options"><div className="hs-tabs" role="tablist" aria-label="View">{views.map((name, index) =>
+      <button key={name} role="tab" id={`hs-tab-${index}`} aria-controls="hs-panel" aria-selected={view === index} tabIndex={view === index ? 0 : -1} onClick={() => setView(index)} onKeyDown={tabKey}>{name}</button>)}</div>
+      <button className="si-button primary" onClick={add}><Plus size={16} aria-hidden />Add service</button></div></header>
+    <div className="hs-panel" id="hs-panel" role="tabpanel" aria-labelledby={`hs-tab-${view}`}>{view ? guest : services}</div>
+    {dirty && <div className="hs-bar" role="region" aria-label="Unpublished changes"><p><strong>{plural(changes.length, "change")} not published</strong>
+      <small>{changes.slice(0, 2).map(change => change.what).join(", ")}{changes.length > 2 && ` and ${changes.length - 2} more`}</small></p>
+      <button className="si-button" onClick={discard}>Discard</button><button className="si-button primary" onClick={startReview}>Review and publish</button></div>}
+    <ToastStack controller={feedback} />
 
-      {(editing || creating) && draft && (
-        <Modal isOpen onClose={close} title={editing ? `Edit ${editing.label}` : "Add a request type"} description={editing ? "Guests see the updated label immediately; the form key never changes, so history stays intact." : "The new type appears in the guest Requests module once it is offered."} size="sm" headerVariant="branded" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={close}>Cancel</button><button type="button" className="btn btn-accent" disabled={saving} onClick={save}>{saving ? <Loader2 className="spin" size={16}/> : editing ? <Pencil size={16}/> : <Plus size={16}/>} {saving ? "Saving…" : editing ? "Save changes" : "Add request type"}</button></div>}>
-          <div className="form-dialog">
-            <div className="form-field">
-              <div className="form-field-wrapper">
-                <label htmlFor="rt-label" className="form-label">Label <span className="required">*</span></label>
-                <input id="rt-label" className="form-input" type="text" value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} placeholder="e.g. Extra blankets"/>
-              </div>
-            </div>
-            <div className="form-field">
-              <div className="form-field-wrapper">
-                <label htmlFor="rt-department" className="form-label">Routed to <span className="required">*</span></label>
-                <select id="rt-department" className="form-input" value={draft.department} onChange={(e) => setDraft({ ...draft, department: e.target.value })}>
-                  {DEPARTMENTS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-                </select>
-              </div>
-            </div>
-            {editing && (
-              <div className="form-field">
-                <label className="checkbox-option">
-                  <input type="checkbox" checked={draft.active} onChange={(e) => setDraft({ ...draft, active: e.target.checked })}/>
-                  <span>Offered to guests</span>
-                </label>
-              </div>
-            )}
-            {editing && (
-              <>
-                <div className="form-field">
-                  <div className="form-field-wrapper">
-                    <label htmlFor="rt-inventory" className="form-label">Booking inventory item</label>
-                    <select id="rt-inventory" className="form-input" value={draft.inventory_item_id ?? ""} onChange={(e) => setDraft({ ...draft, inventory_item_id: e.target.value || null, pre_arrival_requestable: e.target.value ? draft.pre_arrival_requestable : false })}>
-                      <option value="">None — service request, not an inventory item</option>
-                      {inventory.map((item) => <option key={item.id} value={item.id}>{item.name} (stock: {item.quantity})</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div className="form-field">
-                  <label className="checkbox-option">
-                    <input type="checkbox" checked={draft.pre_arrival_requestable} disabled={!draft.inventory_item_id} onChange={(e) => setDraft({ ...draft, pre_arrival_requestable: e.target.checked })}/>
-                    <span>Offer at booking when in stock</span>
-                  </label>
-                </div>
-              </>
-            )}
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
+    {service && <Modal isOpen onClose={closeEdit} title={nameOf(service)} description={offered(service)} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+      initialFocusRef={problem || isNewService(service.id) ? nameField : undefined} footer={<div className="staff-task-actions"><button className="btn btn-accent" onClick={closeEdit}>Done</button></div>}>
+      <div className="hs-form">
+        {isOut(service) && <p className="hs-note"><strong>{linked ? `${linked.name}: 0 in stock.` : "The linked stock item was not found."}</strong> {linked ? "It returns to booking by itself after stock is added." : "Choose another item below."}</p>}
+        <label className="hs-field">Name guests see<input ref={nameField} value={service.label} maxLength={60} placeholder="Extra blankets" aria-invalid={!!problem || undefined}
+          aria-describedby={problem ? "hs-problem" : undefined} onChange={event => edit(service.id, { label: event.target.value })} />{problem && <span id="hs-problem" role="alert">{problem}</span>}</label>
+        <fieldset className="hs-field"><legend>Who handles it</legend><div>{departmentKeys.map(key => { const Icon = departmentIcons[key]; return <label key={key}>
+          <input type="radio" name="hs-department" checked={service.department === key} onChange={() => edit(service.id, { department: key })} /><Icon size={17} aria-hidden />{serviceDepartments[key]}</label>; })}</div></fieldset>
+        <label className="hs-switch"><span>During a stay<small>{lastOne ? "At least one service must stay offered" : "Shown in the guest Requests page"}</small></span>
+          <input type="checkbox" role="switch" checked={service.active} disabled={lastOne} onChange={event => edit(service.id, { active: event.target.checked })} /></label>
+        {base.canConfigureBooking && base.stock ? <>
+          <label className="hs-field">Stock item<select value={service.inventory_item_id ?? ""} onChange={event => edit(service.id, { inventory_item_id: event.target.value || null, ...(event.target.value ? {} : { pre_arrival_requestable: false }) })}>
+            <option value="">No stock item, this is a service</option>
+            {service.inventory_item_id && !linked && <option value={service.inventory_item_id}>Linked item not found</option>}
+            {base.stock.map(item => <option key={item.id} value={item.id} disabled={draft.some(row => row !== service && row.inventory_item_id === item.id)}>{item.name} ({item.quantity} in stock)</option>)}</select></label>
+          <label className="hs-switch"><span>At booking<small>{!service.inventory_item_id ? "Choose a stock item first" : !service.active ? "Offer it during a stay first" : "Shown only while the item is in stock"}</small></span>
+            <input type="checkbox" role="switch" checked={atBooking(service)} disabled={!service.inventory_item_id || !service.active} onChange={event => edit(service.id, { pre_arrival_requestable: event.target.checked })} /></label>
+        </> : <p className="hs-note">{base.canConfigureBooking ? "Stock could not be read, so booking settings cannot be changed right now." : "Only a Manager can change the stock item and booking settings."}</p>}
+        {service.active ? <div className="hs-switch"><span>Place in the list<small aria-live="polite">{position + 1} of {live.length}</small></span><span className="hs-move">
+          <button className="btn btn-soft" aria-label="Move up" disabled={position === 0} onClick={() => place(service.id, live[position - 1].id)}><ArrowUp size={17} aria-hidden /></button>
+          <button className="btn btn-soft" aria-label="Move down" disabled={position === live.length - 1} onClick={() => place(service.id, live[position + 1].id)}><ArrowDown size={17} aria-hidden /></button></span></div>
+          : <div className="hs-switch"><span>Delete this service<small>Past requests keep their history</small></span><button className="btn btn-soft hs-delete" onClick={() => remove(service.id)}><Trash2 size={16} aria-hidden />Delete</button></div>}
+      </div></Modal>}
+
+    {review && <Modal isOpen onClose={() => { if (!busy) setReview(false); }} title={`Review ${plural(changes.length, "change")}`} description="Guests see these after you publish" headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+      footer={<div className="staff-task-actions"><button className="btn btn-soft" disabled={busy} onClick={() => setReview(false)}>Back to edit</button>
+        {failure?.stale ? <button className="btn btn-accent" onClick={loadLatest}>Load the latest list</button>
+          : <button className="btn btn-accent" disabled={busy} onClick={publish}>{busy ? "Publishing…" : "Publish to guests"}</button>}</div>}>
+      <div className="hs-form">{failure && <p className="hs-note" role="alert"><strong>{failure.message}</strong>{failure.stale && " Loading it clears the changes below."}</p>}
+        <ul className="hs-diff">{changes.map(change => <li key={change.what}><strong>{change.title}</strong><span><small>Now</small>{change.from}</span>
+          <ArrowRight size={16} aria-hidden /><b><small>After</small>{change.to}</b></li>)}</ul></div></Modal>}
+  </section>;
 }

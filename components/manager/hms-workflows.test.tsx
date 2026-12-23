@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import StockIntegrityPanel from "./stock-integrity-panel";
+import SuppliesPanel from "./supplies-panel";
 import CashCountPanel from "./cash-count-panel";
 import type { AccountingLedger } from "@/lib/accounting";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -11,24 +11,27 @@ describe("HMS workflow forms", () => {
  it("preserves a failed stock draft and reuses the operation key on an unchanged retry", async () => {
   const posts: Record<string, unknown>[] = [];
   vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => { if (!init?.method) return response({ data }); posts.push(JSON.parse(String(init.body))); return response({ error: "Save unavailable. Your entries are preserved." }, 503); }));
-  render(<StockIntegrityPanel role="housekeeping" />);
-  await screen.findByText("Hand towels");
-  fireEvent.change(screen.getByLabelText("Quantity to issue"), { target: { value: "2" } });
-  fireEvent.change(screen.getByLabelText("Room / operational reference"), { target: { value: "Room 204" } });
-  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Extra supplies" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save movement" }));
+  render(<SuppliesPanel role="housekeeping" />);
+  fireEvent.click(await screen.findByRole("button", { name: /Hand towels/ }));
+  fireEvent.change(screen.getByLabelText("Taking"), { target: { value: "2" } });
+  fireEvent.click(screen.getByLabelText("Something else"));
+  fireEvent.change(screen.getByLabelText("What happened"), { target: { value: "Extra supplies" } });
+  fireEvent.change(screen.getByLabelText("Room or place"), { target: { value: "Room 204" } });
+  fireEvent.click(screen.getByRole("button", { name: "Record use" }));
   await screen.findByRole("alert");
-  expect((screen.getByLabelText("Quantity to issue") as HTMLInputElement).value).toBe("2");
-  expect((screen.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Extra supplies");
-  fireEvent.click(screen.getByRole("button", { name: "Save movement" }));
+  expect((screen.getByLabelText("Taking") as HTMLInputElement).value).toBe("2");
+  expect((screen.getByLabelText("What happened") as HTMLInputElement).value).toBe("Extra supplies");
+  expect(posts[0]).toMatchObject({ itemId: "ITM-1", kind: "issue", quantity: 2, expectedUpdated: null, reason: "Extra supplies", reference: "Room 204" });
+  fireEvent.click(screen.getByRole("button", { name: "Record use" }));
   await waitFor(() => expect(posts).toHaveLength(2));
   expect(posts[0].idempotencyKey).toBe(posts[1].idempotencyKey);
  });
  it("keeps Manager stock visibility read-only", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => response({ data })));
-  render(<StockIntegrityPanel role="manager" />);
-  await screen.findByText("Hand towels");
-  expect(screen.queryByRole("button", { name: "Save movement" })).toBeNull();
+  render(<SuppliesPanel role="manager" />);
+  fireEvent.click(await screen.findByRole("button", { name: /Hand towels/ }));
+  expect(screen.getByText("Housekeeping and Maintenance record use and counts.")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Record use|Save count|Start a count/ })).toBeNull();
  });
  it("starts physical cash count blank and requires a variance explanation", async () => {
   vi.stubGlobal("fetch", vi.fn(async () => response({ data: { status: "open", basis: "a".repeat(32), expectedCash: 3000, draft: null } })));

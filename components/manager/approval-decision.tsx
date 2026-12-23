@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { cashMoney } from "@/lib/cash-shift-display";
 import type { ApprovalCommand, ApprovalRow, SaveApproval } from "@/lib/approval-workflow";
@@ -8,7 +8,8 @@ import "./staff-task-dialog.css";
 
 export type ApprovalTask = { row: ApprovalRow; command: ApprovalCommand };
 
-export function ApprovalDecision({ task, onClose, onSave, stale }: {
+export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }: {
+  confirmation?: { action: string; message: string; summary: ReactNode };
   task: ApprovalTask; onClose: () => void; onSave: SaveApproval; stale: boolean;
 }) {
   const { row, command } = task;
@@ -23,7 +24,7 @@ export function ApprovalDecision({ task, onClose, onSave, stale }: {
   const action = command === "approve" ? "Approve request" : command === "reject" ? "Reject request"
     : command === "escalate-owner" ? "Escalate to Owner" : row.action;
   const blocked = stale || uncertain;
-  const valid = !blocked && !busy && (reason ? value.trim().length >= 3 : !room || Boolean(value.trim()));
+  const valid = !blocked && !busy && (reason ? value.trim().length >= 3 && value.length <= 1000 : !room || Boolean(value.trim()));
   const message = {
     approve: "This records approval. Any required change to the stay or folio is a separate step.",
     reject: "This closes the request. The requester will see your reason.",
@@ -52,16 +53,17 @@ export function ApprovalDecision({ task, onClose, onSave, stale }: {
       setError("The outcome could not be confirmed. Close this window and refresh the inbox before retrying.");
     } finally { lock.current = false; setBusy(false); }
   }
-  return <Modal isOpen className="staff-task-dialog ap-dialog" title={action}
+  return <Modal isOpen className="staff-task-dialog ap-dialog" title={confirmation?.action ?? action}
     description={row.title + " · " + row.reference} onClose={onClose}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
     footer={<div className="staff-task-actions">
       <button type="button" disabled={busy} className="btn btn-secondary" onClick={onClose}>{blocked ? "Close" : "Cancel"}</button>
-      <button type="submit" form={form} disabled={!valid} className="btn btn-primary">{busy ? "Saving…" : action}</button>
+      <button type="submit" form={form} disabled={!valid} className="btn btn-primary">{busy ? "Saving…" : confirmation?.action ?? action}</button>
     </div>}>
     <form className="staff-task-form" id={form} onSubmit={submit}>
-      {amount != null && <div className="ap-amount"><span>{row.financials ? "Rate difference" : row.extension ? "Additional lodging" : "Amount"}</span><strong>{cashMoney(amount)}</strong></div>}
-      <p>{message}</p>
+      {confirmation?.summary}
+      {!confirmation && amount != null && <div className="ap-amount"><span>{row.financials ? "Rate difference" : row.extension ? "Additional lodging" : "Amount"}</span><strong>{cashMoney(amount)}</strong></div>}
+      <p>{confirmation?.message ?? message}</p>
       {reason && <label>Decision reason
         <textarea rows={4} maxLength={1000} minLength={3} required disabled={busy || blocked}
           placeholder={command === "escalate-owner" ? "Why does this need the Owner’s decision?" : "Explain the decision to the requester"}

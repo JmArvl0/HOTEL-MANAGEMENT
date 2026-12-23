@@ -1,5 +1,16 @@
+import type { FollowUp } from "./transportation-follow-up";
 import { HOTEL_TIME_ZONE } from "./format";
-import { rideLegs, canTransition, isTerminalStatus, TRANSPORTATION_STATUS_LABELS, type TransportationAction, type TransportationStatus, type CustomerTransportationRequest, type RideLeg } from "./transportation-display";
+import { FLEET_RIDE_STATUS_LABELS, rideLegs, canTransition, isTerminalStatus, TRANSPORTATION_STATUS_LABELS, type TransportationAction, type TransportationStatus, type CustomerTransportationRequest, type RideLeg } from "./transportation-display";
+
+export type FleetLegSummary = {
+  linked?: boolean;
+  reference?: string | null;
+  latest?: FollowUp;
+  leg: "OUTBOUND" | "RETURN";
+  delivery: "review" | "received" | "sending" | "queued" | "unconfirmed" | "local";
+  status: CustomerTransportationRequest["rideUpdates"][number]["status"] | null;
+  reconciliation: "delivery" | "past_pickup" | "declined" | null;
+};
 
 export type StaffTrip = {
   id: string; reservation_id: string; service_type: "PICKUP" | "DROPOFF" | "ROUND_TRIP";
@@ -16,16 +27,18 @@ export type StaffTrip = {
   fleetManaged?: boolean;
   fleetAttention?: boolean;
   fleetAccepted?: boolean;
+  fleetLegs?: FleetLegSummary[];
+  farePosted?: boolean;
   cancellation_reason: string | null; completed_at: string | null; version: number; created_at: string;
   transport_vehicle_types?: { name: string } | null;
   reservations?: { confirmation_number: string | null; guest_name: string | null; check_in: string; check_out: string } | null;
 };
 export type VehicleType = { id: string; name: string; seats: number; description: string | null; base_fare: number; booking_fee: number };
 
-export type DispatchQueue = "today" | "planning" | "road" | "fleet" | "upcoming" | "history" | "all";
+export type DispatchQueue = "today" | "waiting" | "planning" | "road" | "fleet" | "upcoming" | "history" | "followups" | "all";
 export const dispatchQueues: Record<DispatchQueue, string> = {
-  today: "Today’s trips", planning: "Needs planning", road: "On the road", fleet: "Fleet attention",
-  upcoming: "Upcoming", history: "History", all: "All",
+  today: "Today’s trips", waiting: "Awaiting confirmation", planning: "Local requests", road: "On the road", fleet: "Needs attention",
+  followups: "Open follow-ups", upcoming: "Upcoming", history: "History", all: "All",
 };
 
 export const actionNames: Record<TransportationAction, string> = {
@@ -48,10 +61,17 @@ const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value
 const activeFleetLeg = (trip: StaffTrip) => trip.rideUpdates?.find(update => update.status === "IN_TRANSIT")?.leg;
 
 export function dispatchStatus(trip: StaffTrip) {
-  if (!trip.fleetManaged || isTerminalStatus(trip.status)) return TRANSPORTATION_STATUS_LABELS[trip.status];
+  if (isTerminalStatus(trip.status)) return TRANSPORTATION_STATUS_LABELS[trip.status];
+  if (!trip.fleetManaged && !trip.fleetDispatched) return TRANSPORTATION_STATUS_LABELS[trip.status];
   if (trip.fleetAttention) return "Fleet needs attention";
   if (activeFleetLeg(trip)) return "On the road";
-  return trip.fleetAccepted ? "Accepted by Fleet" : "Sending to Fleet";
+  const legs = trip.fleetLegs;
+  const status = legs?.[0]?.status;
+  if (status && legs?.every(leg => leg.status === status)) {
+    return FLEET_RIDE_STATUS_LABELS[status];
+  }
+  if (legs?.some(leg => leg.status)) return "View Fleet updates";
+  return trip.fleetAccepted ? "Received by Fleet" : "Sending to Fleet";
 }
 
 export function nextOperation(trip: StaffTrip) {
@@ -59,22 +79,29 @@ export function nextOperation(trip: StaffTrip) {
   return operations.find(action => canTransition(trip.status, action));
 }
 
+function awaitingConfirmation(item: FleetLegSummary) {
+  return !item.reconciliation && (item.status === "RECEIVED" ||
+    (!item.status && ["sending", "queued", "unconfirmed"].includes(item.delivery)));
+}
+
 export function dispatchRide(trip: StaffTrip) {
   const legs = rideLegs(trip);
   const closed = isTerminalStatus(trip.status);
   const fleet = !closed && Boolean(trip.fleetAttention);
-  const planning = fleet || (!closed && !trip.fleetManaged && !trip.fleetDispatched &&
+  const waiting = !closed && Boolean(trip.fleetLegs?.some(awaitingConfirmation));
+  const planning = (!closed && !trip.fleetManaged && !trip.fleetDispatched &&
     ["REQUESTED", "REVIEWED", "SCHEDULED"].includes(trip.status));
-  const search = [trip.id, trip.reservation_id, guestName(trip), bookingRef(trip), trip.driver_name,
+  const followups = Boolean(trip.fleetLegs?.some(item => item.latest && item.latest.action !== "RESOLVED"));
+  const search = [trip.fleetLegs?.map(item => item.reference).join(" "), trip.id, trip.reservation_id, guestName(trip), bookingRef(trip), trip.driver_name,
     trip.transport_vehicle_types?.name, trip.pickup_location, trip.dropoff_location, trip.return_location].join(" ").toLowerCase();
   const road = !closed && (trip.status === "IN_PROGRESS" || Boolean(activeFleetLeg(trip)));
-  return { id: trip.id, trip, legs, closed, fleet, planning, road, search };
+  return { id: trip.id, trip, legs, closed, fleet, waiting, planning, road, followups, search };
 }
 type Ride = ReturnType<typeof dispatchRide>;
 
 export function dispatchBoard(rides: Ride[], clock: ReturnType<typeof hotelClock>) {
   const { today, now } = clock;
-  const counts = { today: 0, planning: 0, road: 0, fleet: 0, upcoming: 0, history: 0, all: rides.length };
+  const counts = { waiting: 0, followups: 0, today: 0, planning: 0, road: 0, fleet: 0, upcoming: 0, history: 0, all: rides.length };
   let movements = 0, nextHour = 0, unassigned = 0;
   const rows = rides.map(ride => {
     const { closed, legs, planning, fleet, road, trip } = ride;
@@ -83,7 +110,9 @@ export function dispatchBoard(rides: Ride[], clock: ReturnType<typeof hotelClock
     if (todayLegs.length) counts.today++;
     if (upcoming) counts.upcoming++;
     if (planning) counts.planning++;
+    if (ride.waiting) counts.waiting++;
     if (fleet) counts.fleet++;
+    if (ride.followups) counts.followups++;
     if (closed) counts.history++;
     if (road) counts.road++;
     if (planning && trip.status === "SCHEDULED" && !fleet) unassigned++;
@@ -113,7 +142,11 @@ export function dispatchRows(board: Board, queue: DispatchQueue, service: string
       : queue === "today" ? legs.filter(l => l.date === today) : legs;
     const inTransit = activeFleetLeg(row.trip);
     const active = inTransit && !closed ? eligible.find(l => (l.kind === "return") === (inTransit === "RETURN")) : undefined;
-    const leg = eligible.find(l => l.id === target) ?? active ?? (closed ? eligible[0] :
+    const exception = queue === "waiting" ? row.trip.fleetLegs?.find(awaitingConfirmation)
+      : queue === "followups" ? row.trip.fleetLegs?.find(item => item.latest && item.latest.action !== "RESOLVED")
+      : queue === "fleet" ? row.trip.fleetLegs?.find(item => item.reconciliation) : undefined;
+    const flagged = exception && eligible.find(l => (l.kind === "return") === (exception.leg === "RETURN"));
+    const leg = eligible.find(l => l.id === target) ?? flagged ?? active ?? (closed ? eligible[0] :
       eligible.find(l => l.date === today && l.time >= now) ?? eligible.find(l => l.date === today)
       ?? eligible.find(l => l.date > today) ?? eligible[eligible.length - 1]);
     const delta = leg.date === today ? minutes(leg.time) - minutes(now) : null;

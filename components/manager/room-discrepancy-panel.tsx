@@ -1,16 +1,22 @@
 "use client";
 
+import { Monitor, ScanEye, RefreshCw, CheckCheck } from "lucide-react";
+import { OperationsConfirm } from "./operations-confirm";
+import { formatHotelDateTime } from "@/lib/format";
 import { userMessage } from "@/lib/errors";
 import {useRef,useState} from "react";
 import {hotelRequest,useHotelResource} from "./hotel-operations-client";
 import type {RoomDiscrepancy,RoomDiscrepancyList} from "@/lib/room-discrepancies";
 
 const occupancyLabel=(value:unknown)=>String(value??"unknown").replaceAll("_"," ");
-export function RoomDiscrepancyPanel({role}:{role:string}){
+export function RoomDiscrepancyPanel({role,focusId}:{role:string;focusId?:string}){
  const{data,error,loading,refresh}=useHotelResource<RoomDiscrepancyList>("/api/staff/room-discrepancies");
  const[busy,setBusy]=useState<string|null>(null),[notice,setNotice]=useState(""),[failure,setFailure]=useState(""),[reasons,setReasons]=useState<Record<string,string>>({});
+ const [confirm,setConfirm]=useState<RoomDiscrepancy|null>(null);
+ const locked=Boolean(busy||loading||error);
  const retries=useRef(new Map<string,{body:string;key:string}>());
  async function act(item:RoomDiscrepancy,action:"investigate"|"resolve"){
+  if(locked||(reasons[item.id]??"").trim().length<3||role!=="front_desk")return;
   setBusy(item.id);setFailure("");setNotice("");
   const payload={action,reason:(reasons[item.id]??"").trim(),expectedVersion:item.version},body=JSON.stringify(payload),prior=retries.current.get(item.id);
   if(!prior||prior.body!==body)retries.current.set(item.id,{body,key:crypto.randomUUID()});
@@ -22,18 +28,26 @@ export function RoomDiscrepancyPanel({role}:{role:string}){
   }catch(e){setFailure(userMessage(e, "Unable to update discrepancy."));}
   finally{setBusy(null);}
  }
- return <section className="hotel-ops" aria-label="Room discrepancy investigation">
-  <div className="hotel-ops-fields"><div><h3>Room discrepancy investigation</h3><p>Housekeeping reports a physical observation. Front Desk investigates it against the current room and reservation records.</p></div><button className="btn btn-soft" type="button" disabled={loading} onClick={()=>void refresh()}>Refresh</button></div>
+ return <section className="hotel-ops ops-issues" aria-label="Room discrepancy investigation">
+  <div className="si-title"><div><h2>Room discrepancy investigation</h2><p>Compare the room record with the staff observation before resolving.</p></div><button className="si-button" type="button" disabled={!!busy||loading} onClick={()=>void refresh()}><RefreshCw size={15} aria-hidden="true"/>Refresh</button></div>
+  {confirm&&<OperationsConfirm title={"Resolve Room "+confirm.roomNumber+" discrepancy?"} action="Confirm resolution" cancel={()=>setConfirm(null)} confirm={()=>{setConfirm(null);void act(confirm,"resolve");}}>
+    <p>{reasons[confirm.id]}</p>Resolving the report does not change room occupancy or the reservation.</OperationsConfirm>}
+  {focusId&&data&&!data.items.some(i=>i.id===focusId)&&<p role="status">That issue is no longer open.</p>}
   {(error||failure)&&<p role="alert">{failure||error}</p>}{notice&&<p role="status">{notice}</p>}
-  {loading&&!data?<p role="status">Loading open discrepancies…</p>:data?.items.length?<ul className="hotel-ops-list">{data.items.map(item=><li key={item.id}>
-   <div><strong>Room {item.roomNumber} · {item.status}</strong><p>Observed {item.observedOccupancy}; system expected {occupancyLabel(item.systemSnapshot.expectedOccupancy)} · reported by {item.reporter??"staff"} at {new Date(item.reportedAt).toLocaleString()}</p><p>{item.reason}</p>
+  {loading&&!data?<p role="status">Loading open discrepancies…</p>:data?.items.length?<ul className="hotel-ops-list">{data.items.slice().sort((a,b)=>Number(b.id===focusId)-Number(a.id===focusId)).map(item=><li className="ops-investigate" key={item.id}>
+   <div className="ops-evidence"><header className="si-heading"><h3>Room {item.roomNumber}</h3><span className="ops-state">{item.status}</span></header>
+    <div className="ops-pair">
+      <div><small><Monitor size={15} aria-hidden="true"/>System record</small><strong>{occupancyLabel(item.systemSnapshot.expectedOccupancy)}</strong></div>
+      <div><small><ScanEye size={15} aria-hidden="true"/>Physical observation</small><strong>{occupancyLabel(item.observedOccupancy)}</strong></div>
+    </div><p>{item.reason}</p><small>{item.reporter??"Staff"} · {formatHotelDateTime(item.reportedAt)} PHT</small>
+    {item.investigatedAt&&<p>Investigation opened {formatHotelDateTime(item.investigatedAt)} PHT</p>}
     {item.status==="investigating"&&<small>Current system snapshot: {occupancyLabel(item.systemSnapshot.roomStatus)}, housekeeping {occupancyLabel(item.systemSnapshot.housekeeping)}, reservation {occupancyLabel(item.systemSnapshot.reservationStatus)}.</small>}
    </div>
-   {role==="front_desk"?<div className="hotel-ops-fields"><label>{item.status==="open"?"Investigation note":"Resolution reason"}<textarea maxLength={500} value={reasons[item.id]??""} onChange={event=>setReasons(current=>({...current,[item.id]:event.target.value}))}/></label>
-    {item.status==="open"?<button className="btn btn-soft" type="button" disabled={busy===item.id||reasons[item.id]?.trim().length<3} onClick={()=>void act(item,"investigate")}>Refresh and investigate</button>:<button className="btn btn-accent" type="button" disabled={busy===item.id||reasons[item.id]?.trim().length<3} onClick={()=>void act(item,"resolve")}>Resolve discrepancy</button>}
+   {role==="front_desk"?<div className="ops-investigation-form"><label>{item.status==="open"?"Investigation note":"Resolution reason"}<textarea required minLength={3} disabled={locked} maxLength={500} value={reasons[item.id]??""} onChange={event=>setReasons(current=>({...current,[item.id]:event.target.value}))}/><small>{(reasons[item.id]??"").trim().length<3?"Enter at least 3 characters.":"Note ready"}</small></label>
+    {item.status==="open"?<button className="si-button primary" type="button" disabled={locked||(reasons[item.id]??"").trim().length<3} onClick={()=>void act(item,"investigate")}>Refresh and investigate</button>:<button className="si-button primary" type="button" disabled={locked||(reasons[item.id]??"").trim().length<3} onClick={()=>setConfirm(item)}>Resolve discrepancy</button>}
    </div>:<small>Front Desk investigation required.</small>}
-  </li>)}</ul>:<p>No open room discrepancies.</p>}
-  {data&&<small>Snapshot generated {new Date(data.assessedAt).toLocaleString()}.</small>}
+  </li>)}</ul>:data&&!error?<p className="ops-clear"><CheckCheck size={18} aria-hidden="true"/>No open room discrepancies.</p>:null}
+  {data&&<small>Snapshot generated {formatHotelDateTime(data.assessedAt)} PHT.</small>}
  </section>;
 }
 

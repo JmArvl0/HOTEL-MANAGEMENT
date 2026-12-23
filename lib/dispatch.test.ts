@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchBoard, dispatchRide, dispatchRows, hotelClock, nextOperation, type StaffTrip } from "./dispatch";
+import { dispatchStatus, dispatchBoard, dispatchRide, dispatchRows, hotelClock, nextOperation, type StaffTrip } from "./dispatch";
 
 const today = "2026-12-21";
 const clock = hotelClock(new Date("2026-12-20T16:15:00Z"));
@@ -28,7 +28,7 @@ describe("Haven Dispatch", () => {
   it("separates Fleet exceptions, local work and active trips, and filters only searchable fields", () => {
     const fleet = ride({ id: "B", status: "SCHEDULED", fleetManaged: true, fleetAttention: true });
     const board = dispatchBoard([ride({ status: "IN_PROGRESS" }), fleet, ride({ id: "C", status: "SCHEDULED" })], clock);
-    expect(board).toMatchObject({ unassigned: 1, counts: { planning: 2, road: 1, fleet: 1 } });
+    expect(board).toMatchObject({ unassigned: 1, counts: { planning: 1, road: 1, fleet: 1 } });
     expect(nextOperation(fleet.trip)).toBeUndefined();
     expect(dispatchRows(board, "road", "ROUND_TRIP", " DRIVER ")).toHaveLength(1);
     expect(dispatchRows(board, "planning", "PICKUP", "")).toHaveLength(0);
@@ -49,4 +49,36 @@ describe("Haven Dispatch", () => {
     expect(dispatchRows(board, "upcoming", "all", "Terminal 3")[0].leg.id).toBe("A:return");
     expect(dispatchRows(board, "today", "all", "")[0].leg.id).toBe("A:out");
   });
+});
+
+it("distinguishes a receipt from confirmation and focuses the unresolved leg", () => {
+  const received = { ...trip, fleetManaged: true, fleetAccepted: true };
+  expect(dispatchStatus(received)).toBe("Received by Fleet");
+  const board = dispatchBoard([ride({ ...received, fleetAttention: true, fleetLegs: [
+    { leg: "OUTBOUND", delivery: "received", status: "RECEIVED", reconciliation: "past_pickup" },
+    { leg: "RETURN", delivery: "received", status: "SCHEDULED", reconciliation: null },
+  ] })], clock);
+  expect(dispatchRows(board, "fleet", "all", "")[0].leg.id).toBe("A:out");
+});
+
+it("focuses the open return follow-up and removes resolved threads from the filter", () => {
+  const escalation = { action: "ESCALATED" as const, recorded_at: "2026-12-21T00:00:00Z", event_id: "x", next_follow_up_at: null };
+  const back = { leg: "RETURN" as const, reference: "FLEET51", latest: escalation, delivery: "received" as const, status: null, reconciliation: null };
+  const board = dispatchBoard([ride({ fleetLegs: [back] }), ride({ id: "B", fleetLegs: [
+    { ...back, latest: { ...escalation, action: "RESOLVED" } },
+  ] })], clock);
+  expect(board.counts.followups).toBe(1);
+  expect(dispatchRows(board, "followups", "all", "fleet51").map(row => row.leg.id)).toEqual(["A:return"]);
+});
+
+it("counts a Fleet receipt once, focuses the pending return and excludes exceptions", () => {
+  const back = { leg: "RETURN" as const, delivery: "received" as const, status: "RECEIVED" as const, reconciliation: null };
+  const board = dispatchBoard([
+    ride({ fleetManaged: true, fleetLegs: [back] }),
+    ride({ id: "B", fleetManaged: true, fleetAttention: true, fleetLegs: [{ ...back, reconciliation: "past_pickup" }] }),
+    ride({ id: "C", fleetManaged: true, fleetLegs: [{ ...back, status: "ASSIGNED" }] }),
+    ride({ id: "D", fleetManaged: true, status: "CANCELLED", fleetLegs: [back] }),
+  ], clock);
+  expect(board.counts.waiting).toBe(1);
+  expect(dispatchRows(board, "waiting", "all", "").map(row => row.leg.id)).toEqual(["A:return"]);
 });

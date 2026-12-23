@@ -133,12 +133,18 @@ export default function FrontDeskReportsPanel({ role, initialDate }: { role: Rol
 }
 
 function Workspace({ role, initialDate }: { role: Role; initialDate?: string }) {
+  const reports = useDailyReports();
+  return <DailyReportsWorkspace role={role} initialDate={initialDate} reports={reports} />;
+}
+
+export function DailyReportsWorkspace({ role, initialDate, reports, historyDate }: {
+  role: Role; initialDate?: string; reports: ReturnType<typeof useDailyReports>; historyDate?: string;
+}) {
   const today = analyticsDay(new Date());
   const yesterday = shiftDate(today, -1);
   const [date, setDate] = useState(initialDate ?? today);
-  const [filters, setFilters] = useState(clearHistory);
+  const [filters, setFilters] = useState(historyDate ? { ...clearHistory, from: historyDate, to: historyDate } : clearHistory);
   const day = useRef<HTMLElement>(null);
-  const reports = useDailyReports();
   const { rows, index, active, decision, error, notice, close, refresh } = reports;
   const canGenerate = canGenerateFrontDeskReport(role);
   const canReview = canReviewFrontDeskReports(role);

@@ -19,7 +19,7 @@ const staffTransitionRoute = readFileSync("app/api/transportation/[id]/transitio
 const task = readFileSync("components/manager/dispatch-task.tsx", "utf8");
 // Stage 2 (2026-10-19): the shared card family (.mod-kpis/.mod-kpi) lives in ui-primitives.css.
 const uiPrimitives = readFileSync("app/ui-primitives.css", "utf8").replace(/\r\n/g, "\n");
-const customerList = readFileSync("components/customer/transportation-request-list.tsx", "utf8");
+const customerRide = readFileSync("components/customer/ride-tracker.tsx", "utf8");
 const holdsRoute = readFileSync("app/api/booking/holds/route.ts", "utf8");
 const guestDetailsForm = readFileSync("components/booking/guest-details-form.tsx", "utf8");
 const envExample = readFileSync(".env.example", "utf8");
@@ -115,7 +115,7 @@ describe("transportation fare on the folio (charged at assignment)", () => {
     expect(task).toContain("cashMoney(fareMinor(vehicle) / 100)");
     expect(staffListRoute).toContain("fare_amount");
     expect(staffTransitionRoute).toContain("TRANSPORTATION_RESERVATION_NOT_READY");
-    expect(customerList).toContain("added to your stay folio");
+    expect(customerRide).toContain("added to your stay folio");
   });
 });
 

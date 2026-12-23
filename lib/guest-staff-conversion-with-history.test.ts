@@ -8,7 +8,7 @@ const base =
   read("supabase/migrations/20261012020000_guest_to_staff_conversion_input_hardening.sql");
 const actions = read("app/api/admin/users/[id]/action/route.ts");
 const adminGuard = read("lib/admin-route.ts");
-const dashboard = read("components/admin/admin-dashboard-client.tsx");
+const dashboard = read("components/access/access-task.tsx");
 const customerAuth = read("lib/customer-auth.ts");
 
 describe("history-carrying guest-to-staff conversion (D-024)", () => {
@@ -49,8 +49,8 @@ describe("history-carrying guest-to-staff conversion (D-024)", () => {
     expect(actions).toContain("withHistory:z.boolean().optional()");
     expect(actions).toContain("admin_convert_guest_to_staff_with_history");
     expect(adminGuard).toContain("OWNER_AUTHORITY_REQUIRED");
-    expect(dashboard).toContain("withHistory");
-    expect(dashboard).toMatch(/payload\.withHistory\s*=\s*Boolean\(data\.withHistory\)/);
+    expect(actions).toContain('v.withHistory && context.role !== "owner"');
+    expect(dashboard).not.toContain("withHistory");
   });
 
   it("cannot leak guest workflows to converted staff: customer routes still require the guest role", () => {

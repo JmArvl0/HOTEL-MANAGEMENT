@@ -1,3 +1,4 @@
+import { readAllRows } from "@/lib/read-all-rows";
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import { integerInput, pesoAmount } from "@/lib/input-validation";
@@ -13,25 +14,27 @@ const badgeColorKey = z.enum(ROOM_TYPE_COLORS); // required on create — every 
 export async function GET() {
   const c = await guardCatalog();
   if (adminGuardFailed(c)) return c;
-  const [typesResult, roomsResult] = await Promise.all([
-    c.client
-      .from("room_types")
-      .select(`id,name,description,max_guests,beds,size_sqm,amenities,base_rate,active,archived_at,archive_reason,version,created_at,updated_at,photo_urls,badge_color_key,room_rate_proposals(${proposalColumns})`)
-      .order("name", { ascending: true }),
-    // One aggregate pass — physical-room counts per type (no per-type queries).
-    c.client.from("rooms").select("type,administratively_active"),
-  ]);
-  if (typesResult.error) return publicJson({ error: "Unable to load the room catalog." }, { status: 500 });
-  if (roomsResult.error) return publicJson({ error: "Unable to load the room catalog." }, { status: 500 });
-  const counts = new Map<string, { physicalRooms: number; activeRooms: number }>();
-  for (const room of roomsResult.data ?? []) {
-    const entry = counts.get(String(room.type)) ?? { physicalRooms: 0, activeRooms: 0 };
-    entry.physicalRooms += 1;
-    if (room.administratively_active !== false) entry.activeRooms += 1;
-    counts.set(String(room.type), entry);
+  try {
+    const [types, rooms] = await Promise.all([
+      readAllRows(() => c.client
+        .from("room_types")
+        .select(`id,name,description,max_guests,beds,size_sqm,amenities,base_rate,active,archived_at,archive_reason,version,created_at,updated_at,photo_urls,badge_color_key,room_rate_proposals(${proposalColumns})`)
+        .order("name", { ascending: true })),
+      // One aggregate pass — physical-room counts per type (no per-type queries).
+      readAllRows(() => c.client.from("rooms").select("type,administratively_active")),
+    ]);
+    const counts = new Map<string, { physicalRooms: number; activeRooms: number }>();
+    for (const room of rooms) {
+      const entry = counts.get(String(room.type)) ?? { physicalRooms: 0, activeRooms: 0 };
+      entry.physicalRooms += 1;
+      if (room.administratively_active !== false) entry.activeRooms += 1;
+      counts.set(String(room.type), entry);
+    }
+    const data = types.map((type) => ({ ...type, ...(counts.get(String(type.name)) ?? { physicalRooms: 0, activeRooms: 0 }) }));
+    return publicJson({data}, {headers:{"Cache-Control":"private, no-store"}});
+  } catch {
+    return publicJson({ error: "Unable to load the room catalog." }, { status: 500 });
   }
-  const data = (typesResult.data ?? []).map((type) => ({ ...type, ...(counts.get(String(type.name)) ?? { physicalRooms: 0, activeRooms: 0 }) }));
-  return publicJson({ data });
 }
 
 const createSchema = z.object({

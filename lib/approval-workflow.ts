@@ -1,3 +1,4 @@
+import type { StayTimeProposal } from "./stay-time";
 import type { RecordItem, Role } from "./types";
 import { approvalKind, compareApprovalUrgency } from "./approval-display";
 import { canExecuteManagerApproval, canExecuteManagerFinancialApproval, canReviewManagerApprovals } from "./permissions";
@@ -30,6 +31,7 @@ type Proposal = {
     nightlyRates?: { date: string; rate: number }[]; additionalAmount: number; projectedTotal: number;
     roomConflict: boolean; roomNumber: string; roomType: string;
   };
+  stayTime?: StayTimeProposal;
   roomType?: string; requestedRoomType?: string; requestedRoomNumber?: string;
   amount?: number; requestedUntil?: string; requestedTime?: string;
 };

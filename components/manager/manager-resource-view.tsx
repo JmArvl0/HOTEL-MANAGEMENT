@@ -1,7 +1,7 @@
 "use client";
 import { refundHandoffLabel } from "@/lib/finance-handoff-labels";
 import { useState } from "react";
-import { BedDouble, Bell, Boxes, CalendarDays, CheckCircle2, CircleDollarSign, ClipboardCheck, Clock, DoorClosed, Eye, LogIn, LogOut, Plus, QrCode, ReceiptText, Search, Users, Wrench } from "lucide-react";
+import { BedDouble, Bell, Boxes, CalendarDays, CheckCircle2, CircleDollarSign, ClipboardCheck, Clock, DoorClosed, Eye, LogIn, LogOut, QrCode, ReceiptText, Search, Users, Wrench } from "lucide-react";
 import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display";
 import { isRefundActionable } from "@/lib/accounting";
 import type { RecordItem, Resource } from "@/lib/types";
@@ -13,7 +13,6 @@ import { HavenDataToolbar, HavenFilterBadges, HavenSearchInput } from "@/compone
 import UnifiedRoomMatrix from "@/components/shared/unified-room-matrix";
 import { PageHeader } from "@/components/ui/Navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import PurchaseOrderList, { type PoOrder, type PoReceiptLine } from "@/components/manager/inventory-replenishment-panel";
 import { label, fmtDate, pesoExact, peso, nights, config } from "./manager-dashboard-shared";
 import { NewReservationMenu } from "./manager-overview";
  export const PaymentIdentity = ({ item }: { item: RecordItem; }) => {
@@ -134,18 +133,7 @@ export function ReservationsTable({ items, canCheckIn, canRequestApproval, viewR
   </table>;
 } // Operational scan order for the rooms grid: sellable first, turnover/blockers next,
 // committed and in-use last; room number ascending inside each group.
-export function InventoryReplenishment({ replenishment, receivingOnly, receivePo, cancelPo }: {
-  replenishment: { drafts: PoOrder[]; vendors: { id: string; name: string }[] };
-  receivingOnly: boolean;
-  receivePo: (order: PoOrder, items: PoReceiptLine[]) => void;
-  cancelPo: (order: PoOrder) => void;
-}) {
-  if (!replenishment.drafts.length) return null;
-  return <div className="data-panel hk-queue">
-    <PurchaseOrderList receivingOnly={receivingOnly} orders={replenishment.drafts} vendors={replenishment.vendors} onReceive={receivePo} onCancel={cancelPo} />
-  </div>;
-}
-export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, maintenance: 2, reserved: 3, occupied: 4 }; export function ResourceView({ resource, items, search, setSearch, createMaintenance, checkIn, viewPayment, viewReservation, viewRoom, viewGuest, processRefund, failRefund, requestApproval, escalateGuestRequest, progressGuestRequest, canProgressGuestRequest, coordinateHousekeeping, coordinateMaintenance, housekeepingAction, maintenanceAction, createReservation, openWalkIn, canMaintain, canAssignOthers, canHousekeep, canCheckIn, canProcessRefund, canCoordinate, canRequestApproval, manageRooms, onScan, allItems }: { resource: Resource; items: RecordItem[]; search: string; setSearch: (s: string) => void; createMaintenance: () => void; checkIn: (x: RecordItem) => void; viewPayment: (x: RecordItem) => void; viewReservation: (x: RecordItem) => void; viewRoom: (x: RecordItem) => void; viewGuest: (x: RecordItem) => void; processRefund: (x: RecordItem) => void; failRefund: (x: RecordItem) => void; requestApproval: (x: RecordItem) => void; escalateGuestRequest: (x: RecordItem) => void; progressGuestRequest: (x: RecordItem, action: "start" | "complete") => void; canProgressGuestRequest: (x: RecordItem) => boolean; coordinateHousekeeping: (x: RecordItem) => void; coordinateMaintenance: (x: RecordItem) => void; housekeepingAction: (x: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance") => void; maintenanceAction: (x: RecordItem, action: "assign" | "start" | "diagnose" | "defer" | "progress" | "resolve" | "close" | "cancel") => void; createReservation: () => void; openWalkIn: () => void; canMaintain: boolean; canAssignOthers: boolean; canHousekeep: boolean; canCheckIn: boolean; canProcessRefund: boolean; canCoordinate: boolean; canRequestApproval: boolean; manageRooms: (() => void) | null; onScan: (() => void) | null; allItems: RecordItem[]; }) {
+export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, maintenance: 2, reserved: 3, occupied: 4 }; export function ResourceView({ resource, items, search, setSearch, checkIn, viewPayment, viewReservation, viewRoom, viewGuest, processRefund, failRefund, requestApproval, escalateGuestRequest, progressGuestRequest, canProgressGuestRequest, coordinateHousekeeping, housekeepingAction, createReservation, openWalkIn, canHousekeep, canCheckIn, canProcessRefund, canCoordinate, canRequestApproval, manageRooms, onScan, allItems }: { resource: Resource; items: RecordItem[]; search: string; setSearch: (s: string) => void; checkIn: (x: RecordItem) => void; viewPayment: (x: RecordItem) => void; viewReservation: (x: RecordItem) => void; viewRoom: (x: RecordItem) => void; viewGuest: (x: RecordItem) => void; processRefund: (x: RecordItem) => void; failRefund: (x: RecordItem) => void; requestApproval: (x: RecordItem) => void; escalateGuestRequest: (x: RecordItem) => void; progressGuestRequest: (x: RecordItem, action: "start" | "complete") => void; canProgressGuestRequest: (x: RecordItem) => boolean; coordinateHousekeeping: (x: RecordItem) => void; housekeepingAction: (x: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance") => void; createReservation: () => void; openWalkIn: () => void; canHousekeep: boolean; canCheckIn: boolean; canProcessRefund: boolean; canCoordinate: boolean; canRequestApproval: boolean; manageRooms: (() => void) | null; onScan: (() => void) | null; allItems: RecordItem[]; }) {
   const c = config[resource]; const [queue, setQueue] = useState("all"); const [source, setSource] = useState("all"); const [roomType, setRoomType] = useState("all"); const [loyaltyTier, setLoyaltyTier] = useState(ALL_LOYALTY_TIERS); const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()); const sources = resource === "reservations" ? Array.from(new Set(items.map(item => String(item.source || "Direct")))) : []; const roomTypes = resource === "rooms" ? Array.from(new Set(items.map(item => String(item.type)))).sort() : []; const loyaltyTiers = resource === "guests" ? loyaltyTierOptions(allItems) : []; const queueCounts = resource === "reservations" ? new Map([["all", items.length], ...[["upcoming"], ["arrivals"], ["departures"], ["in_house"], ["cancelled"], ["no_show"]].map(([value]) => [value as string, items.filter(item => queueFilter(item, value as string, "all", today)).length] as [string, number])]) : null; const matched = resource !== "reservations" ? resource === "rooms" ? items.filter(item => roomType === "all" || String(item.type) === roomType).sort((a, b) => (roomStatusRank[String(a.status)] ?? 9) - (roomStatusRank[String(b.status)] ?? 9) || String(a.number).localeCompare(String(b.number), undefined, { numeric: true })) : resource === "guests" ? items.filter(item => matchesLoyaltyTier(item, loyaltyTier)) : items : items.filter(item => queueFilter(item, queue, source, today)); const ordered = ["guests", "inventory"].includes(resource) ? sortTableRows(matched, item => String(item.name ?? item.number ?? item.id)) : matched; const page = useTablePagination(ordered); const visible = page.rows; return <>
     <PageHeader variant="band" eyebrow="Hotel operations" title={resource === "rooms" && canHousekeep ? "Rooms" : c.title} subtitle={resource === "rooms" && canHousekeep ? undefined : c.subtitle} actions={<>
       {resource === "reservations" && <>
@@ -155,9 +143,6 @@ export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, 
         {canCheckIn && <NewReservationMenu onNew={createReservation} onWalkIn={openWalkIn} />}
       </>}
       {resource === "rooms" && manageRooms && <button className="btn btn-accent" onClick={manageRooms}><DoorClosed size={15} /> Manage rooms</button>}
-      {resource === "maintenance_orders" && canMaintain && <button type="button" className="btn btn-accent" onClick={createMaintenance}>
-        <Plus size={17} /> Report maintenance issue
-      </button>}
     </>} />
     <ModuleSummaryCards cards={moduleSummary(resource, items, today)} activeQueue={resource === "reservations" ? queue : undefined} onSelect={resource === "reservations" ? target => setQueue(target) : undefined} ariaLabel={`${c.title} summary`} />
     <HavenDataToolbar
@@ -229,7 +214,7 @@ export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, 
               </td>}
               {resource === "housekeeping_tasks" && <td>
                 <div className="reservation-actions">
-                  {canHousekeep && ["pending", "assigned", "deferred"].includes(String(item.status)) && item.task_type !== "inspection" && (!item.assigned_user_id || canAssignOthers) && <button className="table-action" onClick={() => housekeepingAction(item, "assign")}>
+                  {canHousekeep && ["pending", "assigned", "deferred"].includes(String(item.status)) && item.task_type !== "inspection" && (!item.assigned_user_id) && <button className="table-action" onClick={() => housekeepingAction(item, "assign")}>
                     {item.assigned_user_id ? "Reassign" : "Claim"}
                   </button>}
                   {canHousekeep && ["pending", "assigned", "deferred"].includes(String(item.status)) && item.task_type !== "inspection" && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "start")}>
@@ -255,34 +240,7 @@ export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, 
               </td>}
               {resource === "maintenance_orders" && <td>
                 <div className="reservation-actions">
-                  {canMaintain && item.status === "open" && <button className="table-action" onClick={() => maintenanceAction(item, "assign")}>
-                    Claim / assign
-                  </button>}
-                  {canMaintain && ["assigned", "waiting_parts", "deferred"].includes(String(item.status)) && <button className="table-action action-primary" onClick={() => maintenanceAction(item, "start")}>
-                    Start / resume
-                  </button>}
-                  {canMaintain && ["assigned", "in_progress", "waiting_parts", "deferred"].includes(String(item.status)) && <button className="table-action" onClick={() => maintenanceAction(item, "diagnose")}>
-                    Diagnose
-                  </button>}
-                  {canMaintain && item.status === "in_progress" && <button className="table-action" onClick={() => maintenanceAction(item, "progress")}>
-                    Progress
-                  </button>}
-                  {canMaintain && item.status === "in_progress" && <button className="table-action" onClick={() => maintenanceAction(item, "defer")}>
-                    Wait / defer
-                  </button>}
-                  {canMaintain && ["in_progress", "waiting_parts", "deferred"].includes(String(item.status)) && <button className="table-action action-primary" onClick={() => maintenanceAction(item, "resolve")}>
-                    Resolve
-                  </button>}
-                  {canMaintain && item.status === "resolved" && <button className="table-action action-primary" onClick={() => maintenanceAction(item, "close")}>
-                    Close
-                  </button>}
-                  {canMaintain && ["open", "assigned", "waiting_parts", "deferred"].includes(String(item.status)) && <button className="table-action action-danger" onClick={() => maintenanceAction(item, "cancel")}>
-                    Cancel
-                  </button>}
-                  {canCoordinate && !["resolved", "completed", "cancelled"].includes(String(item.status)) && <button className="table-action" onClick={() => coordinateMaintenance(item)}>
-                    Escalate priority
-                  </button>}
-                  {!canMaintain && !canCoordinate && <span>View only</span>}
+                  <span>View only</span>
                 </div>
               </td>}
               {resource === "refunds" && <td>

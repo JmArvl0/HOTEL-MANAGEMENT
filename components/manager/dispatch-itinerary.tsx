@@ -1,5 +1,6 @@
 "use client";
 
+import { ManualFollowUp } from "./manual-follow-up";
 import { useRef } from "react";
 import { BriefcaseBusiness, Check, Clock3, MoreHorizontal, Users } from "lucide-react";
 import { TransportPickupProfile } from "@/components/customer/transport-pickup-profile";
@@ -20,19 +21,19 @@ const instructions = {
   COMPLETE: "Confirm arrival at the destination.",
 };
 
-export function DispatchItinerary({ row, role, act, stale }: {
-  row: DispatchRow; role: Role; act: (action: TransportationAction) => void; stale: boolean;
+export function DispatchItinerary({ row, role, act, stale, onLogged }: {
+  row: DispatchRow; role: Role; act: (action: TransportationAction) => void; stale: boolean; onLogged: () => void;
 }) {
   const { trip, legs, leg, closed, delta, late } = row;
   const more = useRef<HTMLDetailsElement>(null);
   const operate = canOperateTransportation(role);
   const fleet = trip.fleetManaged || trip.fleetDispatched;
-  const action = operate && nextOperation(trip);
+  const action = !fleet && operate && nextOperation(trip);
   const step = closed ? "Trip summary" : row.fleet ? "Fleet needs attention" : action ? actionNames[action]
     : fleet ? "Follow Fleet progress" : "With Front Desk";
-  const hint = closed ? trip.cancellation_reason || "No further dispatch steps."
-    : action ? instructions[action] : row.fleet && operate ? "Check delivery and retry only if available."
-    : fleet ? "Check delivery, ride updates and the confirmed fare." : "Front Desk manages the next dispatch step.";
+  const hint = closed ? trip.cancellation_reason || "No further trip updates required."
+    : action ? instructions[action] : row.fleet && operate ? "Check each leg and record any contact with Fleet."
+    : fleet ? "Check delivery, ride updates and the confirmed fare." : "Front Desk manages this local request.";
   const preferences = RIDE_PREFERENCES.filter(option => trip.ridePreferences?.includes(option.value)).map(option => option.label);
   const activity = [
     ["Requested", trip.created_at], ["Reviewed", trip.reviewed_at], ["Scheduled", trip.scheduled_at],
@@ -48,7 +49,7 @@ export function DispatchItinerary({ row, role, act, stale }: {
         <h2 tabIndex={-1}>{guestName(trip)}</h2>
       </div>
       <span className="dp-status" data-risk={row.fleet || late}>{dispatchStatus(trip)}</span>
-      {canCancelTransportation(role) && !closed && !stale && <details ref={more} className="dp-more"
+      {!fleet && canCancelTransportation(role) && !closed && !stale && <details ref={more} className="dp-more"
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false; }}
         onKeyDown={event => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}>
         <summary aria-label="More trip actions"><MoreHorizontal size={19} /></summary>
@@ -94,6 +95,8 @@ export function DispatchItinerary({ row, role, act, stale }: {
             canEdit={operate && !stale && !closed} canPrepare={operate && !stale} />
         </div>
       </section>
+      {trip.fleetLegs?.length ? <ManualFollowUp requestId={trip.id} legs={trip.fleetLegs}
+        focus={leg.kind === "return" ? "RETURN" : "OUTBOUND"} writable={operate} stale={stale} onLogged={onLogged} /> : null}
       {preferences.length > 0 && <p className="dp-note"><b>Ride preferences</b>{preferences.join(" · ")}</p>}
       {trip.special_instructions && <p className="dp-note"><b>Guest instructions</b>{trip.special_instructions}</p>}
       <dl className="si-facts dp-facts">
@@ -103,7 +106,7 @@ export function DispatchItinerary({ row, role, act, stale }: {
           {trip.transport_vehicle_types?.name || (fleet ? "Check Fleet" : "Unassigned")}</dd></div>
         <div><dt>Folio fare</dt><dd data-state={trip.fare_amount == null ? fleet ? "info" : "pending" : "ready"}>
           {trip.fare_amount == null ? closed ? "No fare recorded" : fleet ? "Pending Fleet confirmation" : "Pending assignment"
-            : Number(trip.fare_amount) === 0 ? "No charge due" : cashMoney(trip.fare_amount) + " on folio"}</dd></div>
+            : Number(trip.fare_amount) === 0 ? "No charge due" : cashMoney(trip.fare_amount) + (trip.farePosted === false ? " pending posting" : " on folio")}</dd></div>
       </dl>
       {!fleet && !["REJECTED", "CANCELLED"].includes(trip.status) && <ol className="dp-stages" aria-label="Trip progress">
         {TRANSPORTATION_STATUSES.slice(0, 6).map((status, index) => <li key={status} data-complete={stage > index || closed}
