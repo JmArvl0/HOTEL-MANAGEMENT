@@ -1,22 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const boundary = vi.hoisted(() => ({ admin: true as boolean, rpc: vi.fn(), insert: vi.fn(), select: vi.fn() }));
+const boundary = vi.hoisted(() => ({ admin: true as boolean, role: "admin", rpc: vi.fn(), insert: vi.fn() }));
 
 vi.mock("@/lib/admin-route", async () => {
   const { NextResponse } = await import("next/server");
-  const query = () => {
-    const chain: Record<string, unknown> = {};
-    for (const method of ["eq", "neq", "order"]) chain[method] = () => chain;
-    chain.limit = async () => ({ data: [{ id: "m1", status: "dead", last_error: "SCHEMA_REJECTED" }], error: null });
-    chain.then = (resolve: (value: unknown) => unknown) => resolve({ count: 2, error: null });
-    return chain;
-  };
   return {
     guardAdmin: async () => boundary.admin
-      ? { actorId: "admin-1", role: "admin", client: { rpc: boundary.rpc, from: (table: string) => ({
-        select: (...args: unknown[]) => { boundary.select(table, ...args); return query(); },
-        insert: boundary.insert,
-      }) } }
+      ? { actorId: "admin-1", role: boundary.role, client: { rpc: boundary.rpc, from: () => ({ insert: boundary.insert }) } }
       : NextResponse.json({ error: "No" }, { status: 403 }),
     adminGuardFailed: (value: unknown) => value instanceof NextResponse,
   };
@@ -30,9 +20,9 @@ const fetchSpy = vi.fn();
 
 beforeEach(() => {
   boundary.admin = true;
+  boundary.role = "admin";
   boundary.rpc.mockReset();
   boundary.insert.mockReset().mockResolvedValue({ error: null });
-  boundary.select.mockReset();
   vi.stubGlobal("fetch", fetchSpy);
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
@@ -44,13 +34,26 @@ describe("/api/admin/integration-outbox", () => {
     expect((await route.POST(post({ action: "run" }))).status).toBe(403);
   });
 
-  it("returns counts and undelivered messages without payloads", async () => {
+  it("reads real and test messages separately and never adds them together", async () => {
+    const overview = (n: number) => ({ partners: [{ partner: "finance", counts: { pending: n }, last: null }], parked: [] });
+    boundary.rpc.mockImplementation(async (_name: string, args: { p_mode: string }) => ({ data: overview(args.p_mode === "live" ? 3 : 40), error: null }));
     const response = await route.GET();
-    const body = await response.json();
     expect(response.status).toBe(200);
-    expect(body.data.worker).toBe("off");
-    expect(body.data.counts).toEqual({ pending: 2, delivering: 2, delivered: 2, failed: 2, dead: 2, superseded: 2 });
-    expect(boundary.select.mock.calls.every(([, fields]) => !String(fields).includes("payload"))).toBe(true);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect((await response.json()).data).toEqual({ canSkip: false, worker: "off", live: overview(3), mock: overview(40) });
+    expect(boundary.rpc.mock.calls).toEqual([["integration_outbox_overview", { p_mode: "live" }], ["integration_outbox_overview", { p_mode: "mock" }]]);
+    boundary.role = "owner";
+    expect((await (await route.GET()).json()).data.canSkip).toBe(true);
+  });
+
+  it("reports a failed read of either list instead of showing half of it", async () => {
+    boundary.rpc.mockImplementation(async (_name: string, args: { p_mode: string }) => args.p_mode === "live"
+      ? { data: { partners: [], parked: [] }, error: null } : { data: null, error: { message: "relation secret_table" } });
+    const response = await route.GET();
+    expect(response.status).toBe(503);
+    const text = await response.text();
+    expect(text).toContain("The integration status could not be loaded.");
+    expect(text).not.toContain("secret_table");
   });
 
   it("refuses to run the worker until it is switched to mock", async () => {

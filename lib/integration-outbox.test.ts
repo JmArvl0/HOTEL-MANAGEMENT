@@ -455,3 +455,57 @@ describe("migration 20261221030000", () => {
     expect(sql).not.toMatch(/alter table public\.finance_handoffs|update finance_handoffs/);
   });
 });
+
+describe("migration 20261221040000", () => {
+  const sql = readFileSync(join(process.cwd(), "supabase/migrations/20261221040000_integration_outbox_review.sql"), "utf8");
+  const code = sql.replace(/^--.*$/gm, "");
+
+  it("knows the same statuses as the application", async () => {
+    const { OUTBOX_STATUSES } = await import("@/lib/integration-outbox-rules");
+    const listed = code.match(/integration_outbox_status_check\s+check \(status in \(([^)]*)\)/)![1];
+    expect([...listed.matchAll(/'([a-z]+)'/g)].map(m => m[1])).toEqual([...OUTBOX_STATUSES]);
+  });
+
+  it("lets a skipped message stop holding back its key everywhere the key order is read", () => {
+    expect(code.match(/'delivered','superseded','skipped'\)/g)).toHaveLength(3);
+    expect(code).not.toMatch(/not in \('delivered','superseded'\)/);
+  });
+
+  it("changes the claim only in the ordering gate", () => {
+    const first = readFileSync(join(process.cwd(), "supabase/migrations/20261221030000_integration_outbox.sql"), "utf8").replaceAll("\r\n", "\n");
+    const body = (text: string) => { const from = text.indexOf("function public.integration_outbox_claim("); return text.slice(from, text.indexOf("\n$$;", from)); };
+    expect(body(sql.replaceAll("\r\n", "\n")).replace(",'skipped'", "")).toBe(body(first));
+  });
+
+  it("removes the retry without a request key and opens nothing to browsers", () => {
+    expect(code).toContain("drop function public.integration_outbox_requeue(uuid, uuid, text, integer);");
+    expect(code).not.toMatch(/grant [^;]*to (anon|authenticated|public)/i);
+    for (const name of ["held_back", "review", "overview"]) {
+      expect(code.slice(code.lastIndexOf("revoke all on function"))).toContain(`public.integration_outbox_${name}(`);
+      const from = code.indexOf(`create function public.integration_outbox_${name}`);
+      expect(code.slice(from, code.indexOf("$$", from))).toMatch(/security definer set search_path = public as/);
+    }
+  });
+});
+
+describe("review rules", () => {
+  it("adds counts per status and says problems in plain words", async () => {
+    const { countStatus, DELIVERY_ERROR_CODES, problemText, readableName } = await import("@/lib/integration-outbox-rules");
+    const last = { eventType: "a.b", status: "dead" as const, createdAt: "" };
+    expect(countStatus({ parked: [], partners: [{ partner: "finance", counts: { dead: 2 }, last }, { partner: "fleet", counts: { dead: 1, pending: 9 }, last }] }, "dead")).toBe(3);
+    for (const code of [...DELIVERY_ERROR_CODES, "SOMETHING_NEW", null]) expect(problemText(code)).toMatch(/^[A-Z][^_]+\.$/);
+    expect(readableName("finance_handoff.cash_shift")).toBe("Cash shift");
+    expect(readableName("trip.booked")).toBe("Trip booked");
+    expect(readableName("finance_handoffs")).toBe("Finance handoffs");
+  });
+
+  it("accepts only a known action, a real reason, the count seen and a request key", async () => {
+    const { reviewSchema, canSkipPartner, canRetryAgain } = await import("@/lib/integration-outbox-rules");
+    const valid = { action: "skip", reason: "  Not needed  ", expectedAttempts: 8, idempotencyKey: "e1e1e1e1-0000-4000-8000-000000000001" };
+    expect(reviewSchema.parse(valid).reason).toBe("Not needed");
+    for (const bad of [{ action: "delete" }, { reason: "  a " }, { reason: "x".repeat(501) }, { expectedAttempts: undefined }, { idempotencyKey: "1" }, { actorId: "someone" }]) {
+      expect(reviewSchema.safeParse({ ...valid, ...bad }).success, JSON.stringify(bad)).toBe(false);
+    }
+    expect([canSkipPartner("finance"), canSkipPartner("fleet"), canRetryAgain(99), canRetryAgain(100)]).toEqual([false, true, true, false]);
+  });
+});

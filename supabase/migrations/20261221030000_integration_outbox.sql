@@ -21,14 +21,17 @@
 --
 -- * Real vs mock (delivery_mode): real messages ('live') are claimable only by a
 --   'live' worker and finished only by a non-mock transport. Mock rows exist only
---   when explicitly enqueued as 'mock'. Producers always write 'live'.
--- * Idempotent enqueue: one row per (partner, event type, source table, source id,
---   source version); changed content under the same identity, or a reused event
---   ID, raises INTEGRATION_OUTBOX_CONFLICT.
+--   when explicitly enqueued as 'mock'. Producers always write 'live'. The two
+--   queues are independent: identity, ordering, locks and lease cleanup are all
+--   per mode, so test rows never affect real ones.
+-- * Idempotent enqueue: one row per (partner, mode, event type, source table,
+--   source id, source version); changed content under the same identity, or an
+--   event ID reused within a mode, raises INTEGRATION_OUTBOX_CONFLICT.
 -- * Ordering: an ordering key is serialized. Enqueue takes a per-key lock; a
 --   version lower than one already queued for the key is saved as 'superseded'
 --   and never sent. The claim releases only the oldest undelivered message of a
---   key, so a delivering, failed or dead message holds back later ones.
+--   key (by source version, then by queue number for the same version), so a
+--   delivering, failed or dead message holds back later ones.
 -- * One message per claim, claimed right before it is sent, with a bounded lease.
 --   Only the current lease can finish it; finishing twice with the same lease
 --   returns the saved result.
@@ -60,7 +63,9 @@ $$;
 
 create table public.integration_outbox (
   id uuid primary key default gen_random_uuid(),
-  event_id uuid not null default gen_random_uuid() unique,
+  event_id uuid not null default gen_random_uuid(),
+  -- Given out under the ordering key's lock, so it follows the order messages were queued.
+  queue_no bigint generated always as identity,
   partner text not null
     check (partner in ('finance','workforce','fleet','restaurant','inventory','facilities')),
   delivery_mode text not null default 'live' check (delivery_mode in ('live','mock')),
@@ -84,7 +89,8 @@ create table public.integration_outbox (
   delivered_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint integration_outbox_source_unique unique (partner, event_type, source_table, source_id, source_version),
+  constraint integration_outbox_source_unique unique (partner, delivery_mode, event_type, source_table, source_id, source_version),
+  constraint integration_outbox_event_mode_unique unique (delivery_mode, event_id),
   constraint integration_outbox_lease_pair check ((lease_id is null) = (lease_until is null)),
   constraint integration_outbox_lease_only_delivering check ((status = 'delivering') = (lease_id is not null)),
   constraint integration_outbox_delivered_at check ((status = 'delivered') = (delivered_at is not null)),
@@ -93,9 +99,9 @@ create table public.integration_outbox (
 );
 create index integration_outbox_due_idx on public.integration_outbox (partner, delivery_mode, next_attempt_at)
   where status in ('pending','failed');
-create index integration_outbox_leased_idx on public.integration_outbox (partner, lease_until)
+create index integration_outbox_leased_idx on public.integration_outbox (partner, delivery_mode, lease_until)
   where status = 'delivering';
-create index integration_outbox_order_idx on public.integration_outbox (partner, ordering_key, source_version, created_at)
+create index integration_outbox_order_idx on public.integration_outbox (partner, delivery_mode, ordering_key, source_version, queue_no)
   where ordering_key is not null and status not in ('delivered','superseded');
 create index integration_outbox_status_idx on public.integration_outbox (status, created_at desc);
 
@@ -138,7 +144,7 @@ begin
      or new.source_table is distinct from old.source_table or new.source_id is distinct from old.source_id
      or new.source_version is distinct from old.source_version or new.ordering_key is distinct from old.ordering_key
      or new.occurred_at is distinct from old.occurred_at or new.payload is distinct from old.payload
-     or new.created_at is distinct from old.created_at then
+     or new.queue_no is distinct from old.queue_no or new.created_at is distinct from old.created_at then
     raise exception 'INTEGRATION_OUTBOX_IMMUTABLE';
   end if;
   if old.status in ('delivered','superseded') and new is distinct from old then
@@ -178,9 +184,9 @@ begin
   end if;
   if p_ordering_key is not null then
     -- Serialize every enqueue for one ordering key, then refuse to send a late older version.
-    perform pg_advisory_xact_lock(hashtextextended('integration-outbox:' || p_partner || ':' || p_ordering_key, 0));
+    perform pg_advisory_xact_lock(hashtextextended('integration-outbox:' || p_partner || ':' || p_delivery_mode || ':' || p_ordering_key, 0));
     if exists (select 1 from integration_outbox
-               where partner = p_partner and ordering_key = p_ordering_key
+               where partner = p_partner and ordering_key = p_ordering_key and delivery_mode = p_delivery_mode
                  and source_version > version and status <> 'superseded') then
       initial := 'superseded';
     end if;
@@ -191,7 +197,7 @@ begin
     values (coalesce(p_event_id, gen_random_uuid()), p_partner, p_delivery_mode, p_event_type,
       coalesce(p_schema_version, 1), p_source_table, p_source_id, version, p_ordering_key, p_occurred_at,
       p_payload, initial, case when initial = 'superseded' then 'STALE_VERSION' end)
-    on conflict (partner, event_type, source_table, source_id, source_version) do nothing
+    on conflict (partner, delivery_mode, event_type, source_table, source_id, source_version) do nothing
     returning * into o;
   exception when unique_violation then
     -- A caller-supplied event ID that already names a different message.
@@ -202,11 +208,10 @@ begin
   end if;
 
   select * into o from integration_outbox
-  where partner = p_partner and event_type = p_event_type and source_table = p_source_table
+  where partner = p_partner and event_type = p_event_type and source_table = p_source_table and delivery_mode = p_delivery_mode
     and source_id = p_source_id and source_version = version;
   if o.payload is distinct from p_payload or o.schema_version is distinct from coalesce(p_schema_version, 1)
      or o.ordering_key is distinct from p_ordering_key or o.occurred_at is distinct from p_occurred_at
-     or o.delivery_mode is distinct from p_delivery_mode
      or (p_event_id is not null and o.event_id is distinct from p_event_id) then
     raise exception 'INTEGRATION_OUTBOX_CONFLICT';
   end if;
@@ -230,7 +235,7 @@ begin
 
   with expired as (
     select id, attempts, max_attempts, lease_id, event_type from integration_outbox
-    where partner = p_partner and status = 'delivering' and lease_until <= now()
+    where partner = p_partner and delivery_mode = p_mode and status = 'delivering' and lease_until <= now()
     for update skip locked
   ), logged as (
     insert into integration_delivery_attempts(outbox_id, attempt, lease_id, transport, outcome, resulting_status, error_code)
@@ -240,7 +245,7 @@ begin
   ), audited as (
     insert into audit_logs(user_id, action, entity_type, entity_id, before_data, after_data)
     select null, 'integration_message_parked', 'integration_outbox', id::text,
-      jsonb_build_object('partner', p_partner, 'eventType', event_type, 'attempts', attempts),
+      jsonb_build_object('partner', p_partner, 'mode', p_mode, 'eventType', event_type, 'attempts', attempts),
       jsonb_build_object('status', 'dead', 'errorCode', 'DELIVERY_UNCONFIRMED', 'outcome', 'unconfirmed')
     from expired where attempts >= max_attempts
   )
@@ -255,9 +260,9 @@ begin
     and m.status in ('pending','failed') and m.next_attempt_at <= now()
     and (m.ordering_key is null or not exists (
       select 1 from integration_outbox earlier
-      where earlier.partner = m.partner and earlier.ordering_key = m.ordering_key
+      where earlier.partner = m.partner and earlier.ordering_key = m.ordering_key and earlier.delivery_mode = m.delivery_mode
         and earlier.status not in ('delivered','superseded')
-        and (earlier.source_version, earlier.created_at, earlier.id) < (m.source_version, m.created_at, m.id)))
+        and (earlier.source_version, earlier.queue_no) < (m.source_version, m.queue_no)))
   order by m.next_attempt_at, m.created_at, m.id
   limit 1
   for update of m skip locked;
@@ -300,6 +305,8 @@ begin
   end if;
   if p_outcome <> 'delivered' and p_error_code is null then raise exception 'INTEGRATION_OUTBOX_INVALID'; end if;
 
+  -- Lock first: a repeat that waited for the first finish then sees its saved result.
+  select * into o from integration_outbox where id = p_id for update;
   select * into previous from integration_delivery_attempts where lease_id = p_lease;
   if found then
     -- The lease expired and was logged as unconfirmed: this worker no longer owns the message.
@@ -312,9 +319,7 @@ begin
     return jsonb_build_object('id', p_id, 'saved', true, 'replayed', true,
       'status', previous.resulting_status, 'attempt', previous.attempt);
   end if;
-
-  select * into o from integration_outbox where id = p_id for update;
-  if not found or o.status <> 'delivering' or o.lease_id is distinct from p_lease then
+  if o.id is null or o.status <> 'delivering' or o.lease_id is distinct from p_lease then
     return jsonb_build_object('id', p_id, 'saved', false);
   end if;
   if (o.delivery_mode = 'mock') is distinct from (p_transport like 'mock-%') then
@@ -349,7 +354,7 @@ begin
   if next_status = 'dead' then
     insert into audit_logs(user_id, action, entity_type, entity_id, before_data, after_data)
     values (null, 'integration_message_parked', 'integration_outbox', o.id::text,
-      jsonb_build_object('partner', o.partner, 'eventType', o.event_type, 'attempts', o.attempts),
+      jsonb_build_object('partner', o.partner, 'mode', o.delivery_mode, 'eventType', o.event_type, 'attempts', o.attempts),
       jsonb_build_object('status', 'dead', 'errorCode', code, 'outcome', p_outcome));
   end if;
   return jsonb_build_object('id', o.id, 'saved', true, 'replayed', false, 'status', next_status, 'attempt', o.attempts);

@@ -1,4 +1,4 @@
-// Shared integration outbox (plan Task 31) on a disposable loopback clone, after backend-remediation-db-test.mjs.
+// Shared integration outbox and its review actions (plan Tasks 31 and 34) on a disposable loopback clone, after backend-remediation-db-test.mjs.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { hotelFixture, hotelTestDatabase, rpc } from "./hotel-db-test-helpers.mjs";
@@ -7,6 +7,9 @@ const suite = await hotelTestDatabase();
 const { db } = suite;
 const row = async (sql, args = [], client = db) => (await client.query(sql, args)).rows[0];
 const call = async (name, args, client = db) => (await rpc(client, name, args))[0][name];
+const review = (id, actor, action, extra = {}, client = db) => call("integration_outbox_review", {
+  p_key: randomUUID(), p_id: id, p_actor: actor, p_action: action, p_expected_attempts: 1, p_reason: "Checked with the partner", ...extra,
+}, client);
 
 let failed = false;
 const test = async (name, check) => {
@@ -48,19 +51,81 @@ const audited = async (action, id) => (await row("select count(*)::int n from au
 
 try {
   const people = await hotelFixture(db, 0);
+  people.users.admin = randomUUID();
+  await db.query("insert into user_accounts(id,email,name,role,password_hash,active,account_status) values($1,$2,'Test admin','admin','offline-test-placeholder',true,'active')",
+    [people.users.admin, `${people.tag}-admin@example.invalid`]);
 
-  await test("enqueue is idempotent per source event and conflicts on changed content or mode", async () => {
+  await test("enqueue is idempotent per source event and conflicts on changed content; each mode has its own row", async () => {
     const source = randomUUID();
     const first = await enqueue({ p_source_id: source });
     const again = await enqueue({ p_source_id: source });
     assert.equal(first.replayed, false);
     assert.deepEqual({ ...again, replayed: false }, first);
     await assert.rejects(enqueue({ p_source_id: source, p_payload: { amountMinor: 1 } }), /INTEGRATION_OUTBOX_CONFLICT/);
-    await assert.rejects(enqueue({ p_source_id: source, p_delivery_mode: "live" }), /INTEGRATION_OUTBOX_CONFLICT/);
+    const live = await enqueue({ p_source_id: source, p_delivery_mode: "live", p_event_id: first.eventId });
+    assert.notEqual(live.id, first.id);
+    assert.equal((await enqueue({ p_source_id: source, p_delivery_mode: "live", p_event_id: first.eventId })).id, live.id);
+    await drain("workforce", "live");
     await assert.rejects(enqueue({ p_event_id: first.eventId }), /INTEGRATION_OUTBOX_CONFLICT/);
     assert.notEqual((await enqueue({ p_source_id: source, p_source_version: 2 })).id, first.id, "a new source version is a new message");
     await assert.rejects(enqueue({ p_partner: "bank" }), /check constraint/);
     await drain("workforce");
+  });
+  await test("mock and live ordering stays isolated", async () => {
+    for (const [partner, other, current] of [["facilities", "mock", "live"], ["restaurant", "live", "mock"]]) {
+      await drain(partner, "mock");
+      await drain(partner, "live");
+      const key = `isolation:${randomUUID()}`;
+      await enqueue({ p_partner: partner, p_delivery_mode: other, p_ordering_key: key, p_source_version: 1 });
+      const high = await enqueue({ p_partner: partner, p_delivery_mode: current, p_ordering_key: key, p_source_version: 2 });
+      const late = await enqueue({ p_partner: partner, p_delivery_mode: other, p_ordering_key: key, p_source_version: 1 });
+      assert.equal(late.status, "pending");
+      const lease = randomUUID();
+      assert.equal((await claim(partner, lease, db, current)).id, high.id);
+      await finish(high.id, lease, "delivered", current === "live" ? { p_transport: "live-test" } : {});
+      await drain(partner, "mock");
+      await drain(partner, "live");
+    }
+  });
+
+  await test("an expired lease is only cleaned up by a worker of the same mode", async () => {
+    for (const [mode, other] of [["live", "mock"], ["mock", "live"]]) {
+      await drain("facilities", "mock");
+      await drain("facilities", "live");
+      const { id } = await enqueue({ p_partner: "facilities", p_delivery_mode: mode });
+      const lease = randomUUID();
+      assert.equal((await claim("facilities", lease, db, mode)).id, id);
+      await db.query("update integration_outbox set max_attempts=attempts where id=$1", [id]);
+      await expire(id);
+      const before = await message(id);
+      assert.equal(await claim("facilities", randomUUID(), db, other), null);
+      assert.deepEqual(await message(id), before, `a ${other} worker leaves a ${mode} message untouched`);
+      assert.deepEqual(await attemptsOf(id), []);
+      assert.equal(await audited("integration_message_parked", id), 0);
+      assert.equal(await claim("facilities", randomUUID(), db, mode), null);
+      assert.equal((await message(id)).status, "dead");
+      assert.equal(await audited("integration_message_parked", id), 1);
+    }
+  });
+
+  await test("the ordering lock is taken per mode", async () => {
+    const key = `lock:${randomUUID()}`;
+    const a = await suite.connect();
+    const b = await suite.connect();
+    try {
+      await b.query("set lock_timeout='500ms'");
+      await a.query("begin");
+      await enqueue({ p_ordering_key: key }, a);
+      assert.equal((await enqueue({ p_ordering_key: key, p_delivery_mode: "live" }, b)).status, "pending");
+      await assert.rejects(enqueue({ p_ordering_key: key }, b), error => error.code === "55P03");
+      await a.query("commit");
+      assert.equal((await enqueue({ p_ordering_key: key }, b)).status, "pending");
+    } finally {
+      await a.end();
+      await b.end();
+    }
+    await drain("workforce");
+    await drain("workforce", "live");
   });
 
   await test("M4: text and payload limits are UTF-8 bytes", async () => {
@@ -183,7 +248,7 @@ try {
     await drain("inventory");
   });
 
-  await test("M3/M2: final expiry parks with an audit; requeue needs Admin/Owner, a reason and headroom", async () => {
+  await test("M3/M2: final expiry parks with an audit; retry needs Admin/Owner, a reason and headroom", async () => {
     const { id } = await enqueue({ p_partner: "inventory" });
     await db.query("update integration_outbox set max_attempts=1 where id=$1", [id]);
     await claim("inventory");
@@ -191,17 +256,21 @@ try {
     assert.equal(await claim("inventory"), null);
     assert.equal((await message(id)).status, "dead");
     assert.equal(await audited("integration_message_parked", id), 1);
-    const requeue = (actor, reason = "Mapping fixed") => call("integration_outbox_requeue", { p_id: id, p_actor: actor, p_reason: reason, p_extra_attempts: 2 });
-    await assert.rejects(requeue(people.users.manager), /HOTEL_FORBIDDEN/);
-    await assert.rejects(requeue(people.users.owner, " "), /INTEGRATION_REQUEUE_REASON_REQUIRED/);
-    assert.deepEqual(await requeue(people.users.owner), { id, status: "pending", maxAttempts: 3 });
-    await assert.rejects(requeue(people.users.owner), /INTEGRATION_OUTBOX_NOT_PARKED/);
-    assert.equal((await claim("inventory")).attempt, 2);
+    const retry = (actor, reason = "Mapping fixed") => review(id, actor, "retry", { p_expected_attempts: 1, p_reason: reason });
+    await assert.rejects(retry(people.users.manager), /HOTEL_FORBIDDEN/);
+    await assert.rejects(retry(people.users.owner, " "), /INTEGRATION_REVIEW_REASON_REQUIRED/);
+    const before = await message(id);
+    const saved = await retry(people.users.owner);
+    assert.deepEqual([saved.id, saved.eventId, saved.status, saved.attempts, saved.maxAttempts], [id, before.event_id, "pending", 1, 4]);
+    assert.equal((await attemptsOf(id)).length, 1, "retry sends nothing");
+    await assert.rejects(retry(people.users.owner), /INTEGRATION_OUTBOX_NOT_PARKED/);
+    const again = await claim("inventory");
+    assert.deepEqual([again.attempt, again.eventId], [2, before.event_id]);
     assert.equal(await audited("integration_message_requeued", id), 1);
 
     const capped = await enqueue({ p_partner: "inventory" });
     await db.query("update integration_outbox set status='dead', attempts=100, max_attempts=100 where id=$1", [capped.id]);
-    await assert.rejects(call("integration_outbox_requeue", { p_id: capped.id, p_actor: people.users.owner, p_reason: "Again", p_extra_attempts: 3 }), /INTEGRATION_OUTBOX_ATTEMPT_LIMIT/);
+    await assert.rejects(review(capped.id, people.users.owner, "retry", { p_expected_attempts: 100 }), /INTEGRATION_OUTBOX_ATTEMPT_LIMIT/);
     await assert.rejects(db.query("update integration_outbox set status='pending' where id=$1", [capped.id]), /integration_outbox_waiting_claimable/);
     assert.equal((await message(capped.id)).status, "dead");
   });
@@ -246,6 +315,105 @@ try {
     }
   });
 
+  await test("messages of one key with the same version go out one at a time, in the order they were queued", async () => {
+    // Several in one transaction share a timestamp; only the queue number tells them apart.
+    for (let round = 0; round < 6; round++) {
+      await drain("workforce");
+      const key = `same:${randomUUID()}`;
+      const ids = [];
+      await db.query("begin");
+      for (let i = 0; i < 4; i++) ids.push((await enqueue({ p_ordering_key: key })).id);
+      await db.query("commit");
+      for (const id of ids) {
+        const lease = randomUUID();
+        assert.equal((await claim("workforce", lease)).id, id);
+        assert.equal(await claim("workforce"), null, "the next one waits");
+        await finish(id, lease, "delivered");
+      }
+    }
+    // A transaction that started earlier but queues later still waits behind a message being sent.
+    const key = `same:${randomUUID()}`;
+    const a = await suite.connect();
+    try {
+      await a.query("begin");
+      await a.query("select now()");
+      const first = await enqueue({ p_ordering_key: key });
+      const lease = randomUUID();
+      assert.equal((await claim("workforce", lease)).id, first.id);
+      const second = await enqueue({ p_ordering_key: key }, a);
+      await a.query("commit");
+      assert.equal(await claim("workforce"), null);
+      await finish(first.id, lease, "delivered");
+      assert.equal((await claim("workforce")).id, second.id);
+      await finish(second.id, (await message(second.id)).lease_id, "delivered");
+    } finally {
+      await a.end();
+    }
+  });
+
+  await test("two finishes at once with one lease save one result and both report it", async () => {
+    const { id } = await enqueue();
+    const lease = randomUUID();
+    await claim("workforce", lease);
+    const a = await suite.connect();
+    const b = await suite.connect();
+    try {
+      await a.query("begin");
+      const first = await finish(id, lease, "delivered", {}, a);
+      const waiting = finish(id, lease, "delivered", {}, b);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      await a.query("commit");
+      const second = await waiting;
+      assert.deepEqual([first.saved, first.replayed, second.saved, second.replayed, second.status], [true, false, true, true, "delivered"]);
+      assert.equal((await attemptsOf(id)).length, 1);
+    } finally {
+      await a.end();
+      await b.end();
+    }
+  });
+
+  await test("a finish racing the cleanup of its expired lease leaves one attempt", async () => {
+    const { id } = await enqueue();
+    const lease = randomUUID();
+    await claim("workforce", lease);
+    await expire(id);
+    const a = await suite.connect();
+    const b = await suite.connect();
+    try {
+      await a.query("begin");
+      await claim("workforce", randomUUID(), a);
+      const late = finish(id, lease, "delivered", {}, b);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      await a.query("commit");
+      assert.equal((await late).saved, false);
+      assert.deepEqual((await attemptsOf(id)).map(x => x.outcome), ["unconfirmed"]);
+    } finally {
+      await a.end();
+      await b.end();
+    }
+    await expire(id);
+    await drain("workforce");
+  });
+
+  await test("a parked message's audit row says if it is real or a test", async () => {
+    for (const mode of ["live", "mock"]) {
+      for (const how of ["refused", "expired"]) {
+        await drain("facilities", mode);
+        const { id } = await enqueue({ p_partner: "facilities", p_delivery_mode: mode });
+        const lease = randomUUID();
+        await claim("facilities", lease, db, mode);
+        if (how === "refused") await finish(id, lease, "rejected", { p_transport: mode === "live" ? "live-test" : "mock-test" });
+        else {
+          await db.query("update integration_outbox set max_attempts=attempts where id=$1", [id]);
+          await expire(id);
+          await claim("facilities", randomUUID(), db, mode);
+        }
+        const audit = await row("select before_data->>'mode' mode from audit_logs where action='integration_message_parked' and entity_id=$1", [id]);
+        assert.equal(audit?.mode, mode, how);
+      }
+    }
+  });
+
   await test("M5: the log refuses free text, unknown codes and unsafe references", async () => {
     const { id } = await enqueue({ p_partner: "workforce" });
     const lease = randomUUID();
@@ -258,6 +426,243 @@ try {
     const logged = await row("select error_code,partner_reference,detail from integration_delivery_attempts where outbox_id=$1", [id]);
     assert.deepEqual(logged, { error_code: "REFERENCE_NOT_SAFE", partner_reference: null, detail: { httpStatus: 200 } });
     assert.equal((await message(id)).partner_reference, null);
+  });
+
+  // Parks a new message after one refused attempt. Later messages of the same key then wait behind it.
+  const park = async (extra = {}) => {
+    const mode = extra.p_delivery_mode ?? "mock";
+    const partner = extra.p_partner ?? "workforce";
+    await drain(partner, mode);
+    const { id } = await enqueue({ ...extra, p_partner: partner });
+    const lease = randomUUID();
+    assert.equal((await claim(partner, lease, db, mode)).id, id);
+    assert.equal((await finish(id, lease, "rejected", { p_error_code: "SCHEMA_REJECTED", p_transport: mode === "live" ? "live-test" : "mock-test" })).status, "dead");
+    return id;
+  };
+
+  await test("T34: skip is Owner only, retry is Admin or Owner, and nobody else can do either", async () => {
+    const id = await park();
+    const before = await message(id);
+    for (const role of ["manager", "front_desk", "housekeeping", "accounting", "guest"]) {
+      for (const action of ["retry", "skip"]) await assert.rejects(review(id, people.users[role], action), /HOTEL_FORBIDDEN/, `${role} ${action}`);
+    }
+    await assert.rejects(review(id, people.users.admin, "skip"), /HOTEL_FORBIDDEN/);
+    await assert.rejects(review(id, null, "skip"), /HOTEL_FORBIDDEN/);
+    const former = (await hotelFixture(db, 0)).users.owner;
+    await db.query("update user_accounts set active=false, account_status='inactive' where id=$1", [former]);
+    for (const action of ["retry", "skip"]) await assert.rejects(review(id, former, action), /HOTEL_FORBIDDEN/, `inactive owner ${action}`);
+    const recovering = (await hotelFixture(db, 0)).users.owner;
+    const used = await park();
+    const key = { p_key: randomUUID() };
+    await review(used, recovering, "skip", key);
+    await db.query("update user_accounts set recovery_required=true where id=$1", [recovering]);
+    for (const action of ["retry", "skip"]) await assert.rejects(review(id, recovering, action), /HOTEL_FORBIDDEN/, `recovering owner ${action}`);
+    await assert.rejects(review(used, recovering, "skip", key), /HOTEL_FORBIDDEN/, "a removed user cannot replay an old request");
+    await assert.rejects(review(id, people.users.owner, "delete"), /INTEGRATION_OUTBOX_INVALID/);
+    await assert.rejects(review(randomUUID(), people.users.owner, "skip"), /INTEGRATION_OUTBOX_NOT_FOUND/);
+    assert.deepEqual(await message(id), before);
+    assert.equal((await review(id, people.users.admin, "retry")).status, "pending");
+  });
+
+  await test("T34: a skipped message is kept, audited, never delivered and never changed again", async () => {
+    const id = await park();
+    const saved = await review(id, people.users.owner, "skip");
+    assert.deepEqual([saved.status, saved.attempts, saved.heldBack], ["skipped", 1, 0]);
+    const after = await message(id);
+    assert.deepEqual([after.status, after.delivered_at, after.last_error], ["skipped", null, "SCHEMA_REJECTED"]);
+    const audit = await row("select user_id,before_data,after_data from audit_logs where action='integration_message_skipped' and entity_id=$1", [id]);
+    assert.deepEqual(audit, { user_id: people.users.owner,
+      before_data: { status: "dead", partner: "workforce", mode: "mock", eventType: "test.event", attempts: 1, lastError: "SCHEMA_REJECTED" },
+      after_data: { status: "skipped", attempts: 1, maxAttempts: 8, heldBack: 0, reason: "Checked with the partner" } });
+    for (const action of ["retry", "skip"]) await assert.rejects(review(id, people.users.owner, action), /INTEGRATION_OUTBOX_NOT_PARKED/);
+    await assert.rejects(db.query("update integration_outbox set status='pending' where id=$1", [id]), /INTEGRATION_OUTBOX_SKIPPED/);
+    await assert.rejects(db.query("update integration_outbox set last_error=null where id=$1", [id]), /INTEGRATION_OUTBOX_SKIPPED/);
+    await assert.rejects(db.query("delete from integration_outbox where id=$1", [id]), /INTEGRATION_OUTBOX_IMMUTABLE/);
+    const waiting = await enqueue();
+    await assert.rejects(db.query("update integration_outbox set status='skipped' where id=$1", [waiting.id]), /INTEGRATION_OUTBOX_NOT_PARKED/);
+    assert.equal((await claim("workforce")).id, waiting.id, "the skipped one is never claimed");
+    await finish(waiting.id, (await message(waiting.id)).lease_id, "delivered");
+  });
+
+  await test("T34: Finance messages cannot be skipped in either mode, but can be retried", async () => {
+    for (const mode of ["live", "mock"]) {
+      const id = await park({ p_partner: "finance", p_delivery_mode: mode });
+      await assert.rejects(review(id, people.users.owner, "skip"), /INTEGRATION_OUTBOX_FINANCE_SKIP_BLOCKED/);
+      await assert.rejects(db.query("update integration_outbox set status='skipped' where id=$1", [id]), /integration_outbox_finance_not_skipped/);
+      assert.equal((await review(id, people.users.owner, "retry")).status, "pending");
+      await drain("finance", mode);
+    }
+  });
+
+  await test("T34: a repeated request replays its result; changed content or an old screen is refused", async () => {
+    const id = await park();
+    const key = { p_key: randomUUID() };
+    await assert.rejects(review(id, people.users.owner, "retry", { p_expected_attempts: 0 }), /INTEGRATION_OUTBOX_STALE/);
+    await assert.rejects(review(id, people.users.owner, "retry", { p_key: null }), /IDEMPOTENCY_REQUIRED/);
+    const first = await review(id, people.users.owner, "retry", key);
+    assert.deepEqual(await review(id, people.users.owner, "retry", key), first);
+    for (const [actor, action, extra] of [["owner", "retry", { p_reason: "Another reason" }], ["owner", "retry", { p_expected_attempts: 2 }], ["owner", "skip", {}], ["admin", "retry", {}]]) {
+      await assert.rejects(review(id, people.users[actor], action, { ...key, ...extra }), /IDEMPOTENCY_CONFLICT/);
+    }
+    assert.equal(await audited("integration_message_requeued", id), 1);
+    // The message fails and parks again: the first screen no longer matches.
+    const lease = randomUUID();
+    await claim("workforce", lease);
+    await finish(id, lease, "rejected", { p_error_code: "SCHEMA_REJECTED" });
+    await assert.rejects(review(id, people.users.owner, "skip"), /INTEGRATION_OUTBOX_STALE/);
+    assert.equal((await message(id)).status, "dead");
+    assert.deepEqual(await review(id, people.users.owner, "retry", key), first, "an old replay changes nothing");
+    assert.equal((await message(id)).status, "dead");
+
+    // A double click: both requests run at once and make one change.
+    const both = { p_key: randomUUID(), p_expected_attempts: 2 };
+    const a = await suite.connect();
+    const b = await suite.connect();
+    try {
+      const [one, two] = await Promise.all([review(id, people.users.owner, "skip", both, a), review(id, people.users.owner, "skip", both, b)]);
+      assert.deepEqual(one, two);
+      assert.equal(await audited("integration_message_skipped", id), 1);
+    } finally {
+      await a.end();
+      await b.end();
+    }
+  });
+
+  await test("T34: concurrent retry and skip have exactly one winner", async () => {
+    for (const [first, second] of [["retry", "skip"], ["skip", "retry"]]) {
+      const id = await park();
+      const a = await suite.connect();
+      const b = await suite.connect();
+      try {
+        await a.query("begin");
+        const won = await review(id, people.users.owner, first, {}, a);
+        let settled = false;
+        const lost = review(id, people.users.owner, second, {}, b).then(() => "won", error => error.message).finally(() => { settled = true; });
+        await new Promise(resolve => setTimeout(resolve, 300));
+        assert.equal(settled, false, "the second action waits for the row");
+        await a.query("commit");
+        assert.match(await lost, /INTEGRATION_OUTBOX_NOT_PARKED/);
+        assert.equal((await message(id)).status, won.status);
+        assert.equal(await audited("integration_message_requeued", id) + await audited("integration_message_skipped", id), 1);
+      } finally {
+        await a.end();
+        await b.end();
+      }
+    }
+  });
+
+  await test("T34: without an audit row nothing changes", async () => {
+    const id = await park();
+    const before = await message(id);
+    await db.query("alter table audit_logs add constraint t34_block_audit check (action not in ('integration_message_requeued','integration_message_skipped')) not valid");
+    try {
+      for (const action of ["retry", "skip"]) {
+        const key = randomUUID();
+        await assert.rejects(review(id, people.users.owner, action, { p_key: key }), /t34_block_audit/);
+        assert.deepEqual(await message(id), before);
+        assert.equal(await row("select 1 x from hotel_operation_requests where id=$1", [key]), undefined);
+      }
+    } finally {
+      await db.query("alter table audit_logs drop constraint t34_block_audit");
+    }
+    assert.equal((await review(id, people.users.owner, "skip")).status, "skipped");
+  });
+
+  await test("T34: a skip releases only the next message of its key; a late older version is still superseded", async () => {
+    const key = `skip:${randomUUID()}`;
+    const add = (version, extra = {}) => enqueue({ p_ordering_key: key, p_source_version: version, ...extra });
+    const id = await park({ p_ordering_key: key, p_source_version: 3 });
+    const v4 = await add(4);
+    const v5 = await add(5);
+    await add(6, { p_delivery_mode: "live" });
+    await add(6, { p_partner: "facilities" });
+    assert.equal(await claim("workforce"), null, "both wait behind the parked message");
+    assert.equal((await review(id, people.users.owner, "skip")).heldBack, 2, "same partner and mode only");
+    const lease = randomUUID();
+    assert.equal((await claim("workforce", lease)).id, v4.id);
+    assert.equal(await claim("workforce"), null, "version 5 waits for version 4");
+    await finish(v4.id, lease, "delivered");
+    assert.equal((await claim("workforce")).id, v5.id);
+
+    const lone = `skip:${randomUUID()}`;
+    const last = await park({ p_partner: "restaurant", p_ordering_key: lone, p_source_version: 3 });
+    await review(last, people.users.owner, "skip");
+    assert.equal((await enqueue({ p_partner: "restaurant", p_ordering_key: lone, p_source_version: 2 })).status, "superseded");
+    assert.equal((await enqueue({ p_partner: "restaurant", p_ordering_key: lone, p_source_version: 4 })).status, "pending");
+    await drain("facilities");
+    await drain("restaurant");
+    await drain("workforce", "live");
+  });
+
+  await test("T34: a retry puts the parked message ahead of the later ones", async () => {
+    const key = `retry:${randomUUID()}`;
+    const id = await park({ p_partner: "facilities", p_ordering_key: key, p_source_version: 1 });
+    const v2 = await enqueue({ p_partner: "facilities", p_ordering_key: key, p_source_version: 2 });
+    assert.equal((await review(id, people.users.admin, "retry")).heldBack, 1);
+    const lease = randomUUID();
+    assert.equal((await claim("facilities", lease)).id, id);
+    assert.equal(await claim("facilities"), null);
+    await finish(id, lease, "delivered");
+    assert.equal((await claim("facilities")).id, v2.id);
+  });
+
+  await test("T34: a retry near the ceiling stops at 100 tries", async () => {
+    for (const [attempts, max] of [[96, 99], [98, 100], [99, 100]]) {
+      const id = await park();
+      await db.query("update integration_outbox set attempts=$2, max_attempts=100 where id=$1", [id, attempts]);
+      assert.equal((await review(id, people.users.owner, "retry", { p_expected_attempts: attempts })).maxAttempts, max);
+    }
+    const id = await park();
+    await db.query("update integration_outbox set attempts=100, max_attempts=100 where id=$1", [id]);
+    await assert.rejects(review(id, people.users.owner, "retry", { p_expected_attempts: 100 }), /INTEGRATION_OUTBOX_ATTEMPT_LIMIT/);
+  });
+
+  await test("T34: a late older version is superseded while the newer one is parked", async () => {
+    const key = `parked:${randomUUID()}`;
+    await park({ p_ordering_key: key, p_source_version: 5 });
+    assert.equal((await enqueue({ p_ordering_key: key, p_source_version: 4 })).status, "superseded");
+  });
+
+  await test("T34: the history is the saved attempts only, newest first, up to 20", async () => {
+    const id = await park();
+    for (let attempt = 2; attempt <= 22; attempt++) {
+      await review(id, people.users.owner, "retry", { p_expected_attempts: attempt - 1 });
+      const lease = randomUUID();
+      assert.equal((await claim("workforce", lease)).id, id);
+      await finish(id, lease, "rejected", { p_error_code: "SCHEMA_REJECTED" });
+    }
+    const parked = (await call("integration_outbox_overview", { p_mode: "mock" })).parked.find(item => item.id === id);
+    assert.equal(parked.attempts, 22);
+    assert.deepEqual(parked.history.map(entry => entry.attempt), Array.from({ length: 20 }, (_, i) => 22 - i));
+  });
+
+  await test("T34: the overview keeps real and test messages apart and returns no payload", async () => {
+    const overview = mode => call("integration_outbox_overview", { p_mode: mode });
+    const partnerIn = (view, partner) => view.partners.find(item => item.partner === partner)?.counts ?? {};
+    await enqueue({ p_partner: "inventory", p_delivery_mode: "live", p_event_type: "test.real" });
+    const liveBefore = await overview("live");
+    const mockBefore = await overview("mock");
+    const key = `overview:${randomUUID()}`;
+    const source = randomUUID();
+    const id = await park({ p_partner: "inventory", p_ordering_key: key, p_source_id: source, p_payload: { secretNote: "do-not-show" } });
+    await enqueue({ p_partner: "inventory", p_ordering_key: key, p_source_version: 2 });
+    const mock = await overview("mock");
+    assert.deepEqual(await overview("live"), liveBefore, "test messages never show with the real ones");
+    assert.equal(liveBefore.partners.find(item => item.partner === "inventory").last.eventType, "test.real");
+    assert.equal(partnerIn(mock, "inventory").dead, (partnerIn(mockBefore, "inventory").dead ?? 0) + 1);
+    assert.equal(mock.partners.find(item => item.partner === "inventory").last.status, "pending");
+    const parked = mock.parked.find(item => item.id === id);
+    const { finishedAt } = parked.history[0];
+    assert.ok(finishedAt && parked.parkedAt);
+    assert.deepEqual(parked, { id, eventId: (await message(id)).event_id, partner: "inventory", eventType: "test.event",
+      source: { table: "test_sources", id: source, version: 1 }, attempts: 1, maxAttempts: 8, lastError: "SCHEMA_REJECTED",
+      parkedAt: parked.parkedAt, heldBack: 1, history: [{ attempt: 1, outcome: "rejected", errorCode: "SCHEMA_REJECTED", finishedAt }] });
+    assert.doesNotMatch(JSON.stringify(mock), /payload|do-not-show/);
+    await assert.rejects(overview("all"), /INTEGRATION_OUTBOX_INVALID/);
+    await review(id, people.users.owner, "skip");
+    assert.equal(partnerIn(await overview("mock"), "inventory").skipped, (partnerIn(mockBefore, "inventory").skipped ?? 0) + 1);
+    await drain("inventory");
+    await drain("inventory", "live");
   });
 
   // A refund request, drawer close and day close each fire one finance_handoffs producer trigger.
@@ -335,14 +740,18 @@ try {
         assert.equal((await row("select has_table_privilege($1,$2,'select') allowed", [role, `public.${table}`])).allowed, false);
       }
     }
-    for (const privilege of ["insert", "update", "delete"]) {
-      assert.equal((await row("select has_table_privilege('service_role','public.integration_outbox',$1) allowed", [privilege])).allowed, false);
+    for (const table of ["integration_outbox", "integration_delivery_attempts"]) {
+      for (const privilege of ["insert", "update", "delete", "truncate"]) {
+        assert.equal((await row("select has_table_privilege('service_role',$1,$2) allowed", [`public.${table}`, privilege])).allowed, false);
+      }
     }
     assert.equal((await row("select has_table_privilege('service_role','public.integration_outbox','select') allowed")).allowed, true);
     const open = await db.query(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'integration_%'
       and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute')
         or not has_function_privilege('service_role',p.oid,'execute'))`);
     assert.deepEqual(open.rows, []);
+    assert.equal((await row("select count(*)::int n from pg_proc where proname='integration_outbox_requeue'")).n, 0, "no retry without a request key");
+    assert.deepEqual((await db.query("select relname from pg_class where relname in ('integration_outbox','integration_delivery_attempts') and not relrowsecurity")).rows, []);
     const definers = await db.query(`select p.proname from pg_proc p where p.pronamespace='public'::regnamespace and p.proname like 'integration_%'
       and not coalesce(p.proconfig::text,'') like '%search_path=public%'`);
     assert.deepEqual(definers.rows, []);
@@ -351,7 +760,12 @@ try {
       await client.query("set role service_role");
       assert.equal((await enqueue({ p_partner: "workforce" }, client)).status, "pending");
       await assert.rejects(client.query("insert into integration_outbox(partner,event_type,source_table,source_id,occurred_at,payload) values('workforce','test.event','x','y',now(),'{}')"), /permission denied/);
+      await assert.rejects(client.query("update integration_outbox set status='skipped'"), /permission denied/);
+      assert.ok((await call("integration_outbox_overview", { p_mode: "live" }, client)).partners);
+      await assert.rejects(review(randomUUID(), people.users.owner, "skip", {}, client), /INTEGRATION_OUTBOX_NOT_FOUND/);
       await client.query("reset role; set role authenticated");
+      await assert.rejects(review(randomUUID(), people.users.owner, "skip", {}, client), /permission denied/);
+      await assert.rejects(call("integration_outbox_overview", { p_mode: "live" }, client), /permission denied/);
       await assert.rejects(enqueue({ p_partner: "workforce" }, client), /permission denied/);
     } finally {
       await client.end();

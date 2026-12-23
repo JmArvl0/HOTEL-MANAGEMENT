@@ -1,5 +1,12 @@
 # Current Status
 
+## Local and uncommitted: Task 34, integration queue panel (2026-12-21)
+
+Same worktree and branch as Task 31. Adds Integration Status for Admin and Owner, retry and Owner-only skip for messages
+that stopped. Migration `20261221040000_integration_outbox_review` is NOT applied anywhere hosted. Mock transports only;
+Finance stays disconnected. `20261221010000_transportation_follow_up_log` was copied in unchanged because it is already
+applied live. Details: [[2026-12-21 - Task 34 Integration Queue]].
+
 ## Local branch only: Task 31, shared integration outbox (2026-12-21)
 
 Branch `task-31-integration-outbox`, committed locally and NOT pushed. Migration `20261221030000_integration_outbox`

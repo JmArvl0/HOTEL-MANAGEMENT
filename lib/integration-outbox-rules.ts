@@ -1,15 +1,15 @@
 import { z } from "zod";
 
 /**
- * Client-safe rules for the shared integration outbox (plan Task 31,
- * migration 20261221030000). The database is authoritative for state; these
+ * Client-safe rules for the shared integration outbox (plan Tasks 31 and 34,
+ * migrations 20261221030000 and 20261221040000). The database is authoritative for state; these
  * pure helpers mirror its limits in UTF-8 bytes, choose retry delays, define
  * the receiver's deduplication identity and keep logs to an allowlist.
  */
 export const INTEGRATION_PARTNERS = ["finance", "workforce", "fleet", "restaurant", "inventory", "facilities"] as const;
 export type IntegrationPartner = (typeof INTEGRATION_PARTNERS)[number];
 
-export const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "failed", "dead", "superseded"] as const;
+export const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "failed", "dead", "superseded", "skipped"] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
 /** 'live' messages are real; 'mock' rows exist only when enqueued as such, for mock transports. */
@@ -144,4 +144,75 @@ export function statusAfter(outcome: TransportResult["outcome"], attempt: number
   if (outcome === "delivered") return "delivered";
   if (outcome === "rejected" || attempt >= maxAttempts) return "dead";
   return "failed";
+}
+
+/**
+ * What the Owner or Admin decides for a parked message (integration_outbox_review).
+ * `expectedAttempts` is the count on their screen, so an old screen is refused.
+ */
+export const reviewSchema = z.object({
+  action: z.enum(["retry", "skip"]),
+  reason: z.string().trim().min(3).max(500),
+  expectedAttempts: z.number().int().min(0).max(100),
+  idempotencyKey: z.string().uuid(),
+}).strict();
+export type ReviewAction = z.infer<typeof reviewSchema>["action"];
+
+/** The database refuses the same cases: INTEGRATION_OUTBOX_FINANCE_SKIP_BLOCKED and INTEGRATION_OUTBOX_ATTEMPT_LIMIT. */
+export const canSkipPartner = (partner: string) => partner !== "finance";
+export const canRetryAgain = (attempts: number) => attempts < 100;
+
+/** integration_outbox_overview, for one delivery mode. Never contains a payload. */
+export type OutboxOverview = {
+  partners: {
+    partner: IntegrationPartner;
+    counts: Partial<Record<OutboxStatus, number>>;
+    last: { eventType: string; status: OutboxStatus; createdAt: string };
+  }[];
+  /** The oldest 100. */
+  parked: ParkedMessage[];
+};
+export type ParkedMessage = {
+  id: string; eventId: string; partner: IntegrationPartner; eventType: string;
+  source: { table: string; id: string; version: number };
+  attempts: number; maxAttempts: number; lastError: string | null; parkedAt: string; heldBack: number;
+  /** Newest first, up to 20. */
+  history: { attempt: number; outcome: TransportResult["outcome"] | "unconfirmed"; errorCode: string | null; finishedAt: string }[];
+};
+
+export function countStatus(overview: OutboxOverview, status: OutboxStatus): number {
+  return overview.partners.reduce((sum, partner) => sum + (partner.counts[status] ?? 0), 0);
+}
+
+export const PARTNER_LABELS: Record<IntegrationPartner, string> = {
+  finance: "Finance", workforce: "Workforce", fleet: "Fleet", restaurant: "Restaurant", inventory: "Inventory", facilities: "Facilities",
+};
+
+export const STATUS_LABELS: Record<OutboxStatus, string> = {
+  pending: "Waiting", delivering: "Sending", delivered: "Delivered", failed: "Trying again", dead: "Needs review",
+  superseded: "Replaced by a newer version", skipped: "Skipped",
+};
+
+/** The last problem in plain words. Unknown codes never reach the screen as codes. */
+const PROBLEMS: Record<DeliveryErrorCode, string> = {
+  DELIVERY_FAILED: "The message could not be delivered.",
+  DELIVERY_UNCERTAIN: "We don't know if the partner received it.",
+  DELIVERY_TIMEOUT: "The partner took too long to answer. It may have received the message.",
+  DELIVERY_UNCONFIRMED: "Sending stopped before a result was saved. The partner may have received the message.",
+  PARTNER_UNAVAILABLE: "The partner's system was not available.",
+  RATE_LIMITED: "The partner asked us to slow down.",
+  AUTH_FAILED: "The partner did not accept our sign-in.",
+  SCOPE_FORBIDDEN: "The partner does not allow us to send this message.",
+  SCHEMA_REJECTED: "The partner did not accept the message format.",
+  MAPPING_MISSING: "The partner is missing a matching code or record.",
+  STATE_CONFLICT: "The partner's record is in a state that blocks this message.",
+  IDEMPOTENCY_CONFLICT: "The partner already has a different message with the same ID.",
+  REFERENCE_NOT_SAFE: "The partner's reference could not be saved.",
+};
+export const problemText = (code: string | null) => PROBLEMS[errorCode(code)];
+
+/** "trip.booked" reads as "Trip booked" and "finance_handoff.cash_shift" as "Cash shift". */
+export function readableName(value: string): string {
+  const words = value.replace(/^[a-z]+_handoff\./, "").replace(/[._]/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

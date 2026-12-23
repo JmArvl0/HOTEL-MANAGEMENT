@@ -1,0 +1,26 @@
+/* Integration status: only what the shared approval list does not already cover. */
+.integration-status-note { max-width: 72ch; margin: 0 0 14px; font-size: 14px; line-height: 1.55; }
+.integration-status .haven-error-alert { margin-bottom: 14px; }
+.app-shell .integration-status > .data-panel { margin: 0 0 20px; }
+.app-shell .integration-status > .data-panel > .panel-heading { margin: 0; padding: 16px 20px; }
+.integration-status .approval-row-main h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.integration-status .approval-row-actions .muted { margin: 0; text-align: right; line-height: 1.45; }
+.integration-status-partner { display: grid; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--st-border-color, var(--line)); }
+.integration-status-partner:last-child { border-bottom: 0; }
+.integration-status-counts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; }
+.integration-status-counts dt { font-size: 12px; opacity: .72; }
+.integration-status-counts dd { margin: 3px 0 0; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.integration-status-details summary { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; font-size: 13px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.integration-status-details summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.integration-status-details p { margin: 0 0 6px; }
+.integration-status-details code { font-size: 12px; overflow-wrap: anywhere; }
+.integration-status-details ol { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.7; }
+.app-shell .integration-status .page-header-actions .btn, .app-shell .integration-status .haven-error-action .btn { min-height: 44px; }
+.app-shell .integration-status .haven-error-dismiss, .app-shell .integration-status-dialog .modal-close { min-width: 44px; min-height: 44px; }
+/* White on the shared danger red is 3.8:1. This button is final, so its label must read clearly. */
+.app-shell .integration-status-dialog .btn-danger { background: var(--color-red-700) !important; border-color: var(--color-red-700) !important; }
+@media (max-width: 640px) {
+  .app-shell .integration-status > .data-panel > .panel-heading { padding: 16px; }
+  .integration-status-partner { padding: 16px; }
+  .integration-status .approval-row-actions .muted { flex-basis: 100%; text-align: left; }
+}
