@@ -17,12 +17,10 @@ const ROLE_NAMES: Partial<Record<Role, string>> = { front_desk: "Front Desk", ho
 
 function SummaryPeek({ role, module, state, recommendation, factsCount, analyzedAt, open, onOpen }: { role: Role; module: string; state: ViewState; recommendation: string | null | undefined; factsCount: number; analyzedAt?: string | null; open: boolean; onOpen: () => void }) {
   const [dismissed, setDismissed] = useState(false);
-  if (open || dismissed) return null;
-  const hasRecommendation = Boolean(recommendation);
-  const headline = recommendation || (state === "loading" ? "Checking guidance" : state === "unavailable" ? "Guidance is unavailable" : state === "stale" ? "Earlier analysis is outdated" : "No recommendation yet");
-  const supportingText = state === "loading" ? "Checking available HAVEN facts and stored guidance." : state === "unavailable" ? factsCount ? "Open the module record to review current facts." : "Open HAVEN AI to check the module record." : state === "stale" ? "Check current HAVEN records before acting." : state === "absent" ? "Open HAVEN AI to review facts or ask a question." : null;
-  const factSummary = state === "loading" ? "Checking HAVEN facts" : state === "unavailable" && !factsCount ? "HAVEN facts unavailable" : `${factsCount} HAVEN ${factsCount === 1 ? "fact" : "facts"} available`;
-  const analyzedSummary = analyzedAt ? `Analyzed ${new Date(analyzedAt).toLocaleString()}` : hasRecommendation ? "Analysis time unavailable" : "No analysis yet";
+  // The card covers part of the page, so it opens by itself only when it has guidance to show.
+  if (open || dismissed || !recommendation) return null;
+  const factSummary = `${factsCount} HAVEN ${factsCount === 1 ? "fact" : "facts"} available`;
+  const analyzedSummary = analyzedAt ? `Analyzed ${new Date(analyzedAt).toLocaleString()}` : "Analysis time unavailable";
   return <section className="haven-ai-placement-peek haven-ai-placement-peek--live" aria-label="HAVEN AI summary" data-state={state}>
     <div className="haven-ai-peek-title">
       <div className="haven-ai-peek-brand"><Sparkles size={22} aria-hidden="true" /><div className="haven-ai-peek-brand-copy"><strong>HAVEN AI</strong><small>{ROLE_NAMES[role] ?? role} · {module}</small></div></div>
@@ -30,10 +28,10 @@ function SummaryPeek({ role, module, state, recommendation, factsCount, analyzed
     </div>
     <div className="haven-ai-peek-body">
       <span className="haven-ai-peek-status">{state === "current" ? "Guidance ready" : VIEW_LABELS[state]}</span>
-      <div className="haven-ai-peek-message"><strong>{headline}</strong>{supportingText&&<p>{supportingText}</p>}</div>
+      <div className="haven-ai-peek-message"><strong>{recommendation}</strong></div>
       <div className="haven-ai-peek-meta"><span><Database size={16} aria-hidden="true" />{factSummary}</span><span><Clock3 size={16} aria-hidden="true" />{analyzedSummary}</span></div>
     </div>
-    <button type="button" className="haven-ai-peek-action" onClick={onOpen}>{hasRecommendation ? "Open recommendation" : "Open guidance details"}<ArrowRight size={17} aria-hidden="true" /></button>
+    <button type="button" className="haven-ai-peek-action" onClick={onOpen}>Open recommendation<ArrowRight size={17} aria-hidden="true" /></button>
   </section>;
 }
 
@@ -54,6 +52,10 @@ export default function HavenAiDrawer({ role, module, open: controlledOpen, onOp
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const panelRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  // Guidance is refreshed every minute only while someone is reading it.
+  const openNow = useRef(open);
+  useEffect(() => { openNow.current = open; }, [open]);
+
   useEffect(() => {
     if (!placement) return;
     const key = `${role}:${module}`;
@@ -71,7 +73,7 @@ export default function HavenAiDrawer({ role, module, open: controlledOpen, onOp
         .catch(() => { if (!signal.aborted) { setData(null); setErrorState({ key, message: "Current guidance could not be loaded. Hotel modules remain available." }); } });
     };
     load();
-    const interval = window.setInterval(() => { if (document.visibilityState !== "hidden") load(); }, 60_000);
+    const interval = window.setInterval(() => { if (openNow.current && document.visibilityState !== "hidden") load(); }, 60_000);
     window.addEventListener("focus", load);
     return () => { controller?.abort(); window.clearInterval(interval); window.removeEventListener("focus", load); };
   }, [role, module, placement]);
