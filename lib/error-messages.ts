@@ -7,7 +7,15 @@ export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replac
 
 export const GROUP_PAYMENT_PENDING_MESSAGE = "These rooms share one unpaid online payment. Cancel all rooms together.";
 
+export const EARLIER_STEP_FAILED_MESSAGE = "The step before this one was not saved. Close this and check it first.";
+
+export const PAYMENT_SETTING_CHANGED_MESSAGE = "Someone else changed this setting. Close this and check the current state.";
+export const POLICY_CHANGED_MESSAGE = "Someone else changed the policies. The latest values are shown now. Check them, then save again.";
+
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  [PAYMENT_SETTING_CHANGED_MESSAGE]: PAYMENT_SETTING_CHANGED_MESSAGE,
+  [POLICY_CHANGED_MESSAGE]: POLICY_CHANGED_MESSAGE,
+  [EARLIER_STEP_FAILED_MESSAGE]: EARLIER_STEP_FAILED_MESSAGE,
   "This record is being sent to Finance right now. Wait a minute, then try again.": "This record is being sent to Finance right now. Wait a minute, then try again.",
   "This message is no longer in the list. Refresh and try again.": "This message is no longer in the list. Refresh and try again.",
   "This message was already handled. The list shows its latest state.": "This message was already handled. The list shows its latest state.",

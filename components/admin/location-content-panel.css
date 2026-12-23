@@ -28,7 +28,7 @@
   height:clamp(260px,36cqi,456px); width:100%; isolation:isolate;
   background:radial-gradient(var(--si-line) 1px,transparent 1px) 0 0/20px 20px,var(--si-soft);
 }
-.explore-chart .leaflet-control-attribution { color:#243447; background:white; font-size:11px; }
+.explore-chart .leaflet-control-attribution { color:#243447; background:white; font-size:12px; }
 .explore-chart .leaflet-control-attribution a { color:#17458a; }
 .explore-chart .explore-tooltip { font:600 13px/1.35 var(--font-sans),sans-serif; max-width:145px; overflow:hidden; text-overflow:ellipsis; border:0; border-radius:7px; box-shadow:0 2px 8px #14223a20; background:var(--si-paper); color:var(--si-ink); }
 .explore-chart .leaflet-control-scale-line { background:#fffffff0; color:#243447; border-color:#39465a; font-size:12px; }

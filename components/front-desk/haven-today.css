@@ -34,7 +34,7 @@
   margin: -2px 0 -2px -4px; color: var(--si-muted); background: transparent; border-radius: 9px;
 }
 .ht-actions { flex-wrap: wrap; }
-.ht-actions kbd { color: var(--si-muted); font-weight: 510; font-family: inherit; font-size: 11px; }
+.ht-actions kbd { color: var(--si-muted); font-weight: 510; font-family: inherit; font-size: 12px; }
 .ht-workspace .ht-search { color: var(--si-muted); }
 .ht-grid { display: grid; grid-template-columns: minmax(0,1.62fr) minmax(310px,1fr); gap: 16px; align-items: start; }
 .ht-column { min-width: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; }
@@ -85,7 +85,7 @@
 
 .ht-agenda { background: linear-gradient(140deg, var(--ht-green), transparent 48%), var(--si-paper); }
 .ht-agenda h3 {
-  padding: 12px var(--ht-gap) 4px; font-size: 11px; font-weight: 650; text-transform: uppercase;
+  padding: 12px var(--ht-gap) 4px; font-size: 12px; font-weight: 650; text-transform: uppercase;
   color: var(--si-muted); letter-spacing: .07em; display: flex; align-items: center; gap: 8px;
 }
 .ht-agenda h3.ht-now { color: var(--si-green); }

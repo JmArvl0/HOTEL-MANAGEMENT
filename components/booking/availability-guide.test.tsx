@@ -149,19 +149,19 @@ describe("AvailabilityGuide", () => {
 });
 
 describe("choose-dates source contracts", () => {
-  const results = readFileSync("components/booking/room-results.tsx", "utf8");
+  const results = readFileSync("components/booking/room-list.tsx", "utf8");
   const guide = readFileSync("components/booking/availability-guide.tsx", "utf8");
   const css = readFileSync("app/guest-booking.css", "utf8");
 
   it("routes browse cards through the shared button and keeps room selection explicit", () => {
     expect(results).toContain("ChooseDatesButton");
     expect(results).toContain("Choose this type");
-    expect(results).not.toContain("hrefFor(room.name)}>Choose dates");
+    expect(results).not.toContain("href={href}>Choose dates");
   });
 
   it("keeps View Details and the photo viewer on their own actions", () => {
     expect(results).toContain("RoomDetailsButton");
-    expect(results).toContain("RoomPhotoTrigger");
+    expect(results).toContain("RoomPhotoLightbox");
     expect(guide).not.toContain("RoomDetailsButton");
     expect(guide).not.toContain("RoomPhotoTrigger");
   });

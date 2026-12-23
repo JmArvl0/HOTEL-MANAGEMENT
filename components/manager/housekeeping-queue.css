@@ -38,6 +38,6 @@
 .room-requests button { margin-left: auto; }
 @container staff-inbox (max-width: 759px) {
   .app-shell .room-checklist label { min-height: 44px; }
-  .room-care .room-progress { gap: 5px; font-size: 11px; }
+  .room-care .room-progress { gap: 5px; font-size: 12px; }
   .room-requests button { width: 100%; }
 }

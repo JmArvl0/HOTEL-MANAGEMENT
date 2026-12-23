@@ -1,12 +1,7 @@
 /* @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import {
-  formatSessionCountdown,
-  SessionExpiryGuard,
-  sessionCountdownLabel,
-  sessionCountdownTone,
-} from "@/components/auth/session-expiry-guard";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { formatSessionCountdown, SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 
 const signOut = vi.fn();
 vi.mock("next-auth/react", () => ({ signOut: (...args: unknown[]) => signOut(...args) }));
@@ -15,36 +10,55 @@ afterEach(() => {
   cleanup();
   signOut.mockReset();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("SessionExpiryGuard", () => {
-  it("uses the compact approved formats and warning states", () => {
-    expect(formatSessionCountdown(((7 * 60 + 42) * 60 + 15) * 1000)).toBe("07:42:15");
-    expect(formatSessionCountdown((24 * 60 + 35) * 1000)).toBe("24:35");
-    expect(sessionCountdownTone(6 * 60_000)).toBe("normal");
-    expect(sessionCountdownTone(5 * 60_000)).toBe("warning");
-    expect(sessionCountdownTone(60_000)).toBe("critical");
-  });
+  const answer = (status: number, body: unknown) => vi.fn(async (url: string, init?: RequestInit) =>
+    init?.method === "POST" ? Response.json(body, { status }) : Response.json({ data: {} }));
+  const soon = (ms: number) => new Date(Date.now() + ms).toISOString();
 
-  it("shows only the time while exposing a non-live accessible label", () => {
+  it("stays out of the way until the last five minutes", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-21T04:00:00.000Z"));
-    render(<SessionExpiryGuard expiresAt="2026-09-21T04:24:35.000Z" />);
+    const { container } = render(<SessionExpiryGuard expiresAt="2026-09-21T04:06:00.000Z" />);
+    expect(container.textContent).toBe("");
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(container.textContent).toContain("You will be signed out in 5:00");
+    expect(screen.getByRole("status").textContent).toBe("You will be signed out in 5 minutes.");
+    expect([formatSessionCountdown(65_000), formatSessionCountdown(9_000), formatSessionCountdown(-1)]).toEqual(["1:05", "0:09", "0:00"]);
+  });
 
-    const timer = screen.getByLabelText("Session expires in 24 minutes and 35 seconds.");
-    expect(timer.getAttribute("aria-live")).toBe("off");
-    expect(timer.textContent).toBe("24:35");
-    expect(screen.queryByText(/Session:|remaining|Time left/i)).toBeNull();
-    expect(sessionCountdownLabel((24 * 60 + 35) * 1000)).toBe("Session expires in 24 minutes and 35 seconds.");
+  it("keeps the person signed in with one tap", async () => {
+    vi.stubGlobal("fetch", answer(200, { data: { expiresAt: soon(1_800_000) } }));
+    render(<SessionExpiryGuard expiresAt={soon(120_000)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    await waitFor(() => expect(screen.queryByText(/You will be signed out/)).toBeNull());
+  });
+
+  it("says when it did not work, and lets the person try again", async () => {
+    vi.stubGlobal("fetch", answer(503, { error: "down" }));
+    render(<SessionExpiryGuard expiresAt={soon(120_000)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Check your connection");
+    expect((screen.getByRole("button", { name: "Stay signed in" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("does not promise more time when the sign-in reached its limit", async () => {
+    vi.stubGlobal("fetch", answer(200, { data: { expiresAt: soon(120_000) } }));
+    render(<SessionExpiryGuard expiresAt={soon(120_000)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Stay signed in" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Save your work");
+    expect(screen.queryByRole("button", { name: "Stay signed in" })).toBeNull();
   });
 
   it("hides the guest timer but still blocks access on expiry", () => {
     vi.useFakeTimers();
-    const { container } = render(<SessionExpiryGuard showCountdown={false} expiresAt={new Date(Date.now() + 1800000).toISOString()} />);
-    expect(container.querySelector(".session-countdown")).toBeNull();
-    act(() => vi.advanceTimersByTime(1800000));
+    const { container } = render(<SessionExpiryGuard showWarning={false} expiresAt={new Date(Date.now() + 240000).toISOString()} />);
+    expect(container.querySelector(".session-warning")).toBeNull();
+    act(() => vi.advanceTimersByTime(240000));
     expect(screen.getByText("Session expired")).toBeTruthy();
-    expect(container.querySelector(".session-countdown")).toBeNull();
+    expect(container.querySelector(".session-warning")).toBeNull();
   });
 
   it("blocks the application after expiry and offers only sign-in recovery", () => {
@@ -61,29 +75,17 @@ describe("SessionExpiryGuard", () => {
     expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login" });
   });
 
-  it("shows a subtle policy-off indicator while the cookie policy is off", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-21T04:00:00.000Z"));
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ data: { cookieEnabled: false } }) })));
-    try {
-      render(<SessionExpiryGuard expiresAt="2026-09-21T04:24:35.000Z" />);
-      await vi.waitFor(() => expect(screen.getByLabelText("Cookie policy is disabled. Sessions do not expire.")).toBeTruthy());
-      expect(screen.getByText("Policy off")).toBeTruthy();
-      expect(screen.queryByRole("alertdialog", { name: "Session expired" })).toBeNull();
-    } finally {
-      vi.unstubAllGlobals();
-    }
+  it("never warns or blocks while the cookie policy is off", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { cookieEnabled: false } })));
+    const { container } = render(<SessionExpiryGuard expiresAt={soon(-1000)} />);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(container.textContent).toBe("");
   });
 
   it("keeps counting when the policy flag cannot be read (fail open)", async () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-09-21T04:00:00.000Z"));
     vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    try {
-      render(<SessionExpiryGuard expiresAt="2026-09-21T04:24:35.000Z" />);
-      await vi.waitFor(() => expect(screen.getByLabelText("Session expires in 24 minutes and 35 seconds.")).toBeTruthy());
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    render(<SessionExpiryGuard expiresAt={soon(120_000)} />);
+    await act(async () => {});
+    expect(screen.getByRole("status")).toBeTruthy();
   });
 });

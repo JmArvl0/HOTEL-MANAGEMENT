@@ -1,4 +1,5 @@
 import { hotelToday } from "@/lib/booking";
+import { timeOf } from "@/lib/shift-time";
 import { readAllRows } from "@/lib/read-all-rows";
 import type { supabase as supabaseClient } from "@/lib/supabase";
 import type { Role } from "@/lib/types";
@@ -21,7 +22,9 @@ export const PREVENTIVE_SOON_DAYS = 7;
 
 export type HomeOrder = {
   id: string; room: string | null; issue: string; category: string; priority: string; status: OpenStatus;
-  ageDays: number; arrivalToday: boolean; occupied: boolean; blocksRoom: boolean; mine: boolean; unassigned: boolean;
+  ageDays: number; arrivalToday: boolean;
+  /** "15:00" when the arriving guest gave a time. */
+  arrivalTime: string | null; occupied: boolean; blocksRoom: boolean; mine: boolean; unassigned: boolean;
 };
 export type HomeService = { id: string; name: string; place: string | null; dueDate: string; days: number };
 export type RepeatRoom = { room: string; category: string; orders: number; lastAt: string; open: number };
@@ -43,7 +46,7 @@ export type MaintenanceHome = {
 export type MaintenanceSource = {
   orders: { id: string; room_id: string | null; room_number: string | null; target_label: string | null; issue: string; category: string | null; priority: string | null;
     status: string; serviceability_impact: string | null; assigned_user_id: string | null; created_at: string }[];
-  arrivals: { room_id: string | null; room_number: string | null }[];
+  arrivals: { room_id: string | null; room_number: string | null; expected_arrival?: string | null }[];
   occupiedRooms: { id: string; number: string }[];
   rooms?: { number: string; floor: number }[];
   assets: { id: string; name: string; room_number: string | null; location: string | null; next_service_date: string | null }[] | null;
@@ -62,12 +65,16 @@ export function buildMaintenanceHome(source: MaintenanceSource, { today, actorId
   const touches = (ids: Set<string>, numbers: Set<string>, order: MaintenanceSource["orders"][number]) =>
     order.room_id ? ids.has(order.room_id) : Boolean(order.room_number && numbers.has(order.room_number));
 
+  const arrivalTime = (order: MaintenanceSource["orders"][number]) => source.arrivals
+    .filter(row => order.room_id && row.room_id ? row.room_id === order.room_id : Boolean(order.room_number) && row.room_number === order.room_number)
+    .map(row => timeOf(row.expected_arrival)).filter(time => time !== null).sort()[0] ?? null;
+
   const open = source.orders.filter(order => (OPEN_ORDER_STATUSES as readonly string[]).includes(order.status));
   const orders: HomeOrder[] = open.map(order => ({
     id: order.id, room: order.room_number ?? order.target_label ?? null, issue: order.issue, category: categoryOf(order.category),
     priority: order.priority && order.priority in PRIORITY_RANK ? order.priority : "normal", status: order.status as OpenStatus,
     ageDays: Math.max(0, daysBetween(dayOf(order.created_at, zone), today)),
-    arrivalToday: touches(arrivingIds, arrivingNumbers, order), occupied: touches(occupiedIds, occupiedNumbers, order),
+    arrivalToday: touches(arrivingIds, arrivingNumbers, order), arrivalTime: arrivalTime(order), occupied: touches(occupiedIds, occupiedNumbers, order),
     blocksRoom: order.serviceability_impact === "blocked" || order.serviceability_impact === "out_of_service",
     mine: order.assigned_user_id === actorId, unassigned: !order.assigned_user_id,
   }));
@@ -120,7 +127,7 @@ export async function loadMaintenanceHome(db: Client, actorId: string): Promise<
   const [orders, arrivals, rooms, assets] = await Promise.all([
     readAllRows<MaintenanceSource["orders"][number]>(() => db.from("maintenance_orders").select(fields)
       .or(`status.in.(${OPEN_ORDER_STATUSES.join(",")}),created_at.gte.${since}`)),
-    readAllRows<MaintenanceSource["arrivals"][number] & { id: string }>(() => db.from("reservations").select("id,room_id,room_number")
+    readAllRows<MaintenanceSource["arrivals"][number] & { id: string }>(() => db.from("reservations").select("id,room_id,room_number,expected_arrival")
       .in("status", ["pending", "confirmed"]).eq("check_in", today)),
     readAllRows<{ id: string; number: string; floor: number; status: string; administratively_active: boolean }>(() => db.from("rooms").select("id,number,floor,status,administratively_active")),
     // The legacy equipment register may be missing on older databases: then the section is hidden.

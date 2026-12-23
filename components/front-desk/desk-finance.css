@@ -271,7 +271,7 @@
 .desk-guidance strong { color: #855008; }
 .desk-guidance[data-clear="true"] { background: #eaf6f0; }
 .desk-guidance[data-clear="true"] strong { color: #11664c; }
-.desk-receipt .receipt-stamp { font-size: 11px; }
+.desk-receipt .receipt-stamp { font-size: 12px; }
 .desk-receipt .receipt-balance strong { font-size: 16px; }
 .front-desk-shell .toast-stack .toast-card.success .toast-icon { border-radius: 50%; }
 .haven-modal-portal .desk-actions .btn { white-space: normal; line-height: 1.35; }

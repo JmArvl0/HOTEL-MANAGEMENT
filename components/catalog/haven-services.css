@@ -3,7 +3,7 @@
 .hs .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hs .hs-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; border: 1px solid var(--si-line); border-radius: 12px; background: var(--si-soft); }
 .hs .hs-tabs button { min-height: 36px; padding: 0 20px; border: 0; border-radius: 9px; background: none; font-size: 13px; font-weight: 600; color: var(--si-muted); white-space: nowrap; }
-.hs .hs-tabs button[aria-selected=true] { background: var(--si-paper); color: var(--si-fg); box-shadow: var(--st-shadow-xs); }
+.hs .hs-tabs button:is([aria-selected=true], [aria-pressed=true]) { background: var(--si-paper); color: var(--si-fg); box-shadow: var(--st-shadow-xs); }
 .hs .hs-hero { flex-direction: row; align-items: center; justify-content: space-between; gap: 18px; padding: 18px 26px; }
 .hs .hs-hero .gv-total { margin-bottom: 0; }
 .hs .hs-hero dl { display: flex; gap: 12px; margin: 0; }

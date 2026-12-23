@@ -1,7 +1,7 @@
+import { clockText, guestText, timeOf } from "@/lib/shift-time";
 import type { RecordItem } from "@/lib/types";
 
 // What the Housekeeper Home shows, derived only from rows the Housekeeping role already loads.
-const hotelTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const hotelDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
 const clock = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
 const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric" });
@@ -31,17 +31,15 @@ export function priorityReasons(task: RecordItem, now: Date): PriorityReason[] {
   const reasons: PriorityReason[] = [];
   const today = hotelDay.format(now);
   const arrival = typeof task.next_arrival === "string" ? task.next_arrival : null;
-  const time = typeof task.next_arrival_time === "string" ? task.next_arrival_time.match(/^([01]\d|2[0-3]):[0-5]\d/)?.[0] : undefined;
+  const time = timeOf(task.next_arrival_time);
   if (arrival) {
-    const day = arrival === today ? "today" : shortDay.format(new Date(`${arrival}T12:00:00+08:00`));
-    const at = time ? `, ${clock.format(new Date(`${arrival}T${time}:00+08:00`))}` : "";
-    const overdue = arrival === today && time !== undefined && time < hotelTime.format(now);
-    reasons.push(overdue ? { text: `Overdue: guest was expected ${day}${at}`, tone: "overdue" }
-      : { text: `Next guest arrives ${day}${at}`, tone: arrival === today ? "attention" : "info" });
+    const day = shortDay.format(new Date(`${arrival}T12:00:00+08:00`));
+    const text = arrival === today ? guestText(time, now) : `Next guest arrives ${day}${time ? `, ${clockText(time, now)}` : ""}`;
+    reasons.push({ text, tone: arrival !== today ? "info" : text.startsWith("Guest was") ? "overdue" : "attention" });
     if (task.next_arrival_early === true) reasons.push({ text: "Early arrival, before standard check-in", tone: "attention" });
   }
   if (task.service_outcome === "late_service") reasons.push({ text: "Guest asked for late service", tone: "attention" });
-  if (task.task_type === "reclean") reasons.push({ text: inspectionReason(task) ? "Re-clean after failed inspection" : "Re-clean requested", tone: "attention" });
+  if (task.task_type === "reclean") reasons.push({ text: inspectionReason(task) ? `Last check found: ${inspectionReason(task)}` : "Needs another clean", tone: "attention" });
   const note = String((task.service_outcome === "late_service" && task.service_outcome_note) || task.notes || "").trim();
   if (note && note !== GENERATED_NOTE && !note.startsWith(INSPECTION_NOTE)) reasons.push({ text: `Note: ${note}`, tone: "info" });
   if (!reasons.length) reasons.push({ tone: "info", text: task.priority === "urgent" ? "Marked urgent" : task.priority === "high" ? "Marked high priority"
@@ -91,3 +89,12 @@ const MAINTENANCE_SUPPLY = /maintenance|engineering|spare|tool|hardware|equipmen
 export const lowSupplies = (inventory: RecordItem[]) => inventory
   .filter(item => !MAINTENANCE_SUPPLY.test(String(item.category ?? "")) && Number(item.quantity) <= Number(item.reorder_point))
   .sort((a, b) => Number(a.quantity) / (Number(a.reorder_point) || 1) - Number(b.quantity) / (Number(b.reorder_point) || 1) || String(a.name).localeCompare(String(b.name)));
+
+export type RoomLook = "ready" | "inspect" | "cleaning" | "dirty" | "held" | "guest";
+/** How close a room is to its next guest. The room record decides, never the task list alone. */
+export function roomLook(room: RecordItem): RoomLook {
+  if (room.board_state === "out_of_service" || room.status === "maintenance") return "held";
+  if (room.status === "occupied") return "guest";
+  if (room.housekeeping === "clean") return "ready";
+  return room.housekeeping === "inspection" ? "inspect" : room.housekeeping === "cleaning" ? "cleaning" : "dirty";
+}

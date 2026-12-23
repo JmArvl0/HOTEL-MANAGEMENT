@@ -40,7 +40,7 @@
   font-weight: 720;
 }
 .guest-directory .guest-avatar { border-radius: 50%; background: var(--gm-selected); color: var(--gm-accent); }
-.guest-directory-id { display: block; font-size: 11px; margin-top: 3px; }
+.guest-directory-id { display: block; font-size: 12px; margin-top: 3px; }
 .guest-directory .si-copy .guest-loyalty { background: none; color: var(--gm-muted); font-weight: 480; box-shadow: none; padding: 0; min-height: 0; }
 .guest-directory .si-entry { padding-block: 9px; }
 .guest-loyalty { display: inline-flex; align-items: center; font-size: 12px; font-weight: 620; color: var(--gm-muted); }
@@ -56,7 +56,7 @@
   --flag-tone: var(--gm-success);
   display: inline-block; padding: 3px 6px; border-radius: 5px;
   background: color-mix(in srgb,var(--flag-tone) 11%,var(--gm-surface)); color: var(--flag-tone);
-  font-size: 11px; font-weight: 670;
+  font-size: 12px; font-weight: 670;
 }
 .guest-flag[data-tone=danger] { --flag-tone: var(--gm-danger); }
 .guest-flag[data-tone=confirmed] { --flag-tone: var(--gm-accent); }

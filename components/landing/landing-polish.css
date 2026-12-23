@@ -179,9 +179,6 @@
   /* The header is fixed on phones, so Top only covered card actions here. */
   .hotel-home .landing-back-to-top { display: none; }
 }
-@media (max-width: 480px) {
-  .hotel-home .landing-nav .brand small { font-size: 11px; letter-spacing: .02em; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .hotel-home :is(.coast-button, .coast-room-action, .location-directions, .location-guide-toggle, .hotel-dining-note, .hotel-faq-shortcuts a, .hotel-faq-support-actions a, .coast-room-photo-hint):active { transform: none; }

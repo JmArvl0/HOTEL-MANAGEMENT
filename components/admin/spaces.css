@@ -18,6 +18,7 @@
 .hs-review > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:8px; padding-bottom:12px; border-bottom:1px solid var(--st-border-color); }
 .hs-review span,.hs-validation { color:var(--st-text-secondary); font-size:14px; }
 .hs-review b { font-weight:550; }
+.hs-gallery .empty p { color:var(--si-muted); }
 .hs-gallery .catalog-cards { padding:0; grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr)); }
 .hs-gallery .catalog-card { background:var(--si-paper); border:1px solid var(--si-line); border-radius:16px; color:var(--si-fg); box-shadow:var(--st-shadow-xs); min-width:0; }
 .hs-gallery .catalog-card-media { background:var(--si-soft); }

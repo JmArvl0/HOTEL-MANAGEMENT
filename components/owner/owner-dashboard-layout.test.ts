@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const dashboard = readFileSync("components/owner/owner-dashboard-client.tsx", "utf8");
-const paymentSettings = readFileSync("components/owner/payment-settings-panel.tsx", "utf8");
 const theme = readFileSync("app/staff-theme.css", "utf8");
 
 describe("Owner executive workspace layout", () => {
@@ -20,13 +19,9 @@ describe("Owner executive workspace layout", () => {
     expect(oversight).toContain("<RiskExplorer");
   });
 
-  it("keeps payment configuration on the shared Owner grammar", () => {
-    expect(paymentSettings).toContain('className="owner-payment-settings"');
-    expect(paymentSettings).toContain("PageHeader");
-    expect(paymentSettings).toContain('variant="default"');
-    expect(paymentSettings).toContain("DepositMethodSwitch");
-    expect(paymentSettings).toContain("data-panel owner-panel");
-    expect(paymentSettings).toContain("OwnerTablePanel");
+  it("opens the self-loading policy and payment pages without waiting for executive records", () => {
+    const dashboard = readFileSync("components/owner/owner-dashboard-client.tsx", "utf8");
+    for (const page of ['<HotelPolicies role="owner"', "<PaymentSettingsPanel"]) expect(dashboard.indexOf(page)).toBeLessThan(dashboard.indexOf("Loading executive records"));
   });
 
   it("collapses dense executive grids without horizontal page overflow", () => {

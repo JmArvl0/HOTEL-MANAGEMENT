@@ -5,7 +5,7 @@
 // Security workspace uses local request samples.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { normalizeRoleCapabilities, PolicyView, RolesView, RoomsView } from "./admin-dashboard-client";
+import { normalizeRoleCapabilities, RolesView, RoomsView } from "./admin-dashboard-client";
 import { SecurityConfigView, PolicyReview } from "@/components/security/haven-security";
 import { PasswordResetAuditView } from "@/components/security/reset-inbox";
 import type { RecordItem } from "@/lib/types";
@@ -97,40 +97,6 @@ describe("RoomsView", () => {
     const search = screen.getByLabelText("Search rooms");
     const firstSelect = document.querySelector(".hs-tools .haven-select-trigger")!;
     expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-});
-
-describe("PolicyView", () => {
-  it("groups the raw policy columns into labeled, formatted sections", () => {
-    render(<PolicyView item={policy} edit={() => {}} />);
-    expect(screen.getByRole("heading", { name: "Locale and daily schedule" })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: "Cancellation and refunds" })).toBeTruthy();
-    // Human labels, not snake_case; values formatted (time, boolean, percent).
-    expect(screen.getByText("Check-in time")).toBeTruthy();
-    expect(screen.queryByText("check_in_time")).toBeNull();
-    expect(screen.getByText("14:00")).toBeTruthy();
-    expect(screen.getByText("Valid ID required at check-in")).toBeTruthy();
-    expect(screen.getAllByText("Yes").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText("Partial refund rate")).toBeTruthy();
-    expect(screen.getByText("30%")).toBeTruthy();
-    // The version and update stamp are surfaced, and the edit CTA stays.
-    expect(screen.getByText(/Version 3 · updated/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Update policy" })).toBeTruthy();
-  });
-
-  it("keeps unknown schema keys visible under Additional settings", () => {
-    render(<PolicyView item={{ ...policy, future_flag: true } as RecordItem} edit={() => {}} />);
-    expect(screen.getByRole("heading", { name: "Additional settings" })).toBeTruthy();
-    expect(screen.getByText("Future flag")).toBeTruthy();
-  });
-
-  it("offers a scoped edit per RPC-covered card and none for read-only cards", () => {
-    const seen: (string | undefined)[] = [];
-    render(<PolicyView item={{ ...policy, future_flag: true } as RecordItem} edit={(_x, group) => { seen.push(group); }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Edit Locale and daily schedule" }));
-    fireEvent.click(screen.getByRole("button", { name: "Edit Cancellation and refunds" }));
-    expect(seen).toEqual(["Locale and daily schedule", "Cancellation and refunds"]);
-    expect(screen.queryByRole("button", { name: "Edit Additional settings" })).toBeNull();
   });
 });
 

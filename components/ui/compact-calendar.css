@@ -20,7 +20,7 @@
   text-align: left;
   letter-spacing: normal;
 }
-:where(html.theme-light) :is(.hc-popover, .hc-calendar), .stay-planner .hc-calendar {
+:where(html.theme-light) :is(.hc-popover, .hc-calendar), .public-editor .hc-calendar {
   --hc-paper: #fff;
   --hc-ink: #101b30;
   --hc-muted: #53637a;

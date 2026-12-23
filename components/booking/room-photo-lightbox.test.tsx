@@ -62,14 +62,14 @@ beforeEach(() => {
 describe("card photo trigger", () => {
   it("renders a button (never a booking link) over the card photo", () => {
     render(<RoomResults rooms={[room]} hrefFor={() => "#book-form"} />);
-    const trigger = screen.getByRole("button", { name: "Open Deluxe King photo gallery" });
+    const trigger = screen.getByRole("button", { name: "Open Deluxe King photo 1 of 3" });
     expect(trigger.tagName).toBe("BUTTON");
     expect(trigger.closest("a")).toBeNull();
   });
 
   it("opens the fullscreen viewer with the cover photo first", () => {
     render(<RoomResults rooms={[room]} hrefFor={() => "#book-form"} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open Deluxe King photo gallery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Deluxe King photo 1 of 3" }));
     const dialog = screen.getByRole("dialog", { name: "Deluxe King photo gallery" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
     const img = screen.getByAltText("Deluxe King room photo 1");
@@ -79,7 +79,7 @@ describe("card photo trigger", () => {
 
   it("falls back to stock photography when the room has no DB photos", () => {
     render(<RoomResults rooms={[{ ...room, photos: [] }]} hrefFor={() => "#book-form"} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open Deluxe King photo gallery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Deluxe King photo 1 of 3" }));
     expect(screen.getByText("Deluxe King · Photo 1 of 3")).toBeTruthy();
   });
 });
@@ -217,7 +217,7 @@ describe("close, focus, and background", () => {
 
   it("moves focus into the viewer and returns it to the trigger", () => {
     render(<RoomResults rooms={[room]} hrefFor={() => "#book-form"} />);
-    const trigger = screen.getByRole("button", { name: "Open Deluxe King photo gallery" });
+    const trigger = screen.getByRole("button", { name: "Open Deluxe King photo 1 of 3" });
     trigger.focus();
     fireEvent.click(trigger);
     expect(document.activeElement?.getAttribute("aria-label")).toBe("Close photo viewer");
@@ -287,18 +287,10 @@ describe("lightbox presentation contracts", () => {
 });
 
 describe("card hover overlay regression", () => {
-  it("never styles the trigger hint with an opaque light block", () => {
-    const portal = read("app/guest-booking.css");
-    expect(portal).not.toMatch(/\.available-room-image span\{[^}]*background:#fff/);
-    // The availability chip keeps its explicit scoped rule.
-    expect(portal).toContain(".available-room-image .room-availability-chip{");
-  });
-
-  it("keeps the full-photo trigger transparent with a subtle dark hover tint", () => {
+  it("keeps the full-photo trigger transparent", () => {
     const css = read("components/booking/room-details.css");
     expect(css).toContain("inset: 0;");
     expect(css).toContain("background: transparent; cursor: zoom-in;");
-    expect(css).toContain("rgba(0, 0, 0, 0.14)");
     expect(css).not.toMatch(/\.room-photo-open[^{]*\{[^}]*background:\s*#fff/);
   });
 
@@ -309,15 +301,14 @@ describe("card hover overlay regression", () => {
     expect(css).toContain("transform 0.18s ease");
   });
 
-  it("scales the card photo barely and kills the motion under reduced motion", () => {
+  it("kills the motion under reduced motion", () => {
     const css = read("components/booking/room-details.css");
-    expect(css).toContain("transform: scale(1.02);");
-    expect(css).toContain(".room-photo-open, .room-photo-open-hint, .available-room-image img { transition: none; }");
+    expect(css).toContain(".room-photo-open, .room-photo-open-hint { transition: none; }");
   });
 
   it("keeps the whole card photo clickable into the existing viewer", () => {
     render(<RoomResults rooms={[room]} hrefFor={() => "#book-form"} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open Deluxe King photo gallery" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Deluxe King photo 1 of 3" }));
     expect(screen.getByRole("dialog", { name: "Deluxe King photo gallery" })).toBeTruthy();
     expect(screen.getByAltText("Deluxe King room photo 1").getAttribute("src")).toBe(PHOTOS[0]);
   });

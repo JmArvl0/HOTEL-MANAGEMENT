@@ -1,0 +1,10 @@
+/* A short history of who changed a setting, and why. Sits inside the shared staff card. */
+.past-changes { margin: 0; padding: 0; list-style: none; }
+.past-changes li { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding-bottom: 20px; }
+.past-changes li:last-child { padding-bottom: 0; }
+.past-changes li:not(:last-child)::before { content: ""; position: absolute; top: 38px; bottom: 4px; left: 16px; width: 2px; background: var(--si-line); }
+.past-changes li > span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--si-soft); box-shadow: inset 0 0 0 1px var(--si-line); color: var(--si-muted); }
+.past-changes strong { display: block; font-size: 15px; font-weight: 610; line-height: 1.4; overflow-wrap: anywhere; }
+.past-changes :is(p, time) { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--si-muted); }
+.past-changes p { overflow-wrap: anywhere; }
+.past-changes-none { display: flex; align-items: center; gap: 10px; margin: 0; color: var(--si-muted); }

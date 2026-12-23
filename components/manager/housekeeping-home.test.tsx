@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { priorityReasons, withRequestProgress } from "@/lib/housekeeping-home";
+import type { ArrivalsToday } from "@/lib/housekeeping-arrivals";
+import type { RecordItem } from "@/lib/types";
+import HousekeepingHome from "./housekeeping-home";
+
+const NOW = new Date("2026-12-12T02:00:00Z"); // 10:00 AM in Manila
+const TODAY = "2026-12-12";
+const task = (overrides: Record<string, unknown> = {}) => ({
+  id: "t1", room_number: "101", room_floor: 1, task_type: "checkout_cleaning", status: "assigned", priority: "normal",
+  assigned_user_id: "me", maintenance_blocked: false, created_at: "2026-12-12T00:00:00Z", notes: null, ...overrides,
+}) as unknown as RecordItem;
+const request = (overrides: Record<string, unknown> = {}) => ({
+  id: "g1", request: "Extra towels", department: "housekeeping", approval_status: "approved", status: "open",
+  due_at: null, created_at: "2026-12-12T00:00:00Z", ...overrides,
+}) as unknown as RecordItem;
+const item = (overrides: Record<string, unknown> = {}) => ({
+  id: "i1", name: "Bath towels", category: "Linen", quantity: 4, reorder_point: 20, unit: "pcs", ...overrides,
+}) as unknown as RecordItem;
+const requestTask = (overrides: Record<string, unknown> = {}) => task({ id: "rt1", room_number: "205", task_type: "guest_request", guest_request_id: "g1", ...overrides });
+
+type Feeds = { tasks?: RecordItem[]; requests?: RecordItem[] | null; inventory?: RecordItem[] | null; rooms?: RecordItem[]; arrivals?: ArrivalsToday; progress?: { status: number; body: unknown } };
+const onOpenTasks = vi.fn();
+const room = (number: string, overrides: Record<string, unknown> = {}) => ({ id: `r-${number}`, number, floor: 1, type: "Deluxe", status: "available", housekeeping: "dirty", administratively_active: true, board_state: "dirty", ...overrides }) as unknown as RecordItem;
+async function show({ tasks = [task()], requests = [], inventory = [], rooms = [room("101")], arrivals = { arrivals: [], withoutRoom: 0 }, progress = { status: 200, body: { data: {} } } }: Feeds) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (init?.method === "POST") return Response.json(progress.body, { status: progress.status });
+    const rows = url.includes("guest_requests") ? requests : url.includes("inventory") ? inventory : url.includes("arrivals") ? arrivals : url.includes("/rooms") ? rooms : tasks;
+    return rows ? Response.json({ data: rows }) : Response.json({ error: "Unavailable" }, { status: 500 });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  render(<HousekeepingHome userId="me" staffName="Ana Cruz" onOpenTasks={onOpenTasks} onScan={vi.fn()} />);
+  await screen.findByRole("region", { name: "Do this now" });
+  await waitFor(() => expect(screen.queryByText("Loading rooms…")).toBeNull());
+  return fetchMock;
+}
+const section = (name: string) => screen.findByRole("region", { name });
+const posts = (mock: Awaited<ReturnType<typeof show>>) => mock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => [String(url), JSON.parse(String(init!.body))]);
+const click = (name: string | RegExp, inside: ReturnType<typeof within> | typeof screen = screen) => fireEvent.click(inside.getByRole("button", { name }));
+
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); onOpenTasks.mockClear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+describe("Housekeeping home", () => {
+  it("puts the started room first and says why it matters", async () => {
+    await show({ tasks: [task({ id: "t2", room_number: "102", priority: "urgent" }), task({ status: "in_progress", next_arrival: TODAY, next_arrival_time: "14:00" })] });
+    const now = within(await section("Do this now"));
+    expect(now.getByText("101")).toBeTruthy();
+    expect(now.getByText("Guest arrives 2:00 PM, in 4 hr")).toBeTruthy();
+    expect(now.getByText("room 102")).toBeTruthy();
+  });
+
+  it("starts at once, then holds a finished room until the undo time or the next step", async () => {
+    const mock = await show({ tasks: [task({ status: "in_progress" }), task({ id: "t2", room_number: "102" })] });
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    click("Finish room 101");
+    expect(await screen.findByText("Room 101 finished")).toBeTruthy();
+    expect(posts(mock)).toEqual([]);
+    click("Undo");
+    expect(await screen.findByRole("button", { name: "Finish room 101" })).toBeTruthy();
+    expect(posts(mock)).toEqual([]);
+    click("Finish room 101");
+    fireEvent.click(await screen.findByRole("button", { name: "Start room 102" }));
+    await waitFor(() => expect(posts(mock)).toEqual([
+      ["/api/housekeeping/tasks/t1/complete", { checklist: { bed_and_linen: true, bathroom: true, amenities: true, safety_check: true } }],
+      ["/api/housekeeping/tasks/t2/start", {}]]));
+  });
+
+  it("sends a held step when the person leaves the page", async () => {
+    const mock = await show({ tasks: [task({ status: "completed", inspection_status: "pending", assigned_user_id: "other", room_status: "available" })] });
+    click("Pass, room is ready");
+    await screen.findByRole("button", { name: "Undo" });
+    cleanup();
+    await waitFor(() => expect(posts(mock)[0]).toEqual(["/api/housekeeping/tasks/t1/inspect", { result: "passed", idempotencyKey: expect.any(String) }]));
+  });
+
+  it("asks before finishing with unticked checks, and sends them as not done", async () => {
+    const mock = await show({ tasks: [task({ status: "in_progress" })] });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bathroom" }));
+    click("Finish room 101");
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getAllByRole("listitem").map(row => row.textContent)).toEqual(["Bed and linen", "Amenities", "Final safety check"]);
+    click("Finish anyway", dialog);
+    await screen.findByRole("button", { name: "Undo" });
+    cleanup();
+    await waitFor(() => expect(posts(mock)[0][1]).toEqual({ checklist: { bed_and_linen: false, bathroom: true, amenities: false, safety_check: false } }));
+  });
+
+  it("counts readiness from the room, for every arrival, even without a task", async () => {
+    await show({ tasks: [task()], rooms: [room("101"), room("102", { housekeeping: "clean", board_state: "available" }), room("103", { housekeeping: "clean", board_state: "out_of_service" })],
+      arrivals: { arrivals: [{ room: "102", time: "14:00" }, { room: "101", time: "15:00" }, { room: "103", time: null }], withoutRoom: 2 } });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("1 of 3 arriving rooms ready");
+    const rooms = await section("Rooms today");
+    expect(rooms.textContent).toContain("With Maintenance");
+    expect(rooms.textContent).toContain("2 more arrivals have no room yet");
+    expect(screen.getByText("Next guest 3:00 PM")).toBeTruthy();
+  });
+
+  it("sends an occupied room's check nowhere, and a failed check needs a reason", async () => {
+    const checked = { status: "completed", inspection_status: "pending", assigned_user_id: "other" };
+    const mock = await show({ tasks: [task({ ...checked, room_status: "available" }), task({ ...checked, id: "t2", room_number: "102", room_status: "occupied" })] });
+    expect((await section("Do this now")).textContent).not.toContain("102");
+    click("Needs another clean");
+    const dialog = within(await screen.findByRole("dialog"));
+    click("Send back for cleaning", dialog);
+    expect(await dialog.findByText("Write a short note first.")).toBeTruthy();
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Hair in the drain" } });
+    click("Send back for cleaning", dialog);
+    await waitFor(() => expect(posts(mock)).toEqual([["/api/housekeeping/tasks/t1/inspect", { result: "failed", reason: "Hair in the drain", idempotencyKey: expect.any(String) }]]));
+  });
+
+  it("keeps the note and reuses the key when a report could not be confirmed", async () => {
+    const mock = await show({ progress: { status: 503, body: { error: "down" } } });
+    click("Report a problem");
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Light is out" } });
+    click("Send to Maintenance", dialog);
+    await dialog.findByRole("alert");
+    click("Send to Maintenance", dialog);
+    await waitFor(() => expect(posts(mock)).toHaveLength(2));
+    expect(posts(mock)[0]).toEqual(posts(mock)[1]);
+    expect((dialog.getByRole("textbox") as HTMLTextAreaElement).value).toBe("Light is out");
+  });
+
+  it("starts and completes my own guest requests through the progress route", async () => {
+    const mock = await show({ tasks: [requestTask()], requests: [request()] });
+    expect(screen.getByRole("heading", { name: "Extra towels" })).toBeTruthy();
+    click("Start request");
+    await waitFor(() => expect(posts(mock)).toEqual([["/api/guest-requests/g1/progress", { action: "start" }]]));
+  });
+
+  it("shows the server's reason when a request cannot be completed", async () => {
+    const mock = await show({ tasks: [requestTask()], requests: [request({ status: "in_progress" })], progress: { status: 409, body: { error: "Not enough stock. Nothing was completed; correct the count or replenish before fulfillment." } } });
+    click("Mark as done");
+    expect((await screen.findByRole("alert")).textContent).toContain("Not enough stock");
+    expect(posts(mock)).toEqual([["/api/guest-requests/g1/progress", { action: "complete" }]]);
+  });
+
+  it("leaves out other workers', other departments', unapproved and closed requests", async () => {
+    await show({
+      tasks: [requestTask({ assigned_user_id: "other" }), ...["g2", "g3", "g4"].map(id => requestTask({ id: `t-${id}`, guest_request_id: id }))],
+      requests: [request(), request({ id: "g2", department: "maintenance" }), request({ id: "g3", approval_status: "pending" }), request({ id: "g4", status: "completed" })],
+    });
+    expect(screen.getByRole("heading", { name: "Nothing left for you right now" })).toBeTruthy();
+  });
+
+  it("keeps Do Not Disturb stayovers for later, with the time it was set", async () => {
+    await show({ tasks: [task({ task_type: "stayover_cleaning", dnd_active: true, dnd_set_at: "2026-12-12T01:12:00Z" }), task({ id: "t2", room_number: "102", dnd_active: true })] });
+    const region = await section("Keep in mind");
+    expect(region.textContent).toContain("Do Not Disturb since 9:12 AM");
+    expect(region.textContent).not.toContain("Room 102"); // checkout cleaning is not held by DND
+    expect(screen.getByRole("button", { name: "Start room 102" })).toBeTruthy();
+  });
+
+  it("shows the inspector's reason for unclaimed re-cleans, not a teammate's", async () => {
+    const failed = { task_type: "reclean", notes: "Inspection failed: Hair in the shower drain" };
+    await show({ tasks: [task({ status: "in_progress" }), task({ ...failed, id: "t2", room_number: "102", assigned_user_id: null }), task({ ...failed, id: "t3", room_number: "103", assigned_user_id: "other" })] });
+    const region = await section("Keep in mind");
+    expect(region.textContent).toContain("Hair in the shower drain. Nobody has it yet");
+    expect(region.textContent).not.toContain("Room 103");
+  });
+
+  it("lists housekeeping supplies at or below reorder point, lowest first", async () => {
+    await show({ inventory: [item({ id: "a", name: "Soap", quantity: 20 }), item(), item({ id: "b", name: "Shampoo", quantity: 0 }), item({ id: "c", name: "Pillows", quantity: 21 }), item({ id: "d", name: "Light bulbs", category: "Maintenance", quantity: 0 })] });
+    const rows = within(await section("Running low")).getAllByRole("listitem").map(row => row.textContent);
+    expect(rows).toEqual(["ShampooOut of stock", "Bath towels4 pcs left", "Soap20 pcs left"]);
+  });
+
+  it("keeps assigned work visible when requests and supplies fail to load", async () => {
+    await show({ requests: null, inventory: null });
+    expect(await screen.findByText("Could not refresh guest requests, supplies.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Start room 101" })).toBeTruthy();
+  });
+
+  it("opens Tasks on the room and shows the hotel by floor", async () => {
+    await show({});
+    click("By floor");
+    click("Room 101: On your list");
+    click("Open in Tasks", within(await screen.findByRole("dialog")));
+    expect(onOpenTasks).toHaveBeenCalledWith("101");
+  });
+});
+
+describe("home rules", () => {
+  const texts = (overrides: Record<string, unknown>) => priorityReasons(task(overrides), NOW).map(reason => `${reason.tone}: ${reason.text}`);
+  it("marks an expected time that has passed as overdue", () => {
+    expect(texts({ next_arrival: TODAY, next_arrival_time: "09:30" })).toEqual(["overdue: Guest was expected 9:30 AM, 30 min ago"]);
+    expect(texts({ next_arrival: "2026-12-14", next_arrival_time: "09:30", next_arrival_early: true }))
+      .toEqual(["info: Next guest arrives Dec 14, 9:30 AM", "attention: Early arrival, before standard check-in"]);
+  });
+  it("shows staff notes but not system text", () => {
+    expect(texts({ notes: "Feather-free bedding" })).toEqual(["info: Note: Feather-free bedding"]);
+    expect(texts({ notes: "Created from authoritative Guest Request" })).toEqual(["info: Next in your assigned work"]);
+    expect(texts({ service_outcome: "late_service", service_outcome_note: "After 4 PM" })).toEqual(["attention: Guest asked for late service", "info: Note: After 4 PM"]);
+  });
+  it("counts a request finished from Requests as finished work", () => {
+    const [done] = withRequestProgress([requestTask()], [request({ status: "completed", completed_at: "2026-12-12T01:00:00Z" })]);
+    expect(done).toMatchObject({ status: "completed", completed_at: "2026-12-12T01:00:00Z" });
+    expect(withRequestProgress([requestTask({ status: "in_progress" })], [request()])[0].status).toBe("in_progress");
+  });
+});

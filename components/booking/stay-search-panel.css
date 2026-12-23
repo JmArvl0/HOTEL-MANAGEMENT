@@ -26,6 +26,7 @@
 .stay-search-fields { padding: 0 10px 10px; }
 .stay-search-panel .booking-search.compact { margin: 0; box-shadow: none; }
 .portal-stay-search { margin-block: 16px; }
+.customer-shell .portal-stay-search { --search-paper: var(--cp-panel); --search-ink: var(--cp-text); border: 1px solid var(--cp-line); border-radius: 12px; }
 
 @media (max-width: 480px) {
   .stay-search-panel > summary { gap: 9px; padding-inline: 12px; }

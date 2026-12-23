@@ -228,13 +228,13 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   color: var(--hk-action-text);
   border-color: var(--hk-action-bg);
 }
-.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .hk-shift-primary, .lf-action.primary) {
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .lf-action.primary) {
   background: var(--hk-action-bg);
   color: var(--hk-action-text);
   border-color: transparent;
   border-radius: var(--hk-control);
 }
-.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .hk-shift-primary, .lf-action.primary):hover:not(:disabled) {
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .lf-action.primary):hover:not(:disabled) {
   background: color-mix(in srgb, var(--hk-action-bg) 88%, var(--hk-surface));
   color: var(--hk-action-text);
 }
@@ -243,7 +243,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   color: var(--hk-urgent-text);
   border-color: var(--hk-urgent-text);
 }
-.app-shell.housekeeping-shell :is(.btn, .table-action, .hk-shift-primary, .lf-action):disabled {
+.app-shell.housekeeping-shell :is(.btn, .table-action, .lf-action):disabled {
   opacity: 1;
   background: var(--hk-surface-soft);
   color: var(--hk-muted);
@@ -327,7 +327,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item) span { color: var(--hk-text); }
 .app-shell.housekeeping-shell :is(.haven-notification-row, .profile-popover-item, .saas-cmd-item):hover { background: var(--hk-surface-soft); }
 .app-shell.housekeeping-shell .modal-close { min-width: 44px; min-height: 44px; border-radius: var(--hk-control); }
-.app-shell.housekeeping-shell :is(.hk-mobile-more, .hk-bottom-nav, .hk-mobile-wordmark, .hk-readiness-toggle) { display: none; }
+.app-shell.housekeeping-shell :is(.hk-mobile-more, .hk-bottom-nav, .hk-mobile-wordmark) { display: none; }
 .app-shell .hk-mobile-timing { display: none; }
 body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .haven-ai-placement-preview { display: none; }
 .app-shell.housekeeping-shell .room-photo-fallback {
@@ -339,106 +339,11 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   color: var(--hk-primary);
   background: var(--hk-surface-soft);
 }
-
-.app-shell.housekeeping-shell .hk-shift {
-  display: grid;
-  gap: 12px;
-  max-width: 760px;
-  margin: 0 0 16px;
-}
-.app-shell.housekeeping-shell .hk-shift-header {
-  display: grid;
-  align-content: end;
-  min-height: 124px;
-  padding: 16px;
-  overflow: hidden;
-  border-radius: var(--hk-round);
-  color: var(--hk-hero-text);
-  background-color: var(--hk-hero-shade);
-  background-image:
-    linear-gradient(90deg, var(--hk-hero-shade) 18%, color-mix(in srgb, var(--hk-hero-shade) 91%, transparent) 59%, rgb(17 24 39 / .35)),
-    url("/room-samples/deluxe-king-room-angle.webp");
-  background-position: center, center 54%;
-  background-size: cover;
-}
-.app-shell.housekeeping-shell .hk-shift-header h1 {
-  margin: 0;
-  max-width: 27ch;
-  font-size: clamp(1.375rem, 3.2vw, 1.75rem);
-  font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -.025em;
-  overflow-wrap: anywhere;
-}
-.app-shell.housekeeping-shell :is(.hk-shift-header, .hk-shift-room) p {
-  margin: 4px 0 0;
-  color: var(--hk-muted);
-  font-size: .8125rem;
-  line-height: 1.45;
-}
-.app-shell.housekeeping-shell .hk-shift-header p {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--hk-hero-muted);
-}
-.app-shell.housekeeping-shell .hk-shift-header p svg { flex: none; color: var(--hk-hero-muted); }
-.app-shell.housekeeping-shell .hk-shift-progress {
-  display: grid;
-  gap: 7px;
-  padding: 14px;
-  border-radius: var(--hk-round);
-}
-.app-shell.housekeeping-shell :is(.hk-shift-progress > div, .hk-shift-section-heading) {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.app-shell.housekeeping-shell .hk-shift-progress h2 { margin: 0; font-size: .875rem; font-weight: 650; }
-.app-shell.housekeeping-shell .hk-shift-progress p { margin: 0; font-size: .8125rem; }
-.app-shell.housekeeping-shell .hk-shift-progress > div:first-child svg { color: var(--hk-primary); }
-.app-shell.housekeeping-shell .hk-progress-value strong { font-size: 1.5rem; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
-.app-shell.housekeeping-shell .hk-progress-value strong span { font-weight: 550; }
-.app-shell.housekeeping-shell .hk-progress-value > span { color: var(--hk-primary); font-size: .8125rem; font-weight: 650; }
-.app-shell.housekeeping-shell .hk-progress-value small { font-size: .8125rem; font-weight: 500; letter-spacing: normal; }
-.app-shell.housekeeping-shell .hk-shift-progress progress {
-  appearance: none;
-  width: 100%;
-  height: 7px;
-  border: 0;
-  border-radius: 99px;
-  background: var(--hk-surface-soft);
-  overflow: hidden;
-}
-.app-shell.housekeeping-shell .hk-shift-progress progress::-webkit-progress-bar { background: var(--hk-surface-soft); }
-.app-shell.housekeeping-shell .hk-shift-progress progress::-webkit-progress-value { background: var(--hk-primary); border-radius: 99px; }
-.app-shell.housekeeping-shell .hk-shift-progress progress::-moz-progress-bar { background: var(--hk-primary); border-radius: 99px; }
-.app-shell.housekeeping-shell .hk-shift-counts {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0;
-}
-.app-shell.housekeeping-shell :is(.hk-shift-progress, .hk-shift-counts > div, .hk-shift-next, .hk-shift-status) {
+.app-shell.housekeeping-shell :is(.hk-shift-status) {
   border: 1px solid var(--hk-border);
   border-radius: 14px;
   background: var(--hk-surface);
 }
-.app-shell.housekeeping-shell .hk-shift-counts > div {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 4px;
-}
-.app-shell.housekeeping-shell .hk-shift-counts dt { color: var(--hk-muted); font-size: .75rem; text-align: center; }
-.app-shell.housekeeping-shell .hk-shift-counts dd { display: flex; align-items: center; order: -1; gap: 8px; margin: 0; font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.app-shell.housekeeping-shell .hk-shift-counts dd svg { color: var(--hk-status-ink); }
-.app-shell.housekeeping-shell .hk-shift-priority { display: grid; gap: 8px; }
-.app-shell.housekeeping-shell .hk-shift-section-heading h2 { margin: 0; font-size: 1rem; }
-.app-shell.housekeeping-shell .hk-shift-next { display: grid; gap: 10px; padding: 12px; }
-.app-shell.housekeeping-shell .hk-shift-room { display: flex; align-items: center; gap: 10px; }
 .app-shell.housekeeping-shell .hk-shift-room-icon {
   display: grid;
   place-items: center;
@@ -449,49 +354,9 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   width: 42px;
   height: 42px;
 }
-.app-shell.housekeeping-shell .hk-shift-room div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.app-shell.housekeeping-shell .hk-shift-room h3 { margin: 0; font-size: 1rem; line-height: 1.25; }
-.app-shell.housekeeping-shell .hk-shift-room p { margin-block-start: 2px; }
-.app-shell.housekeeping-shell :is(.hk-shift-reasons, .hk-shift-supplies) { margin: 0; list-style: none; font-size: .8125rem; }
-.app-shell.housekeeping-shell .hk-shift-reasons { display: grid; gap: 3px; padding: 0; color: var(--hk-muted); overflow-wrap: anywhere; }
-.app-shell.housekeeping-shell .hk-shift-reasons [data-tone="attention"] { color: var(--hk-pending-text); font-weight: 650; }
-.app-shell.housekeeping-shell .hk-shift-reasons [data-tone="overdue"] { color: var(--hk-urgent-text); font-weight: 650; }
-.app-shell.housekeeping-shell .hk-shift-row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.app-shell.housekeeping-shell .hk-shift-row > div { min-width: 0; overflow-wrap: anywhere; }
-.app-shell.housekeeping-shell .hk-shift-row h3 { margin: 0; font-size: .9375rem; line-height: 1.3; }
-.app-shell.housekeeping-shell .hk-shift-row p { margin: 2px 0 0; font-size: .8125rem; color: var(--hk-muted); }
-.app-shell.housekeeping-shell .hk-shift-row p b { color: var(--hk-text); font-weight: 650; }
-.app-shell.housekeeping-shell .hk-shift-row .table-action { min-width: 92px; min-height: 44px; }
-.app-shell.housekeeping-shell .hk-shift-supplies li { display: flex; justify-content: space-between; gap: 12px; }
-.app-shell.housekeeping-shell .hk-shift-supplies li span { min-width: 0; overflow-wrap: anywhere; }
-.app-shell.housekeeping-shell .hk-shift-supplies li b { flex: none; color: var(--hk-pending-text); font-weight: 650; font-variant-numeric: tabular-nums; }
-.app-shell.housekeeping-shell .hk-shift-supplies li[data-out="true"] b { color: var(--hk-urgent-text); }
-.app-shell.housekeeping-shell .hk-shift-primary {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 44px;
-  padding-inline: 14px;
-  border: 0;
-  font: 700 .875rem var(--font-sans);
-  cursor: pointer;
-}
-.app-shell.housekeeping-shell .hk-shift-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  border: 0;
-  padding: 0 2px;
-  background: transparent;
-  font-size: .8125rem;
-  cursor: pointer;
-}
-.app-shell.housekeeping-shell .hk-shift-secondary { justify-self: end; }
 .app-shell.housekeeping-shell .hk-shift-status { margin: 0; padding: 12px; }
 .app-shell.housekeeping-shell .hk-shift-status button { min-height: 44px; color: inherit; }
-.app-shell.housekeeping-shell :is(.hk-shift-link, .hk-room-open) { color: var(--hk-primary); font-weight: 650; }
+.app-shell.housekeeping-shell :is(.hk-room-open) { color: var(--hk-primary); font-weight: 650; }
 .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .action-primary {
   color: var(--hk-action-text);
   background: var(--hk-action-bg);
@@ -548,11 +413,8 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .app-header .saas-header-search-btn { display: none; }
   .app-shell.housekeeping-shell .hk-mobile-wordmark { display: grid; gap: 2px; }
   .app-shell.housekeeping-shell .hk-mobile-wordmark strong { font-size: 1rem; letter-spacing: .04em; line-height: 1.15; }
-  .app-shell.housekeeping-shell .hk-mobile-wordmark span { font-size: .6875rem; line-height: 1.2; color: var(--hk-muted); }
+  .app-shell.housekeeping-shell .hk-mobile-wordmark span { font-size: 12px; line-height: 1.2; color: var(--hk-muted); }
   .app-shell.housekeeping-shell .header-actions { gap: 4px; }
-  .app-shell.housekeeping-shell .hk-shift { gap: 9px; }
-  .app-shell.housekeeping-shell .hk-shift-header { min-height: 108px; padding: 12px; }
-  .app-shell.housekeeping-shell .hk-shift-next { gap: 7px; padding: 10px; }
   .app-shell.housekeeping-shell .app-header .hk-header-theme { display: none !important; }
   .app-shell.housekeeping-shell .notification-center .icon-button { width: 44px !important; height: 44px !important; }
   .app-shell.housekeeping-shell .app-header .profile-menu-btn { min-width: 44px; min-height: 44px; }
@@ -586,7 +448,7 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
     border-radius: var(--hk-control);
     background: transparent;
     color: var(--hk-muted);
-    font: 650 .6875rem var(--font-sans);
+    font: 650 12px var(--font-sans);
     text-decoration: none;
   }
   .app-shell.housekeeping-shell .hk-bottom-nav a[aria-current="page"] { background: var(--hk-surface-soft); color: var(--hk-primary); }
@@ -594,23 +456,6 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .hk-bottom-nav :is(a, button):focus-visible { outline-offset: -2px; }
   .app-shell.housekeeping-shell:has(#staff-navigation.open, input[type="search"]:focus) .hk-bottom-nav,
   body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .hk-bottom-nav { visibility: hidden; }
-  .app-shell.housekeeping-shell .hk-shift-readiness [data-expanded="false"] { display: none; }
-  .app-shell.housekeeping-shell .hk-readiness-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    min-height: 44px;
-    margin-bottom: 8px;
-    padding: 0 12px;
-    border: 1px solid var(--hk-border);
-    border-radius: var(--hk-control);
-    background: var(--hk-surface);
-    color: var(--hk-text);
-    font-weight: 650;
-    cursor: pointer;
-  }
-  .app-shell.housekeeping-shell .hk-readiness-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
   .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-hero, .hk-queue) {
     padding-inline: 0;
     border: 0;
@@ -673,8 +518,6 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
 }
 
 @media (max-width: 359px) {
-  .app-shell.housekeeping-shell .hk-shift-header { min-height: 96px; }
-  .app-shell.housekeeping-shell .hk-shift-counts > div { padding-block: 6px; }
   .app-shell.housekeeping-shell .hk-bottom-nav { gap: 2px; }
 }
 
@@ -715,14 +558,14 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
 }
 
 /* Press feedback for touch: the control answers the finger immediately. */
-.app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-shift-link, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn) {
+.app-shell.housekeeping-shell :is(.table-action, .hk-room-open, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn) {
   -webkit-tap-highlight-color: transparent;
   transition: transform 140ms cubic-bezier(.23, 1, .32, 1), background-color 150ms ease, color 150ms ease;
 }
-.app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn):active:not(:disabled) { transform: scale(.97); }
+.app-shell.housekeeping-shell :is(.table-action, .hk-room-open, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn):active:not(:disabled) { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) {
-  .app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-shift-link, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn) { transition: background-color 150ms ease, color 150ms ease; }
-  .app-shell.housekeeping-shell :is(.table-action, .hk-shift-primary, .hk-room-open, .hk-readiness-toggle, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn):active { transform: none; }
+  .app-shell.housekeeping-shell :is(.table-action, .hk-room-open, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn) { transition: background-color 150ms ease, color 150ms ease; }
+  .app-shell.housekeeping-shell :is(.table-action, .hk-room-open, .hk-bottom-nav a, .hk-bottom-nav button, .hk-mobile-more > a, .hk-mobile-more > button, .btn):active { transform: none; }
 }
 
 /* Tasks page audit (2026-12-09). "Neutral" secondary actions keep the same

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { LandingImage } from "./landing-image";
-import { useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { ArrowRight, Expand } from "lucide-react";
 import { BookingSearchForm } from "@/components/booking/booking-search-form";
 import { RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
@@ -9,20 +9,22 @@ import { roomPhotosFor, roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { isFeaturedRoomList, type FeaturedRoom } from "@/lib/featured-rooms";
 import { usePublicRecovery } from "./use-public-recovery";
 
-import { BookingIntentContext, type BookingIntent } from "./booking-intent-context";
-export type { BookingIntent } from "./booking-intent-context";
+import { savePublicStay, usePublicStay } from "@/lib/public-stay";
+import { stayQuery, type PublicStay } from "@/lib/stay-label";
+
+const BookingLimits = createContext({ maxGuests: 8, timeZone: "Asia/Manila" });
 
 export function BookingIntentProvider({ children, maxGuests = 8, timeZone = "Asia/Manila" }: {
   children: ReactNode; maxGuests?: number; timeZone?: string;
 }) {
-  const [intent, setIntent] = useState<BookingIntent | null>(null);
-  return <BookingIntentContext.Provider value={{ intent, setIntent, maxGuests, timeZone }}>{children}</BookingIntentContext.Provider>;
+  return <BookingLimits.Provider value={{ maxGuests, timeZone }}>{children}</BookingLimits.Provider>;
 }
 
-/** Hero search form wired to the intent context. Dates start empty — the guest's own choice. */
+const report = (stay: PublicStay) => savePublicStay(stay, true);
+/** Hero search form. It shares one stay with the header, in both directions. */
 export function HeroBookingForm() {
-  const { setIntent, maxGuests, timeZone } = useContext(BookingIntentContext);
-  return <BookingSearchForm hero emptyDates onIntentChange={setIntent} maxGuests={maxGuests} timeZone={timeZone} />;
+  const { maxGuests, timeZone } = useContext(BookingLimits), { stay, edits } = usePublicStay();
+  return <BookingSearchForm key={edits} hero emptyDates initial={stay ? { ...stay, guests: Math.min(stay.guests, maxGuests) } : undefined} onIntentChange={report} maxGuests={maxGuests} timeZone={timeZone} />;
 }
 
 export type { FeaturedRoom } from "@/lib/featured-rooms";
@@ -52,15 +54,9 @@ export function HomeBooking({ children, rooms: initialRooms, unavailable: failed
 /** Every active catalog type is visible in the grid. Room links retain the hero's
  * dates/guests; the shared photo viewer never navigates away from that intent. */
 export function FeaturedStays({ rooms }: { rooms: FeaturedRoom[] }) {
-  const { intent } = useContext(BookingIntentContext);
+  const { stay } = usePublicStay();
   return <div className="coast-room-grid" role="region" aria-label="Featured stays" tabIndex={0}>{rooms.map((room) => {
-    const params = new URLSearchParams({ roomType: room.name });
-    if (intent?.checkIn && intent?.checkOut) {
-      params.set("checkIn", intent.checkIn);
-      params.set("checkOut", intent.checkOut);
-      params.set("guests", String(intent.guests));
-    }
-    const href = `/booking/rooms/${encodeURIComponent(room.name)}?${params.toString()}`;
+    const href = `/booking/rooms/${encodeURIComponent(room.name)}?${new URLSearchParams({ roomType: room.name })}${stay ? `&${stayQuery(stay)}` : ""}`;
     return <FeaturedStayCard room={room} href={href} key={room.id} />;
   })}</div>;
 }

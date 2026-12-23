@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { aiConfigured, geminiModel } from "@/lib/ai/gemini-client";
+import { getConciergeDesk } from "@/lib/concierge-desk";
 import { aiRateLimited, recordAiInteraction } from "@/lib/ai/audit";
 import {
   GUEST_CONCIERGE_DISCLOSURE,
@@ -21,12 +22,29 @@ const BodySchema = z.object({
     .default([]),
 });
 
-export async function POST(request: Request) {
+async function guestSession() {
   const session = await getServerSession(authOptions);
   if (!session || session.user.disabled)
     return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   if (session.user.role !== "guest")
     return publicJson({ error: "Please sign in with a guest account to continue." }, { status: 403 });
+  return session;
+}
+
+/** The guest's stay, open requests and hotel contact. No AI call, so it does not use the hourly limit. */
+export async function GET() {
+  const session = await guestSession();
+  if (session instanceof Response) return session;
+  try {
+    return publicJson({ data: await getConciergeDesk(session.user.id, session.user.name ?? null) });
+  } catch {
+    return publicJson({ error: "This service is temporarily unavailable. Please try again shortly." }, { status: 503 });
+  }
+}
+
+export async function POST(request: Request) {
+  const session = await guestSession();
+  if (session instanceof Response) return session;
 
   let body: unknown;
   try {
