@@ -98,12 +98,14 @@ function Priorities({ data, navigate }: { data: CommandCenterData; navigate: Nav
   </section>;
 }
 
+const requestUnit = (items?: number | null) => items == null ? "Open requests" : `Open requests · ${items} ${items === 1 ? "item" : "items"}`;
+
 function Departments({ data, navigate }: { data: CommandCenterData; navigate: Navigate }) {
   const work = data.work.data;
   const rows = [
     { key: "housekeeping", label: "Housekeeping", count: work?.housekeeping, icon: BedDouble, unit: "Open tasks" },
     { key: "maintenance", label: "Maintenance", count: work?.maintenance, icon: Wrench, unit: "Open orders" },
-    { key: "requests", label: "Guest services", count: work?.requests, icon: Bell, unit: "Pending requests" },
+    { key: "requests", label: "Guest services", count: work?.requests, icon: Bell, unit: requestUnit(work?.requestItems) },
     { key: "transport", label: "Transportation", count: work?.trips, icon: Car, unit: "Pickup requests today" },
   ] as const;
   return <section className="si-box" aria-label="Department queues">

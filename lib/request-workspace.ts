@@ -1,4 +1,5 @@
 import { groupRequestBatches, requestCode, type RequestBatchItem } from "@/lib/request-batches";
+import { dueTime, REQUEST_OVERDUE_MINUTES } from "@/lib/operating-workload";
 import { requestLabel } from "@/lib/request-options";
 import { linkedStock, type RequestableInventoryRow, type RequestableStock } from "./request-stock";
 import type { Role } from "@/lib/types";
@@ -12,6 +13,8 @@ export type StaffRequest = RequestBatchItem & {
   escalated_at?: string | null;
   completed_at?: string | null;
   due_at?: string | null;
+  /** When the hotel counts it late: its due time, or the policy's limit. Set by the server. */
+  overdue_at?: string | null;
   reservation?: { confirmation_number: string | null; guest_name: string | null; room_type: string | null; room_number: string | null } | null;
 };
 
@@ -84,9 +87,7 @@ export function requestQueue(requests: StaffRequest[], role: Role, stock: Return
     const needsReview = pending.length > 0 || (unverified && active.some(({ item }) => ["open", "in_progress"].includes(item.status)));
     const queue: Exclude<Queue, "all"> = needsReview ? "review" : outstanding.length ? "service" : "done";
     const overdue = outstanding.some(({ item }) => {
-      const due = Date.parse(item.due_at ?? "");
-      return (Number.isFinite(due) && due < now) ||
-        (item.approval_status === "pending" && now - Date.parse(item.created_at) > 2 * 60 * 60 * 1000);
+      return (item.overdue_at ? Date.parse(item.overdue_at) : dueTime(item, REQUEST_OVERDUE_MINUTES)) < now;
     });
     const priority = Math.max(-1, ...outstanding.map(({ item }) => Math.max(priorityLevels.indexOf(item.priority), priorityLevels.indexOf(item.severity ?? ""))));
     const escalated = outstanding.some(line => line.item.escalation_status === "escalated");

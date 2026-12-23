@@ -5,7 +5,7 @@ import { inReservationQueue } from "@/lib/reservation-workspace";
 import type { ManagerContext } from "@/lib/manager-route";
 import { shiftDate } from "@/lib/analytics/types";
 import { forecastInventory, FORECAST_DAYS } from "@/lib/analytics/inventory";
-import { activeApprovals, careStatuses, dueTime, isCritical, maintenanceStatuses, operatingRooms, requestStatuses } from "./operating-workload";
+import { activeApprovals, careStatuses, countOpenRequests, dueTime, isCritical, maintenanceStatuses, operatingRooms, requestStatuses } from "./operating-workload";
 
 export const canReadHotelOverview = (role: string) => role === "manager" || role === "owner";
 
@@ -66,13 +66,14 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
       const [tasks, maintenance, requests, trips] = await Promise.all([
         source(() => readAllRows<{ id: string; created_at: string }>(() => db.from("housekeeping_tasks").select("id,created_at").in("status", careStatuses))),
         source(() => readAllRows<{ id: string; priority: string; severity: string }>(() => db.from("maintenance_orders").select("id,priority,severity").in("status", maintenanceStatuses))),
-        source(() => readAllRows<{ id: string; created_at: string; due_at: string | null }>(() => db.from("guest_requests").select("id,created_at,due_at").in("status", requestStatuses).in("approval_status", activeApprovals))),
+        source(() => readAllRows<{ id: string; batch_id: string | null; created_at: string; due_at: string | null }>(() => db.from("guest_requests").select("id,batch_id,created_at,due_at").in("status", requestStatuses).in("approval_status", activeApprovals))),
         source(() => readAllRows<{ id: string }>(() => db.from("transportation_requests").select("id").eq("pickup_date", today).in("status", ["REQUESTED", "REVIEWED", "SCHEDULED", "ASSIGNED", "IN_PROGRESS"])))
       ]);
-      return { housekeeping: tasks.data?.length ?? null, maintenance: maintenance.data?.length ?? null, requests: requests.data?.length ?? null, trips: trips.data?.length ?? null,
+      const guest = requests.data && countOpenRequests(requests.data, Number(clock.data.guest_request_overdue_minutes), now);
+      return { housekeeping: tasks.data?.length ?? null, maintenance: maintenance.data?.length ?? null, requests: guest?.requests ?? null, requestItems: guest?.items ?? null, trips: trips.data?.length ?? null,
         freshness: { housekeeping: tasks.at, maintenance: maintenance.at, requests: requests.at, transport: trips.at },
         overdueHousekeeping: tasks.data?.filter(task => dueTime(task, Number(clock.data.housekeeping_turnover_overdue_minutes)) < now).length ?? null,
-        overdueRequests: requests.data?.filter(request => dueTime(request, Number(clock.data.guest_request_overdue_minutes)) < now).length ?? null,
+        overdueRequests: guest?.overdue ?? null,
         criticalMaintenance: maintenance.data?.filter(isCritical).length ?? null };
     }),
     source(async () => (await readAllRows<{ id: string }>(() => db.from("manager_approval_requests").select("id").eq("status", "pending").eq("authority_level", role === "owner" ? "owner" : "manager"))).length),

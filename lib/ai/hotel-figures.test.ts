@@ -3,7 +3,7 @@ import { buildFigures, chooseLead, type Forecasts, type Overview, type Read } fr
 
 const at = "2026-12-23T01:41:00Z", tried = "2026-12-23T01:42:00Z";
 type Work = NonNullable<Overview["work"]["data"]>;
-const work = (change: Partial<Work> = {}): Work => ({ housekeeping: 8, maintenance: 7, requests: 6, trips: 0, freshness: { housekeeping: at, maintenance: at, requests: at, transport: at }, overdueHousekeeping: 0, overdueRequests: 2, criticalMaintenance: 1, ...change });
+const work = (change: Partial<Work> = {}): Work => ({ housekeeping: 8, maintenance: 7, requests: 6, requestItems: 9, trips: 0, freshness: { housekeeping: at, maintenance: at, requests: at, transport: at }, overdueHousekeeping: 0, overdueRequests: 2, criticalMaintenance: 1, ...change });
 const quiet = work({ overdueRequests: 0, criticalMaintenance: 0 });
 const overview = (data: Work = work(), approvals: number | null = 2): Read<Overview> => ({ tried, data: { today: "2026-12-23", work: { data, at }, approvals: approvals === null ? { data: null, at: null } : { data: approvals, at },
   board: { at, data: { occupied: 18, serviceable: 32, ready: 9, dirty: 5, blocked: 4, arrivalTotal: 7, departureTotal: 6, arrivalRemaining: 3, departureRemaining: 2, arrivals: [], departures: [] } } } });

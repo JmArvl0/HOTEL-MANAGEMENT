@@ -14,8 +14,8 @@ const types = readFileSync("lib/types.ts", "utf8");
 
 describe("staff module badges — count definitions", () => {
   it("computes each badge count from the module's own domain state, not notification counts", () => {
-    expect(data).toContain('String(item.approval_status) === "pending" && item.batch_id');
-    expect(data).toContain('String(item.department) === role && ["open", "in_progress"]');
+    expect(data).toContain('countRequests(requests.filter(item => isOpenRequest(item, ["pending"]))).requests');
+    expect(data).toContain('isOpenRequest(item, ["approved"]) && String(item.department) === role');
     expect(data).toContain('.eq("status", "REQUESTED")');
     expect(data).toContain('task.status !== "completed"');
     expect(data).toContain("activeMaintenanceStatuses");

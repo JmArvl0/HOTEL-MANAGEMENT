@@ -85,7 +85,7 @@ describe("guest request fulfillment presentation", () => {
   it("drops completed items from the workload badge by construction", () => {
     const badge = metrics.slice(metrics.indexOf("const departmentRequests"), metrics.indexOf("const transportationRequested"));
     expect(badge).toContain('"approved"');
-    expect(badge).toContain('"open", "in_progress"');
+    expect(badge).toContain('isOpenRequest(item, ["approved"])');
     expect(badge).not.toContain('"completed"');
   });
   it("keeps inventory consumption on task completion only", () => {

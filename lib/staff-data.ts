@@ -4,6 +4,7 @@ import { demoStore } from "@/lib/demo-store";
 import { canAccess, canCollectPayment, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
 import { supabase } from "@/lib/supabase";
 import type { RecordItem, Resource, Role } from "@/lib/types";
+import { dueTime, REQUEST_OVERDUE_MINUTES } from "@/lib/operating-workload";
 import { readAllRows } from "@/lib/read-all-rows";
 import { ROOM_NIGHT_FIELDS, toRoomNights } from "@/lib/room-nights";
 import { guestStayContext, type GuestDirectory } from "@/lib/guest-directory";
@@ -80,9 +81,14 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
   if (resource === "guest_requests") {
     let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,status,completed_at,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
     if (role === "housekeeping" || role === "maintenance") query = query.eq("department", role);
-    const { data, error } = await query.order("created_at", { ascending: false });
+    const [{ data, error }, policy] = await Promise.all([
+      query.order("created_at", { ascending: false }),
+      supabase.from("hotel_operational_policies").select("guest_request_overdue_minutes").eq("key", "default").maybeSingle(),
+    ]);
     if (error) throw error;
-    return (data ?? []).map(({ reservations, ...item }) => {
+    const minutes = Number(policy.data?.guest_request_overdue_minutes ?? REQUEST_OVERDUE_MINUTES);
+    return (data ?? []).map(({ reservations, ...row }) => {
+      const item = { ...row, overdue_at: new Date(dueTime(row, minutes)).toISOString() };
       if (role === "housekeeping") {
         const roomContext = Array.isArray(reservations) ? reservations[0] : reservations;
         return { ...item, guest_id: undefined, reservation: roomContext ? {

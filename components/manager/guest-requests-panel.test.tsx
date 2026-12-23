@@ -393,7 +393,7 @@ describe("GuestRequestsPanel render layer", () => {
   it("counts late and blocked submissions once and keeps the role summary stable when filtered", async () => {
     const late = { approval_status: "approved", inventory_item_id: "i1", due_at: "2026-01-03T02:00:00Z" };
     mockFetch([submission(late), submission({ ...late, id: "gr2" }),
-      submission({ id: "gr3", batch_id: "b2", approval_status: "approved", status: "in_progress" })],
+      submission({ id: "gr3", batch_id: "b2", approval_status: "approved", status: "in_progress", due_at: "2099-01-01T00:00:00Z" })],
       [stock({ quantity: 0 })]);
     render(<GuestRequestsPanel role="front_desk" />);
     const summary = screen.getByRole("group", { name: "Guest requests summary" });

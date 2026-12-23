@@ -13,6 +13,18 @@ export function dueTime(row: { created_at: string; due_at?: string | null }, min
   return row.due_at ? Date.parse(row.due_at) : Date.parse(row.created_at) + minutes * 60000;
 }
 
+type OpenRequest = { id: string; batch_id?: string | null; created_at: string; due_at?: string | null };
+
+/** Default for guest_request_overdue_minutes, used when the hotel policy cannot be read. */
+export const REQUEST_OVERDUE_MINUTES = 60;
+
+/** The one count of guest requests. A guest's submission is one request, however many items it holds,
+ * and it is late when any of its open items is late. Pass open items only (requestStatuses, activeApprovals). */
+export function countOpenRequests(items: OpenRequest[], minutes: number, now: number) {
+  const submissions = (rows: OpenRequest[]) => new Set(rows.map(row => row.batch_id ?? row.id)).size;
+  return { requests: submissions(items), items: items.length, overdue: submissions(items.filter(row => dueTime(row, minutes) < now)) };
+}
+
 export function operatingRooms(rooms: RackRoom[], reservations: RackReservation[], orders: BlockingOrder[], today: string) {
   const active = rooms.filter(room => room.administratively_active !== false);
   const blocked = maintenanceBlockedRoomIds(orders, active);

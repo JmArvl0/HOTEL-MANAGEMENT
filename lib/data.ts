@@ -10,6 +10,7 @@ import { maintenanceBlockedRoomIds, roomBoardState, type RackReservation, type R
 import { inReservationQueue } from "@/lib/reservation-workspace";
 import type { DashboardData, RecordItem, Resource, Role } from "@/lib/types";
 import { readAllRows } from "@/lib/read-all-rows";
+import { activeApprovals, countOpenRequests, REQUEST_OVERDUE_MINUTES, requestStatuses } from "@/lib/operating-workload";
 
 export const databaseMode = env.databaseMode;
 
@@ -155,7 +156,10 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   const refunds = (refundResult.data ?? []) as RecordItem[];
   const approvals=(approvalResult.data??[])as RecordItem[];const alertPolicy=policyResult.data??{manager_arrival_risk_minutes:120,guest_request_overdue_minutes:60,housekeeping_turnover_overdue_minutes:180};const now=Date.now();
   const ageMinutes=(value:unknown)=>value?Math.max((now-new Date(String(value)).getTime())/60000,0):0;
-  const overdueGuestRequests=requests.filter(item=>item.status!=="completed"&&((item.due_at&&new Date(String(item.due_at)).getTime()<now)||ageMinutes(item.created_at)>Number(alertPolicy.guest_request_overdue_minutes)));
+  // One rule with the Manager dashboard and the Guest Requests page: a submission is one request.
+  const isOpenRequest = (item: RecordItem, approvals = activeApprovals) => requestStatuses.includes(String(item.status)) && approvals.includes(String(item.approval_status));
+  const countRequests = (rows: RecordItem[]) => countOpenRequests(rows as unknown as Parameters<typeof countOpenRequests>[0], Number(alertPolicy.guest_request_overdue_minutes ?? REQUEST_OVERDUE_MINUTES), now);
+  const openGuestRequests = countRequests(requests.filter(item => isOpenRequest(item)));
   const overdueHousekeeping=tasks.filter(item=>item.status!=="completed"&&ageMinutes(item.created_at)>Number(alertPolicy.housekeeping_turnover_overdue_minutes));
   const reportNotifications=(reportResult.data??[])as RecordItem[];
   const localDate=(value:unknown)=>value?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila"}).format(new Date(String(value))):"";
@@ -198,9 +202,9 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   // Sidebar module badges — outstanding actionable workload per role, the same
   // domain predicates the module queues use. Counts exist only where the role
   // can act on them; the bell above stays a separate live-alert concept.
-  const pendingRequestBatches = operationalRole ? new Set(requests.filter((item) => String(item.approval_status) === "pending" && item.batch_id).map((item) => String(item.batch_id))).size : 0;
+  const pendingRequestBatches = operationalRole ? countRequests(requests.filter(item => isOpenRequest(item, ["pending"]))).requests : 0;
   const departmentRequests = role === "housekeeping" || role === "maintenance"
-    ? requests.filter((item) => String(item.approval_status) === "approved" && String(item.department) === role && ["open", "in_progress"].includes(String(item.status))).length
+    ? countRequests(requests.filter(item => isOpenRequest(item, ["approved"]) && String(item.department) === role)).requests
     : 0;
   const transportationRequested = operationalRole && supabase ? pendingTrips.length : 0;
   const pendingRefundCount = refundRole ? refunds.length : 0;
@@ -232,12 +236,10 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
         : activeArrivals.filter(item => !item.room_id).length,
       dirtyRooms: rooms.filter(item=>["dirty","reclean_required"].includes(String(item.housekeeping))).length,
       outOfServiceRooms: blockedMaintenanceRoomIds.size,
-      openRequests: requests.filter(item => role === "front_desk"
-        ? ["pending", "approved"].includes(String(item.approval_status)) && ["open", "in_progress"].includes(String(item.status))
-        : item.status !== "completed").length,
+      openRequests: openGuestRequests.requests,
       balancesAttention: [...activeArrivals, ...activeDepartures].filter(hasBalance).length,
       ...(role === "front_desk" ? { departureBalancesAttention: frontDeskDepartures.filter(hasBalance).length, shiftRefunds, shiftExpected, shiftUnavailable } : {}),
-      roomsCleaning:rooms.filter(item=>item.housekeeping==="cleaning").length,roomsAwaitingInspection:rooms.filter(item=>item.housekeeping==="inspection").length,overdueHousekeeping:overdueHousekeeping.length,openMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))).length,criticalMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))&&["urgent","critical"].includes(String(item.priority))).length,overdueRequests:overdueGuestRequests.length,escalatedIssues:requests.filter(item=>item.escalation_status==="escalated").length,pendingApprovals:approvals.filter(item=>item.status==="pending").length,collectionsToday,depositsReceived,refundSummary,outstandingBalances:financialRole?invoices.reduce((sum,item)=>sum+Number(item.balance||0),0):0,cashThisShift,shiftFloat,shiftOpen,pendingRequestBatches,departmentRequests,transportationRequested,pendingRefundCount
+      roomsCleaning:rooms.filter(item=>item.housekeeping==="cleaning").length,roomsAwaitingInspection:rooms.filter(item=>item.housekeeping==="inspection").length,overdueHousekeeping:overdueHousekeeping.length,openMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))).length,criticalMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))&&["urgent","critical"].includes(String(item.priority))).length,overdueRequests:openGuestRequests.overdue,escalatedIssues:requests.filter(item=>item.escalation_status==="escalated").length,pendingApprovals:approvals.filter(item=>item.status==="pending").length,collectionsToday,depositsReceived,refundSummary,outstandingBalances:financialRole?invoices.reduce((sum,item)=>sum+Number(item.balance||0),0):0,cashThisShift,shiftFloat,shiftOpen,pendingRequestBatches,departmentRequests,transportationRequested,pendingRefundCount
   };
 
   // Zero out metrics the role cannot see (role-aware metric filtering).

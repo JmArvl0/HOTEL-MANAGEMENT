@@ -64,7 +64,7 @@ function DepartmentMatrix({ items, selected, choose }: {
     const rows = items.filter(row => row.department === key && row.queue !== "rooms");
     const detail = key === "frontDesk" ? countLabel(rows.filter(row => row.queue === "arrivals").length, "arrival") + " · " +
       countLabel(rows.filter(row => row.queue === "departures").length, "departure")
-      : countLabel(rows.length, { housekeeping: "open task", maintenance: "open order", requests: "open request", stock: "low-stock item" }[key]);
+      : countLabel(rows.length, { housekeeping: "open task", maintenance: "open order", requests: "open request item", stock: "low-stock item" }[key]);
     return { key, detail, count: rows.filter(row => row.attention).length };
   });
   return <section className="si-box ho-matrix">

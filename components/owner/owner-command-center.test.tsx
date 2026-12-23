@@ -20,7 +20,7 @@ const data = {
   board: { data: board, at: now },
   work: {
     data: {
-      housekeeping: 14, maintenance: 6, requests: 5, trips: 9, overdueHousekeeping: 3, overdueRequests: 2, criticalMaintenance: 1,
+      housekeeping: 14, maintenance: 6, requests: 5, requestItems: 8, trips: 9, overdueHousekeeping: 3, overdueRequests: 2, criticalMaintenance: 1,
       freshness: { housekeeping: now, maintenance: now, requests: now, transport: now },
     },
     at: now,
