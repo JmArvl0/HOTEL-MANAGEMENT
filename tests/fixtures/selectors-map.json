@@ -31,7 +31,6 @@
     "documents": "/manager_dashboard?section=documents",
     "staffDuty": "/manager_dashboard?section=staff_duty",
     "roomTypes": "/manager_dashboard?section=room_types",
-    "transportServices": "/manager_dashboard?section=transport_services",
     "requestTypes": "/manager_dashboard?section=request_types",
     "insights": "/manager_dashboard?section=insights",
     "ai": "/manager_dashboard?section=ai"

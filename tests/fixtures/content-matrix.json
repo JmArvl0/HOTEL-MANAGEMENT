@@ -21,7 +21,6 @@
       "documents",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types",
       "insights",
       "ai"
@@ -59,7 +58,6 @@
       "documents",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types",
       "insights",
       "ai"
@@ -104,7 +102,6 @@
       "ai",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types"
     ],
     "forbiddenNav": [
@@ -180,7 +177,6 @@
       "reconciliation",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types",
       "insights",
       "ai",
@@ -196,7 +192,6 @@
       "/manager_dashboard*reconciliation*",
       "/manager_dashboard*staff_duty*",
       "/manager_dashboard*room_types*",
-      "/manager_dashboard*transport_services*",
       "/manager_dashboard*request_types*",
       "/manager_dashboard*insights*",
       "/manager_dashboard*ai*",
@@ -209,7 +204,6 @@
       "Reconciliation",
       "Staff & Duty",
       "Room Types & Photos",
-      "Transfer Vehicles",
       "Request Types",
       "Predictive Insights",
       "HAVEN AI",
@@ -262,7 +256,6 @@
       "documents",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types",
       "insights",
       "ai"
@@ -288,7 +281,6 @@
       "/manager_dashboard*documents*",
       "/manager_dashboard*staff_duty*",
       "/manager_dashboard*room_types*",
-      "/manager_dashboard*transport_services*",
       "/manager_dashboard*request_types*",
       "/manager_dashboard*insights*",
       "/manager_dashboard*ai*"
@@ -312,7 +304,6 @@
       "Financial Documents",
       "Staff & Duty",
       "Room Types & Photos",
-      "Transfer Vehicles",
       "Request Types",
       "Predictive Insights",
       "HAVEN AI",
@@ -357,7 +348,6 @@
       "documents",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types",
       "insights",
       "ai"
@@ -383,7 +373,6 @@
       "/manager_dashboard*documents*",
       "/manager_dashboard*staff_duty*",
       "/manager_dashboard*room_types*",
-      "/manager_dashboard*transport_services*",
       "/manager_dashboard*request_types*",
       "/manager_dashboard*insights*",
       "/manager_dashboard*ai*"
@@ -407,7 +396,6 @@
       "Financial Documents",
       "Staff & Duty",
       "Room Types & Photos",
-      "Transfer Vehicles",
       "Request Types",
       "Predictive Insights",
       "HAVEN AI"
@@ -445,7 +433,6 @@
       "documents",
       "staff_duty",
       "room_types",
-      "transport_services",
       "request_types",
       "insights",
       "ai"
@@ -480,7 +467,6 @@
       "Financial Documents",
       "Staff & Duty",
       "Room Types",
-      "Transfer Vehicles",
       "Request Types",
       "Predictive Insights",
       "HAVEN AI",

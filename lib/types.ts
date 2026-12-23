@@ -6,11 +6,11 @@ export type Resource = "reservations" | "rooms" | "guests" | "guest_requests" | 
 // never reach financial ledger tables, which are only mutated through the accounting RPCs.
 export type AccountingSection = "transactions" | "folios" | "cash_shifts" | "reconciliation" | "documents";
 // Manager-only workspaces beyond the generic resource CRUD surface (approvals) and
-// catalog maintenance that self-fetches /api/catalog/* (room_types; transport_services added with F3).
+// catalog maintenance that self-fetches /api/catalog/* (room_types).
 // "transportation" is the standalone Transportation Service workspace (dedicated /api/transportation route).
 // "insights" = Predictive Analytics workspace; "ai" = Gemini AI assistance
 // (HAVEN AI). Both are self-fetching panels backed by /api/analytics and /api/ai.
-export type ManagerSection = "approvals" | "room_types" | "promo_codes" | "transport_services" | "transportation" | "insights" | "ai" | "staff_duty" | "team_operations" | "lost_found" | "request_types" | "hotel_operations";
+export type ManagerSection = "approvals" | "room_types" | "promo_codes" | "transportation" | "insights" | "ai" | "staff_duty" | "team_operations" | "lost_found" | "request_types" | "hotel_operations";
 export interface RecordItem { id: string; [key: string]: string | number | boolean | null | undefined; }
 export interface AccountingMetrics { grossCollected: number; refundsIssued: number; netCollections: number; outstandingBalance: number; folioCredit: number; pendingRefunds: number; failedRefunds: number; openCashShifts: number; unreconciledShifts: number; cashVariance: number; openReconciliationVariance: number }
 export interface DashboardData {

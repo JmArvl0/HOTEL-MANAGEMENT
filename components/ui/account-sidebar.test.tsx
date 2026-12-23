@@ -32,18 +32,20 @@ describe("account navigation", () => {
     expect(first.hasAttribute("aria-current")).toBe(false);
   });
 
-  it("hides unauthorized bookmarks, scopes settings by user and restores the rail", () => {
-    localStorage.setItem(key, JSON.stringify({ layout: "compact", pins: ["forbidden", "approvals"], recent: ["forbidden"] }));
+  it("ignores a saved shortcut to a page that is gone or not allowed, scopes settings by user and restores the rail", () => {
+    localStorage.setItem(key, JSON.stringify({ layout: "compact", pins: ["transport_services", "approvals"], recent: ["transport_services"] }));
     const { rerender } = render(sidebar());
     expect(screen.getByRole("navigation", { name: "Sections" })).toBeTruthy();
     rerender(sidebar("overview", "two"));
     expect(screen.getByRole("navigation", { name: "Modules" })).toBeTruthy();
-    localStorage.setItem(key, JSON.stringify({ layout: "expanded", pins: ["forbidden", "approvals"], recent: ["forbidden"] }));
+    localStorage.setItem(key, JSON.stringify({ layout: "expanded", pins: ["transport_services", "approvals"], recent: ["transport_services"] }));
     rerender(sidebar());
     expect(screen.getAllByTitle("Approvals")).toHaveLength(1);
     fireEvent.click(screen.getByText("Recent"));
     expect(screen.getByText("No recent pages yet.")).toBeTruthy();
-    expect(screen.queryByText("forbidden")).toBeNull();
+    expect(screen.queryByText("transport_services")).toBeNull();
+    fireEvent.click(screen.getByText("Pinned"));
+    expect(screen.getAllByTitle("Approvals")).toHaveLength(1);
   });
 
   it("closes the temporary menu on selection without changing the saved mode", () => {

@@ -257,10 +257,9 @@ describe("owner redesign consolidation contracts", () => {
     expect(editable).not.toContain("Additional settings");
   });
 
-  it("leaves the three accepted modules wired and untouched", () => {
+  it("leaves the accepted modules wired and untouched", () => {
     for (const token of [
       "RoomCatalogPanel role=\"owner\"",
-      "TransportServicesPanel",
       "TransportationPanel role=\"owner\"",
     ]) {
       expect(dashboard).toContain(token);
