@@ -198,7 +198,7 @@ components/
   haven-ai/   haven-ai                     (HAVEN AI workspace — brief + Ask HAVEN, §7.13)
   admin/      admin-dashboard-client      (governance)
   owner/      owner-dashboard-client      (executive/exceptions)
-  catalog/    room-catalog-panel, transport-vehicle-types-panel
+  catalog/    room-catalog-panel
   qr/         qr-scanner (camera + manual entry, role-aware outcomes), qr-placard (print/rotate)
   providers.tsx  theme-toggle.tsx
 
@@ -438,7 +438,9 @@ guest-portal access through the existing role gates; operating on one's own
 live stays through staff powers remains a disclosed, audited residual risk.
 
 **Per-request re-validation.** `callbacks.jwt` re-reads the account row on session validation.
-Deactivation, required recovery or a changed `auth_version` disables the session. Route guards
+Deactivation, required recovery or a changed `auth_version` disables the session. Each request reads the account, the session
+policy and the last activity from the database together, and route guards reuse that account row within the same request only
+(`lib/session-account.ts`). Functions run in Tokyo (`vercel.json`), next to the database. Route guards
 apply role and action permissions to that validated session. `guardAdmin`, `guardCatalog`
 and `guardOwner` perform an additional account read. Privileged workflow RPCs recheck the
 actor and their action authority at the database write boundary.
@@ -812,9 +814,9 @@ policy in the whole repo (`room_photos_public_read`). A second bucket, **`paymen
 private** (no policies at all — service-role-only access; see §7.2 for the deposit-proof flow). Room types are created and maintained by
 managers (`catalog/room-catalog-panel`: name on create only — immutable afterwards — description,
 photos, amenities, capacity, beds, size, visibility, badge color), with rate changes propose→approve per the
-governance rules in §6, as is the **transfer vehicle-type catalogue**
-(`catalog/transport-vehicle-types-panel`: seats, base fare, per-km/per-minute rates, booking fee —
-the fare model behind §7.11).
+governance rules in §6. The **transfer vehicle types** (seats, base fare, per-km/per-minute rates,
+booking fee, the fare model behind §7.11) have no staff page since 2026-12-23. The table and
+`/api/catalog/transport-vehicle-types` stay, because guest booking still reads the rates.
 
 **Featured Stays (2026-11-07):** The landing displays all active room types in a
 two-column grid, with room photography beside catalog description, facts, the
@@ -1994,6 +1996,10 @@ short 503) via `lib/maintenance-home.ts`.
 - It opens on departures: already left, leaves today, tomorrow, staying longer, and cancelled or
   no-show when one is unsettled. A guest past checkout counts as today. The List tab has search,
   filters and the paid share. Future bookings are under Not arrived and are never counted as due.
+  One whose arrival date passed says so instead of "Not due until arrival".
+- A cancelled or no-show booking with no `terminal_settlement` (an abandoned or expired online checkout)
+  owes only the charges added to it, never the room. A settled one keeps its stored fee. Haven Money and
+  Owner Departments use the same rule (`lib/folios.ts`); stored balances are not changed.
 - `lib/folios.ts` splits the stored folio total into the booking, charges and corrections, in centavos.
 - Correct this folio uses the existing adjustment and charge reversal routes. It shows the balance
   before and after, and the Owner's limit before saving. A retry reuses its idempotency key.
@@ -2295,7 +2301,7 @@ Workspaces offered per role:
 
 | Role | Sections offered |
 |---|---|
-| Manager | Dashboard (risk command centre), reservations, rooms (+ **Manage rooms** roster, §6), guests, guest requests, **Transportation**, **Room Types & Photos**, **Transfer Vehicles**, housekeeping, maintenance, inventory, **Lost & Found**, **Approvals & Escalations**, **Reports** (performance center + daily-report review, §7.12), **Guest Folios** (corrections within the Owner's limit), **Cash & Shifts** (review and close any drawer), **Drawer & Refund Review** (drawer variances, refunds "Sent to Finance") |
+| Manager | Dashboard (risk command centre), reservations, rooms (+ **Manage rooms** roster, §6), guests, guest requests, **Transportation**, **Room Types & Photos**, housekeeping, maintenance, inventory, **Lost & Found**, **Approvals & Escalations**, **Reports** (performance center + daily-report review, §7.12), **Guest Folios** (corrections within the Owner's limit), **Cash & Shifts** (review and close any drawer), **Drawer & Refund Review** (drawer variances, refunds "Sent to Finance") |
 | Front Desk | Dashboard (arrivals/departures/in-house/rooms ready), reservations with stay-level billing, rooms, guests, guest requests, **Transportation**, housekeeping, **Lost & Found**, **Cash & Shifts**, Approvals, **Reports** (daily operations report, §7.12) |
 | Housekeeping | Dashboard, rooms, guest requests, housekeeping tasks, **Lost & Found**, inventory, Approvals |
 | Maintenance | Dashboard, rooms, guest requests, maintenance orders, inventory, Approvals |
@@ -2685,7 +2691,7 @@ inactive and Rooms on record control the status filter, Room types and Floors
 informational). Admin Reports uses the Haven Governance layout instead of summary cards.
 Reference/summary
 surfaces (Guests, the Manager performance-report page, Insights, HAVEN AI, Room Types,
-Transfer Vehicles, Request Types) and Staff & Duty (its own KPI cards) deliberately have
+Request Types) and Staff & Duty (its own KPI cards) deliberately have
 none. The "needs attention" count is intentionally absent from the front-desk Reservations
 queue itself — no authoritative definition exists there; arrival readiness is the
 "Arrivals needing prep" card.
@@ -3251,8 +3257,9 @@ shows the scoped facts and their sources; Ask sends a Gemini request only on
 explicit submission. The small disclosure stays at the bottom. The local
 placement code reads only saved results and shows an honest absent, stale, or
 unavailable state; no priority scale or next step is invented when there is no
-result. It refreshes the read-only GET every 60 seconds while visible and on
-window focus.
+result. It refreshes the read-only GET on window focus, and every 60 seconds only
+while the drawer is open. The summary card opens by itself only when there is
+a saved recommendation; otherwise only the AI tab shows.
 The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
 keeps its dedicated workspace without a nested drawer. The existing general
 Ask route still permits only Manager/Owner/Admin; the placement route has its

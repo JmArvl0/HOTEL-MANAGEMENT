@@ -1,5 +1,12 @@
 # Known Issues
 
+## Abandoned online checkouts leave their folio unpaid
+
+Found 2026-12-23 (`INV-03171583`, ₱96,000). When an online checkout is cancelled or its hold expires, the database cancels the
+booking but leaves the invoice `unpaid` with no `terminal_settlement`. The Owner and Manager money screens now ignore that room charge
+when reading. The stored balance is still wrong, and the retired accounting ledger and the AI accounting facts still add it.
+Next action: a migration that closes the invoice in `cancel_gateway_attempt`, `expire_booking_holds` and the Xendit expiry paths.
+
 ## Validation audit repairs await production rollout
 
 The remaining 20 validation findings are implemented and verified locally on 2026-11-15. Production still requires the coordinated application release and six migrations `20261115020000` through `20261115070000`, plus hosted Xendit checks. F01/F02 and PayMongo/manual guest-payment retirement are already deployed at `d95d14b`. Existing contact normalization collisions were identified read-only and were not automatically merged. See [[2026-11-15 - Remaining Validation Audit Repairs]].

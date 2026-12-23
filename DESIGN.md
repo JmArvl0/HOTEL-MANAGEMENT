@@ -1340,11 +1340,11 @@ live drawer.
 approved deep-teal header and full-width action bar, a light or theme-aware
 message area, an amber unavailable badge, and a matching integrated tail aimed
 at the existing AI toggle. Role and module sit under the HAVEN AI title;
-guidance status, actual recommendation or honest empty state, scoped fact
-count, and analysis time remain visible. Long guidance scrolls inside the
+guidance status, the actual recommendation, scoped fact count, and analysis time remain visible. Long guidance scrolls inside the
 card while the action stays reachable. The tab itself is unchanged. The live
 card uses only placement GET data; the earlier white-card prototype's sample
-next step is never shown as live guidance.
+next step is never shown as live guidance. Since 2026-12-23 the card appears
+only when there is a saved recommendation; with none, only the AI tab shows.
 
 ## 23. Local recovery of pre-reconciliation staff designs
 
