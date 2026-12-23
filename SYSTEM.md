@@ -1897,7 +1897,8 @@ in the bottom navigation goes straight to this queue. The remaining groups are N
 Scheduled open work, and Completed today (collapsed). The Housekeeping view places the queue overview
 and assignment suggestions in expandable sections after the room cards. The overview's In progress
 metric counts every loaded task with that status, including active work grouped under My Tasks or a
-maintenance hold. Within each stage, cards sort by stored priority, next arrival, then age. They show
+maintenance hold. The header counts the rooms on maintenance hold with the dashboard metric
+`outOfServiceRooms`, so a blocked room without an open task counts too. Within each stage, cards sort by stored priority, next arrival, then age. They show
 the room's recorded state. Actions
 reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
 front desk views. Readiness is decided by the audited workflow, not by the view.
