@@ -15,7 +15,10 @@
   font: 400 15px/1.5 var(--font-sans), sans-serif;
 }
 .guest-entry .several-rooms { --sr-pine: var(--entry-pine, #143d32); --sr-warn: #8a4b08; }
-.booking-page .several-rooms { padding: 8px 16px 56px; }
+.booking-page .several-rooms { max-width: none; padding: 8px var(--entry-pad, 16px) 56px; }
+/* The breadcrumb row shares the content's edges, not the narrower guest form's. */
+.guest-entry:has(.several-rooms) .booking-flow-navigation--public { max-width: none; }
+.customer-booking-flow:has(.several-rooms) .booking-flow-navigation { max-width: 1232px; }
 .several-rooms :is(h1, h2, h3, p, ol, dl, dd) { margin: 0; padding: 0; }
 .several-rooms ol { list-style: none; }
 .several-rooms h1 { font: 500 clamp(30px, 4vw, 48px)/1.16 var(--font-display), Georgia, serif; letter-spacing: -.03em; color: var(--sr-ink); text-wrap: balance; }
