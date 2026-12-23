@@ -4,6 +4,7 @@ import { HotelDate } from "@/components/ui/hotel-date";
 import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
+import AskBar from "@/components/ai/ask-bar";
 import { formatStayDate } from "@/lib/format";
 import "./staff-workspaces.css";
 
@@ -127,7 +128,7 @@ export function HeaderNotificationBell({ count, expanded, onToggle, buttonRef }:
 const ALERT_TOAST_TONES = ["manager-maintenance-", "manager-escalation-", "manager-room-risk-", "manager-approval-", "refund-", "balance-", "room-block-"]; // Validators + option builders shared by the in-app dialog forms. FormDialog is
 // noValidate and only validates fields that carry an explicit .validation callback,
 // so every "required" field in these forms must supply one (see FormDialog.tsx).
-const required = (message = "This field is required.") => (v: string | number | boolean) => String(v ?? "").trim() ? null : message; const positive = (message = "Amount must be greater than zero.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n > 0 ? null : message; }; const nonNegative = (message = "Amount cannot be negative.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n >= 0 ? null : message; }; const dateField = (message = "Enter a valid date (YYYY-MM-DD).") => (v: string | number | boolean) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "").trim()) ? null : message; export default function ManagerDashboardClient({ user, sessionExpiresAt, initialSection = "overview" }: { user: User; sessionExpiresAt?: string | null; initialSection?: Section; }) {
+const required = (message = "This field is required.") => (v: string | number | boolean) => String(v ?? "").trim() ? null : message; const positive = (message = "Amount must be greater than zero.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n > 0 ? null : message; }; const nonNegative = (message = "Amount cannot be negative.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n >= 0 ? null : message; }; const dateField = (message = "Enter a valid date (YYYY-MM-DD).") => (v: string | number | boolean) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "").trim()) ? null : message; export default function ManagerDashboardClient({ user, sessionExpiresAt, signedInAt, initialSection = "overview" }: { user: User; sessionExpiresAt?: string | null; signedInAt?: number; initialSection?: Section; }) {
   const [paymentTarget, setPaymentTarget] = useState<RecordItem | null>(null); const [paymentGroup, setPaymentGroup] = useState<BookingGroup>(); const [todayVersion, setTodayVersion] = useState(0);
   const [cashRefreshError, setCashRefreshError] = useState("");
   const [cashHandoverFocus, setCashHandoverFocus] = useState<string | undefined>();
@@ -860,8 +861,11 @@ const required = (message = "This field is required.") => (v: string | number | 
           <HotelDate />
           {isHousekeeping && <span className="hk-mobile-wordmark"><strong>HAVEN</strong><span>Housekeeping workspace</span></span>}
         </div>
+        {user.role === "manager" && <AskBar role="manager" userId={user.id} login={String(signedInAt ?? "")}
+          pageName={place => visibleNav.find(item => item.section === place)?.label}
+          onOpen={place => { const target = visibleNav.find(item => item.section === place)?.section; if (target) setSection(target); }} />}
         <div className="header-actions">
-          <HeaderSearch onOpen={() => setCmdOpen(true)} />
+          {user.role !== "manager" && <HeaderSearch onOpen={() => setCmdOpen(true)} />}
           {mode === "demo" ? <span className="mode-pill">Demo data</span> : null}
           {cashHandling && myShift && <span className={`mode-pill shift-pill ${myShift.open ? "open" : "closed"}`} title={myShift.open ? `Cash shift open${myShift.location ? ` at ${myShift.location}` : ""}${myShift.mine ? "" : myShift.staff_name ? ` by ${myShift.staff_name}` : ""}${myShift.opened_at ? ` since ${new Date(myShift.opened_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}` : ""}` : undefined}>
             Cash<span className="shift-pill-word"> shift</span>: {myShift.open ? (myShift.mine ? "Open" : myShift.staff_name ? <>Open<span className="shift-pill-word"> · {myShift.staff_name}</span></> : "Open") : "Closed"}
@@ -957,7 +961,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         <Menu size={19} aria-hidden="true" /><span>More</span>
       </button>
     </nav>}
-    <AiDrawerEntry role={user.role} module={NAV_ITEMS.find((item) => item.section === section)?.label ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />
+    {user.role !== "manager" && <AiDrawerEntry role={user.role} module={NAV_ITEMS.find((item) => item.section === section)?.label ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />}
     {settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}
     {roomDetail && <RoomDetailModal sheet={section === "room_rack" || section === "reservations"} key={String(roomDetail.id)} room={roomDetail} role={user.role} initialTab={roomDetail.initial_tab === "maintenance" || roomDetail.initial_tab === "housekeeping" ? roomDetail.initial_tab : undefined} onClose={() => { setRoomDetail(null); setRoomDetailActions([]); }} actions={roomDetailActions.map((action) => ({ ...action, onSelect: () => { const run = action.onSelect; setRoomDetail(null); setRoomDetailActions([]); run(); } }))} onViewReservation={id => { setRoomDetail(null); setRoomDetailActions([]); void viewReservation({ id }); }} />}
     {paymentDetails && <PaymentRecordDialog item={paymentDetails} onClose={() => setPaymentDetails(null)} />}

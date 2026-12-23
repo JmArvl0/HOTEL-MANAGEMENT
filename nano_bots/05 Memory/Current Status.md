@@ -1,5 +1,11 @@
 # Current Status
 
+## One HAVEN AI per role (2026-12-23)
+
+Branch `haven-ai-per-role`, NOT merged or deployed. Owner and Manager get one HAVEN AI in the header with a summary of what
+needs them after sign-in. No migration. Next: the Owner's go-ahead to merge, then a signed-in check with real data and a real
+Gemini answer. Details: [[2026-12-23 - HAVEN AI per Role]].
+
 ## Live check fixes, second round (2026-12-23)
 
 Branch `fix-live-check-2`, pushed, NOT merged or deployed. Fixes the Manager crash from Approvals to Maintenance, the error page,

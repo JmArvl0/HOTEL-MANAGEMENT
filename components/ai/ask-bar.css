@@ -1,0 +1,98 @@
+/* HAVEN AI in the Owner and Manager header. Colors come from the shared staff tokens. */
+.app-shell .app-header:has(> .ab){display:grid;grid-template-columns:auto minmax(max-content,1fr) minmax(0,min(620px,50%)) minmax(max-content,1fr);justify-content:stretch}
+/* The page name always shows. A long subtitle is cut before it can push the bar. */
+.app-shell .app-header:has(> .ab)>.menu-btn+div>small{display:block;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell .app-header:has(> .ab)>.menu-btn{grid-column:1}
+.app-shell .app-header:has(> .ab)>.menu-btn+div{grid-column:2}
+.app-shell .app-header:has(> .ab)>.header-actions{grid-column:4;justify-self:end}
+.app-shell .app-header:has(> .ab[data-compact]){grid-template-columns:auto minmax(0,1fr) auto auto}
+.ab{--ab-line:var(--st-border-color);--ab-soft:var(--st-bg-surface-hover);--ab-card:var(--st-bg-surface);--ab-ink:var(--st-text-primary);--ab-mute:var(--st-text-secondary);--ab-teal:#5fc4a5;--ab-bad:#fca5a5;--ab-bad-bg:#3b1d20;--ab-warn:#fcd34d;--ab-warn-bg:#37290f;--ab-watch:#93c5fd;--ab-watch-bg:#172a4a;--ab-btn:#e8ecf3;--ab-btn-ink:#111827;
+  grid-column:3;min-width:0;color:var(--ab-ink);font:400 15px/1.5 var(--font-sans);font-variant-numeric:tabular-nums}
+.theme-light .ab{--ab-teal:#176052;--ab-bad:#b91c1c;--ab-bad-bg:#fdecec;--ab-warn:#92400e;--ab-warn-bg:#fef3dc;--ab-watch:#1d4ed8;--ab-watch-bg:#e6eefe;--ab-btn:#111827;--ab-btn-ink:#fff}
+.ab *{box-sizing:border-box;min-width:0}
+.ab button,.ab input{font:inherit;color:inherit}
+.ab button{cursor:pointer}
+.ab :focus-visible{outline:3px solid var(--ab-teal);outline-offset:2px}
+/* The page header styles its own small texts, so the panel sets them back. */
+.app-shell .app-header .ab :is(p,small,h2,h3,h4,dl,dd,ul,ol){margin:0;font-family:inherit;white-space:normal;overflow:visible;text-overflow:clip;letter-spacing:normal}
+.app-shell .app-header .ab p{color:var(--ab-ink);font-size:15px;font-weight:400;line-height:1.5}
+.app-shell .app-header .ab small{color:var(--ab-mute);font-size:13px;line-height:1.45}
+
+.ab-bar{position:relative;z-index:2}
+.ab .ab-form{position:relative;margin:0}
+.ab-form input{width:100%;height:44px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-soft);padding:0 96px 0 52px;font-size:15px}
+.ab-form input::placeholder{color:var(--ab-mute);opacity:1}
+.ab .ab-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;border-radius:50%}
+.ab-bar>.ab-icon{position:absolute;left:0;top:0;z-index:1}
+.ab-mark{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#176052;color:#fff}
+.ab-mark[data-new]::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#dc2626;border:2px solid var(--ab-card)}
+.ab-send,.ab-close{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;border-radius:50%;color:var(--ab-mute)}
+.ab-form>.ab-send,.ab-form>.ab-close{position:absolute;top:0;right:2px}
+.ab-form:has(>.ab-close)>.ab-send{right:44px}
+.ab .ab-send:not(:disabled){color:var(--ab-teal)}.ab .ab-send:disabled{cursor:default;opacity:.5}
+
+/* The shade and the phone panel hang from the page header. The wide panel hangs from the bar. */
+.ab-shade{position:absolute;top:100%;left:0;width:100%;height:calc(100dvh - 100%);background:var(--st-bg-page);opacity:.65}
+.ab-panel{position:absolute;top:calc(100% + 8px);background:var(--ab-card);border:1px solid var(--ab-line);border-radius:24px;box-shadow:0 18px 50px #0003;transform-origin:50% 0;animation:ab-drop .22s cubic-bezier(.2,.8,.2,1)}
+.ab:not([data-compact]) .ab-hang{position:relative}
+.ab:not([data-compact]) .ab-panel{left:0;right:0;top:calc(100% + 16px)}
+@keyframes ab-drop{from{transform:translateY(-8px) scale(.985);opacity:0}}
+.ab-greeting{padding:12px}
+.ab-greeting>header{display:flex;align-items:center;justify-content:space-between;padding-left:10px}
+.app-shell .app-header .ab h2{font-size:18px;font-weight:600;line-height:1.35;color:var(--ab-ink)}
+.ab-greeting>.ab-text{margin:4px 0 4px 10px}
+
+.app-shell .app-header .ab ul.ab-todo{list-style:none;padding:0}
+.ab-todo button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:16px}
+.ab-todo i{display:grid;place-items:center;width:44px;height:44px;border-radius:14px}
+.ab-todo b{display:block;font-size:16px;font-weight:600;line-height:1.35}
+.ab-todo span>span{display:block;font-size:14px;line-height:1.4;color:var(--ab-mute)}
+.ab-todo em{font-style:normal;font-size:13px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
+.ab-todo [data-tone=bad] :is(i,em){color:var(--ab-bad);background:var(--ab-bad-bg)}
+.ab-todo [data-tone=warn] :is(i,em){color:var(--ab-warn);background:var(--ab-warn-bg)}
+.ab-todo [data-tone=watch] :is(i,em){color:var(--ab-watch);background:var(--ab-watch-bg)}
+.ab-todo [data-opened] b{font-weight:400;color:var(--ab-mute)}
+
+.ab-talk{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(100dvh - 96px)}
+.ab-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:18px;padding:18px 20px 20px}
+.ab-log::-webkit-scrollbar{display:none}
+.ab-log>*{flex:none}
+/* No scrollbar, so a fade shows that there is more above or below. */
+@supports (animation-timeline:scroll()){
+  .ab-log{--ab-t:0px;--ab-b:0px;-webkit-mask-image:linear-gradient(transparent,#000 var(--ab-t),#000 calc(100% - var(--ab-b)),transparent);mask-image:linear-gradient(transparent,#000 var(--ab-t),#000 calc(100% - var(--ab-b)),transparent);animation:ab-fade linear;animation-timeline:scroll(self)}
+}
+@property --ab-t{syntax:"<length>";inherits:false;initial-value:0px}
+@property --ab-b{syntax:"<length>";inherits:false;initial-value:0px}
+@keyframes ab-fade{0%{--ab-t:0px;--ab-b:32px}8%{--ab-t:24px;--ab-b:32px}92%{--ab-t:24px;--ab-b:32px}100%{--ab-t:24px;--ab-b:0px}}
+.ab-first{margin:0 -10px;display:grid;gap:6px}
+.ab-first>:is(h2,p){padding:0 10px}
+.ab-log article{display:grid;gap:14px;scroll-margin-top:24px}
+.app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:9px 16px;border-radius:20px 20px 5px 20px;overflow-wrap:anywhere}
+.ab-answer,.ab-text-body{display:grid;gap:12px}
+.app-shell .app-header .ab .ab-answer h3,.app-shell .app-header .ab .ab-text-body>h4:first-child{font-size:22px;font-weight:600;line-height:1.25;text-wrap:balance}
+.app-shell .app-header .ab .ab-answer h4{font-size:16px;font-weight:600}
+.app-shell .app-header .ab .ab-answer>h3+p{color:var(--ab-mute);margin-top:-8px}
+.app-shell .app-header .ab .ab-text-body :is(ul,ol){padding-left:20px;display:grid;gap:6px}
+.app-shell .app-header .ab .ab-text-body ul{list-style:disc}.app-shell .app-header .ab .ab-text-body ol{list-style:decimal}
+.ab-answer dl{background:var(--ab-soft);border-radius:18px;padding:4px 16px}
+.ab-answer dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--ab-line)}
+.ab-answer dl>div:first-child{border-top:0}
+.ab-answer dt{color:var(--ab-mute)}.ab-answer dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
+.ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
+.ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-size:14px;font-weight:500}
+.ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
+.ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
+@media(hover:hover){.ab-todo button:hover{background:var(--ab-soft)}.ab-suggest button:hover,.ab-actions button:hover{border-color:var(--ab-teal)}.ab-send:hover,.ab-close:hover{color:var(--ab-ink)}}
+.app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;color:var(--ab-mute);font-size:14px}
+.ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s;margin-right:5px}
+@keyframes ab-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
+
+/* Phones: the panel fills the screen under the header and has its own field. */
+.ab[data-compact] .ab-greeting{left:12px;right:12px}
+.ab[data-compact] .ab-talk{top:100%;left:0;right:0;height:calc(100dvh - 100%);max-height:none;border:0;border-radius:0;box-shadow:none}
+.ab[data-compact] .ab-foot{padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--ab-line)}
+.ab[data-compact] .ab-foot input{height:48px;border-radius:24px;font-size:16px;padding:0 56px 0 18px}
+.ab[data-compact] .ab-foot>.ab-send{top:14px;right:20px}
+@media(max-width:420px){.ab-todo button{gap:12px}}
+@media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i{animation:none}}
+@media print{.ab{display:none}}

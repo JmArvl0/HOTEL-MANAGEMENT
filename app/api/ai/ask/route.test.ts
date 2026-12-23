@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), limited: vi.fn(), record: vi.fn(), run: vi.fn(), guard: vi.fn() }));
 vi.mock("@/lib/ai/guard", () => ({ guardAiSession: mocks.guard, aiGuardFailed: (value: unknown) => value instanceof Response }));
 vi.mock("@/lib/ai/audit", () => ({ aiRateLimited: mocks.limited, recordAiInteraction: mocks.record }));
-vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: {}, getOccupancyForecast: {} }, aiToolDeclarations: () => [], executeAiTool: mocks.run }));
+vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: { allow: () => true }, getOccupancyForecast: { allow: () => true }, getBusinessPerformance: { allow: (role: string) => role === "owner" } }, aiToolDeclarations: (role: string) => [{ name: `tools for ${role}` }], executeAiTool: mocks.run }));
 vi.mock("@/lib/ai/gemini-client", () => ({
   aiConfigured: () => true, geminiModel: () => "test-model", generateWithTools: mocks.generate,
   extractText: (data: { text?: string }) => data.text ?? "", getModelContentForToolHistory: () => ({ role: "model", parts: [] }),
@@ -60,4 +60,24 @@ it("keeps the guard and the rate limit in front of the model", async () => {
   mocks.guard.mockResolvedValue(new Response(null, { status: 403 }));
   expect((await post({ question: "How are we?" })).status).toBe(403);
   expect(mocks.generate).not.toHaveBeenCalled();
+});
+
+it("tells the model whom it helps, and gives it only that role's tools", async () => {
+  mocks.generate.mockResolvedValue(answer("Yes."));
+  await post({ question: "How are we?" });
+  mocks.guard.mockResolvedValue({ userId: "owner-1", role: "owner" });
+  await post({ question: "How are we?" });
+  const [[manager], [owner]] = mocks.generate.mock.calls;
+  expect(manager.systemInstruction).toContain("helping the hotel Manager");
+  expect(manager.tools).toEqual([{ name: "tools for manager" }]);
+  expect(owner.systemInstruction).toContain("helping the hotel Owner");
+  expect(owner.tools).toEqual([{ name: "tools for owner" }]);
+});
+
+it("runs a tool as the signed-in person and does not name one the role may not use", async () => {
+  mocks.run.mockRejectedValue(new Error("not allowed"));
+  mocks.generate.mockResolvedValueOnce(calls("getBusinessPerformance")).mockResolvedValueOnce(answer("That is for the Owner."));
+  const body = await (await post({ question: "How is revenue?" })).json();
+  expect(mocks.run).toHaveBeenCalledWith("getBusinessPerformance", { userId: "manager-1", role: "manager" });
+  expect(body.failedToolCalls).toEqual([]);
 });

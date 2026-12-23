@@ -11,8 +11,8 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
   if (!session) redirect("/login");
   if (session.user.role === "guest") redirect("/account");
   if (isRetiredRole(session.user.role)) redirect("/role-retired");
-  if (session.user.role === "owner") return <OwnerDashboardClient user={session.user as typeof session.user & { role: "owner" }} sessionExpiresAt={session.sessionExpiresAt}/>;
+  if (session.user.role === "owner") return <OwnerDashboardClient user={session.user as typeof session.user & { role: "owner" }} sessionExpiresAt={session.sessionExpiresAt} signedInAt={session.signedInAt}/>;
   if (session.user.role === "admin") return <AdminDashboardClient user={session.user} sessionExpiresAt={session.sessionExpiresAt}/>;
   const initialSection = session.user.role === "housekeeping" ? housekeepingSection((await searchParams).view) : "overview";
-  return <ManagerDashboardClient user={session.user} sessionExpiresAt={session.sessionExpiresAt} initialSection={initialSection}/>;
+  return <ManagerDashboardClient user={session.user} sessionExpiresAt={session.sessionExpiresAt} signedInAt={session.signedInAt} initialSection={initialSection}/>;
 }

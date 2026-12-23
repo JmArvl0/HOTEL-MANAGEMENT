@@ -3211,7 +3211,23 @@ Every AI surface carries the disclosure line: *"AI-generated operational guidanc
 decisions using authoritative HAVEN records."* Gemini never predicts, computes forecasts, or
 executes any operation. 
 
-**HAVEN AI page (3P, 2026-12-23), Manager only.** `components/haven-ai/haven-ai.tsx` shows the item to
+**One HAVEN AI per role (branch `haven-ai-per-role`, 2026-12-23, not merged).** The Owner and the Manager ask
+HAVEN AI from a bar in the header (`components/ai/ask-bar.tsx`), so one assistant covers all of that role's
+pages from any page. For these two roles it replaces the header search button and the side drawer; the sidebar
+search and Ctrl K stay. Other roles keep the drawer.
+- **Your list.** `GET /api/ai/attention` returns what needs this person today (`lib/ai/attention.ts`): cash shifts
+  that do not match, rates and offers to decide, approvals, rooms not ready, late requests, repairs, cleaning and
+  low supplies. Fixed rules and a fixed order, no AI call. An item leaves only when its record changes. There is
+  no "mark as done". Records that failed are named, never shown as clear.
+- The summary opens once for each sign-in. Opened items turn lighter and stay. "Remind me later" hides an item
+  for 3 hours on that device only.
+- **Questions.** Each tool in `lib/ai/tools.ts` has an `allow(role)` rule that reuses the page's own access rule.
+  The model is given only that role's tools, and running a tool checks the role again. Business results and system
+  connections are Owner tools, staff workload is a Manager tool. Tools send totals without guest or staff names.
+- Answers are in English, start with the main point, and name the records read, the time, and the page to open.
+  HAVEN AI stays read-only: decisions are saved on the real page.
+
+**HAVEN AI page (3P, 2026-12-23), Manager only.** On the branch above it leaves the menu and stays for saved links. `components/haven-ai/haven-ai.tsx` shows the item to
 act on first, then figures by day, AI suggestions, and Ask in a dialog.
 - Figures come from `/api/staff/command-center` and `/api/analytics/insights`, so they show without AI.
   Rules are in `lib/ai/hotel-figures.ts`. The first item follows a fixed order, never an AI choice.

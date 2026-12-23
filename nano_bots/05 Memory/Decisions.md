@@ -4,6 +4,14 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-047 — One HAVEN AI per role, in the header (2026-12-23)
+
+Status: Built on branch `haven-ai-per-role` for Owner and Manager; not merged or deployed
+
+One assistant per role answers about every page that role can open, from any page. The role's own page rules decide
+what it can read, on the server. What needs attention comes from records and fixed rules, not from AI, and an item
+leaves the list only when its record changes. HAVEN AI stays read-only. See [[2026-12-23 - HAVEN AI per Role]].
+
 ## D-046 — One reservation per room, linked as a group (2026-12-23)
 
 Status: Built on branch `task-28-multi-room-booking`; not merged or deployed

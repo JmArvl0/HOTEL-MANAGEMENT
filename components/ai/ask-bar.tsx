@@ -1,0 +1,170 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { ArrowUp, Banknote, BedDouble, Bell, ClipboardCheck, Package, RotateCcw, Sparkles, SprayCan, Tag, Wrench, X } from "lucide-react";
+import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
+import { timeOf } from "@/components/haven-ai/figure-dialog";
+import AiMarkdown from "@/components/manager/ai-markdown";
+import { ASK_ANSWER_MAX, ASK_QUESTION_MAX, ASK_RECORDS } from "@/lib/ai/ask";
+import type { AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
+import { firstTimeThisLogin, useAttention } from "./use-attention";
+import "./ask-bar.css";
+
+const ICONS: Record<string, React.ElementType> = {
+  cash: Banknote, refunds: RotateCcw, rates: Tag, offers: Tag, approvals: ClipboardCheck, rooms: BedDouble, requests: Bell, repairs: Wrench, cleaning: SprayCan, supplies: Package,
+};
+const SUGGESTIONS: Record<AttentionRole, string[]> = {
+  owner: ["How is revenue this month?", "How busy is the next week?", "How accurate are the forecasts?"],
+  manager: ["What should I do first?", "How much cleaning is there tomorrow?", "Which supplies will run short?"],
+};
+/** The login summary stays short. The rest is in the conversation. */
+const SUMMARY_MAX = 5;
+/** Below this header width the bar becomes an icon and the conversation fills the screen. */
+const COMPACT_WIDTH = 700;
+
+type Entry = { id: number } & ({ kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer } | { kind: "failed"; question: string; problem: string });
+
+const heading = (count: number) => count === 1 ? "1 thing needs you today" : `${count} things need you today`;
+const asTurn = ({ fact, context, next, at }: AttentionItem): Answer => ({ question: `Tell me about this: ${fact}`, text: `${fact}. ${context}. ${next}`.slice(0, ASK_ANSWER_MAX), read: [], failed: [], at });
+
+function Todo({ items, isOpened, onPick }: { items: AttentionItem[]; isOpened: (item: AttentionItem) => boolean; onPick: (item: AttentionItem) => void }) {
+  return <ul className="ab-todo">{items.map(item => {
+    const Icon = ICONS[item.id] ?? Bell, opened = isOpened(item);
+    return <li key={item.id}><button type="button" data-tone={item.tone} data-opened={opened || undefined} onClick={() => onPick(item)}>
+      <i aria-hidden="true"><Icon size={20} /></i><span><b>{item.fact}</b><span>{item.context}</span></span><em>{item.verb}</em>
+      {!opened && <span className="sr-only">New</span>}</button></li>;
+  })}</ul>;
+}
+
+function AskForm({ field, value, busy, onType, onSend, className, children }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void; className: string; children?: ReactNode }) {
+  function submit(event: FormEvent) { event.preventDefault(); onSend(); }
+  return <form className={className} onSubmit={submit} noValidate>
+    <input ref={field} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder="How can I help you?" onChange={event => onType(event.target.value)} />
+    <button type="submit" className="ab-send" aria-label="Send" disabled={busy || value.trim().length < 3}><ArrowUp size={18} aria-hidden="true" /></button>{children}</form>;
+}
+
+/**
+ * HAVEN AI for one role, in the header, so it stays while the person moves between pages.
+ * The list and the item details are records with fixed rules. Only a typed or suggested question uses AI.
+ */
+export default function AskBar({ role, userId, login, pageName, onOpen }: { role: AttentionRole; userId: string; login: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void }) {
+  const attention = useAttention(userId);
+  const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false);
+  const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
+  const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
+  const { data, items, hasNew } = attention;
+
+  useEffect(() => {
+    const header = root.current?.parentElement;
+    if (!header || typeof ResizeObserver === "undefined") return;
+    const watch = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < COMPACT_WIDTH));
+    watch.observe(header);
+    return () => watch.disconnect();
+  }, []);
+
+  const waiting = items.length;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setTimeout(() => { if (firstTimeThisLogin(userId, login)) setGreeting(true); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [waiting, userId, login]);
+
+  useEffect(() => {
+    if (!open && !greeting) return;
+    const outside = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) { setOpen(false); setGreeting(false); } };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false); setGreeting(false);
+      if (root.current?.contains(document.activeElement)) (opener.current ?? field.current)?.focus();
+    };
+    document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, [open, greeting]);
+
+  // Show the start of the newest message, because a long answer is taller than the panel.
+  // Only the conversation scrolls. scrollIntoView would move the page behind it too.
+  useEffect(() => {
+    const box = talk.current, newest = last.current;
+    if (open && box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+  }, [open, log.length, pending]);
+
+  function show() {
+    if (open) return;
+    setGreeting(false); setOpen(true); attention.notice(); attention.refresh();
+  }
+  function close() { setOpen(false); setGreeting(false); }
+  const add = (entry: { kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer } | { kind: "failed"; question: string; problem: string }) => {
+    const id = nextId.current++;
+    setLog(list => [...list, { ...entry, id }]);
+  };
+  function pick(item: AttentionItem) { show(); attention.open(item); add({ kind: "item", item }); }
+  async function ask(value: string) {
+    const question = value.trim();
+    if (pending || question.length < 3) return;
+    show(); setText(""); setPending(question);
+    const earlier = log.flatMap(entry => entry.kind === "answer" ? [entry.answer] : entry.kind === "item" ? [asTurn(entry.item)] : []);
+    const result = await askHaven(question, earlier);
+    setPending("");
+    add(typeof result === "string" ? { kind: "failed", question, problem: result } : { kind: "answer", answer: result });
+  }
+  function go(place: Place) { close(); onOpen(place); }
+  const openButton = (place: Place | undefined, primary = false) => {
+    const name = place && pageName(place);
+    return place && name ? <button key={place} type="button" className={primary ? "ab-main" : undefined} onClick={() => go(place)}>Open {name}</button> : null;
+  };
+
+  function itemEntry({ item }: { item: AttentionItem }) {
+    const until = attention.laterUntil(item), current = data?.items.find(entry => entry.id === item.id);
+    const finished = Boolean(data) && data!.at > item.at && !current && !data!.missed.length;
+    return <div className="ab-answer"><h3>{item.fact}</h3><p>{item.context}</p>
+      <dl>{item.lines.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+      {finished ? <p role="status">Done. This is no longer on your list.</p> : <p>{item.next}</p>}
+      {until ? <p role="status">Hidden until {timeOf(new Date(until).toISOString())}. <button type="button" className="ab-text" onClick={() => attention.undoLater(item)}>Undo</button></p>
+        : !finished && <div className="ab-actions">{openButton(item.place, true)}<button type="button" onClick={() => attention.remindLater(item)}>Remind me later</button></div>}
+      <small>From {item.source}, read at {timeOf(item.at)}</small></div>;
+  }
+  function answerEntry({ answer }: { answer: Answer }) {
+    const names = answer.read.flatMap(tool => ASK_RECORDS[tool]?.name ?? []), failed = answer.failed.flatMap(tool => ASK_RECORDS[tool]?.name ?? []);
+    const places = [...new Set(answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? []))].slice(0, 2);
+    return <div className="ab-answer"><div className="ab-text-body"><AiMarkdown text={answer.text} /></div>
+      {failed.length > 0 && <p role="note"><b>Could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}
+      {places.length > 0 && <div className="ab-actions">{places.map(place => openButton(place))}</div>}
+      <small>{names.length ? `From ${names.join(", ")}, read at ${timeOf(answer.at)}. ` : "No hotel records were read for this answer. "}Written by AI. Check important decisions in HAVEN.</small></div>;
+  }
+
+  const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));
+  const suggestions = pending ? [] : SUGGESTIONS[role].filter(question => !asked.has(question));
+  const missed = data?.missed ?? [];
+  const mark = <span className="ab-mark" data-new={(hasNew && !open) || undefined}><Sparkles size={18} aria-hidden="true" /></span>;
+  const label = open ? "Close HAVEN AI" : hasNew ? `Open HAVEN AI. ${heading(waiting)}` : "Open HAVEN AI";
+
+  return <div ref={root} className="ab" data-compact={compact || undefined} data-open={open || undefined}>
+    {open && <div className="ab-shade" aria-hidden="true" onPointerDown={close} />}
+    <div className="ab-hang">
+    {compact
+      ? <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{open ? <X size={22} aria-hidden="true" /> : mark}</button>
+      : <div className="ab-bar" onFocus={event => { if (event.target === field.current && text) show(); }} onClick={event => { if (event.target === field.current) show(); }}>
+        <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{mark}</button>
+        <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} onType={value => { setText(value); show(); }} onSend={() => void ask(text)}>
+          {open && <button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button>}</AskForm></div>}
+    {greeting && !open && waiting > 0 && <section className="ab-panel ab-greeting" role="status" aria-label="HAVEN AI summary">
+      <header><h2>{heading(waiting)}</h2><button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></header>
+      <Todo items={items.slice(0, SUMMARY_MAX)} isOpened={attention.isOpened} onPick={pick} />
+      {waiting > SUMMARY_MAX && <button type="button" className="ab-text" onClick={show}>See {waiting - SUMMARY_MAX} more</button>}</section>}
+    {open && <section className="ab-panel ab-talk" aria-label="HAVEN AI">
+      <div ref={talk} className="ab-log" aria-live="polite" tabIndex={0} role="group" aria-label="Conversation">
+        <div className="ab-first">
+          <h2>{data === undefined ? "Checking what needs you" : data === null ? "Your list could not be checked" : waiting ? heading(waiting) : missed.length ? "Nothing found in the records that were read" : "Nothing needs you right now"}</h2>
+          <Todo items={items} isOpened={attention.isOpened} onPick={pick} />
+          {data === null && <p>HAVEN could not read the records. This does not mean all is clear. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}
+          {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}</div>
+        {log.map((entry, index) => <article key={entry.id} ref={!pending && index === log.length - 1 ? last : undefined}>
+          <p className="ab-question">{entry.kind === "item" ? entry.item.fact : entry.kind === "answer" ? entry.answer.question : entry.question}</p>
+          {entry.kind === "item" ? itemEntry(entry) : entry.kind === "answer" ? answerEntry(entry)
+            : <div className="ab-answer"><p role="alert">{entry.problem} Your list and all hotel pages still work.</p><div className="ab-actions"><button type="button" disabled={Boolean(pending)} onClick={() => void ask(entry.question)}>Ask again</button></div></div>}</article>)}
+        {pending && <article ref={last}><p className="ab-question">{pending}</p><p className="ab-wait"><i /><i /><i />Checking HAVEN&apos;s records</p></article>}
+        {suggestions.length > 0 && <div className="ab-suggest">{suggestions.map(question => <button key={question} type="button" onClick={() => void ask(question)}>{question}</button>)}</div>}</div>
+      {compact && <AskForm className="ab-form ab-foot" field={field} value={text} busy={Boolean(pending)} onType={setText} onSend={() => void ask(text)} />}</section>}
+    </div>
+  </div>;
+}
