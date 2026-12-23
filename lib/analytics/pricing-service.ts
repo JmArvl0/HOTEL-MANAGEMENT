@@ -4,6 +4,11 @@ import { nightlyRates, parseFrozenRates, type RatePlan } from "@/lib/rate-plans"
 import { shiftDate } from "./types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calculateDynamicRateRecommendations, DYNAMIC_PRICING_MODEL_VERSION, type BookingPaceEvent, type DynamicRateRecommendation } from "./dynamic-pricing";
+import { coversNight } from "./events";
+import { loadBookingRecords } from "./backtest-data";
+import { readHotelEvents } from "./events-data";
+import { learnFromPriceChanges, measurePriceChanges, PRICE_CHANGE_DAYS, type PriceChangeResult, type PriceLearning } from "./price-changes";
+import { readApprovedRates } from "./rate-history";
 import { getAnalyticsInputs } from "./data";
 import { forecastOccupancy } from "./occupancy";
 import { forecastRoomTypes, type RoomTypeNight } from "./room-type-occupancy";
@@ -14,13 +19,17 @@ export interface PricingRecommendationResult {
   modelVersion: string;
   recommendations: ReviewedRate[];
   outcomes: RateOutcome[];
+  /** What approved raises and cuts brought, compared with similar nights. */
+  learning: PriceLearning[];
   /** Booked and expected occupancy for each room type and night of the rate window. */
   roomTypeNights: RoomTypeNight[];
   confidence: { level: "medium" | "limited"; basis: string };
 }
 
 export type ReviewedRate = DynamicRateRecommendation & { reviewKey: string };
-export type RateOutcome = { id: string; date: string; roomType: string; proposedRate: number; status: RatePlan["status"]; recordedAverage: number | null; recordedNights: number };
+export type RateOutcome = { id: string; date: string; roomType: string; proposedRate: number; status: RatePlan["status"]; recordedAverage: number | null; recordedNights: number;
+  /** Rooms sold after approval against similar nights. Null when the night is still ahead or the rate never went live. */
+  result: Pick<PriceChangeResult, "roomsAfter" | "usual"> | null };
 
 type RoomTypeRow = {
   id: string;
@@ -54,7 +63,9 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
     ...confirmations.map(row => ({ reservationId: row.reservation_id, at: row.verified_at, delta: 1 as const })),
     ...cancellations.map(row => ({ reservationId: row.entity_id, at: row.created_at, delta: -1 as const }))
   ];
+  const { outcomes, learning } = await loadRateOutcomes(client, inputs.today, roomTypes, inputs.rooms, plans);
   const recommendations = calculateDynamicRateRecommendations({
+    softened: { raise: learning.some(entry => entry.direction === "raise" && entry.softened), cut: learning.some(entry => entry.direction === "cut" && entry.softened) },
     forecast: occupancy,
     reservations: inputs.reservations,
     roomTypeNights,
@@ -72,13 +83,13 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
   }).map(entry => ({ ...entry, reviewKey: createHash("sha256").update(JSON.stringify([DYNAMIC_PRICING_MODEL_VERSION, entry])).digest("hex") }));
   const bookedOnly = recommendations.filter(entry => entry.occupancyBasis === "fact").length;
   const limited = recommendations.filter(entry => entry.occupancyBasis === "prediction" && entry.confidence === "limited").length;
-  const outcomes = await loadRateOutcomes(client, inputs.today, roomTypes);
   return {
     generatedAt: new Date().toISOString(),
     modelRunId: runResult.data?.id ?? null,
     modelVersion: DYNAMIC_PRICING_MODEL_VERSION,
     recommendations,
     outcomes,
+    learning,
     roomTypeNights,
     confidence: {
       level: bookedOnly + limited > 0 ? "limited" : "medium",
@@ -89,30 +100,41 @@ export async function getPricingRecommendations(client: SupabaseClient): Promise
   };
 }
 
-async function loadRateOutcomes(client: SupabaseClient, today: string, roomTypes: RoomTypeRow[]): Promise<RateOutcome[]> {
-  const { data, error } = await client.from("room_rate_plans").select("id,room_type_id,start_date,nightly_rate,status,decided_at")
-    .eq("created_from_analytics", true).gte("start_date", shiftDate(today, -30)).order("start_date", { ascending: false }).limit(50);
-  if (error) throw error;
-  const plans = (data ?? []) as Pick<RatePlan, "id" | "room_type_id" | "start_date" | "nightly_rate" | "status" | "decided_at">[];
-  const retired = plans.filter(plan => plan.status === "retired" && plan.start_date < today).map(plan => plan.id);
-  const approvals = retired.length ? await readAllRows<{ entity_id: string; created_at: string }>(() =>
-    client.from("audit_logs").select("id,entity_id,created_at").eq("entity_type", "room_rate_plan")
-      .eq("action", "review_room_rate_plan").eq("after_data->>decision", "approve").in("entity_id", retired)) : [];
-  const approvedAt = new Map(approvals.map(row => [row.entity_id, row.created_at]));
-  for (const plan of plans) {
-    if (plan.status === "active" && plan.decided_at) approvedAt.set(plan.id, plan.decided_at);
-  }
-  const closedDates = plans.filter(plan => approvedAt.has(plan.id) && plan.start_date < today);
-  const stays = closedDates.length ? await readAllRows<{ room_type: string; nightly_rates: unknown; created_at: string }>(() =>
-    client.from("reservations").select("id,room_type,nightly_rates,created_at").in("status", ["checked_in", "checked_out"])
-      .gt("check_out", shiftDate(today, -30)).lt("check_in", today).not("nightly_rates", "is", null)) : [];
-  return plans.map(plan => {
+type StayRate = { room_type: string; nightly_rates: unknown; created_at: string };
+
+async function loadRateOutcomes(client: SupabaseClient, today: string, roomTypes: RoomTypeRow[], rooms: readonly { type?: string | null; administratively_active?: boolean | null }[], activePlans: readonly RatePlan[]): Promise<Pick<PricingRecommendationResult, "outcomes" | "learning">> {
+  const plans = await readAllRows<RatePlan>(() => client.from("room_rate_plans").select("id,room_type_id,name,start_date,end_date,days_of_week,nightly_rate,status,decided_at")
+    .eq("created_from_analytics", true).gte("start_date", shiftDate(today, -PRICE_CHANGE_DAYS)));
+  const approved = new Map((await readApprovedRates(client, plans)).map(rate => [rate.id, rate]));
+  const recentFrom = shiftDate(today, -30);
+  const closed = [...approved.values()].filter(rate => rate.start_date < today);
+  const [stays, history, { events }] = await Promise.all([
+    closed.some(rate => rate.start_date >= recentFrom) ? readAllRows<StayRate>(() =>
+      client.from("reservations").select("id,room_type,nightly_rates,created_at").in("status", ["checked_in", "checked_out"])
+        .gt("check_out", recentFrom).lt("check_in", today).not("nightly_rates", "is", null)) : [],
+    closed.length ? loadBookingRecords(shiftDate(today, -PRICE_CHANGE_DAYS)) : null,
+    closed.length ? readHotelEvents() : { events: [] }
+  ]);
+  const typeOf = new Map(history?.reservations.map(row => [row.id, row.room_type]));
+  const roomCount = new Map(roomTypes.map(type => [type.name, rooms.filter(room => room.type === type.name && room.administratively_active !== false).length]));
+  const analytics = new Set(plans.map(plan => plan.id));
+  const results = history ? measurePriceChanges({
+    rates: closed, otherPlans: activePlans.filter(plan => !analytics.has(plan.id)), roomTypes, rooms: roomCount, today,
+    records: history.records.map(record => ({ ...record, room_type: typeOf.get(record.id) })),
+    eventNights: night => events.some(event => event.confirmed && coversNight(event, night))
+  }) : [];
+  const resultOf = new Map(results.map(result => [result.id, result]));
+
+  const outcomes = plans.filter(plan => plan.start_date >= recentFrom).sort((a, b) => b.start_date.localeCompare(a.start_date)).slice(0, 50).map((plan): RateOutcome => {
     const roomType = roomTypes.find(type => type.id === plan.room_type_id)?.name ?? "Inactive room type";
-    const approval = approvedAt.get(plan.id);
-    const rates = approval && plan.start_date < today ? stays.flatMap(stay => stay.room_type === roomType && Date.parse(stay.created_at) >= Date.parse(approval)
-      && (plan.status !== "retired" || Date.parse(stay.created_at) < Date.parse(plan.decided_at ?? ""))
+    const rate = approved.get(plan.id);
+    const rates = rate && plan.start_date < today ? stays.flatMap(stay => stay.room_type === roomType && Date.parse(stay.created_at) >= Date.parse(rate.approvedAt)
+      && (!rate.retiredAt || Date.parse(stay.created_at) < Date.parse(rate.retiredAt))
       ? parseFrozenRates(stay.nightly_rates).filter(night => night.date === plan.start_date).map(night => night.rate) : []) : [];
+    const result = resultOf.get(plan.id);
     return { id: plan.id, date: plan.start_date, roomType, proposedRate: Number(plan.nightly_rate), status: plan.status,
-      recordedAverage: rates.length ? rates.reduce((total, rate) => total + rate, 0) / rates.length : null, recordedNights: rates.length };
+      recordedAverage: rates.length ? rates.reduce((total, value) => total + value, 0) / rates.length : null, recordedNights: rates.length,
+      result: result ? { roomsAfter: result.roomsAfter, usual: result.usual } : null };
   });
+  return { outcomes, learning: learnFromPriceChanges(results) };
 }

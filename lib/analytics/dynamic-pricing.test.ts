@@ -49,6 +49,14 @@ describe("calculateDynamicRateRecommendations", () => {
     });
   });
 
+  it("halves the kind of change that earned less before, and says so", () => {
+    const run = (occupancy: number, softened: { raise: boolean; cut: boolean }) => calculateDynamicRateRecommendations({
+      forecast: forecast("2026-09-14", occupancy), reservations: [], roomTypes: [room], now: "2026-09-13T00:00:00.000Z", softened })[0];
+    expect(run(90, { raise: true, cut: false })).toMatchObject({ recommendedRate: 11_200, reasoning: expect.stringContaining("Halved because past raises earned less") });
+    expect(run(0, { raise: true, cut: false }).recommendedRate).toBe(8_000);
+    expect(run(0, { raise: false, cut: true })).toMatchObject({ recommendedRate: 9_000, reasoning: expect.stringContaining("past cuts") });
+  });
+
   it("incorporates net 48-hour booking pace and day-of-week demand transparently", () => {
     const [result] = calculateDynamicRateRecommendations({
       forecast: forecast("2026-09-18", 90), // Friday

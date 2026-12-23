@@ -1,3 +1,4 @@
+import { nightKind, type NightKind } from "./nights";
 import { analyticsDay, NIGHT_COVERING_PAST_STATUSES, NIGHT_COVERING_STATUSES, occupancyRisk, shiftDate, type DataQuality, type ReservationLike, type RiskLevel, type RoomLike } from "./types";
 
 /**
@@ -8,18 +9,22 @@ import { analyticsDay, NIGHT_COVERING_PAST_STATUSES, NIGHT_COVERING_STATUSES, oc
  *      whose stay covers the night. A confirmed count is never labeled a prediction.
  *   2. PICKUP estimate (PREDICTION): for each lead k (0..7 days ahead), the mean
  *      net change between the booking count saved k days out and verified
- *      rooms occupied at the end of that hotel night.
+ *      rooms occupied at the end of that hotel night. Friday and Saturday nights
+ *      learn from each other, and so do the other five. A kind with fewer than
+ *      MIN_KIND_OBSERVATIONS nights uses all nights together, with limited quality.
  *      Requires MIN_PICKUP_OBSERVATIONS per lead; otherwise no prediction is
  *      published for that day and data quality is reported as limited.
  *   3. EVENT adjustment: on a confirmed holiday or event night, the extra rooms
  *      similar past nights gained (events.ts), only when there are enough of them.
  */
 
-export const OCCUPANCY_MODEL_VERSION = "occupancy-v3";
+export const OCCUPANCY_MODEL_VERSION = "occupancy-v4";
 export const PICKUP_HISTORY_DAYS = 84;
 export const FORECAST_LEADS = [1, 3, 7] as const;
 export const DAILY_FORECAST_DAYS = 8; // Tonight plus seven future hotel nights.
 const MIN_PICKUP_OBSERVATIONS = 5;
+/** The same minimum the 30 to 90-night outlook uses for similar nights. */
+const MIN_KIND_OBSERVATIONS = 8;
 const MEDIUM_QUALITY_OBSERVATIONS = 14;
 
 export interface OccupancyDay {
@@ -39,6 +44,8 @@ export interface OccupancyDay {
   riskLevel: RiskLevel;
   dataQuality: DataQuality;
   basisObservations: number;
+  /** Which past nights the estimate learned from. "all" means too few of the same kind so far. */
+  basisNights?: NightKind | "all";
 }
 
 export interface OccupancyForecast {
@@ -72,11 +79,15 @@ export function countNights(reservations: ReservationLike[], date: string, past:
 export type ClosedPickup = { night: string; lead: number; booked: number; occupied: number; kept?: number };
 
 /** A saved count preserves what was known at issuance, even after cancellations. */
-export function pickupEstimate(history: readonly ClosedPickup[], today: string, lead: number): { pickup: number; observations: number } {
+export function pickupEstimate(history: readonly ClosedPickup[], today: string, lead: number): { pickup: number; observations: number; basis: NightKind | "all" } {
   const from = shiftDate(today, -PICKUP_HISTORY_DAYS);
-  const nights = history.filter(row => row.lead === lead && row.night >= from && row.night < today);
+  const all = history.filter(row => row.lead === lead && row.night >= from && row.night < today);
+  const kind = nightKind(shiftDate(today, lead));
+  const same = all.filter(row => nightKind(row.night) === kind);
+  const enough = same.length >= MIN_KIND_OBSERVATIONS;
+  const nights = enough ? same : all;
   const sum = nights.reduce((total, row) => total + row.occupied - row.booked, 0);
-  return { pickup: nights.length ? Math.round(sum / nights.length * 10) / 10 : 0, observations: nights.length };
+  return { pickup: nights.length ? Math.round(sum / nights.length * 10) / 10 : 0, observations: nights.length, basis: enough ? kind : "all" };
 }
 
 export function forecastOccupancy(input: OccupancyInput): OccupancyForecast {
@@ -91,7 +102,7 @@ export function forecastOccupancy(input: OccupancyInput): OccupancyForecast {
     const date = shiftDate(input.today, offset);
     const knownOccupied = countNights(input.reservations, date, false);
     const knownOccupancyPct = totalRooms ? Math.round((knownOccupied / totalRooms) * 100) : 0;
-    const { pickup, observations } = pickupEstimate(input.pickupHistory ?? [], input.today, offset);
+    const { pickup, observations, basis } = pickupEstimate(input.pickupHistory ?? [], input.today, offset);
 
     const day: OccupancyDay = {
       date,
@@ -114,9 +125,10 @@ export function forecastOccupancy(input: OccupancyInput): OccupancyForecast {
       day.predictedOccupied = predictedOccupied;
       day.predictedOccupancyPct = predictedOccupancyPct;
       day.pickupRooms = change;
+      day.basisNights = basis;
       if (extra !== undefined) day.eventRooms = Math.round(extra);
       day.riskLevel = occupancyRisk(predictedOccupancyPct);
-      day.dataQuality = observations >= MEDIUM_QUALITY_OBSERVATIONS ? "medium" : "limited";
+      day.dataQuality = basis !== "all" && observations >= MEDIUM_QUALITY_OBSERVATIONS ? "medium" : "limited";
     }
 
     days.push(day);
@@ -130,7 +142,7 @@ export function forecastOccupancy(input: OccupancyInput): OccupancyForecast {
   return {
     today: input.today,
     days,
-    method: "Current bookings + average net pickup from saved booking counts and verified occupied nights at the same lead time",
+    method: "Current bookings + average net pickup from saved booking counts and verified occupied nights at the same lead time, with Friday and Saturday separate from the other nights",
     notes
   };
 }

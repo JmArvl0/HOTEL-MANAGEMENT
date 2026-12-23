@@ -57,6 +57,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
         modelVersion: raw.modelVersion ?? DYNAMIC_PRICING_MODEL_VERSION,
         recommendations: raw.recommendations,
         outcomes: raw.outcomes ?? [],
+        learning: raw.learning ?? [],
         roomTypeNights: raw.roomTypeNights ?? [],
         confidence: raw.confidence ?? { level: "limited", basis: "Forecast confidence is unavailable." },
       };

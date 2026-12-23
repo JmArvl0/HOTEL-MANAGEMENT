@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bookingHistory, bookingRecords, MIN_BACKTEST_NIGHTS, reservationsAsOf, runBacktest, scoreRange, type BookingRecord } from "./backtest";
+import { scoreRevenue, type RevenuePair } from "./revenue-backtest";
 import { hotelMidnight, shiftDate } from "./types";
 
 const TODAY = "2026-12-13";
@@ -81,6 +82,38 @@ describe("running the forecast on past nights", () => {
     expect(scores.find(score => score.key === "days-61-90")).toMatchObject({ comparisons: 2700, meanError: 0, insideRange: 100 });
     // Nearby distances are pooled, so the 30-day booking edge costs a little just past it.
     expect(scores.find(score => score.key === "days-31-60")!.meanError).toBeLessThan(0.5);
+  });
+
+  it("separates weekend nights, so a busy Friday and Saturday do not distort the week", () => {
+    // Weekdays gain one late room, Friday and Saturday gain five.
+    const records = Array.from({ length: 200 }, (_, index) => shiftDate(TODAY, -index - 1)).flatMap(night =>
+      Array.from({ length: [5, 6].includes(new Date(`${night}T00:00:00Z`).getUTCDay()) ? 5 : 1 }, (_, room) => ({ ...steady(1)[0], id: `${night}-${room}`,
+        check_in: night, check_out: shiftDate(night, 1), knownOn: night, endedOn: shiftDate(night, 1), checked_in_at: at(night, 15), checked_out_at: at(shiftDate(night, 1), 10) })));
+    const week = runBacktest({ records, activeRooms: 10, today: TODAY }).scores.find(score => score.key === "week")!;
+    expect(week.meanError).toBe(0);
+    expect(week.baselineError).toBeGreaterThan(10);
+  });
+
+  it("checks the revenue forecast with the prices guests agreed to", () => {
+    const records = steady(300);
+    const history = (rate: number) => ({
+      bookings: new Map(records.map(record => [record.id, { room_type: "Deluxe", check_in: record.check_in, check_out: record.check_out, nightly_rates: [{ date: record.check_in, rate: 1000 }], total: 1000 }])),
+      roomTypes: [{ id: "d", name: "Deluxe", base_rate: rate, rooms: 10 }], rates: []
+    });
+    const right = runBacktest({ records, activeRooms: 10, today: TODAY, revenueHistory: history(1000) }).revenue;
+    expect(right.map(score => score.days)).toEqual([7, 30, 60, 90]);
+    expect(right[0]).toMatchObject({ key: "revenue-7", comparisons: 90, errorPercent: 0, biasPercent: 0, baselinePercent: 0, averageActual: 21000, insideRange: 100 });
+    // The late third room is priced at today's rate, twice what those guests really paid.
+    const wrong = runBacktest({ records, activeRooms: 10, today: TODAY, revenueHistory: history(2000) }).revenue;
+    expect(wrong[0].biasPercent).toBeGreaterThan(25);
+    expect(runBacktest({ records, activeRooms: 10, today: TODAY }).revenue).toEqual([]);
+  });
+
+  it("scores revenue only with enough periods and real income", () => {
+    const pairs = (count: number, actual: number): RevenuePair[] => Array.from({ length: count }, () => ({ days: 7, predicted: 110, low: 90, high: 120, actual, baseline: null }));
+    expect(scoreRevenue(pairs(13, 100))).toEqual([]);
+    expect(scoreRevenue(pairs(14, 0))).toEqual([]);
+    expect(scoreRevenue(pairs(14, 100))[0]).toMatchObject({ errorPercent: 10, biasPercent: 10, baselinePercent: null, insideRange: 100 });
   });
 
   it("does not use a surprise before it happened", () => {
