@@ -1,0 +1,74 @@
+/* Online payment for the Owner. Page, card and dialog base come from the shared staff styles. */
+.payment { font-size: 14px; }
+.payment :is(ul, ol, p, figure) { margin: 0; padding: 0; list-style: none; }
+.payment h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; color: var(--si-fg); }
+
+.gv .payment-hero { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 22px; padding: 24px 26px; }
+.payment-lamp { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; background: rgb(255 255 255 / .1); color: var(--gv-amber); }
+.payment-hero[data-live] .payment-lamp { background: #76dfbf; color: #06281f; }
+.payment-hero p { font-size: 14px; line-height: 1.55; color: var(--si-muted); }
+.payment-hero .payment-state { margin-bottom: 3px; font-size: 28px; font-weight: 660; letter-spacing: -.035em; line-height: 1.2; color: #f9fafb; }
+.payment .payment-hero .si-button { min-height: 48px; padding-inline: 22px; border-color: transparent; background: #f9fafb; color: #111827; font-size: 14px; }
+.payment-test { display: flex; align-items: flex-start; gap: 12px; padding: 14px 18px !important; border-radius: 14px; background: color-mix(in srgb, #f2b01e 15%, var(--si-paper)); color: var(--si-fg); line-height: 1.5; }
+.payment-test svg { flex: none; color: var(--gv-amber); }
+.payment-test b { font-weight: 660; }
+
+.payment-view > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 18px 24px; }
+.payment .payment-view .gv-pills { padding: 0; }
+.payment .payment-side { display: none; }
+.payment .payment-side button { min-height: 44px; }
+.payment .payment-side button[aria-pressed=true] { background: var(--si-paper); color: var(--si-fg); box-shadow: var(--st-shadow-xs); }
+.payment-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 390px)); justify-content: center; gap: 28px; padding: 22px 24px; background: var(--si-soft); border-block: 1px solid var(--si-line); }
+.payment-phone { display: grid; grid-template-rows: auto 1fr; gap: 10px; min-width: 0; }
+.payment-phone figcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 26px; font-size: 14px; }
+.payment-phone figcaption b { font-weight: 640; }
+.payment-phone figcaption span { padding: 3px 10px; border-radius: 99px; background: var(--si-fg); color: var(--si-paper); font-size: 12.5px; font-weight: 620; }
+/* The guest site is always light here, whatever theme the owner uses. */
+.payment-glass { --cp-panel: #fff; --cp-panel-2: #f4f3ee; --cp-text: #14281f; --cp-muted: #53615a; --cp-line: #d9ddd5; --cp-line-soft: #e6e9e3; --cp-green: #1d5a45; box-sizing: border-box; min-width: 0; padding: 16px; border: 7px solid #1b2230; border-radius: 30px; background: #faf8f2; color: #14281f; color-scheme: light; user-select: none; }
+.payment-glass .xendit-checkout { margin: 0; padding: 16px; }
+.payment-glass .xendit-checkout .xendit-method:not(.xendit-amount-option) { grid-template-columns: 16px minmax(0, 1fr) 96px; gap: 12px; }
+.app-shell .payment-glass .xendit-checkout .xendit-proceed { min-height: 48px; border-color: transparent; background: #14281f; color: #fff; }
+.payment-room { display: grid; gap: 10px; padding: 18px 16px; border: 1px solid #d9ddd5; border-radius: 14px; background: #fff; }
+.payment .payment-room h4 { margin: 0; font-size: 19px; font-weight: 620; line-height: 1.3; color: #14281f; }
+:root:not(.theme-light) .payment-glass { border-color: #46536b; }
+.payment-room p { font-size: 14px; line-height: 1.6; color: #53615a; }
+.payment-room .payment-free { font-weight: 600; color: #1d5a45; }
+.payment-room .payment-notice { padding: 12px 14px; border-radius: 10px; background: #f4f3ee; color: #14281f; }
+.payment-cta { display: grid; place-items: center; min-height: 48px; margin-top: 4px; padding: 0 12px; border-radius: 10px; background: #14281f; color: #fff; font-size: 14px; font-weight: 600; text-align: center; }
+.payment-cta[data-soft] { background: #fff; color: #14281f; box-shadow: inset 0 0 0 1px #aeb7ae; }
+.payment .payment-foot { padding: 12px 24px; font-size: 13px; color: var(--si-muted); }
+
+.payment-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 14px; }
+.payment-duo > section { padding: 20px 24px; }
+.payment-duo h2 { margin-bottom: 14px; }
+.payment-effects { display: grid; gap: 18px; }
+.payment-effects :is(h3, ul) { margin: 0; padding: 0; list-style: none; }
+.payment-effects h3 { margin-bottom: 4px; font-size: 14px; font-weight: 640; color: inherit; }
+.payment-effects li { display: flex; align-items: flex-start; gap: 11px; padding: 7px 0; font-size: 14.5px; line-height: 1.45; }
+.payment-effects svg { flex: none; margin-top: 2px; color: var(--task-muted, var(--si-green)); }
+.payment-effects [data-kind=stop] svg { color: var(--task-red, var(--si-red)); }
+
+.payment-form textarea { box-sizing: border-box; width: 100%; padding: 11px 13px; border: 1px solid var(--task-line); border-radius: 11px; background: var(--task-soft); color: var(--task-fg); font: inherit; font-size: 15px; font-weight: 450; line-height: 1.5; resize: vertical; }
+.payment-form textarea[aria-invalid] { border-color: var(--task-red); }
+.payment-form .hs-note svg { vertical-align: -3px; }
+.app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] .modal-footer .btn.btn-accent[data-danger] { border-color: transparent; background: #b42318; color: #fff; }
+
+@container staff-inbox (max-width: 780px) { .payment-duo { grid-template-columns: minmax(0, 1fr); } }
+@container staff-inbox (max-width: 640px) {
+  .gv .payment-hero { grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 18px; }
+  .payment-lamp { width: 48px; height: 48px; border-radius: 15px; align-self: start; }
+  .payment-hero .payment-state { font-size: 22px; }
+  .payment .payment-hero .si-button { grid-column: 1 / -1; width: 100%; }
+  .payment-view > header { padding: 16px; }
+  .payment .payment-view .gv-pills { width: 100%; }
+  .payment .payment-view .gv-pills button { flex: 1; }
+  .payment .payment-side { display: grid; width: 100%; box-sizing: border-box; }
+  .payment-pair { grid-template-columns: minmax(0, 390px); padding: 14px 16px; }
+  .payment-pair[data-show=on] > :not([data-on]), .payment-pair[data-show=off] > [data-on] { display: none; }
+  .payment-phone figcaption b { display: none; }
+  .payment-phone:not([data-live]) figcaption { display: none; }
+  .payment-duo > section { padding: 18px 16px; }
+  .payment .payment-foot { padding: 12px 16px; }
+}
+@media (max-width: 700px) { .payment-form textarea { font-size: 16px; } }
+.payment-form .payment-error { margin: 0; font-weight: 600; color: var(--task-red); }

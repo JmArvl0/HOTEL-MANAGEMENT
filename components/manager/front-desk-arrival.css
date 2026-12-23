@@ -54,7 +54,7 @@
 }
 .arrival-sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .arrival-rail-title, .arrival-kicker {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   line-height: 1.5;
   color: var(--arr-muted);
@@ -270,7 +270,7 @@
   .arrival-task { padding-top: 14px; }
   .arrival-review > div { padding-block: 4px; }
   .arrival-choice { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .arrival-availability { grid-column: 3; font-size: 11px; padding: 5px 7px; }
+  .arrival-availability { grid-column: 3; font-size: 12px; padding: 5px 7px; }
   .arrival-availability[data-wait="true"] { grid-column: 2 / -1; }
   .arrival-choice:has([data-wait="true"]) .arrival-choice-name { grid-column: 2 / -1; }
   .arrival-choice-name small { font-size: 12px; }
@@ -280,7 +280,7 @@
   .front-desk-arrival-dialog .arrival-heading .btn svg { width: 18px; height: 18px; }
   .front-desk-arrival-dialog .arrival-length { display: none; }
   .front-desk-arrival-dialog .arrival-actions-row .btn svg { display: none; }
-  .front-desk-arrival-dialog .arrival-track button { font-size: 11px; }
+  .front-desk-arrival-dialog .arrival-track button { font-size: 12px; }
 }
 
 @media (max-height: 540px) {

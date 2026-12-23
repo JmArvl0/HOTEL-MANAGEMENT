@@ -4,6 +4,7 @@ import { POST } from "./route";
 const mocks = vi.hoisted(() => ({
   generate: vi.fn(), limited: vi.fn(), where: vi.fn(), stays: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("next-auth", () => ({ getServerSession: async () => ({ user: { id: "guest-1", role: "guest" } }) }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/ai/gemini-client", () => ({

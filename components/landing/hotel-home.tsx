@@ -29,7 +29,7 @@ export async function HotelHome() {
   const { content, images } = website;
   return <HotelScrollReveal>
     <HomeBooking rooms={rooms.content} unavailable={rooms.unavailable} timeZone={information.operations.hotelTimezone}>
-      <PublicWebsiteNav content={content} rootLinks={false} bookingHref="#book" overHero />
+      <PublicWebsiteNav content={content} page="home" />
       <div className="hotel-hero-stage">
         <HotelHero content={content} images={images} />
         <section className="hotel-booking" id="book" aria-labelledby="booking-title">

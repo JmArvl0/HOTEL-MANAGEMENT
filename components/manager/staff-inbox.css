@@ -72,7 +72,7 @@
 .si-copy > strong { font-size: 14px; font-weight: 620; }
 .si-copy small { display: block; font-size: 12px; margin-top: 3px; color: var(--si-muted); }
 .si-status { display: grid; justify-items: end; gap: 5px; max-width: 42%; }
-.si-workspace .si-status .haven-status { font-size: 11.5px; white-space: normal; }
+.si-workspace .si-status .haven-status { font-size: 12px; white-space: normal; }
 .si-workspace .si-list .table-pagination {
   display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px;
   border-top: 1px solid var(--si-line); padding: 10px 14px; margin: 0; min-height: 48px; border-radius: 0 0 14px 14px;
@@ -124,8 +124,8 @@
   .si-workspace .si-tools .haven-select { max-width: 155px; }
   .si-workspace .si-entry { padding-inline: 7px; gap: 8px; }
   .si-record, .si-heading { gap: 6px; }
-  .si-workspace .si-record small { font-size: 11px; }
-  .si-record > .haven-status { font-size: 11px; }
+  .si-workspace .si-record small { font-size: 12px; }
+  .si-record > .haven-status { font-size: 12px; }
   .si-facts { gap: 8px; }
   .si-facts dt svg { display: none; }
   .si-prompt { padding: 13px; }

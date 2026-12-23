@@ -3,6 +3,7 @@ import { z } from "zod";
 import { supabase } from "@/lib/supabase";
 import { getOperationalPolicy } from "@/lib/hotel-policy";
 import { portalCatalogOptions } from "@/lib/request-catalog";
+import { GUEST_PLACES } from "@/lib/concierge-guide";
 import { generateJson } from "@/lib/ai/gemini-client";
 
 /** Guest-facing disclosure + degraded fallback (never a 5xx). */
@@ -13,13 +14,13 @@ export const GUEST_CONCIERGE_UNAVAILABLE_MESSAGE =
 
 export const GUEST_CONCIERGE_SYSTEM_PROMPT = `You are HAVEN Virtual Concierge, a courteous professional hotel concierge for HAVEN Hotel & Residences guests.
 - Answer only from the provided stay/policy/amenity context. Never invent times, rates, or availability. If data is missing, say so and direct the guest to the Front Desk.
-- You are READ-ONLY: you cannot submit requests, change bookings, or process payments. When the guest wants a service, describe the draft and tell them to use the Confirm Request button.
+- You are READ-ONLY: you cannot submit requests, change bookings, or process payments. When the guest wants a service, set the draft and tell them to check the request card under your answer, then press Send.
 - Format concisely: short ### headings, bullets, never HTML, tables, or code fences.`;
 
 /** Curated static local guide — no external API by design. */
 export const GUEST_LOCAL_GUIDE =
-  "Nearby: Greenbelt/Glorietta malls (10-min walk), Ayala Museum, Legazpi Sunday Market. " +
-  "Airport ~30-45 min by car depending on traffic; ask Front Desk for the house transfer service. " +
+  `Nearby: ${GUEST_PLACES.map(place => `${place.name} (${place.what}, ${place.far})`).join(", ")}. ` +
+  "Airport ~30-45 min by car depending on traffic; guests arrange a ride on the portal's Transportation page. " +
   "House quiet hours 22:00-07:00.";
 
 export const GuestActionDraftSchema = z.object({

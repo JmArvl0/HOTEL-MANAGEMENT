@@ -16,7 +16,7 @@ const landing = readFileSync("lib/homepage-server.ts", "utf8") + readFileSync("c
 const lifecycle=readFileSync("supabase/migrations/20261111020000_room_type_lifecycle_amenities.sql","utf8");
 const landingIntent = readFileSync("components/landing/booking-intent.tsx", "utf8");
 const searchPage = readFileSync("app/(booking)/booking/search/page.tsx", "utf8");
-const roomResults = readFileSync("components/booking/room-results.tsx", "utf8");
+const roomResults = readFileSync("components/booking/room-list.tsx", "utf8");
 const nextConfig = readFileSync("next.config.mjs", "utf8");
 
 describe("room-type badge colors", () => {
@@ -229,7 +229,7 @@ describe("intent-aware room discovery", () => {
     expect(searchPage).toContain("focusRoomType");
   });
   it("never fabricates availability without dates and labels the focused room in text", () => {
-    expect(roomResults).toContain("Check dates");
+    expect(roomResults).toContain("!priced(room) ? <ChooseDatesButton />");
     expect(roomResults).toContain("room-focus-chip");
     expect(roomResults).toContain("Selected from homepage");
   });

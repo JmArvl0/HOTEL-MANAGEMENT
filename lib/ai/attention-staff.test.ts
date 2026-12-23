@@ -64,6 +64,12 @@ describe("Housekeeping", () => {
     expect(result.items[0]).toMatchObject({ fact: "1 of your rooms has a guest today", context: "First guest at 2:00 PM", place: "housekeeping_tasks" });
     expect(JSON.stringify(result)).not.toMatch(/999|205|206|207/);
   });
+  it("counts a guest request only when it is approved and assigned to this person", () => {
+    const request = (id: string, approval_status: string) => ({ id, status: "open", approval_status, department: "housekeeping", request: "Extra towels" }) as unknown as RecordItem;
+    const result = build(sources([task("301", { task_type: "guest_request", guest_request_id: "g1" }), task("302", { task_type: "guest_request", guest_request_id: "g2" }), task("303", { task_type: "guest_request", guest_request_id: "g3", assigned_user_id: null })],
+      { requests: read([request("g1", "approved"), request("g2", "pending"), request("g3", "approved")]) }));
+    expect(result.items).toMatchObject([{ id: "my-requests", fact: "1 guest request for you", place: "guest_requests" }]);
+  });
   it("keeps low supplies to the ones Housekeeping uses, and names what failed", () => {
     const supplies = read([{ id: "s1", name: "Bath towels", category: "Linen", quantity: 0, reorder_point: 10, unit: "pieces" }, { id: "s2", name: "Drill bits", category: "Maintenance tools", quantity: 0, reorder_point: 5, unit: "pieces" }] as unknown as RecordItem[]);
     expect(build(sources([], { supplies })).items).toMatchObject([{ id: "supplies", fact: "Low stock: Bath towels", context: "1 out of stock" }]);
@@ -72,16 +78,17 @@ describe("Housekeeping", () => {
 });
 
 describe("Maintenance", () => {
-  const order = (id: string, change: Partial<HomeOrder> = {}): HomeOrder => ({ id, room: "201", issue: `Leak reported by ${GUEST}`, category: "Plumbing", priority: "normal", status: "open", ageDays: 1, arrivalToday: false, occupied: false, blocksRoom: false, mine: false, unassigned: true, ...change });
+  const order = (id: string, change: Partial<HomeOrder> = {}): HomeOrder => ({ id, room: "201", issue: `Leak reported by ${GUEST}`, category: "Plumbing", priority: "normal", status: "open", ageDays: 1, arrivalToday: false, arrivalTime: null, occupied: false, blocksRoom: false, mine: false, unassigned: true, ...change });
   const home = (orders: HomeOrder[], change: Partial<MaintenanceHome> = {}) => read({ today: "2026-12-23", total: orders.length, orders, preventive: { overdue: [], dueSoon: [] }, repeats: [], ...change } as unknown as MaintenanceHome);
   const sources = (change: Partial<RepairSources>): RepairSources => ({ home: home([]), toClose: read([]), supplies: read([]), handovers: read(0), ...change });
 
   it("puts repairs with guests today first and counts each repair once", () => {
     const result = maintenanceItems(sources({ home: home([
-      order("m1", { arrivalToday: true, priority: "urgent" }), order("m2", { priority: "high" }), order("m3", { mine: true, unassigned: false, status: "in_progress" }), order("m4"),
+      order("m1", { arrivalToday: true, arrivalTime: "15:00", priority: "urgent" }), order("m2", { priority: "high" }), order("m3", { mine: true, unassigned: false, status: "in_progress" }), order("m4"),
       order("m5", { mine: true, unassigned: false, status: "waiting_parts" }), order("m6", { unassigned: false, arrivalToday: true }),
     ]), toClose: read([{ id: "m7", room_number: "310", target_label: null }]) }));
     expect(ids(result)).toEqual(["repair-arrivals", "repair-urgent", "repair-mine", "repair-close", "repair-waiting", "repair-free"]);
+    expect(result.items[0].context).toBe("First guest at 3:00 PM");
     expect(result.items.every(item => item.fact.startsWith("1 "))).toBe(true);
     expect(shared(result)).not.toContain(GUEST);
   });

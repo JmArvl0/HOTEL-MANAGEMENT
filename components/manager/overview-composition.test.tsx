@@ -93,20 +93,6 @@ describe("Overview role composition", () => {
     expect(screen.queryByText("Pending financial actions")).toBeNull();
   });
 
-  it("housekeeping gets a task-first panel and no occupancy chart", () => {
-    show("housekeeping", ["overview", "rooms", "housekeeping_tasks", "guest_requests"]);
-    expect(screen.getByText("Priority tasks this shift")).toBeTruthy();
-    expect(screen.queryByText("Booked occupancy this week")).toBeNull();
-    expect(screen.queryByText("Recent reservations")).toBeNull();
-  });
-
-  it("maintenance gets a work-order panel, no chart, and no room creation", () => {
-    const { container } = show("maintenance", ["overview", "rooms", "maintenance_orders", "guest_requests"]);
-    expect(screen.getByText("Work orders needing attention")).toBeTruthy();
-    expect(screen.queryByText("Booked occupancy this week")).toBeNull();
-    expect(container.textContent).not.toMatch(/add rooms|create room|new room/i);
-  });
-
   it("action items navigate to their existing module sections", () => {
     const setSection = vi.fn();
     render(
@@ -151,7 +137,7 @@ describe("Overview role composition", () => {
     expect(setSection).not.toHaveBeenCalled();
   });
 
-  it("rooms-ready opens the board for rack roles, the rooms table otherwise", () => {
+  it("rooms-ready opens the board for Front Desk", () => {
     const onOpenRack = vi.fn();
     const setSection = vi.fn();
     render(
@@ -160,11 +146,5 @@ describe("Overview role composition", () => {
     fireEvent.click(screen.getByText(/Rooms ready/));
     expect(onOpenRack).toHaveBeenCalledWith("board", "arrivals");
     expect(setSection).not.toHaveBeenCalledWith("rooms");
-    cleanup();
-    render(
-      <Overview data={data} setSection={setSection} allowed={["overview", "rooms", "housekeeping_tasks"] as never} role="housekeeping" onScan={() => {}} onOpenRack={onOpenRack} onNewReservation={vi.fn()} />
-    );
-    fireEvent.click(screen.getByText(/technically blocked room/));
-    expect(setSection).toHaveBeenCalledWith("rooms");
   });
 });

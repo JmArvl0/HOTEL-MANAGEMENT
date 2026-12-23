@@ -45,7 +45,7 @@ a, button, [role="button"]{ overflow-wrap: anywhere; }
     min-height: 44px;
   }
   /* tap targets: nav, booking bar inputs, customer account trigger */
-  .landing-menu-btn, .customer-mobile-menu, .icon-button, .haven-vault__eye{
+  .customer-mobile-menu, .icon-button, .haven-vault__eye{
     min-width: 44px; min-height: 44px;
   }
 }
@@ -91,7 +91,7 @@ a, button, [role="button"]{ overflow-wrap: anywhere; }
 
 /* Scrollbar and safe-areas */
 @supports (padding: max(0px)){
-  .landing-nav, .app-shell .app-header{
+  .app-shell .app-header{
     padding-left: max(var(--haven-gutter,16px), env(safe-area-inset-left));
     padding-right: max(var(--haven-gutter,16px), env(safe-area-inset-right));
   }
@@ -214,8 +214,7 @@ a, button, [role="button"]{ overflow-wrap: anywhere; }
   }
   /* No hover on touch — give every tap real feedback instead. */
   .table-action:active:not(:disabled),
-  .customer-shell nav a:active,
-  .landing .nav-links a:active {
+  .customer-shell nav a:active {
     transform: translateY(1px);
     opacity: .85;
   }

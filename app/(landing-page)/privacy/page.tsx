@@ -9,7 +9,7 @@ export const metadata = { title: "Guest privacy information" };
 export default async function PrivacyPage() {
   const { content } = await getPublishedWebsiteContent();
   return <main className="landing coastal-landing hotel-public hotel-booking-policy">
-    <PublicWebsiteNav rootLinks />
+    <PublicWebsiteNav />
     <article className="booking-policy guest-privacy" aria-labelledby="guest-privacy-title">
       <header className="booking-policy-header">
         <h1 id="guest-privacy-title">Guest privacy information</h1>

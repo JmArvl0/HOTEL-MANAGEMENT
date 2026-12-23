@@ -5,17 +5,16 @@ import { roomPriceTerms } from "@/lib/public-booking-information";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, ChevronRight, Headphones } from "lucide-react";
+import { ArrowRight, Headphones } from "lucide-react";
 import { authOptions } from "@/lib/auth";
 import { PublicWebsiteNav } from "@/components/landing/public-website-nav";
 import { BookingNoticeToast } from "@/components/booking/booking-notice-toast";
-import { StaySearchPanel } from "@/components/booking/stay-search-panel";
-import { BookingProgress } from "@/components/booking/booking-progress";
-import { BackButton } from "@/components/booking/back-button";
+import { StayBar } from "@/components/booking/stay-bar";
 import { RoomResults } from "@/components/booking/room-results";
 import { RoomFocus } from "@/components/booking/room-focus";
+import { stayQuery } from "@/lib/stay-label";
 import { isBookable } from "@/lib/stay-rules";
-import { calculateNights, bookingGuestCapacity, getDepositPolicy, getAvailability, getRoomCatalog, parseSearchIntent, type AvailableRoomType, type RoomTypeSummary } from "@/lib/booking";
+import { bookingGuestCapacity, getDepositPolicy, getAvailability, getRoomCatalog, parseSearchIntent, type AvailableRoomType, type RoomTypeSummary } from "@/lib/booking";
 import { GuestReviews, PaymentMethods } from "@/components/booking/booking-trust";
 import { getBookingReviews } from "@/lib/stay-reviews";
 import "./search.css";
@@ -79,9 +78,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const capacityCatalog = intent.mode === "browse" ? rooms : await Promise.resolve(getRoomCatalog()).catch(() => []);
   const maxGuests = bookingGuestCapacity(capacityCatalog);
   const availability = intent.mode === "availability" ? intent : undefined;
+  const stay = availability ? { checkIn: availability.checkIn, checkOut: availability.checkOut, guests: availability.guests } : null;
   const checkoutOpen = !availability || await bookingCheckoutEnabled();
-  const correction = intent.mode === "browse" ? intent.correction : undefined;
-  const validation = correction && intent.mode === "browse" && intent.notice ? { field: correction.field, message: intent.notice } : undefined;
   const totalUnits = rooms.reduce((sum, room) => sum + ("availableUnits" in room && isBookable(room) ? room.availableUnits : 0), 0);
 
   const details = (roomType: string) => {
@@ -89,10 +87,6 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     const query = new URLSearchParams({ roomType, checkIn: availability.checkIn, checkOut: availability.checkOut, guests: String(availability.guests) });
     return `/booking/rooms/${encodeURIComponent(roomType)}?${query}`;
   };
-  const formInitial = availability
-    ? { ...availability, roomType: focusRoomType }
-    : { checkIn: correction?.checkIn, checkOut: correction?.checkOut, guests: Math.min(99, Math.max(1, Math.trunc(Number(raw.guests)) || 2)), roomType: focusRoomType };
-
   const count = `${rooms.length} room type${rooms.length !== 1 ? "s" : ""}`;
   const resultSummary = availability
     ? `${count} · ${totalUnits} room${totalUnits !== 1 ? "s" : ""} available`
@@ -100,21 +94,10 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <main className="booking-page room-search-page">
-      <PublicWebsiteNav bookingHref="#book-form" active="Rooms" rootLinks stayAction={availability ? "Edit stay" : "Add dates"} />
-      <section className="booking-hero--search" aria-labelledby="search-title">
-        <nav className="booking-breadcrumbs" aria-label="Breadcrumb">
-          <BackButton label="Back" />
-          <Link href="/">Home</Link><ChevronRight size={13} aria-hidden="true" />
-          <Link href="/#stay">Rooms &amp; suites</Link><ChevronRight size={13} aria-hidden="true" />
-          <span aria-current="page">Select room</span>
-        </nav>
-        <div className="booking-search-heading">
-          <h1 id="search-title">{!availability ? "Rooms & suites" : lookupError || !totalUnits ? "Room availability" : "Rooms for your dates"}</h1>
-          <BookingProgress current="Select room" verifyEmail />
-        </div>
-        <StaySearchPanel className="booking-search-summary" initial={formInitial} maxGuests={maxGuests} searched={availability}
-          nights={availability ? calculateNights(availability.checkIn, availability.checkOut) : undefined}
-          emptyDates timeZone={timeZone} validation={validation} />
+      <PublicWebsiteNav page="rooms" stay={stay} maxGuests={maxGuests} />
+      <section className="room-search-top" aria-labelledby="search-title">
+        <h1 id="search-title">{!availability ? "Rooms & suites" : lookupError || !totalUnits ? "Room availability" : "Rooms for your dates"}</h1>
+        <StayBar stay={stay} terms={priceTerms} problem={intent.mode === "browse" ? intent.notice : undefined} />
       </section>
 
       <div className="booking-content--premium">
@@ -125,8 +108,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {lookupError && <p className="booking-results__count">{availability ? "Availability unavailable" : "Room catalog unavailable"}</p>}
         <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError}
           retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details}
-          resultSummary={resultSummary} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} ratings={reviews.byType}
-          severalRoomsHref={availability && `/booking/several-rooms?${new URLSearchParams({ checkIn: availability.checkIn, checkOut: availability.checkOut, guests: String(availability.guests) })}`} />
+          resultSummary={resultSummary} focusRoomType={focusRoomType} stay={stay} searchHref="/booking/search" checkoutOpen={checkoutOpen} ratings={reviews.byType}
+          severalRoomsHref={availability && `/booking/several-rooms?${stayQuery(availability)}`} />
 
         <GuestReviews id="search-reviews" title="What guests say" summary={reviews.hotel} reviews={reviews.latest} />
 

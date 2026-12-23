@@ -34,165 +34,106 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const stay = { checkIn: "2027-01-04", checkOut: "2027-01-06", guests: 2 };
+const order = () => screen.getAllByRole("article").map(card => card.dataset.roomType);
+
 describe("stay rules in search results", () => {
-  it("keeps a blocked room visible, says why, and offers no booking", () => {
-    render(<RoomResults rooms={[{ ...priced(3), stayBlock: { reason: "STAY_MIN_NIGHTS", minimum: 3 } }]} resultSummary="1 room type" searched hrefFor={() => "/booking/rooms/x"} />);
+  it("keeps a blocked room visible, says why, and offers the longer stay", () => {
+    render(<RoomResults rooms={[{ ...priced(3), stayBlock: { reason: "STAY_MIN_NIGHTS", minimum: 3 } }]} stay={stay} searchHref="/booking/search" hrefFor={() => "/booking/rooms/x"} />);
     expect(screen.getByText("Needs at least 3 nights for these dates.")).toBeTruthy();
     expect(screen.getByText("Date limit")).toBeTruthy();
     expect(screen.queryByText("Unavailable")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Choose this type/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Make it 3 nights" }).getAttribute("href")).toBe("/booking/search?checkIn=2027-01-04&checkOut=2027-01-07&guests=2");
+  });
+  it("asks for other dates when a longer stay would not help", () => {
+    render(<RoomResults rooms={[{ ...priced(3), stayBlock: { reason: "STAY_CLOSED_TO_ARRIVAL", date: "2027-01-04" } }]} stay={stay} searchHref="/booking/search" hrefFor={() => "/x"} />);
     expect(screen.getByRole("link", { name: /Change dates/ })).toBeTruthy();
   });
   it("says sold out, not the rule, when no room is free", () => {
-    render(<RoomResults rooms={[{ ...priced(0), stayBlock: { reason: "STAY_CLOSED_TO_ARRIVAL", date: "2026-12-24" } }, { ...priced(2), id: "free", name: "Free" }]} resultSummary="" searched hrefFor={() => "/booking/rooms/x"} />);
+    render(<RoomResults rooms={[{ ...priced(0), stayBlock: { reason: "STAY_CLOSED_TO_ARRIVAL", date: "2026-12-24" } }, { ...priced(2), id: "free", name: "Free" }]} stay={stay} hrefFor={() => "/booking/rooms/x"} />);
     expect(screen.queryByText(/No check-in/)).toBeNull();
-    expect(screen.getAllByText("Unavailable").length).toBeGreaterThan(0);
+    expect(screen.getByText("Unavailable")).toBeTruthy();
+    expect(screen.getByText("No Deluxe King is free for Jan 4 to 6.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Try other dates/ })).toBeTruthy();
+  });
+  it("shows one message when nothing is free", () => {
+    render(<RoomResults rooms={[priced(0)]} stay={stay} hrefFor={() => "/x"} />);
+    expect(screen.getByRole("heading", { name: "No rooms available for this stay" })).toBeTruthy();
+    expect(screen.queryByRole("article")).toBeNull();
   });
 });
 
-describe("guest room comparison", () => {
-  it("sorts by the whole stay or capacity, keeps sold-out rooms last and preserves the stay", () => {
-    const rooms = [
-      { ...priced(0), id: "sold", name: "Sold out", subtotal: 1000 },
-      { ...priced(1), id: "twin", name: "Twin", subtotal: 9000, nightlyRate: 4200 },
-      { ...priced(3), id: "suite", name: "Suite", maxGuests: 4, subtotal: 9500, nightlyRate: 3400 },
-      { ...priced(2), subtotal: 11000, nightlyRate: 3000 },
-    ];
-    render(<RoomResults rooms={rooms} resultSummary="4 room types · 6 rooms available" searched
-      hrefFor={name => `/booking/rooms/${name}?checkIn=2027-01-04&checkOut=2027-01-06&guests=2`} />);
-    const order = () => screen.getAllByRole("article").map(card => card.dataset.roomType);
-    const sort = screen.getByRole("combobox", { name: "Sort rooms by" });
+describe("room order and filter", () => {
+  const rooms = [
+    { ...priced(0), id: "sold", name: "Sold out", subtotal: 1000 },
+    { ...priced(1), id: "twin", name: "Twin", beds: "2 twin beds", subtotal: 9000, nightlyRate: 4200, sizeSqm: 28 },
+    { ...priced(3), id: "suite", name: "Suite", maxGuests: 4, subtotal: 9500, nightlyRate: 3400, sizeSqm: 48 },
+    { ...priced(2), subtotal: 11000, nightlyRate: 3000 },
+  ];
+  it("sorts by the whole stay, size or guests, keeps sold-out rooms last and preserves the stay", () => {
+    render(<RoomResults rooms={rooms} resultSummary="4 room types · 6 rooms available" stay={stay} hrefFor={name => `/booking/rooms/${name}?checkIn=2027-01-04&checkOut=2027-01-06&guests=2`} />);
+    const sort = screen.getByLabelText("Sort rooms by");
+    expect(screen.getByText("4 room types · 6 rooms available")).toBeTruthy();
     expect(order()).toEqual(["Twin", "Suite", "Deluxe King", "Sold out"]);
-    fireEvent.change(sort, { target: { value: "highest" } });
-    expect(order()).toEqual(["Deluxe King", "Suite", "Twin", "Sold out"]);
-    fireEvent.change(sort, { target: { value: "capacity" } });
-    expect(order()).toEqual(["Suite", "Twin", "Deluxe King", "Sold out"]);
-    expect(screen.getAllByRole("link", { name: /Choose this type/ })[0].getAttribute("href"))
-      .toBe("/booking/rooms/Suite?checkIn=2027-01-04&checkOut=2027-01-06&guests=2");
+    for (const [value, expected] of [["highest", ["Deluxe King", "Suite", "Twin", "Sold out"]], ["size", ["Suite", "Deluxe King", "Twin", "Sold out"]], ["guests", ["Suite", "Twin", "Deluxe King", "Sold out"]]] as const) {
+      fireEvent.change(sort, { target: { value } }); expect(order()).toEqual(expected);
+    }
+    expect(screen.getAllByRole("link", { name: /Choose this type/ })[0].getAttribute("href")).toBe("/booking/rooms/Suite?checkIn=2027-01-04&checkOut=2027-01-06&guests=2");
   });
-
-  it("orders the undated catalog by starting price without claiming availability", () => {
-    render(<RoomResults rooms={[browse, { ...browse, id: "twin", name: "Twin", nightlyRate: 4000 }]}
-      resultSummary="2 room types" hrefFor={() => "#book-form"} />);
-    expect(screen.getAllByRole("article")[0].dataset.roomType).toBe("Twin");
-    expect(screen.queryByText(/estimated total/)).toBeNull();
-    expect(screen.getAllByRole("link", { name: /Choose dates/ })).toHaveLength(2);
+  it("filters by bed", () => {
+    render(<RoomResults rooms={rooms} stay={stay} hrefFor={() => "/x"} />);
+    fireEvent.change(screen.getByLabelText("Bed type"), { target: { value: "Twin" } });
+    expect(order()).toEqual(["Twin"]);
+    expect(screen.getByText("1 of 4 room types shown")).toBeTruthy();
   });
-});
-
-describe("price terms", () => {
-  const priceTerms = { taxes: "Taxes and service charge included", cancellation: "Free cancellation until Jan 6, 2027, 11:59 PM" };
-  it("shows both lines with the stay total, on the card and in its details", () => {
-    const { container } = render(<RoomResults rooms={[priced(4)]} priceTerms={priceTerms} hrefFor={() => "#book-form"} />);
-    const price = container.querySelector(".room-price")!;
-    expect(price.textContent).toContain(priceTerms.taxes);
-    expect(price.textContent).toContain(priceTerms.cancellation);
-    fireEvent.click(screen.getByRole("button", { name: "View details" }));
-    expect(document.querySelector(".rd-foot-rate")!.textContent).toContain(priceTerms.cancellation);
-  });
-  it("shows no deadline before dates are chosen", () => {
-    render(<RoomResults rooms={[browse]} priceTerms={{ ...priceTerms, cancellation: null }} hrefFor={() => "#book-form"} />);
-    expect(screen.getByText(priceTerms.taxes)).toBeTruthy();
-    expect(screen.queryByText(/cancellation/i)).toBeNull();
+  it("puts the room the guest came for first", () => {
+    render(<RoomResults rooms={rooms} stay={stay} focusRoomType="Suite" hrefFor={() => "/x"} />);
+    expect(order()[0]).toBe("Suite");
+    expect(screen.getByText("Selected from homepage")).toBeTruthy();
   });
 });
 
-describe("availability badges", () => {
-  it("shows the real count with correct grammar", () => {
-    render(<RoomResults rooms={[priced(4)]} hrefFor={() => "#book-form"} />);
-    expect(screen.getByText("4 available")).toBeTruthy();
-    cleanup();
-    render(<RoomResults rooms={[priced(1)]} hrefFor={() => "#book-form"} />);
+describe("what the price buys", () => {
+  const twin = { ...browse, id: "twin", name: "Twin", beds: "2 twin beds", nightlyRate: 5800, sizeSqm: 28, amenities: ["Garden view", "Wi-Fi"] };
+  const king = { ...browse, amenities: ["City view", "Wi-Fi", "Bathtub"] };
+  it("explains each step up from the next cheaper room that is free", () => {
+    render(<RoomResults rooms={[king, twin]} hrefFor={() => "#book-form"} />);
+    expect(screen.getByText(/more than Twin/).textContent).toBe(`City view. ${formatPeso(600)} a night more than Twin: 4 m² bigger, a king bed and bathtub.`);
+    expect(screen.getByText(/Our lowest price\./)).toBeTruthy();
+  });
+  it("never compares with a sold-out room", () => {
+    render(<RoomResults rooms={[{ ...twin, nights: 2, subtotal: 11600, availableUnits: 0 }, priced(2)]} stay={stay} hrefFor={() => "/x"} />);
+    expect(screen.queryByText(/more than Twin/)).toBeNull();
+    expect(screen.getByText(/Lowest price for your stay\./)).toBeTruthy();
+  });
+  it("compares two rooms by what differs and what is the same", () => {
+    render(<RoomResults rooms={[king, twin]} hrefFor={() => "#book-form"} />);
+    fireEvent.click(screen.getByRole("button", { name: /Compare\s*Twin/ }));
+    const dialog = screen.getByRole("dialog", { name: "Compare two rooms" });
+    expect(dialog.textContent).toContain(`Twin costs ${formatPeso(600)} less a night.`);
+    expect(dialog.textContent).toContain("Same in both: Up to 2, Wi-Fi.");
+    expect(screen.getByRole("table").textContent).toContain("Nothing extraBathtub");
+    fireEvent.change(screen.getByLabelText("First room"), { target: { value: "deluxe-king" } });
+    expect(screen.getByLabelText<HTMLSelectElement>("Second room").value).toBe("twin");
+  });
+});
+
+describe("prices and counts", () => {
+  const terms = { taxes: "Taxes and service charge included", cancellation: "Free cancellation until Jan 6, 2027, 11:59 PM" };
+  it("shows the stay total, the nightly rate, the real count and the terms in details", () => {
+    render(<RoomResults rooms={[priced(1)]} stay={stay} priceTerms={terms} hrefFor={() => "/book"} />);
+    expect(screen.getByText(formatPeso(12800))).toBeTruthy();
+    expect(screen.getByText(`2 nights · ${formatPeso(6400)} a night`)).toBeTruthy();
     expect(screen.getByText("1 available")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
+    expect(document.querySelector(".rd-foot-rate")!.textContent).toContain(terms.cancellation);
   });
-
-  it("shows Unavailable with Select disabled at zero units, keeping View Details", () => {
-    const { container } = render(<RoomResults rooms={[priced(0)]} hrefFor={() => "#book-form"} />);
-    const chip = container.querySelector(".room-availability-chip")!;
-    expect(chip.textContent).toBe("Unavailable");
-    expect(chip.className).toContain("is-off");
-    const action = screen.getByRole("button", { name: "Unavailable" });
-    expect((action as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("link", { name: /Choose this type/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "View details" })).toBeTruthy();
-  });
-
-  it("offers Choose this type only when units remain", () => {
-    render(<RoomResults rooms={[priced(2)]} hrefFor={(roomType) => `/booking/details?roomType=${roomType}`} />);
-    expect(screen.getByRole("link", { name: /Choose this type/ }).getAttribute("href")).toContain("/booking/details");
-  });
-
-  it("shows Check dates guidance before any availability search", () => {
+  it("shows the catalog rate without claiming availability", () => {
     render(<RoomResults rooms={[browse]} hrefFor={() => "#book-form"} />);
-    expect(screen.getByText("Check dates")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Choose dates/ })).toBeTruthy();
     expect(screen.queryByText(/available/)).toBeNull();
-  });
-
-  it("View Details reports the same count as the card", () => {
-    render(<RoomResults rooms={[priced(0)]} hrefFor={() => "#book-form"} />);
-    fireEvent.click(screen.getByRole("button", { name: "View details" }));
-    expect(screen.getByText("0 rooms available for your dates")).toBeTruthy();
-    expect(screen.queryByRole("dialog", { name: "Deluxe King photo gallery" })).toBeNull();
-  });
-});
-
-describe("Garden Twin premium card (shared pattern)", () => {
-  const gardenTwin = {
-    id: "garden-twin",
-    name: "Garden Twin",
-    description: "A serene garden-facing room designed for restful shared stays.",
-    maxGuests: 2,
-    beds: "2 twin beds",
-    sizeSqm: 32,
-    amenities: ["Wi-Fi", "Air conditioning", "Rain shower", "Garden view"],
-    photos: ["https://images.unsplash.com/photo-a?q=80&w=1600&auto=format&fit=crop"],
-    nightlyRate: 5800,
-  };
-  const gardenPriced = { ...gardenTwin, nights: 2, subtotal: 11600, availableUnits: 3 };
-
-  it("renders live title, description, facts, amenities, and formatted rates", () => {
-    const { container } = render(
-      <RoomResults rooms={[gardenPriced]} hrefFor={(roomType) => `/booking/details?roomType=${roomType}`} />
-    );
-    expect(screen.getByRole("heading", { name: "Garden Twin" })).toBeTruthy();
-    expect(screen.getByText("A serene garden-facing room designed for restful shared stays.")).toBeTruthy();
-    expect(screen.getByText(/Up to 2/)).toBeTruthy();
-    expect(screen.getByText("2 twin beds")).toBeTruthy();
-    expect(screen.getByText(/32 m²/)).toBeTruthy();
-    for (const amenity of gardenTwin.amenities) expect(screen.getByText(amenity)).toBeTruthy();
-    // Exactly the live amenities — no overflow note at the 4-item limit.
-    expect(container.querySelector(".room-amenities-more")).toBeNull();
-    expect(screen.getByText(formatPeso(5800))).toBeTruthy();
-    expect(screen.getByText(`${formatPeso(11600)} estimated total`)).toBeTruthy();
-    expect(screen.getByText("3 available")).toBeTruthy();
-    expect(
-      screen.getByRole("link", { name: /Choose this type/ }).getAttribute("href")
-    ).toContain("/booking/details?roomType=Garden Twin");
-  });
-
-  it("collapses amenity overflow to a +N more note without dropping the first four", () => {
-    const room = { ...gardenPriced, amenities: [...gardenTwin.amenities, "Mini fridge", "Safe"] };
-    const { container } = render(<RoomResults rooms={[room]} hrefFor={() => "#book-form"} />);
-    for (const amenity of gardenTwin.amenities) expect(screen.getByText(amenity)).toBeTruthy();
-    const more = container.querySelector(".room-amenities-more");
-    expect(more?.textContent).toBe("+2 more");
-  });
-
-  it("browse-mode Garden Twin shows the catalog rate with Choose dates and no fabricated count", () => {
-    render(<RoomResults rooms={[{ ...gardenTwin }]} hrefFor={() => "#book-form"} />);
-    expect(screen.getByText("Check dates")).toBeTruthy();
-    expect(screen.getByText(formatPeso(5800))).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Choose dates/ })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Choose this type/ })).toBeNull();
-  });
-
-  it("sold-out Garden Twin keeps View details with Select disabled", () => {
-    const { container } = render(<RoomResults rooms={[{ ...gardenPriced, availableUnits: 0 }]} hrefFor={() => "#book-form"} />);
-    const chip = container.querySelector(".room-availability-chip")!;
-    expect(chip.textContent).toBe("Unavailable");
-    expect(chip.className).toContain("is-off");
-    expect((screen.getByRole("button", { name: "Unavailable" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.queryByRole("link", { name: /Choose this type/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "View details" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Compare/ })).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ Branch `haven-ai-all-roles`, cut from main `29ed4b65`. Not merged, no migration,
 - [[Decisions]] D-047 now covers every staff role.
 
 ## Checked
-- RESULTS
+- With main `2d192e76` merged in: 4,336 tests, typecheck, lint on touched files, production build.
 - The real dashboards with sample data for four roles at 390, 1024 and 1360 px, light and dark at 390 and 1360.
 
 ## Not checked

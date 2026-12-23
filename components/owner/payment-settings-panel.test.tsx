@@ -1,50 +1,59 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PaymentSettingsPanel from "./payment-settings-panel";
 
-const current = {
-  depositMethod: "xendit",
-  version: 5,
-  xenditConfigured: true,
-  lastUpdated: null,
-  lastUpdatedBy: null,
-  trail: [],
-};
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
+const current = { depositMethod: "xendit", version: 5, xenditConfigured: true, lastUpdated: null as string | null, lastUpdatedBy: null as string | null, trail: [] as unknown[] };
+let state = current, reply = { status: 200, error: "" };
+const notify = vi.fn();
+beforeEach(() => {
+  state = current; reply = { status: 200, error: "" }; notify.mockClear();
+  vi.stubGlobal("fetch", vi.fn(async (_url: string, init?: RequestInit) => {
+    if (init?.method !== "PATCH") return Response.json({ data: state });
+    if (reply.status !== 200) return Response.json({ error: reply.error }, { status: reply.status });
+    state = { ...state, depositMethod: JSON.parse(String(init.body)).depositMethod, version: 6 };
+    return Response.json({ data: {} });
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const patches = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH");
+async function ask(button: string, reason: string) {
+  fireEvent.click(await screen.findByRole("button", { name: button }));
+  const dialog = within(await screen.findByRole("dialog"));
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: reason } });
+  fireEvent.click(dialog.getByRole("button", { name: button }));
+  return dialog;
+}
+
+it("switches only after a reason, and then shows the new state", async () => {
+  render(<PaymentSettingsPanel notify={notify} />);
+  expect(await screen.findByText("Guests can pay online now")).toBeTruthy();
+  const dialog = await ask("Turn off", "");
+  expect(dialog.getByRole("alert").textContent).toContain("Write a short reason");
+  expect(patches()).toHaveLength(0);
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Pause new checkouts" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Turn off" }));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Guests cannot pay online"));
+  expect(patches()).toEqual([["/api/admin/deposit-method", expect.objectContaining({ body: JSON.stringify({ depositMethod: "off", reason: "Pause new checkouts", version: 5 }) })]]);
+  expect(notify).toHaveBeenCalledWith(expect.stringContaining("Online payment is off"));
 });
 
-it("keeps existing Xendit selected and saves only an explicit, audited switch", async () => {
-  const notify = vi.fn();
-  let policy = current;
-  const fetch = vi.fn(async (_url: string, init: RequestInit) => {
-    if (init.method === "PATCH") {
-      policy = { ...policy, depositMethod: "off", version: 6 };
-    }
-    return Response.json({ data: policy });
-  });
-  vi.stubGlobal("fetch", fetch);
+it("does not say guests can pay while Xendit is not set up", async () => {
+  state = { ...current, xenditConfigured: false };
   render(<PaymentSettingsPanel notify={notify} />);
+  expect(await screen.findByText("Guests cannot pay yet")).toBeTruthy();
+  cleanup();
+  state = { ...current, depositMethod: "off", xenditConfigured: false };
+  render(<PaymentSettingsPanel notify={notify} />);
+  expect((await screen.findByRole<HTMLButtonElement>("button", { name: "Turn on" })).disabled).toBe(true);
+});
 
-  const xendit = await screen.findByRole<HTMLInputElement>("radio", { name: /Xendit sandbox/ });
-  expect(xendit.checked).toBe(true);
-  expect(screen.getAllByRole("radio")).toHaveLength(2);
-  expect(fetch).toHaveBeenCalledTimes(1);
-
-  fireEvent.click(screen.getByRole("radio", { name: /Off/ }));
-  fireEvent.click(screen.getByRole("button", { name: "Switch deposit method" }));
-  expect(screen.getByRole("alert").textContent).toContain("Record why");
-  expect(fetch).toHaveBeenCalledTimes(1);
-
-  fireEvent.change(screen.getByLabelText("Reason for change"), { target: { value: "Pause new checkouts" } });
-  fireEvent.click(screen.getByRole("button", { name: "Switch deposit method" }));
-  await waitFor(() => expect(notify).toHaveBeenCalledWith("Deposit method switched to off."));
-  expect(fetch).toHaveBeenCalledWith("/api/admin/deposit-method", expect.objectContaining({
-    method: "PATCH",
-    body: JSON.stringify({ depositMethod: "off", reason: "Pause new checkouts", version: 5 }),
-  }));
-  expect(await screen.findByText("Inactive")).toBeTruthy();
+it("explains a refused switch and stays open", async () => {
+  reply = { status: 409, error: "The configuration changed since you opened it. Refresh and try again." };
+  render(<PaymentSettingsPanel notify={notify} />);
+  const dialog = await ask("Turn off", "Pause");
+  expect((await dialog.findByRole("alert")).textContent).toContain("Someone else changed this setting");
+  expect(notify).not.toHaveBeenCalled();
 });

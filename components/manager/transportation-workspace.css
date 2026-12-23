@@ -10,7 +10,7 @@
 .dp-switch button[aria-pressed=true] { background: var(--si-paper); color: var(--si-fg); box-shadow: var(--st-shadow-xs); }
 .dp-switch button:hover { color: var(--si-blue); }
 .dp-group, .dp-itinerary .dp-step small {
-  color: var(--si-muted); font-size: 11px; font-weight: 680; text-transform: uppercase; letter-spacing: .08em;
+  color: var(--si-muted); font-size: 12px; font-weight: 680; text-transform: uppercase; letter-spacing: .08em;
 }
 .dp-group { margin: 12px 10px 6px; }
 .dp-depart { display: grid; flex: none; gap: 3px; padding-right: 10px; width: 86px; border-right: 1px solid var(--si-line); }
@@ -58,7 +58,7 @@
 .dp-controls .table-action { min-height: 38px; border-radius: 9px; font-size: 13px; }
 .dp-facts.si-facts { margin: 0; border-top: 1px solid var(--si-line); padding-top: 14px; }
 .dp-facts dd[data-state=pending] { color: var(--dp-amber); }
-.dp-stages { display: flex; margin: 0; padding: 0; list-style: none; font-size: 11px; color: var(--si-muted); }
+.dp-stages { display: flex; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--si-muted); }
 .dp-stages li { flex: 1; position: relative; display: grid; justify-items: center; gap: 6px; }
 .dp-stages i { display: grid; place-items: center; width: 16px; height: 16px; border: 1px solid var(--si-line); border-radius: 50%; }
 .dp-stages li:not(:last-child)::before { content: ""; position: absolute; inset: 8px auto auto calc(50% + 10px); width: calc(100% - 20px); height: 1px; background: var(--si-line); }
@@ -89,7 +89,7 @@
   .dp-leg { grid-template-columns: 37% minmax(0,1fr); }
   .dp-time, .dp-route { padding: 10px; }
   .dp-time strong { font-size: clamp(15px,4.7cqi,21px); }
-  .dp-ticket .dp-time small { font-size: 11px; }
+  .dp-ticket .dp-time small { font-size: 12px; }
   .dp-route li { font-size: 13px; padding-left: 16px; }
   .dp-route li:first-child { padding-bottom: 6px; }
   .dp-passengers { padding: 9px 10px; }
@@ -104,7 +104,7 @@
   .dp-step:has(.primary) > div:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .dp-itinerary .dp-controls { flex-wrap: wrap; }
   .dp-more { margin-left: auto; }
-  .dp-passengers span { font-size: 11px; }
+  .dp-passengers span { font-size: 12px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .dp-itinerary { animation: dp-enter .15s ease-out; }

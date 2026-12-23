@@ -152,9 +152,11 @@ export function careGroups(rows: RecordItem[], requests: RecordItem[], userId: s
   const tasks = withRequestProgress(rows, requests), used = new Set<string>();
   const take = (found: RecordItem[]) => { const fresh = found.filter(task => !used.has(task.id)); fresh.forEach(task => used.add(task.id)); return fresh; };
   const open = tasks.filter(task => OPEN_CARE.includes(String(task.status)) && task.task_type !== "inspection" && task.maintenance_blocked !== true);
-  const mine = open.filter(task => task.assigned_user_id === userId), free = open.filter(task => !task.assigned_user_id);
+  // As on the Housekeeping home: a request counts only when it is approved and assigned to this person.
+  const ids = new Set(myGuestRequests(rows, requests, userId).map(({ request }) => request.id));
+  const doable = (task: RecordItem) => task.task_type !== "guest_request" || ids.has(String(task.guest_request_id ?? ""));
+  const mine = open.filter(task => task.assigned_user_id === userId && doable(task)), free = open.filter(task => !task.assigned_user_id && task.task_type !== "guest_request");
   const later = take(comeBackLater(mine));
-  const forGuests = myGuestRequests(rows, requests, userId), ids = new Set(forGuests.map(({ request }) => request.id));
   const guest = take(mine.filter(task => ids.has(String(task.guest_request_id ?? ""))));
   const returned = failedInspections(open, userId), reasons = new Map(returned.map(({ task, reason }) => [task.id, reason]));
   const sentBack = take(returned.map(({ task }) => task));
@@ -216,7 +218,8 @@ export function maintenanceItems({ home, toClose, supplies, handovers }: RepairS
     const add = (id: string, rows: HomeOrder[], tone: AttentionItem["tone"], verb: AttentionItem["verb"], one: string, many: string, context: string, next: string) => {
       if (rows.length) out.add(at, { id, mark: marks(rows), tone, verb, place, source, fact: plural(rows.length, one, many), context, lines: rows.slice(0, SHOWN).map(line), next });
     };
-    add("repair-arrivals", groups.arrivals, "bad", "Repair", "repair affects a guest today", "repairs affect guests today", "Guests arrive in these rooms today", "Do these first. Tell Front Desk early if a room will not be ready.");
+    const firstGuest = groups.arrivals.map(order => order.arrivalTime).filter((time): time is string => time !== null).sort()[0];
+    add("repair-arrivals", groups.arrivals, "bad", "Repair", "repair affects a guest today", "repairs affect guests today", firstGuest ? `First guest at ${clock(firstGuest)}` : "Guests arrive in these rooms today", "Do these first. Tell Front Desk early if a room will not be ready.");
     add("repair-urgent", groups.urgent, "bad", "Claim", "urgent repair is not claimed", "urgent repairs are not claimed", "High priority or above", "Claim it, then check if the room is safe to use.");
     const started = groups.mine.filter(order => order.status === "in_progress").length;
     add("repair-mine", groups.mine, "warn", "Do", "repair on your list", "repairs on your list", started ? `${count(started)} started` : "Not started yet", "Finish what you started before you claim another.");

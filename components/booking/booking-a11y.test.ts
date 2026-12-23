@@ -18,7 +18,6 @@ describe("booking flow accessibility floor", () => {
   });
 
   it("keeps header account links at 44px", () => {
-    expect(readFileSync("app/(booking)/booking/search/search.css", "utf8")).toMatch(/\.booking-page \.sign-in-link\{[^}]*min-height:44px/);
-    expect(readFileSync("app/(landing-page)/landing.css", "utf8")).toMatch(/\.coastal-landing \.sign-in-link\{[^}]*min-height:44px/);
+    expect(readFileSync("components/landing/public-header.css", "utf8")).toMatch(/\.public-login\{[^}]*min-height:44px/);
   });
 });

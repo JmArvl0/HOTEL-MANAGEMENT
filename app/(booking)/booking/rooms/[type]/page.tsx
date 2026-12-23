@@ -14,10 +14,10 @@ import {resolveRoomAmenities} from '@/lib/room-amenities';
 import {roomPhotosFor} from '@/lib/room-images';
 import {formatPeso} from '@/lib/format';
 import {stayBlockMessage} from '@/lib/stay-rules';
-import {StaySearchPanel} from '@/components/booking/stay-search-panel';
 import {RoomPhotoTrigger} from '@/components/booking/room-photo-lightbox';
 import {RoomPhoto} from '@/components/booking/room-photo';
 import {ChooseDatesButton} from '@/components/booking/choose-dates-button';
+import {StayBar} from '@/components/booking/stay-bar';
 import {PublicWebsiteNav} from '@/components/landing/public-website-nav';
 import { getBreakfastChoice } from '@/lib/breakfast-server';
 import { GuestReviews, PaymentMethods, RatingBadge } from '@/components/booking/booking-trust';
@@ -36,8 +36,6 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  const today=hotelToday(information.operations.hotelTimezone);const intent=parseSearchIntent(raw,today);
  const stay=intent.mode==='availability'?{checkIn:intent.checkIn,checkOut:intent.checkOut,guests:intent.guests}:null;
  const priceTerms=roomPriceTerms(information.operations,stay?.checkIn,today);
- const correction=intent.mode==='browse'?intent.correction:undefined;
- const validation=correction && intent.mode==='browse' && intent.notice?{field:correction.field,message:intent.notice}:undefined;
  let choices:ExactRoom[]=[];let error=false;let priced=null;
  try{if(stay){[choices,priced]=await Promise.all([getExactRooms(type,stay),getRoomType(type,stay)]);}else{const {supabase}=await import('@/lib/supabase');if(supabase){const result=await supabase.from('rooms').select('id,number,floor,amenity_additions,amenity_exclusions').eq('type',type).eq('administratively_active',true).order('number');if(result.error)throw result.error;choices=(result.data??[]).map(r=>({...r,available:false,amenities:resolveRoomAmenities(room.amenities,r.amenity_additions,r.amenity_exclusions).effective}));}}}catch{error=true;}
  const photos=roomPhotosFor(room.photos,room.name);const capacity=!!stay&&stay.guests<=room.maxGuests;
@@ -62,7 +60,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  }
 
  return <main className="booking-page room-search-page exact-room-page">
-   <PublicWebsiteNav bookingHref="#book-form" active="Rooms" rootLinks stayAction={stay ? "Edit stay" : "Add dates"} />
+   <PublicWebsiteNav page="rooms" stay={stay} results={roomPath} maxGuests={Math.min(8, room.maxGuests)} />
    <div className="exact-room-content">
      <div className="exact-room-path">
        <nav aria-label="Breadcrumb" className="booking-breadcrumbs">
@@ -71,13 +69,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
        </nav>
        <BookingProgress current="Select room" verifyEmail={!session || Boolean(session.user.disabled || session.user.otpPending)} />
      </div>
-     <StaySearchPanel className="exact-room-search" maxGuests={Math.min(8, room.maxGuests)}
-       timeZone={operations.hotelTimezone} action={roomPath} emptyDates nights={nights}
-       initial={{
-         checkIn: stay?.checkIn ?? correction?.checkIn,
-         checkOut: stay?.checkOut ?? correction?.checkOut,
-         guests: stay?.guests ?? Math.min(99, Math.max(1, Math.trunc(Number(raw.guests)) || Math.min(2, room.maxGuests))),
-       }} searched={stay ?? undefined} validation={validation} />
+     <StayBar stay={stay} terms={priceTerms} problem={intent.mode==='browse'?intent.notice:undefined} />
 
      <section aria-labelledby="type-name" className="exact-type-intro">
        <RoomGallery photos={photos} roomName={room.name} illustrative={illustrative} />
