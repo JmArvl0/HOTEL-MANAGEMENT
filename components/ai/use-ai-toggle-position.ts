@@ -52,7 +52,9 @@ export function useAiTogglePosition(active = true) {
         const value = window.localStorage.getItem(STORAGE_KEY);
         if (value !== null && Number.isFinite(Number(value))) saved = Number(value);
       } catch { /* use the current position */ }
-      const preferred = preferredRef.current ?? saved ?? button.getBoundingClientRect().top;
+      const preferred = preferredRef.current ?? saved;
+      // Until someone moves it, the stylesheet places the button for the current screen size.
+      if (preferred === null) return;
       preferredRef.current = preferred;
       place(preferred);
     };

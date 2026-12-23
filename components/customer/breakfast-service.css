@@ -1,0 +1,34 @@
+/* Breakfast service for Front Desk and Manager. Colors, boxes and buttons come from staff-inbox.css. */
+.breakfast-service { min-height: 100dvh; padding: 26px 20px 40px; background: var(--st-bg-page); }
+.breakfast-service > .si-workspace { max-width: 640px; margin: 0 auto; }
+.breakfast-service .bs-back { justify-self: start; min-height: 44px; text-decoration: none; }
+.breakfast-service .si-title p { margin: 6px 0 0; font-size: 14px; color: var(--si-muted); }
+.bs-form { display: grid; gap: 8px; }
+.bs-form label { font-size: 13px; font-weight: 600; color: var(--si-fg); }
+.bs-form .bs-or { margin-top: 10px; padding-top: 16px; border-top: 1px solid var(--si-line); }
+.bs-row { display: flex; gap: 9px; }
+.bs-form .bs-row .si-button { min-height: 44px; flex: none; }
+.bs-form input {
+  width: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; font: inherit; font-size: 16px;
+  color: var(--si-fg); background: var(--si-soft); border: 1px solid var(--si-line); border-radius: 9px;
+}
+.bs-form input:focus-visible { outline: 2px solid var(--si-blue); outline-offset: 2px; }
+.bs-form input:disabled { opacity: .6; }
+.bs-form .bs-count input { max-width: 120px; }
+.bs-form .breakfast-scan-image { padding: 5px; font-size: 13px; color: var(--si-muted); cursor: pointer; }
+.bs-form .breakfast-scan-image::file-selector-button {
+  min-height: 34px; margin-inline-end: 12px; padding: 0 14px; font: inherit; font-weight: 590; cursor: pointer;
+  color: var(--si-fg); background: var(--si-paper); border: 1px solid var(--si-line); border-radius: 7px;
+}
+.bs-status:empty { display: none; }
+.bs-status { --tone: var(--si-red); padding: 12px 15px; border-radius: 10px; font-size: 14px; color: var(--tone); background: color-mix(in srgb, var(--tone) 8%, var(--si-paper)); }
+.bs-status[data-tone=good] { --tone: var(--si-green); }
+.bs-status[data-tone=warn] { --tone: #ffcc87; }
+.theme-light .bs-status[data-tone=warn] { --tone: #935006; }
+.bs-status p { margin: 0; }
+.bs-status p + p { margin-top: 6px; }
+@media (max-width: 480px) {
+  .breakfast-service { padding: 16px 14px 32px; }
+  .bs-row { flex-direction: column; }
+  .bs-form .bs-count input { max-width: none; }
+}

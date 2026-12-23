@@ -276,6 +276,16 @@ it("restores the saved toggle position and clamps it after the viewport shrinks"
   expect(root.style.getPropertyValue("--haven-ai-toggle-top")).toBe("300px");
 });
 
+it("leaves an unmoved toggle to the stylesheet, so a smaller screen gets its own position", async () => {
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { module: "Bookings", purpose: "Booking process guide", description: "Review the booking workflow.", facts: [], state: "absent", recommendation: null } })));
+  const { container } = render(<HavenAiDrawer role="front_desk" module="Bookings" />);
+  const root = container.querySelector<HTMLElement>(".haven-ai-placement-preview")!;
+  await screen.findByRole("button", { name: "Open HAVEN AI" });
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  fireEvent.resize(window);
+  expect(root.style.getPropertyValue("--haven-ai-toggle-top")).toBe("");
+});
+
 it("asks again every minute only while the drawer is open", async () => {
   vi.useFakeTimers();
   try {

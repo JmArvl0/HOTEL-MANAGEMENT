@@ -2987,6 +2987,10 @@ Hotel Operations panel remains accessible under the operations overview.
   the command center also names the number of items. The Guest Requests page uses the same grouping
   and the same late limit (due time, else the policy's `guest_request_overdue_minutes`). Oversight lists
   single items and says so.
+- The Rooms page counts and room badges use the same board state (`roomBoardStates` in `lib/room-rack.ts`, sent as
+  `board_state`), so its "Ready to assign" equals "Rooms ready" on every dashboard. A stored `available` status alone is not ready.
+- "Awaiting inspection" counts completed tasks whose inspection is pending, the rule of the Tasks page. Rooms a guest still
+  holds are named beside the count, because `housekeeping_inspect_task` refuses them until the room is vacant.
 - A room pre-assigned to a guest who arrives 7 or more days from now still counts as ready (`HOLD_DAYS` in
   `lib/room-rack.ts`), so the Dashboard, Bookings and Room Management agree. The assignment checks still protect the later stay.
 - A blocked room counts once. Orders remain distinct. Room impact groups by active
@@ -3615,7 +3619,8 @@ applied remotely. See `docs/ROLE-IMPROVEMENT-IMPLEMENTATION.md` for deployment a
 - **Reviews:** public testimonials come from real records, with an honest empty/unavailable
   state. Production fallback never supplies sample reviews.
 - **Operational Handover** serves Manager, Front Desk, Housekeeping and
-  Maintenance. Manager can review all departments. Other staff see their own
+  Maintenance. An exact `HVN-…` number is accepted for a reservation and saved
+  as its internal id (`handoverSourceId`). Manager can review all departments. Other staff see their own
   department. Queue counts use the latest 100 authorized records before filters.
   The assignee or Manager acknowledges receipt before recording a resolution.
   GET `/api/staff/handovers?source=…` supplies recent reference suggestions

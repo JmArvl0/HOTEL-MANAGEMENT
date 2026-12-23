@@ -1,5 +1,11 @@
 # Current Status
 
+## Live check fixes, third round (2026-12-23)
+
+Branch `fix-live-check-3`, pushed, NOT merged or deployed. Fixes the inspection and ready-room counts, the `HVN-` number in Operational
+Handover, the look of `/breakfast-service`, and Scan QR, the AI button and dark captions on phones. No migration.
+Next: the Owner's go-ahead to merge and deploy, and two policy choices on inspections. Details: [[2026-12-23 - Live Check Fixes 3]].
+
 ## Live check fixes, second round (2026-12-23)
 
 Branch `fix-live-check-2`, pushed, NOT merged or deployed. Fixes the Manager crash from Approvals to Maintenance, the error page,

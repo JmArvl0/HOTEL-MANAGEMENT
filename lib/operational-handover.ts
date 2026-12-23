@@ -1,3 +1,4 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OperationalStaff, ShiftHandover } from "./operations";
 import type { Role } from "./types";
 
@@ -22,6 +23,15 @@ export function handoverState(row: ShiftHandover) {
 }
 export function canActOnHandover(row: ShiftHandover, actorId: string, role: Role) {
   return Object.hasOwn(departments, role) && !row.resolved_at && (row.follow_up_user_id === actorId || role === "manager");
+}
+
+/** Staff read the HVN number, while handovers store the reservation's internal id. An exact number becomes that id. */
+export async function handoverSourceId(client: SupabaseClient, type: string, id: string): Promise<string> {
+  const reference = id.trim();
+  if (type !== "reservation" || !/^HVN-[A-Z0-9-]+$/i.test(reference)) return reference;
+  const { data, error } = await client.from("reservations").select("id").eq("confirmation_number", reference.toUpperCase()).maybeSingle();
+  if (error) throw error;
+  return data ? String(data.id) : reference;
 }
 
 // Keep the staff list compatible with the receiving department checked by submit_shift_handover.

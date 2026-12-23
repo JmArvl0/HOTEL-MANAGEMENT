@@ -59,6 +59,19 @@ describe("moduleSummary counts", () => {
     ]);
   });
 
+  it("calls a room ready to assign only when the room board does", () => {
+    const chips = moduleSummary("rooms", rows([
+      { id: "1", status: "available", board_state: "available" },
+      { id: "2", status: "available", housekeeping: "inspection", board_state: "dirty" },
+      { id: "3", status: "available", board_state: "out_of_service" },
+      { id: "4", status: "available", board_state: "reserved" },
+      { id: "5", status: "occupied", board_state: "occupied" },
+    ]), TODAY);
+    expect(chips.map(({ label, value }) => [label, value])).toEqual([
+      ["Available", 1], ["Not ready", 1], ["Out of service", 1], ["Occupied", 1], ["Reserved", 1],
+    ]);
+  });
+
   it("counts maintenance queues, blocked rooms, and urgent severity separately", () => {
     const chips = moduleSummary("maintenance_orders", rows([
       { id: "1", status: "open", severity: "normal", serviceability_impact: "serviceable" },

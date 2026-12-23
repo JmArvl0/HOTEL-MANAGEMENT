@@ -6,7 +6,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
-import { groupQueueTask as classifyTask, type QueueGroup } from "@/lib/housekeeping-queue";
+import { groupQueueTask as classifyTask, inspectionHint, inspectionWaitsForGuest, type QueueGroup } from "@/lib/housekeeping-queue";
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
@@ -149,7 +149,8 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
     ] satisfies { value: string; label: string; matches: (t: ReturnType<typeof taskInfo>) => boolean }[];
     const totals = Object.fromEntries(choices.map(option => [option.value, tasks.filter(option.matches).length]));
     const options = choices.map(option => ({ ...option, label: `${option.label} (${totals[option.value]})` }));
-    return { options, totals, byId, early: tasks.filter(task => task.early).length };
+    const guestHeld = allItems.filter(item => byId.get(item.id)?.group === "waiting_inspection" && inspectionWaitsForGuest(item.room_status)).length;
+    return { options, totals, byId, guestHeld, early: tasks.filter(task => task.early).length };
   }, [allItems, mine, today, canHousekeep]);
   const rows = useMemo(() => {
     const { options, byId } = workload;
@@ -184,7 +185,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
         { label: "Urgent", queue: "urgent", value: totals.urgent, hint: "High and urgent priority", icon: BellRing, tone: "attention" },
         { label: "Arrivals due", queue: "due", value: totals.due, hint: workload.early ? `${workload.early} with early arrivals` : "Tasks for today’s arrivals", icon: CalendarClock, tone: "today" },
         { label: "In progress", queue: "working", value: totals.working, hint: "Cleaning underway", icon: Sparkles, tone: "active" },
-        { label: "Inspections", queue: "inspection", value: totals.inspection, hint: "Awaiting inspection", icon: ClipboardCheck, tone: "done" },
+        { label: "Inspections", queue: "inspection", value: totals.inspection, hint: inspectionHint(workload.guestHeld, "Awaiting inspection"), icon: ClipboardCheck, tone: "done" },
       ]} />
     <div className="si-tools">
       <HavenSearchInput value={search} onValueChange={setSearch} label="Search the room-care queue" placeholder="Room, attendant or task" />

@@ -76,14 +76,16 @@ export function BreakfastServiceForm() {
   }
 
   return <>
-    <form onSubmit={event => submit(event, "verify")}>
+    <form className="si-box si-body bs-form" onSubmit={event => submit(event, "verify")}>
       <label htmlFor="breakfast-code">Breakfast pass code</label>
+      <div className="bs-row">
       <input id="breakfast-code" value={code} onChange={event => { setCode(event.target.value); setResult(null); }} maxLength={80} required disabled={busy || uncertain} autoComplete="off" spellCheck={false} />
-      <button className="btn btn-accent" disabled={busy || uncertain}>Check pass</button>
-      <label htmlFor="breakfast-scan-image">Or read a saved pass image</label>
+      <button className="si-button primary" disabled={busy || uncertain}>Check pass</button>
+      </div>
+      <label className="bs-or" htmlFor="breakfast-scan-image">Or read a saved pass image</label>
       <input className="breakfast-scan-image" id="breakfast-scan-image" type="file" accept="image/png,image/jpeg,image/webp" onChange={event => void readImage(event)} disabled={busy || uncertain} />
     </form>
-    <div role="status">
+    <div role="status" className="bs-status" data-tone={uncertain ? "warn" : result && (["valid", "recorded"].includes(result.status) ? "good" : "bad")}>
       {result?.status === "valid" && <p>{result.roomNumber ? `Room ${result.roomNumber} · ` : ""}{result.serviceDate} · {result.remaining} of {result.allowance} meals available.</p>}
       {result?.status === "recorded" && <p>Service recorded. Check the pass again for its current remaining allowance.</p>}
       {result && messages[result.status] && <p>{messages[result.status]}</p>}
@@ -91,10 +93,12 @@ export function BreakfastServiceForm() {
       {result?.status === "image_invalid" && <p>Could not read a breakfast QR from this image. Try the original PNG or enter the pass code.</p>}
       {uncertain && <p>Could not confirm the outcome. Retry the same request to avoid recording it twice.</p>}
     </div>
-    {result?.status === "valid" && <form onSubmit={event => submit(event, "redeem")}>
+    {result?.status === "valid" && <form className="si-box si-body bs-form" onSubmit={event => submit(event, "redeem")}>
       <label htmlFor="breakfast-quantity">Guests served</label>
+      <div className="bs-row bs-count">
       <input id="breakfast-quantity" type="number" value={quantity} onChange={event => setQuantity(Number(event.target.value))} min={1} max={result.remaining} required disabled={busy || uncertain} />
-      <button className="btn btn-accent" disabled={busy}>{uncertain ? "Retry recording" : "Record meals served"}</button>
+      <button className="si-button primary" disabled={busy}>{uncertain ? "Retry recording" : "Record meals served"}</button>
+      </div>
     </form>}
   </>;
 }

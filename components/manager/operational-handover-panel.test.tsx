@@ -150,6 +150,28 @@ describe("Operational handover", () => {
     expect(button(/^Assigned to me/).textContent).toContain("2");
   });
 
+  it("accepts a full confirmation number typed without picking the suggestion", async () => {
+    const { fetch, writes } = setup([]);
+    const read = fetch.getMockImplementation()!;
+    fetch.mockImplementation(async (url, init) => url.includes("?source=reservation")
+      ? Response.json({ data: [{ id: "RSV-1", label: "HVN-2026-AAA" }, { id: "RSV-2", label: "HVN-2026-AAAB" }] }) : read(url, init));
+    show();
+    await screen.findByText("No unresolved handovers");
+    fireEvent.click(button("New handover"));
+    fireEvent.change(screen.getByLabelText("Source type"), { target: { value: "reservation" } });
+    await waitFor(() => expect(screen.getByText(/Choose a suggestion/)).toBeTruthy());
+    const source = screen.getByRole("combobox", { name: "Source record reference" });
+    fireEvent.change(source, { target: { value: "HVN-2026" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Receiving staff" }), { target: { value: "Ana" } });
+    fireEvent.click(screen.getByRole("option", { name: /Ana Reyes/ }));
+    fireEvent.change(screen.getByLabelText("What needs attention?"), { target: { value: "Late arrival" } });
+    expect((button("Create handover") as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(source, { target: { value: "hvn-2026-aaa" } });
+    fireEvent.click(button("Create handover"));
+    await screen.findByText("Handover created.");
+    expect(writes[0]).toMatchObject({ sourceType: "reservation", sourceId: "RSV-1" });
+  });
+
   it("searches staff and references locally, then creates with the selected record ID", async () => {
     const { fetch, writes } = setup([record("A"), record("B", { follow_up_user_id: "ben", submitted_by: "ana" })]);
     show();

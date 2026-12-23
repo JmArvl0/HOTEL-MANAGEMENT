@@ -1,4 +1,5 @@
 import { publicJson } from "@/lib/server-errors";
+import { handoverSourceId } from "@/lib/operational-handover";
 import { validationBody } from "@/lib/errors";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
@@ -41,7 +42,10 @@ export async function POST(request: Request) {
     if (ctx.user.role !== "manager") return publicJson({ error: "Only Manager can change schedules." }, { status: 403 });
     rpc = "cancel_roster_assignment"; args = { p_actor: ctx.user.id, p_id: v.id, p_version: v.version, p_reason: v.note };
   } else if (v.action === "handover") {
-    rpc = "submit_shift_handover"; args = { p_actor: ctx.user.id, p_id: v.id, p_summary: v.summary, p_source_type: v.sourceType, p_source_id: v.sourceId, p_follow_up: v.followUpId };
+    let sourceId: string;
+    try { sourceId = await handoverSourceId(ctx.client, v.sourceType, v.sourceId); }
+    catch { return publicJson({ error: "Unable to check the source record. Try again shortly." }, { status: 503 }); }
+    rpc = "submit_shift_handover"; args = { p_actor: ctx.user.id, p_id: v.id, p_summary: v.summary, p_source_type: v.sourceType, p_source_id: sourceId, p_follow_up: v.followUpId };
   } else {
     rpc = "act_shift_handover"; args = { p_actor: ctx.user.id, p_id: v.id, p_version: v.version, p_action: v.action, p_resolution: v.note };
   }

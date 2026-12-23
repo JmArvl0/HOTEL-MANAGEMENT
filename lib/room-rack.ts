@@ -5,6 +5,8 @@
  * no overlap); the RPC remains the arbiter and re-validates on assign.
  */
 
+import type { RecordItem } from "@/lib/types";
+
 export interface RackRoom {
   id: string;
   number: string;
@@ -241,6 +243,25 @@ export function roomBoardState(
   if (room.status === "available" && room.housekeeping === "clean")
     return { state: "available", stay: null, upcoming: null };
   return { state: "reserved", stay: null, upcoming: null };
+}
+
+/** Every room's board state from raw rows. Dashboards and the Rooms page both use it, so "ready" is one count. */
+export function roomBoardStates(rooms: RecordItem[], reservations: RecordItem[], orders: RecordItem[], today: string): Map<string, RackBoardState> {
+  const blocked = maintenanceBlockedRoomIds(orders as BlockingOrder[], rooms.map(room => ({ id: String(room.id), number: room.number })));
+  const stays = reservations as unknown as RackReservation[];
+  return new Map(rooms.map(room => [String(room.id), roomBoardState(room as unknown as RackRoom, stays, today, blocked).state]));
+}
+
+const LIST_STATUS: Record<RackBoardState, { status: string; label: string }> = {
+  available: { status: "available", label: "Available" },
+  dirty: { status: "dirty", label: "Not ready" },
+  out_of_service: { status: "maintenance", label: "Out of service" },
+  occupied: { status: "occupied", label: "Occupied" },
+  reserved: { status: "reserved", label: "Reserved" },
+};
+/** How a room list names a room: its board state when loaded, the stored status otherwise. */
+export function roomListStatus(room: RecordItem): { status: string; label?: string } {
+  return LIST_STATUS[room.board_state as RackBoardState] ?? { status: String(room.status) };
 }
 
 /** Board grouping: live room types in first-seen order (never hardcoded). */

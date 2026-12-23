@@ -55,8 +55,10 @@ function Lookup({ label, placeholder, choices, value, onChange, disabled, manual
           setIndex(-1); setQuery(next); setOpen(true);
           const id = next.trim();
           // A search fragment is not a reference. Older records may still be entered by exact ID.
-          const exact = choices.some(row => row.id === id);
-          onChange(manual && (exact || !matches(next).length) ? id : "");
+          // A label such as a confirmation number counts when it names one record only.
+          const named = choices.filter(row => row.label.toLowerCase() === id.toLowerCase());
+          const exact = choices.find(row => row.id === id) ?? (named.length === 1 ? named[0] : undefined);
+          onChange(!manual ? "" : exact?.id ?? (matches(next).length ? "" : id));
         }}
         onKeyDown={event => {
           if (event.key === "Escape" && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); return; }
@@ -107,8 +109,8 @@ function SourceField({ type, role, value, onChange, busy }: {
   return <div>
     <Lookup label="Source record reference" manual value={value} disabled={busy} onChange={id => onChange(id, options?.find(item => item.id === id)?.department)}
       choices={(options ?? []).map(row => ({ ...row, detail: row.id }))}
-      placeholder={browse ? "Find a recent record or paste its ID" : "Enter the exact record ID"} />
-    {!options?.some(item => item.id === value) && <small>{value ? "The exact ID will be verified when you save." : failed ? "Suggestions unavailable. You can still enter the exact ID." :
+      placeholder={browse ? type === "reservation" ? "Find a booking or type its HVN number" : "Find a recent record or paste its ID" : "Enter the exact record ID"} />
+    {!options?.some(item => item.id === value) && <small>{value ? "The exact reference will be verified when you save." : failed ? "Suggestions unavailable. You can still enter the exact ID." :
       !browse || options?.length === 0 ? "Paste the ID from the original record." :
       !options ? "Loading recent references…" : "Choose a suggestion or enter the exact record ID."}</small>}
   </div>;

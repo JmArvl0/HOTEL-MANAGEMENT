@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {demoStore} from '@/lib/demo-store';
 import {getDashboard} from '@/lib/data';
+import {groupQueueTask} from '@/lib/housekeeping-queue';
 import type {Resource} from '@/lib/types';
 
 // Exercise the real supported demo-data aggregation and role projection.
@@ -68,7 +69,22 @@ describe('department dashboard preserves actionable operational metrics', () => 
 
   it('shows Housekeeping cleaning, inspection and technical coordination without financial access', async () => {
     const {metrics} = await getDashboard('housekeeping');
-    expect(metrics).toMatchObject({dirtyRooms:1,roomsCleaning:1,roomsAwaitingInspection:1,outOfServiceRooms:2,departmentRequests:1});
+    expect(metrics).toMatchObject({dirtyRooms:1,roomsCleaning:1,roomsAwaitingInspection:0,outOfServiceRooms:2,departmentRequests:1});
     expect(metrics).toMatchObject({revenue:0,collectionsToday:0,outstandingBalances:0,openMaintenance:0});
+  });
+
+  it('counts inspections by the Tasks page rule and names the rooms a guest still holds', async () => {
+    demoStore.rooms.push({id:'R6',number:'401',status:'occupied',housekeeping:'clean'});
+    demoStore.housekeeping_tasks = [
+      {id:'T1',room_id:'R5',status:'completed',inspection_status:'pending',created_at:'2026-01-01T00:00:00Z'},
+      {id:'T2',room_id:'R6',status:'completed',inspection_status:'pending',created_at:'2026-01-01T00:00:00Z'},
+      {id:'T3',room_id:'R3',status:'pending',inspection_status:'none',created_at:'2026-01-01T00:00:00Z'},
+      {id:'T4',room_id:'R3',status:'cancelled',inspection_status:'none',created_at:'2026-01-01T00:00:00Z'},
+      {id:'T5',room_id:'R3',status:'completed',inspection_status:'passed',created_at:'2026-01-01T00:00:00Z'},
+    ];
+    const {metrics} = await getDashboard('housekeeping');
+    const queue = demoStore.housekeeping_tasks.filter(task => groupQueueTask(task, '', '2026-12-23') === 'waiting_inspection');
+    expect(metrics.roomsAwaitingInspection).toBe(queue.length);
+    expect(metrics).toMatchObject({roomsAwaitingInspection:2,inspectionsWithGuest:1,openTasks:1,overdueHousekeeping:1});
   });
 });

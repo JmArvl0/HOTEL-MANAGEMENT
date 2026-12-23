@@ -4,8 +4,9 @@ import { demoStore } from "@/lib/demo-store";
 import { canAccess, canCollectPayment, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
 import { supabase } from "@/lib/supabase";
 import type { RecordItem, Resource, Role } from "@/lib/types";
-import { dueTime, REQUEST_OVERDUE_MINUTES } from "@/lib/operating-workload";
+import { dueTime, maintenanceStatuses, REQUEST_OVERDUE_MINUTES } from "@/lib/operating-workload";
 import { readAllRows } from "@/lib/read-all-rows";
+import { roomBoardStates } from "@/lib/room-rack";
 import { ROOM_NIGHT_FIELDS, toRoomNights } from "@/lib/room-nights";
 import { guestStayContext, type GuestDirectory } from "@/lib/guest-directory";
 
@@ -26,6 +27,19 @@ async function readInChunks<T>(ids: string[], read: (chunk: string[]) => Promise
 
 function isMissingColumn(error: { code?: string; message?: string } | null, column: string) {
   return error?.code === "42703" && Boolean(error.message?.includes(column));
+}
+
+/** Adds the board state the dashboards count, so "Ready to assign" on the Rooms page equals "Rooms ready". */
+async function withBoardStates(rooms: RecordItem[]): Promise<RecordItem[]> {
+  const today = hotelToday();
+  const db = supabase!;
+  const [stays, orders] = await Promise.all([
+    readAllRows<RecordItem>(() => db.from("reservations").select("id,room_id,status,check_in,check_out").not("room_id", "is", null)
+      .or(`status.eq.checked_in,and(status.eq.confirmed,check_out.gt.${today})`).order("id")),
+    readAllRows<RecordItem>(() => db.from("maintenance_orders").select("id,room_id,room_number,status,serviceability_impact").in("status", maintenanceStatuses).order("id")),
+  ]);
+  const states = roomBoardStates(rooms, stays, orders, today);
+  return rooms.map(room => ({ ...room, board_state: states.get(String(room.id)) }));
 }
 
 export async function listForRole(resource: Resource, role: Role): Promise<RecordItem[]> {
@@ -200,9 +214,9 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     }) as RecordItem[];
   }
   if (resource === "rooms" && ["housekeeping", "maintenance"].includes(role)) {
-    const { data, error } = await supabase.from("rooms").select("id,number,floor,type,status,housekeeping,created_at").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("rooms").select("id,number,floor,type,status,housekeeping,administratively_active,created_at").order("created_at", { ascending: false });
     if (error) throw error;
-    return data as RecordItem[];
+    return withBoardStates(data as RecordItem[]);
   }
   if (resource === "inventory" && ["housekeeping", "maintenance", "front_desk"].includes(role)) {
     const { data, error } = await supabase.from("inventory").select("id,name,category,quantity,reorder_point,unit,status,created_at").order("created_at", { ascending: false });
@@ -243,7 +257,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     if (error) throw error;
     const { data: types } = await supabase.from("room_types").select("name,badge_color_key");
     const colors = new Map((types ?? []).map((type) => [String(type.name), type.badge_color_key]));
-    return (data ?? []).map((item) => ({ ...item, room_type_color: colors.get(String(item.type)) ?? null })) as RecordItem[];
+    return withBoardStates((data ?? []).map((item) => ({ ...item, room_type_color: colors.get(String(item.type)) ?? null })) as RecordItem[]);
   }
   if (resource === "inventory") {
     const { data, error } = await supabase.from("inventory")
