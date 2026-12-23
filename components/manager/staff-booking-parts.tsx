@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import Image from "next/image";
 import { BedDouble, CalendarDays, Check, Minus, Pencil, Plus, UserRound } from "lucide-react";
+import { GuestSeats } from "@/components/booking/guest-seats";
 import type { AvailableRoomType } from "@/lib/booking";
 import { formatPeso } from "@/lib/format";
 import { guestCount, MAX_GROUP_ROOMS, nightCount, roomCount } from "@/lib/group-booking";
@@ -55,34 +56,27 @@ function Thumbnail({ src }: { src?: string }) {
   </span>;
 }
 
-function Counter({ value, min, max, less, more, onChange }: {
-  value: number; min: number; max: number; less: string; more: string; onChange: (value: number) => void;
-}) {
-  return <span className={`${styles.stepper} ${styles.counter}`}>
-    <button type="button" aria-label={less} disabled={value <= min} onClick={() => onChange(value - 1)}><Minus size={16} aria-hidden="true" /></button>
-    <output>{value}</output>
-    <button type="button" aria-label={more} disabled={value >= max} onClick={() => onChange(value + 1)}><Plus size={16} aria-hidden="true" /></button>
-  </span>;
-}
-
-/** Several rooms of any type, with the guests in each. */
+/** How many rooms of each type, and the party spread over them. Room numbers are assigned later, as for one room. */
 export function SeveralRooms({ group }: { group: ReturnType<typeof useSeveralDeskRooms> }) {
   return <>
     <fieldset className={styles.rooms}>
       <legend>Available room types</legend>
-      <p>Choose up to {MAX_GROUP_ROOMS} rooms. Room assignment and readiness are checked separately.</p>
-      {group.offers.map(({ type, count, canAdd }) => <div key={type.id} className={`${styles.room} ${styles.countedRoom}`} data-selected={count > 0} role="group" aria-label={type.name}>
+      <p>Choose 2 to {MAX_GROUP_ROOMS} rooms. Room assignment and readiness are checked separately.</p>
+      {group.offers.map(({ type, count, most }) => <div key={type.id} className={`${styles.room} ${styles.countedRoom}`} data-selected={count > 0}>
           <Thumbnail src={type.photos?.[0]} />
           <RoomTypeFacts type={type} />
-          <Counter value={count} min={0} max={canAdd ? count + 1 : count}
-            less={`Remove a ${type.name}`} more={`Add a ${type.name}`} onChange={value => value > count ? group.add(type.id) : group.remove(type.id)} />
+          <div className={styles.count} role="group" aria-label={`${type.name}, number of rooms`}>
+            {Array.from({ length: MAX_GROUP_ROOMS + 1 }, (_, number) => <button key={number} type="button" aria-pressed={number === count}
+              disabled={number > most} onClick={() => group.setCount(type, number)}>{number}</button>)}
+          </div>
         </div>)}
     </fieldset>
-    {group.rooms.length > 0 && <ol className={styles.roomGuests} aria-label="Guests in each room">
+    {group.rooms.length > 0 && <ol className={styles.allocation} aria-label="Guests in each room">
       {group.rooms.map((room, index) => <li key={index}>
-        <span className={styles.details}><strong>Room {index + 1}: {room.type.name}</strong><small>Guests in this room, up to {room.type.maxGuests}</small></span>
-        <Counter value={room.guests} min={1} max={room.type.maxGuests} less={`Remove a guest from room ${index + 1}`}
-          more={`Add a guest to room ${index + 1}`} onChange={guests => group.setGuests(index, guests)} />
+        <strong>Room {index + 1}</strong>
+        <small>{room.type.name}, {guestCount(room.guests)}</small>
+        <GuestSeats label={`room ${index + 1}`} guests={room.guests} capacity={room.type.maxGuests}
+          canAdd={room.canAddGuest} canRemove={room.canRemoveGuest} onMove={step => group.seat(index, step)} />
       </li>)}
     </ol>}
   </>;

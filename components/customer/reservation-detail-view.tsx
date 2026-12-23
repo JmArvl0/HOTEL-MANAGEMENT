@@ -16,6 +16,7 @@ import {
 import type { AppliedPromo } from "@/lib/promo-codes";
 import { formatPeso } from "@/lib/format";
 import { CheckInQr, CheckInQrExpired } from "@/components/customer/check-in-qr";
+import type { CancelGroup } from "@/components/customer/cancel-reservation";
 import { ReservationActions } from "@/components/customer/reservation-actions";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import LoyaltyRedemptionSelector from "@/components/booking/loyalty-redemption-selector";
@@ -33,7 +34,7 @@ export type PolicyItem = { title: string; body: React.ReactNode };
 export type ReservationDetailViewData = {
   id: string;
   /** Set when the stay is one of several rooms booked together. */
-  bookingGroup?: { id: string; openRooms: number } | null;
+  bookingGroup?: CancelGroup | null;
   confirmationNumber: string;
   roomType: string;
   photo?: string;

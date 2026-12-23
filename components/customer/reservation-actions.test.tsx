@@ -68,6 +68,36 @@ describe("ReservationActions cancellation", () => {
   });
 });
 
+describe("Cancelling rooms booked together", () => {
+  const room = (position: number, status = "confirmed") => ({ id: `R${position}`, roomType: "Garden Twin", roomNumber: `30${position}`, position, status });
+  const settled = { eligibility: "full", depositPaid: 100, netPaid: 100, feeAmount: 0, retainedCharges: 0, eligibleAmount: 100 };
+
+  it("previews and cancels only the chosen rooms", async () => {
+    const fetch = mockFetch((_url, init) => ({ data: init?.method === "POST" ? { eligible_refund: 200 } : settled }));
+    render(<ReservationActions {...base} id="R1" group={{ id: "g", rooms: [room(1), room(2), room(3), room(4, "cancelled")] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel one or more rooms" }));
+    const dialog = await screen.findByRole("dialog", { name: "Which rooms do you want to cancel?" });
+    expect(within(dialog).getAllByRole("checkbox").map(box => (box as HTMLInputElement).checked)).toEqual([true, false, false]);
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /302/ }));
+    await within(dialog).findByRole("region", { name: "Cancellation and refund" });
+    expect(within(dialog).getByText("1 room stays booked.")).toBeTruthy();
+    expect(fetch).toHaveBeenLastCalledWith("/api/account/booking-groups/g/cancel?room=R1&room=R2", expect.anything());
+    fireEvent.change(screen.getByLabelText(/Reason for cancellation/), { target: { value: "Fewer guests" } });
+    fireEvent.click(screen.getByRole("button", { name: "Continue to cancellation" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Yes, cancel 2 rooms" })); });
+    const sent = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
+    expect([sent[0], JSON.parse(sent[1].body)]).toEqual(["/api/account/booking-groups/g/cancel", { reason: "Fewer guests", rooms: ["R1", "R2"] }]);
+  });
+
+  it("cancels unpaid rooms only as one booking", async () => {
+    mockFetch(() => ({ data: settled }));
+    render(<ReservationActions {...base} status="pending" group={{ id: "g", rooms: [room(1, "pending"), room(2, "pending")] }} />);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel all 2 rooms" }));
+    expect(await screen.findByRole("dialog", { name: "Cancel your rooms" })).toBeTruthy();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+  });
+});
+
 describe("ReservationActions change modal", () => {
   it("opens one modal containing dates, room type, and reason", async () => {
     mockFetch((url) =>

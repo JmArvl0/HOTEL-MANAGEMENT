@@ -51,6 +51,8 @@ export type GroupReservation = {
   checkIn: string; checkOut: string; status: string; guestName: string | null; total: number; paid: number; balance: number;
   /** This room's share of the one online payment. */
   onlineShare: number;
+  /** Where the room is, and whether it is clean and free now. Null until a room number is assigned. */
+  floor: number | null; roomReady: boolean | null;
 };
 export type BookingGroup = { id: string; reference: string; rooms: GroupReservation[] };
 
@@ -66,10 +68,14 @@ export async function getBookingGroup(groupId: string | null | undefined, userId
   ]);
   if (group.error || rooms.error) throw new Error("Could not load the rooms booked together.", { cause: group.error ?? rooms.error });
   if (!group.data || !rooms.data?.length) return null;
+  const numbers = rooms.data.flatMap(row => row.room_number ? [String(row.room_number)] : []);
+  const placed = numbers.length ? await supabase.from("rooms").select("number,floor,status,housekeeping").in("number", numbers) : null;
+  if (placed?.error) throw new Error("Could not load the rooms booked together.", { cause: placed.error });
   return {
     id: group.data.id, reference: group.data.reference,
     rooms: rooms.data.map(row => {
       const invoice = [row.invoices].flat()[0];
+      const room = placed?.data?.find(item => String(item.number) === String(row.room_number));
       const deposit = [row.payments].flat().find(payment => payment?.purpose === "reservation_deposit");
       return {
         id: row.id, position: row.group_position, confirmationNumber: row.confirmation_number ?? row.id, roomType: row.room_type,
@@ -77,7 +83,14 @@ export async function getBookingGroup(groupId: string | null | undefined, userId
         status: row.status, guestName: row.guest_name, total: Number(invoice?.amount ?? row.total ?? 0),
         paid: sumPesos([invoice?.paid ?? row.deposit, invoice?.credit_balance]), balance: Number(invoice?.balance ?? 0),
         onlineShare: Number(deposit?.gateway_checkout_amount ?? 0),
+        floor: room ? Number(room.floor) : null, roomReady: room ? room.status === "available" && room.housekeeping === "clean" : null,
       };
     }),
   };
+}
+
+/** One managed photo for each room type of a booking. A type without one is left out. */
+export async function groupRoomPhotos(roomTypes: readonly string[]) {
+  const { data } = supabase ? await supabase.from("room_types").select("name,photo_urls").in("name", [...new Set(roomTypes)]) : { data: null };
+  return Object.fromEntries((data ?? []).flatMap(type => Array.isArray(type.photo_urls) && type.photo_urls.length ? [[String(type.name), type.photo_urls.map(String)]] : [])) as Record<string, string[]>;
 }

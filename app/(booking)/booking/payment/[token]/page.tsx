@@ -5,6 +5,7 @@ import { getAuthenticatedSession } from "@/lib/authorization";
 import { supabase } from "@/lib/supabase";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
 import { BookingStaySummary } from "@/components/booking/booking-stay-summary";
+import { GroupReceipt } from "@/components/booking/group-receipt";
 import { GroupStaySummary } from "@/components/booking/group-stay-summary";
 import { getHeldGroup, heldGroupStay } from "@/lib/booking-groups";
 import { roomCount } from "@/lib/group-booking";
@@ -52,11 +53,11 @@ const paidParts = {
 const stage = (
   <section className="booking-stage customer-booking-stage-inner held-stay payment-checkout-stage">
     <div className="booking-payment-main" id="payment-options">
-      <HeldStayHeader title="Reservation payment" expiresAt={hold.expires_at} recoveryUrl={recovery}
+      <HeldStayHeader title={group ? "One payment, a receipt for every room" : "Reservation payment"} expiresAt={hold.expires_at} recoveryUrl={recovery}
         roomType={group?.title ?? hold.room_type} roomNumber={group ? null : hold.selected_room_number} />
       {depositBody}
     </div>
-    {group ? <GroupStaySummary id="stay-summary" {...group} {...paidParts} /> : <BookingStaySummary
+    {group ? xenditReady ? <GroupReceipt id="stay-summary" {...group} footnote={paidParts.footnote} /> : <GroupStaySummary id="stay-summary" {...group} {...paidParts} /> : <BookingStaySummary
       id="stay-summary"
       roomNumber={hold.selected_room_number ?? undefined}
       roomType={hold.room_type}

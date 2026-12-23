@@ -263,16 +263,17 @@
 .dialog .form .ruleNote { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, #b7791f 45%, var(--rule)); border-radius: 10px; background: color-mix(in srgb, #b7791f 10%, var(--paper)); color: var(--fg); font-size: 13px; }
 
 /* Several rooms in one booking: a count for each type, then the guests in each room. */
-.dialog .form .countedRoom { cursor: default; grid-template-columns: auto minmax(0,1fr) auto auto; }
-.counter { grid-template-columns: 44px 32px 44px; align-items: center; background: var(--paper); }
-.dialog .form .counter button { min-height: 44px; }
-.counter output { text-align: center; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.roomGuests, .reviewRooms { margin: 0; padding: 0; list-style: none; }
-.roomGuests { margin-top: 12px; border-top: 1px solid var(--rule); }
-.roomGuests li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.dialog .form .countedRoom { cursor: default; grid-template-columns: auto minmax(0,1fr) auto; }
+.count { grid-column: 1/-1; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
+.dialog .form .count button { flex: 1; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--fg); font: 600 14px/1 var(--font-sans,sans-serif); font-variant-numeric: tabular-nums; cursor: pointer; }
+.dialog .form .count button:disabled { color: var(--secondary); opacity: .55; cursor: default; }
+.dialog .form .count button[aria-pressed=true] { background: var(--fg); color: var(--paper); opacity: 1; }
+.allocation, .reviewRooms { margin: 0; padding: 0; list-style: none; }
+.allocation { --seat-color: var(--accent); --seat-empty: var(--secondary); display: grid; grid-template-columns: repeat(auto-fill,minmax(210px,1fr)); gap: 10px; margin-top: 14px; }
+.allocation li { display: grid; min-width: 0; padding: 12px 14px 4px; border: 1px solid var(--rule); border-radius: 12px; }
+.allocation strong { font-size: 15px; font-weight: 640; }
+.allocation small { color: var(--secondary); font-size: 13px; }
+.dialog .form .allocation button { min-height: 44px; }
 .reviewRooms { display: grid; gap: 8px; margin-bottom: 4px; }
 .reviewRooms li { display: grid; gap: 2px; }
-@media (max-width: 680px) {
-  .dialog .form .countedRoom { grid-template-columns: auto minmax(0,1fr) auto; }
-  .countedRoom .counter { grid-column: 1/-1; justify-self: end; }
-}
+@media (max-width: 680px) { .allocation { grid-template-columns: minmax(0,1fr); } }

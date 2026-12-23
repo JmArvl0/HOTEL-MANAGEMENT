@@ -152,7 +152,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
     </div>
     <div role="tabpanel" id={`${tabId}-panel-overview`} aria-labelledby={`${tabId}-tab-overview`} hidden={activeTab !== "overview"} className="rd-tab-panel">
     {justCreated && <div role="status" className="desk-success"><CheckCircle2 size={19} aria-hidden="true" /> {detail.group ? `${detail.group.rooms.length} reservations created` : "Reservation created"}</div>}
-    {detail.group && openRoom && <RoomsBookedTogether group={detail.group} currentId={String(reservation.id)} onOpen={openRoom}
+    {detail.group && openRoom && <RoomsBookedTogether group={detail.group} currentId={String(reservation.id)} today={today} onOpen={openRoom}
       onCollect={canManage && canFinancial ? collectGroup : undefined} onCancel={canManage ? cancelGroup : undefined} />}
     <div className="reservation-detail-grid rd-grid">
       {canManage && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id} mode={inHouse ? "checkOut" : "checkIn"} variant="review" />}

@@ -216,7 +216,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
       breakfast={<BreakfastEntry id={id} snapshot={reservation.breakfast_snapshot} status={reservation.status} />}
       data={{
         id: reservation.id,
-        bookingGroup: group && { id: group.id, openRooms: group.rooms.filter(room => ["pending", "confirmed"].includes(room.status)).length },
+        bookingGroup: group,
         confirmationNumber: String(reservation.confirmation_number ?? reservation.id),
         roomType: reservation.room_type,
         photo: roomPrimary(photos, reservation.room_type),

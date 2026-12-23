@@ -7,13 +7,11 @@ import { useEffect, useRef, useState } from "react";
 import { HavenErrorAlert, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { CalendarClock, MessageSquareText, XCircle } from "lucide-react";
-import { ConfirmDialog, Modal } from "@/components/ui/Modal";
+import { CalendarClock, MessageSquareText } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 import { HavenSelect } from "@/components/ui/haven-select";
+import { CancelReservation, type CancelGroup } from "@/components/customer/cancel-reservation";
 import { useCustomerToast } from "@/components/customer/customer-toast";
-import { formatPeso } from "@/lib/format";
-import { roomCount } from "@/lib/group-booking";
-import type { CancellationPreview } from "@/lib/cancellation-preview";
 
 export interface OpenChangeRequest {
   requestedCheckIn: string | null;
@@ -44,24 +42,12 @@ export function ReservationActions({
   roomType: string;
   openRequest: OpenChangeRequest | null;
   breakfastIncluded?: boolean;
-  /** Rooms booked together that can still be cancelled, this one included. */
-  group?: { id: string; openRooms: number } | null;
+  group?: CancelGroup | null;
 }) {
   const router = useRouter();
   const notify = useCustomerToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  // Cancellation uses a review step followed by an explicit final confirmation.
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [cancelAll, setCancelAll] = useState(false);
-  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
-  const [cancelReason, setCancelReason] = useState("");
-  const [cancelError, setCancelError] = useState("");
-  const [preview, setPreview] = useState<
-    { status: "loading" } | { status: "ready"; data: CancellationPreview } | { status: "failed"; error: string }
-  >({ status: "loading" });
-  const cancelling = useRef(false);
 
   // Change modal — one complete form: dates, room type, required reason.
   const [changeOpen, setChangeOpen] = useState(false);
@@ -127,77 +113,6 @@ export function ReservationActions({
   }, [changeOpen, id, newCheckIn, newCheckOut, roomType, newRoomType]);
 
   if (!["pending", "confirmed"].includes(status)) return null;
-
-  const cancelReasonValid = cancelReason.trim().length >= 3;
-
-  const several = group && group.openRooms > 1 ? group : null;
-  const cancelPath = (all: boolean) => all && several ? `/api/account/booking-groups/${several.id}/cancel` : `/api/account/reservations/${id}/cancel`;
-  const allRooms = cancelAll && several ? roomCount(several.openRooms) : null;
-
-  function openCancel(all: boolean) {
-    setCancelAll(all);
-    setCancelReason("");
-    setCancelError("");
-    setCancelConfirmOpen(false);
-    setPreview({ status: "loading" });
-    setCancelOpen(true);
-    fetchPublic(cancelPath(all), { cache: "no-store" })
-      .then((response) => readResponse(response).then((body) => ({ response, body })))
-      .then(({ response, body }) => {
-        if (!response.ok || !body?.data) {
-          setPreview({ status: "failed", error: body?.error ?? "Refund eligibility could not be loaded." });
-          return;
-        }
-        setPreview({ status: "ready", data: body.data as CancellationPreview });
-      })
-      .catch(() => {
-        setPreview({ status: "failed", error: "Refund eligibility could not be loaded. Check your connection." });
-      });
-  }
-
-  async function handleCancelSubmit() {
-    // Synchronous ref guard: React state hasn't flushed on a fast
-    // double-click, so `busy` alone cannot stop the second POST.
-    // The RPC itself is idempotent, so a retry still cannot duplicate
-    // the cancellation or its refund.
-    if (cancelling.current) return;
-    const trimmedReason = cancelReason.trim();
-    if (trimmedReason.length < 3) {
-      setCancelError("Tell us why you're cancelling (at least 3 characters).");
-      return;
-    }
-    cancelling.current = true;
-    setBusy(true);
-    setCancelError("");
-    try {
-      const response = await fetchPublic(cancelPath(cancelAll), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: trimmedReason }),
-      });
-      const body = await readResponse(response);
-      if (!response.ok) {
-        setCancelError(userMessage(body.error, "Unable to cancel."));
-        return;
-      }
-      const refund = Number(body.data?.eligible_refund ?? 0);
-      notify({
-        title: allRooms ? `${allRooms} cancelled` : "Reservation cancelled",
-        detail: `${allRooms ? `Your ${allRooms} have been cancelled.` : "Your reservation has been cancelled."} ${refund > 0
-          ? "Your eligible refund has been sent to Finance for processing."
-          : "No refund is due under the applicable cancellation policy."}`,
-        tone: "success",
-      });
-      setCancelOpen(false);
-      setCancelReason("");
-      router.refresh();
-    } catch {
-      setCancelError("We couldn't confirm the cancellation. Check My reservations before trying again.");
-    } finally {
-      cancelling.current = false;
-      setBusy(false);
-    }
-  }
 
   async function handleChangeSubmit() {
     // Synchronous ref guard: React state hasn't flushed on a fast
@@ -285,126 +200,9 @@ export function ReservationActions({
             <CalendarClock size={16} aria-hidden="true" /> Request a change
           </button>
         ))}
-        {/* Unpaid rooms booked together share one payment, so they are cancelled together. */}
-        {(!several || status === "confirmed") && <button className="btn btn-soft manage-cancel" disabled={busy} onClick={() => openCancel(false)}>
-          <XCircle size={16} aria-hidden="true" /> {several ? "Cancel this room" : "Cancel reservation"}
-        </button>}
-        {several && <button className="btn btn-soft manage-cancel" disabled={busy} onClick={() => openCancel(true)}>
-          <XCircle size={16} aria-hidden="true" /> Cancel all {roomCount(several.openRooms)}
-        </button>}
+        <CancelReservation id={id} status={status} group={group} />
       </div>
       {breakfastIncluded && !openRequest && <p>Your booking includes breakfast. Front Desk can help change the dates or room and check whether breakfast is available for the updated stay.</p>}
-
-      {/* Cancellation review: consequences and required reason before the final confirmation. */}
-      <Modal
-        isOpen={cancelOpen && !cancelConfirmOpen}
-        onClose={() => { if (!busy) setCancelOpen(false); }}
-        title={allRooms ? `Cancel ${allRooms}` : several ? "Cancel this room" : "Cancel Reservation"}
-        description={allRooms ? "Before you cancel, review what will happen to these rooms." : "Before you cancel — review what will happen to this reservation."}
-        size="lg"
-        headerVariant="branded"
-        footer={
-          <div className="cancel-dialog-footer">
-            {cancelError && <HavenErrorAlert title="Cancellation needs attention" body={cancelError} variant="customer" />}
-            <div className="prompt-actions">
-              <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setCancelOpen(false)}>
-                {allRooms ? "Keep rooms" : "Keep reservation"}
-              </button>
-              <button
-                type="button"
-                className="btn btn-accent danger-action"
-                disabled={busy || !cancelReasonValid || preview.status === "loading"}
-                onClick={() => setCancelConfirmOpen(true)}
-              >
-                Continue to cancellation
-              </button>
-            </div>
-          </div>
-        }
-      >
-        <div className="cancel-consequence">
-          {preview.status === "loading" && <div role="status" aria-label="Calculating your refund eligibility"><HavenSkeletonCard hasHeader /></div>}
-          {preview.status === "failed" && (
-            <p className="booking-error" role="alert">
-              {preview.error} Contact Front Desk if you would like to review the refund details before confirming cancellation.
-            </p>
-          )}
-          {preview.status === "ready" && (
-            <section className="cancel-consequence-panel" aria-label="Cancellation and refund">
-              <h3>Cancellation &amp; refund</h3>
-              <dl>
-                <div>
-                  <dt>Reservation status</dt>
-                  <dd>{allRooms ? `All ${allRooms} will be cancelled.` : several ? "This room will be cancelled. Your other rooms stay booked." : "This reservation will be cancelled."}</dd>
-                </div>
-                <div>
-                  <dt>Deposit refund policy</dt>
-                  <dd>
-                    {preview.data.eligibility === "full" && "Full refund under your booking policy."}
-                    {preview.data.eligibility === "partial" && "Partial refund under your booking policy."}
-                    {preview.data.eligibility === "none" && (preview.data.depositPaid > 0 ? "Deposit applied to the cancellation fee." : "No settled deposit to apply.")}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Settled payments</dt>
-                  <dd>{formatPeso(preview.data.netPaid)}</dd>
-                </div>
-                <div>
-                  <dt>Cancellation fee</dt>
-                  <dd>{formatPeso(preview.data.feeAmount)}</dd>
-                </div>
-                {preview.data.retainedCharges > 0 && <div>
-                  <dt>Existing transportation charges</dt>
-                  <dd>{formatPeso(preview.data.retainedCharges)}</dd>
-                </div>}
-                <div>
-                  <dt>Estimated eligible refund</dt>
-                  <dd>{formatPeso(preview.data.eligibleAmount)}</dd>
-                </div>
-                <div>
-                  <dt>Refund processing</dt>
-                  <dd>Eligible refunds are processed by Finance and can be tracked in Payments &amp; Folio.</dd>
-                </div>
-              </dl>
-              <p className="summary-note">{preview.data.policySummary}</p>
-            </section>
-          )}
-          <div className="prompt-field">
-            <label htmlFor="cancel-reason" className="prompt-label">
-              Reason for cancellation <span aria-hidden="true">*</span>
-            </label>
-            <textarea
-              id="cancel-reason"
-              className="prompt-input"
-              value={cancelReason}
-              maxLength={500}
-              rows={4}
-              required
-              aria-required="true"
-              placeholder="Tell us why you're cancelling this reservation."
-              onChange={(event) => setCancelReason(event.target.value)}
-            />
-          </div>
-        </div>
-      </Modal>
-
-      <ConfirmDialog
-        isOpen={cancelConfirmOpen}
-        onClose={() => setCancelConfirmOpen(false)}
-        onConfirm={handleCancelSubmit}
-        title="Confirm cancellation"
-        message={
-          preview.status === "ready"
-            ? `Are you sure you want to cancel ${allRooms ?? "this reservation"}? Cancellation fee: ${formatPeso(preview.data.feeAmount)}. Estimated eligible refund: ${formatPeso(preview.data.eligibleAmount)}. This action cannot be undone online.`
-            : `Are you sure you want to cancel ${allRooms ?? "this reservation"}? This action cannot be undone online. The final fee and refund will be recalculated before cancellation.`
-        }
-        confirmText={allRooms ? "Yes, cancel all rooms" : "Yes, cancel reservation"}
-        cancelText="Go back"
-        variant="danger"
-        loading={busy}
-        disabled={!cancelReasonValid}
-        headerVariant="branded"
-      />
 
       {/* Change Request — one complete modal */}
       <Modal

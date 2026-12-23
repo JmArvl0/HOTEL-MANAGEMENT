@@ -3,6 +3,7 @@ import { getHeldGroup } from "@/lib/booking-groups";
 import { getBreakfastChoice } from "@/lib/breakfast-server";
 import { getExactRooms } from "@/lib/exact-rooms";
 import type { GroupRoom } from "@/lib/group-booking";
+import { byNumber } from "@/lib/room-fit";
 import { stayBlockMessage } from "@/lib/stay-rules";
 
 export type GroupRoomType = {
@@ -11,7 +12,8 @@ export type GroupRoomType = {
   /** Why no room of this type can be added for these dates. */
   closed: string | null;
   units: number;
-  rooms: { id: string; number: string }[];
+  /** Every numbered room of the type. A room that is not free is shown but cannot be chosen. */
+  rooms: { id: string; number: string; floor: number; free: boolean }[];
   /** `pricePerGuest` covers every morning of the stay. */
   breakfast: { id: string; mode: "optional" | "included"; pricePerGuest: number; venue: string } | null;
 };
@@ -24,7 +26,7 @@ export async function getEditableGroup(token: string | undefined, userId: string
 }
 
 /**
- * Every room type with its free rooms for these dates. The guest's own held rooms count as
+ * Every room type with its numbered rooms, and which of them are free for these dates. The guest's own held rooms count as
  * free, because holding the new choice releases them. The hold itself decides again.
  */
 export async function loadGroupOffer(stay: { checkIn: string; checkOut: string }, held: Awaited<ReturnType<typeof getEditableGroup>>, userId?: string): Promise<GroupRoomType[]> {
@@ -38,8 +40,8 @@ export async function loadGroupOffer(stay: { checkIn: string; checkOut: string }
       getExactRooms(type.name, { ...stay, guests: 1 }, undefined, userId),
       getBreakfastChoice(type.id, stay.checkIn, stay.checkOut, 1, type.subtotal, own.find(hold => hold.breakfast_snapshot)?.breakfast_snapshot),
     ]);
-    const rooms = exact.filter(room => room.available || ownRooms.has(room.id)).map(room => ({ id: room.id, number: room.number }));
-    const units = Math.min(rooms.length, type.availableUnits + overlapping.length);
+    const rooms = exact.map(room => ({ id: room.id, number: room.number, floor: Number(room.floor), free: room.available || ownRooms.has(room.id) })).sort(byNumber);
+    const units = Math.min(rooms.filter(room => room.free).length, type.availableUnits + overlapping.length);
     return {
       name: type.name, beds: type.beds, maxGuests: Math.min(8, type.maxGuests), nights: type.nights, nightlyRate: type.nightlyRate,
       rateVaries: Boolean(type.rateVaries), subtotal: type.subtotal, photos: type.photos, units, rooms,
@@ -55,7 +57,7 @@ export function keepBookableRooms(types: readonly GroupRoomType[], chosen: reado
   return chosen.flatMap(room => {
     const type = types.find(item => item.name === room.roomType);
     const count = (used.get(room.roomType) ?? 0) + 1;
-    if (!type || type.closed || count > type.units || room.guests > type.maxGuests || !type.rooms.some(item => item.id === room.roomId)) return [];
+    if (!type || type.closed || count > type.units || room.guests > type.maxGuests || !type.rooms.some(item => item.free && item.id === room.roomId)) return [];
     used.set(room.roomType, count);
     const breakfast = type.breakfast?.mode === "included" || (type.breakfast && room.breakfastOfferId === type.breakfast.id) ? type.breakfast?.id : undefined;
     return [{ ...room, breakfastOfferId: breakfast }];

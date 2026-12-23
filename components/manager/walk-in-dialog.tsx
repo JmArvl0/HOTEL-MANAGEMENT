@@ -64,7 +64,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   const [quoted, setQuoted] = useState<Quote | null>(null);
   const [quoteVersion, setQuoteVersion] = useState(0);
   const [room, setRoom] = useState("");
-  // Several rooms are priced per room, so the guests are counted room by room.
+  // Several rooms are priced room by room, so the quote covers any room and the party is spread over them.
   const [several, setSeveral] = useState(false);
   const [stayEmail, setStayEmail] = useState("");
   const [stayPhone, setStayPhone] = useState("");
@@ -96,13 +96,14 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   const nights = validIn && isCalendarDate(checkOut) ? (Date.parse(checkOut) - Date.parse(checkIn)) / 86400000 : 0;
   const dateValid = nights > 0 && nights <= 365;
   const quotedParty = several ? 1 : party;
-  const partyValid = several || Number.isInteger(party) && party >= 1 && party <= 20;
+  const partyValid = Number.isInteger(party) && party >= 1 && party <= 20;
   const stayKey = dateValid && partyValid ? [checkIn, checkOut, quotedParty].join(":") : "";
   const quoteKey = stayKey ? `${stayKey}:${quoteVersion}` : "";
   const currentQuote = quoted?.key === quoteKey ? quoted : null;
   const error = bookingMessage(issue, stayKey, currentQuote);
-  const group = useSeveralDeskRooms(currentQuote?.rooms ?? [], () => setError(""));
+  const group = useSeveralDeskRooms(currentQuote?.rooms ?? [], party, () => setError(""));
   const planned = several ? group.rooms : plannedRooms(currentQuote?.rooms ?? [], [{ typeId: room, guests: party }]);
+  const severalIssue = several && step > 0 && currentQuote && !currentQuote.error ? group.problem : null;
   const total = sumPesos(planned.map(item => item.type.subtotal));
   const stayBlock = planned.find(item => item.type.stayBlock)?.type.stayBlock;
   const stayLabel = dateValid ? stayDates.formatRange(Date.parse(checkIn), Date.parse(checkOut)) : "";
@@ -195,7 +196,9 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   }
 
   function toggleSeveral() {
-    group.start(several ? [] : planned);
+    const size = several ? party : Math.max(2, party);
+    setParty(size);
+    group.place(several ? [] : planned.map(item => item.type), size);
     setRoom("");
     setSeveral(!several);
   }
@@ -311,6 +314,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
       moveTo(1);
     } else {
       if (!planned.length) return showError("Choose an available room type.");
+      if (severalIssue) return showError(`${severalIssue}.`);
       if (!needsPhone) setStayPhone(String(values.get("stayPhone") ?? ""));
       moveTo(2);
     }
@@ -330,12 +334,12 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
         {step === 0 ? <div className={styles.quote}>
           <span>{source}</span><strong>{stayLabel || "Choose dates next"}</strong>
         </div> : <div className={styles.quote} role="status">
-          <span>{planned.length > 1 ? `Quoted total, ${roomCount(planned.length)}` : planned.length ? "Quoted total" : stayLabel ? nightCount(nights) : "Stay dates"}</span>
+          <span>{severalIssue ?? (planned.length > 1 ? `Quoted total, ${roomCount(planned.length)}` : planned.length ? "Quoted total" : stayLabel ? nightCount(nights) : "Stay dates")}</span>
           <strong>{planned.length ? formatPeso(total) : !quoteKey ? "Choose dates and guests" : !currentQuote ? "Checking…" : "Select a room type"}</strong>
         </div>}
         <div className={styles.footerActions}>
           {step > 0 && !uncertain && <button type="button" className={styles.back} onClick={() => moveTo(step - 1)} disabled={saving}>Back</button>}
-          <button type="submit" form={formId} className="btn desk-primary" disabled={saving || (step === 1 && !planned.length)}>{action}</button>
+          <button type="submit" form={formId} className="btn desk-primary" disabled={saving || (step === 1 && (!planned.length || Boolean(severalIssue)))}>{action}</button>
         </div>
       </div>}>
       <ol className={styles.steps} aria-label="Booking progress">
@@ -399,7 +403,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
               aria-invalid={!!checkIn && !validIn || undefined} aria-describedby={dateIssue ? "stay-issue" : undefined} value={checkIn} onChange={event => changeCheckIn(event.target.value)} /></label>
             <label className={styles.field}>Checkout<input type="date" required min={validIn ? nextDay(checkIn) : nextDay(calendarToday)}
               aria-invalid={!!checkOut && !!dateIssue || undefined} aria-describedby={dateIssue ? "stay-issue" : undefined} value={checkOut} onChange={event => { setCheckOut(event.target.value); setRoom(""); }} /></label>
-            {!several && <PartySize value={party} invalid={!partyValid} onChange={count => { setParty(count); setRoom(""); }} />}
+            <PartySize value={party} invalid={!partyValid} onChange={count => { setParty(count); setRoom(""); if (several) group.resize(count); }} />
             {!walkIn && <label className={styles.field}>Booking source<select value={source} onChange={event => setSource(event.target.value === "Phone" ? "Phone" : "Front Desk")}>
               <option value="Front Desk">Front Desk</option><option value="Phone">Phone</option></select></label>}
           </div>

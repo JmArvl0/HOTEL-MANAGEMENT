@@ -24,8 +24,10 @@ import { supabase } from "@/lib/supabase";
 import { scheduleFleetDelivery } from "@/lib/fleet-delivery";
 import { XenditCheckout } from "@/components/booking/xendit-checkout";
 import { FLEET_RIDE_STATUS_LABELS, getCustomerTransportation, isTerminalStatus, reservationTransportationHref, SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS } from "@/lib/transportation";
+import { CancelReservation } from "@/components/customer/cancel-reservation";
+import { RoomPasses } from "@/components/booking/room-passes";
 import { BookedTogether } from "@/components/booking/booked-together";
-import { getBookingGroup } from "@/lib/booking-groups";
+import { getBookingGroup, groupRoomPhotos } from "@/lib/booking-groups";
 import { roomCount, sumPesos } from "@/lib/group-booking";
 import { ReservationStay } from "@/components/booking/reservation-stay";
 
@@ -47,6 +49,8 @@ export default async function ConfirmationPage({
 
   // One payment covers every room booked together, so the page shows all of them.
   const group = await getBookingGroup(reservation.booking_group_id, session.user.id);
+  const allConfirmed = Boolean(group?.rooms.every(room => room.status === "confirmed"));
+  const passPhotos = group && allConfirmed ? await groupRoomPhotos(group.rooms.map(room => room.roomType)) : null;
   const groupRooms = group ? roomCount(group.rooms.length) : null;
   const finance = folioMoney(reservation);
   const confirmed = reservation.status === "confirmed";
@@ -129,7 +133,7 @@ export default async function ConfirmationPage({
   const successful = fulfilled || completed;
   const needsAttention = paymentUnderReview || manualDepositPending || gatewayPending || terminal;
   const StatusIcon = needsAttention ? CircleAlert : successful ? CheckCircle2 : Clock3;
-  const title = confirmed ? groupRooms && group?.rooms.every(room => room.status === "confirmed") ? `Your ${groupRooms} are confirmed` : "Your stay is confirmed"
+  const title = confirmed ? groupRooms && allConfirmed ? `The lights are on for your ${groupRooms}` : "Your stay is confirmed"
     : reservation.status === "checked_in" ? "You’re checked in"
     : completed ? "Your stay is complete"
     : reservation.status === "no_show" ? "Reservation closed as a no-show"
@@ -154,7 +158,7 @@ export default async function ConfirmationPage({
             <header className="result-header" data-tone="success">
               <div>
                 <h1 id="result-title">{title}</h1>
-                <p role="status">We’ve received your {receipt.full ? "full payment" : "deposit"} of {formatPeso(receipt.amount)}{groupRooms && ` for ${groupRooms}`}.</p>
+                <p role="status">We’ve received your {receipt.full ? "full payment" : "deposit"} of {formatPeso(receipt.amount)}{groupRooms && ` for ${groupRooms}`}. {allConfirmed && "All of them are confirmed."}</p>
                 <p className="result-test">Xendit sandbox · Test mode · No real money</p>
               </div>
             </header>
@@ -197,7 +201,10 @@ export default async function ConfirmationPage({
         )}
         {!receipt && actions}
 
-        {group && <BookedTogether group={group} currentId={reservation.id} note={confirmed
+        {group && passPhotos ? <>
+          <RoomPasses rooms={group.rooms} photos={passPhotos} />
+          <div className="room-passes-cancel"><CancelReservation id={reservation.id} status={reservation.status} group={group} /></div>
+        </> : group && <BookedTogether group={group} currentId={reservation.id} note={confirmed
           ? "Each room has its own arrival pass and bill. You can cancel one room and keep the others, or cancel all of them from the room page."
           : pending ? "One payment confirms all of these rooms." : undefined} />}
 

@@ -1,19 +1,36 @@
-/* Rooms of one booking, shown above the stay details. */
-.rooms-together { margin-bottom: 14px; padding: 16px 18px 8px; border: 1px solid var(--st-border-color, #dce2ea); border-radius: 14px; background: var(--st-bg-surface, #fff); color: var(--st-text-primary, #101828); }
+/* Rooms of one booking, one door each, shown above the stay details. */
+.rooms-together { --rt-ink: var(--st-text-primary, #101828); --rt-muted: var(--st-text-secondary, #516074); --rt-rule: var(--st-border-color, #dce2ea); --rt-panel: var(--st-bg-surface, #fff);
+  container-type: inline-size; margin-bottom: 14px; border: 1px solid var(--rt-rule); border-radius: 14px; background: var(--rt-panel); color: var(--rt-ink); overflow: hidden; }
+.rooms-together > header { padding: 16px 18px 12px; }
 .rooms-together h3 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 15px; font-weight: 650; color: inherit; }
-.rooms-together p { margin: 4px 0 10px; font-size: 13px; color: var(--st-text-secondary, #516074); font-variant-numeric: tabular-nums; }
-.rooms-together ol { margin: 0; padding: 0; list-style: none; }
-.rooms-together li { display: grid; grid-template-columns: minmax(0, 1fr) auto 128px; gap: 12px; align-items: center; min-height: 60px; border-top: 1px solid var(--st-border-color, #dce2ea); }
-.rooms-together li strong { display: block; font-size: 14px; }
-.rooms-together li small { display: block; font-size: 12px; color: var(--st-text-secondary, #516074); overflow-wrap: anywhere; }
-.rooms-together li .btn { min-height: 44px; }
-.rooms-together-here { font-size: 13px; text-align: center; color: var(--st-text-secondary, #516074); }
-.rooms-together-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 0 8px; border-top: 1px solid var(--st-border-color, #dce2ea); }
-.rooms-together-actions .btn { min-height: 44px; }
-@media (max-width: 640px) {
-  .rooms-together { padding-inline: 14px; }
-  .rooms-together li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 0; }
-  .rooms-together li .btn { grid-column: 1 / -1; }
-  .rooms-together-here { grid-column: 1 / -1; text-align: start; }
-  .rooms-together-actions .btn { flex: 1 1 100%; }
+.rooms-together p { margin: 0; }
+.rooms-together header p { margin-top: 4px; font-size: 13px; color: var(--rt-muted); overflow-wrap: anywhere; }
+.rooms-together ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; padding: 0 18px 16px; list-style: none; }
+.rooms-together li { --door: #64748b; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--rt-rule); border-radius: 14px 14px 8px 8px; overflow: hidden; }
+.rooms-together li[data-tone=in] { --door: #059669; }
+.rooms-together li[data-tone=ready] { --door: #2563eb; }
+.rooms-together li[data-tone=busy] { --door: #d97706; }
+.rooms-together li[aria-current] { box-shadow: 0 0 0 1px var(--rt-ink); border-color: var(--rt-ink); }
+.rooms-together .rooms-together-door { padding: 12px 14px; background: color-mix(in srgb, var(--door) 16%, var(--rt-panel)); color: color-mix(in srgb, var(--door) 45%, var(--rt-ink)); font-size: 13.5px; font-weight: 600; }
+.rooms-together-door b { display: block; font-size: 30px; font-weight: 680; letter-spacing: -.04em; line-height: 1.1; font-variant-numeric: lining-nums; }
+.rooms-together li > div { display: grid; flex: 1; align-content: start; gap: 2px; padding: 12px 14px; min-width: 0; }
+.rooms-together li strong { font-size: 14px; font-weight: 620; }
+.rooms-together li :is(small, div > span) { font-size: 12.5px; color: var(--rt-muted); overflow-wrap: anywhere; }
+.rooms-together li div > span { margin-top: 8px; }
+.rooms-together li div b { font-size: 16px; color: var(--rt-ink); font-variant-numeric: tabular-nums; }
+.rooms-together .btn.btn.btn { min-height: 44px; }
+.rooms-together li .btn, .rooms-together-here { margin: 0 14px 14px; }
+.rooms-together-here { display: grid; place-items: center; min-height: 44px; font-size: 13px; font-weight: 600; color: var(--rt-muted); }
+.rooms-together footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--rt-rule); }
+.rooms-together footer p { flex: 1 1 180px; font-size: 13px; color: var(--rt-muted); }
+.rooms-together footer strong { display: block; font-size: 18px; letter-spacing: -.02em; color: var(--rt-ink); font-variant-numeric: tabular-nums; }
+@container (max-width: 520px) {
+  .rooms-together ol { grid-template-columns: minmax(0, 1fr); }
+  .rooms-together li { display: grid; grid-template-columns: 104px minmax(0, 1fr); border-radius: 12px; }
+  .rooms-together .rooms-together-door { grid-row: span 2; }
+  .rooms-together-door b { font-size: 26px; }
+  .rooms-together li > div { padding-bottom: 8px; }
+  .rooms-together-here { justify-items: start; min-height: 0; }
+  .rooms-together footer p { flex-basis: 100%; }
+  .rooms-together footer .btn { flex: 1; }
 }

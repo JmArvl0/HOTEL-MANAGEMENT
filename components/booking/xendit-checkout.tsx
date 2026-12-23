@@ -30,6 +30,9 @@ export function XenditPaymentChoice({ deposit, total, balanceDue, children }: {
   </PaymentChoiceContext.Provider>;
 }
 
+/** The amount the guest chose to pay now, or null where there is no choice. */
+export const usePaymentChoice = () => useContext(PaymentChoiceContext);
+
 export function XenditPaymentBreakdown() {
   const payment = useContext(PaymentChoiceContext);
   if (!payment) return null;

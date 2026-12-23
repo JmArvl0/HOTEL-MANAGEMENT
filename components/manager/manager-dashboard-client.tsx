@@ -60,6 +60,7 @@ import HotelCommandCenter, { type CommandDestination } from "@/components/manage
 import { HotelReports } from "@/components/manager/analytical-report-panel";
 import HotelOperationsPanel, { OperatingDateBanner } from "@/components/manager/hotel-operations-panel";
 import type { BookingGroup } from "@/lib/booking-groups";
+import { cancellableRooms, roomCount } from "@/lib/group-booking";
 import { closureReasons } from "@/lib/reservation-closure";
 import PreventiveWorkPanel from "@/components/manager/preventive-work-panel";
 import { FORECAST_TABS, type ForecastTab } from "@/components/manager/forecast-workspace";
@@ -738,12 +739,18 @@ const required = (message = "This field is required.") => (v: string | number | 
   }
   function scanCta(action: string, reservationId?: string, roomNumber?: string) { setScanOpen(false); if (action === "check_in" && reservationId) { void viewReservation({ id: reservationId }); } else if (action === "room_tasks") { if (roomNumber) setSearchForSection("housekeeping_tasks", roomNumber); setSection("housekeeping_tasks"); } else if (action === "work_orders") { if (roomNumber) setSearchForSection("maintenance_orders", roomNumber); setSection("maintenance_orders"); } } async function closeReservation(status: "cancelled" | "no_show", group?: BookingGroup) {
     if (!detail) return;
-    const title = group ? "Cancel all rooms" : status === "cancelled" ? "Cancel reservation" : "Mark reservation as no-show";
+    const open = group ? cancellableRooms(group.rooms) : [];
+    // Unpaid rooms booked together share one payment, so they are only cancelled together.
+    const choose = open.length > 0 && open.every(room => room.status === "confirmed");
+    const title = group ? choose ? "Cancel rooms" : "Cancel all rooms" : status === "cancelled" ? "Cancel reservation" : "Mark reservation as no-show";
     const selected = await dialogs.askForm({ title, fields: [
+      ...(choose ? open.map(room => ({ key: room.id, label: `${room.roomNumber ? `Room ${room.roomNumber}` : `Room ${room.position}, no number yet`}: ${room.roomType}`, type: "checkbox" as const })) : []),
       { key: "reasonCode", label: "Reason", type: "select", options: closureReasons[status], required: true, validation: required("Choose a reason.") },
       { key: "note", label: "Additional note", type: "textarea", rows: 3 },
     ], submitText: title });
     if (!selected) return;
+    const rooms = open.filter(room => selected[room.id]).map(room => room.id);
+    if (choose && !rooms.length) { notify("Choose at least one room to cancel.", "warning"); return; }
     let reason = String(selected.note ?? "").trim();
     if (selected.reasonCode === "other" && reason.length < 3) {
       reason = (await dialogs.askPrompt({ title, label: "Reason details", multiline: true, required: true, validation: required("Describe the reason.") }))?.trim() ?? "";
@@ -751,11 +758,11 @@ const required = (message = "This field is required.") => (v: string | number | 
     }
     const [url, method] = group ? ["/api/front-desk/booking-groups/" + group.id + "/cancel", "POST"]
       : ["/api/staff/reservations/" + encodeURIComponent(String(detail.reservation.id)), "PATCH"];
-    const res = await fetchPublic(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(group ? {} : { status }), reasonCode: selected.reasonCode, reason }) });
+    const res = await fetchPublic(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(group ? choose ? { rooms } : {} : { status }), reasonCode: selected.reasonCode, reason }) });
     const body = await readResponse(res);
     if (!res.ok) { notify(body.error ?? "Unable to update reservation.", body.outcome === "unknown" ? "warning" : "error"); return; }
     setDetail(null);
-    notify(group ? "The rooms that had not arrived are cancelled." : status === "cancelled" ? "Reservation cancelled." : "Reservation marked as no-show.");
+    notify(group ? choose ? `${roomCount(rooms.length)} cancelled.` : "The rooms that had not arrived are cancelled." : status === "cancelled" ? "Reservation cancelled." : "Reservation marked as no-show.");
     await load(true);
   } // Shared drawer custody survives sign-out. Confirm the drawer state first;
   // counting/closing remains restricted to the opener, the day-close Manager or the Owner.

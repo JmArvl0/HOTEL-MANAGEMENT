@@ -87,6 +87,9 @@ export function groupHeldRooms<T extends { token: string; booking_group_id?: str
   return [...entries.values()].map(rooms => rooms.sort((a, b) => (a.group_position ?? 0) - (b.group_position ?? 0)));
 }
 
+/** Rooms that have not arrived yet, so they can still be cancelled. */
+export const cancellableRooms = <T extends { status: string }>(rooms: readonly T[]) => rooms.filter(room => ["pending", "confirmed"].includes(room.status));
+
 type PricedType = { subtotal: number; breakfast: { id: string; pricePerGuest: number } | null };
 /** Breakfast for one chosen room, for every guest and morning. */
 export const roomBreakfast = (type: PricedType, room: GroupRoom) =>

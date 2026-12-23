@@ -1,0 +1,27 @@
+/* A perforated receipt with one stub for each room. Notches are cut with a mask, so they show the page behind. */
+.group-receipt { --gr-ink: var(--cp-text, #0c1b31); --gr-muted: var(--cp-muted, #565f69); --gr-paper: var(--cp-panel, #fff); --gr-line: var(--cp-line, #c9cecf);
+  align-self: start; min-width: 0; color: var(--gr-ink); font: 400 14px/1.45 var(--font-sans), sans-serif; }
+.group-receipt :is(p, ol) { margin: 0; padding: 0; }
+.group-receipt ol { list-style: none; }
+.group-receipt strong { font-weight: 620; font-variant-numeric: lining-nums tabular-nums; }
+.group-receipt .group-receipt-stay { margin-bottom: 12px; color: var(--gr-muted); }
+.group-receipt-paper { filter: drop-shadow(0 0 .6px var(--gr-muted)) drop-shadow(0 10px 22px #0c1b311a); }
+.group-receipt li {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 16px; align-items: start; padding: 18px 22px;
+  background: linear-gradient(90deg, var(--gr-line) 50%, #0000 0) 0 100% / 10px 1px repeat-x var(--gr-paper);
+  mask: radial-gradient(circle 9px at 0 100%, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 100%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat; }
+.group-receipt li:first-child { border-radius: 14px 14px 0 0; }
+.group-receipt li b { font: 500 32px/1 var(--font-display), Georgia, serif; font-variant-numeric: lining-nums; }
+.group-receipt li > div { display: grid; gap: 1px; min-width: 0; overflow-wrap: anywhere; }
+.group-receipt li span { color: var(--gr-muted); font-size: 13px; }
+.group-receipt li span[data-saving] { color: var(--cp-green, #143d32); font-weight: 600; }
+.group-receipt li > p { display: grid; text-align: right; font-variant-numeric: tabular-nums; }
+.group-receipt li > p strong { font-size: 17px; letter-spacing: -.02em; }
+.group-receipt .group-receipt-total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; padding: 18px 22px; border-radius: 0 0 14px 14px; background: #0c1b31; color: #fff; }
+.group-receipt-total span { color: #c6d0dc; }
+.group-receipt-total strong { font-size: 26px; letter-spacing: -.03em; }
+.group-receipt .group-receipt-rest { display: flex; justify-content: space-between; gap: 16px; padding: 16px 22px 0; }
+.group-receipt-rest span, .group-receipt-notes { color: var(--gr-muted); }
+.group-receipt-notes { padding: 0 22px; font-size: 13px; line-height: 1.5; }
+.group-receipt-notes p { margin-top: 10px; }
+@media (max-width: 480px) { .group-receipt li, .group-receipt .group-receipt-total { padding-inline: 16px; } .group-receipt li { column-gap: 12px; } .group-receipt li b { font-size: 26px; } }

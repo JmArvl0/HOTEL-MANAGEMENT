@@ -1,0 +1,9 @@
+.guest-seats { --seat: var(--seat-color, #143d32); display: flex; align-items: center; gap: 2px; margin-left: -12px; color: var(--seat); }
+.guest-seats > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; cursor: pointer; touch-action: manipulation; }
+.guest-seats > button:disabled { opacity: .35; cursor: default; }
+.guest-seats > button:focus-visible { outline: 2px solid var(--seat); outline-offset: -2px; }
+.guest-seats > span { display: flex; flex-wrap: wrap; gap: 5px; max-width: 95px; }
+.guest-seats i { width: 14px; height: 14px; border: 1.5px solid var(--seat-empty, #9aa3aa); border-radius: 50%; transition: background-color 160ms, border-color 160ms; }
+.guest-seats i[data-filled] { background: var(--seat); border-color: var(--seat); }
+@media (prefers-reduced-motion: reduce) { .guest-seats i { transition: none; } }
+@media (forced-colors: active) { .guest-seats i[data-filled] { background: CanvasText; } }

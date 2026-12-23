@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
-const actions = () => read("components/customer/reservation-actions.tsx");
+const actions = () => read("components/customer/cancel-reservation.tsx");
 const detail = () => read("components/customer/reservation-detail-view.tsx");
 const route = () => read("app/api/account/reservations/[id]/cancel/route.ts");
 const getSlice = () => {
@@ -215,7 +215,7 @@ describe("preview endpoint (read-only by construction)", () => {
     // Regression: the client called .../cancel/preview, which never existed,
     // so every preview 404'd and the Cancel button stayed disabled.
     expect(actions()).toContain("`/api/account/reservations/${id}/cancel`");
-    expect(actions()).toContain("fetchPublic(cancelPath(all)");
+    expect(actions()).toContain("`${path}?${new URLSearchParams(");
     expect(actions()).not.toContain("cancel/preview");
   });
 });
