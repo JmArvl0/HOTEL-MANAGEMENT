@@ -201,6 +201,12 @@ export function linkedRoomStay(roomId: string, reservations: RackReservation[], 
     ?? null;
 }
 
+export const addDays = (iso: string, delta: number) =>
+  new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
+
+/** A room held for an arrival counts as reserved this many days ahead, the span the room board opens on. */
+export const HOLD_DAYS = 7;
+
 /**
  * Board state for one room card, derived from the same authoritative fields
  * the tape chart and assign gates use — never from reservation presence
@@ -228,7 +234,8 @@ export function roomBoardState(
   // in-house stay keeps precedence above (the guest is physically there).
   if (blockedIds?.has(room.id)) return { state: "out_of_service", stay: null, upcoming: null };
   if (room.status === "occupied") return { state: "occupied", stay: null, upcoming: null };
-  if (linked) return { state: "reserved", stay: null, upcoming: linked };
+  // A guest pre-assigned to a later week does not take the room out of use today.
+  if (linked && linked.check_in.slice(0, 10) < addDays(today, HOLD_DAYS)) return { state: "reserved", stay: null, upcoming: linked };
   if (room.housekeeping === "inspection" || room.housekeeping === "cleaning")
     return { state: "dirty", stay: null, upcoming: null };
   if (room.status === "available" && room.housekeeping === "clean")
