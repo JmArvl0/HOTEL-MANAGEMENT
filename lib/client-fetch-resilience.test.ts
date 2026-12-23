@@ -18,7 +18,7 @@ describe("client fetch resilience", () => {
 
   it("turns an initial manager dashboard fetch rejection into a retryable state", () => {
     const source = managerDashboardSource();
-    expect(source).toContain("setLoadError");
+    expect(source).toContain("setLoadFailure");
     expect(source).toContain("catch (cause)");
     expect(source).toContain("Unable to reach the hotel service");
     expect(source).toContain("Try again");
