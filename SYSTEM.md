@@ -663,6 +663,30 @@ optionally only some weekdays or room types. Governance matches promo codes: Man
 - Screens: Promos & Stay Rules (`booking-rules-panel.tsx`), on the shared `approval-panel.tsx` and
   `approval-form.tsx`. DB test: `scripts/stay-rules-db-test.mjs`.
 
+**Several rooms in one booking** (plan Task 28, migration `20261223020000_multi_room_booking`, not applied yet; apply it
+before deploying this code, because reads select the new columns). One reservation per room stays the rule, so check-in,
+room moves, folio, checkout, night audit and refunds are unchanged. `booking_groups` (reference `HVG-...`) links them, with
+`booking_group_id` and `group_position` on `booking_holds` and `reservations`.
+- **Limits:** 2 to 4 rooms (`booking_group_max_rooms()`, `MAX_GROUP_ROOMS`), same dates. The single-room limit of 3 holds
+  is unchanged. A guest's held rooms and unpaid online checkouts together may not pass 4 when a group is made.
+- **Hold:** `create_group_booking_hold_attempt` holds every room or none, takes room types in one fixed order, counts the
+  group's own rooms, and checks stay rules, capacity, breakfast and the exact room for each.
+- **Promo:** one code per booking, on the one room where it saves most. It counts as one use, and that room alone must
+  meet the minimum amount.
+- **Payment:** one Xendit checkout. Each room keeps its own deposit or total as its share (`payments.gateway_checkout_amount`),
+  so the shares equal the charge to the centavo. All rooms are confirmed or none; webhook replay and polling change nothing.
+- **Front Desk:** `hotel_staff_booking_group_create` books 2 to 4 rooms by type for a walk-in or phone guest, with the
+  request id for recovery. `hms_collect_group_payment` shares one payment over the open balances, with one receipt per room.
+- **Cancel:** `cancel_booking_group` cancels chosen rooms or all of them in one transaction, each under its own policy and
+  refund. Unpaid online rooms share a payment, so they are only cancelled together (`GROUP_PAYMENT_PENDING`).
+- **First room only:** special requests and the ride. The arrival time is copied to every room.
+- **Screens:** `/booking/several-rooms` shows the real rooms by floor (`lib/group-offer.ts`), ready-made choices and guest
+  spread (`lib/room-fit.ts`), then a receipt with one stub per room and one pass per room. Staff see one door per room in the
+  reservation detail (`rooms-booked-together.tsx`). DB test: `scripts/multi-room-booking-db-test.mjs`.
+- **Routes:** `POST/GET /api/front-desk/booking-groups`, `POST .../[id]/payment`, `POST .../[id]/cancel`, and
+  `GET/POST /api/account/booking-groups/[id]/cancel` (`?room=` previews chosen rooms). `/api/booking/holds`, `promo-code` and
+  `email-code` also accept `rooms`.
+
 **Predictive rate recommendations** (migration `20261018010000`) remain a human-in-the-loop
 input to that same rate-plan pipeline, never a second pricing authority. `lib/analytics/dynamic-pricing.ts`
 combines the 7-day occupancy forecast, room-type confirmations and confirmed-booking reversals recorded over the prior 48 hours, and
@@ -3583,7 +3607,7 @@ Release and disposition each require a note and explicit confirmation in the
 same form. The workspace uses the existing tables and RPCs from migration
 `20261103060000`.
 
-OTA, group/corporate, linen/laundry, formal night audit and full accounting remain separately
+OTA, corporate billing and room blocks, linen/laundry, formal night audit and full accounting remain separately
 scoped evaluations under Phase 5; no integrations are claimed.
 
 ## 8. Business policies & configuration
@@ -4074,12 +4098,9 @@ Honest inventory of what is **not** wired up yet (not prescriptions). Full split
   channel+reference when present). No sync code, cron, API route, or UI exists — a fake
   integration is never shown to users. A real channel manager is a future project: two-way
   availability/booking sync against the `room_is_sellable` predicate and rate plans.
-- **Group/corporate bookings are a future project, deliberately (roadmap Phase 9C, 2026-09-30).**
-  A party booking N rooms is not N independent holds: it needs group-level inventory semantics
-  (multi-room availability under the advisory lock), a corporate billing entity with one
-  consolidated folio across reservations, and cancellation/attrition rules — all touching the
-  booking spine's invariants. Nothing unsafe was bolted on; today a group is handled as separate
-  reservations with a shared guest note, which is honest and sufficient at this property's size.
+- **Corporate and block bookings are a future project (roadmap Phase 9C).** One guest can book 2 to 4 rooms
+  together (§6, "Several rooms in one booking"). There is no corporate billing entity, consolidated or split folio,
+  room block, rooming list or attrition rule. A larger party needs more than one booking.
 - **F&B / minibar need no new machinery (roadmap Phase 9D, 2026-09-30).** Posting arbitrary
   guest charges is exactly `post_folio_charge` (description + amount, audited, settles through
   `sync_invoice_financials`) — front desk posts restaurant/minibar charges the same way today.

@@ -4,6 +4,14 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-046 — One reservation per room, linked as a group (2026-12-23)
+
+Status: Built on branch `task-28-multi-room-booking`; not merged or deployed
+
+Two to 4 rooms booked together are separate reservations with a shared group record, so each room keeps its own
+check-in, folio, refund and checkout. One promo code covers one room only. One payment confirms every room or none.
+Paid rooms can be cancelled one by one; unpaid ones only together. See [[2026-12-23 - Task 28 Multi-Room Booking]].
+
 ## D-045 — Holidays, cancellations and revenue in the forecast (2026-12-13)
 
 Task 10, approved by the Owner ("yes do 1 3 at 4"). A holiday changes an estimate only after 8 similar past nights from 3

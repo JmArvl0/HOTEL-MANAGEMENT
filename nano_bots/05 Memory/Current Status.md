@@ -1,5 +1,12 @@
 # Current Status
 
+## Built, not merged: Task 28, several rooms in one booking (2026-12-23)
+
+Branch `task-28-multi-room-booking`, worktree of the same name. Migration `20261223020000_multi_room_booking` is NOT applied
+to the hosted database and must be applied before this code is deployed. Guests and Front Desk can book 2 to 4 rooms
+together with one payment. The Owner has not approved the new screens yet. Not checked: a signed-in run and a real Xendit
+sandbox payment. Details: [[2026-12-23 - Task 28 Multi-Room Booking]].
+
 ## Tasks 31 and 34, integration outbox and Integration Status page (2026-12-23)
 
 Merged to main as `14d490f0` with the Owner's go-ahead; CI passed on that commit. Migrations `20261221030000_integration_outbox`
