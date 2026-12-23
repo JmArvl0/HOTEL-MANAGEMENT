@@ -261,4 +261,22 @@ describe("Haven Access", () => {
     fireEvent.click(screen.getByText("Done"));
     expect(screen.queryByLabelText("One-time link")).toBeNull();
   });
+
+  it("copies the one-time link the older way when the browser blocks the clipboard", async () => {
+    await renderView();
+    const get = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => init.method === "POST"
+      ? Response.json({ data: { recoveryUrl: "https://example.test/recover/sample", expiresAt: "2026-12-21T09:30:00Z" } }) : get(url, init));
+    let copied = "";
+    document.execCommand = vi.fn(() => { copied = (document.activeElement as HTMLTextAreaElement).value; return true; });
+    fireEvent.click(screen.getByText("Reset access"));
+    fireEvent.change(screen.getByLabelText("Reason for this change"), { target: { value: "Requested by recipient" } });
+    fireEvent.click(screen.getByRole("button", { name: "Issue one-time link" }));
+    fireEvent.click(await screen.findByText("Copy link"));
+    await screen.findByText("Link copied.");
+    expect(copied).toBe("https://example.test/recover/sample");
+    expect(screen.queryByLabelText("One-time link")).toBeNull();
+    expect(document.querySelector("textarea[aria-hidden]")).toBeNull();
+    Reflect.deleteProperty(document, "execCommand");
+  });
 });

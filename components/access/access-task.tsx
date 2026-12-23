@@ -5,6 +5,7 @@ import { Copy, KeyRound, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ADMIN_ASSIGNABLE_ROLES, ROLE_CAPABILITIES } from "@/lib/admin";
 import { roleName, type AccessScope, type Account } from "@/lib/access";
+import { copyText } from "@/lib/copy-text";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { formatHotelDateTime } from "@/lib/format";
 import "@/components/manager/staff-task-dialog.css";
@@ -17,19 +18,15 @@ type Link = { recoveryUrl: string; expiresAt: string };
 function OneTimeLink({ link }: { link: Link }) {
   const [manual, setManual] = useState(false);
   const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link.recoveryUrl);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-      setManual(true);
-    }
+  async function copy(button: HTMLElement) {
+    const done = await copyText(link.recoveryUrl, button.parentElement);
+    setCopied(done);
+    setManual(!done);
   }
   return <div className="ax-form">
     <strong><KeyRound size={17} /> Expires {formatHotelDateTime(link.expiresAt)}</strong>
     <p>Share privately with the verified recipient. Closing this window hides the link permanently. Issuing another link cancels this one.</p>
-    <button type="button" className="btn btn-secondary" onClick={copy}><Copy size={16} />Copy link</button>
+    <button type="button" className="btn btn-secondary" onClick={event => void copy(event.currentTarget)}><Copy size={16} />Copy link</button>
     <div role="status">{copied ? "Link copied." : manual ? "Clipboard unavailable. Select the link and copy it manually." : ""}</div>
     {manual && <label>One-time link<input readOnly value={link.recoveryUrl} onFocus={event => event.target.select()} /></label>}
   </div>;
