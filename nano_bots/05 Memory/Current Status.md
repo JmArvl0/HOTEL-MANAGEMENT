@@ -1,5 +1,11 @@
 # Current Status
 
+## Reports without a room (2026-12-23)
+
+Branch `fix-report-without-room`, pushed, NOT merged. Reporting a problem that is not in a room (the lobby) always failed, because
+`maintenance_orders.room_number` was still required. Migration `20261223060000_report_problem_without_room` is written and NOT applied.
+It changes no app code. Next: the Owner's go-ahead to merge and apply.
+
 ## Serious room problems block the room (2026-12-23)
 
 Branch `room-safety-rules`, pushed, NOT merged or deployed. A high, urgent or critical report blocks the room at once, in the database.

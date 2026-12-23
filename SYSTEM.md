@@ -1982,6 +1982,9 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 `maintenance` and is invisible to availability until `maintenance_restore_room_state` un-blocks it
 (only when nothing else blocks it).
 
+**Problems outside a room** (migration `20261223060000`, written, NOT applied yet): a report for a facility or equipment needs no
+room number. Until it is applied, every report without a room fails. A report for a room still needs one.
+
 **Serious problems block at once** (migration `20261223040000`, written, NOT applied yet): a report on a
 room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets
 `serviceability_impact='blocked'` in the database, whoever files it (Housekeeping, Front Desk,
