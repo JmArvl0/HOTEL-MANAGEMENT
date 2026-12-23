@@ -4,8 +4,8 @@
 
 Branch `new-screens`, with main (`29ed4b65`) merged in. NOT merged to main, not deployed. Nine screens were rebuilt from the approved
 prototype: Maintenance and Housekeeping homes, session warning, Hotel Policies, Payment Settings, breakfast offers, concierge, public header and
-room results. No migration of its own. The Housekeeping home follows the provisional checklist rule, so it needs migration
-`20261223050000_manager_inspects_after_repair` together with the deploy. Next: the Owner's go-ahead to merge, then a signed-in check. Details: [[2026-12-24 - New Screens]].
+room results. No migration of its own. The Housekeeping home follows the provisional checklist rule, which needs migration
+`20261223050000_manager_inspects_after_repair`. The live-check thread reported it applied on 2026-12-24; not re-checked here. Next: the Owner's go-ahead to merge, then a signed-in check. Details: [[2026-12-24 - New Screens]].
 
 ## Predictive Analytics improvements (2026-12-23)
 
