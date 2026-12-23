@@ -18,6 +18,8 @@ export const housekeepingLabel = (state: string) => ({
   reclean_required: "Reclean required",
 } as Record<string, string>)[state] ?? "Condition unknown";
 
+export const dirtyLabel = (room: RackRoom) => room.housekeeping === "reclean_required" ? "Needs cleaning" : statuses.dirty[0];
+
 export function roomReason(room: RackRoom, blocked: boolean) {
   if (room.administratively_active === false) return "Inactive inventory";
   if (blocked || ["maintenance", "out_of_service"].includes(room.status))
@@ -28,7 +30,8 @@ export function roomReason(room: RackRoom, blocked: boolean) {
 
 export function RoomStatus({ state, room }: { state: RackBoardState; room: RackRoom }) {
   const status = room.administratively_active === false ? "inactive" : state;
-  const [label, Icon] = statuses[status];
+  const [name, Icon] = statuses[status];
+  const label = status === "dirty" ? dirtyLabel(room) : name;
   const badge = useRef<HTMLSpanElement>(null);
   const previous = useRef(status);
   useLayoutEffect(() => {

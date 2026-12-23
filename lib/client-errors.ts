@@ -34,6 +34,9 @@ function transportMessage(url: string, writing: boolean) {
   return ERROR_COPY.unknown;
 }
 
+/** Sent to the page after a hotel record was saved, so summaries can read it again. */
+export const SAVED_EVENT = "haven:saved";
+
 /** Local JSON APIs: a broken connection or HTML proxy page becomes an explicit, unconfirmed result. */
 export async function fetchPublic(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
@@ -42,6 +45,7 @@ export async function fetchPublic(input: RequestInfo | URL, init?: RequestInit):
   try {
     const response = await fetch(input, init);
     if (!url.startsWith("/api/")) return response;
+    if (writing && response.ok && !url.startsWith("/api/ai/") && typeof window !== "undefined") window.dispatchEvent(new Event(SAVED_EVENT));
     const type = response.headers?.get("content-type") ?? "";
     if (response.ok && (/^(?:image\/|application\/(?:pdf|octet-stream|zip|vnd\.))/.test(type) || response.status === 204)) return response;
     try {

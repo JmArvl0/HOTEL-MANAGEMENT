@@ -112,3 +112,15 @@ it("opens a finished repair from a link by its id", () => {
   show([base, { ...base, id: "MO-9", status: "completed", issue: "Old leak" }], "maintenance", "MO-9");
   expect(screen.getByText("Old leak")).toBeTruthy();
 });
+
+it("says the Manager inspects the room only after a serious repair", async () => {
+  const fixing: Repair = { ...base, status: "in_progress", assigned_user_id: "me", assignee: "Me", diagnosis: "Leak", serviceability_impact: "blocked" };
+  for (const [priority, inspects] of [["high", true], ["urgent", true], ["critical", true], ["normal", false]] as const) {
+    show([{ ...fixing, priority }]);
+    fireEvent.click(await screen.findByRole("button", { name: "Mark fixed" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(Boolean(dialog.queryByText(/The Manager inspects the room once it is clean/))).toBe(inspects);
+    expect(dialog.getByText(/can be sold again/)).toBeTruthy();
+    cleanup();
+  }
+});

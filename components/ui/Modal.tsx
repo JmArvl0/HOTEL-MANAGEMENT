@@ -414,18 +414,11 @@ function OpenPromptDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (required && !value.trim()) {
-      setError("Please complete this field.");
-      return;
-    }
-    if (validation) {
-      const validationError = validation(value);
-      if (validationError) {
-        setError(validationError);
-        return;
-      }
-    }
-    setError("");
+    const field = inputRef.current;
+    // The form skips the browser's own message, so its rules (number, date, min, max) are checked here.
+    const problem = validation?.(value) || (required && !value.trim() ? "Please complete this field." : field?.validationMessage) || "";
+    setError(problem);
+    if (problem) { field?.focus(); return; }
     await onSubmit(value);
     onClose();
   };
@@ -449,7 +442,7 @@ function OpenPromptDialog({
         </div>
       }
     >
-      <form id={formId} onSubmit={handleSubmit} className="prompt-dialog">
+      <form id={formId} onSubmit={handleSubmit} className="prompt-dialog" noValidate>
         {message && <p className="prompt-message">{message}</p>}
         <div className="prompt-field">
           {label && <label htmlFor="prompt-input" className="prompt-label">{label}</label>}

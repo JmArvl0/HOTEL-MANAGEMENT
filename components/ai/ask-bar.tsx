@@ -47,12 +47,15 @@ function AskForm({ field, value, busy, onType, onSend, className, children }: { 
  * HAVEN AI for one role, in the header, so it stays while the person moves between pages.
  * The list and the item details are records with fixed rules. Only a typed or suggested question uses AI.
  */
-export default function AskBar({ role, userId, login, pageName, onOpen }: { role: AttentionRole; userId: string; login: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void }) {
-  const attention = useAttention(userId);
+export default function AskBar({ role, userId, login, page, pageName, onOpen }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void }) {
+  const attention = useAttention(userId, page);
   const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
   const { data, items, hasNew } = attention;
+  // Never cover the page the person just opened.
+  const [seenPage, setSeenPage] = useState(page);
+  if (seenPage !== page) { setSeenPage(page); setOpen(false); setGreeting(false); }
 
   useEffect(() => {
     const header = root.current?.parentElement;

@@ -1,10 +1,18 @@
 # Current Status
 
+## Small fixes from the live check (2026-12-24)
+
+Two pushed branches, NOT merged, no migration. `fix-maintenance-hold-count`: the Housekeeping header counts blocked rooms like the dashboard.
+`fix-manager-small-findings`: the HAVEN AI list refreshes after a save and closes on another page, a room sent back shows "Needs cleaning",
+prompt dialogs name the missing field, and "Mark fixed" mentions the Manager's inspection. Next: the Owner's go-ahead to merge, then deploy.
+
 ## Reports without a room (2026-12-23)
 
 Branch `fix-report-without-room`, merged to main with the Owner's go-ahead. Reporting a problem that is not in a room (the lobby) always failed, because
-`maintenance_orders.room_number` was still required. Migration `20261223060000_report_problem_without_room` is written and NOT applied.
-It changes no app code. Next: apply it to the live database, which the Owner approved.
+`maintenance_orders.room_number` was still required. Migration `20261223060000_report_problem_without_room` is APPLIED to the hosted
+database (2026-12-24, ledger 210, records unchanged).
+It changes no app code. Rollback: `HAVEN-db-backups/rollback-before-20261223060000.sql`.
+Next: a signed-in check of a lobby report.
 
 ## New screens (2026-12-24)
 
