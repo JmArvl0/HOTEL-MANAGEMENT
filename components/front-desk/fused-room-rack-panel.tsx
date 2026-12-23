@@ -24,6 +24,7 @@ import RoomCalendar, { type CalendarSelection } from "./room-calendar";
 import {
   assignableCell,
   calendarBars,
+  addDays,
   roomOverview,
   unassignedArrivals,
   type RackReservation,
@@ -52,8 +53,6 @@ export type RackFilters = {
 
 const DENSITY = "haven-room-rack-density";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
-const addDays = (iso: string, delta: number) =>
-  new Date(Date.parse(`${iso}T00:00:00Z`) + delta * 86_400_000).toISOString().slice(0, 10);
 const shortDay = (iso: string) => iso.slice(5).replace("-", "/");
 const fullDay = (iso: string) => `${iso.slice(5).replace("-", "/")}/${iso.slice(0, 4)}`;
 
@@ -133,6 +132,8 @@ function BoardDateRange({ from, days, onRange, notify }: {
  * detail / dispatch routes — the board decides nothing the server does not
  * re-validate. ModuleSummaryCards owns the shared card layout.
  */
+const BOOKING_REFERENCE = /^HVN-\d{6}-[0-9A-F]{6}$/i;
+
 export default function FrontOfficeRack({
   role,
   onOpenFolio,
@@ -205,7 +206,8 @@ export default function FrontOfficeRack({
   const [historyLoading, setHistoryLoading] = useState(true);
   const [historyVersion, setHistoryVersion] = useState(0);
   const [preferredScope, setScope] = useState("window");
-  const scope = isDailyQueue(tab) ? "history" : preferredScope;
+  // A full booking reference names one booking, so its dates must not hide it.
+  const scope = isDailyQueue(tab) || BOOKING_REFERENCE.test(query.trim()) ? "history" : preferredScope;
   const [filters, setFilters] = useState<BookingFilters>({});
   const [closedStatus, setClosedStatus] = useState("all");
   const [requestedPage, setRequestedPage] = useState<{ filter: string; page: number } | null>(null);
@@ -484,7 +486,7 @@ export default function FrontOfficeRack({
     const board = states.get(room.id);
     const actions: BoardAction[] = [];
     if (!board) return actions;
-    const stay = board.stay ?? board.upcoming;
+    const stay = board.stay ?? board.upcoming ?? (board.state === "available" ? board.linked : null);
     const canStart = canAssign && board.state === "reserved" && stay?.status === "confirmed" && stay.check_in.slice(0, 10) === today &&
       room.status === "available" && room.housekeeping === "clean" && !blockedIds.has(room.id);
     const departure = canAssign && !!onCheckOut && stay?.status === "checked_in" && stay.check_out.slice(0, 10) <= today;
@@ -677,7 +679,8 @@ export default function FrontOfficeRack({
           </div> : <BoardReservationTabs resultKey={list.key} reservations={list.rows} daily={canViewRooms ? dailyRows : []}
             serverPage={{ page: list.page, total: list.total, onChange: page => setRequestedPage({ filter: listFilter, page }) }}
             today={today} onOpen={openBooking} canOperate={canAssign} showRoom={canViewRooms} rooms={rooms} blockedRoomIds={blockedIds}
-            assessments={list.assessments} updating={updating} filtered={refined || tab !== "all"} onClear={resetList} />}
+            assessments={list.assessments} updating={updating} filtered={refined || tab !== "all"} onClear={resetList}
+            onSearchAll={scope === "window" && query.trim() ? () => setScope("history") : undefined} />}
           {view === "board" && (
             <div className="haven-toolbar-footer">
               <span className="haven-result-count" aria-live="polite">

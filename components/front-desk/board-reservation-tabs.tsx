@@ -23,6 +23,8 @@ type ListProps = {
   reservations: RackReservation[]; daily: RackReservation[]; today: string; onOpen: Open;
   canOperate: boolean; showRoom: boolean; rooms: RackRoom[]; blockedRoomIds: Set<string>; serverPage: Page;
   resultKey: string; assessments?: Assessments; updating: boolean; filtered: boolean; onClear: () => void;
+  /** Set when the search covers only the selected dates. */
+  onSearchAll?: () => void;
 };
 
 // One guarded read for visible arrivals and the highest priority daily stays.
@@ -137,7 +139,7 @@ function BookingAttention({ entries, onOpen }: { entries: Entry[]; onOpen: Open 
 }
 
 export default function BoardReservationTabs(props: ListProps) {
-  const { reservations, daily, today, rooms, blockedRoomIds, canOperate, serverPage, onOpen, updating, filtered, onClear } = props;
+  const { reservations, daily, today, rooms, blockedRoomIds, canOperate, serverPage, onOpen, updating, filtered, onClear, onSearchAll } = props;
   const { checks, pending } = useArrivalChecks(props);
   const describe = (row: RackReservation) => bookingState(row, today, rooms, blockedRoomIds, canOperate, checks[row.id], pending.has(row.id));
   const flagged = daily.map(describe).filter(entry => entry.flag !== null)
@@ -149,7 +151,8 @@ export default function BoardReservationTabs(props: ListProps) {
     <section key={props.resultKey} className="booking-ledger" aria-label="Bookings" inert={updating}>
       {reservations.length === 0 ? <div className="booking-empty">
         <HavenEmptyState icon={<CalendarDays size={22} />} title="No bookings match"
-          body={filtered ? "Clear the filters or try a different guest or reference." : "Choose another date range or search the full history."} />
+          body={onSearchAll ? "Only the selected dates were searched." : filtered ? "Clear the filters or try a different guest or reference." : "Choose another date range or search the full history."} />
+        {onSearchAll && <button type="button" className="btn btn-accent" onClick={onSearchAll}>Search full history</button>}
         {filtered && <button type="button" className="btn btn-soft" onClick={onClear}>Clear search and filters</button>}
       </div> :
       <div className="booking-scroll">

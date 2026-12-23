@@ -132,6 +132,17 @@ describe("FrontOfficeRack", () => {
     expect(screen.getByText("Full booking history · All dates")).toBeTruthy();
     expect(fetchHistory.mock.calls.filter(([url]) => url.includes("scope=history"))).toHaveLength(2);
   });
+  it("finds a full booking reference whatever dates are selected, and offers the full history otherwise", async () => {
+    const past = { ...reservations[0], confirmation_number: "HVN-260901-0A1B2C", check_in: "2026-09-01", check_out: "2026-09-03" };
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => bookingResponse(url, [past])));
+    render(<FrontOfficeRack role="front_desk" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} workspace="reservations" initialView="all" initialTab="all" />);
+    const search = (value: string) => fireEvent.change(screen.getByRole("searchbox", { name: "Search bookings" }), { target: { value } });
+    search("hvn-260901-0a1b2c");
+    await within(await screen.findByRole("table", { name: "Booking list" })).findByText("HVN-260901-0A1B2C");
+    search("0A1B2C");
+    fireEvent.click(await screen.findByRole("button", { name: "Search full history" }));
+    await within(await screen.findByRole("table", { name: "Booking list" })).findByText("HVN-260901-0A1B2C");
+  });
   it("groups rooms by live type and renders card states with guests", () => {
     renderRack();
     const group = screen.getByRole("listitem", { name: "Deluxe King, 4 rooms" });
