@@ -2,7 +2,8 @@
 
 ## Live check fixes and speed (2026-12-23)
 
-Branch `fix-speed-and-live-check`, not merged and not deployed. Functions move to Tokyo beside the database, and pages wait for
+Branch `fix-speed-and-live-check`, merged to main with the Owner's go-ahead after a second review of the session check. NOT deployed yet:
+waiting for the Owner. Functions move to Tokyo beside the database, and pages wait for
 the database fewer times. Also fixed: cancelled unpaid bookings counted as money to collect, the label on passed arrivals, the
 HAVEN AI card opening with nothing to say, the Transfer Vehicles page (removed) and the guest text on booking several rooms.
 No migration. After the deploy, time the live pages and continue the signed-in check. Details: [[2026-12-23 - Speed and Live Check Fixes]].
