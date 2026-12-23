@@ -107,9 +107,11 @@ await client.query("BEGIN");
 const ts = Math.floor(Date.now());
 const H = (await q("select to_char(now() at time zone 'Asia/Manila', 'YYYY-MM-DD') as h"))[0].h;
 const d = (n) => { const dt = new Date(H + "T00:00:00Z"); dt.setUTCDate(dt.getUTCDate() + n); return dt.toISOString().slice(0, 10); };
+// What Housekeeping must confirm before a cleaning can be completed.
+const DONE = { bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found: false };
 const gid = async () => (await q("select gen_random_uuid() as id"))[0].id;
 
-// deterministic spine: allow early check-in, skip the inspection hand-off
+// deterministic spine: allow early check-in, and no Manager inspection after a repair
 await q(`update hotel_operational_policies
    set early_check_in_allowed = true, housekeeping_inspection_required = false
    where key = 'default'`);
@@ -125,7 +127,7 @@ const guestEmail = `qa+guest+${ts}@haven.test`;
 const roomTypeName = `QA System Room ${ts}`;
 const rn = "QA" + ts;
 await q(`insert into room_types(name, description, max_guests, beds, size_sqm, amenities, base_rate, active, version)
-   values($1, 'system test', 2, '1 King', 24, '{}', 3000, true, 1)`, [roomTypeName]);
+   values($1, 'system test', 2, '1 King', 24, '[]', 3000, true, 1)`, [roomTypeName]);
 // Physical rooms come from the same audited RPC the Manager UI uses — no raw
 // insert, so the fixture proves the create path as a side effect. Rate is
 // copied from the type and operational state comes from the column defaults.
@@ -323,25 +325,31 @@ if (taskId) {
   await expect("housekeeping", "start the task", "housekeeping_start_task", {
     p_task_id: taskId, p_staff_user_id: A.housekeeping,
   }, "OK");
+  await expect("housekeeping", "complete REFUSED with an unfinished checklist", "housekeeping_complete_task", {
+    p_task_id: taskId, p_checklist: { ...DONE, trash: false }, p_notes: "QA", p_staff_user_id: A.housekeeping,
+  }, "ERR_CONTAINS_CHECKLIST_INCOMPLETE");
+  await expect("housekeeping", "complete REFUSED while found damage is not reported", "housekeeping_complete_task", {
+    p_task_id: taskId, p_checklist: { ...DONE, damage_found: true }, p_notes: "QA", p_staff_user_id: A.housekeeping,
+  }, "ERR_CONTAINS_DAMAGE_REPORT_REQUIRED");
   await expect("housekeeping", "complete the task", "housekeeping_complete_task", {
-    p_task_id: taskId, p_checklist: {}, p_notes: "QA", p_staff_user_id: A.housekeeping,
+    p_task_id: taskId, p_checklist: DONE, p_notes: "QA", p_staff_user_id: A.housekeeping,
   }, "OK");
   const room = (await q(`select housekeeping, status from rooms where id = $1`, [rm1]))[0];
-  record("housekeeping", "room returns clean (inspection not required)", room && room.housekeeping === "clean", JSON.stringify(room));
+  record("housekeeping", "room is Ready as soon as the checklist is complete", room && room.housekeeping === "clean", JSON.stringify(room));
 } else {
   record("housekeeping", "turnover task existed to run lifecycle on", false, "no task auto-created");
 }
 
 // =============================================================================
-// HOUSEKEEPING INSPECTION  (policy-required pass/fail cycle on RM-1)
-//   The main lane runs with inspections off; this lane flips the policy back on
-//   (as Owner, through the same audited policy RPC) and walks a full second
-//   checkout through: complete -> pending inspection -> NOT sellable same-day
-//   -> failed inspection creates a reclean child -> reclean completes ->
-//   inspection passes -> sellable + housekeeping_room_ready audit. Room-state
-//   guard negatives for non-housekeeping roles are exercised too.
+// MANAGER INSPECTION  (after a serious repair, plus the spot check, on RM-1)
+//   The main lane runs with the rule off; this lane turns it on (as Owner,
+//   through the same audited policy RPC). An ordinary checkout cleaning is
+//   still Ready at once. A Manager sends the Ready room back with a reason.
+//   Then a high-priority repair blocks the room: fixed -> cleaned -> waits for
+//   the Manager, NOT assignable -> failed -> reclean -> waits again -> passed ->
+//   sellable + housekeeping_room_ready audit. Nobody but the Manager inspects.
 // =============================================================================
-sec("housekeeping inspection");
+sec("manager inspection");
 {
   // another walk-in, same day, paid at arrival like the first one
   const r = await expect("front_desk", "create a second walk-in for the inspection cycle", "front_desk_create_reservation", {
@@ -371,12 +379,13 @@ sec("housekeeping inspection");
     }, "OK");
 
     // Flip the policy ON through the audited Owner RPC, not a raw UPDATE.
-    const pol = (await q(`select version from hotel_operational_policies where key = 'default'`))[0];
-    await expect("owner", "turn housekeeping inspection back on", "admin_update_operational_policy", {
+    const pol = (await q(`select version, deposit_sla_hours, vat_rate_bp, service_charge_bp from hotel_operational_policies where key = 'default'`))[0];
+    await expect("owner", "turn Manager inspection after a serious repair on", "admin_update_operational_policy", {
       p_hotel_timezone: "Asia/Manila", p_check_in_time: "15:00:00", p_check_out_time: "12:00:00", p_no_show_cutoff_time: "23:59:00",
       p_valid_id_required: true, p_minimum_booking_age: 18, p_cancellation_full_refund_days: 14, p_cancellation_partial_refund_days: 7,
       p_cancellation_partial_refund_basis_points: 5000, p_self_service_modification_days: 3, p_early_check_in_allowed: true,
       p_housekeeping_inspection_required: true, p_reason: "QA inspection lane", p_expected_version: pol ? pol.version : 1,
+      p_deposit_sla_hours: pol?.deposit_sla_hours, p_vat_rate_bp: pol?.vat_rate_bp, p_service_charge_bp: pol?.service_charge_bp,
       p_actor_user_id: A.owner,
     }, "OK");
 
@@ -385,36 +394,88 @@ sec("housekeeping inspection");
     const tk = (await q(`select id from housekeeping_tasks where source_type = 'checkout' and source_id = $1 and task_type = 'checkout_cleaning'`, [res3]))[0];
     if (!tk) record("housekeeping", "second turnover task auto-created", false, "no task");
     else {
-      const inspectTask = tk.id;
       await expect("housekeeping", "start the second turnover", "housekeeping_start_task", {
+        p_task_id: tk.id, p_staff_user_id: A.housekeeping,
+      }, "OK");
+      await expect("housekeeping", "complete the second turnover", "housekeeping_complete_task", {
+        p_task_id: tk.id, p_checklist: DONE, p_notes: "QA", p_staff_user_id: A.housekeeping,
+      }, "OK");
+      const ready = (await q(`select housekeeping, status from rooms where id = $1`, [rm1]))[0];
+      record("housekeeping", "an ordinary cleaning needs no inspection, even with the rule on", ready && ready.housekeeping === "clean" && ready.status === "available", JSON.stringify(ready));
+
+      // Spot check: a Manager may send a Ready room back, with a reason.
+      await expect("manager", "sending a room back requires a reason", "manager_send_room_back", {
+        p_room_id: rm1, p_reason: " ", p_idempotency_key: await gid(), p_manager_user_id: A.manager,
+      }, "ERR_CONTAINS_REASON_REQUIRED");
+      await expect("housekeeping", "housekeeping cannot send a room back", "manager_send_room_back", {
+        p_room_id: rm1, p_reason: "QA", p_idempotency_key: await gid(), p_manager_user_id: A.housekeeping,
+      }, "ERR");
+      await expect("manager", "send the Ready room back for cleaning", "manager_send_room_back", {
+        p_room_id: rm1, p_reason: "QA dust on headboard", p_idempotency_key: await gid(), p_manager_user_id: A.manager,
+      }, "OK");
+      const back = (await q(`select id from housekeeping_tasks where room_id = $1 and task_type = 'reclean' and status = 'pending'`, [rm1]))[0];
+      if (!back) { record("manager", "send-back opened a reclean", false, "no reclean task"); }
+      else {
+        await expect("housekeeping", "start the sent-back room", "housekeeping_start_task", { p_task_id: back.id, p_staff_user_id: A.housekeeping }, "OK");
+        await expect("housekeeping", "complete the sent-back room", "housekeeping_complete_task", {
+          p_task_id: back.id, p_checklist: DONE, p_notes: "QA", p_staff_user_id: A.housekeeping,
+        }, "OK");
+      }
+
+      // A serious repair: the only cleaning that waits for the Manager.
+      const rep = await expect("front_desk", "report a high-priority problem on RM-1", "maintenance_create_work_order", {
+        p_room_id: rm1, p_target_type: "room", p_target_label: null, p_category: "Plumbing", p_description: "QA leak", p_priority: "high",
+        p_reservation_id: null, p_guest_request_id: null, p_source_type: "manual", p_source_id: null, p_idempotency_key: await gid(), p_staff_user_id: A.front_desk,
+      }, "OK");
+      const orderId = scalar(rep);
+      await expect("maintenance", "claim the serious repair", "maintenance_assign_work_order", { p_order_id: orderId, p_assigned_user_id: A.maintenance, p_staff_user_id: A.maintenance }, "OK");
+      await expect("maintenance", "start the serious repair", "maintenance_start_work_order", { p_order_id: orderId, p_staff_user_id: A.maintenance }, "OK");
+      await expect("maintenance", "confirm the room is blocked", "maintenance_record_diagnosis", {
+        p_order_id: orderId, p_diagnosis: "QA leak", p_severity: "high", p_serviceability_impact: "blocked", p_serviceability_reason: "QA leak", p_parts_required: false,
+        p_parts_status: "none", p_external_service_required: false, p_estimated_completion: null, p_staff_user_id: A.maintenance,
+      }, "OK");
+      await expect("maintenance", "fix it and ask for a cleanup", "maintenance_resolve_work_order", {
+        p_order_id: orderId, p_resolution: "QA fixed", p_cleanup_required: true, p_staff_user_id: A.maintenance,
+      }, "OK");
+      const cleanup = (await q(`select id from housekeeping_tasks where room_id = $1 and task_type = 'maintenance_cleanup' and status = 'pending'`, [rm1]))[0];
+      const inspectTask = cleanup?.id;
+      record("maintenance", "the fix opened a cleanup task", Boolean(inspectTask), inspectTask ?? "none");
+      await expect("housekeeping", "start the cleanup after the repair", "housekeeping_start_task", {
         p_task_id: inspectTask, p_staff_user_id: A.housekeeping,
       }, "OK");
       // Inspecting before completion must be refused (INSPECTION_ALREADY_RECORDED family).
-      await expect("housekeeping", "inspect REFUSED before completion", "housekeeping_inspect_task", {
-        p_task_id: inspectTask, p_result: "passed", p_reason: null, p_staff_user_id: A.housekeeping, p_idempotency_key: await gid(),
+      await expect("manager", "manager inspection REFUSED before completion", "housekeeping_inspect_task", {
+        p_task_id: inspectTask, p_result: "passed", p_reason: null, p_staff_user_id: A.manager, p_idempotency_key: await gid(),
       }, "ERR_CONTAINS_INSPECTION_ALREADY_RECORDED");
-      await expect("housekeeping", "complete the second turnover (room awaits inspection)", "housekeeping_complete_task", {
-        p_task_id: inspectTask, p_checklist: {}, p_notes: "QA", p_staff_user_id: A.housekeeping,
+      await expect("housekeeping", "complete the cleanup (room waits for the Manager)", "housekeeping_complete_task", {
+        p_task_id: inspectTask, p_checklist: DONE, p_notes: "QA", p_staff_user_id: A.housekeeping,
       }, "OK");
       const roomMid = (await q(`select housekeeping, status from rooms where id = $1`, [rm1]))[0];
       const taskMid = (await q(`select inspection_status from housekeeping_tasks where id = $1`, [inspectTask]))[0];
       record("housekeeping", "cleaned room parked at inspection, not clean", roomMid && roomMid.housekeeping === "inspection" && taskMid && taskMid.inspection_status === "pending", JSON.stringify({ room: roomMid, task: taskMid }));
-      const sellable = (await q(`select public.room_is_sellable($1, now()::date, null) as ok`, [rm1]))[0];
-      record("housekeeping", "inspection-pending room is NOT sellable same-day", sellable && sellable.ok === false, JSON.stringify(sellable));
+      // It can still be booked (cleaning never hides a room from sale), but nobody can be put in it yet.
+      const wait = await expect("front_desk", "book a walk-in while RM-1 waits for the Manager", "front_desk_create_reservation", {
+        p_guest_name: "QA Wait", p_email: `qa+wait+${ts}@example.com`, p_phone: "0917000004", p_room_type: roomTypeName,
+        p_check_in: d(0), p_check_out: d(1), p_guest_count: 1, p_source: "Walk-In", p_special_requests: "",
+        p_expected_arrival: "13:00", p_idempotency_key: await gid(), p_staff_user_id: A.front_desk,
+      }, "OK");
+      await expect("front_desk", "assigning the room REFUSED until the Manager passes it", "front_desk_assign_room", {
+        p_reservation_id: wait.rows?.[0]?.reservation_id, p_room_id: rm1, p_reason: "QA", p_staff_user_id: A.front_desk,
+      }, "ERR_CONTAINS_ROOM_NOT_READY");
 
-      // Non-housekeeping roles must never record an inspection.
-      for (const [rl, uid] of [["manager", A.manager], ["front_desk", A.front_desk], ["maintenance", A.maintenance]]) {
+      // Only a Manager may record an inspection, not the team that cleaned.
+      for (const [rl, uid] of [["housekeeping", A.housekeeping], ["owner", A.owner], ["admin", A.admin], ["front_desk", A.front_desk], ["maintenance", A.maintenance]]) {
         await expect(rl, `${rl} cannot inspect a room`, "housekeeping_inspect_task", {
           p_task_id: inspectTask, p_result: "passed", p_reason: null, p_staff_user_id: uid, p_idempotency_key: await gid(),
         }, "ERR_CONTAINS_HOUSEKEEPING_INSPECTION_FORBIDDEN");
       }
 
       // FAIL: reason required, reclean child created, room stays out of inventory.
-      await expect("housekeeping", "failed inspection requires a reason", "housekeeping_inspect_task", {
-        p_task_id: inspectTask, p_result: "failed", p_reason: null, p_staff_user_id: A.housekeeping, p_idempotency_key: await gid(),
+      await expect("manager", "failed inspection requires a reason", "housekeeping_inspect_task", {
+        p_task_id: inspectTask, p_result: "failed", p_reason: null, p_staff_user_id: A.manager, p_idempotency_key: await gid(),
       }, "ERR");
-      await expect("housekeeping", "fail the inspection (reclean required)", "housekeeping_inspect_task", {
-        p_task_id: inspectTask, p_result: "failed", p_reason: "QA dust on headboard", p_staff_user_id: A.housekeeping, p_idempotency_key: await gid(),
+      await expect("manager", "fail the inspection (reclean required)", "housekeeping_inspect_task", {
+        p_task_id: inspectTask, p_result: "failed", p_reason: "QA dust on headboard", p_staff_user_id: A.manager, p_idempotency_key: await gid(),
       }, "OK");
       const afterFail = (await q(`select housekeeping, status from rooms where id = $1`, [rm1]))[0];
       const failedTask = (await q(`select inspection_status, inspection_reason from housekeeping_tasks where id = $1`, [inspectTask]))[0];
@@ -424,8 +485,8 @@ sec("housekeeping inspection");
       record("housekeeping", "reclean child task created", child && child.task_type === "reclean" && child.status === "pending", JSON.stringify(child));
 
       // Re-inspecting the already-recorded task must be refused.
-      await expect("housekeeping", "double inspection REFUSED", "housekeeping_inspect_task", {
-        p_task_id: inspectTask, p_result: "passed", p_reason: null, p_staff_user_id: A.housekeeping, p_idempotency_key: await gid(),
+      await expect("manager", "double inspection REFUSED", "housekeeping_inspect_task", {
+        p_task_id: inspectTask, p_result: "passed", p_reason: null, p_staff_user_id: A.manager, p_idempotency_key: await gid(),
       }, "ERR_CONTAINS_INSPECTION_ALREADY_RECORDED");
 
       // Reclean -> PASS -> sellable + ready audit.
@@ -434,10 +495,10 @@ sec("housekeeping inspection");
           p_task_id: child.id, p_staff_user_id: A.housekeeping,
         }, "OK");
         await expect("housekeeping", "complete the reclean (awaiting re-inspection)", "housekeeping_complete_task", {
-          p_task_id: child.id, p_checklist: {}, p_notes: "QA reclean", p_staff_user_id: A.housekeeping,
+          p_task_id: child.id, p_checklist: DONE, p_notes: "QA reclean", p_staff_user_id: A.housekeeping,
         }, "OK");
-        await expect("housekeeping", "pass the re-inspection", "housekeeping_inspect_task", {
-          p_task_id: child.id, p_result: "passed", p_reason: null, p_staff_user_id: A.housekeeping, p_idempotency_key: await gid(),
+        await expect("manager", "pass the re-inspection", "housekeeping_inspect_task", {
+          p_task_id: child.id, p_result: "passed", p_reason: null, p_staff_user_id: A.manager, p_idempotency_key: await gid(),
         }, "OK");
         const afterPass = (await q(`select housekeeping, status from rooms where id = $1`, [rm1]))[0];
         const readyAudit = (await q(`select count(*)::int n from audit_logs where action = 'housekeeping_room_ready' and entity_type = 'room' and entity_id = $1`, [rm1]))[0];
@@ -605,12 +666,13 @@ sec("admin");
     }, "ERR");
   }
 
-  const pol = (await q(`select version from hotel_operational_policies where key = 'default'`))[0];
+  const pol = (await q(`select version, deposit_sla_hours, vat_rate_bp, service_charge_bp from hotel_operational_policies where key = 'default'`))[0];
   const base = {
     p_hotel_timezone: "Asia/Tokyo", p_check_in_time: "15:00:00", p_check_out_time: "12:00:00", p_no_show_cutoff_time: "23:59:00",
     p_valid_id_required: true, p_minimum_booking_age: 18, p_cancellation_full_refund_days: 14, p_cancellation_partial_refund_days: 7,
     p_cancellation_partial_refund_basis_points: 5000, p_self_service_modification_days: 3, p_early_check_in_allowed: true,
     p_housekeeping_inspection_required: false, p_reason: "QA", p_expected_version: pol ? pol.version : 1,
+      p_deposit_sla_hours: pol?.deposit_sla_hours, p_vat_rate_bp: pol?.vat_rate_bp, p_service_charge_bp: pol?.service_charge_bp,
   };
   await expect("admin", "admin cannot change the hotel timezone", "admin_update_operational_policy", { ...base, p_actor_user_id: A.admin }, "ERR");
   await expect("owner", "owner CAN change the hotel timezone", "admin_update_operational_policy", { ...base, p_actor_user_id: A.owner }, "OK");
@@ -750,7 +812,7 @@ sec("physical rooms");
   // because front_desk_assign_room / check_in would then raise ROOM_TYPE_MISMATCH.
   const otherType = `QA Retype Target ${ts}`;
   await q(`insert into room_types(name, description, max_guests, beds, size_sqm, amenities, base_rate, active, version)
-     values($1, 'retype target', 2, '1 King', 24, '{}', 3200, true, 1)`, [otherType]);
+     values($1, 'retype target', 2, '1 King', 24, '[]', 3200, true, 1)`, [otherType]);
   const resId = "QA-RES-" + ts;
   await q(`insert into reservations(id, confirmation_number, guest_name, guest_email, room_id, room_number, room_type,
        check_in, check_out, guests, status, source, total, deposit, deposit_required, payment_status)

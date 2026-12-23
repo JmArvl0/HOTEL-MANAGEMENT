@@ -4024,11 +4024,12 @@ inside SAVEPOINTs so the run continues), and **always rolls back** — no data i
 names, invoked positionally with parameter binding) so signature drift never breaks a call. Lanes:
 Guest (far-out booking: Xendit payment → provider confirmation → requests → self-change → full-refund cancel), Front Desk +
 Maintenance (interleaved: walk-in lifecycle on one room while the spare is maintenance-blocked,
-proving availability math), Housekeeping (turnover lifecycle, **then the full inspection cycle**:
-policy flipped on via the Owner RPC — completion parks the room at `inspection`/pending and it is
-`room_is_sellable`-false same-day, manager/front-desk/maintenance inspection refusals, fail-with-reason
-→ `reclean_required` + child reclean task with history intact, double-inspect refusal, reclean pass →
-clean/available/sellable + `housekeeping_room_ready` audit), Accounting (settled-payment
+proving availability math), Housekeeping (turnover lifecycle with the
+required checklist and damage answer, **then the Manager inspection cycle**: policy turned on via the
+Owner RPC — an ordinary cleaning is still Ready at once, the Manager sends that room back with a reason,
+then a high-priority repair makes the cleaned room wait for the Manager, not assignable, every other
+role refused, fail-with-reason → `reclean_required` + child reclean task, double-inspect refusal,
+reclean pass → clean/available + `housekeeping_room_ready` audit), Accounting (settled-payment
 immutability first, then refund processing), Manager (escalation review), **Front Desk daily
 operations report** (submit → double-submit refused → manager returns → front desk resubmits →
 manager acknowledges; RBAC + version guards exercised), **physical rooms** (front desk refused;
