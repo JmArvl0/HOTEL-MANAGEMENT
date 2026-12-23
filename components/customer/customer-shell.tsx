@@ -117,7 +117,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
               aria-label={`Search portal (${shortcut})`} title={`Search portal (${shortcut})`}>
               <Search size={15} aria-hidden="true" /><span>Search portal</span><kbd className="saas-kbd">{shortcut}</kbd>
             </button>
-            <SessionExpiryGuard showCountdown={false} expiresAt={sessionExpiresAt} />
+            <SessionExpiryGuard showWarning={false} expiresAt={sessionExpiresAt} />
             <ThemeToggle className="customer-header-theme" />
             <div className="customer-identity customer-notifications" ref={bell}>
             <HavenNotificationBell ref={bellBtn} count={unreadCount} expanded={bellOpen} onToggle={toggleBell} className={`customer-header-link${notificationsActive ? " active" : ""}`} badgeClassName="customer-bell-badge" />{bellOpen && <div className="customer-popover-gap">

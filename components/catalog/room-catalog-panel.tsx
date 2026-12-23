@@ -29,7 +29,7 @@ import type { Role } from "@/lib/types";
 import type { AvailableRoomType } from "@/lib/booking";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
 import { BreakfastOffers } from "@/components/catalog/breakfast-offers";
-import "@/components/customer/breakfast-pass.css";
+import "@/components/catalog/haven-services.css";
 
 type Proposal = { id: string; proposed_rate: number; reason: string; status: string; created_at: string };
 type PlanDraft = { name: string; startDate: string; endDate: string; days: string[]; nightlyRate: string; reason: string };
@@ -109,6 +109,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const [items, setItems] = useState<RoomType[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [breakfast, setBreakfast] = useState(false);
   const [editing, setEditing] = useState<RoomType | null>(null); // null + draft open = create mode
   const [draft, setDraft] = useState<Draft | null>(null);
   const [photoType, setPhotoType] = useState<RoomType | null>(null); // photo manager target
@@ -473,39 +474,39 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   };
 
   return (
-    <div className="workspace-body-inner si-workspace hs-gallery">
+    <div className="workspace-body-inner si-workspace hs hs-gallery">
       <header className="si-title">
         <div><small>Haven Spaces · Guest catalog</small><h1>Room types &amp; photos</h1></div>
         <div className="si-actions">
+          <div className="hs-tabs" role="group" aria-label="View">{(["Rooms", "Breakfast"] as const).map(name => <button key={name} type="button" aria-pressed={(name === "Breakfast") === breakfast} onClick={() => setBreakfast(name === "Breakfast")}>{name}</button>)}</div>
           <button className="si-button" onClick={() => void load()} disabled={loading} title="Refresh catalog">
             <RefreshCw size={16}/> Refresh
           </button>
-          <button className="si-button primary" onClick={openCreate} disabled={loading || !!error}>
+          {!breakfast && <button className="si-button primary" onClick={openCreate} disabled={loading || !!error}>
             <Plus size={16}/> Add room type
-          </button>
+          </button>}
         </div>
       </header>
-      {!error && !loading && <ModuleSummaryCards layout="workload" ariaLabel="Catalog filters" activeQueue={view} onSelect={setView} cards={[
+      {!breakfast && !error && !loading && <ModuleSummaryCards layout="workload" ariaLabel="Catalog filters" activeQueue={view} onSelect={setView} cards={[
         { queue:"all", label:"All types", value:items.length, hint:"Including archived", icon:BedDouble, tone:"active" },
         { queue:"published", label:"Published", value:groups.published.length, hint:"Guest catalog", icon:Eye, tone:"done" },
         { queue:"unpublished", label:"Unpublished", value:groups.unpublished.length, hint:"Hidden from guests", icon:Pencil, tone:"today" },
         { queue:"pending", label:"Rate review", value:groups.pending.length, hint:"Pending approval", icon:CalendarRange, tone:groups.pending.length ? "attention" : "active" },
         { queue:"archived", label:"Archived", value:groups.archived.length, hint:"Retained for history", icon:Building2 },
       ]}/>}
-      <BreakfastOffers role={role} rooms={items.filter(item => !item.archived_at)} />
-      <HavenDataToolbar
+      {!breakfast && <HavenDataToolbar
         search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search room types" placeholder="Search room types..." />}
         resultCount={visible.length}
         resultNoun="room types"
         hasActiveFilters={search.trim() !== "" || view !== "all"}
         onClearFilters={() => { setSearch(""); setView("all"); }}
         label="Search room types"
-      />
+      />}
       {loading ? (
         <div className="empty"><Loader2 className="spin"/><h3>Loading room catalog…</h3></div>
       ) : error ? (
         <div className="empty"><Building2/><h3>Catalog unavailable</h3><p>{error}</p></div>
-      ) : (
+      ) : breakfast ? <BreakfastOffers role={role} rooms={items.filter(item => !item.archived_at)} /> : (
         <div>
           <div className="catalog-cards">
             {visible.map((item) => {

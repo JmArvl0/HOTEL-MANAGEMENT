@@ -9,8 +9,9 @@
 .hc-calendar .stay-calendar-grid button[aria-disabled="true"] { cursor: not-allowed; }
 .hc-calendar .stay-calendar-grid button[aria-disabled="true"]:not([aria-pressed="true"]) { color: var(--hc-muted); }
 .hc-calendar .stay-calendar-grid button[aria-disabled="true"] small { display: grid; place-items: center; color: inherit; }
-.stay-calendar-panel p.stay-month-key, .stay-planner p.stay-month-key {
+.stay-calendar-panel p.stay-month-key, .public-editor p.stay-month-key {
   display: flex; align-items: center; gap: 7px; margin: 6px 0 0; padding: 4px 0;
   font-size: 13px; line-height: 1.4; color: var(--hc-muted, currentColor);
 }
 .stay-month-key svg { flex: none; }
+.customer-shell .stay-calendar-toggle{color:var(--cp-text)}

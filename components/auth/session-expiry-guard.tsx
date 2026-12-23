@@ -12,34 +12,12 @@ import { Clock3, LogIn } from "lucide-react";
 const STATUS_SYNC_MS = 60_000;
 const ACTIVITY_THROTTLE_MS = 60_000;
 
-export type SessionCountdownTone = "normal" | "warning" | "critical";
+/** Staff see the time left only when it is this short. */
+const WARN_MS = 5 * 60_000;
 
 export function formatSessionCountdown(remainingMs: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const pair = (value: number) => String(value).padStart(2, "0");
-  return hours > 0 ? `${pair(hours)}:${pair(minutes)}:${pair(seconds)}` : `${pair(minutes)}:${pair(seconds)}`;
-}
-
-export function sessionCountdownTone(remainingMs: number): SessionCountdownTone {
-  if (remainingMs <= 60_000) return "critical";
-  if (remainingMs <= 5 * 60_000) return "warning";
-  return "normal";
-}
-
-export function sessionCountdownLabel(remainingMs: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  const parts = [
-    hours ? `${hours} hour${hours === 1 ? "" : "s"}` : "",
-    minutes ? `${minutes} minute${minutes === 1 ? "" : "s"}` : "",
-    `${seconds} second${seconds === 1 ? "" : "s"}`,
-  ].filter(Boolean);
-  return `Session expires in ${parts.join(" and ")}.`;
+  const seconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 const deadlineFromBody = (body: unknown) => {
@@ -48,13 +26,14 @@ const deadlineFromBody = (body: unknown) => {
   return typeof data?.expiresAt === "string" && Number.isFinite(Date.parse(data.expiresAt)) ? data.expiresAt : null;
 };
 
-export function SessionExpiryGuard({ expiresAt, showCountdown = true }: { expiresAt?: string | null; showCountdown?: boolean }) {
+export function SessionExpiryGuard({ expiresAt, showWarning = true }: { expiresAt?: string | null; showWarning?: boolean }) {
   const [deadline, setDeadline] = useState(expiresAt ?? null);
   const hydrated = useHydrated();
   const [now, setNow] = useState(Date.now);
   // Cookie-policy toggle owns the session policy: OFF suspends the countdown.
   // Null = unknown (fail open — keep counting rather than hide a live expiry).
   const [cookieOn, setCookieOn] = useState<boolean | null>(null);
+  const [stay, setStay] = useState<"idle" | "saving" | "failed" | "limit">("idle");
   const signInRef = useRef<HTMLButtonElement>(null);
   const lastActivitySentAt = useRef(0);
   const remaining = deadline && hydrated ? Date.parse(deadline) - now : null;
@@ -129,29 +108,33 @@ export function SessionExpiryGuard({ expiresAt, showCountdown = true }: { expire
     };
   }, [expired]);
 
-  if (!deadline || (!showCountdown && (!expired || cookieOn === false))) return null;
-  // Session policy suspended by the admin: subtle text-style indicator in the
-  // countdown slot — never a dialog, never a block.
-  if (cookieOn === false) return (
-    <span className="session-countdown session-countdown--normal" aria-label="Cookie policy is disabled. Sessions do not expire." aria-live="off" suppressHydrationWarning>
-      <Clock3 size={14} aria-hidden="true" />
-      <span aria-hidden="true" suppressHydrationWarning>Policy off</span>
-    </span>
-  );
-  if (remaining === null) {
-    return (
-      <span className="session-countdown session-countdown--normal" aria-label="Session expires in unknown time." aria-live="off" suppressHydrationWarning>
-        <Clock3 size={14} aria-hidden="true" />
-        <span aria-hidden="true" suppressHydrationWarning>--:--</span>
-      </span>
-    );
-  }
-  const tone = sessionCountdownTone(remaining);
+  // The button always asks the server, even right after other activity, so a failed try can be repeated.
+  const staySignedIn = async () => {
+    setStay("saving");
+    try {
+      const response = await fetchPublic("/api/auth/session-status", { method: "POST" });
+      if (response.status === 401) { setDeadline(new Date(0).toISOString()); return; }
+      const next = response.ok ? deadlineFromBody(await readResponse(response)) : null;
+      if (!next) { setStay("failed"); return; }
+      setDeadline(next);
+      // Every sign-in also has a longest total time. Staying active cannot move that one.
+      setStay(Date.parse(next) - Date.now() <= WARN_MS ? "limit" : "idle");
+    } catch { setStay("failed"); }
+  };
+
+  if (!deadline || remaining === null || cookieOn === false) return null;
+  const minutes = Math.ceil(remaining / 60_000);
   return <>
-    {showCountdown && <span className={`session-countdown session-countdown--${tone}`} aria-label={sessionCountdownLabel(remaining)} aria-live="off">
-      <Clock3 size={14} aria-hidden="true" />
-      <span aria-hidden="true">{formatSessionCountdown(remaining)}</span>
-    </span>}
+    {showWarning && !expired && remaining <= WARN_MS && <div className="session-warning">
+      <Clock3 size={18} aria-hidden="true" />
+      <p>
+        <span className="sr-only" role="status">You will be signed out in {minutes} {minutes === 1 ? "minute" : "minutes"}.</span>
+        <span aria-hidden="true">You will be signed out in <b>{formatSessionCountdown(remaining)}</b></span>
+        {stay === "failed" && <small role="alert">That did not work. Check your connection and try again.</small>}
+        {stay === "limit" && <small role="alert">This sign-in has reached its time limit. Save your work, then sign in again.</small>}
+      </p>
+      {stay !== "limit" && <button type="button" className="btn btn-soft" disabled={stay === "saving"} onClick={() => void staySignedIn()}>{stay === "saving" ? "Saving…" : "Stay signed in"}</button>}
+    </div>}
     {expired ? createPortal(
       <div className="session-expired-backdrop">
         <section className="session-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-description">

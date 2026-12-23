@@ -202,12 +202,6 @@ describe("owner redesign consolidation contracts", () => {
     }
   });
 
-  it("retires the raw policy matrix for grouped sections", () => {
-    expect(dashboard).not.toContain("admin-policy-grid");
-    expect(dashboard).toContain("POLICY_GROUPS");
-    expect(dashboard).toContain("Additional settings");
-  });
-
   it("summarizes policy-change audit entries without the reason or version", () => {
     const lines = summarizePolicyChanges({
       hotelTimezone: "Asia/Manila",
@@ -236,25 +230,7 @@ describe("owner redesign consolidation contracts", () => {
     const route = read("app/api/owner/data/route.ts");
     expect(route).toContain('eq("entity_type", "hotel_operational_policy")');
     expect(route).toContain("actorName");
-    expect(dashboard).toContain("Policy change history");
-    expect(dashboard).toContain("summarizePolicyChanges");
-    expect(dashboard).toContain("owner-change-line");
-  });
-
-  it("gives RPC-covered policy cards a scoped edit with reason and full-payload merge", () => {
-    expect(dashboard).toContain("POLICY_EDITABLE_GROUPS");
-    expect(dashboard).toContain("owner-policy-field-icon");
-    expect(dashboard).toContain("Save changes");
-    expect(dashboard).toContain("Reason for this critical policy change");
-    // Scoped submit merges card values with live item values (full RPC payload).
-    expect(dashboard).toContain("minimumBookingAge: Number(data.minimumBookingAge)");
-    expect(dashboard).toContain("validIdRequired: Boolean(item.valid_id_required)");
-    // Non-covered cards (transport, destination, extras) carry no Edit.
-    const editable = dashboard.match(/POLICY_EDITABLE_GROUPS = new Set\(\[([\s\S]*?)\]\)/)?.[1] ?? "";
-    expect(editable).toContain("Financial documents");
-    expect(editable).not.toContain("Transportation");
-    expect(editable).not.toContain("Payment destination");
-    expect(editable).not.toContain("Additional settings");
+    expect(dashboard).toContain('<HotelPolicies role="owner"');
   });
 
   it("leaves the accepted modules wired and untouched", () => {

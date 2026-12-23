@@ -52,11 +52,10 @@ describe("guest smart-request drafting (via guest concierge)", () => {
   });
 
   it("confirm submits through the existing batch RPC for Front Desk review", () => {
-    const panel = read("components/customer/guest-ai-concierge-panel.tsx");
+    const panel = read("components/customer/concierge-panel.tsx");
     expect(panel).toContain("fetchPublic(\"/api/account/requests\"");
     expect(panel).toContain("idempotencyKey");
-    expect(panel).toContain("Confirm Request");
-    expect(panel).toContain("concierge-chip"); // quick prompt suggestions
+    expect(panel).toContain("Send request"); // nothing is filed before the guest presses it
     const requests = read("app/api/account/requests/route.ts");
     expect(requests).toContain('rpc("customer_submit_guest_requests"');
   });

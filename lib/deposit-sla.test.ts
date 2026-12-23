@@ -40,11 +40,8 @@ describe("surface contracts", () => {
   });
 
   it("both governance forms carry the historical SLA through policy updates", () => {
-    for (const path of ["components/owner/owner-dashboard-client.tsx", "components/admin/admin-dashboard-client.tsx"]) {
-      const source = read(path);
-      expect(source).toMatch(/deposit_sla_hours\s*\?\?\s*4/);
-      expect(source).toMatch(/depositSlaHours: Number\(item\.deposit_sla_hours \?\? 4\)/);
-      expect(source).not.toContain('key: "depositSla"');
-    }
+    for (const path of ["components/owner/owner-dashboard-client.tsx", "components/admin/admin-dashboard-client.tsx"]) expect(read(path)).toContain("<HotelPolicies");
+    expect(read("lib/policy-rules.ts")).toContain("depositSlaHours: Number(row.deposit_sla_hours ?? 4)");
+    expect(read("components/policies/hotel-policies.tsx")).not.toContain('key: "depositSla"');
   });
 });

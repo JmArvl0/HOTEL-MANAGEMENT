@@ -98,7 +98,7 @@
 .cash-history-toggle[aria-expanded=true], .cash-workspace .cash-movement[open] summary { background: var(--si-tint); }
 .cash-workspace :is(.cash-history-toggle, summary):focus-visible { outline-offset: -3px; }
 .cash-workspace .cash-history-detail dl { margin-block: 10px; }
-.cash-caption { color: var(--cash-sub); font-size: 11px; letter-spacing: .065em; }
+.cash-caption { color: var(--cash-sub); font-size: 12px; letter-spacing: .065em; }
 .cash-totals { background: var(--cash-soft); padding: 10px 16px; }
 .cash-totals > div { display: flex; gap: 5px 24px; flex-wrap: wrap; }
 .cash-totals strong { color: var(--cash-fg); margin-inline: 4px; }
@@ -188,7 +188,7 @@
   .cash-preview > svg { display: none; }
   .cash-workspace .cash-history-toggle { gap: 8px; padding-inline: 12px; }
   .cash-workspace .cash-history-toggle strong { font-size: 12px; }
-  .cash-workspace .cash-history-toggle .cash-tag { font-size: 11px; padding: 4px 6px; }
+  .cash-workspace .cash-history-toggle .cash-tag { font-size: 12px; padding: 4px 6px; }
   .cash-workspace .cash-history-toggle .cash-link { grid-column: span 3; }
 }
 @container staff-inbox (max-width: 490px) {

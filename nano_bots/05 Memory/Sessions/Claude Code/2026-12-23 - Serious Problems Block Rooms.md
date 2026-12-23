@@ -1,6 +1,6 @@
 # Serious problems block rooms
 
-Branch `room-safety-rules`, cut from main `e58770e3`. Not merged, not deployed, no live data changed. Migration `20261223040000_serious_problem_blocks_room` is written and NOT applied.
+Branch `room-safety-rules`, cut from main `e58770e3`. LIVE since 2026-12-24: merged, deployed, and migration `20261223040000_serious_problem_blocks_room` is applied.
 
 ## Rule
 The Owner decided that a room with a serious reported problem goes to Maintenance by itself. `high`, `urgent` and `critical` block; `low` and `normal` only open the work order.

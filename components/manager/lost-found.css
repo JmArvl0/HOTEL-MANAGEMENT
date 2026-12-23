@@ -7,7 +7,7 @@
 .lf-steps li { font-size: 12px; font-weight: 540; color: var(--si-muted); display: flex; align-items: center; gap: 6px; }
 .lf-steps li:not(:last-child) { flex: 1; }
 .lf-steps li:not(:last-child)::after { content: ""; flex: 1; height: 1px; margin: 0 8px 0 2px; background: var(--si-line); }
-.lf-steps li > span:first-child { display: grid; place-items: center; border-radius: 50%; width: 19px; height: 19px; background: var(--si-soft); border: 1px solid var(--si-line); font-size: 11px; }
+.lf-steps li > span:first-child { display: grid; place-items: center; border-radius: 50%; width: 19px; height: 19px; background: var(--si-soft); border: 1px solid var(--si-line); font-size: 12px; }
 .lf-steps [data-done=true] { color: var(--si-green); }
 .lf-steps [data-done=true] > span:first-child { color: var(--si-paper); background: var(--si-green); border-color: transparent; }
 .lf-history li + li { border-top: 1px solid var(--si-line); }
@@ -18,6 +18,6 @@
 .lf-history [open] svg { transform: rotate(180deg); }
 .lf-history p { margin: 0 0 10px; white-space: pre-wrap; }
 @container staff-inbox (max-width: 910px) {
-  .lf-steps li { flex: 1; flex-direction: column; text-align: center; font-size: 11px; }
+  .lf-steps li { flex: 1; flex-direction: column; text-align: center; font-size: 12px; }
   .lf-steps li:not(:last-child)::after { display: none; }
 }

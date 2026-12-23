@@ -1,24 +1,18 @@
-.session-countdown {
-  min-width: 70px; height: 32px; padding: 0 9px;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  flex: 0 0 auto; border: 1px solid var(--cp-line, var(--color-border));
-  border-radius: 10px; background: var(--cp-panel, var(--surface-card));
-  color: var(--cp-accent, var(--color-info-fg));
-  font: 650 12px/1 var(--font-sans); font-variant-numeric: tabular-nums;
-  letter-spacing: .02em; white-space: nowrap;
+/* Last five minutes only: sits under the staff header and pushes the page down. */
+.session-warning {
+  position: sticky; top: 60px; z-index: 39; display: flex; align-items: center; gap: 12px;
+  min-height: 52px; padding: 4px 28px; border-bottom: 1px solid var(--color-warning-border);
+  background: var(--color-warning-bg); color: var(--color-warning-fg); font: 500 14px/1.4 var(--font-sans);
+  animation: session-warning-in .2s cubic-bezier(.23, 1, .32, 1);
 }
-.session-countdown--warning {
-  border-color: var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-fg);
-}
-.session-countdown--critical {
-  border-color: var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger-fg);
-}
-.app-shell .session-countdown { border-color: var(--color-border); background: var(--color-bg-elevated); color: var(--color-info-fg); }
-.app-shell .session-countdown--warning { border-color: var(--color-warning-border); background: var(--color-warning-bg); color: var(--color-warning-fg); }
-.app-shell .session-countdown--critical { border-color: var(--color-danger-border); background: var(--color-danger-bg); color: var(--color-danger-fg); }
-.theme-light .app-shell .session-countdown { border-color: var(--ops-border); background: var(--ops-paper); color: var(--ops-info-ink); }
-.theme-light .app-shell .session-countdown--warning { border-color: var(--ops-warning); background: var(--ops-warning-tint); color: var(--ops-warning-ink); }
-.theme-light .app-shell .session-countdown--critical { border-color: var(--ops-danger); background: var(--ops-danger-tint); color: var(--ops-danger-ink); }
+html:not(.theme-light) .session-warning { top: 70px; border-color: #7a5a1e; background: #2b2415; color: #fcd98a; }
+.theme-light .session-warning { border-color: var(--ops-warning); background: #fff4de; color: #6b3d05; }
+.session-warning > svg { flex: none; }
+.session-warning p { flex: 1; margin: 0; }
+.session-warning b { font-variant-numeric: tabular-nums; }
+.session-warning small { display: block; font-size: 13px; }
+.app-shell .session-warning .btn { flex: none; min-height: 44px; }
+@keyframes session-warning-in { from { opacity: 0; transform: translateY(-8px); } }
 
 .session-expired-backdrop {
   position: fixed; z-index: var(--z-index-modal, 1000); inset: 0;
@@ -43,10 +37,10 @@
 .session-expired-dialog .btn { width: 100%; justify-content: center; }
 
 @media (max-width: 720px) {
-  .session-countdown { min-width: 54px; height: 31px; padding: 0 7px; font-size: 11px; }
-  .session-countdown > svg { display: none; }
+  .session-warning, html:not(.theme-light) .session-warning { top: 64px; padding-inline: 16px; }
   .session-expired-dialog { padding: 26px 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .session-expired-backdrop { backdrop-filter: none; }
+  .session-warning { animation: none; }
 }

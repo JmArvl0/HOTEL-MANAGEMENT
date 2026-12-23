@@ -28,7 +28,7 @@
 .ht .ht-tile[data-kind=open] { border-style: dashed; border-color: color-mix(in srgb, var(--si-red) 55%, var(--si-line)); }
 .ht .ht-tile svg { flex: none; }
 .ht .ht-mate { padding: 0 13px 0 6px; font-size: 13px; font-weight: 550; border-radius: 99px; }
-.ht .ht-mate .ax-avatar { width: 30px; height: 30px; font-size: 11px; }
+.ht .ht-mate .ax-avatar { width: 30px; height: 30px; font-size: 12px; }
 .ht .ht-mate[data-help] { background: var(--si-tint); border-color: color-mix(in srgb, var(--si-blue) 45%, var(--si-paper)); }
 .ht :is(.ht-tile, .ht-mate)[aria-pressed=true] { box-shadow: 0 0 0 2px var(--si-paper), 0 0 0 4px var(--si-blue); }
 .ht .ht-basis { padding: 0 16px; border-top: 1px solid var(--si-line); color: var(--si-muted); }

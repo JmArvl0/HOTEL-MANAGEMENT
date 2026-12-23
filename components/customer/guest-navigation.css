@@ -15,15 +15,7 @@
   min-height: 44px;
   color: var(--cp-muted);
 }
-.customer-shell .concierge-form label.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-.customer-shell .concierge-form input { width: 0; }
-.customer-shell .customer-header-actions :is(.customer-header-theme,.customer-identity > button,.concierge-close-btn),
+.customer-shell .customer-header-actions :is(.customer-header-theme,.customer-identity > button),
 .customer-shell .customer-sidebar .customer-mobile-close {
   min-height: 44px;
   min-width: 44px;
@@ -60,18 +52,10 @@
   .customer-shell .customer-content-header { padding-inline: 68px 14px; }
   .customer-shell .customer-content-header .customer-header-actions { gap: 6px; }
   .customer-shell .customer-header-actions .concierge-float-launcher { padding: 0; }
-  .customer-shell .concierge-float-card {
-    position: fixed;
-    top: 72px;
-    left: 12px;
-    max-width: calc(100% - 24px);
-    max-height: min(530px,calc(100dvh - 94px));
-  }
 }
 @media (max-width: 680px) {
   .customer-shell.customer-booking-flow .customer-content-header .guest-page-context { display: block; }
   .customer-shell.customer-booking-flow .customer-content-header .customer-header-actions { width: auto; }
-  .customer-shell .concierge-float-body :is(input, textarea) { font-size: 16px; }
 }
 @media (max-width: 359px) {
   .customer-shell .concierge-float-launcher span { display: none; }

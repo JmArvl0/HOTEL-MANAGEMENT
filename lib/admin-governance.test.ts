@@ -19,6 +19,7 @@ const adminActions = read("app/api/admin/users/[id]/action/route.ts");
 const recovery = read("app/api/recover/[token]/route.ts");
 const page = read("app/(manager)/manager_dashboard/page.tsx");
 const dashboard = read("components/admin/admin-dashboard-client.tsx");
+const policies = read("components/policies/hotel-policies.tsx");
 
 function filesBelow(directory: string): string[] {
   return readdirSync(directory).flatMap((name) => {
@@ -86,7 +87,7 @@ describe("Admin lifecycle and configuration invariants", () => {
   it("preserves existing reservation snapshots when future policy changes", () => {
     expect(migration).toContain("admin_update_operational_policy");
     expect(migration).not.toMatch(/update\s+(public\.)?reservations\s+set\s+(cancellation|policy|rate)/i);
-    expect(dashboard).toContain("Existing reservation snapshots remain unchanged");
+    expect(policies).toContain("Existing bookings keep the rules they were made with.");
   });
 
   it("audits sensitive changes without tokens or passwords", () => {
@@ -129,8 +130,8 @@ describe("System Administrator timezone authority (Q1)", () => {
   });
 
   it("labels the timezone field without an Owner-only claim", () => {
-    expect(dashboard).toMatch(/label:\s*"Hotel timezone"/);
-    expect(dashboard).not.toContain("Owner-only to change");
+    expect(policies).toContain("Hotel time zone");
+    expect(policies).not.toContain("Owner-only");
   });
 });
 

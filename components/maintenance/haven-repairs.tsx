@@ -6,8 +6,8 @@ import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { useRecords } from "@/components/ui/use-records";
 import { RepairDialog, type SaveRepair } from "@/components/maintenance/repair-dialog";
+import { sendRepairStep } from "@/components/maintenance/save-repair";
 import { RepairMap } from "@/components/maintenance/repair-map";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
 import type { MaintenanceHome } from "@/lib/maintenance-home";
 import { ageText, blocksRoom, isFinished, isWaiting, nextAction, placeOf, priorityOf, sortRepairs, STATUS_TEXT, whyNow, type Repair, type RepairAction } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
@@ -64,10 +64,7 @@ export default function HavenRepairs({ items, role, actorId, search, setSearch, 
 
   async function refresh() { setRefreshing(true); setNow(Date.now()); await reload(); setRevision(value => value + 1); setRefreshing(false); }
   const save: SaveRepair = async (order, action, payload) => {
-    const url = action === "escalate" ? `/api/manager/maintenance/${order.id}/escalate` : `/api/maintenance/orders/${order.id}/${action}`;
-    const response = await fetchPublic(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const body = await readResponse(response);
-    if (!response.ok) { void reload(); throw new Error(body.error); }
+    try { await sendRepairStep(order, action, payload); } catch (problem) { void reload(); throw problem; }
     if (!(action in FINISHED)) { await reload(); return; }
     feedback.push({ title: `${FINISHED[action]}: ${placeOf(order)}`, tone: "success" });
     setOpenId("");

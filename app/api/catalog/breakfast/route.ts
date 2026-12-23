@@ -34,9 +34,10 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: "Check the breakfast price, dates and hours." }, { status: 400 });
   const body = parsed.data;
   if (body.action === "decide" && user.role === "manager") return Response.json({ error: "Owner or Admin approval is required." }, { status: 403 });
-  const { error } = body.action === "propose"
+  const { data, error } = body.action === "propose"
     ? await supabase.rpc("hotel_propose_breakfast", { p_actor: user.id, p_room_type: body.roomTypeId, p_offer: body.offer })
     : await supabase.rpc("hotel_decide_breakfast", { p_actor: user.id, p_offer: body.offerId, p_publish: body.publish });
   if (error) return Response.json({ error: error.message.includes("BREAKFAST_PROPOSAL_PENDING") ? "Review the pending offer before submitting another." : "Could not save the breakfast offer. Refresh and try again." }, { status: 409 });
-  return Response.json({ ok: true });
+  // The new proposal's id lets an Owner or Admin publish it in the same visit.
+  return Response.json(body.action === "propose" ? { ok: true, id: data } : { ok: true });
 }

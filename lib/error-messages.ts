@@ -7,7 +7,15 @@ export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replac
 
 export const GROUP_PAYMENT_PENDING_MESSAGE = "These rooms share one unpaid online payment. Cancel all rooms together.";
 
+export const EARLIER_STEP_FAILED_MESSAGE = "The step before this one was not saved. Close this and check it first.";
+
+export const PAYMENT_SETTING_CHANGED_MESSAGE = "Someone else changed this setting. Close this and check the current state.";
+export const POLICY_CHANGED_MESSAGE = "Someone else changed the policies. The latest values are shown now. Check them, then save again.";
+
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  [PAYMENT_SETTING_CHANGED_MESSAGE]: PAYMENT_SETTING_CHANGED_MESSAGE,
+  [POLICY_CHANGED_MESSAGE]: POLICY_CHANGED_MESSAGE,
+  [EARLIER_STEP_FAILED_MESSAGE]: EARLIER_STEP_FAILED_MESSAGE,
   "Only a Manager can pass or fail an inspection.": "Only a Manager can pass or fail an inspection.",
   "Finish every item on the room checklist first.": "Finish every item on the room checklist first.",
   "Report the damage before you finish this room.": "Report the damage before you finish this room.",

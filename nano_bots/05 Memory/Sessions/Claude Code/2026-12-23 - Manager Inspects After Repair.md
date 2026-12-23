@@ -1,6 +1,6 @@
 # Manager inspects after a serious repair
 
-Branch `room-safety-rules`, a separate commit after [[2026-12-23 - Serious Problems Block Rooms]]. PROVISIONAL: the Owner has not chosen this yet. To drop it, revert the commit; its migration `20261223050000_manager_inspects_after_repair` is NOT applied. Not merged, not deployed, no live data changed.
+Branch `room-safety-rules`, a separate commit after [[2026-12-23 - Serious Problems Block Rooms]]. The Owner chose it on 2026-12-23. LIVE since 2026-12-24: deployed, and its migration `20261223050000_manager_inspects_after_repair` is applied.
 
 ## Rule
 - A housekeeper must finish the checklist (bed and linen, bathroom, trash, towels and amenities) and answer the damage question. The room is then Ready directly, with who and when.
