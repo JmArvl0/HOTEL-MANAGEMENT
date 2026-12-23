@@ -98,7 +98,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
   return <section className="hotel-ops rd-party-panel rd-party-register" aria-label="Staying guests">
    <div className="rd-party-head">
     <h3><UsersRound size={19} aria-hidden="true"/> Staying guests</h3>
-    {data&&<div className={`rd-party-tally${data.complete?" is-complete":""}`}><strong>{registered} of {data.declaredCount} registered</strong><small>Room capacity {data.capacity}</small></div>}
+    {data&&<div className={`rd-party-tally${data.complete?" is-complete":""}`}><strong>{registered} of {data.declaredCount} registered</strong><small>Booked for {data.declaredCount} {data.declaredCount === 1 ? "guest" : "guests"}</small></div>}
    </div>
    {editable&&data?.status==="checked_in"&&<ReservationDndControl reservationId={reservationId} checkedIn canSet={canSetDnd}/>}
    {data&&<p role="status" className={`rd-party-warning${data.complete?" is-complete":""}`}>

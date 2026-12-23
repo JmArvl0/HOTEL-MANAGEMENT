@@ -4,6 +4,7 @@ import { HotelDate } from "@/components/ui/hotel-date";
 import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
+import { formatStayDate } from "@/lib/format";
 import "./staff-workspaces.css";
 
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -408,7 +409,8 @@ const required = (message = "This field is required.") => (v: string | number | 
   // in-app RoomSelectDialog (touch-friendly) - null means the operator cancelled.
   async function chooseEligibleRoom(item: RecordItem, promptText: string, includeUpgrades = false): Promise<string | null> { const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/eligible-rooms${includeUpgrades ? "?mode=change" : ""}`, { cache: "no-store" }); const body = await readResponse(response); if (!response.ok) { notify(body.error ?? "Unable to load eligible rooms.", body.outcome === "unknown" ? "warning" : "error"); return null; } const rooms = (body.data ?? []) as RecordItem[]; if (!rooms.length) { notify("No clean, serviceable, conflict-free room of this type is currently eligible.", "warning"); return null; } return dialogs.askRoom({ title: "Select Room", message: `${promptText}\nEligible rooms: ${rooms.map(r => `${r.number} (${r.type})`).join(", ")}`, rooms: rooms.map(r => ({ number: String(r.number), type: String(r.type), id: String(r.id), colorKey: r.badgeColorKey as string | null ?? null })), currentRoom: String(item.room_number ?? rooms[0].number) }); } // Guided arrival → room assignment → check-in. The wizard drives the same
   // server-authoritative gates as the one-shot flow it replaces.
-  async function openArrival(item: RecordItem, exceptionType?: string | null) { setDetail(null); setArrival({ item, exceptionType: exceptionType ?? null }); } async function handleCheckedIn() { setArrival(null); setTodayVersion(value => value + 1); setArrivalResume(prev => { if (!arrival) return prev; const key = String(arrival.item.id) + ":" + String(arrival.exceptionType ?? ""); if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next; }); notify("Guest checked in and the active room assignment was recorded."); await load(section === "overview"); } const arrivalKey = arrival ? String(arrival.item.id) + ":" + String(arrival.exceptionType ?? "") : ""; // Progress reported by the wizard, keyed to the open reservation. The shallow-equality
+  function bookingsChanged() { setTodayVersion(value => value + 1); }
+  async function openArrival(item: RecordItem, exceptionType?: string | null) { setDetail(null); setArrival({ item, exceptionType: exceptionType ?? null }); } async function handleCheckedIn() { setArrival(null); bookingsChanged(); setArrivalResume(prev => { if (!arrival) return prev; const key = String(arrival.item.id) + ":" + String(arrival.exceptionType ?? ""); if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next; }); notify("Guest checked in and the active room assignment was recorded."); await load(true); } const arrivalKey = arrival ? String(arrival.item.id) + ":" + String(arrival.exceptionType ?? "") : ""; // Progress reported by the wizard, keyed to the open reservation. The shallow-equality
   // bail-out keeps unchanged reports from re-rendering the dashboard.
   const handleArrivalProgress = useCallback((p: ArrivalProgress) => { setArrivalResume(prev => { const old = prev[arrivalKey]; return old && old.step === p.step && old.selected === p.selected && old.exceptionMode === p.exceptionMode ? prev : { ...prev, [arrivalKey]: p }; }); }, [arrivalKey]);
   function openWalkInDialog() { setBooking({ source: "Walk-In" }); }
@@ -422,6 +424,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     // Several rooms open on the booking, where each one is listed for check-in.
     if (created.source === "Walk-In" && created.rooms === 1) void openArrival({ id: created.id, guest_name: created.guest_name, justCreated: true });
     else void viewReservation({ id: created.id }, "created");
+    bookingsChanged();
     await load(true);
   }
   async function executeException(item: RecordItem): Promise<boolean> { const reservationId = String(item.reservation_id ?? ""); if (!reservationId) { notify("This approval has no linked reservation to check in.", "warning"); return false; } const action = (item.requested_action ?? {}) as Record<string, unknown>; const roomType = typeof action.roomType === "string" && action.roomType ? action.roomType : null; await openArrival({ id: reservationId, guest_name: item.guest_name ?? "Guest" }, roomType); return true; } async function assignRoom(item: RecordItem): Promise<string | undefined> {
@@ -446,6 +449,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       return;
     }
     notify("Room assigned with history and conflict protection.");
+    bookingsChanged();
     await viewReservation(item);
     await load(true);
   } async function changeRoom(item: RecordItem): Promise<string | null | undefined> {
@@ -471,6 +475,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       return;
     }
     notify("Guest transferred; the old assignment and turnover history were preserved.");
+    bookingsChanged();
     await viewReservation(item);
     await load(true);
   } // Extend stay opens the guided dialog: every figure is server-previewed, and a
@@ -511,7 +516,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       checkoutAttempts.current.delete(id);
       setDetail(null);
       notifyDeparture(body.data ?? {});
-      setTodayVersion(value => value + 1);
+      bookingsChanged();
       await Promise.all([viewReservation(item, "departed"), load(true)]);
     } finally {
       pendingDepartures.current.delete(id);
@@ -703,7 +708,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   }
 
   async function paymentSaved() {
-    setTodayVersion(value => value + 1);
+    bookingsChanged();
     void load(true);
     void refreshShiftStatus();
     if (!detail) return null;
@@ -760,8 +765,12 @@ const required = (message = "This field is required.") => (v: string | number | 
     const open = group ? cancellableRooms(group.rooms) : [];
     // Unpaid rooms booked together share one payment, so they are only cancelled together.
     const choose = open.length > 0 && open.every(room => room.status === "confirmed");
-    const title = group ? choose ? "Cancel rooms" : "Cancel all rooms" : status === "cancelled" ? "Cancel reservation" : "Mark reservation as no-show";
-    const selected = await dialogs.askForm({ title, fields: [
+    const title = group ? choose ? "Cancel rooms" : "Cancel all rooms" : status === "cancelled" ? detail.group ? "Cancel this room" : "Cancel reservation" : "Mark reservation as no-show";
+    const booking = detail.reservation;
+    const description = [booking.guest_name || "Guest", group ? group.reference : booking.confirmation_number,
+      !group && [booking.room_number ? `Room ${booking.room_number}` : "No room number yet", booking.room_type].filter(Boolean).join(", "),
+      booking.check_in && booking.check_out && `${formatStayDate(String(booking.check_in).slice(0, 10))} to ${formatStayDate(String(booking.check_out).slice(0, 10))}`].filter(Boolean).join(" · ");
+    const selected = await dialogs.askForm({ title, description, cancelText: group ? "Keep all rooms" : "Keep reservation", fields: [
       ...(choose ? open.map(room => ({ key: room.id, label: `${room.roomNumber ? `Room ${room.roomNumber}` : `Room ${room.position}, no number yet`}: ${room.roomType}`, type: "checkbox" as const })) : []),
       { key: "reasonCode", label: "Reason", type: "select", options: closureReasons[status], required: true, validation: required("Choose a reason.") },
       { key: "note", label: "Additional note", type: "textarea", rows: 3 },
@@ -780,7 +789,8 @@ const required = (message = "This field is required.") => (v: string | number | 
     const body = await readResponse(res);
     if (!res.ok) { notify(body.error ?? "Unable to update reservation.", body.outcome === "unknown" ? "warning" : "error"); return; }
     setDetail(null);
-    notify(group ? choose ? `${roomCount(rooms.length)} cancelled.` : "The rooms that had not arrived are cancelled." : status === "cancelled" ? "Reservation cancelled." : "Reservation marked as no-show.");
+    notify(group ? choose ? `${roomCount(rooms.length)} cancelled.` : "The rooms that had not arrived are cancelled." : status === "cancelled" ? detail.group ? "Room cancelled. The other rooms stay booked." : "Reservation cancelled." : "Reservation marked as no-show.");
+    bookingsChanged();
     await load(true);
   } // Shared drawer custody survives sign-out. Confirm the drawer state first;
   // counting/closing remains restricted to the opener, the day-close Manager or the Owner.
@@ -854,7 +864,7 @@ const required = (message = "This field is required.") => (v: string | number | 
           <HeaderSearch onOpen={() => setCmdOpen(true)} />
           {mode === "demo" ? <span className="mode-pill">Demo data</span> : null}
           {cashHandling && myShift && <span className={`mode-pill shift-pill ${myShift.open ? "open" : "closed"}`} title={myShift.open ? `Cash shift open${myShift.location ? ` at ${myShift.location}` : ""}${myShift.mine ? "" : myShift.staff_name ? ` by ${myShift.staff_name}` : ""}${myShift.opened_at ? ` since ${new Date(myShift.opened_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}` : ""}` : undefined}>
-            Cash shift: {myShift.open ? (myShift.mine ? "Open" : myShift.staff_name ? `Open · ${myShift.staff_name}` : "Open") : "Closed"}
+            Cash<span className="shift-pill-word"> shift</span>: {myShift.open ? (myShift.mine ? "Open" : myShift.staff_name ? <>Open<span className="shift-pill-word"> · {myShift.staff_name}</span></> : "Open") : "Closed"}
           </span>}
           <SessionExpiryGuard expiresAt={sessionExpiresAt} />
           <ThemeToggle className={isHousekeeping ? "hk-header-theme" : undefined} />
@@ -927,7 +937,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         setSection(section === "room_rack" ? "reservations" : "room_rack");
       } : undefined}
       onOpenReservation={id => void viewReservation({ id })}
-      refreshVersion={rackRefreshVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
+      refreshVersion={rackRefreshVersion + todayVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
         onSave={saveApproval} openArrival={executeException} stale={approvalsStale} refresh={() => load(true)} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setCashHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : section === "folios" && user.role === "manager" ? <HavenFolios search={search} setSearch={setSearch} /> : section === "reconciliation" && user.role === "manager" ? <HavenCashReview search={search} setSearch={setSearch} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={canReconcilePaymentPeriods(user.role)} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => isHousekeeping ? openHousekeepingRoom(item, true) : setSection("maintenance_orders")} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)} /> : section === "maintenance_orders" && (user.role === "maintenance" || user.role === "manager") ? <HavenRepairs items={items as unknown as Repair[]} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onReport={user.role === "maintenance" ? () => void createMaintenance() : undefined} reload={() => load(true)} />
       : <><ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} housekeepingAction={operateHousekeeping} createReservation={createReservation} openWalkIn={openWalkInDialog} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
       </div>
@@ -962,8 +972,8 @@ const required = (message = "This field is required.") => (v: string | number | 
     {guestProfile && <GuestProfileModal profile={guestProfile} role={user.role} close={() => setGuestProfile(null)} onViewReservation={id => { setGuestProfile(null); viewReservation({ id }); }} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
     {arrival && <FrontDeskArrivalDialog key={arrivalKey} justCreated={arrival.item.justCreated === true} reservationId={String(arrival.item.id)} guestName={String(arrival.item.guest_name ?? "Guest")} exceptionType={arrival.exceptionType} askForm={dialogs.askForm} resume={arrivalResume[arrivalKey] ?? null} onProgress={handleArrivalProgress} onClose={() => setArrival(null)} onCheckedIn={handleCheckedIn} />}
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
-    {stayTimeOpen && <StayTimeDialog reservation={stayTimeOpen.reservation} kind={stayTimeOpen.kind} onClose={() => setStayTimeOpen(null)} onDone={async message => { notify(message); await viewReservation(stayTimeOpen.reservation); await load(true); }} />}
-    {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation} onClose={() => setExtendStayOpen(null)} onDone={async message => { notify(message); await viewReservation(extendStayOpen.reservation); await load(true); }} />}
+    {stayTimeOpen && <StayTimeDialog reservation={stayTimeOpen.reservation} kind={stayTimeOpen.kind} onClose={() => setStayTimeOpen(null)} onDone={async message => { notify(message); bookingsChanged(); await viewReservation(stayTimeOpen.reservation); await load(true); }} />}
+    {extendStayOpen && <ExtendStayDialog reservation={extendStayOpen.reservation} transportation={extendStayOpen.transportation} onClose={() => setExtendStayOpen(null)} onDone={async message => { notify(message); bookingsChanged(); await viewReservation(extendStayOpen.reservation); await load(true); }} />}
     {dialogs.view}
     {cmdOpen && <CommandPalette isOpen onClose={() => setCmdOpen(false)} items={staffCommandItems} />}
   </div>;

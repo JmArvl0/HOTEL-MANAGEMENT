@@ -288,7 +288,7 @@ describe("shared cash drawer (20261024110000)", () => {
     expect(shiftRoute).toContain("mine");
     expect(shiftRoute).toContain("staff_name");
     expect(dashboard).toContain("mine: Boolean(body.data.mine)");
-    expect(dashboard).toContain("Open · ${myShift.staff_name}");
+    expect(dashboard).toContain('Open<span className="shift-pill-word"> · {myShift.staff_name}</span>');
   });
 
   it("allows shared-drawer sign-out after an explicit custody reminder", () => {
