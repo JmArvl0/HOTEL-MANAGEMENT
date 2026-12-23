@@ -1,6 +1,6 @@
 # Live check fixes 3
 
-Branch `fix-live-check-3`, cut from main `6099c793`. Not merged, not deployed, no live data changed. One migration is written and NOT applied: `20261223030000_group_request_follows_booking`.
+Branch `fix-live-check-3`, cut from main `6099c793`. Merged to main (`e58770e3`, CI passed) with the Owner's go-ahead. Migration `20261223030000_group_request_follows_booking` is applied to the hosted database. Not deployed yet.
 
 ## Work
 - Awaiting inspection: the dashboard counted rooms in the `inspection` state, the Tasks page counted pending inspections. Both now count tasks and say how many rooms are still occupied or reserved. Overdue cleaning moved beside the open cleaning tasks, and cancelled tasks no longer count as open.
@@ -20,7 +20,7 @@ Branch `fix-live-check-3`, cut from main `6099c793`. Not merged, not deployed, n
 
 ## Ride to Fleet, findings only (RSV-C8F24FE1)
 - Signature `REQUESTED:1|OUTBOUND::0:false`: request version 1, one outbound leg, no status from Fleet yet, nothing flagged for review.
-- "Needs attention" there means a send was tried and failed for now (outbox `FAILED`). A 401 or 404 from Fleet would have set the review flag to true. The exact reason is in `fleet_transport_outbox.last_error`, which was not read.
+- "Needs attention" there means a send was tried and failed for now (outbox `FAILED`). A 401 or 404 from Fleet would have set the review flag to true. Read later: `FLEET_DELIVERY_UNCERTAIN`, one attempt. HAVEN got no readable answer (timeout, connection, redirect or unreadable reply), not a refusal.
 - Sending runs right after the request, then again only when the guest opens the ride or confirmation page, on the daily 01:05 UTC cron, or when Front Desk sends it. The GitHub schedule only sends reminders. Up to 8 attempts.
 - There is no time limit behind "Needs attention". One failed send shows it, even 34 days ahead.
 - The map pin is `website_hotel_location` (seeded as Rizal Park, a demo pin). The address text is `hotel_operational_policies.transfer_hotel_label` (seeded as Ayala Avenue, Makati), and that text is what Fleet receives.

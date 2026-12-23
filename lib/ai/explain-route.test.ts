@@ -13,7 +13,7 @@ vi.mock("@/lib/analytics/events-data", () => ({ readHotelEvents: mocks.events })
 vi.mock("@/lib/analytics/evaluation-data", () => ({ evaluationRange: () => ({ from: "2026-12-01", through: "2026-12-22" }), loadForecastEvaluation: mocks.evaluation }));
 vi.mock("@/lib/analytics/seasonal-data", () => ({ loadSeasonalOccupancy: async (range: { from: string }) => ({ activeRooms: 36, summary: { baselinePercent: 61.234, periodOccupancy: null }, days: [{ date: range.from, reference: { percent: 61.234 }, bookedPercent: 10, projectedPercent: null }] }) }));
 vi.mock("@/lib/analytics/data", () => ({ getAnalyticsInputs: async () => ({
-  today: "2026-12-23", reservations: [], tasks: [], inspectionRequired: true, inventoryItems: [], movements: [], orders: [], assets: [], pickupHistory: [], eventPickup: {},
+  today: "2026-12-23", reservations: [], tasks: [], inventoryItems: [], movements: [], orders: [], assets: [], pickupHistory: [], eventPickup: {},
   rooms: [{ id: "a", number: "101", status: "available" }, { id: "b", number: "102", status: "available" }]
 }) }));
 

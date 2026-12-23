@@ -28,19 +28,20 @@ describe("forecastHousekeeping", () => {
       reservation({ check_in: shiftDate(TODAY, -1), check_out: shiftDate(TODAY, 3) }), // stays over
       reservation({ status: "cancelled", check_in: shiftDate(TODAY, -1), check_out: shiftDate(TODAY, 3) })
     ];
-    const forecast = forecastHousekeeping({ reservations: rows, tasks: [], today: TODAY, horizon: 2, inspectionRequired: false });
+    const forecast = forecastHousekeeping({ reservations: rows, tasks: [], today: TODAY, horizon: 2 });
     const tomorrow = forecast.days[1];
     expect(tomorrow.checkoutCleans).toBe(1);
     expect(tomorrow.stayoverServices).toBe(1);
-    expect(tomorrow.inspections).toBe(0); // policy off
+    expect(tomorrow.inspections).toBe(0);
     expect(tomorrow.totalTasks).toBe(2);
   });
 
-  it("adds one inspection per checkout clean when policy requires inspections", () => {
+  it("plans no inspections ahead, and counts the ones waiting today", () => {
     const rows = [reservation({ check_in: shiftDate(TODAY, -1), check_out: shiftDate(TODAY, 1) })];
-    const forecast = forecastHousekeeping({ reservations: rows, tasks: [], today: TODAY, horizon: 2, inspectionRequired: true });
-    expect(forecast.days[1].inspections).toBe(1);
-    expect(forecast.days[1].totalTasks).toBe(2); // 1 clean + 1 inspection
+    const forecast = forecastHousekeeping({ reservations: rows, today: TODAY, horizon: 2,
+      tasks: [{ id: "i1", task_type: "inspection", status: "assigned", inspection_status: "pending", created_at: `${TODAY}T01:00:00Z` }] as never });
+    expect(forecast.days.map(day => day.inspections)).toEqual([1, 0]);
+    expect(forecast.days[1].totalTasks).toBe(1);
   });
 
   it("uses today's open guest-request tasks for today, the historical rate for later days", () => {
@@ -49,7 +50,7 @@ describe("forecastHousekeeping", () => {
       task({ task_type: "guest_request", status: "in_progress" }),
       task({ task_type: "guest_request", status: "completed", created_at: "2026-09-07T08:00:00Z" }) // not open — excluded
     ];
-    const forecast = forecastHousekeeping({ reservations: [], tasks: openRequests, today: TODAY, horizon: 2, inspectionRequired: false });
+    const forecast = forecastHousekeeping({ reservations: [], tasks: openRequests, today: TODAY, horizon: 2 });
     expect(forecast.days[0].guestRequestTasks).toBe(2);
     expect(forecast.days[1].guestRequestTasks).toBe(0.1); // One request across the completed lookback days
   });
@@ -59,13 +60,13 @@ describe("forecastHousekeeping", () => {
       task({ started_at: "2026-09-07T09:00:00Z", completed_at: "2026-09-07T09:30:00Z" }),
       task({ started_at: "2026-09-06T09:00:00Z", completed_at: "2026-09-06T09:45:00Z" })
     ];
-    const sparse = forecastHousekeeping({ reservations: [reservation({})], tasks: two, today: TODAY, inspectionRequired: false });
+    const sparse = forecastHousekeeping({ reservations: [reservation({})], tasks: two, today: TODAY });
     expect(sparse.days[0].estimatedLaborHours).toBeUndefined();
     expect(sparse.days[1].basisNote).toContain("checkout cleaning");
 
     const durations = Array.from({ length: 5 }, (_, i) =>
       task({ started_at: `2026-09-0${3 + i}T09:00:00Z`, completed_at: `2026-09-0${3 + i}T10:00:00Z` }));
-    const rich = forecastHousekeeping({ reservations: [reservation({})], tasks: durations, today: TODAY, inspectionRequired: false });
+    const rich = forecastHousekeeping({ reservations: [reservation({})], tasks: durations, today: TODAY });
     const departureDay = rich.days[1]; // the reservation departs tomorrow → 1 turnover clean that day
     expect(departureDay.meanTaskMinutes).toBe(60);
     expect(departureDay.estimatedLaborHours).toBe(1); // 1 task × 60 min
@@ -77,7 +78,7 @@ describe("forecastHousekeeping", () => {
         task({ started_at: `2026-09-0${3 + i}T09:00:00Z`, completed_at: `2026-09-0${3 + i}T10:00:00Z` })),
       task({ started_at: "2026-09-07T09:00:00Z", completed_at: "2026-09-09T09:00:00Z" }) // 2 days — discarded
     ];
-    const forecast = forecastHousekeeping({ reservations: [reservation({})], tasks, today: TODAY, inspectionRequired: false });
+    const forecast = forecastHousekeeping({ reservations: [reservation({})], tasks, today: TODAY });
     expect(forecast.days[1].meanTaskMinutes).toBe(60);
   });
 
@@ -85,13 +86,13 @@ describe("forecastHousekeeping", () => {
     const stay = reservation({ check_in: shiftDate(TODAY, -1), check_out: TODAY, status: "checked_in" });
     const tasks = [task({ status: "pending", reservation_id: stay.id })];
     for (const status of ["checked_in", "checked_out"]) {
-      const forecast = forecastHousekeeping({ today: TODAY, tasks, reservations: [{ ...stay, status }], inspectionRequired: false });
+      const forecast = forecastHousekeeping({ today: TODAY, tasks, reservations: [{ ...stay, status }] });
       expect(forecast.days[0]).toMatchObject({ checkoutCleans: 1, openTasks: 1, expectedNewTasks: 0 });
     }
   });
 
   it("falls back to documented fixed workload cutoffs with a note when history is thin", () => {
-    const forecast = forecastHousekeeping({ reservations: [], tasks: [], today: TODAY, inspectionRequired: false });
+    const forecast = forecastHousekeeping({ reservations: [], tasks: [], today: TODAY });
     expect(forecast.days[0].dataQuality).toBe("limited");
     expect(forecast.days[0].workload).toBe("low"); // 0 tasks under the fixed medium cutoff of 10
     expect(forecast.notes.some((note) => note.includes("fixed cutoffs"))).toBe(true);

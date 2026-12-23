@@ -1854,23 +1854,40 @@ an immediate due time. Neither outcome changes room cleanliness. These service a
 deployed until the migration and matching application release are applied.
 
 Assign → start (advisory lock on the room; task-type/room-state compatibility) → **complete** (next
-room state from the policy's `housekeepingInspectionRequired` and whether an open work order blocks
+room state from whether the Manager must inspect it and whether an open work order blocks
 the room; completes a linked guest request; emits a `housekeeping_room_ready` audit event only when
 the room truly becomes available) → **inspect** (pass → clean/available; fail → `reclean_required`
 **plus a child reclean task**). Only `stayover_cleaning`/`guest_request` can be deferred (DND etc.).
-Housekeeping can report a maintenance issue from a task (opens a work order; the cleaner never blocks
-the room). One exclusive in-progress task per room is a DB invariant. Tasks auto-created by triggers:
+Housekeeping can report a maintenance issue from a task (opens a work order; high and urgent block the
+room, §7.6). One exclusive in-progress task per room is a DB invariant. Tasks auto-created by triggers:
 turnover on checkout, cleanup after a resolved maintenance order, a request from a routed housekeeping
 guest request, and deferred creation when a pending task's reservation gets its room.
 
-**Inspection semantics** (policy-gated, `housekeepingInspectionRequired`, default on): completing a
-vacant room's turnover parks it at `housekeeping='inspection'`, `inspection_status='pending'` — the
-room is **not sellable same-day** until an inspection is recorded. Pass → clean/available (+
-`housekeeping_room_ready` audit); fail (reason mandatory) → `reclean_required` and a child `reclean`
-task; history is never rewritten — the failure stays on the original task. Inspection authority is
-housekeeping-only (`HOUSEKEEPING_INSPECTION_FORBIDDEN` for every other role); since assignment is
-self-serve, **the person who cleaned may inspect their own work** — a deliberate, documented
-separation-of-duties trade-off, kept after review.
+**A blocked room cannot pass inspection** (`ROOM_UNDER_MAINTENANCE`, migration `20261223040000`, NOT
+applied yet). It can still fail, which creates the reclean.
+
+**Checklist and inspection** (migration `20261223050000`, NOT applied yet). A cleaning can only be
+finished with every checklist item true (`bed_and_linen`, `bathroom`, `trash`, `amenities`) and
+`damage_found` answered (`CHECKLIST_INCOMPLETE`). When damage was found, a problem report for that task
+must exist first (`DAMAGE_REPORT_REQUIRED`); the app opens the report form. Guest deliveries have no
+checklist. A finished vacant room is Ready directly, with `completed_by` and `completed_at` and a
+`housekeeping_room_ready` audit.
+
+The Manager inspects only a room that comes back from a high, urgent or critical repair block.
+`rooms.manager_inspection_required` is set when such an order is fixed, or when Maintenance calls the
+room usable after confirming the block. "Usable" on a report nobody had confirmed is a false alarm and
+sets nothing. With no cleaning ahead, a clean room gets an `inspection` task at once; otherwise the next
+cleaning ends in one, also after a guest's stay. Pass clears the flag; fail (reason mandatory) opens a
+child `reclean`, which is inspected again. A newer cleaning replaces an older waiting inspection. The
+policy `housekeepingInspectionRequired` ("Manager inspects after a serious repair") switches this rule.
+Only a Manager records a result (`HOUSEKEEPING_INSPECTION_FORBIDDEN` for every other role).
+
+**Room check.** In Room Details a Manager can send a Ready room without a guest back for cleaning
+(`manager_send_room_back`, `POST /api/manager/rooms/[id]/send-back`). The reason is required and audited;
+Housekeeping gets a high-priority `reclean`. It needs no inspection afterwards.
+
+Until `20261223050000` is applied, the database still sends every finished cleaning to inspection and
+accepts a result from Housekeeping only, so the app and the migration must be released together.
 
 **Operational queue.** All roles see the Housekeeping section as a grouped card queue
 (`components/manager/housekeeping-queue-panel.tsx`). For Housekeeping, room search and **My Tasks**
@@ -1895,7 +1912,7 @@ completions as task counts. The priority cards open active tasks in the room
 queue or start an eligible assigned task through the existing action handler.
 Every priority card says why it is there (next arrival and time, overdue, earlier than the
 standard check-in time, late service, re-clean, staff note). Below them, only when there is
-something to show: failed-inspection re-cleans with the inspector's reason (the worker's own and
+something to show: rooms the Manager sent back, with the reason (the worker's own and
 unclaimed ones), open guest requests whose room task is assigned to the worker (Start/Complete
 through `/api/guest-requests/[id]/progress`), stayovers held by Do Not Disturb, and supplies at or
 below reorder point (Maintenance categories left out). Rules live in `lib/housekeeping-home.ts`.
@@ -1911,7 +1928,7 @@ persist in the URL, with task room search kept in browser history. The task
 queue API pages by task ID and returns current work, outstanding inspections, and the Manila calendar
 day's completions. Earlier completed work remains in the room dossier. A
 blocked room opens the dossier's read-only Maintenance tab. The inspection
-form requires an explicit result while the inspection role stays unchanged.
+form requires an explicit result and only the Manager sees it.
 
 **Suggested assignments** (roadmap Phase 6 — advisory only). `GET /api/housekeeping/
 assignment-suggestions` (housekeeping/manager/owner/admin) returns a suggested plan for the queue's
@@ -1963,7 +1980,19 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 `deferred`, `cancelled`. A **serviceability model** decides room blocking: diagnosis sets
 `serviceability_impact ∈ {serviceable, blocked, out_of_service}` — a blocked room flips to
 `maintenance` and is invisible to availability until `maintenance_restore_room_state` un-blocks it
-(only when nothing else blocks it). Technicians self-assign; roles are re-checked. Resolution
+(only when nothing else blocks it).
+
+**Serious problems block at once** (migration `20261223040000`, written, NOT applied yet): a report on a
+room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets
+`serviceability_impact='blocked'` in the database, whoever files it (Housekeeping, Front Desk,
+Maintenance or an approved guest request). The room leaves assignment, check-in and sale without waiting
+for a diagnosis. Lower priorities only open the work order; planned equipment service never blocks. An
+occupied room keeps its guest and a booking keeps its assigned room: Front Desk and the Manager see it
+under "Rooms to replace". Maintenance releases the room by resolving the order or by recording it as
+usable. Lowering the priority does not release it, and the order cannot be cancelled while it blocks
+(`WORK_ORDER_BLOCKS_ROOM`). Reports open before the migration are not changed.
+
+Technicians self-assign; roles are re-checked. Resolution
 requires a diagnosis, and if `cleanup_required` it creates the housekeeping cleanup task. Room-level
 departments are coordinated, not owned, by maintenance (escalation is a Manager action, §7.8).
 
@@ -3769,7 +3798,7 @@ availability/room-state counts, and write `audit_logs` rows. Grouped by workflow
 | Booking & availability | `room_nightly_rates` (**the one pricing resolver** — per-night winning rate for a type/window, §6), `create_booking_hold` (price + hold; validates request options + transportation preferences; `ROOM_TYPE_UNAVAILABLE`), `submit_reservation_deposit` (pending res + invoice + pending deposit + proof metadata; `PROOF_REQUIRED` for manual methods; idempotent by token; per-night `RATE_CHANGED` re-check), `verify_reservation_deposit` (historical manual workflow), `expire_booking_holds`, `front_desk_create_reservation`, `file_booking_guest_requests` (+ batch trigger), `file_booking_transportation_request` (+ confirmation trigger) |
 | Front desk | `front_desk_room_is_eligible`, `front_desk_eligible_room_inventory`, `front_desk_assign_room`, `front_desk_check_in`, `front_desk_change_room`, `front_desk_extend_stay` (the one extension implementation — also performed by approved `stay_extension` execution), `front_desk_extend_stay_preview` (read-only dialog preview; nights/rate/totals/conflict), `front_desk_checkout`, `front_desk_update_guest`, `verify_guest_identity`, `record_staff_payment`, `post_folio_charge`, `customer_submit_stay_payment` / `verify_customer_stay_payment` (historical manual workflow) |
 | Guest requests | `customer_submit_guest_requests` (batch), `front_desk_review_guest_request_batch` (approve/reject whole batch; note required on reject), `guest_request_route` (single department-routing table), request/task-creation triggers, `link_housekeeping_tasks_to_assigned_room` |
-| Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `housekeeping_defer_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
+| Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `manager_send_room_back`, `housekeeping_defer_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
 | Maintenance | `maintenance_create_work_order`, `maintenance_assign_work_order`, `maintenance_start_work_order`, `maintenance_record_diagnosis`, `maintenance_defer_work_order`, `maintenance_add_progress`, `maintenance_resolve_work_order`, `maintenance_close_work_order`, `maintenance_cancel_work_order`, `maintenance_room_is_blocked`, `maintenance_restore_room_state` |
 | Transportation | `customer_submit_transportation_request` (idempotent; hotel-side route from policy), `customer_cancel_transportation_request` (reason + version), `staff_transition_transportation_request` (one version-guarded RPC for review/schedule/assign/start/complete/cancel/reject; fare posting at assign), `enforce_transportation_stay_window` (trigger fn) |
 | Cancellation/refunds | `cancel_reservation` (snapshot-timezone refund basis points; opens `refund_requests`), `process_refund` (idempotent `purpose='refund'` payment; refund attempts; `REFUND_EXCEEDS_RECEIVED`), `accounting_fail_refund`, `reverse_reservation_transport` (+ cancel trigger) |
@@ -4022,11 +4051,12 @@ inside SAVEPOINTs so the run continues), and **always rolls back** — no data i
 names, invoked positionally with parameter binding) so signature drift never breaks a call. Lanes:
 Guest (far-out booking: Xendit payment → provider confirmation → requests → self-change → full-refund cancel), Front Desk +
 Maintenance (interleaved: walk-in lifecycle on one room while the spare is maintenance-blocked,
-proving availability math), Housekeeping (turnover lifecycle, **then the full inspection cycle**:
-policy flipped on via the Owner RPC — completion parks the room at `inspection`/pending and it is
-`room_is_sellable`-false same-day, manager/front-desk/maintenance inspection refusals, fail-with-reason
-→ `reclean_required` + child reclean task with history intact, double-inspect refusal, reclean pass →
-clean/available/sellable + `housekeeping_room_ready` audit), Accounting (settled-payment
+proving availability math), Housekeeping (turnover lifecycle with the
+required checklist and damage answer, **then the Manager inspection cycle**: policy turned on via the
+Owner RPC — an ordinary cleaning is still Ready at once, the Manager sends that room back with a reason,
+then a high-priority repair makes the cleaned room wait for the Manager, not assignable, every other
+role refused, fail-with-reason → `reclean_required` + child reclean task, double-inspect refusal,
+reclean pass → clean/available + `housekeeping_room_ready` audit), Accounting (settled-payment
 immutability first, then refund processing), Manager (escalation review), **Front Desk daily
 operations report** (submit → double-submit refused → manager returns → front desk resubmits →
 manager acknowledges; RBAC + version guards exercised), **physical rooms** (front desk refused;

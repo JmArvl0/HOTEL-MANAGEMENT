@@ -31,7 +31,7 @@ export async function generateInsights(inputs?: AnalyticsInputs): Promise<Insigh
   const input = inputs ?? await getAnalyticsInputs();
   const [occupancy, housekeeping, inventory, maintenance] = [
     forecastOccupancy({ reservations: input.reservations, rooms: input.rooms, today: input.today, pickupHistory: input.pickupHistory, eventPickup: input.eventPickup }),
-    forecastHousekeeping({ reservations: input.reservations, tasks: input.tasks, today: input.today, inspectionRequired: input.inspectionRequired }),
+    forecastHousekeeping({ reservations: input.reservations, tasks: input.tasks, today: input.today }),
     forecastInventory({ items: input.inventoryItems, movements: input.movements, today: input.today, reservations: input.reservations }),
     assessMaintenanceRisk({ orders: input.orders, assets: input.assets, today: input.today })
   ];
@@ -96,7 +96,7 @@ export async function generateAndPersistInsights(inputs?: AnalyticsInputs): Prom
         ...(scoreDates.has(day.date) && { evaluation: { baseline: laborBaseline, historicalObservations: day.durationObservations } })
       }
     }));
-    models.push({ modelType: "housekeeping", modelVersion: HOUSEKEEPING_MODEL_VERSION, parameters: { horizon: DAILY_FORECAST_DAYS - 1, inspectionRequired: input.inspectionRequired, evaluation: closed.housekeeping, baselineVersion: BASELINE_VERSION }, predictions: rows });
+    models.push({ modelType: "housekeeping", modelVersion: HOUSEKEEPING_MODEL_VERSION, parameters: { horizon: DAILY_FORECAST_DAYS - 1, evaluation: closed.housekeeping, baselineVersion: BASELINE_VERSION }, predictions: rows });
   }
 
   // Inventory snapshot — one row per item, target = today + 3 days.

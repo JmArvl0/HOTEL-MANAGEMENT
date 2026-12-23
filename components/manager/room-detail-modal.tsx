@@ -44,18 +44,18 @@ function readiness(room: RecordItem, blocked: boolean): string[] {
       : "No current occupancy is recorded. Front Desk checks room eligibility before assigning a guest."); break;
     case "reserved": notes.push("Held for a confirmed upcoming arrival; it cannot be assigned to another reservation."); break;
     case "occupied": notes.push("A guest is in house. Checkout moves it to dirty for turnover cleaning."); break;
-    case "dirty": notes.push("Awaiting housekeeping turnover. It returns to available once cleaned and inspected."); break;
+    case "dirty": notes.push("Awaiting housekeeping turnover. It is ready once Housekeeping finishes the cleaning checklist."); break;
     case "maintenance": notes.push(blocked ? "Held out of service while a maintenance work order is open." : "Held for maintenance; it is not assignable right now."); break;
     default: notes.push(`Current recorded status: ${label(room.status)}.`);
   }
   if (String(room.housekeeping) === "dirty") notes.push("Housekeeping state is dirty — the room needs a full clean before the next arrival.");
-  else if (String(room.housekeeping) === "inspection" || String(room.housekeeping) === "reclean_required") notes.push(`Housekeeping state is ${label(room.housekeeping)} — final sign-off is still pending.`);
+  else if (String(room.housekeeping) === "inspection" || String(room.housekeeping) === "reclean_required") notes.push(`Housekeeping state is ${label(room.housekeeping)}. ${String(room.housekeeping) === "inspection" ? "The Manager inspects it before it is ready." : "It must be cleaned again."}`);
   return notes;
 }
 
 export type RoomDetailAction = { primary?: boolean; label: string; hint?: string; onSelect: () => void };
 
-export default function RoomDetailModal({ sheet, room, role, onClose, onViewReservation, initialTab = "overview", actions = [] }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; sheet?: boolean; initialTab?: "overview" | "maintenance" | "housekeeping"; actions?: RoomDetailAction[] }) {
+export default function RoomDetailModal({ sheet, room, role, onClose, onViewReservation, initialTab = "overview", actions = [], onSendBack }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; sheet?: boolean; initialTab?: "overview" | "maintenance" | "housekeeping"; actions?: RoomDetailAction[]; /** Manager only: a Ready room can go back for cleaning. */ onSendBack?: (room: RecordItem) => void }) {
   const [detail, setDetail] = useState<RoomDetail | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<string>(initialTab);
@@ -96,10 +96,13 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
   };
 
   const shown = (key: string, count = 6) => expanded[key] ?? count;
+  const current = detail?.room;
+  const canSendBack = Boolean(onSendBack && current && !detail.blocked && !detail.currentStay && current.housekeeping === "clean" && ["available", "reserved"].includes(String(current.status)));
 
   return (
     <Modal isOpen className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" headerVariant="branded" footer={
-      actions.length > 0 ? <div className="reservation-detail-actions">
+      actions.length > 0 || canSendBack ? <div className="reservation-detail-actions">
+        {canSendBack && <button type="button" className="btn btn-soft" onClick={() => onSendBack?.(current!)}>Send back for cleaning</button>}
         {actions.map((action) => <button key={action.label} type="button" className={action.primary ? "btn btn-accent" : "btn btn-soft"} title={action.hint} onClick={action.onSelect}>{action.label}</button>)}
       </div> : undefined
     }>
@@ -266,7 +269,7 @@ function HousekeepingPanel({ detail, shown, onShowMore }: { detail: RoomDetail; 
             <div>
               <b>{label(task.task_type)}</b>
               <small>{label(task.task)}</small>
-              <small>{label(task.assigned_to)}{task.started_at ? ` · started ${when(task.started_at)}` : ""}{task.completed_at ? ` · completed ${when(task.completed_at)}` : ""}</small>
+              <small>{label(task.assigned_to)}{task.started_at ? ` · started ${when(task.started_at)}` : ""}{task.completed_at ? ` · completed ${when(task.completed_at)}${task.completed_by_name ? ` by ${label(task.completed_by_name)}` : ""}` : ""}</small>
               {task.deferred_reason ? <small>Deferred: {label(task.deferred_reason)}</small> : null}
               {task.inspection_status && task.inspection_status !== "not_required" ? <small>Inspection {label(task.inspection_status)}{task.inspected_by_name ? ` by ${label(task.inspected_by_name)}` : ""}</small> : null}
             </div>

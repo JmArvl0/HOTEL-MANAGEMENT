@@ -4,13 +4,15 @@
 
 [[2026-12-23 - Predictive Analytics Improvements]]: branch `predictive-improvements`, on top of `haven-ai-per-role`, no migration, merged to main with the Owner's go-ahead, not deployed. Next: deploy with the Owner's go-ahead, then a signed-in check after one daily run.
 
+## Serious room problems (main), live check fixes third round (merged)
+
+[[2026-12-23 - Serious Problems Block Rooms]]: branch `room-safety-rules`, on main, not deployed. Migration `20261223040000_serious_problem_blocks_room` is written, not applied. [[2026-12-23 - Manager Inspects After Repair]]: same branch, separate commit and migration `20261223050000`, provisional until the Owner chooses it.
+
+[[2026-12-23 - Live Check Fixes 3]]: merged to main (`e58770e3`), not deployed. Migration `20261223030000_group_request_follows_booking` is applied. Next: the Owner deploys.
+
 ## One HAVEN AI per role (main)
 
 [[2026-12-23 - HAVEN AI per Role]]: branch `haven-ai-per-role`, Owner and Manager, no migration, merged to main, not deployed. Next: deploy, then a signed-in check. Other roles and voice come later.
-
-## Live check fixes, third round (main)
-
-[[2026-12-23 - Live Check Fixes 3]]: branch `fix-live-check-3`, on main, not deployed. Migration `20261223030000_group_request_follows_booking` is written, not applied. Next: the Owner decides on deploying, on a second-person inspection rule, and on blocking a room when a serious issue is reported.
 
 ## Live check fixes, second round (main)
 

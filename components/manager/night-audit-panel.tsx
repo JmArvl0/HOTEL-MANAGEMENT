@@ -28,7 +28,7 @@ const CLOSE_CHECKS: Record<string, string> = {
   OPERATING_DAY_NOT_ACTIVE: "Operating-day tracking is not on yet.",
   UNRECONCILED_CASH_SHIFT: "A closed drawer still needs variance review in Drawer & Refund Review.",
   FOLIO_TOTAL_REVIEW: "A folio total looks different from its stay. Check it when you can.",
-  PENDING_INSPECTIONS: "Rooms are waiting for a Housekeeping inspection.",
+  PENDING_INSPECTIONS: "Rooms are waiting for a Manager inspection.",
   OPEN_HANDOVER_WORK: "Department follow-ups are still open.",
 };
 const closeCheck = (code: string) => CLOSE_CHECKS[code] ?? code.replaceAll("_", " ").toLowerCase();

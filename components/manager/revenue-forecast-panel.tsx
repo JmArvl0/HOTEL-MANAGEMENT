@@ -10,7 +10,7 @@ import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./forecast-workspace.module.css";
 
 const whole = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
-const compact = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
 const peso = (value: number | null | undefined) => value == null ? "—" : whole.format(value);
 const shortPeso = (value: number) => compact.format(value);
 

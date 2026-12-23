@@ -61,6 +61,7 @@ function Priorities({ data, navigate }: { data: CommandCenterData; navigate: Nav
     { label: "Critical maintenance", group: "Urgent", count: work?.criticalMaintenance, icon: Wrench, context: "Maintenance · Work orders", action: "Review orders", target: "maintenance" },
     { label: "Overdue guest requests", group: "Urgent", count: work?.overdueRequests, icon: Bell, context: "Front Desk · Housekeeping", action: "Review requests", target: "requests" },
     { label: "Awaiting your approval", group: "Decisions", count: data.approvals.data, icon: ClipboardCheck, context: "Manager decisions", action: "Review approvals", target: "approvals" },
+    { label: "Rooms to inspect", group: "Decisions", count: data.board.data?.toInspect, icon: ClipboardCheck, context: "Housekeeping · Not ready until you inspect", action: "Inspect rooms", target: "housekeeping" },
     { label: "Overdue housekeeping", group: "Follow-ups", count: work?.overdueHousekeeping, icon: BedDouble, context: "Housekeeping · Turnover tasks", action: "Review tasks", target: "housekeeping" },
     { label: "At or below reorder point", group: "Follow-ups", count: stock?.low, icon: Boxes, context: "Hotel supplies · Current stock", action: "Review stock", target: "stock" },
     { label: "Predicted shortages", group: "Follow-ups", count: shortageCount, icon: Package, context: "Next 3 days · Based on average use", action: "Review stock", target: "stock" },
@@ -164,6 +165,15 @@ export default function ManagerCommandCenter({ data, error, busy, agenda, outloo
     </> : busy && <p className="si-box hb-note">Loading hotel operations…</p>}
     {agenda.error && <Notice retry={retry}>Today’s agenda could not be updated.{today && " Showing the last successful agenda."}</Notice>}
     {today && today.today !== day && <Notice retry={retry}>The agenda and hotel snapshot cover different dates. Refresh to align them.</Notice>}
+    {today?.replaceRooms?.length ? <section className="si-box" aria-label="Rooms to replace">
+      <div className="si-heading"><h2>Rooms to replace ({today.replaceRooms.length})</h2></div>
+      <p className="hb-note">Maintenance blocked these rooms after they were assigned. Front Desk must choose another room.</p>
+      {today.replaceRooms.map(row => <div className="hb-row" key={row.id}>
+        <div className="hb-copy"><strong>{row.guestName}</strong><small>Room {row.roomNumber} · {row.reference}</small></div>
+        <span className="hb-status" data-tone="risk">{row.checkIn === today.today ? "Arrives today" : "Arrives " + monthDay.format(new Date(row.checkIn))}</span>
+        <button type="button" className="si-button" aria-label={"Open booking · " + row.guestName} onClick={() => onNavigate("arrivals", row.id)}>Open booking</button>
+      </div>)}
+    </section> : null}
     {today || data?.board.data ? <ManagerAgenda today={today} board={today && today.today !== day ? null : data?.board.data} navigate={onNavigate} />
       : agenda.busy && <p className="si-box hb-note">Loading today’s agenda…</p>}
     {outlook.error && <Notice retry={retry}>The week ahead is temporarily unavailable.{week && " Showing the last successful plan."}</Notice>}

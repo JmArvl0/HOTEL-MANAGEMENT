@@ -113,6 +113,12 @@ function overviewItems({ board, work, approvals, stock }: CommandCenterData, rol
     lines: [["Arrivals left today", count(day.arrivalRemaining)], ["Assigned room not ready", count(day.arrivalsNotReady)], ["No room assigned yet", count(day.arrivalsNoRoom)], ["Rooms ready now", count(day.ready)]],
     next: owner ? "The Manager and Housekeeping handle this. Step in if it does not go down." : "Ask Housekeeping to clean the arrival rooms first.",
   });
+  // Only the Manager inspects a room that comes back from a serious repair.
+  if (!owner && day?.toInspect && board.at) items.push({
+    id: "inspect", mark: String(day.toInspect), tone: "warn", verb: "Check", place: "housekeeping_tasks", at: board.at, source: "Room board",
+    fact: plural(day.toInspect, "room to inspect", "rooms to inspect"), context: "Not ready until you inspect",
+    lines: [["Waiting for you", count(day.toInspect)], ["Rooms ready now", count(day.ready)]], next: "Check the repair and the room, then pass it or send it back.",
+  });
   const now = work.data;
   if (!now) missed.push("Requests, repairs and cleaning");
   else {
@@ -137,7 +143,7 @@ function overviewItems({ board, work, approvals, stock }: CommandCenterData, rol
 }
 
 /** Money first, then decisions, then the day's work. The order is fixed, never an AI choice. */
-const ORDER = ["cash", "rates", "approvals", "rooms", "requests", "repairs", "cleaning", "refunds", "offers", "supplies"];
+const ORDER = ["cash", "rates", "approvals", "rooms", "inspect", "requests", "repairs", "cleaning", "refunds", "offers", "supplies"];
 
 export function buildAttention(role: AttentionRole, { overview, cash, decisions }: AttentionSources, at = new Date().toISOString()): Attention {
   const items: AttentionItem[] = [], missed: string[] = [];

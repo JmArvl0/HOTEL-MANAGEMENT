@@ -133,7 +133,7 @@ export async function buildExplainContext(type: ExplainType, focus?: string): Pr
       };
     }
     case "housekeeping": {
-      const forecast = forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today, inspectionRequired: inputs.inspectionRequired });
+      const forecast = forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today });
       const chosen = forecast.days.filter(day => !focus || day.date === focus);
       return {
         label, method: forecast.method,

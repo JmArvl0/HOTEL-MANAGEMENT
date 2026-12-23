@@ -11,7 +11,7 @@ import { firstTimeThisLogin, useAttention } from "./use-attention";
 import "./ask-bar.css";
 
 const ICONS: Record<string, React.ElementType> = {
-  cash: Banknote, refunds: RotateCcw, rates: Tag, offers: Tag, approvals: ClipboardCheck, rooms: BedDouble, requests: Bell, repairs: Wrench, cleaning: SprayCan, supplies: Package,
+  cash: Banknote, refunds: RotateCcw, rates: Tag, offers: Tag, approvals: ClipboardCheck, rooms: BedDouble, inspect: ClipboardCheck, requests: Bell, repairs: Wrench, cleaning: SprayCan, supplies: Package,
 };
 const SUGGESTIONS: Record<AttentionRole, string[]> = {
   owner: ["How is revenue this month?", "How busy is the next week?", "How accurate are the forecasts?"],

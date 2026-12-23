@@ -58,6 +58,7 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
         occupied, serviceable: serviceable.length, ready: [...states.values()].filter(state => state === "available").length,
         dirty: active.filter(room => ["dirty", "reclean_required"].includes(room.housekeeping) || room.status === "dirty").length,
         blocked: active.filter(isBlocked).length,
+        toInspect: active.filter(room => room.housekeeping === "inspection" && !isBlocked(room) && !["occupied", "reserved"].includes(room.status)).length,
         arrivalTotal: arrivals.length + reservations.filter(row => row.check_in === today && ["checked_in", "checked_out"].includes(row.status)).length,
         departureTotal: departures.length + reservations.filter(row => row.check_out === today && row.status === "checked_out").length,
         arrivalRemaining: arrivals.length, departureRemaining: departures.length, arrivals: arrivalEntries.slice(0, 5), departures: entries(departures).slice(0, 5),

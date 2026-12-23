@@ -74,7 +74,7 @@ export function ManagerAgenda({ today, board, navigate }: {
         : today.arrivals.slice(0, limit).map(row => {
           const notes = [...row.flags.map(flag => flag.instructions), row.notes, ...row.requests].filter(Boolean);
           const flags = row.flags.map(flag => flagNames[flag.type]);
-          const status = !row.hasRoom ? "Unassigned" : row.roomReady ? "Ready" : roomStatus.get(row.id) === "Blocked" ? "Blocked" : "Room not ready";
+          const status = !row.hasRoom ? "Unassigned" : row.roomReady ? "Ready" : row.roomBlocked ? "Replace room" : roomStatus.get(row.id) === "Blocked" ? "Blocked" : "Room not ready";
           return <Entry key={row.id} when={row.expectedArrival ? deskTime(row.expectedArrival) : "No time"} name={row.guestName}
             detail={[row.reference, row.roomNumber && "Room " + row.roomNumber, row.roomType].filter(Boolean).join(" · ")}
             status={status} risk={status !== "Ready"} action="Open booking" open={() => navigate(queue, row.id)}>

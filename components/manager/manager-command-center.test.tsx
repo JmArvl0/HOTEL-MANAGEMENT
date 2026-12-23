@@ -12,7 +12,7 @@ import ManagerCommandCenter from "./manager-command-center";
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const board = {
-  occupied: 39, serviceable: 50, ready: 8, dirty: 3, blocked: 2,
+  occupied: 39, serviceable: 50, ready: 8, dirty: 3, blocked: 2, toInspect: 0,
   arrivalTotal: 12, arrivalRemaining: 7, departureTotal: 9, departureRemaining: 4,
   arrivals: [
     { id: "r1", reference: "HVN-2847", time: "14:30", room: "506", readiness: "Room care needed", status: "confirmed" },
@@ -52,6 +52,16 @@ describe("ManagerCommandCenter", () => {
     expect(screen.getByText("Showing 2 of 7 remaining")).toBeTruthy();
     expect(screen.getByText("Room care needed")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open booking · HVN-2847" })).toBeTruthy();
+  });
+
+  it("lists bookings that need another room and opens the booking", () => {
+    const today = { today: "2026-12-08", now: "10:42", money: false, arrivals: [], departures: [], transfers: [], roomTypes: [],
+      replaceRooms: [{ id: "z", reference: "HVN-Z", guestName: "Rosa", roomNumber: "412", checkIn: "2026-12-10" }] } as FrontDeskToday;
+    const props = renderCenter({ agenda: { data: today, busy: false, error: false, at: now } as never });
+    const list = within(screen.getByRole("region", { name: "Rooms to replace" }));
+    expect(list.getByText("Arrives Dec 10")).toBeTruthy();
+    fireEvent.click(list.getByRole("button", { name: "Open booking · Rosa" }));
+    expect(props.onNavigate).toHaveBeenCalledWith("arrivals", "z");
   });
 
   it("ranks attention items with live counts and routes each row to its module", () => {

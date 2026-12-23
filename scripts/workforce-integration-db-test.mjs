@@ -107,15 +107,15 @@ try {
     const reservation=(await one("insert into reservations(guest_id,user_id,guest_name,room_id,room_number,room_type,check_in,check_out,status,total) values($1,$2,'QA Guest',$3,$4,$5,hotel_today()-1,hotel_today()+1,'checked_in',0) returning id",[flow.guest,flow.users.guest,room.id,room.number,flow.type])).id;
     await q("insert into invoices(reservation_id,guest_name,amount,paid,balance,status) values($1,'QA Guest',0,0,0,'paid')",[reservation]);
     await q("insert into reservation_room_assignments(reservation_id,room_id,check_in,check_out,status) values($1,$2,hotel_today()-1,hotel_today()+1,'active')",[reservation,room.id]);
-    await q("update rooms set status='occupied' where id=$1",[room.id]); await q("update hotel_operational_policies set housekeeping_inspection_required=true where key='default'");
+    await q("update rooms set status='occupied',manager_inspection_required=true where id=$1",[room.id]); await q("update hotel_operational_policies set housekeeping_inspection_required=true where key='default'");
     await call("front_desk_checkout",{p_reservation_id:reservation,p_staff_user_id:flow.users.front_desk});
     const t=await one("select * from housekeeping_tasks where source_type='checkout' and source_id=$1",[reservation]);
     assert.equal(t.status,"assigned"); assert.ok(t.assigned_user_id);
     assert.equal((await one("select housekeeping from rooms where id=$1",[room.id])).housekeeping,"dirty");
     await call("housekeeping_start_task",{p_task_id:t.id,p_staff_user_id:t.assigned_user_id});
-    await call("housekeeping_complete_task",{p_task_id:t.id,p_checklist:{bed_and_linen:true,bathroom:true,amenities:true,safety_check:true},p_notes:"QA cleaned",p_staff_user_id:t.assigned_user_id});
+    await call("housekeeping_complete_task",{p_task_id:t.id,p_checklist:{bed_and_linen:true,bathroom:true,trash:true,amenities:true,damage_found:false},p_notes:"QA cleaned",p_staff_user_id:t.assigned_user_id});
     assert.equal((await one("select housekeeping from rooms where id=$1",[room.id])).housekeeping,"inspection");
-    await call("housekeeping_inspect_task",{p_task_id:t.id,p_result:"passed",p_reason:null,p_idempotency_key:randomUUID(),p_staff_user_id:t.assigned_user_id});
+    await call("housekeeping_inspect_task",{p_task_id:t.id,p_result:"passed",p_reason:null,p_idempotency_key:randomUUID(),p_staff_user_id:flow.users.manager});
     const state=await one("select status,housekeeping from rooms where id=$1",[room.id]); assert.equal(state.status,"available"); assert.equal(state.housekeeping,"clean");
   });
   await test("staff can read only own evidence and cannot write integration state",async()=>{

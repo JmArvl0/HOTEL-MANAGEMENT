@@ -14,7 +14,7 @@ The Owner asked for these before any merge.
 - [[Decisions]] D-048.
 
 ## Checked
-- Full suite 4,276 tests, typecheck, lint on touched files, production build.
+- Full suite 4,306 tests on the code merged with main, typecheck, lint on touched files, production build.
 - All eight views with sample data at 375, 1024 and 1360 px, dark at 375 and 1360, long names and failed requests.
 
 ## Not checked

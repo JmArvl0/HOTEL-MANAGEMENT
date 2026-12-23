@@ -45,6 +45,11 @@ describe("what needs the Owner", () => {
 });
 
 describe("what needs the Manager", () => {
+  it("asks only the Manager to inspect rooms back from a serious repair", () => {
+    const sources = { overview: overview({ board: { toInspect: 2 } }), cash: cash(), decisions: null };
+    expect(buildAttention("manager", sources).items).toMatchObject([{ id: "inspect", place: "housekeeping_tasks", fact: "2 rooms to inspect" }]);
+    expect(ids(buildAttention("owner", { ...sources, decisions: decisions() }))).toEqual([]);
+  });
   it("opens the Manager's own pages and asks to act, not to watch", () => {
     const result = buildAttention("manager", { overview: overview({ board: { arrivalsNotReady: 1 }, work: { overdueRequests: 1, criticalMaintenance: 2, overdueHousekeeping: 1 } }), cash: cash([drawer()]), decisions: null });
     expect(result.items.map(({ id, place, verb }) => [id, place, verb])).toEqual([
