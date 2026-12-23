@@ -3,7 +3,9 @@
 ## Live check fixes, third round (2026-12-23)
 
 Branch `fix-live-check-3`, pushed, NOT merged or deployed. Fixes the inspection and ready-room counts, the `HVN-` number in Operational
-Handover, the look of `/breakfast-service`, and Scan QR, the AI button and dark captions on phones. No migration.
+Handover, the look of `/breakfast-service`, and Scan QR, the AI button and dark captions on phones. A second batch fixes guest
+findings: requests of a cancelled room in a several-room booking, My Stay times, dark filter dropdowns, and a missing space.
+Migration `20261223030000_group_request_follows_booking` is written and NOT applied; the code works with or without it.
 Next: the Owner's go-ahead to merge and deploy, and two policy choices on inspections. Details: [[2026-12-23 - Live Check Fixes 3]].
 
 ## Live check fixes, second round (2026-12-23)

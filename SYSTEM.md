@@ -665,8 +665,7 @@ optionally only some weekdays or room types. Governance matches promo codes: Man
 - Screens: Promos & Stay Rules (`booking-rules-panel.tsx`), on the shared `approval-panel.tsx` and
   `approval-form.tsx`. DB test: `scripts/stay-rules-db-test.mjs`.
 
-**Several rooms in one booking** (plan Task 28, migration `20261223020000_multi_room_booking`, not applied yet; apply it
-before deploying this code, because reads select the new columns). One reservation per room stays the rule, so check-in,
+**Several rooms in one booking** (plan Task 28, migration `20261223020000_multi_room_booking`). One reservation per room stays the rule, so check-in,
 room moves, folio, checkout, night audit and refunds are unchanged. `booking_groups` (reference `HVG-...`) links them, with
 `booking_group_id` and `group_position` on `booking_holds` and `reservations`.
 - **Limits:** 2 to 4 rooms (`booking_group_max_rooms()`, `MAX_GROUP_ROOMS`), same dates. The single-room limit of 3 holds
@@ -682,6 +681,10 @@ room moves, folio, checkout, night audit and refunds are unchanged. `booking_gro
 - **Cancel:** `cancel_booking_group` cancels chosen rooms or all of them in one transaction, each under its own policy and
   refund. Unpaid online rooms share a payment, so they are only cancelled together (`GROUP_PAYMENT_PENDING`).
 - **First room only:** special requests and the ride. The arrival time is copied to every room.
+- **Requests after a cancellation** (migration `20261223030000_group_request_follows_booking`, NOT applied yet): when a room is
+  cancelled, its notes and the checkout requests nobody has reviewed move to the next booked room. With no room left, and for
+  requests made for the cancelled room itself, unreviewed requests become `withdrawn`. This also covers single-room bookings.
+  Reviewed requests and the ride stay where they are. Bookings cancelled before the migration are not changed.
 - **Screens:** `/booking/several-rooms` shows the real rooms by floor (`lib/group-offer.ts`), ready-made choices and guest
   spread (`lib/room-fit.ts`), then a receipt with one stub per room and one pass per room. Staff see one door per room in the
   reservation detail (`rooms-booked-together.tsx`). DB test: `scripts/multi-room-booking-db-test.mjs`.

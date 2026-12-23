@@ -6,7 +6,7 @@ import { formatStayRange, getCustomerOverview, guestFolioAmounts } from "@/lib/c
 import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { emailConfigured } from "@/lib/email";
 import { ReceiptAction } from "@/components/customer/receipt-action";
-import { getOperationalPolicy, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
+import { displayTime, getOperationalPolicy, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
 import { groupHeldRooms, groupListText, roomCount, sumPesos } from "@/lib/group-booking";
 import { roomPrimary } from "@/lib/room-images";
 import { requestLabel } from "@/lib/request-options";
@@ -46,7 +46,7 @@ export default async function CustomerOverviewPage() {
       status: inHouse ? "Checked in" : "Confirmed",
       roomNumber: inHouse ? stay.room_number : null,
       checkIn: stay.check_in, checkOut: stay.check_out,
-      arrivalTime: times.checkInTime, departureTime: times.checkOutTime,
+      arrivalTime: displayTime(times.checkInTime), departureTime: displayTime(times.checkOutTime),
       arrivalDays: inHouse ? undefined : calculateNights(hotelToday(), stay.check_in),
       nights: calculateNights(stay.check_in, stay.check_out),
       detailsHref: detailHref, requestsHref,

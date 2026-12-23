@@ -14,7 +14,7 @@ export function HeldStayHeader({ title, expiresAt, recoveryUrl, roomType, roomNu
       <h1>{title}</h1>
       <HoldCountdown expiresAt={expiresAt} recoveryUrl={recoveryUrl} />
       <a className="held-stay-jump" href="#stay-summary">
-        <span>{roomType}{roomNumber && ` · Room ${roomNumber}`}</span>
+        <span>{roomType}{roomNumber && ` · Room ${roomNumber}`}</span>{" "}
         <span>View stay <ArrowDown size={15} aria-hidden="true" /></span>
       </a>
     </header>

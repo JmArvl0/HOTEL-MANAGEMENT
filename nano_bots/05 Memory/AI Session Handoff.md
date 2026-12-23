@@ -2,7 +2,7 @@
 
 ## Live check fixes, third round (pushed branch)
 
-[[2026-12-23 - Live Check Fixes 3]]: branch `fix-live-check-3`, no migration, not merged. Next: the Owner decides on merging, on a second-person inspection rule, and on blocking a room when a serious issue is reported.
+[[2026-12-23 - Live Check Fixes 3]]: branch `fix-live-check-3`, not merged. Migration `20261223030000_group_request_follows_booking` is written, not applied. Next: the Owner decides on merging, on a second-person inspection rule, and on blocking a room when a serious issue is reported.
 
 ## Live check fixes, second round (pushed branch)
 

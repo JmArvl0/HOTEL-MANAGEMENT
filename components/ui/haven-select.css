@@ -23,8 +23,7 @@
 
 .theme-light,
 .theme-light .app-shell,
-.theme-light .customer-shell,
-.customer-shell:not(.dark) {
+.theme-light .customer-shell {
   --select-bg: #ffffff;
   --select-border: #d1d5db;
   --select-border-hover: #9ca3af;
@@ -39,6 +38,7 @@
 }
 
 html:not(.theme-light) .app-shell,
+html:not(.theme-light) .customer-shell,
 .dark,
 .dark .app-shell,
 .dark .customer-shell,
