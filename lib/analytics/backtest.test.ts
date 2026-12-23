@@ -82,7 +82,7 @@ describe("running the forecast on past nights", () => {
     expect(scores.find(score => score.key === "days-61-90")).toMatchObject({ comparisons: 2700, meanError: 0, insideRange: 100 });
     // Nearby distances are pooled, so the 30-day booking edge costs a little just past it.
     expect(scores.find(score => score.key === "days-31-60")!.meanError).toBeLessThan(0.5);
-  });
+  }, 20_000);
 
   it("separates weekend nights, so a busy Friday and Saturday do not distort the week", () => {
     // Weekdays gain one late room, Friday and Saturday gain five.

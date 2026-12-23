@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { ArrowRight, ChartNoAxesCombined, Download, RotateCcw } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { BASELINE_VERSION, MIN_MATCHED_PAIRS, scoreForecasts, type EvaluationMetric, type EvaluationRow } from "@/lib/analytics/evaluation";
 import { FORECAST_LEADS } from "@/lib/analytics/occupancy";
 import { shiftDate } from "@/lib/analytics/types";
-import { ForecastCard, ForecastLegend, ForecastTooltip } from "./forecast-workspace";
+import { ForecastCard } from "./forecast-workspace";
 import styles from "./forecast-evaluation-panel.module.css";
 import workspace from "./forecast-workspace.module.css";
 
@@ -81,8 +81,8 @@ function useForecastEvidence(metric: EvaluationMetric, rangeQuery: string, snaps
   return { data: loading ? null : result.data, loading };
 }
 
-export function ForecastAccuracyPreview({ metric, description, snapshotAt, inventory, onOpen, chart = false, title = "Forecast Accuracy" }: {
-  metric: EvaluationMetric; description: string; snapshotAt: string | null; inventory?: { itemId: string; unit: string }; onOpen: () => void; chart?: boolean; title?: string;
+export function ForecastAccuracyPreview({ metric, description, snapshotAt, inventory, onOpen, title = "Forecast Accuracy" }: {
+  metric: EvaluationMetric; description: string; snapshotAt: string | null; inventory?: { itemId: string; unit: string }; onOpen: () => void; title?: string;
 }) {
   const { data, loading } = useForecastEvidence(metric, "days=30", snapshotAt);
   const selectedRows = data?.rows.filter(row => (row.leadDays ?? 1) === (metric === "inventory" ? 3 : 1) && (!inventory || (row.itemId === inventory.itemId && row.unit === inventory.unit))) ?? [];
@@ -90,11 +90,11 @@ export function ForecastAccuracyPreview({ metric, description, snapshotAt, inven
   const rows = selectedRows.filter(row => row.modelVersion === modelVersion);
   const scores = scoreForecasts(rows);
   const errorUnit = metric === "occupancy" ? "pp" : rows[0]?.unit ?? "";
-  const summary = <div>
+  return <ForecastCard title={title} description={description}>
     {loading ? <p className={workspace.description}>Loading saved comparisons…</p> : !data
       ? <p className={workspace.description}>Saved comparisons are unavailable.</p>
       : data.databaseMode === "demo" ? <p className={workspace.description}>No saved forecast comparisons in this demo.</p>
-      : <><p className={workspace.description}>{modelVersion ? `Saved model ${modelVersion} · ${metric === "inventory" ? "3-day window" : "1 day ahead"}` : "No saved model results in this period."}</p><dl className={workspace.facts}>
+      : <>{!modelVersion && <p className={workspace.description}>No saved model results in this period.</p>}<dl className={workspace.facts}>
           <div><dt>Matched in the last 30 days</dt><dd>{scores.observations}</dd></div>
           {scores.observations >= MIN_MATCHED_PAIRS ? <>
             <div><dt>HAVEN average error</dt><dd>{fmt(scores.meanError, errorUnit)}</dd></div>
@@ -105,32 +105,11 @@ export function ForecastAccuracyPreview({ metric, description, snapshotAt, inven
     <button className={workspace.textButton} type="button" onClick={onOpen}>
       <ChartNoAxesCombined size={15} aria-hidden="true" /> View saved comparisons <ArrowRight size={15} aria-hidden="true" />
     </button>
-  </div>;
-  return <ForecastCard title={title} description={description}>
-    {chart && rows.some(row => row.actual != null) ? <div className={workspace.split}>
-      <div>
-        <div className={workspace.evidenceChart}>
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={rows.slice(-14)} accessibilityLayer>
-              <CartesianGrid stroke="var(--forecast-grid)" strokeDasharray="3 4" vertical={false} />
-              <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={18} axisLine={false} tickLine={false} />
-              <YAxis width={46} unit={rows[0]?.unit || ""} axisLine={false} tickLine={false} />
-              <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
-                content={props => <ForecastTooltip {...props} units={rows[0]?.unit ?? ""} />} />
-              <Line dataKey="actual" name="Actual" stroke="var(--forecast-hours)" strokeWidth={2} isAnimationActive={false} />
-              <Line dataKey="predicted" name="HAVEN forecast" stroke="var(--forecast-actual)" strokeWidth={2} isAnimationActive={false} />
-              <Line dataKey="baseline" name="7-day average" stroke="var(--forecast-projection)" strokeDasharray="4 4" dot={false} isAnimationActive={false} />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <ForecastLegend items={[{ label: "Actual", series: "hours" }, { label: "HAVEN forecast", series: "actual" }, { label: "7-day average", series: "expected" }]} />
-      </div>
-      {summary}
-    </div> : summary}
   </ForecastCard>;
 }
 
-export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initialMetric = "occupancy", initialItem }: {
+export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initialMetric = "occupancy", initialItem, action }: {
+  action?: ReactNode;
   snapshotAt: string | null; reportRange?: { from: string; through: string }; initialMetric?: EvaluationMetric; initialItem?: string;
 }) {
   const filterId = useId();
@@ -174,9 +153,8 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
   return (
     <article className={`${styles.panel} insights-tabpanel`} role={reportRange ? "region" : "tabpanel"} id="forecast-panel-evaluation" aria-label={reportRange ? "Forecast Accuracy" : undefined} aria-labelledby={reportRange ? undefined : "forecast-tab-evaluation"} tabIndex={0}>
       <header className={styles.header}>
-        <div>
-          <h3>Forecast Accuracy</h3>
-        </div>
+        <h3>Forecast Accuracy</h3>
+        {action}
         <button type="button" className="btn btn-soft" disabled={!rows.length} onClick={() => data && exportEvidence(rows, metric, data)}><Download size={16} aria-hidden="true" /> Export CSV</button>
       </header>
 
@@ -216,7 +194,6 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
             ? "A smaller average error means a closer forecast."
             : `A head-to-head score requires at least ${MIN_MATCHED_PAIRS} matched forecasts.`}</p>
         </div>
-        <p className={styles.note}>Last saved forecast batch {snapshotAt ? stamp.format(new Date(snapshotAt)) : "unavailable"} · Latest matched actual {latestActual ? stamp.format(new Date(latestActual)) : "unavailable"} · Manila time</p>
         {excluded.length > 0 && <p className={styles.note}>{["Forecast unavailable", "Actual unavailable", "Baseline unavailable"].map(reason =>
           [reason, excluded.filter(row => row.exclusion === reason).length] as const).filter(([, count]) => count > 0)
           .map(([reason, count]) => `${count} ${reason.toLowerCase()}`).join(" · ")}</p>}
@@ -238,8 +215,8 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartRows} margin={{ top: 10, right: 12, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} stroke="var(--fe-line)" />
-                <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={35} tick={{ fill: "var(--fe-muted)", fontSize: 14 }} tickLine={false} axisLine={false} />
-                <YAxis tick={{ fill: "var(--fe-muted)", fontSize: 14 }} tickLine={false} axisLine={false} width={38} domain={metric === "occupancy" ? [0, 100] : [0, "auto"]} />
+                <XAxis dataKey="targetDate" tickFormatter={fmtDay} minTickGap={35} tick={{ fill: "var(--fe-muted)", fontSize: 12 }} tickLine={false} axisLine={false} />
+                <YAxis tick={{ fill: "var(--fe-muted)", fontSize: 12 }} tickLine={false} axisLine={false} width={38} domain={metric === "occupancy" ? [0, 100] : [0, "auto"]} />
                 <Tooltip labelFormatter={fmtDay} formatter={(value: number) => fmt(value, unit)} contentStyle={{ background: "var(--fe-surface)", borderColor: "var(--fe-line)", color: "var(--fe-ink)" }} />
                 {SERIES.map(series => <Line key={series.key} dataKey={series.key} name={series.label} stroke={`var(--fe-${series.key})`} strokeDasharray={series.dash}
                   strokeWidth={2} dot={rows.filter(row => row[series.key] !== null).length <= 2 ? { r: 4 } : false} activeDot={{ r: 4 }} connectNulls={false} isAnimationActive={false} />)}
@@ -250,6 +227,7 @@ export default function ForecastEvaluationPanel({ snapshotAt, reportRange, initi
 
         <details className={styles.details}>
           <summary>Forecast records <span>{rows.length}</span></summary>
+          <p className={styles.note}>Last saved forecast batch {snapshotAt ? stamp.format(new Date(snapshotAt)) : "unavailable"} · Latest matched actual {latestActual ? stamp.format(new Date(latestActual)) : "unavailable"} · Manila time</p>
           {enoughEvidence && <p className={styles.scope}>MAPE {fmt(scores.percentageError, "%")} · {scores.percentageObservations} nonzero results · {scores.zeroActuals} zero results</p>}
           <div className={styles.tableScroll} tabIndex={0} role="region" aria-label="Forecast comparison records">
             <table>

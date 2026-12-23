@@ -7,7 +7,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Activity, BedDouble, CalendarDays, ChartNoAxesCombined, Clock, ClipboardCheck, ClipboardList, DoorOpen, ListOrdered, RefreshCw, Sparkles, Target, TriangleAlert } from "lucide-react";
+import { Activity, BedDouble, CalendarDays, Clock, ClipboardCheck, RefreshCw, Sparkles } from "lucide-react";
 import { usePrefersReducedMotion } from "@/lib/motion/reduced-motion";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { Modal } from "@/components/ui";
@@ -31,7 +31,7 @@ import type { OccupancyDay } from "@/lib/analytics/occupancy";
 import type { HousekeepingDayForecast } from "@/lib/analytics/housekeeping";
 import type { InventoryForecast, InventoryRisk } from "@/lib/analytics/inventory";
 import { maintenanceRiskKey, maintenanceTrend, type MaintenanceRisk } from "@/lib/analytics/maintenance";
-import { FORECAST_TABS, ForecastLegend, ForecastTimeline, QuantityBar, ForecastCard, ForecastHeader, ForecastMetrics, ForecastQuality, forecastPeriod, type ForecastTab } from "./forecast-workspace";
+import { FORECAST_TABS, ForecastLegend, ForecastTimeline, QuantityBar, ForecastCard, ForecastChoice, ForecastHeader, ForecastMetrics, ForecastQuality, forecastPeriod, type ForecastTab } from "./forecast-workspace";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./forecast-workspace.module.css";
 
@@ -115,14 +115,11 @@ function EventNote({ day, events }: { day: OutlookDay; events: HotelEvent[] }) {
   return <p className={styles.range}><strong>{events.map(eventLabel).join(", ")}.</strong> {effect}</p>;
 }
 
-function ExplainButton({ type, onExplain, busy, allowed }: { type: string; onExplain: (type: string) => void; busy: boolean; allowed: boolean }) {
-  if (!allowed) return null;
-  return (
-    <button type="button" className="btn btn-soft btn-sm" onClick={() => onExplain(type)} disabled={busy}>
-      <Sparkles size={14} aria-hidden="true" /> {busy ? "Preparing explanation…" : "Explain with Gemini"}
-    </button>
-  );
-}
+/** Says which past nights the standard estimate was learned from. */
+const nightBasis = (day: OutlookDay) => day.confidence !== "standard" ? `Learned from ${day.basisObservations} similar past nights.`
+  : day.basisNights === "weekend" ? `Learned from ${day.basisObservations} past Friday and Saturday nights.`
+    : day.basisNights === "weekday" ? `Learned from ${day.basisObservations} past Sunday to Thursday nights.`
+      : `Learned from ${day.basisObservations} past nights. There are too few nights of the same kind to separate weekends yet.`;
 
 function ExplanationCard({ explanation, onClose }: { explanation: Explanation; onClose: () => void }) {
   return (
@@ -259,7 +256,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   const supplies = risksOnly ? attentionItems : inventoryRows;
   const inventoryPage = useTablePagination(supplies, inventoryPageSize);
 
-  if (loading) return <div role="status"><p>Preparing Haven Outlook…</p><div aria-hidden="true"><HavenSkeletonCard hasHeader /></div></div>;
+  if (loading) return <div role="status"><p>Preparing forecasts…</p><div aria-hidden="true"><HavenSkeletonCard hasHeader /></div></div>;
   if (error) return <div className="insights-state insights-state-error" role="alert"><Activity size={24} /><h3>Predictions unavailable</h3><p>{error}</p><button type="button" className="btn btn-soft" onClick={() => { setLoading(true); void load(); }}>Try again</button></div>;
   if (!data || !allowedTabs.length) return <p role="status">No forecast views available.</p>;
 
@@ -286,6 +283,9 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   const priorityNight = overbookedDay ?? tightest;
   const occupancyPeriod = forecastPeriod(outlookDays[0]?.date, outlookDays.at(-1)?.date);
   const nightCount = `${outlookDays.length} ${outlookDays.length === 1 ? "night" : "nights"}`;
+  const explainButton = (focus?: string) => canExplain ? <button type="button" className={styles.textButton} onClick={() => explain(activeForecastTab, focus)} disabled={explaining}>
+    <Sparkles size={14} aria-hidden="true" /> {explaining ? "Preparing explanation…" : "Explain with Gemini"}
+  </button> : null;
   const calendarAvailable = onOpenCalendar && destinations.includes("room_rack") && destinations.includes("reservations");
   const busiest = [...housekeepingRows].sort((a, b) => b.totalTasks - a.totalTasks)[0];
   const hasWork = busiest && busiest.totalTasks > 0;
@@ -296,7 +296,6 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   const selectedIssue = maintenanceRows.find(issue => maintenanceRiskKey(issue) === maintenanceIssue) ?? maintenanceRows[0];
   const frequency = selectedIssue && frequencyComparison(selectedIssue, data.maintenance.today);
   const weeklyOrders = data.maintenance.history ?? [];
-  const highIssue = maintenanceRows.find(issue => issue.risk === "high");
   const itemsWithoutEstimate = data.inventory.items.filter(item => item.predictedConsumption === null).length;
   const history = data.occupancy.history ?? [];
   const hasActualOccupancy = history.some(day => day.percent !== null);
@@ -318,15 +317,10 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   return (
     <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab}>
       <header className={`insights-title ${styles.mast}`}>
-        <div><small>Predictive Analytics</small><h1>Haven Outlook</h1></div>
+        <h1>Predictive Analytics</h1>
         <div className={`page-header-actions ${styles.freshness}`}>
-          <div>
-            <strong>{data.databaseMode === "demo" ? "Demo outlook" : data.databaseMode === "supabase" ? "Live forecast calculated" : "Calculated"} · {fmtStamp(data.generatedAt)} Manila</strong>
-            {data.databaseMode !== "demo" && <small>
-              {data.snapshotUnavailable ? "Saved forecast status is unavailable." : data.lastSnapshotAt
-                ? `Last saved forecast · ${fmtStamp(data.lastSnapshotAt)} Manila` : "No saved forecast available."}
-            </small>}
-          </div>
+          <small>{data.databaseMode === "demo" ? "Demo outlook" : data.databaseMode === "supabase" ? "Live forecast calculated" : "Calculated"} · {fmtStamp(data.generatedAt)}
+            {data.databaseMode !== "demo" && (data.snapshotUnavailable ? " · Saved forecast status is unavailable" : !data.lastSnapshotAt && " · No saved forecast yet")}</small>
           {canRefreshForecasts(role) && <button type="button" className={styles.textButton} onClick={refresh} disabled={refreshing}>
             <RefreshCw size={15} aria-hidden="true" />{refreshing ? "Refreshing…" : "Refresh predictions"}
           </button>}
@@ -342,16 +336,16 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
       {toast && <p className="insights-toast" role="status">{toast}</p>}
 
       <div className={styles.tabs} role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
-        {allowedTabs.map(({ key, label: tabLabel, icon: TabIcon }) => (
-          <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} className={activeForecastTab === key ? "active" : ""} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{tabLabel}</button>
+        {allowedTabs.map(({ key, label: tabLabel, short, icon: TabIcon }) => (
+          <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" aria-label={tabLabel} id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} className={activeForecastTab === key ? "active" : ""} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{short}</button>
         ))}
       </div>
 
       {allowedTabs.filter(tab => tab.key !== activeForecastTab).map(tab => <div key={tab.key} id={`forecast-panel-${tab.key}`} hidden />)}
       {activeForecastTab === "occupancy" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-occupancy" aria-labelledby="forecast-tab-occupancy" tabIndex={0}>
-          <ForecastHeader view="occupancy" title="Occupancy Forecast" period={outlookDays.length ? `${occupancyPeriod} · ${nightCount}${outlookDays[0].date === data.occupancy.today ? " including today" : ""}` : occupancyPeriod}>
-            <ExplainButton allowed={canExplain && selectedOccupancy?.confidence !== "less_certain" && selectedOccupancy?.confidence !== "rough"} type="occupancy" onExplain={type => explain(type, selectedOccupancy?.date)} busy={explaining} />
+          <ForecastHeader title="Occupancy Forecast" period={outlookDays.length ? `${occupancyPeriod} · ${nightCount}${outlookDays[0].date === data.occupancy.today ? " including today" : ""}` : occupancyPeriod}>
+            {selectedOccupancy?.confidence === "standard" && explainButton(selectedOccupancy.date)}
           </ForecastHeader>
           {outlookDays.length === 0 ? <p role="status" className={styles.unavailable}>No hotel nights were returned for this outlook.</p> :
             !outlookDays.some(day => day.totalRooms > 0) ? <p role="status" className={styles.unavailable}>No active room capacity is available for this outlook.</p> : <>
@@ -380,11 +374,12 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
               }}>View supply risks ({attentionItems.length})</button>}
           </div>
           <ForecastMetrics metrics={[
-            { label: "Already booked today", value: occupancyToday?.totalRooms ? percent(occupancyToday.knownOccupancyPct) : "—", detail: occupancyToday ? `${occupancyToday.knownOccupied} of ${occupancyToday.totalRooms} rooms` : "Hotel-wide", icon: BedDouble },
-            { label: "Expected tomorrow", value: percent(occupancyTomorrow?.predictedOccupancyPct), detail: occupancyTomorrow ? fmtDay(occupancyTomorrow.date) : "No estimate available", icon: CalendarDays },
-            { label: "Average expected", value: percent(averageExpected), detail: predictedDays.length ? `Across ${predictedDays.length} estimated ${predictedDays.length === 1 ? "night" : "nights"}` : "No estimates yet", icon: ChartNoAxesCombined },
-            { label: "Forecast coverage", value: `${predictedDays.length} of ${outlookDays.length}`, detail: "Nights with estimates", icon: Target }
+            { label: "Already booked today", value: occupancyToday?.totalRooms ? percent(occupancyToday.knownOccupancyPct) : "—", detail: occupancyToday ? `${occupancyToday.knownOccupied} of ${occupancyToday.totalRooms} rooms` : "Hotel-wide" },
+            { label: "Expected tomorrow", value: percent(occupancyTomorrow?.predictedOccupancyPct), detail: occupancyTomorrow ? fmtDay(occupancyTomorrow.date) : "No estimate available" },
+            { label: "Average expected", value: percent(averageExpected), detail: predictedDays.length ? `${predictedDays.length} of ${nightCount} estimated` : "No estimates yet" }
           ]} />
+          <div className={styles.split}>
+          <div className={styles.view}>
           {selectedOccupancy && <section className={styles.nightReview} aria-label="Hotel night availability">
             <OutlookNights days={outlookDays} today={data.occupancy.today} selected={selectedOccupancy.date} onSelect={setOccupancyDate} />
             <div className={styles.selectedNight}>
@@ -396,8 +391,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                     : "Availability not reported"}
                 </h3>
                 {selectedOccupancy.totalRooms > 0 && <>
-                  <p>{selectedOccupancy.knownOccupied} of {selectedOccupancy.totalRooms} rooms are already booked.</p>
-                  <p>{selectedOccupancy.predictedOccupancyPct !== undefined
+                  <p>{selectedOccupancy.knownOccupied} of {selectedOccupancy.totalRooms} rooms are already booked. {selectedOccupancy.predictedOccupancyPct !== undefined
                     ? `HAVEN expects ${selectedOccupancy.predictedOccupied ?? "—"} ${selectedOccupancy.predictedOccupied === 1 ? "room" : "rooms"} to be occupied (${selectedOccupancy.predictedOccupancyPct}%).`
                     : "HAVEN needs more saved booking snapshots and closed nights to estimate occupancy."}</p>
                   {selectedOccupancy.lowPct !== undefined && selectedOccupancy.highPct !== undefined && <p className={styles.range}>
@@ -407,6 +401,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                 </>}
               </div>
               <div className={styles.nightActions}>
+                {selectedOccupancy.totalRooms > 0 && <ForecastQuality value={selectedOccupancy.dataQuality} basis={nightBasis(selectedOccupancy)} />}
                 {(isLongRange || outlookDays.length > 8) && <label className={styles.control}>View a hotel night
                   <select value={selectedOccupancy.date} onChange={event => setOccupancyDate(event.target.value)}>
                     {outlookDays.map(day => <option key={day.date} value={day.date}>{fmtDay(day.date)}</option>)}
@@ -418,14 +413,10 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                   </button>}
               </div>
             </div>
-            {selectedOccupancy.totalRooms > 0 &&
-              <ForecastQuality value={selectedOccupancy.dataQuality} basis={selectedOccupancy.confidence === "standard" ? `${selectedOccupancy.basisObservations} matched booking snapshots.` : `${selectedOccupancy.basisObservations} similar past nights.`} />}
           </section>}
-          <div className={styles.split}>
-            <ForecastCard title={`Occupancy outlook · ${nightCount}`} description={low ? `Lowest estimate ${low.expected}% on ${fmtDay(low.date)}` : undefined}>
-              {canViewLongRange(role) && <div className={styles.horizons} role="group" aria-label="Hotel nights including today">
-                {([null, ...LONG_RANGE_HORIZONS] as const).map(option => <button key={option ?? 7} type="button" aria-pressed={horizon === option} onClick={() => setHorizon(option)}>{(option ?? 7) + 1} nights</button>)}
-              </div>}
+            <ForecastCard title={`Occupancy outlook · ${nightCount}`} description={low ? `Lowest estimate ${low.expected}% on ${fmtDay(low.date)}` : undefined}
+              action={canViewLongRange(role) && <ForecastChoice label="Hotel nights including today" value={horizon ?? 7} onChange={option => setHorizon(option === 7 ? null : option)}
+                options={([7, ...LONG_RANGE_HORIZONS] as const).map(option => ({ value: option, label: `${option + 1} nights` }))} />}>
               {horizon !== null && longRange.loading && <p className={styles.description} role="status">Working out the next {horizon} days…</p>}
               {horizon !== null && !longRange.loading && !isLongRange && <p className={styles.description} role="alert">The {horizon}-day outlook couldn’t load. Showing the standard outlook.</p>}
               {outlookDays.some(day => day.totalRooms) ? <ForecastTimeline data={chartData} actualLabel="Recorded occupancy" expectedLabel="Expected occupancy" today={data.occupancy.today} unit="%" maximum={100} focusDate={selectedOccupancy?.date} animated={chartAnimated} events={chartEvents} />
@@ -458,6 +449,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                 </div>
               </details>
             </ForecastCard>
+            </div>
             <div className={styles.rail}>
               {canViewLongRange(role) && <ForecastArrivalsCard day={selectedOccupancy} summary={longRange.outlook?.arrivals ?? null} loading={longRange.loading} />}
               {canManageHotelEvents(role) && <HotelEventsCard list={hotelEvents} today={data.occupancy.today} onChanged={() => { hotelEvents.reload(); setEventChanges(current => current + 1); void load(); }} />}
@@ -470,21 +462,21 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
 
       {activeForecastTab === "rates" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-rates" aria-labelledby="forecast-tab-rates" tabIndex={0}>
-          <PredictivePricingPanel key={data.generatedAt} snapshotAt={data.lastSnapshotAt} canPropose={canProposePredictiveRates(role)} onAccuracy={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />
+          <PredictivePricingPanel key={data.generatedAt} snapshotAt={data.lastSnapshotAt} canPropose={canProposePredictiveRates(role)} explain={explainButton} onAccuracy={canSeeAccuracy ? () => viewAccuracy("occupancy") : undefined} />
         </article>
       )}
 
       {activeForecastTab === "revenue" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-revenue" aria-labelledby="forecast-tab-revenue" tabIndex={0}>
-          <RevenueForecastPanel refreshKey={data.generatedAt} animated={chartAnimated} />
+          <RevenueForecastPanel refreshKey={data.generatedAt} animated={chartAnimated} explain={explainButton} />
         </article>
       )}
 
       {activeForecastTab === "housekeeping" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-housekeeping" aria-labelledby="forecast-tab-housekeeping" tabIndex={0}>
-          <ForecastHeader view="housekeeping" title="Housekeeping Workload Forecast"
+          <ForecastHeader title="Housekeeping Workload Forecast"
             period={forecastPeriod(housekeepingRows[0]?.date, housekeepingRows.at(-1)?.date)}>
-            <ExplainButton allowed={canExplain} type="housekeeping" onExplain={explain} busy={explaining} />
+            {explainButton()}
           </ForecastHeader>
           {(housekeepingToday || hasWork) && <div className={styles.brief}>
             {hasWork && <div>
@@ -501,11 +493,12 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
               </button>}
           </div>}
           {staffingDay && <ForecastMetrics metrics={[
-            { label: "Room cleans", value: staffingDay.checkoutCleans + staffingDay.stayoverServices, detail: fmtDay(staffingDay.date), icon: BedDouble },
-            { label: "Estimated work hours", value: fixed(staffingDay.estimatedLaborHours, "h"), detail: fmtDay(staffingDay.date), icon: Clock },
-            { label: "Average timed task", value: fixed(staffingDay.meanTaskMinutes, "min"), detail: "Recorded task duration", icon: Activity },
-            { label: "Expected inspections", value: staffingDay.inspections, detail: fmtDay(staffingDay.date), icon: ClipboardCheck }
+            { label: "Room cleans", value: staffingDay.checkoutCleans + staffingDay.stayoverServices, detail: fmtDay(staffingDay.date) },
+            { label: "Estimated work hours", value: fixed(staffingDay.estimatedLaborHours, "h"), detail: fmtDay(staffingDay.date) },
+            { label: "Average timed task", value: fixed(staffingDay.meanTaskMinutes, "min"), detail: "Recorded task duration" },
+            { label: "Expected inspections", value: staffingDay.inspections, detail: fmtDay(staffingDay.date) }
           ]} />}
+          <div className={styles.split}>
           <ForecastCard title="Housekeeping work by date">
               {housekeepingRows.length === 0 ? <p className={styles.unavailable}>No housekeeping dates available.</p> : <>
                 <table className={styles.workChart} aria-label="Daily housekeeping comparison">
@@ -535,8 +528,11 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
               <ForecastQuality value={busiest.dataQuality} basis={busiest.basisNote} />
             </div>}
           </ForecastCard>
-          {canSeeAccuracy && <ForecastAccuracyPreview chart metric="housekeeping"snapshotAt={data.lastSnapshotAt} description="Forecast work hours compared with logged hours." onOpen={() => viewAccuracy("housekeeping")} />}
-          <ForecastCard title="Daily cleaning breakdown">
+          <div className={styles.rail}>
+            {canSeeAccuracy && <ForecastAccuracyPreview metric="housekeeping" snapshotAt={data.lastSnapshotAt} description="Forecast work hours compared with logged hours." onOpen={() => viewAccuracy("housekeeping")} />}
+          </div>
+          </div>
+          <ForecastCard fold title="Daily cleaning breakdown">
             <p className={styles.tableHint}>Scroll the table to see all columns.</p>
             <div className={styles.table} tabIndex={0} role="region" aria-label="Daily cleaning breakdown">
               <table aria-label="Housekeeping workload forecast">
@@ -555,9 +551,9 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
 
       {activeForecastTab === "inventory" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-inventory" aria-labelledby="forecast-tab-inventory" tabIndex={0}>
-          <ForecastHeader view="inventory" title="Inventory Consumption Forecast"
+          <ForecastHeader title="Inventory Consumption Forecast"
             period={forecastPeriod(shiftDate(data.inventory.today, 1), shiftDate(data.inventory.today, 3))}>
-            <ExplainButton allowed={canExplain} type="inventory" onExplain={type => explain(type, selectedItem?.itemId)} busy={explaining} />
+            {selectedItem && explainButton(selectedItem.itemId)}
           </ForecastHeader>
           {inventoryRows.length > 0 && <div className={styles.brief}>
             <div>
@@ -599,7 +595,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                 {canSeeAccuracy && <ForecastAccuracyPreview metric="inventory" inventory={selectedItem} snapshotAt={data.lastSnapshotAt} description={`${selectedItem.name} · 3-day forecasts compared with recorded use.`} onOpen={() => viewAccuracy("inventory", selectedItem.itemId)} />}
               </div>
             </div>
-            <ForecastCard title="Inventory forecast by item">
+            <ForecastCard fold title="Inventory forecast by item">
               <p className={styles.tableHint}>Scroll the table to see all columns.</p>
               <div className={styles.table} tabIndex={0} role="region" aria-label="Inventory forecast by item">
                 <table aria-label="Inventory shortage forecast">
@@ -626,18 +622,14 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
 
       {activeForecastTab === "maintenance" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-maintenance" aria-labelledby="forecast-tab-maintenance" tabIndex={0}>
-          <ForecastHeader view="maintenance" title="Recurring Maintenance Risk" period="Last 90 days of work orders">
-            <ExplainButton allowed={canExplain} type="maintenance" onExplain={type => explain(type, selectedIssue ? maintenanceRiskKey(selectedIssue) : undefined)} busy={explaining} />
+          <ForecastHeader title="Recurring Maintenance Risk" period="Last 90 days of work orders">
+            {selectedIssue && explainButton(maintenanceRiskKey(selectedIssue))}
           </ForecastHeader>
-          {highIssue && <div className={styles.alert}>
-            <TriangleAlert size={20} aria-hidden="true" /><div><strong>Room {highIssue.roomNumber} has a high-priority {label(highIssue.category)} pattern.</strong>
-            <p>{highIssue.incidents90Days} work orders in the last 90 days. {highIssue.suggestedAction}</p></div>
-          </div>}
           <ForecastMetrics metrics={[
-            { label: "High-priority issues", value: maintenanceRows.filter(issue => issue.risk === "high").length, detail: "Room and issue pairs", icon: TriangleAlert },
-            { label: "Flagged rooms", value: new Set(maintenanceRows.map(issue => issue.roomId)).size, detail: "With repeat issues", icon: DoorOpen },
-            { label: "Open work orders", value: maintenanceRows.reduce((total, issue) => total + issue.openIncidents, 0), detail: "Within flagged issues", icon: ClipboardList },
-            { label: "Work orders recorded", value: maintenanceRows.reduce((total, issue) => total + issue.incidents90Days, 0), detail: "Across flagged issues", icon: ListOrdered }
+            { label: "High-priority issues", value: maintenanceRows.filter(issue => issue.risk === "high").length, detail: "Room and issue pairs" },
+            { label: "Flagged rooms", value: new Set(maintenanceRows.map(issue => issue.roomId)).size, detail: "With repeat issues" },
+            { label: "Open work orders", value: maintenanceRows.reduce((total, issue) => total + issue.openIncidents, 0), detail: "Within flagged issues" },
+            { label: "Work orders recorded", value: maintenanceRows.reduce((total, issue) => total + issue.incidents90Days, 0), detail: "Across flagged issues" }
           ]} />
           {selectedIssue ? <>
             <div className={styles.split}>
@@ -655,7 +647,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
                   Weekly counts unavailable. The 90-day totals are shown below.
                 </p>}
               </ForecastCard>
-              <ForecastCard title="Recommended next step" emphasis>
+              <ForecastCard title="Recommended next step">
                 <h4>{selectedIssue.suggestedAction || "Monitor for new work orders."}</h4>
                 <p>{selectedIssue.assetName && <strong>{selectedIssue.assetName} · </strong>}Room {selectedIssue.roomNumber}: {selectedIssue.incidents90Days} {label(selectedIssue.category)} work orders in 90 days.</p>
                 <dl className={styles.facts}>
@@ -697,8 +689,8 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
       )}
 
       {explanation?.type === activeForecastTab && <ExplanationCard explanation={explanation.data} onClose={() => setExplanation(null)} />}
-      {activeForecastTab === "evaluation" && <ForecastEvaluationPanel snapshotAt={data.lastSnapshotAt} initialMetric={accuracy.metric} initialItem={accuracy.inventoryItem} />}
-      {activeForecastTab === "seasonal" && <SeasonalOccupancyPanel today={data.occupancy.today} snapshotAt={data.lastSnapshotAt} />}
+      {activeForecastTab === "evaluation" && <ForecastEvaluationPanel snapshotAt={data.lastSnapshotAt} initialMetric={accuracy.metric} initialItem={accuracy.inventoryItem} action={explainButton()} />}
+      {activeForecastTab === "seasonal" && <SeasonalOccupancyPanel today={data.occupancy.today} snapshotAt={data.lastSnapshotAt} explain={explainButton} />}
     </div>
   );
 }

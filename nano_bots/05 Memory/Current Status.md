@@ -1,5 +1,11 @@
 # Current Status
 
+## Predictive Analytics improvements (2026-12-23)
+
+Branch `predictive-improvements`, on top of `haven-ai-per-role`. NOT merged, pushed or deployed. Weekend forecasts are separate, revenue
+forecasts are checked against real results, past rate changes shape new suggestions, Gemini's numbers are checked, and the screens are
+smaller. No migration. Next: the Owner's go-ahead to merge both branches. Details: [[2026-12-23 - Predictive Analytics Improvements]].
+
 ## One HAVEN AI per role (2026-12-23)
 
 Branch `haven-ai-per-role`, NOT merged or deployed. Owner and Manager get one HAVEN AI in the header with a summary of what

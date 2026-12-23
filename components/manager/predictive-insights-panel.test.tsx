@@ -277,7 +277,7 @@ describe("PredictiveInsightsPanel", () => {
     const { container } = render(<PredictiveInsightsPanel role="manager" />);
     await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     const tabs = screen.getAllByRole("tab");
-    expect(tabs.map((tab) => tab.textContent)).toEqual([
+    expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual([
       "Occupancy Forecast",
       "Demand & Rate Forecast",
       "Revenue Forecast",
@@ -377,9 +377,17 @@ describe("PredictiveInsightsPanel", () => {
     expect(screen.getByText(/Late pickup pattern/)).toBeTruthy();
     expect(screen.getByText(/AI-generated operational guidance/)).toBeTruthy();
   });
+
+  it.each([["housekeeping", undefined], ["evaluation", undefined], ["inventory", "i1"]] as const)("offers an explanation on the %s view", async (view, focus) => {
+    const request = mockFetch({ "/api/analytics/insights": { data: insights }, "/api/ai/explain": { data: explanation } });
+    render(<PredictiveInsightsPanel role="owner" view={view} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Explain with Gemini" }));
+    await screen.findByRole("dialog", { name: "Gemini explanation" });
+    expect(request).toHaveBeenCalledWith("/api/ai/explain", expect.objectContaining({ body: JSON.stringify({ type: view, focus }) }));
+  });
 });
 
-describe("Haven Outlook", () => {
+describe("Forecast screens", () => {
   it("shows stock and use in the same units and distinguishes zero from missing usage", async () => {
     const stocked = { ...insights.inventory.items[0], itemId: "i3", name: "Hand soap", currentStock: 100,
       predictedConsumption: 0, projectedShortage: 0, recommendedReorder: 0, risk: "low", riskBasis: "none" };
@@ -428,7 +436,7 @@ describe("Haven Outlook", () => {
     render(<PredictiveInsightsPanel role="front_desk" onOpenCalendar={calendar} onOpenWork={vi.fn()} />);
     const nights = await screen.findAllByRole<HTMLInputElement>("radio");
     expect(nights[1].checked).toBe(true);
-    expect(nights[1].closest("label")?.textContent).toContain("5 available now");
+    expect(nights[1].closest("label")?.textContent).toContain("5 left");
     fireEvent.click(nights[0]);
     expect(screen.getByText(/12 of 20 rooms are already booked/)).toBeTruthy();
     expect(screen.getByText(/needs more saved booking snapshots/)).toBeTruthy();
@@ -482,11 +490,11 @@ describe("Haven Outlook", () => {
       .mockResolvedValueOnce(Response.json({data}));
     vi.stubGlobal("fetch", request);
     render(<PredictiveInsightsPanel role="front_desk" onOpenWork={vi.fn()} />);
-    expect(screen.getByRole("status").textContent).toContain("Preparing Haven Outlook");
+    expect(screen.getByRole("status").textContent).toContain("Preparing forecasts");
     fireEvent.click(await screen.findByRole("button", {name:"Try again"}));
     await screen.findByText(/No hotel nights/);
     expect(screen.queryByText(/Live forecast calculated/)).toBeNull();
-    expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["Occupancy Forecast", "Inventory Consumption"]);
+    expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["Occupancy", "Inventory"]);
     fireEvent.change(screen.getByLabelText("Forecast view"), {target:{value:"inventory"}});
     expect(screen.getByText("No inventory items")).toBeTruthy();
     expect(screen.queryByRole("button", {name:"Review stock in Inventory"})).toBeNull();

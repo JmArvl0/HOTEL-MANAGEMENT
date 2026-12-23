@@ -3036,7 +3036,9 @@ hotel operational data → lib/analytics (HAVEN's own forecasts — the ONLY pre
 unit-testable). Four operational forecasts plus one governed pricing recommendation model:
 **occupancy** (tonight and seven future dates; booked room counts from confirmed and checked-in
 reservations, plus net pickup from historically saved booking counts and verified occupied nights
-at the same lead time). At least five pairs are required. Occupancy uses administratively active
+at the same lead time). Since `occupancy-v4` (branch `predictive-improvements`) Friday and Saturday learn from past Fridays and Saturdays,
+and the other nights from each other, once 8 nights of that kind exist; before that all nights are pooled and the quality is limited.
+The Data quality note says which nights were used. At least five pairs are required. Occupancy uses administratively active
 rooms. Current sellable capacity accounts for maintenance blocks and is shown separately;
 **housekeeping workload** (today's open work and expected additional jobs, with linked turnover
 tasks deduplicated. Cleaning and guest-request labor is estimated by task type where timed
@@ -3072,12 +3074,10 @@ recorded work-order counts for flagged rooms and equipment. A compact forecast s
 supports smaller desktop workspaces. Managers also switch views from the sidebar, which lists only the views their
 role may open. The Owner's sidebar has no such list, so the view tabs stay visible there.
 
-**How to read this (2026-12-19, branch `task-23-chart-help`).** Every Predictive Analytics view
-(all eight tabs) has a closed-by-default "How to read this" panel under its header
-(`components/manager/forecast-help.tsx`): what the view shows, how to read the chart (facts vs
-estimates named apart) and what to do with it, in plain words. `ForecastHeader` renders it, so a
-new view gets it by adding its entry to `FORECAST_HELP`; Seasonal and Forecast Accuracy add it to
-their own headers. Copy only; no data or permission change.
+**Compact screens (2026-12-23, branch `predictive-improvements`).** One title, one row of short tabs and one line of figures per view.
+Repeated figures were removed and the long tables ("Daily cleaning breakdown", "Inventory forecast by item", "Demand by room type",
+"Reviewed rate outcomes") open on request. Controls are 36px with a mouse and 44px on phones and touch screens. The "How to read
+this" panels are no longer shown.
 
 **Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
@@ -3132,7 +3132,7 @@ read the table. Events are marked on the chart, the nightly table and the select
 group in the 8 weeks before. The average extra rooms are added to a coming official event only after 8 such past nights
 from 3 different events. Public holidays and long weekends learn together; local events learn alone. Otherwise the screen says demand
 may be higher and the estimate does not change. Unofficial dates never change it. On an adjusted night, last year's ratio comes
-from the weeks on either side, so the holiday is counted once. The first seven nights (`occupancy-v3`) get the same adjustment.
+from the weeks on either side, so the holiday is counted once. The first seven nights get the same adjustment.
 If the table cannot be read, forecasts run without events.
 
 **Cancellations and no-shows** (D-045). `lib/analytics/arrivals.ts` works out the share of held room-nights that did
@@ -3147,7 +3147,18 @@ and 90 nights. Booked nights use the frozen `nightly_rates`, then the stay total
 expected amount keeps the bookings likely to stay at their agreed price and prices the other expected rooms at the active rate plans, averaged by
 active rooms per type. Amounts include VAT and service charge, as rates do; no tax is calculated. Extra charges, refunds
 and kept deposits are left out. The range adds each night's low and high, so it is wide. ADR divides by rooms sold and RevPAR by
-serviceable rooms. A period shows bookings only unless every night has an estimate. It is not saved and its accuracy is not scored yet.
+serviceable rooms. A period shows bookings only unless every night has an estimate. The forecast is not saved.
+Its accuracy is: `lib/analytics/revenue-backtest.ts` repeats it for past 7, 30, 60 and 90-night periods with only the bookings known then and compares it with
+the agreed prices of the stays that happened. It needs 14 comparisons, is saved with the daily check (inside `scores`, no migration) and shows as
+**Revenue accuracy**. Limits: base rates have no history, so today's are used, and the periods overlap.
+
+**Past rate changes** (branch `predictive-improvements`). `lib/analytics/price-changes.ts` compares each approved predictive rate of the last 180 days with at least 8
+similar nights of the same room type that kept their price (same kind of night, similar bookings when the rate was approved, no event). After 8 measured raises or cuts
+that earned under 95% of the similar nights, `dynamic-pricing-v4` halves that kind of suggestion. It never enlarges one. The rates view shows
+the result under "Did past rate changes help?". It is a comparison, not proof of cause.
+
+**Explain with Gemini** covers all eight views for the Manager and Owner. The server gives Gemini only that view's figures, including holidays and past accuracy, and
+`lib/ai/number-check.ts` rejects an answer with a number that is not in them. It retries once, then shows no explanation.
 
 **Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior

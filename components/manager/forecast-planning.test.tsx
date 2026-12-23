@@ -91,12 +91,14 @@ describe("RevenueForecastPanel", () => {
   it("shows booked and expected revenue with the basis", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => answer(data({ revenue: 900000, low: 700000, high: 1100000, rooms: 320, adr: 2812.5, revpar: 1500 }))));
     render(<RevenueForecastPanel refreshKey="a" animated={false} />);
-    expect(await screen.findByText(/₱250,000 is already booked for the next 30 nights/)).toBeTruthy();
-    expect(screen.getByText(/about ₱900,000 in total, likely between ₱700,000 and ₱1,100,000/)).toBeTruthy();
+    expect((await screen.findByText("Already booked", { selector: "dt" })).nextSibling?.textContent).toBe("₱250,000");
+    expect(screen.getByText("Expected revenue", { selector: "dt" }).nextSibling?.textContent).toBe("₱900,000");
+    expect(screen.getByText(/^Likely ₱700K–₱1.1M$/)).toBeTruthy();
+    expect(screen.getByText("Room revenue for the next 30 nights")).toBeTruthy();
     expect(screen.getByText(/Prices include VAT and service charge/)).toBeTruthy();
     expect(screen.getByText(/1 booking has no saved nightly price/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "7 days" }));
-    expect(screen.getByText(/booked for the next 7 nights/)).toBeTruthy();
+    expect(screen.getByText("Room revenue for the next 7 nights")).toBeTruthy();
   });
 
   it("shows bookings only without enough history, and lets people retry a failure", async () => {

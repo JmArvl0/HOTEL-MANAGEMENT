@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Predictive Analytics improvements (local branch)
+
+[[2026-12-23 - Predictive Analytics Improvements]]: branch `predictive-improvements`, on top of `haven-ai-per-role`, no migration, not merged. Next: go-ahead to merge, then a signed-in check after one daily run.
+
 ## One HAVEN AI per role (local branch)
 
 [[2026-12-23 - HAVEN AI per Role]]: branch `haven-ai-per-role`, Owner and Manager, no migration, not merged. Next: go-ahead to merge, then a signed-in check. Other roles and voice come later.

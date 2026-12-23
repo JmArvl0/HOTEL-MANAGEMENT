@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BedDouble, ChartNoAxesCombined, Target, WalletCards } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import type { RevenueOutlook } from "@/lib/analytics/revenue-data";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
-import { ForecastCard, forecastDay, ForecastHeader, ForecastLegend, ForecastMetrics, forecastPeriod, ForecastTimeline } from "./forecast-workspace";
+import { RevenueAccuracyCard } from "./forecast-backtest-card";
+import { ForecastCard, ForecastChoice, forecastDay, ForecastHeader, ForecastLegend, ForecastMetrics, forecastPeriod, ForecastTimeline } from "./forecast-workspace";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./forecast-workspace.module.css";
 
@@ -14,7 +14,7 @@ const compact = new Intl.NumberFormat("en-PH", { style: "currency", currency: "P
 const peso = (value: number | null | undefined) => value == null ? "—" : whole.format(value);
 const shortPeso = (value: number) => compact.format(value);
 
-export default function RevenueForecastPanel({ refreshKey, animated }: { refreshKey: string; animated: boolean }) {
+export default function RevenueForecastPanel({ refreshKey, animated, explain }: { refreshKey: string; animated: boolean; explain?: (focus?: string) => ReactNode }) {
   const [days, setDays] = useState(30);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ key: string; data: RevenueOutlook | null; failed: boolean } | null>(null);
@@ -38,8 +38,11 @@ export default function RevenueForecastPanel({ refreshKey, animated }: { refresh
   if (!result || result.key !== key) return <div role="status" aria-label="Working out room revenue"><HavenSkeletonCard hasHeader /></div>;
   const data = result.data;
   const period = data?.periods.find(entry => entry.days === days) ?? data?.periods[0];
-  const header = <ForecastHeader view="revenue" title="Revenue Forecast"
-    period={forecastPeriod(period?.from, period?.through)} />;
+  const header = <ForecastHeader title="Revenue Forecast" period={forecastPeriod(period?.from, period?.through)}>
+    {data && <ForecastChoice label="How far ahead to look" value={period?.days ?? days} onChange={setDays}
+      options={data.periods.map(entry => ({ value: entry.days, label: `${entry.days} days` }))} />}
+    {period && explain?.(String(period.days))}
+  </ForecastHeader>;
   if (!data || !period) return <>{header}<ForecastCard title={result.failed ? "Revenue forecast unavailable" : "No revenue to show"}>
     <p className={styles.description}>{result.failed ? "Please try again in a moment." : "This needs the hotel’s own bookings."}</p>
     {result.failed && <button type="button" className="btn btn-soft" onClick={() => setAttempt(current => current + 1)}>Try again</button>}
@@ -50,17 +53,15 @@ export default function RevenueForecastPanel({ refreshKey, animated }: { refresh
   const estimated = nights.filter(night => night.estimate).length;
   return <>
     {header}
-    <div className={styles.horizons} role="group" aria-label="How far ahead to look">
-      {data.periods.map(entry => <button key={entry.days} type="button" aria-pressed={entry.days === period.days} onClick={() => setDays(entry.days)}>{entry.days} days</button>)}
-    </div>
     <ForecastMetrics metrics={[
-      { label: "Already booked", value: peso(booked.revenue), detail: `${booked.rooms} room ${booked.rooms === 1 ? "night" : "nights"}`, icon: WalletCards },
-      { label: "Expected revenue", value: peso(expected?.revenue), detail: expected ? `Likely ${shortPeso(expected.low)}–${shortPeso(expected.high)}` : "Not enough history", icon: Target },
-      { label: "Price per sold room", value: peso(expected ? expected.adr : booked.adr), detail: expected ? "ADR, expected" : "ADR, already booked", icon: BedDouble },
-      { label: "Revenue per room", value: peso(expected ? expected.revpar : booked.revpar), detail: expected ? "RevPAR, expected" : "RevPAR, already booked", icon: ChartNoAxesCombined }
+      { label: "Already booked", value: peso(booked.revenue), detail: `${booked.rooms} room ${booked.rooms === 1 ? "night" : "nights"}` },
+      { label: "Expected revenue", value: peso(expected?.revenue), detail: expected ? `Likely ${shortPeso(expected.low)}–${shortPeso(expected.high)}` : "Not enough history" },
+      { label: "Price per sold room", value: peso(expected ? expected.adr : booked.adr), detail: expected ? `ADR · ${peso(booked.adr)} already booked` : "ADR, already booked" },
+      { label: "Revenue per room", value: peso(expected ? expected.revpar : booked.revpar), detail: expected ? `RevPAR · ${peso(booked.revpar)} already booked` : "RevPAR, already booked" }
     ]} />
     <div className={styles.split}>
-      <ForecastCard title={`Room revenue for the next ${period.days} nights`} description="Prices include VAT and service charge. Room charges only.">
+      <ForecastCard title={`Room revenue for the next ${period.days} nights`} description={`Prices include VAT and service charge. Room charges only.${expected ? ` ${expected.rooms} room nights expected.` : ""}`}>
+        {!expected && <p className={styles.description}><strong>Not enough history.</strong> HAVEN can estimate {estimated} of these {period.days} nights, so it shows bookings only.</p>}
         <ForecastTimeline today={data.today} unit="PHP" format={peso} formatAxis={shortPeso} expectedLabel="Expected revenue" actualLabel="Recorded" animated={animated}
           data={nights.map(night => ({
             date: night.date, booked: night.bookedRevenue, expected: night.estimate?.revenue,
@@ -85,16 +86,7 @@ export default function RevenueForecastPanel({ refreshKey, animated }: { refresh
         </details>
       </ForecastCard>
       <div className={styles.rail}>
-        <ForecastCard title="In short" emphasis>
-          <h4>{peso(booked.revenue)} is already booked for the next {period.days} nights.</h4>
-          {expected ? <p>HAVEN expects about {peso(expected.revenue)} in total, likely between {peso(expected.low)} and {peso(expected.high)}.</p>
-            : <p><strong>Not enough history.</strong> HAVEN can estimate {estimated} of these {period.days} nights, so it shows bookings only.</p>}
-          <dl className={styles.facts}>
-            {expected && <div><dt>Expected room nights</dt><dd>{expected.rooms}</dd></div>}
-            <div><dt>ADR already booked</dt><dd>{peso(booked.adr)}</dd></div>
-            <div><dt>RevPAR already booked</dt><dd>{peso(booked.revpar)}</dd></div>
-          </dl>
-        </ForecastCard>
+        <RevenueAccuracyCard days={period.days} refreshKey={refreshKey} />
         <ForecastCard title="Compare periods">
           <div className={styles.table} tabIndex={0} role="region" aria-label="Revenue by period">
             <table>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ForecastBacktestCard from "./forecast-backtest-card";
+import ForecastBacktestCard, { RevenueAccuracyCard } from "./forecast-backtest-card";
 
 const score = (key: string, meanError: number, bias = 0) => ({
   key, fromLead: 1, throughLead: 7, comparisons: 90, meanError, bias, percentageError: 11.2, baselineError: 12.2, averageActual: 57, insideRange: null as number | null
@@ -50,6 +50,19 @@ describe("ForecastBacktestCard", () => {
     respond(null);
     render(<ForecastBacktestCard snapshotAt={null} />);
     expect(await screen.findByText("Not enough past nights yet.")).toBeTruthy();
+  });
+
+  it("shows how far revenue forecasts were for the chosen period only", async () => {
+    const revenue = [{ key: "revenue-30", days: 30, comparisons: 60, errorPercent: 8.4, biasPercent: 3.2, baselinePercent: 14.6, meanError: 90000, averageActual: 1000000, insideRange: 81 }];
+    respond({ ...saved, revenue });
+    render(<RevenueAccuracyCard days={30} refreshKey="a" />);
+    expect(await screen.findByText("Usually off by about 8%")).toBeTruthy();
+    expect(screen.getByText(/usually about 3% too high/)).toBeTruthy();
+    expect(screen.getByText("Error if the last 30 nights were repeated").nextSibling?.textContent).toBe("15%");
+    cleanup();
+    render(<RevenueAccuracyCard days={90} refreshKey="a" />);
+    expect(await screen.findByText("Not enough past nights yet.")).toBeTruthy();
+    expect(screen.queryByText(/Usually off/)).toBeNull();
   });
 
   it("says it is unavailable when loading fails", async () => {
