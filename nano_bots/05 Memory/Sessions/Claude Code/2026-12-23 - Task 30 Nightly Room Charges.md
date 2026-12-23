@@ -21,9 +21,10 @@ Apply the migration, then deploy the app, then do the first close.
 - The Finance export file still carries the day total only, not the VAT split or the room lines.
 
 ## Verification
-- Local PostgreSQL 18 only (port 55440). Full migration replay including the new migration, plus the backend regression SQL: 0 failures.
-- `room-charge-posting-db-test` 10/10. Also passed: night-audit-rehearsal, operating-day-coverage, hotel-operations, promo-codes, retire-accounting, audit-fixes, security-check, stay-time-limits, reservation-amendment, rbac, stay-rules, refund-drawer, enterprise-boundaries. Other database scripts were not run locally.
-- Unit tests, 439 files in three parts: 4,047 of 4,050 passed on the full run. `owner-money-route` failed because its fake database lacked `room_charge_postings`; the row was added and it passes. Two `haven-activity` tests failed in the loaded full run and pass when run alone. The full suite was not run again after that one test-data fix.
-- `tsc --noEmit`, eslint on the main touched files, and `npm run build`: exit 0.
+- Checked on the branch after merging main at `16cbe0ac` (Tasks 31 and 34) into it.
+- Local PostgreSQL 18 only (port 55440). Full migration replay and backend regression SQL: 0 failures. All 26 database scripts checked passed: the protected workflow list in CI, plus security-check and night-audit-rehearsal.
+- The outbox test inserted a handmade day close with no `roomAccrual`, which this migration rejects with `ROOM_CHARGES_MISMATCH`. The test row now has `roomAccrual: 0`; the rule was not loosened.
+- Unit tests: 443 files, 4,127 tests, all passed. `tsc --noEmit` and `npm run build`: exit 0. eslint on the main touched files: exit 0.
 - Looked at the night audit panel and Manager folio dialog with sample data at 1280 and 390 px, without the staff theme colors. The Front Desk folio and guest Charges tab were not checked in a browser.
-- Not applied to the live database, not merged, not deployed.
+- Not applied to the live database, not merged to main, not deployed.
+

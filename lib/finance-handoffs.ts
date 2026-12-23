@@ -38,6 +38,7 @@ export function financeTokenMatches(request: Request, token: string | null): boo
 const messages: Record<string, [number, string]> = {
   FINANCE_HANDOFF_NOT_FOUND: [404, "This Finance record no longer exists. Refresh the list."],
   FINANCE_HANDOFF_CLOSED: [409, "This Finance record already has an outcome. Refresh the list."],
+  FINANCE_HANDOFF_SENDING: [409, "This record is being sent to Finance right now. Wait a minute, then try again."],
   FINANCE_STATUS_INVALID: [409, "Only refund records can be marked as paid."],
   FINANCE_PAYOUT_REQUIRES_OWNER: [409, "Finance can accept or reject this record. The Owner records the payout."],
   FINANCE_REFERENCE_REQUIRED: [400, "Enter Finance's payout reference."],

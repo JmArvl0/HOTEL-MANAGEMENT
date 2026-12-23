@@ -1666,6 +1666,70 @@ guests see "Refund in process". The Owner records Finance's outcome
 (`/api/owner/finance-handoffs/[id]/outcome`); a paid refund runs the existing `process_refund`
 settlement. A token-guarded inbound route (`/api/integrations/finance/handoffs/[id]/outcome`,
 `FINANCE_HANDOFF_TOKEN`, 503 when unset) is the placeholder for Finance itself.
+A refund cannot be marked paid while its outgoing Finance message is being sent
+(`FINANCE_HANDOFF_SENDING`, 409: wait a minute and try again).
+
+**Shared integration outbox (plan Task 31, migration `20261221030000`).** One outbox for every outgoing partner message. `integration_outbox`
+holds a stable envelope (event ID, partner, event type, schema version, `occurred_at`, source
+table/ID/version, optional ordering key, payload) plus `delivery_mode` (`live` for real messages,
+`mock` only when explicitly enqueued so) and a status: `pending → delivering → delivered`, `failed`
+(retry after backoff), `dead` (parked after `max_attempts`, default 8, or a permanent refusal) and
+`superseded` (a version older than one already queued for its ordering key; never sent).
+`integration_outbox_enqueue` is idempotent per partner, mode, event type and source version; changed
+content, or an event ID reused within a mode, raises `INTEGRATION_OUTBOX_CONFLICT`. Live and mock are
+independent queues: identity, ordering, the per-ordering-key lock and expired-lease cleanup are all
+per mode. `integration_outbox_claim` leases ONE due message of one mode, right before it is sent
+(`FOR UPDATE SKIP LOCKED`, 15–300 s lease), releases an ordering key one message at a time in
+version order, then queue order (`queue_no`) for equal versions (a delivering, failed or dead earlier message holds later ones back), and logs
+abandoned leases as `DELIVERY_UNCONFIRMED`. `integration_outbox_finish` accepts only the current
+lease, is idempotent per lease, and refuses a mock transport on a real message (and the reverse).
+Every attempt writes one row to the append-only `integration_delivery_attempts` log, which keeps an
+allowlisted error code, HTTP status, Retry-After and a pattern-checked partner reference only.
+Every parking, including a final lease expiry, is audited.
+Guarantee: at-least-once attempts only; not exactly-once and not guaranteed eventual delivery.
+Unknown results are resent with the same event ID, so receivers must deduplicate durably by event
+ID, ignoring the attempt number. Every new `finance_handoffs` row also queues one live
+`finance_handoff.<kind>` message through an added insert trigger; if that insert fails, the refund
+request, drawer close or day close rolls back with it. No backfill; the Finance tables, routes and
+contract are unchanged. Fleet keeps its own `fleet_transport_outbox`; Workforce and Restaurant are
+inbound only. Transports are pluggable per partner in `lib/integration-outbox.ts`; only mocks exist,
+so live messages stay pending. The worker sends one claimed message at a time, aborts a send 15 s
+before its lease ends, retries saving a result, and stops the pass on a lost lease or an unsaved
+result. It runs from `POST /api/admin/integration-outbox` (Admin/Owner) only when
+`INTEGRATION_OUTBOX_WORKER=mock` and not in production, and is audited before and after (no start
+audit, no run). No scheduler calls it.
+
+**Reviewing parked messages (plan Task 34, migration `20261221040000`; needs `20261221030000` first).** Admin and Owner have an Integration Status page
+under Governance (`components/admin/integration-status-panel.tsx`). `GET /api/admin/integration-outbox`
+returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
+status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
+20 attempts and how many later messages of the same partner, mode and ordering key they hold back. It
+never selects a payload. `POST /api/admin/integration-outbox/[id]` calls
+`integration_outbox_review` with `retry` (active Admin or Owner) or `skip` (active Owner only, checked in
+the database). It replaces `integration_outbox_requeue`, which is dropped. Both need a parked message, a
+3-500 character reason, a request key (`hotel_request_result`: same key and content replays the saved
+result, changed content is `IDEMPOTENCY_CONFLICT`) and the attempt count on the person's screen
+(`INTEGRATION_OUTBOX_STALE` when it changed). A row lock gives a concurrent retry and skip one winner
+(`INTEGRATION_OUTBOX_NOT_PARKED` for the other). The change, its audit row
+(`integration_message_requeued` / `integration_message_skipped`) and the saved result share one
+transaction. Neither action sends anything. Retry returns the same event ID to the queue ahead of the
+later messages of its key with up to three more attempts, to the 100-attempt ceiling. Skip sets the
+final status `skipped`: the row is kept, is never delivered, and cannot change again. The claim then
+releases the next oldest message of that key only, and a late version older than the skipped one is
+still `superseded`. Finance messages cannot be skipped in either mode
+(`INTEGRATION_OUTBOX_FINANCE_SKIP_BLOCKED` and a check constraint). Finance is not connected, so its
+messages wait.
+
+**Answered Finance records are never sent (migration `20261221040000`).** A Finance message is sent only
+while its handoff is `ready_for_finance`. When the handoff is accepted, paid or rejected, by any route
+including a direct `process_refund`, the trigger `integration_outbox_finance_answer` sets its waiting,
+retrying or parked message to the final status `withdrawn` in the same transaction and audits it
+(`integration_message_withdrawn`, with the attempts so far). The claim withdraws any left over, such as
+a message that was being sent when the answer came. A row lock makes a payout and a claim take turns:
+the claim finds the message withdrawn, or the payout is refused with `FINANCE_HANDOFF_SENDING` while the
+lease is running. A withdrawn message with attempts above 0 may already have reached Finance, so Finance
+must still deduplicate by event ID. Not covered: a refund whose message was already delivered. From then
+on Finance pays it and the Owner only records Finance's payout reference.
 
 Accounting records the payout method and transaction reference. The refund form
 checks the current shared drawer before offering cash and sends that drawer's ID
