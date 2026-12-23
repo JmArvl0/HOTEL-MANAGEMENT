@@ -170,7 +170,7 @@ describe("centered notification viewport contracts", () => {
     const css = read("app/staff-theme.css");
     expect(css).toContain(".toast-stack{position:fixed;top:calc(58px");
     expect(css).toContain("translateX(-50%)");
-    expect(css).toContain("z-index:900");
+    expect(css).toContain("z-index:1200"); // above an open booking (1000), which reopens after a request
     expect(css).toContain("width:min(560px");
     expect(css).toContain(".toast-stack .toast-card.error");
     expect(css).toContain("prefers-reduced-motion");

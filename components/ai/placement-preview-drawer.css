@@ -214,7 +214,10 @@
 a.haven-ai-placement-exit { display: grid; place-items: center; }
 
 @media (max-width: 600px) {
-  .haven-ai-placement-preview { --haven-ai-toggle-top: calc(var(--haven-ai-header-bottom, 60px) + 166px); }
+  /* Low on a phone, clear of the first cards. The page keeps room below its last card, and dialogs keep their buttons. */
+  .haven-ai-placement-preview { --haven-ai-toggle-top: calc(100dvh - 82px); }
+  .app-shell:has(.haven-ai-placement-toggle) .workspace-body.workspace-body { padding-bottom: 92px; }
+  body:has(.haven-modal-portal) .haven-ai-placement-preview[data-open="false"] { visibility: hidden; }
   .haven-ai-placement-preview[data-open="true"] .haven-ai-placement-toggle,
   .haven-ai-placement-toggle { right: 12px; border-radius: 10px; }
   .haven-ai-placement-peek { right: 61px; width: min(246px, calc(100vw - 78px)); border-radius: 10px; }
