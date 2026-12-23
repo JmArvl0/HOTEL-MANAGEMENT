@@ -111,9 +111,9 @@ const d = (n) => { const dt = new Date(H + "T00:00:00Z"); dt.setUTCDate(dt.getUT
 const DONE = { bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found: false };
 const gid = async () => (await q("select gen_random_uuid() as id"))[0].id;
 
-// deterministic spine: allow early check-in, and no Manager inspection after a repair
+// deterministic spine: allow early check-in, no Manager inspection after a repair, and deposits by receipt
 await q(`update hotel_operational_policies
-   set early_check_in_allowed = true, housekeeping_inspection_required = false
+   set early_check_in_allowed = true, housekeeping_inspection_required = false, deposit_method = 'manual'
    where key = 'default'`);
 
 const A = {};
@@ -144,6 +144,8 @@ const rm2 = (await q(`select id from rooms where number = $1`, [rn + "-2"]))[0].
 // =============================================================================
 sec("guest");
 let holdToken, webRes, depositPaymentId, refundReqId, guestReqId;
+// The photo the guest uploads; the database accepts only a path under the hold it belongs to.
+const receipt = async (token) => ({ p_proof_storage_path: `submitted/${token}/${await gid()}.jpg`, p_proof_original_name: "receipt.jpg", p_proof_mime_type: "image/jpeg", p_proof_size_bytes: 1000 });
 
 {
   const r = await expect("guest", "book a website hold (2 nts @3000, 20 days out, no transport)", "create_booking_hold", {
@@ -155,8 +157,10 @@ let holdToken, webRes, depositPaymentId, refundReqId, guestReqId;
 }
 if (!holdToken) record("guest", "booking hold token obtained", false, "no token returned");
 else {
+  const deposit = { p_token: holdToken, p_user_id: A.guest, p_payment_method: "manual_gcash", p_payment_reference: "QA-" + ts };
+  await expect("guest", "deposit REFUSED without a receipt", "submit_reservation_deposit", deposit, "ERR_CONTAINS_PROOF_REQUIRED");
   const r = await expect("guest", "submit deposit proof -> pending reservation", "submit_reservation_deposit", {
-    p_token: holdToken, p_user_id: A.guest, p_payment_method: "manual_gcash", p_payment_reference: "QA-" + ts,
+    ...deposit, ...(await receipt(holdToken)),
   }, "OK");
   if (r.ok && r.rows[0]) {
     webRes = r.rows[0].reservation_id;
@@ -167,8 +171,11 @@ if (!webRes) record("guest", "website reservation id returned", false, "none");
 else {
   const pmt = await q(`select id from payments where reservation_id = $1 and purpose = 'reservation_deposit' order by created_at desc limit 1`, [webRes]);
   depositPaymentId = pmt[0] && pmt[0].id;
-  const vr = await expect("accounting", "verify website deposit -> confirmed", "verify_reservation_deposit", {
+  await expect("accounting", "the retired Accounting role cannot verify a deposit", "verify_reservation_deposit", {
     p_payment_id: depositPaymentId, p_staff_user_id: A.accounting,
+  }, "ERR_CONTAINS_PAYMENT_VERIFICATION_FORBIDDEN");
+  const vr = await expect("owner", "verify website deposit -> confirmed", "verify_reservation_deposit", {
+    p_payment_id: depositPaymentId, p_staff_user_id: A.owner,
   }, "OK");
   if (vr.ok && vr.rows[0]) record("guest", "reservation confirmed after deposit verified", vr.rows[0].reservation_status === "confirmed", "status=" + vr.rows[0].reservation_status);
 
@@ -558,26 +565,54 @@ else {
   await expect("guest", "guest cannot process a refund", "process_refund", { p_refund_id: refundReqId, p_staff_user_id: A.guest, p_reference: "no" }, "ERR");
   await expect("front_desk", "front desk cannot process a refund", "process_refund", { p_refund_id: refundReqId, p_staff_user_id: A.front_desk, p_reference: "no" }, "ERR");
   await expect("manager", "manager cannot process a refund", "process_refund", { p_refund_id: refundReqId, p_staff_user_id: A.manager, p_reference: "no" }, "ERR");
-  const pr = await expect("accounting", "process the eligible refund", "process_refund", {
-    p_refund_id: refundReqId, p_staff_user_id: A.accounting, p_reference: "QA-refund",
+  await expect("accounting", "the retired Accounting role cannot process a refund", "process_refund", { p_refund_id: refundReqId, p_staff_user_id: A.accounting, p_reference: "no" }, "ERR_CONTAINS_REFUND_PROCESSING_FORBIDDEN");
+  const pr = await expect("owner", "process the eligible refund", "process_refund", {
+    p_refund_id: refundReqId, p_staff_user_id: A.owner, p_reference: "QA-refund",
   }, "OK");
-  if (pr.ok && pr.rows[0]) record("accounting", "refunded exactly the eligible amount", Number(pr.rows[0].refund_amount) === 1800, "amount=" + pr.rows[0].refund_amount + " status=" + pr.rows[0].refund_status);
+  if (pr.ok && pr.rows[0]) record("owner", "refunded exactly the eligible amount", Number(pr.rows[0].refund_amount) === 1800, "amount=" + pr.rows[0].refund_amount + " status=" + pr.rows[0].refund_status);
 }
 
 // =============================================================================
 // MANAGER  (guest-request escalation filed by front desk -> manager reviews)
 // =============================================================================
 sec("manager");
-if (guestReqId) {
-  const req = await expect("front_desk", "escalate a guest request for manager approval", "request_manager_approval", {
-    p_request_type: "guest_escalation", p_related_entity_type: "guest_request", p_related_entity_id: String(guestReqId),
-    p_reservation_id: webRes, p_guest_request_id: guestReqId, p_department: "front_desk", p_severity: "normal",
-    p_reason: "QA escalation", p_requested_action: { requestedResolution: "Manager coordination" }, p_staff_user_id: A.front_desk,
+// The first booking was cancelled, which withdraws its request. Escalation needs a stay that is still open.
+let openRes, openReqId;
+const escalate = (request, reservation) => ({
+  p_request_type: "guest_escalation", p_related_entity_type: "guest_request", p_related_entity_id: String(request),
+  p_reservation_id: reservation, p_guest_request_id: request, p_department: "front_desk", p_severity: "normal",
+  p_reason: "QA escalation", p_requested_action: { requestedResolution: "Manager coordination" }, p_staff_user_id: A.front_desk,
+});
+{
+  if (guestReqId) await expect("front_desk", "a cancelled booking's request cannot be escalated", "request_manager_approval", escalate(guestReqId, webRes), "ERR_CONTAINS_GUEST_REQUEST_NOT_ESCALATABLE");
+  const hold = scalar(await expect("guest", "hold a second website stay", "create_booking_hold", {
+    p_user_id: A.guest, p_room_type: roomTypeName, p_check_in: d(40), p_check_out: d(42), p_guest_count: 1,
+    p_first_name: "QA", p_last_name: "Guest", p_email: guestEmail, p_mobile: "0917000000", p_address: "Manila",
+    p_nationality: "PH", p_expected_arrival: "14:00", p_special_requests: "", p_request_options: [], p_transport_lines: [],
+  }, "OK"));
+  const paid = await expect("guest", "pay its deposit", "submit_reservation_deposit", {
+    p_token: hold, p_user_id: A.guest, p_payment_method: "manual_gcash", p_payment_reference: "QA2-" + ts, ...(await receipt(hold)),
   }, "OK");
+  openRes = paid.rows?.[0]?.reservation_id;
+  const payment = (await q(`select id from payments where reservation_id = $1 and purpose = 'reservation_deposit'`, [openRes]))[0];
+  await expect("owner", "verify its deposit", "verify_reservation_deposit", { p_payment_id: payment?.id, p_staff_user_id: A.owner }, "OK");
+  const filed = await expect("guest", "file a request on it", "customer_submit_guest_requests", {
+    p_user_id: A.guest, p_reservation_id: openRes, p_request_types: ["room_assistance"], p_description: "QA request",
+    p_requested_action: {}, p_idempotency_key: await gid(),
+  }, "OK");
+  openReqId = filed.rows?.[0]?.id;
+  await expect("front_desk", "a request nobody reviewed cannot be escalated", "request_manager_approval", escalate(openReqId, openRes), "ERR_CONTAINS_GUEST_REQUEST_NOT_ESCALATABLE");
+  const batch = (await q(`select batch_id from guest_requests where id = $1`, [openReqId]))[0]?.batch_id;
+  await expect("front_desk", "front desk approves the request", "front_desk_review_guest_request_batch", {
+    p_staff_user_id: A.front_desk, p_batch_id: batch, p_decision: "approve", p_note: null,
+  }, "OK");
+}
+if (openReqId) {
+  const req = await expect("front_desk", "escalate a guest request for manager approval", "request_manager_approval", escalate(openReqId, openRes), "OK");
   let approvalId = null;
   if (req.ok) approvalId = scalar(req);
   if (approvalId) {
-    const es = (await q(`select escalation_status from guest_requests where id = $1`, [guestReqId]))[0];
+    const es = (await q(`select escalation_status from guest_requests where id = $1`, [openReqId]))[0];
     record("manager", "guest request marked escalated", es && es.escalation_status === "escalated", JSON.stringify(es));
     await expect("manager", "manager reviews & approves the escalation", "review_manager_approval", {
       p_approval_id: approvalId, p_decision: "approve", p_reason: "QA ok", p_expected_version: 1, p_manager_user_id: A.manager,
@@ -674,8 +709,11 @@ sec("admin");
     p_housekeeping_inspection_required: false, p_reason: "QA", p_expected_version: pol ? pol.version : 1,
       p_deposit_sla_hours: pol?.deposit_sla_hours, p_vat_rate_bp: pol?.vat_rate_bp, p_service_charge_bp: pol?.service_charge_bp,
   };
-  await expect("admin", "admin cannot change the hotel timezone", "admin_update_operational_policy", { ...base, p_actor_user_id: A.admin }, "ERR");
-  await expect("owner", "owner CAN change the hotel timezone", "admin_update_operational_policy", { ...base, p_actor_user_id: A.owner }, "OK");
+  // Owner and System Administrator both may, since 20261001010000. Every save needs the current version.
+  await expect("manager", "manager cannot change the hotel timezone", "admin_update_operational_policy", { ...base, p_actor_user_id: A.manager }, "ERR_CONTAINS_ADMIN_AUTHORITY_REQUIRED");
+  await expect("admin", "admin CAN change the hotel timezone", "admin_update_operational_policy", { ...base, p_actor_user_id: A.admin }, "OK");
+  await expect("owner", "a change from an outdated screen is refused", "admin_update_operational_policy", { ...base, p_actor_user_id: A.owner }, "ERR_CONTAINS_POLICY_STALE");
+  await expect("owner", "owner CAN change the hotel timezone", "admin_update_operational_policy", { ...base, p_expected_version: base.p_expected_version + 1, p_actor_user_id: A.owner }, "OK");
 }
 
 // =============================================================================
@@ -989,7 +1027,24 @@ sec("security");
      order by p.proname, p.oid`);
   for (const g of guards) {
     record("security", `${g.proname} locked to service_role`, !g.anon_x && !g.auth_x && g.svc_x, `anon=${g.anon_x} auth=${g.auth_x} svc=${g.svc_x}`);
-    record("security", `${g.proname} uses null-safe role guard`, g.nullsafe);
+    // The three below call shared checks, so their text says nothing. They are called for real instead.
+    if (!["front_desk_checkout", "process_refund", "customer_request_reservation_change"].includes(g.proname)) record("security", `${g.proname} uses null-safe role guard`, g.nullsafe);
+  }
+  const offId = (await q(`insert into user_accounts(email, name, role, password_hash, active, account_status, recovery_required)
+     values($1, 'QA disabled owner', 'owner', 'locked-run-set-passwords', false, 'inactive', false) returning id`, [`qa+off+${ts}@haven.test`]))[0].id;
+  const otherGuest = (await q(`insert into user_accounts(email, name, role, password_hash, active, account_status, recovery_required)
+     values($1, 'QA other guest', 'guest', 'locked-run-set-passwords', true, 'active', false) returning id`, [`qa+other+${ts}@haven.test`]))[0].id;
+  const callers = [...Object.entries(A), ["other guest", otherGuest], ["disabled owner", offId], ["unknown user", await gid()], ["nobody", null]];
+  // An allowed caller gets past the role check and stops at the next rule, so nothing is checked out or refunded.
+  for (const [who, id] of callers) {
+    await expect(who, "check out a stay that has not arrived", "front_desk_checkout", { p_reservation_id: openRes, p_staff_user_id: id },
+      ["front_desk", "owner", "admin"].includes(who) ? "ERR_CONTAINS_RESERVATION_NOT_CHECKOUT_READY" : "ERR_CONTAINS_CHECKOUT_FORBIDDEN");
+    await expect(who, "process a refund that does not exist", "process_refund", { p_refund_id: await gid(), p_staff_user_id: id, p_reference: "QA" },
+      who === "owner" ? "ERR_CONTAINS_REFUND_NOT_FOUND" : "ERR_CONTAINS_REFUND_PROCESSING_FORBIDDEN");
+    await expect(who, "change the guest's booking", "customer_request_reservation_change", {
+      p_user_id: id, p_reservation_id: openRes, p_check_in: d(41), p_check_out: d(43), p_room_type: roomTypeName, p_guests: 1,
+      p_special_requests: null, p_reason: "QA", p_idempotency_key: await gid(),
+    }, who === "guest" ? "OK" : who === "other guest" ? "ERR_CONTAINS_RESERVATION_NOT_FOUND" : "ERR_CONTAINS_CUSTOMER_ACCESS_REQUIRED");
   }
 }
 
