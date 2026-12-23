@@ -1,5 +1,11 @@
 # Current Status
 
+## Reports without a room (2026-12-23)
+
+Branch `fix-report-without-room`, merged to main with the Owner's go-ahead. Reporting a problem that is not in a room (the lobby) always failed, because
+`maintenance_orders.room_number` was still required. Migration `20261223060000_report_problem_without_room` is written and NOT applied.
+It changes no app code. Next: apply it to the live database, which the Owner approved.
+
 ## New screens (2026-12-24)
 
 Branch `new-screens`, with main (`29ed4b65`) merged in. NOT merged to main, not deployed. Nine screens were rebuilt from the approved

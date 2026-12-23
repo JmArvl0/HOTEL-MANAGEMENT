@@ -107,4 +107,5 @@ jobs:
           node scripts/room-charge-posting-db-test.mjs
           node scripts/guest-request-work-order-db-test.mjs
           node scripts/maintenance-request-room-db-test.mjs
+          node scripts/facility-report-db-test.mjs
           node scripts/integration-outbox-db-test.mjs
