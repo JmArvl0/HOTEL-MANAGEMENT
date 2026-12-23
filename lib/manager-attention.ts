@@ -59,11 +59,14 @@ export function deriveReservationAttention(row: AttentionRow, today: string): At
     }
   }
 
+  // The booking keeps a room that Maintenance blocked later, so Front Desk must choose another.
+  if (["pending", "confirmed"].includes(status) && String(row.check_in) >= today && row.room_number && row.room_maintenance_blocked) {
+    push("room_needs_replacing", "Room needs replacing", "high", `Room ${String(row.room_number)} is blocked by Maintenance. Front Desk must assign another room`);
+  }
+
   // Arrival-day room readiness (authoritative room state only — never a second rule).
-  if (status === "confirmed" && String(row.check_in) === today && row.room_number) {
-    if (row.room_maintenance_blocked) {
-      push("maintenance_conflict", "Maintenance conflict", "high", `Room ${String(row.room_number)} blocked by an open work order`);
-    } else if (row.room_administratively_active === false) {
+  if (status === "confirmed" && String(row.check_in) === today && row.room_number && !row.room_maintenance_blocked) {
+    if (row.room_administratively_active === false) {
       push("room_unavailable", "Room unavailable", "high", `Room ${String(row.room_number)} is administratively inactive`);
     } else if (String(row.room_housekeeping) === "inspection") {
       push("awaiting_inspection", "Waiting for inspection", "high", `Room ${String(row.room_number)} is not sellable until inspected`);

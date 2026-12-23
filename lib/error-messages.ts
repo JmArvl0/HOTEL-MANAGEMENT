@@ -9,6 +9,8 @@ export const GROUP_PAYMENT_PENDING_MESSAGE = "These rooms share one unpaid onlin
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "This record is being sent to Finance right now. Wait a minute, then try again.": "This record is being sent to Finance right now. Wait a minute, then try again.",
+  "This room has a serious problem that Maintenance has not cleared, so it cannot pass inspection yet.": "This room has a serious problem that Maintenance has not cleared, so it cannot pass inspection yet.",
+  "This report blocks the room, so it cannot be cancelled. Fix it, or save the cause and choose that the room can be used.": "This report blocks the room, so it cannot be cancelled. Fix it, or save the cause and choose that the room can be used.",
   "This message is no longer in the list. Refresh and try again.": "This message is no longer in the list. Refresh and try again.",
   "This message was already handled. The list shows its latest state.": "This message was already handled. The list shows its latest state.",
   "This message changed since you opened it. Review it again.": "This message changed since you opened it. Review it again.",

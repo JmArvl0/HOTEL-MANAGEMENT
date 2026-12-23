@@ -1,8 +1,10 @@
 # AI Session Handoff
 
-## Live check fixes, third round (pushed branch)
+## Serious room problems (pushed branch), live check fixes third round (merged)
 
-[[2026-12-23 - Live Check Fixes 3]]: branch `fix-live-check-3`, not merged. Migration `20261223030000_group_request_follows_booking` is written, not applied. Next: the Owner decides on merging, on a second-person inspection rule, and on blocking a room when a serious issue is reported.
+[[2026-12-23 - Serious Problems Block Rooms]]: branch `room-safety-rules`, not merged. Migration `20261223040000_serious_problem_blocks_room` is written, not applied.
+
+[[2026-12-23 - Live Check Fixes 3]]: merged to main (`e58770e3`), not deployed. Migration `20261223030000_group_request_follows_booking` is applied. Next: the Owner deploys.
 
 ## Live check fixes, second round (pushed branch)
 

@@ -18,7 +18,7 @@ type Client = NonNullable<typeof supabaseClient>;
 export type TodayFlag = { type: "vip" | "do_not_rent" | "security_alert" | "accessibility" | "special_handling"; instructions: string | null };
 export type TodayArrival = {
   id: string; reference: string; guestName: string; roomType: string; roomNumber: string | null; hasRoom: boolean;
-  roomReady?: boolean; pending?: boolean;
+  roomReady?: boolean; roomBlocked?: boolean; pending?: boolean;
   expectedArrival: string | null; minutesLate: number; balance: number | null; depositDue: boolean;
   flags: TodayFlag[]; notes: string | null; requests: string[];
 };
@@ -29,7 +29,10 @@ export type DeskFollowUp = {
   handovers: number | null;
   approvals: { reservationId: string | null; step: string; actionable: boolean }[] | null;
 };
+/** A booking from today on whose assigned room Maintenance has blocked. */
+export type RoomToReplace = { id: string; reference: string; guestName: string; roomNumber: string; checkIn: string };
 export type FrontDeskToday = {
+  replaceRooms?: RoomToReplace[];
   followUp?: DeskFollowUp;
   inHouse?: Pick<TodayDeparture, "id" | "reference" | "guestName" | "roomNumber">[];
   preparing?: number;
@@ -42,6 +45,8 @@ export type TodaySource = {
   invoices: { reservation_id: string; balance: number | string | null }[];
   rooms: { id: string; number: string; type: string; status: string; housekeeping: string; administratively_active: boolean | null }[];
   maintenance: { room_id: string | null; room_number: string | null; status: string; serviceability_impact: string | null }[];
+  /** Bookings from today on that hold a blocked room. */
+  onBlockedRooms?: { id: string; confirmation_number: string | null; guest_name: string | null; room_id: string; check_in: string }[];
   flags: { guest_id: string; flag_type: TodayFlag["type"]; instructions: string | null; expires_at: string | null }[];
   transfers: { id: string; reservation_id: string; service_type: string; pickup_location: string; dropoff_location: string; pickup_date: string; pickup_time: string; return_location: string | null; return_date: string | null; return_time: string | null; passenger_count: number; status: string; driver_name: string | null }[] | null;
 };
@@ -89,7 +94,7 @@ export function buildFrontDeskToday(source: TodaySource, { today, now, money, no
       return {
         id: row.id, reference: row.confirmation_number || row.id, guestName: row.guest_name || "Guest", roomType: row.room_type,
         roomNumber: row.room_id ? roomsById.get(row.room_id)?.number ?? row.room_number : null, hasRoom: Boolean(row.room_id),
-        roomReady: Boolean(row.room_id && ready.has(row.room_id)), pending: row.status === "pending",
+        roomReady: Boolean(row.room_id && ready.has(row.room_id)), roomBlocked: Boolean(row.room_id && blocked.has(row.room_id)), pending: row.status === "pending",
         expectedArrival: expected, minutesLate: expected ? Math.max(nowMinutes - minutes(expected), 0) : 0,
         balance: owed(row.id), depositDue: money && depositPolicy && !["partial", "paid", "credit"].includes(String(row.payment_status)),
         flags: [...(row.guest_id ? flagsByGuest.get(row.guest_id) ?? [] : [])].sort((a, b) => flagOrder.indexOf(a.type) - flagOrder.indexOf(b.type)),
@@ -126,7 +131,12 @@ export function buildFrontDeskToday(source: TodaySource, { today, now, money, no
       .map(({ id, kind, time, from, to }) => ({ ...base, id, kind, time, from, to }));
   }).sort((a, b) => a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
 
-  return { today, now, money, arrivals, departures, transfers, roomTypes, ...(money ? { inHouse, preparing: preparing.length } : {}) };
+  const replaceRooms = (source.onBlockedRooms ?? []).map((row): RoomToReplace => ({
+    id: row.id, reference: row.confirmation_number || row.id, guestName: row.guest_name || "Guest",
+    roomNumber: roomsById.get(row.room_id)?.number ?? row.room_id, checkIn: row.check_in.slice(0, 10),
+  })).sort((a, b) => a.checkIn.localeCompare(b.checkIn) || a.reference.localeCompare(b.reference));
+
+  return { today, now, money, arrivals, departures, transfers, roomTypes, replaceRooms, ...(money ? { inHouse, preparing: preparing.length } : {}) };
 }
 
 // Return only queue context. Keep proposal details and handover notes in their protected workflows.
@@ -174,12 +184,15 @@ export async function loadFrontDeskToday(db: Client, role: Role, at = new Date()
   // Trips can belong to stays outside today's lists (a guest leaving tomorrow); fetch their names.
   const knownStays = new Set(reservations.map(row => row.id));
   const missing = [...new Set((transfers ?? []).map(trip => trip.reservation_id).filter(id => !knownStays.has(id)))];
-  const [invoices, flags, extra] = await Promise.all([
+  const blockedIds = [...maintenanceBlockedRoomIds(maintenance, rooms)];
+  const [onBlockedRooms, invoices, flags, extra] = await Promise.all([
+    Promise.all(chunks(blockedIds).map(group => readAllRows<NonNullable<TodaySource["onBlockedRooms"]>[number]>(() => db.from("reservations")
+      .select("id,confirmation_number,guest_name,room_id,check_in").in("room_id", group).in("status", ["pending", "confirmed"]).gte("check_in", today)))).then(rows => rows.flat()),
     money ? Promise.all(chunks(ids).map(group => readAllRows<TodaySource["invoices"][number] & { id: string }>(() => db.from("invoices").select("id,reservation_id,balance").in("reservation_id", group)))).then(rows => rows.flat()) : [],
     Promise.all(chunks(guestIds).map(group => readAllRows<TodaySource["flags"][number] & { id: string }>(() => db.from("guest_operational_flags").select("id,guest_id,flag_type,instructions,expires_at").in("guest_id", group).is("revoked_at", null))))
       .then(rows => rows.flat()).catch((error: { code?: string }) => { if (error.code === "PGRST205" || error.code === "42P01") return []; throw error; }),
     Promise.all(chunks(missing).map(group => readAllRows<{ id: string; guest_name: string | null }>(() => db.from("reservations").select("id,guest_name").in("id", group)))).then(rows => rows.flat()),
   ]);
   const names = extra.map(row => ({ ...row, confirmation_number: null, guest_id: null, room_type: "", room_id: null, room_number: null, check_in: "", check_out: "", status: "other", source: null, payment_status: null, deposit_required: null, expected_arrival: null, special_requests: null, request_options: [] }));
-  return buildFrontDeskToday({ reservations: [...reservations, ...names], invoices, rooms, maintenance, flags, transfers }, { today, now, money, nowIso: at.toISOString() });
+  return buildFrontDeskToday({ reservations: [...reservations, ...names], invoices, rooms, maintenance, onBlockedRooms, flags, transfers }, { today, now, money, nowIso: at.toISOString() });
 }

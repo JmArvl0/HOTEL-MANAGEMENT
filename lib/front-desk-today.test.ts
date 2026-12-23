@@ -51,6 +51,22 @@ describe("Front Desk today list", () => {
     expect(result.arrivals.find(row => row.id === "A")).toMatchObject({ roomReady: true, balance: null });
   });
 
+  it("marks an arrival on a blocked room and lists every booking whose room needs replacing", () => {
+    const result = build({
+      reservations: [stay({ room_id: "RM-1" })], rooms: [room({ status: "maintenance" })],
+      maintenance: [{ room_id: "RM-1", room_number: "101", status: "open", serviceability_impact: "blocked" }],
+      onBlockedRooms: [
+        { id: "LATER", confirmation_number: "HVN-9", guest_name: null, room_id: "RM-1", check_in: "2026-12-20" },
+        { id: "RSV-1", confirmation_number: "HVN-1", guest_name: "Ana Cruz", room_id: "RM-1", check_in: today },
+      ],
+    });
+    expect(result.arrivals[0]).toMatchObject({ hasRoom: true, roomReady: false, roomBlocked: true });
+    expect(result.replaceRooms).toEqual([
+      { id: "RSV-1", reference: "HVN-1", guestName: "Ana Cruz", roomNumber: "101", checkIn: today },
+      { id: "LATER", reference: "HVN-9", guestName: "Guest", roomNumber: "101", checkIn: "2026-12-20" },
+    ]);
+  });
+
   it("lists active flags, guest notes and requests without restricted notes or expired flags", () => {
     const result = build({
       reservations: [stay({ special_requests: "  Late check-in, quiet room ", request_options: ["extra_pillow", "airport_pickup"] })],

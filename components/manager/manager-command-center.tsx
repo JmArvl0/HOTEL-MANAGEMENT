@@ -164,6 +164,15 @@ export default function ManagerCommandCenter({ data, error, busy, agenda, outloo
     </> : busy && <p className="si-box hb-note">Loading hotel operations…</p>}
     {agenda.error && <Notice retry={retry}>Today’s agenda could not be updated.{today && " Showing the last successful agenda."}</Notice>}
     {today && today.today !== day && <Notice retry={retry}>The agenda and hotel snapshot cover different dates. Refresh to align them.</Notice>}
+    {today?.replaceRooms?.length ? <section className="si-box" aria-label="Rooms to replace">
+      <div className="si-heading"><h2>Rooms to replace ({today.replaceRooms.length})</h2></div>
+      <p className="hb-note">Maintenance blocked these rooms after they were assigned. Front Desk must choose another room.</p>
+      {today.replaceRooms.map(row => <div className="hb-row" key={row.id}>
+        <div className="hb-copy"><strong>{row.guestName}</strong><small>Room {row.roomNumber} · {row.reference}</small></div>
+        <span className="hb-status" data-tone="risk">{row.checkIn === today.today ? "Arrives today" : "Arrives " + monthDay.format(new Date(row.checkIn))}</span>
+        <button type="button" className="si-button" aria-label={"Open booking · " + row.guestName} onClick={() => onNavigate("arrivals", row.id)}>Open booking</button>
+      </div>)}
+    </section> : null}
     {today || data?.board.data ? <ManagerAgenda today={today} board={today && today.today !== day ? null : data?.board.data} navigate={onNavigate} />
       : agenda.busy && <p className="si-box hb-note">Loading today’s agenda…</p>}
     {outlook.error && <Notice retry={retry}>The week ahead is temporarily unavailable.{week && " Showing the last successful plan."}</Notice>}

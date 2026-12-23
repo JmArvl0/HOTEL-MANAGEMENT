@@ -101,6 +101,7 @@ jobs:
           node scripts/promo-codes-db-test.mjs
           node scripts/stay-rules-db-test.mjs
           node scripts/multi-room-booking-db-test.mjs
+          node scripts/serious-problem-room-db-test.mjs
           node scripts/stay-time-limits-db-test.mjs
           node scripts/room-charge-posting-db-test.mjs
           node scripts/guest-request-work-order-db-test.mjs

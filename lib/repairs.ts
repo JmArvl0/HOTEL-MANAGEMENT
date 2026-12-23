@@ -50,8 +50,15 @@ export function nextAction(order: Repair, role: Role, actorId: string): RepairAc
   return order.status === "resolved" ? "close" : null;
 }
 
-/** Less common steps, kept inside the open repair. */
+/** Saved by the database when a serious report blocks a room by itself. It is not a technician's reason. */
+export const UNCHECKED_REASON = "Serious problem reported. Maintenance has not checked it yet.";
+export const isUnchecked = (order: Repair) => blocksRoom(order) && order.serviceability_reason === UNCHECKED_REASON;
+
+/** Less common steps, kept inside the open repair. A report that blocks a room cannot be cancelled. */
 export function otherActions(order: Repair, role: Role, actorId: string): RepairAction[] {
+  return stepsFor(order, role, actorId).filter(action => action !== "cancel" || !(blocksRoom(order) && isRoom(order)));
+}
+function stepsFor(order: Repair, role: Role, actorId: string): RepairAction[] {
   if (role !== "maintenance") return [];
   if (!order.assigned_user_id) return ["open", "assigned", "waiting_parts", "deferred"].includes(order.status) ? ["cancel"] : [];
   if (order.assigned_user_id !== actorId) return [];

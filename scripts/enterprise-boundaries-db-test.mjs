@@ -101,9 +101,11 @@ try {
   const reopened = await create(room, second);
   await start(reopened);
   await rejects('maintenance_resolve_work_order', {p_order_id: second, p_resolution: 'Late older completion', p_cleanup_required: false, p_staff_user_id: f.users.maintenance}, 'WORK_ORDER_NOT_RESOLVABLE');
-  await rpc(db, 'housekeeping_inspect_task', {...cleanArgs, p_result: 'passed', p_reason: null, p_idempotency_key: randomUUID()});
-  check('new linked unsafe incident survives old completion and passed inspection', (await q('select maintenance_room_is_blocked($1) blocked,room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].blocked && !(await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
+  const passed = () => ({...cleanArgs, p_result: 'passed', p_reason: null, p_idempotency_key: randomUUID()});
+  await rejects('housekeeping_inspect_task', passed(), 'ROOM_UNDER_MAINTENANCE');
+  check('new linked unsafe incident survives old completion and refuses the inspection', (await q('select maintenance_room_is_blocked($1) blocked,room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].blocked && !(await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
   await resolve(reopened, false);
+  await rpc(db, 'housekeeping_inspect_task', passed());
   check('room releases only after all technical blocks and inspection clear', (await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
 
   const discrepancy = (await rpc(db, 'hotel_room_discrepancy_report', {p_room_id: room.id, p_observed_occupancy: 'occupied', p_reason: 'Unexpected guest belongings during safety review', p_task_id: null, p_key: randomUUID(), p_actor: f.users.front_desk}))[0].hotel_room_discrepancy_report;

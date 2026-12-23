@@ -1858,10 +1858,13 @@ room state from the policy's `housekeepingInspectionRequired` and whether an ope
 the room; completes a linked guest request; emits a `housekeeping_room_ready` audit event only when
 the room truly becomes available) → **inspect** (pass → clean/available; fail → `reclean_required`
 **plus a child reclean task**). Only `stayover_cleaning`/`guest_request` can be deferred (DND etc.).
-Housekeeping can report a maintenance issue from a task (opens a work order; the cleaner never blocks
-the room). One exclusive in-progress task per room is a DB invariant. Tasks auto-created by triggers:
+Housekeeping can report a maintenance issue from a task (opens a work order; high and urgent block the
+room, §7.6). One exclusive in-progress task per room is a DB invariant. Tasks auto-created by triggers:
 turnover on checkout, cleanup after a resolved maintenance order, a request from a routed housekeeping
 guest request, and deferred creation when a pending task's reservation gets its room.
+
+**A blocked room cannot pass inspection** (`ROOM_UNDER_MAINTENANCE`, migration `20261223040000`, NOT
+applied yet). It can still fail, which creates the reclean.
 
 **Inspection semantics** (policy-gated, `housekeepingInspectionRequired`, default on): completing a
 vacant room's turnover parks it at `housekeeping='inspection'`, `inspection_status='pending'` — the
@@ -1963,7 +1966,19 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 `deferred`, `cancelled`. A **serviceability model** decides room blocking: diagnosis sets
 `serviceability_impact ∈ {serviceable, blocked, out_of_service}` — a blocked room flips to
 `maintenance` and is invisible to availability until `maintenance_restore_room_state` un-blocks it
-(only when nothing else blocks it). Technicians self-assign; roles are re-checked. Resolution
+(only when nothing else blocks it).
+
+**Serious problems block at once** (migration `20261223040000`, written, NOT applied yet): a report on a
+room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets
+`serviceability_impact='blocked'` in the database, whoever files it (Housekeeping, Front Desk,
+Maintenance or an approved guest request). The room leaves assignment, check-in and sale without waiting
+for a diagnosis. Lower priorities only open the work order; planned equipment service never blocks. An
+occupied room keeps its guest and a booking keeps its assigned room: Front Desk and the Manager see it
+under "Rooms to replace". Maintenance releases the room by resolving the order or by recording it as
+usable. Lowering the priority does not release it, and the order cannot be cancelled while it blocks
+(`WORK_ORDER_BLOCKS_ROOM`). Reports open before the migration are not changed.
+
+Technicians self-assign; roles are re-checked. Resolution
 requires a diagnosis, and if `cleanup_required` it creates the housekeeping cleanup task. Room-level
 departments are coordinated, not owned, by maintenance (escalation is a Manager action, §7.8).
 

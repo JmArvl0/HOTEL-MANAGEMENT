@@ -44,7 +44,7 @@ function stayTask(stay: TodayArrival | TodayDeparture, data: FrontDeskToday): De
   }
   if (stay.minutesLate) task.reasons.push(`${stay.minutesLate} min late`);
   if (stay.pending) task.reasons.push("Pending confirmation");
-  if (roomIssue) task.reasons.push(stay.hasRoom ? "Room not ready" : "No room assigned");
+  if (roomIssue) task.reasons.push(!stay.hasRoom ? "No room assigned" : stay.roomBlocked ? "Room blocked by Maintenance. Choose another room" : "Room not ready");
   if (data.money && stay.depositDue) task.reasons.push("Deposit pending");
   if (balance) task.reasons.push(balance);
   if (stay.notes) task.details.push(stay.notes);

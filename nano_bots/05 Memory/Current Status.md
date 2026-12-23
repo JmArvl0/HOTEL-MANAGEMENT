@@ -1,12 +1,18 @@
 # Current Status
 
+## Serious room problems block the room (2026-12-23)
+
+Branch `room-safety-rules`, pushed, NOT merged or deployed. A high, urgent or critical report blocks the room at once, in the database.
+Migration `20261223040000_serious_problem_blocks_room` is written and NOT applied. Apply it before or with the deploy.
+Next: the Owner's review, and the Owner's decision on who inspects cleaned rooms (on hold). Details: [[2026-12-23 - Serious Problems Block Rooms]].
+
 ## Live check fixes, third round (2026-12-23)
 
-Branch `fix-live-check-3`, pushed, NOT merged or deployed. Fixes the inspection and ready-room counts, the `HVN-` number in Operational
+Branch `fix-live-check-3`, MERGED to main with the Owner's go-ahead (`e58770e3`, CI passed), NOT deployed yet. Fixes the inspection and ready-room counts, the `HVN-` number in Operational
 Handover, the look of `/breakfast-service`, and Scan QR, the AI button and dark captions on phones. A second batch fixes guest
 findings: requests of a cancelled room in a several-room booking, My Stay times, dark filter dropdowns, and a missing space.
-Migration `20261223030000_group_request_follows_booking` is written and NOT applied; the code works with or without it.
-Next: the Owner's go-ahead to merge and deploy, and two policy choices on inspections. Details: [[2026-12-23 - Live Check Fixes 3]].
+Migration `20261223030000_group_request_follows_booking` is APPLIED to the hosted database (ledger 207, bookings and requests unchanged).
+Rollback: `HAVEN-db-backups/rollback-functions-before-20261223030000.sql`. Next: the Owner deploys. Details: [[2026-12-23 - Live Check Fixes 3]].
 
 ## Live check fixes, second round (2026-12-23)
 

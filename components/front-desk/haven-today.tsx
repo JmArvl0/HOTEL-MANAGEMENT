@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
   BedDouble, CalendarDays, ClipboardCheck, Coffee, ConciergeBell, DoorOpen,
-  Handshake, LogIn, LogOut, Plus, QrCode, RefreshCw, Search, Moon, Sun, Sunrise, Users, Wallet,
+  Handshake, LogIn, LogOut, Plus, QrCode, RefreshCw, Search, Moon, Sun, Sunrise, Users, Wallet, Wrench,
 } from "lucide-react";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { cashMoney } from "@/lib/cash-shift-display";
@@ -70,6 +70,18 @@ function Readiness({ today, rack }: { today: FrontDeskToday; rack: Props["rack"]
       </div>;
     })}
     {today.roomTypes.length > 0 && <p className="ht-note">Includes clean rooms already assigned to arrivals.</p>}
+  </section>;
+}
+
+function RoomsToReplace({ today, desk }: { today: FrontDeskToday; desk: DeskControls }) {
+  if (!today.replaceRooms?.length) return null;
+  return <section className="si-box" aria-label="Rooms to replace">
+    <div className="si-heading"><h2><Wrench size={17} aria-hidden="true" />Rooms to replace <span className="ht-count">{today.replaceRooms.length}</span></h2></div>
+    <p className="ht-note">Maintenance blocked these rooms after they were assigned. The bookings are kept. Choose another room for each one.</p>
+    {today.replaceRooms.map(row => <button type="button" key={row.id} className="ht-reservation" onClick={() => desk.actions.onOpenReservation(row.id)}>
+      <span><b>{row.guestName}</b><small>Room {row.roomNumber} · {row.reference}</small></span>
+      <span>{row.checkIn === today.today ? "Arrives today" : dateFormat.format(new Date(row.checkIn))}</span>
+    </button>)}
   </section>;
 }
 
@@ -174,6 +186,7 @@ export function HavenToday({ data, desk, allowed, navigate, scan, create, queue,
     ]} />
     <div className="ht-grid">
       <div className="ht-column">
+        {desk && today && <RoomsToReplace today={today} desk={desk} />}
         {desk && plan && <HavenPriorities plan={plan} desk={desk} approvals={() => navigate("approvals")} />}
         <ShiftLinks data={data} desk={desk} allowed={allowed} navigate={navigate} />
         <section className="si-box ht-recent">

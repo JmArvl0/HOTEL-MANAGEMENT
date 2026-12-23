@@ -138,7 +138,7 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
    const blockedTask=(await q("insert into housekeeping_tasks(room_id,room_number,task,task_type,status) values($1,$2,'Cleanup test','maintenance_cleanup','pending') returning id",[blockedRoom.id,blockedRoom.number]))[0].id;
    await rpc(db,'housekeeping_start_task',{p_task_id:blockedTask,p_staff_user_id:blocked.users.housekeeping});
    await rpc(db,'housekeeping_complete_task',{p_task_id:blockedTask,p_checklist:{},p_notes:'Blocked test',p_staff_user_id:blocked.users.housekeeping});
-   await rpc(db,'housekeeping_inspect_task',{p_task_id:blockedTask,p_result:'passed',p_reason:null,p_idempotency_key:randomUUID(),p_staff_user_id:blocked.users.housekeeping});
+   await assert.rejects(rpc(db,'housekeeping_inspect_task',{p_task_id:blockedTask,p_result:'passed',p_reason:null,p_idempotency_key:randomUUID(),p_staff_user_id:blocked.users.housekeeping}),/ROOM_UNDER_MAINTENANCE/);
    check('inspection cannot release a Maintenance-blocked room',!(await q('select room_is_sellable($1,hotel_today(),null) sellable',[blockedRoom.id]))[0].sellable);
    check('waiting-parts restriction keeps the physical status under maintenance',
      (await q('select status from rooms where id=$1',[blockedRoom.id]))[0].status==='maintenance');
@@ -262,8 +262,8 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
    await call('housekeeping_start_task',[unrelated,cleaner]);
    await call('housekeeping_complete_task',[unrelated,'{}',null,cleaner]);
    await assert.rejects(call('housekeeping_inspect_task',[departure.housekeepingTaskId,'passed',null,randomUUID(),cleaner]),/INSPECTION_STALE/);
-   await call('housekeeping_inspect_task',[unrelated,'passed',null,randomUUID(),cleaner]);
-   check('only current cleaning can pass inspection and an active restriction still blocks release',
+   await assert.rejects(call('housekeeping_inspect_task',[unrelated,'passed',null,randomUUID(),cleaner]),/ROOM_UNDER_MAINTENANCE/);
+   check('neither old cleaning nor a blocked room can pass inspection',
      (await q('select status from rooms where id=$1',[exceptionRoom.id]))[0].status==='maintenance');
    const tender={p_reservation_id:exceptionStay,p_amount:100,p_method:'card',
      p_reference:'CHECKOUT-'+exception.tag,p_idempotency_key:randomUUID(),

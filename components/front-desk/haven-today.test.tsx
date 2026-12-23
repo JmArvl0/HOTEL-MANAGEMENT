@@ -59,6 +59,16 @@ describe("Haven Today", () => {
     expect(desk.actions.onCheckOut).toHaveBeenCalledWith(expect.objectContaining({ id: "d" }));
   });
 
+  it("lists the bookings whose assigned room Maintenance blocked, and opens them", () => {
+    const replaceRooms = [{ id: "z", reference: "HVN-Z", guestName: "Rosa", roomNumber: "412", checkIn: "2026-12-24" }];
+    const { desk } = show({ today: { ...today, arrivals: [{ ...arrival, hasRoom: true, roomReady: false, roomBlocked: true }], replaceRooms } });
+    expect(screen.getByText("Room blocked by Maintenance. Choose another room")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("region", { name: "Rooms to replace" })).getByRole("button", { name: /Rosa.*Room 412/ }));
+    expect(desk.actions.onOpenReservation).toHaveBeenCalledWith("z");
+    cleanup(); show();
+    expect(screen.queryByRole("region", { name: "Rooms to replace" })).toBeNull();
+  });
+
   it("routes overdue balances separately and never guesses a missing balance", () => {
     const { desk } = show({ today: { ...today, departures: [
       { ...departure, balance: null }, { ...departure, id: "y", guestName: "Mara", overdue: true, balance: 235.75 },
