@@ -1901,7 +1901,7 @@ short 503) via `lib/maintenance-home.ts`.
 - Empty sections are hidden; with nothing to do it shows one "All clear" line.
 
 **Haven Folios (3M, 2026-12-22).** For the Manager the Guest Folios section renders
-`components/folios/haven-folios.tsx`; the Owner keeps the ledger table. It reads
+`components/folios/haven-folios.tsx`; the Owner dashboard has no folio screen. It reads
 `GET /api/manager/folios` (Manager only, read only, 503 instead of partial amounts).
 - It opens on departures: already left, leaves today, tomorrow, staying longer, and cancelled or
   no-show when one is unsettled. A guest past checkout counts as today. The List tab has search,
@@ -1911,6 +1911,19 @@ short 503) via `lib/maintenance-home.ts`.
   before and after, and the Owner's limit before saving. A retry reuses its idempotency key.
 - Only the primary or backup day-close Manager sees the correction button. The database functions
   still decide.
+
+**Haven Cash Review (3N, 2026-12-23).** For the Manager the Drawer & Refund Review section renders
+`components/cash-review/haven-cash-review.tsx`; the Owner dashboard has no drawer review. It reads
+`GET /api/manager/cash-review` (Manager only, read only, 503 instead of partial amounts).
+- It shows closed drawers by the hotel day they closed, cash payments with no drawer, and refunds by
+  Finance step. The List tab has search, short and over bars, and reviewed drawers from the last 60 days.
+- An open drawer review shows how the expected cash was reached. A gap between the stored total and
+  the linked payments appears as Other changes.
+- Finish review uses the existing cash-shift `reconcile` action. A reason is required when the count is
+  off. Notes on cash with no drawer use the existing cash exception route and change no payment.
+- Refunds are view only. The step comes from `refund_requests` and `finance_handoffs`; the Owner still
+  records Finance's outcome.
+- Only the primary or backup day-close Manager can review. The database functions still decide.
 
 **Haven Repairs (3L, 2026-12-22).** For Maintenance and Manager the Maintenance section renders
 `components/maintenance/haven-repairs.tsx`; the Owner keeps the read-only table. It reads the

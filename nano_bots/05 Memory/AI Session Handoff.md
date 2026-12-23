@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Haven Cash Review
+
+[[2026-12-23 - Haven Cash Review 3N]] replaces the Manager's Drawer & Refund Review tables with drawers by day, refunds by Finance step and a guided drawer review. No database change. Next screen is 3O Owner financial view, starting with recommendations.
+
 ## Haven Folios (local commit)
 
 [[2026-12-22 - Haven Folios 3M]] replaces the Manager's folio tables with departures, a List tab and a guided correction. No database change. Next screen is 3N Drawer and Refund Review, starting with recommendations.

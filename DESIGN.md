@@ -1244,6 +1244,12 @@ Keep tiles light: the color sits on the room number and the amount, and only mon
 collect now gets the full color. Use plain words for corrections, never debit or credit
 direction, and show the balance before and after.
 
+### Haven Cash Review (3N)
+
+Lead with the biggest drawer difference. Group drawers by day and refunds by Finance step,
+with the same light tiles as Folios. In the list, draw the difference from a center line:
+left is short, right is over. Never add short and over together, because they hide each other.
+
 ### Haven Repairs (3L)
 
 Lead with the one repair to fix first and say who it affects. Below it, show the
