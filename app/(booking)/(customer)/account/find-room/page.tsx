@@ -71,5 +71,6 @@ export default async function FindRoomPage({ searchParams }: { searchParams: Pro
   {focusNotice && <BookingNoticeToast text={focusNotice} />}
   <StaySearchPanel className="portal-stay-search" action={FIND_ROOM_PATH} initial={formInitial} maxGuests={maxGuests} searched={availability} timeZone={timeZone} validation={validation}/>
   {focusRoomType && <RoomFocus roomType={focusRoomType} searchKey={JSON.stringify(raw)}/>}
-  <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError} retryHref={`${FIND_ROOM_PATH}${retryQuery.size ? `?${retryQuery}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} contactHref="/account/help"/></>;
+  <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError} retryHref={`${FIND_ROOM_PATH}${retryQuery.size ? `?${retryQuery}` : ""}`} hrefFor={details} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} contactHref="/account/help"
+    severalRoomsHref={availability && `/booking/several-rooms?${new URLSearchParams({ checkIn: availability.checkIn, checkOut: availability.checkOut })}`}/></>;
 }

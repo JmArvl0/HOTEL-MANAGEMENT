@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
-import { guestDetailsSchema, hotelToday, searchSchemaFor } from "@/lib/booking";
+import { bookingDetailsSchemaFor, hotelToday, searchSchemaFor } from "@/lib/booking";
+import { groupListText } from "@/lib/group-booking";
 import { authRequestBudget } from "@/lib/auth-request-budget";
 import { promoReason, promoReasonMessage } from "@/lib/promo-codes";
 import { stayBlockFromError, stayBlockMessage } from "@/lib/stay-rules";
@@ -24,11 +25,13 @@ export async function POST(request: Request) {
   if (session.user.role !== "guest") return publicJson({ error: "Please sign in with a guest account to continue." }, { status: 403 });
   if (!supabase) return publicJson({ error: "Booking is temporarily unavailable." }, { status: 503 });
   const input = await request.json().catch(() => null);
-  const parsed = guestDetailsSchema.safeParse(input);
+  const parsed = bookingDetailsSchemaFor(input).safeParse(input);
   if (!parsed.success) return invalid(parsed.error, "Check your guest details.");
   const attempt = z.object({ attemptId: z.string().uuid() }).safeParse(input);
   if (!attempt.success) return invalid(attempt.error, "Reload the page to start a new booking attempt.");
   const details = parsed.data;
+  const rooms = "rooms" in details ? details.rooms : [details];
+  const several = "rooms" in details;
   const ride = details.transportationPreferences;
   const bookingDetails = ride?.fleetOptions ? {
     ...details,
@@ -55,7 +58,7 @@ export async function POST(request: Request) {
     if (policy.data.deposit_method !== "xendit" || !xenditConfigured()) {
       return publicJson({ error: "Online checkout is unavailable. Contact Front Desk for help booking this stay." }, { status: 409 });
     }
-    const search = searchSchemaFor(hotelToday(policy.data.hotel_timezone)).safeParse(details);
+    const search = searchSchemaFor(hotelToday(policy.data.hotel_timezone)).safeParse({ ...details, guests: Math.max(...rooms.map(room => room.guests)) });
     if (!search.success) return invalid(search.error, "Please choose valid check-in and check-out dates.");
     if (ride) {
       const hotel = (policy.data.transfer_hotel_label?.trim() || "HAVEN Hotel & Residences").toLowerCase();
@@ -69,7 +72,7 @@ export async function POST(request: Request) {
     if (findUnavailableSelections(details.requestOptions, live).length) {
       return publicJson({ error: PRE_ARRIVAL_UNAVAILABLE_MESSAGE, fields: { requestOptions: PRE_ARRIVAL_UNAVAILABLE_MESSAGE } }, { status: 400 });
     }
-    if (details.breakfastOfferId && (!details.roomId || !hotelBreakfastEnabled())) {
+    if (rooms.some(room => room.breakfastOfferId && (!room.roomId || !hotelBreakfastEnabled()))) {
       return publicJson({ error: "Breakfast is unavailable. Review the current room offer.", code: "BREAKFAST_UNAVAILABLE" }, { status: 409 });
     }
     if (details.promoCode) {
@@ -79,13 +82,14 @@ export async function POST(request: Request) {
         return publicJson({ error, code: "PROMO_CHECK_LIMIT", outcome: "rejected" }, { status: budget === "limited" ? 429 : 503 });
       }
     }
-    const { data, error } = await supabase.rpc("create_booking_hold_attempt", {
+    const { data, error } = await supabase.rpc(several ? "create_group_booking_hold_attempt" : "create_booking_hold_attempt", {
       p_user: session.user.id, p_attempt: attempt.data.attemptId, p_details: bookingDetails, p_breakfast_enabled: hotelBreakfastEnabled(),
     });
     if (error) {
       if (error.message.includes("HOLD_LIMIT_REACHED")) {
         return publicJson({
-          error: "You already have rooms on hold. Finish or cancel one of those bookings first.",
+          error: several ? "You can hold up to 4 rooms at a time, and rooms waiting for payment count. Finish or cancel your other booking first, or book fewer rooms."
+            : "You already have rooms on hold. Finish or cancel one of those bookings first.",
           code: "HOLD_LIMIT_REACHED",
         }, { status: 429 });
       }
@@ -93,9 +97,12 @@ export async function POST(request: Request) {
       if (promo) return publicJson({ error: promoReasonMessage(promo), code: promo }, { status: 409 });
       const block = stayBlockFromError(error.message);
       if (block) return publicJson({ error: stayBlockMessage(block), code: block.reason }, { status: 409 });
+      const roomGone = several ? "One of these rooms was just taken, so no room was held. Go back and choose your rooms again."
+        : "This room is no longer available for your selected dates. Please choose another room.";
       const conflicts: Record<string, string> = {
-        ROOM_TYPE_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",
-        EXACT_ROOM_UNAVAILABLE: "This room is no longer available for your selected dates. Please choose another room.",
+        ROOM_TYPE_UNAVAILABLE: roomGone,
+        EXACT_ROOM_UNAVAILABLE: roomGone,
+        INVALID_GROUP_ROOMS: "Go back and choose 2 to 4 different rooms.",
         HOLD_NOT_FOUND: "The previous hold expired. Choose an available room.",
         HOLD_ATTEMPT_EXPIRED: "This booking attempt expired. Start a new booking.",
         RETRY_PAYLOAD_CONFLICT: "These details differ from your earlier booking attempt. Review your bookings before starting again.",
@@ -121,7 +128,7 @@ export async function POST(request: Request) {
       const expires = new Intl.DateTimeFormat("en-PH", { timeZone: policy.data.hotel_timezone, timeStyle: "short" }).format(new Date(hold.expiresAt));
       await deliverGuestEmail(`hold-payment:${hold.token}`, {
         to: details.email, subject: "Your Haven booking hold",
-        html: guestEmailHtml("Your room is held", `<p>We are holding your ${escapeEmailText(hold.roomType)} from ${details.checkIn} to ${details.checkOut} until ${escapeEmailText(expires)} hotel time.</p><p><a href="${base}/booking/payment/${hold.token}">Open Haven checkout</a></p>`),
+        html: guestEmailHtml(several ? "Your rooms are held" : "Your room is held", `<p>We are holding your ${escapeEmailText(several ? groupListText(rooms.map(room => room.roomType)) : hold.roomType)} from ${details.checkIn} to ${details.checkOut} until ${escapeEmailText(expires)} hotel time.</p><p><a href="${base}/booking/payment/${hold.token}">Open Haven checkout</a></p>`),
       }, hold.replayed);
     }
     return publicJson({ token: hold.token }, { status: hold.replayed ? 200 : 201 });

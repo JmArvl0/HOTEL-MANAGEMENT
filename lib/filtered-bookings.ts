@@ -6,12 +6,30 @@ import type { Readiness } from "./hotel-operations";
 
 const pageSize = 10;
 type Options = BookingPageQuery & BookingFilters;
-type Candidate = BookingPageRow & { invoices: { id: string; balance: number | null }[] };
+type Candidate = BookingPageRow & { booking_group_id: string | null } & { invoices: { id: string; balance: number | null }[] };
 
 // Read the same first invoice as hotel_front_office_booking_page. A missing
 // invoice must never be treated as a settled folio.
 function withBalance({ invoices, ...row }: Candidate) {
   return { ...row, folio_balance: invoices[0]?.balance ?? null };
+}
+
+/** Adds the "Room 1 of 3" label the normal list gets from its RPC. */
+async function withGroups(client: SupabaseClient, rows: ReturnType<typeof withBalance>[]) {
+  const ids = [...new Set(rows.flatMap(row => row.booking_group_id ?? []))];
+  if (!ids.length) return rows;
+  const [groups, members] = await Promise.all([
+    client.from("booking_groups").select("id,reference").in("id", ids),
+    client.from("reservations").select("id,booking_group_id,group_position").in("booking_group_id", ids),
+  ]);
+  if (groups.error || members.error) throw groups.error ?? members.error;
+  return rows.map(row => {
+    const group = groups.data.find(item => item.id === row.booking_group_id);
+    return group ? { ...row, booking_group: {
+      ...group, position: members.data.find(item => item.id === row.id)?.group_position,
+      size: members.data.filter(item => item.booking_group_id === group.id).length,
+    } } : row;
+  });
 }
 
 function matchesBalance(value: number | null, filter: Options["balance"]) {
@@ -44,7 +62,7 @@ export async function filteredBookings(client: SupabaseClient, actor: string, op
   const requiresScan = Boolean(needle || options.readiness || options.balance);
   function query() {
     let q = client.from("reservations")
-      .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,payment_status,identity_status,status,created_at,invoices(id,balance)",
+      .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,payment_status,identity_status,status,created_at,booking_group_id,invoices(id,balance)",
         requiresScan ? {} : { count: "exact" })
       .order("created_at", { ascending: false }).order("id")
       .order("id", { referencedTable: "invoices" }).limit(1, { referencedTable: "invoices" });
@@ -69,7 +87,7 @@ export async function filteredBookings(client: SupabaseClient, actor: string, op
     const { data, count, error } = await query().range(start, start + pageSize - 1);
     if (error && error.code !== "PGRST103") throw error;
     if (options.page > 1 && !data?.length) return filteredBookings(client, actor, { ...options, page: 1 }, signal);
-    return { rows: (data ?? []).map(withBalance), total: count ?? 0, page: options.page };
+    return { rows: await withGroups(client, (data ?? []).map(withBalance)), total: count ?? 0, page: options.page };
   }
 
   // Count all matches, but retain only one page. If the requested page
@@ -103,5 +121,5 @@ export async function filteredBookings(client: SupabaseClient, actor: string, op
     if (data.length < 250) break;
   }
   const page = Math.min(options.page, Math.max(1, Math.ceil(total / pageSize)));
-  return { rows, total, page, assessments: options.readiness ? assessments : undefined };
+  return { rows: await withGroups(client, rows), total, page, assessments: options.readiness ? assessments : undefined };
 }

@@ -428,9 +428,10 @@ select pg_temp.group_patch('public.cancel_reservation(text,uuid,text)', array[[
    and coalesce(current_setting('haven.cancelled_group',true),'')<>r.booking_group_id::text then raise exception 'GROUP_PAYMENT_PENDING';end if;$b$
 ]]);
 
--- Cancels every room that has not arrived, in one transaction. Each room keeps its own
--- policy, fee and refund request. p_reason_code is given by Front Desk only.
-create function public.cancel_booking_group(p_group uuid, p_actor uuid, p_reason text, p_reason_code text default null)
+-- Cancels the chosen rooms, or every room that has not arrived, in one transaction. Each room
+-- keeps its own policy, fee and refund request. Unpaid rooms share one online payment, so they
+-- are only cancelled together. p_reason_code is given by Front Desk only.
+create function public.cancel_booking_group(p_group uuid, p_actor uuid, p_reason text, p_reason_code text default null, p_rooms text[] default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare room reservations%rowtype; settled jsonb; result jsonb := '[]';
 begin
@@ -439,8 +440,18 @@ begin
     and not exists (select 1 from reservations where booking_group_id = p_group and user_id = p_actor) then
     raise exception 'RESERVATION_OWNERSHIP_REQUIRED';
   end if;
+  perform 1 from reservations where booking_group_id = p_group order by id for update;
+  if exists (select 1 from unnest(p_rooms) chosen where not exists (select 1 from reservations
+      where id = chosen and booking_group_id = p_group and status in ('pending', 'confirmed'))) then
+    raise exception 'RESERVATION_NOT_CANCELLABLE';
+  end if;
+  if exists (select 1 from reservations where booking_group_id = p_group and status = 'pending' and id = any(p_rooms))
+    and exists (select 1 from reservations where booking_group_id = p_group and status = 'pending' and id <> all(p_rooms)) then
+    raise exception 'GROUP_PAYMENT_PENDING';
+  end if;
   perform set_config('haven.cancelled_group', p_group::text, true);
-  for room in select * from reservations where booking_group_id = p_group and status in ('pending', 'confirmed') order by id for update loop
+  for room in select * from reservations where booking_group_id = p_group and status in ('pending', 'confirmed')
+    and (p_rooms is null or id = any(p_rooms)) order by id loop
     if p_reason_code is null then
       select to_jsonb(c) into settled from cancel_reservation(room.id, p_actor, p_reason) c;
     else
@@ -579,7 +590,7 @@ grant execute on function
   public.preview_group_promo_code(text,uuid,text[],date,date,uuid),
   public.create_group_booking_hold_attempt(uuid,uuid,jsonb,boolean),
   public.guest_xendit_review_status(text,uuid),
-  public.cancel_booking_group(uuid,uuid,text,text),
+  public.cancel_booking_group(uuid,uuid,text,text,text[]),
   public.hotel_staff_booking_group_create(uuid,uuid,text,text,text,text,text,date,date,text,text,text,jsonb),
   public.hotel_staff_booking_group_result(uuid,uuid),
   public.hms_collect_group_payment(uuid,numeric,text,text,uuid,uuid)

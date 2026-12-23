@@ -111,6 +111,7 @@ export default async function MyReservationsPage({
                         reservation={reservation}
                         invoice={invoices.get(reservation.id) ?? null}
                         submittedDeposit={submittedDeposits.get(reservation.id)}
+                        groupSize={reservation.booking_group_id ? reservations.filter(other => other.booking_group_id === reservation.booking_group_id).length : undefined}
                         photos={catalog.find(room => room.name === reservation.room_type)?.photos}
                       />
                     ))}

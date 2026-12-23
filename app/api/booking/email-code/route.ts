@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { generateOtpCode, otpCodeVerifier, otpIssuable } from "@/lib/auth-otp";
 import { authRequestBudget } from "@/lib/auth-request-budget";
-import { guestDetailsSchema } from "@/lib/booking";
+import { bookingDetailsSchemaFor } from "@/lib/booking";
 import { invalidBookingInput } from "@/lib/booking-validation";
 import { buildBookingOtpEmail } from "@/lib/otp-email";
 import { sendAccountEmail, smtpConfigured } from "@/lib/otp-transport";
@@ -26,7 +26,8 @@ export async function POST(request: Request) {
     return publicJson({ error: "Please sign in with a guest account to continue." }, { status: 403 });
   }
   if (!supabase || otpIssuable().ok !== true || !smtpConfigured()) return unavailable();
-  const parsed = guestDetailsSchema.safeParse(await request.json().catch(() => null));
+  const input: unknown = await request.json().catch(() => null);
+  const parsed = bookingDetailsSchemaFor(input).safeParse(input);
   if (!parsed.success) return invalidBookingInput(parsed.error, "Check your guest details.");
   const email = parsed.data.email.toLowerCase();
 

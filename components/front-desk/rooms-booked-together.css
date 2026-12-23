@@ -1,0 +1,19 @@
+/* Rooms of one booking, shown above the stay details. */
+.rooms-together { margin-bottom: 14px; padding: 16px 18px 8px; border: 1px solid var(--st-border-color, #dce2ea); border-radius: 14px; background: var(--st-bg-surface, #fff); color: var(--st-text-primary, #101828); }
+.rooms-together h3 { display: flex; gap: 8px; align-items: center; margin: 0; font-size: 15px; font-weight: 650; color: inherit; }
+.rooms-together p { margin: 4px 0 10px; font-size: 13px; color: var(--st-text-secondary, #516074); font-variant-numeric: tabular-nums; }
+.rooms-together ol { margin: 0; padding: 0; list-style: none; }
+.rooms-together li { display: grid; grid-template-columns: minmax(0, 1fr) auto 128px; gap: 12px; align-items: center; min-height: 60px; border-top: 1px solid var(--st-border-color, #dce2ea); }
+.rooms-together li strong { display: block; font-size: 14px; }
+.rooms-together li small { display: block; font-size: 12px; color: var(--st-text-secondary, #516074); overflow-wrap: anywhere; }
+.rooms-together li .btn { min-height: 44px; }
+.rooms-together-here { font-size: 13px; text-align: center; color: var(--st-text-secondary, #516074); }
+.rooms-together-actions { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 0 8px; border-top: 1px solid var(--st-border-color, #dce2ea); }
+.rooms-together-actions .btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .rooms-together { padding-inline: 14px; }
+  .rooms-together li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 10px 0; }
+  .rooms-together li .btn { grid-column: 1 / -1; }
+  .rooms-together-here { grid-column: 1 / -1; text-align: start; }
+  .rooms-together-actions .btn { flex: 1 1 100%; }
+}

@@ -125,7 +125,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {lookupError && <p className="booking-results__count">{availability ? "Availability unavailable" : "Room catalog unavailable"}</p>}
         <RoomResults depositPolicy={depositPolicy} priceTerms={priceTerms} rooms={rooms} error={lookupError}
           retryHref={`/booking/search${forwarded.size ? `?${forwarded}` : ""}`} hrefFor={details}
-          resultSummary={resultSummary} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} ratings={reviews.byType} />
+          resultSummary={resultSummary} focusRoomType={focusRoomType} searched={Boolean(availability)} checkoutOpen={checkoutOpen} ratings={reviews.byType}
+          severalRoomsHref={availability && `/booking/several-rooms?${new URLSearchParams({ checkIn: availability.checkIn, checkOut: availability.checkOut })}`} />
 
         <GuestReviews id="search-reviews" title="What guests say" summary={reviews.hotel} reviews={reviews.latest} />
 

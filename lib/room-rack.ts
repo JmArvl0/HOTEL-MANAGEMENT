@@ -32,6 +32,8 @@ export interface RackReservation {
   payment_status?: string | null;
   identity_status?: string | null;
   folio_balance?: number | null;
+  /** The rooms booked together with this one. */
+  booking_group?: { id: string; reference: string; position: number; size: number } | null;
 }
 
 export interface RackBar {

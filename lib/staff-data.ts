@@ -1,3 +1,4 @@
+import { getBookingGroup } from "@/lib/booking-groups";
 import { toCentavos, fromCentavos, getBookingTimezone, hotelDateWithin, hotelToday } from "@/lib/booking";
 import { demoStore } from "@/lib/demo-store";
 import { canAccess, canCollectPayment, canViewGuestContact, canViewReservationFinancials, canViewTransportation } from "@/lib/permissions";
@@ -310,12 +311,12 @@ export async function getStaffReservation(id: string, role: Role) {
   const operational = role !== "accounting";
   if (!supabase) {
     const reservation = demoStore.reservations.find((item) => item.id === id);
-    return reservation ? { reservation, guest: null, invoice: null, payments: [], charges: [], adjustments: [], refunds: [], refundAttempts: [], documents: [], changeRequests: [], assignments: [], requests: [], room: null, maintenance: [], transportation: [], approvals: [], turnover: null } : null;
+    return reservation ? { reservation, group: null, guest: null, invoice: null, payments: [], charges: [], adjustments: [], refunds: [], refundAttempts: [], documents: [], changeRequests: [], assignments: [], requests: [], room: null, maintenance: [], transportation: [], approvals: [], turnover: null } : null;
   }
-  const operationalFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,checked_in_at,checked_out_at,nightly_rates,promo_snapshot,discount_amount,created_at";
+  const operationalFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,checked_in_at,checked_out_at,nightly_rates,promo_snapshot,discount_amount,created_at,booking_group_id,group_position";
   const readOperational = (fields: string) => supabase!.from("reservations").select(fields).eq("id", id).maybeSingle();
   let result = role === "accounting"
-    ? await supabase.from("reservations").select("id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,promo_snapshot,discount_amount,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at").eq("id", id).maybeSingle()
+    ? await supabase.from("reservations").select("id,confirmation_number,guest_name,room_type,check_in,check_out,status,source,total,promo_snapshot,discount_amount,deposit,deposit_required,payment_status,payment_method,cancellation_reason,created_at,booking_group_id,group_position").eq("id", id).maybeSingle()
     : await readOperational(`${operationalFields},guest_phone`);
   if (result.error?.code === "42703" && result.error.message.includes("reservations.guest_phone")) result = await readOperational(operationalFields);
   if (result.error) throw result.error;
@@ -338,6 +339,7 @@ export async function getStaffReservation(id: string, role: Role) {
     (role==="manager"||role==="owner")?supabase.from("manager_approval_requests").select("id,request_type,severity,status,requested_at,requested_action,reason,decision_reason,execution_status,executed_at").eq("reservation_id",id).order("requested_at",{ascending:false}):Promise.resolve({data:[]}),
     operational ? supabase.from("housekeeping_tasks").select("id,task_type,status,started_at,completed_at,inspection_status").eq("reservation_id",id).eq("task_type","checkout_cleaning").order("created_at",{ascending:false}).limit(1) : Promise.resolve({data:[]})
   ]);
+  const group = await getBookingGroup(reservation.booking_group_id as string | null);
   const refundIds=(refunds??[]).map(item=>item.id);
   const refundAttempts=refundIds.length?((await supabase.from("refund_attempts").select("id,refund_request_id,status,reference,reason,attempted_at").in("refund_request_id",refundIds).order("attempted_at",{ascending:false})).data??[]):[];
   let guest: RecordItem | null = null;
@@ -351,7 +353,7 @@ export async function getStaffReservation(id: string, role: Role) {
     ? await supabase.from("manager_approval_requests").select("id").eq("reservation_id", id)
       .eq("request_type", "checkout_exception").eq("status", "approved").eq("execution_status", "executed").limit(1).maybeSingle()
     : null;
-  return { reservation, guest, invoice: invoice as RecordItem | null, payments: (payments ?? []) as RecordItem[], charges:(charges??[])as RecordItem[], adjustments:(adjustments??[])as RecordItem[], refunds:(refunds??[])as RecordItem[], refundAttempts:refundAttempts as RecordItem[], documents:(documents??[])as RecordItem[], changeRequests:(changeRequests??[])as RecordItem[], assignments:(assignments??[])as RecordItem[], requests:(requests??[])as RecordItem[], room:room as RecordItem|null, maintenance:(maintenance??[])as RecordItem[], transportation:(transportation??[])as RecordItem[], approvals:(approvals??[])as RecordItem[], turnover:(turnover?.[0] ?? null) as RecordItem|null, closedAt: closed?.data?.created_at ?? null, canCollectDepartureBalance: Boolean(departureApproval?.data) };
+  return { reservation, group, guest, invoice: invoice as RecordItem | null, payments: (payments ?? []) as RecordItem[], charges:(charges??[])as RecordItem[], adjustments:(adjustments??[])as RecordItem[], refunds:(refunds??[])as RecordItem[], refundAttempts:refundAttempts as RecordItem[], documents:(documents??[])as RecordItem[], changeRequests:(changeRequests??[])as RecordItem[], assignments:(assignments??[])as RecordItem[], requests:(requests??[])as RecordItem[], room:room as RecordItem|null, maintenance:(maintenance??[])as RecordItem[], transportation:(transportation??[])as RecordItem[], approvals:(approvals??[])as RecordItem[], turnover:(turnover?.[0] ?? null) as RecordItem|null, closedAt: closed?.data?.created_at ?? null, canCollectDepartureBalance: Boolean(departureApproval?.data) };
 }
 
 // Read-only room dossier: current state, room-type facts, physical booking history

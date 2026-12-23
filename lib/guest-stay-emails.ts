@@ -27,6 +27,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { escapeEmailText, guestEmailHtml, type GuestEmailOptions } from "@/lib/email";
 import { deliverGuestEmail } from "@/lib/guest-email-delivery";
 import { formatPeso, formatStayDate } from "@/lib/format";
+import { guestCount, roomCount, sumPesos } from "@/lib/group-booking";
 import { bookedPromo } from "@/lib/promo-codes";
 import { roomPhotosFor } from "@/lib/room-images";
 import { after } from "next/server";
@@ -47,6 +48,7 @@ export interface StayEmailReservation {
   operational_policy_snapshot: Record<string, unknown> | null;
   promo_snapshot?: unknown;
   discount_amount?: number | string | null;
+  booking_group_id?: string | null;
 }
 
 export interface StayEmailFolio {
@@ -65,7 +67,7 @@ export interface StayEmailMessage {
   ctaLabel?: string;
 }
 
-const STAY_COLUMNS = "id,guest_email,guest_name,confirmation_number,room_type,check_in,check_out,guests,status,deposit_required,operational_policy_snapshot,promo_snapshot,discount_amount";
+const STAY_COLUMNS = "id,guest_email,guest_name,confirmation_number,room_type,check_in,check_out,guests,status,deposit_required,operational_policy_snapshot,promo_snapshot,discount_amount,booking_group_id";
 
 const policyTime = (snapshot: Record<string, unknown> | null, key: "checkInTime" | "checkOutTime") =>
   typeof snapshot?.[key] === "string" ? (snapshot[key] as string).slice(0, 5) : null;
@@ -140,6 +142,47 @@ ${paragraph("<span style=\"font-size:13px;color:#8a7360\">Any remaining balance 
   };
 }
 
+/** Pure: one confirmation for every room booked together. Each room keeps its own confirmation number. */
+export function groupConfirmationMessage(rooms: StayEmailReservation[], reference: string): StayEmailMessage {
+  const [lead] = rooms;
+  const checkInTime = policyTime(lead.operational_policy_snapshot, "checkInTime");
+  const checkOutTime = policyTime(lead.operational_policy_snapshot, "checkOutTime");
+  const saved = rooms.flatMap(promoRow);
+  const deposit = sumPesos(rooms.map(room => room.deposit_required));
+  const rows = [
+    detailRow("Booking reference", `<span style="letter-spacing:.04em">${escapeEmailText(reference)}</span>`),
+    detailRow("Stay", `${formatStayDate(lead.check_in)} to ${formatStayDate(lead.check_out)}`),
+    ...rooms.map((room, index) => detailRow(`Room ${index + 1}`,
+      `${escapeEmailText(room.room_type)}<br><span style="font-weight:400">${escapeEmailText(guestCount(room.guests))} · ${escapeEmailText(room.confirmation_number)}</span>`)),
+    ...(checkInTime ? [detailRow("Check-in from", `${escapeEmailText(checkInTime)} on ${formatStayDate(lead.check_in)}`)] : []),
+    ...(checkOutTime ? [detailRow("Checkout by", `${escapeEmailText(checkOutTime)} on ${formatStayDate(lead.check_out)}`)] : []),
+    ...saved,
+    ...(deposit > 0 ? [detailRow("Deposit received", escapeEmailText(formatPeso(deposit)), true)] : []),
+  ];
+  const bodyHtml = `${paragraph(greeting(lead.guest_name))}
+${paragraph(`Thank you for choosing Haven. Your payment has been received and your ${roomCount(rooms.length)} are confirmed. We look forward to welcoming you.`)}
+${detailCard(rows.join(""))}
+${paragraph("<span style=\"font-size:13px;color:#8a7360\">Each room has its own arrival pass and bill in your account. Any remaining balance is settled at checkout.</span>")}`;
+  return {
+    subject: `Your ${roomCount(rooms.length)} at Haven are confirmed`,
+    heading: "Your rooms are confirmed",
+    bodyHtml,
+    preheader: `${reference} · ${formatStayDate(lead.check_in)} to ${formatStayDate(lead.check_out)}`,
+    ...reservationLink(lead.id),
+  };
+}
+
+/** The confirmed rooms booked together with this one. Null for a single room. */
+async function loadConfirmedGroup(client: SupabaseClient, groupId: string) {
+  const [group, rooms] = await Promise.all([
+    client.from("booking_groups").select("reference").eq("id", groupId).maybeSingle(),
+    client.from("reservations").select(STAY_COLUMNS).eq("booking_group_id", groupId).eq("status", "confirmed").order("group_position"),
+  ]);
+  if (group.error || rooms.error) throw new Error("Could not load the rooms booked together.");
+  const booked = rooms.data as unknown as StayEmailReservation[];
+  return group.data && booked.length > 1 ? { reference: String(group.data.reference), rooms: booked } : null;
+}
+
 /** Pure: builds the checkout receipt subject and body. Only call for a settled folio. */
 export function checkoutReceiptMessage(reservation: StayEmailReservation, folio: StayEmailFolio): StayEmailMessage {
   const rows = [
@@ -187,7 +230,8 @@ export async function sendBookingConfirmationEmail(client: SupabaseClient, reser
     if (error) return "error";
     const reservation = data as StayEmailReservation | null;
     if (!reservation || reservation.status !== "confirmed" || !reservation.guest_email) return "skipped";
-    const message = bookingConfirmationMessage(reservation);
+    const group = reservation.booking_group_id ? await loadConfirmedGroup(client, reservation.booking_group_id) : null;
+    const message = group ? groupConfirmationMessage(group.rooms, group.reference) : bookingConfirmationMessage(reservation);
     const heroImage = await loadRoomImage(client, reservation.room_type);
     return await deliverGuestEmail(`booking-confirmation:${reservation.id}`,
       { to: reservation.guest_email, subject: message.subject, html: renderStayEmail(message, heroImage, reservation.room_type) });

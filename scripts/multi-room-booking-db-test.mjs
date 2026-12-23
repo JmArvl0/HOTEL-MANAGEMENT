@@ -323,10 +323,26 @@ try {
     await assert.rejects(call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: f.users.guest, p_reason: "Again" }), /RESERVATION_NOT_CANCELLABLE/);
   });
 
+  await test("chosen rooms are cancelled together or not at all", async () => {
+    const f = await hotel(2, 1), { stays } = await paidGroup(f, [pick(f), pick(f, 1), pick(f.other)], "full");
+    const cancel = (...ids) => call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: f.users.guest, p_reason: "Fewer guests", p_rooms: `{${ids}}` });
+    const statuses = async () => (await rows("select status from reservations where booking_group_id=$1 order by group_position", [stays[0].booking_group_id])).map(r => r.status);
+    await assert.rejects(cancel(stays[0].id, "RSV-NOT-HERE"), /RESERVATION_NOT_CANCELLABLE/);
+    await assert.rejects(cancel(), /RESERVATION_NOT_CANCELLABLE/);
+    assert.deepEqual(await statuses(), ["confirmed", "confirmed", "confirmed"]);
+    const done = await cancel(stays[0].id, stays[2].id);
+    assert.deepEqual(done.map(r => r.reservationId).sort(), [stays[0].id, stays[2].id].sort());
+    assert.equal(done.reduce((sum, r) => sum + money(r.eligible_refund), 0), money(stays[0].total) + money(stays[2].total));
+    assert.deepEqual(await statuses(), ["cancelled", "confirmed", "cancelled"]);
+    await assert.rejects(cancel(stays[0].id, stays[1].id), /RESERVATION_NOT_CANCELLABLE/);
+    assert.deepEqual(await statuses(), ["cancelled", "confirmed", "cancelled"]);
+  });
+
   await test("while a group waits for payment it can only be cancelled as a whole, by its owner", async () => {
     const f = await hotel(2, 1), rival = await hotelFixture(db, 0);
     const token = await place(f, [pick(f), pick(f.other)]), a = await begin(f, token), session = await attach(a), stays = await bookings(token);
     await assert.rejects(rpc(db, "cancel_reservation", { p_reservation_id: stays[0].id, p_actor_user_id: f.users.guest, p_reason: "Changed" }), /GROUP_PAYMENT_PENDING/);
+    await assert.rejects(call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: f.users.guest, p_reason: "Changed", p_rooms: `{${stays[0].id}}` }), /GROUP_PAYMENT_PENDING/);
     await assert.rejects(call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: rival.users.guest, p_reason: "Not mine" }), /RESERVATION_OWNERSHIP_REQUIRED/);
     assert.equal((await call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: f.users.guest, p_reason: "Changed" })).length, 2);
     assert.equal((await event(a, session)).outcome, "review_required");

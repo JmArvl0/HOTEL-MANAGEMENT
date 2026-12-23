@@ -5,11 +5,13 @@ import { CalendarDays, Check, Search, UserPlus } from "lucide-react";
 import { z } from "zod";
 import { DeskSheet } from "@/components/front-desk/desk-finance";
 import { MobileNumberField, type MobileNumberDraft } from "@/components/ui/mobile-number-field";
-import { BookingReview, ContactInput, GuestIdentity, PartySize, RoomChoices } from "./staff-booking-parts";
+import { BookingReview, ContactInput, GuestIdentity, PartySize, RoomChoices, SeveralRooms } from "./staff-booking-parts";
+import { plannedRooms, useSeveralDeskRooms } from "./use-several-desk-rooms";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { BOOKING_QUOTE_CHANGED_MESSAGE } from "@/lib/error-messages";
 import { formatPeso } from "@/lib/format";
+import { nightCount, roomCount, sumPesos } from "@/lib/group-booking";
 import { isCalendarDate, normalizePhone } from "@/lib/input-validation";
 import type { AvailableRoomType } from "@/lib/booking";
 import { stayBlockMessage } from "@/lib/stay-rules";
@@ -17,7 +19,7 @@ import styles from "./staff-booking-dialog.module.css";
 
 export type BookingSource = "Walk-In" | "Front Desk" | "Phone";
 export type BookingGuest = { id: string; name: string; email: string | null; phone: string | null };
-export type CreatedBooking = { id: string; guest_name: string; total: number; confirmation_number: string; source: BookingSource };
+export type CreatedBooking = { id: string; guest_name: string; total: number; confirmation_number: string; source: BookingSource; rooms: number };
 
 const steps = ["Guest", "Stay & room", "Review"];
 const formId = "front-desk-booking-form";
@@ -62,6 +64,8 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   const [quoted, setQuoted] = useState<Quote | null>(null);
   const [quoteVersion, setQuoteVersion] = useState(0);
   const [room, setRoom] = useState("");
+  // Several rooms are priced per room, so the guests are counted room by room.
+  const [several, setSeveral] = useState(false);
   const [stayEmail, setStayEmail] = useState("");
   const [stayPhone, setStayPhone] = useState("");
   // Keep drafts across Back/Edit. Only the shared field's validated, canonical
@@ -91,12 +95,16 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   const validIn = isCalendarDate(checkIn) && checkIn >= calendarToday;
   const nights = validIn && isCalendarDate(checkOut) ? (Date.parse(checkOut) - Date.parse(checkIn)) / 86400000 : 0;
   const dateValid = nights > 0 && nights <= 365;
-  const partyValid = Number.isInteger(party) && party >= 1 && party <= 20;
-  const stayKey = dateValid && partyValid ? [checkIn, checkOut, party].join(":") : "";
+  const quotedParty = several ? 1 : party;
+  const partyValid = several || Number.isInteger(party) && party >= 1 && party <= 20;
+  const stayKey = dateValid && partyValid ? [checkIn, checkOut, quotedParty].join(":") : "";
   const quoteKey = stayKey ? `${stayKey}:${quoteVersion}` : "";
   const currentQuote = quoted?.key === quoteKey ? quoted : null;
   const error = bookingMessage(issue, stayKey, currentQuote);
-  const selectedRoom = currentQuote?.rooms.find(type => type.id === room);
+  const group = useSeveralDeskRooms(currentQuote?.rooms ?? [], () => setError(""));
+  const planned = several ? group.rooms : plannedRooms(currentQuote?.rooms ?? [], [{ typeId: room, guests: party }]);
+  const total = sumPesos(planned.map(item => item.type.subtotal));
+  const stayBlock = planned.find(item => item.type.stayBlock)?.type.stayBlock;
   const stayLabel = dateValid ? stayDates.formatRange(Date.parse(checkIn), Date.parse(checkOut)) : "";
   const locked = saving || uncertain;
   const choosing = !selectedGuest && !newGuest;
@@ -146,7 +154,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ checkIn, checkOut, guests: String(party) });
+        const params = new URLSearchParams({ checkIn, checkOut, guests: String(quotedParty) });
         const response = await fetchPublic("/api/front-desk/availability?" + params, { signal: controller.signal, cache: "no-store" });
         const body = await readResponse(response);
         if (controller.signal.aborted) return;
@@ -161,7 +169,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
       }
     }, 240);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [checkIn, checkOut, party, quoteKey, step]);
+  }, [checkIn, checkOut, quotedParty, quoteKey, step]);
 
   function moveTo(next: number, focusRoom = false) {
     setError("");
@@ -186,18 +194,28 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     if (isCalendarDate(value) && (!checkOut || checkOut <= value)) setCheckOut(nextDay(value));
   }
 
+  function toggleSeveral() {
+    group.start(several ? [] : planned);
+    setRoom("");
+    setSeveral(!several);
+  }
+
   function complete(row: Record<string, unknown>) {
     if (typeof row.reservation_id !== "string" || typeof row.confirmation_number !== "string") return false;
-    onCreated({ id: row.reservation_id, confirmation_number: row.confirmation_number, guest_name: typeof row.guest_name === "string" ? row.guest_name : guestName, total: Number(row.total), source });
+    onCreated({ id: row.reservation_id, confirmation_number: row.confirmation_number, guest_name: typeof row.guest_name === "string" ? row.guest_name : guestName, total: Number(row.total), source, rooms: planned.length });
     return true;
   }
 
   async function submit() {
-    if (!selectedRoom || submitting.current) return;
+    if (!planned.length || submitting.current) return;
+    const [first] = planned;
+    const endpoint = planned.length > 1 ? "/api/front-desk/booking-groups" : "/api/front-desk/reservations";
     const payload = {
       guestId: selectedGuest?.id, guestName: selectedGuest ? "" : guestName.trim(), email: selectedGuest && !needsEmail ? "" : guestEmail.trim(), phone: selectedGuest ? "" : guestPhone.trim(),
       stayPhone: stayPhone.trim() || undefined, expectedArrival: arrival || undefined, specialRequests: notes.trim() || undefined,
-      roomType: selectedRoom.name, quotedTotal: selectedRoom.subtotal, checkIn, checkOut, guests: party, source,
+      ...(planned.length > 1 ? { rooms: planned.map(({ type, guests }) => ({ roomType: type.name, guests, quotedTotal: type.subtotal })) }
+        : { roomType: first.type.name, quotedTotal: first.type.subtotal, guests: first.guests }),
+      checkIn, checkOut, source,
     };
     const signature = JSON.stringify(payload);
     if (attempt.current?.signature !== signature) attempt.current = { signature, key: crypto.randomUUID() };
@@ -207,7 +225,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     setError("");
     try {
       if (uncertain) {
-        const lookup = await fetchPublic("/api/front-desk/reservations?requestId=" + encodeURIComponent(idempotencyKey), { cache: "no-store" });
+        const lookup = await fetchPublic(endpoint + "?requestId=" + encodeURIComponent(idempotencyKey), { cache: "no-store" });
         const found = await readResponse(lookup);
         if (!lookup.ok) {
           showError(userMessage(found.error, "We couldn't check the earlier booking. Try checking again."));
@@ -220,7 +238,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
         } else showError("The previous request could not be verified. Check the status again.");
         return;
       }
-      const response = await fetchPublic("/api/front-desk/reservations", {
+      const response = await fetchPublic(endpoint, {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...payload, idempotencyKey }),
       });
@@ -236,8 +254,8 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
         setRoom("");
         setQuoteVersion(value => value + 1);
         moveTo(1);
-        if (body.code === "BOOKING_QUOTE_CHANGED") {
-          showError({ stayKey, roomId: selectedRoom.id, oldTotal: selectedRoom.subtotal });
+        if (body.code === "BOOKING_QUOTE_CHANGED" && planned.length === 1) {
+          showError({ stayKey, roomId: first.type.id, oldTotal: first.type.subtotal });
           return;
         }
       }
@@ -271,7 +289,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     event.preventDefault();
     if (submitting.current) return;
     if (step === 2) {
-      if (selectedRoom) void submit();
+      if (planned.length) void submit();
       else moveTo(1);
       return;
     }
@@ -292,7 +310,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
       if (needsPhone) setStayPhone(String(values.get("stayPhone") ?? ""));
       moveTo(1);
     } else {
-      if (!selectedRoom) return showError("Choose an available room type.");
+      if (!planned.length) return showError("Choose an available room type.");
       if (!needsPhone) setStayPhone(String(values.get("stayPhone") ?? ""));
       moveTo(2);
     }
@@ -300,7 +318,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
 
   const action = saving ? (uncertain ? "Checking status…" : "Creating reservation…")
     : uncertain ? "Check booking status" : step === 0 ? "Continue"
-    : step === 1 ? "Review reservation" : !selectedRoom ? "Review stay" : walkIn ? "Create & continue to check-in" : "Create reservation";
+    : step === 1 ? "Review reservation" : !planned.length ? "Review stay" : planned.length > 1 ? `Create ${planned.length} reservations` : walkIn ? "Create & continue to check-in" : "Create reservation";
 
   return (
     <DeskSheet busy={locked} onClose={() => { if (!submitting.current) onClose(); }} className={styles.dialog}
@@ -312,12 +330,12 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
         {step === 0 ? <div className={styles.quote}>
           <span>{source}</span><strong>{stayLabel || "Choose dates next"}</strong>
         </div> : <div className={styles.quote} role="status">
-          <span>{selectedRoom ? "Quoted total" : stayLabel ? `${nights} ${nights === 1 ? "night" : "nights"}` : "Stay dates"}</span>
-          <strong>{selectedRoom ? formatPeso(selectedRoom.subtotal) : !quoteKey ? "Choose dates and guests" : !currentQuote ? "Checking…" : "Select a room type"}</strong>
+          <span>{planned.length > 1 ? `Quoted total, ${roomCount(planned.length)}` : planned.length ? "Quoted total" : stayLabel ? nightCount(nights) : "Stay dates"}</span>
+          <strong>{planned.length ? formatPeso(total) : !quoteKey ? "Choose dates and guests" : !currentQuote ? "Checking…" : "Select a room type"}</strong>
         </div>}
         <div className={styles.footerActions}>
           {step > 0 && !uncertain && <button type="button" className={styles.back} onClick={() => moveTo(step - 1)} disabled={saving}>Back</button>}
-          <button type="submit" form={formId} className="btn desk-primary" disabled={saving || (step === 1 && !selectedRoom)}>{action}</button>
+          <button type="submit" form={formId} className="btn desk-primary" disabled={saving || (step === 1 && !planned.length)}>{action}</button>
         </div>
       </div>}>
       <ol className={styles.steps} aria-label="Booking progress">
@@ -327,7 +345,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
         </li>)}
       </ol>
       <form id={formId} className={styles.form} onSubmit={advance} noValidate>
-        <h3 tabIndex={-1} ref={stepRef}>{step === 0 ? "Who is staying?" : step === 1 ? "Choose the stay and room type" : "Review this reservation"}</h3>
+        <h3 tabIndex={-1} ref={stepRef}>{step === 0 ? "Who is staying?" : step === 1 ? several ? "Choose the stay and rooms" : "Choose the stay and room type" : "Review this reservation"}</h3>
         {error && <p className={styles.error} ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
         {step === 0 && (choosing ? <>
           <label className={styles.field}>Find an existing guest
@@ -381,17 +399,19 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
               aria-invalid={!!checkIn && !validIn || undefined} aria-describedby={dateIssue ? "stay-issue" : undefined} value={checkIn} onChange={event => changeCheckIn(event.target.value)} /></label>
             <label className={styles.field}>Checkout<input type="date" required min={validIn ? nextDay(checkIn) : nextDay(calendarToday)}
               aria-invalid={!!checkOut && !!dateIssue || undefined} aria-describedby={dateIssue ? "stay-issue" : undefined} value={checkOut} onChange={event => { setCheckOut(event.target.value); setRoom(""); }} /></label>
-            <PartySize value={party} invalid={!partyValid} onChange={count => { setParty(count); setRoom(""); }} />
+            {!several && <PartySize value={party} invalid={!partyValid} onChange={count => { setParty(count); setRoom(""); }} />}
             {!walkIn && <label className={styles.field}>Booking source<select value={source} onChange={event => setSource(event.target.value === "Phone" ? "Phone" : "Front Desk")}>
               <option value="Front Desk">Front Desk</option><option value="Phone">Phone</option></select></label>}
           </div>
           {dateIssue && <p id="stay-issue" className={styles.error} role="alert">{dateIssue}</p>}
           {partyIssue && <p id="party-issue" className={styles.error} role="alert">{partyIssue}</p>}
           <div className={styles.inventory}>
+            <button type="button" className={styles.link} onClick={toggleSeveral}>{several ? "Book one room" : "Book several rooms together"}</button>
             {!quoteKey ? !dateIssue && !partyIssue && <p className={styles.empty}><CalendarDays size={20} />Choose stay dates to see available room types.</p>
               : !currentQuote ? <div className={styles.checking} role="status">Checking availability…</div>
               : currentQuote.error ? <div role="alert">{currentQuote.error} <button type="button" className={styles.link} onClick={() => setQuoteVersion(value => value + 1)}>Retry availability</button></div>
               : !currentQuote.rooms.length ? <p role="status">No room types are available for this stay. Try different dates or a smaller party.</p>
+              : several ? <SeveralRooms group={group} />
               : <RoomChoices rooms={currentQuote.rooms} value={room} onSelect={id => { setRoom(id); setError(""); }} />}
           </div>
           <details className={styles.options} open={optionsOpen} onToggle={event => setOptionsOpen(event.currentTarget.open)}>
@@ -404,10 +424,10 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
             </div>
           </details>
         </>}
-        {step > 0 && selectedRoom?.stayBlock && <p className={styles.ruleNote} role="status"><strong>This stay is outside a stay rule.</strong> {stayBlockMessage(selectedRoom.stayBlock)} Guests can&apos;t book it online, but you can still continue.</p>}
-        {step === 2 && !selectedRoom && <p role="alert">The hotel date changed. Review the stay and choose a room type again.</p>}
-        {step === 2 && selectedRoom && <BookingReview guest={guestName} contact={[guestEmail, stayPhone || guestPhone].filter(Boolean).join(" · ")}
-          dates={stayLabel} guests={party} source={source} room={selectedRoom} arrival={arrival} notes={notes} edit={locked ? undefined : moveTo} />}
+        {step > 0 && stayBlock && <p className={styles.ruleNote} role="status"><strong>This stay is outside a stay rule.</strong> {stayBlockMessage(stayBlock)} Guests can&apos;t book it online, but you can still continue.</p>}
+        {step === 2 && !planned.length && <p role="alert">The hotel date changed. Review the stay and choose a room type again.</p>}
+        {step === 2 && planned.length > 0 && <BookingReview guest={guestName} contact={[guestEmail, stayPhone || guestPhone].filter(Boolean).join(" · ")}
+          dates={stayLabel} source={source} rooms={planned} arrival={arrival} notes={notes} edit={locked ? undefined : moveTo} />}
         {uncertain && !saving && <button type="button" className={styles.link} onClick={onReviewBookings ?? onClose}>{onReviewBookings ? "Review bookings" : "Close booking form"}</button>}
       </form>
     </DeskSheet>

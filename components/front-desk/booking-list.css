@@ -50,6 +50,8 @@
   outline: 2px solid var(--room-blue); outline-offset: 2px;
 }
 
+.booking-identity .booking-together { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--dm); }
+
 /* The daily queue is independent of the current list window. */
 .booking-attention {
   display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap;

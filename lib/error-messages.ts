@@ -5,6 +5,8 @@ export const BOOKING_QUOTE_CHANGED_MESSAGE = "The room rate changed. Review the 
 export const STAY_EXTENSION_HOLD_MESSAGE = "A guest is holding this room for one or more added nights. Refresh availability to check again.";
 export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replacement room for the amended dates. Select Execute as Front Desk to choose another room, or retry the same room after the hold expires.";
 
+export const GROUP_PAYMENT_PENDING_MESSAGE = "These rooms share one unpaid online payment. Cancel all rooms together.";
+
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "You already have rooms on hold. Finish or cancel one of those bookings first.": "You already have rooms on hold. Finish or cancel one of those bookings first.",
   "Some photos still need cleanup. Please try again.": "Some photos still need cleanup. Please try again.",
@@ -1847,6 +1849,18 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "Choose a last arrival date on or after the first one.": "Choose a last arrival date on or after the first one.",
   "Use a range of up to two years.": "Use a range of up to two years.",
   "None of these days fall inside the dates.": "None of these days fall inside the dates.",
+  // Several rooms in one booking.
+  [GROUP_PAYMENT_PENDING_MESSAGE]: GROUP_PAYMENT_PENDING_MESSAGE,
+  "You can hold up to 4 rooms at a time, and rooms waiting for payment count. Finish or cancel your other booking first, or book fewer rooms.": "You can hold up to 4 rooms at a time, and rooms waiting for payment count. Finish or cancel your other booking first, or book fewer rooms.",
+  "One of these rooms was just taken, so no room was held. Go back and choose your rooms again.": "One of these rooms was just taken, so no room was held. Go back and choose your rooms again.",
+  "Go back and choose 2 to 4 different rooms.": "Go back and choose 2 to 4 different rooms.",
+  "These rooms can no longer be cancelled online. Please contact Front Desk for help.": "These rooms can no longer be cancelled online. Please contact Front Desk for help.",
+  "Booking not found.": "Booking not found.",
+  "Unable to cancel these rooms.": "Unable to cancel these rooms.",
+  "Only rooms that have not arrived can be cancelled.": "Only rooms that have not arrived can be cancelled.",
+  "Choose a valid cancellation reason.": "Choose a valid cancellation reason.",
+  "Choose 2 to 4 rooms for one booking.": "Choose 2 to 4 rooms for one booking.",
+  "Choose a different room number for each room.": "Choose a different room number for each room.",
   // Early check-in and late checkout: lib/stay-time.ts.
   ...Object.fromEntries(Object.values(STAY_TIME_ERRORS).map(message => [message, message])),
 };

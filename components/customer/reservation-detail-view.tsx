@@ -32,6 +32,8 @@ export type PolicyItem = { title: string; body: React.ReactNode };
 
 export type ReservationDetailViewData = {
   id: string;
+  /** Set when the stay is one of several rooms booked together. */
+  bookingGroup?: { id: string; openRooms: number } | null;
   confirmationNumber: string;
   roomType: string;
   photo?: string;
@@ -160,7 +162,7 @@ function TimelineDot({ tone }: { tone: "payment" | "refund" | "charge" | "change
   return <i className={`crd-activity-dot ${tone}`} aria-hidden="true" />;
 }
 
-export function ReservationDetailView({ data, breakfast }: { data: ReservationDetailViewData; breakfast?: React.ReactNode }) {
+export function ReservationDetailView({ data, breakfast, group }: { data: ReservationDetailViewData; breakfast?: React.ReactNode; group?: React.ReactNode }) {
   const [tab, setTab] = useState<TabKey>("stay");
   const [refundInfoOpen, setRefundInfoOpen] = useState(false);
 
@@ -339,12 +341,13 @@ export function ReservationDetailView({ data, breakfast }: { data: ReservationDe
           </section>
           <div className="manage-actions">
             <ReservationActions id={data.id} status={data.status} checkIn={data.checkIn} checkOut={data.checkOut}
-              roomType={data.roomType} openRequest={openRequestRow} breakfastIncluded={data.breakfastIncluded} />
+              roomType={data.roomType} openRequest={openRequestRow} breakfastIncluded={data.breakfastIncluded} group={data.bookingGroup} />
             {data.canDownloadConfirmation && <HotelPdfDownload kind="booking-confirmation" id={data.id} label="Download confirmation PDF" />}
             {data.canDownloadFolio && <HotelPdfDownload kind="checkout-folio" id={data.id} label="Download folio PDF" />}
           </div>
         </div>
       </div>
+      {group}
       {breakfast}
       <div className="crd-tabs" role="tablist" aria-label="Reservation details">
         {TABS.map(({ key, label, icon: Icon }) => (

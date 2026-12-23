@@ -20,7 +20,9 @@ export type PromoCode = PromoTerms & {
   created_at: string; uses: number; discount_given: number;
 };
 /** What the guest screen knows about a code the server accepted. */
-export type AppliedPromo = { code: string; offer: string; discount: number };
+export type AppliedPromo = { code: string; offer: string; discount: number;
+  /** The room the saving is on, when several rooms are booked together. */
+  position?: number };
 
 export const promoCodeInput = z.string().trim().toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9-]{2,19}$/, "Use 3 to 20 letters, numbers or hyphens.");

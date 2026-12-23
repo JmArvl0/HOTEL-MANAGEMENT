@@ -47,7 +47,7 @@ describe("staff verification has no time limit",()=>{
 });
 
 describe("end-to-end UI and authorization wiring",()=>{
- it("uses Xendit with the quoted hold deposit",()=>expect(paymentPage).toContain("<XenditCheckout holdToken={token} amount={deposit} />"));
+ it("uses Xendit with the quoted hold deposit",()=>expect(paymentPage).toContain("<XenditCheckout holdToken={hold.token} amount={deposit} />"));
  it("never offers obsolete online guarantees",()=>{expect(paymentPage).not.toContain("Pay at the hotel");expect(paymentPage).not.toContain("Cash guarantee")});
  it("prevents website check-in without a verified deposit",()=>expect(checkInRoute).toContain("RESERVATION_DEPOSIT_REQUIRED"));
 });

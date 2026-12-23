@@ -13,6 +13,7 @@ import { RoomPhotoTrigger } from "@/components/booking/room-photo-lightbox";
 import { roomPhotosFor, roomPrimary } from "@/lib/room-images";
 import { RoomPhoto } from "@/components/booking/room-photo";
 import { RoomOrder } from "@/components/booking/room-order";
+import "@/components/booking/group-stay.css";
 
 /** Max amenities shown on the card; overflow collapses to a "+N more" note. */
 const CARD_AMENITY_LIMIT = 4;
@@ -33,6 +34,7 @@ export function RoomResults({
   checkoutOpen = true,
   contactHref = "/#contact",
   ratings,
+  severalRoomsHref,
 }: {
   rooms: (AvailableRoomType | RoomTypeSummary)[];
   /** Average rating per room type from completed-stay reviews. */
@@ -47,12 +49,16 @@ export function RoomResults({
   resultSummary?: string;
   checkoutOpen?: boolean;
   contactHref?: string;
+  /** Where a guest can book more than one room for the searched dates. */
+  severalRoomsHref?: string;
 }) {
+  const severalRooms = severalRoomsHref && checkoutOpen && <p className="several-rooms-link">Need more than one room? <Link href={severalRoomsHref}>Book several rooms together <ArrowRight size={15} aria-hidden="true" /></Link></p>;
   if (error) return <div className="booking-empty" role="alert"><h2>Room lookup unavailable</h2><p>{error}</p>{retryHref && <a className="btn btn-accent" href={retryHref}>Retry availability</a>}</div>;
   if (searched && !rooms.some(room => "availableUnits" in room && room.availableUnits > 0)) return (
     <div className="booking-empty" role="status"><BedDouble aria-hidden="true" /><h2>No rooms available for this stay</h2>
       <p>Try different dates or change your party size. Front Desk can help with alternatives.</p>
       <div className="room-actions"><ChooseDatesButton label="Edit stay dates" /><Link className="btn btn-soft" href={contactHref}>Contact Front Desk</Link></div>
+      {severalRooms}
     </div>
   );
   if (rooms.length === 0) return <div className="booking-empty"><BedDouble/><h2>No rooms available</h2><p>Try different dates or fewer guests. Your search details have been preserved.</p></div>;
@@ -117,6 +123,7 @@ export function RoomResults({
   });
   return <>
     {searched && !checkoutOpen && <p className="booking-checkout-notice" role="status">Online checkout is unavailable. <Link href={contactHref}>Contact Front Desk to book an available room.</Link></p>}
+    {severalRooms}
     {resultSummary ? <RoomOrder summary={resultSummary} options={rooms.map((room, i) => ({
       price: "availableUnits" in room ? room.subtotal : room.nightlyRate,
       capacity: room.maxGuests,

@@ -14,7 +14,7 @@ const transportationPanel = readFileSync("components/manager/transportation-pane
 const reportsPanel = readFileSync("components/manager/front-desk-reports-panel.tsx", "utf8");
 const cashMigration = readFileSync("supabase/migrations/20260913010000_cash_payment_internal_reference.sql", "utf8");
 const bypassMigration = readFileSync("supabase/migrations/20261024120000_unattributed_cash_bypass.sql", "utf8");
-const paymentRoute = readFileSync("app/api/front-desk/reservations/[id]/payment/route.ts", "utf8");
+const paymentRoute = readFileSync("lib/desk-payment.ts", "utf8") + readFileSync("app/api/front-desk/reservations/[id]/payment/route.ts", "utf8");
 const arrivalDialog = readFileSync("components/manager/front-desk-arrival-dialog.tsx", "utf8");
 
 describe("daily report RBAC", () => {

@@ -15,7 +15,8 @@ const ERROR_ID = "booking-field-promoCode-error";
  * saving; this only shows it. The room hold checks the code again and freezes the price.
  */
 export function PromoCodeField({ stay, applied, totalBefore, error, draftCode, disabled, onChange, onError, onEdit }: {
-  stay: { roomType: string; checkIn: string; checkOut: string; holdToken?: string };
+  /** One room type, or each room's type when several rooms are booked together. */
+  stay: { roomType?: string; roomTypes?: string[]; checkIn: string; checkOut: string; holdToken?: string };
   applied: AppliedPromo | null;
   totalBefore: number;
   error?: string;
@@ -77,7 +78,7 @@ export function PromoCodeField({ stay, applied, totalBefore, error, draftCode, d
       <BadgePercent size={20} aria-hidden="true" />
       <div>
         <strong>{applied.code}</strong>
-        <span>{applied.offer} the room charge</span>
+        <span>{applied.offer} {applied.position ? `room ${applied.position}, where it saves the most` : "the room charge"}</span>
       </div>
       <button ref={removeRef} type="button" className="promo-code-remove" disabled={disabled}
         onClick={() => { focusNext.current = "input"; setCode(""); onChange(null); onEdit(); }}>

@@ -1,3 +1,4 @@
+import { GROUP_PAYMENT_PENDING_MESSAGE } from "@/lib/error-messages";
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
 import { getServerSession } from "next-auth";
@@ -5,11 +6,7 @@ import { getServerSession } from "next-auth";
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
-import { hotelToday } from "@/lib/booking";
-import {
-  cancellationWindowsFromSnapshot,
-  previewCancellationRefund,
-} from "@/lib/cancellation-preview";
+import { loadCancellationPreview } from "@/lib/cancellation-preview-server";
 import { notifyWithOptionalEmail } from "@/lib/notifications";
 
 const schema = z.object({ reason: z.string().trim().min(3).max(500) });
@@ -41,30 +38,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     return publicJson({ error: "Reservation not found." }, { status: 404 });
   if (!["pending", "confirmed"].includes(String(reservation.status)))
     return publicJson({ error: "This reservation can no longer be cancelled online. Please contact Front Desk for help." }, { status: 409 });
-  const [paymentResult, chargeResult, adjustmentResult, invoiceResult] = await Promise.all([
-    db.from("payments").select("amount,purpose").eq("reservation_id", reservation.id).eq("status", "paid"),
-    db.from("folio_charges").select("id,amount,status").eq("reservation_id", reservation.id).eq("category", "transportation"),
-    db.from("financial_adjustments").select("source_charge_id,amount,transaction_type").eq("reservation_id", reservation.id),
-    db.from("invoices").select("amount").eq("reservation_id", reservation.id).maybeSingle(),
-  ]);
-  if (paymentResult.error || chargeResult.error || adjustmentResult.error || invoiceResult.error || !invoiceResult.data)
+  const preview = await loadCancellationPreview(db, reservation);
+  if (!preview)
     return publicJson({ error: "We couldn't load the cancellation charges and refund details. Please try again before confirming the cancellation." }, { status: 503 });
-  const deposits = paymentResult.data;
-  const retainedCharges = Math.min(Number(invoiceResult.data.amount), (chargeResult.data ?? []).reduce((sum, charge) => {
-    if (charge.status === "reversed") return sum;
-    const reversed = (adjustmentResult.data ?? []).filter((row) => row.source_charge_id === charge.id && row.transaction_type === "reversal").reduce((total, row) => total + Math.round(Number(row.amount) * 100), 0);
-    return sum + Math.max(0, Math.round(Number(charge.amount) * 100) - reversed) / 100;
-  }, 0));
-  const depositPaid = (deposits ?? []).filter((row) => row.purpose === "reservation_deposit").reduce((sum, row) => sum + Number(row.amount || 0), 0);
-  const policy = cancellationWindowsFromSnapshot(reservation.operational_policy_snapshot);
-  const preview = previewCancellationRefund({
-    checkIn: String(reservation.check_in),
-    today: hotelToday(policy.hotelTimezone),
-    policy,
-    depositPaid,
-    retainedCharges,
-    netPaid: (deposits ?? []).reduce((sum, row) => sum + (row.purpose === "refund" ? -1 : 1) * Number(row.amount || 0), 0),
-  });
   return publicJson({ data: preview });
 }
 
@@ -85,7 +61,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ? "Reservation not found."
       : error.message.includes("NOT_CANCELLABLE")
         ? "This reservation can no longer be cancelled online. Please contact Front Desk for help."
-        : "Unable to cancel this reservation.";
+        : error.message.includes("GROUP_PAYMENT_PENDING")
+          ? GROUP_PAYMENT_PENDING_MESSAGE
+          : "Unable to cancel this reservation.";
     return publicJson(
       { error: message },
       { status: error.message.includes("OWNERSHIP") ? 404 : 409 },

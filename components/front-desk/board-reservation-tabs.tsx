@@ -9,6 +9,7 @@ import { type ReservationQueue } from "@/lib/reservation-workspace";
 import type { RackReservation, RackRoom } from "@/lib/room-rack";
 import type { Readiness } from "@/lib/hotel-operations";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { roomOfGroup } from "@/lib/group-booking";
 import { BookingReference } from "./booking-reference";
 import { RoomPopover } from "./room-presentation";
 import "./booking-list.css";
@@ -78,6 +79,8 @@ function BookingRow({ entry, onOpen, canOperate, showRoom }: { entry: Entry; onO
     <td className="booking-identity">
       <button className="booking-name" type="button" onClick={() => open("booking")} title="View booking">{guest}</button>
       <BookingReference code={ref} />
+      {row.booking_group && <small className="booking-together" title={`Booked together · ${row.booking_group.reference}`}>
+        {roomOfGroup(row.booking_group.position, row.booking_group.size)} booked together</small>}
     </td>
     <td className="booking-stay">
       {showRoom ? <><strong>{row.room_number ? `Room ${row.room_number}` : "Not assigned"}</strong>

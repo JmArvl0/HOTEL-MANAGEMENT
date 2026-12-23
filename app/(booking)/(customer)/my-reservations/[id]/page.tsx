@@ -13,6 +13,8 @@ import { BreakfastEntry } from "@/components/customer/breakfast-entry";
 import { breakfastLine } from "@/lib/breakfast";
 import { bookedPromo } from "@/lib/promo-codes";
 import { isLegacyGuestPayment } from "@/lib/payment-display";
+import { getBookingGroup } from "@/lib/booking-groups";
+import { BookedTogether } from "@/components/booking/booked-together";
 import { findCheckoutFolio, isBookingConfirmationStatus } from "@/lib/hotel-document-data";
 export default async function ReservationPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await requireCustomerSession();
@@ -20,9 +22,10 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   const [reservation, transportation] = await Promise.all([getCustomerReservationDetail(session.user.id, id), getCustomerTransportation(session.user.id, id)]);
   if (!reservation) notFound();
 
-  const [checkoutFolio, room] = await Promise.all([
+  const [checkoutFolio, room, group] = await Promise.all([
     reservation.status === "checked_out" ? findCheckoutFolio(id, reservation.checked_out_at).catch(() => null) : null,
     supabase?.from("room_types").select("photo_urls").eq("name", reservation.room_type).eq("active", true).maybeSingle(),
+    getBookingGroup(reservation.booking_group_id, session.user.id),
   ]);
   const photos = Array.isArray(room?.data?.photo_urls) ? room.data.photo_urls.map(String).filter((url: string) => url.trim()) : [];
 
@@ -208,9 +211,12 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
   return (
     <>
     <ReservationDetailView
+      group={group && <BookedTogether group={group} currentId={id} note={["pending", "confirmed"].includes(reservation.status)
+        ? "Check-in, charges and checkout are separate for each room." : undefined} />}
       breakfast={<BreakfastEntry id={id} snapshot={reservation.breakfast_snapshot} status={reservation.status} />}
       data={{
         id: reservation.id,
+        bookingGroup: group && { id: group.id, openRooms: group.rooms.filter(room => ["pending", "confirmed"].includes(room.status)).length },
         confirmationNumber: String(reservation.confirmation_number ?? reservation.id),
         roomType: reservation.room_type,
         photo: roomPrimary(photos, reservation.room_type),

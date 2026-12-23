@@ -7,6 +7,7 @@ import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { emailConfigured } from "@/lib/email";
 import { ReceiptAction } from "@/components/customer/receipt-action";
 import { getOperationalPolicy, operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
+import { groupHeldRooms, groupListText, roomCount, sumPesos } from "@/lib/group-booking";
 import { roomPrimary } from "@/lib/room-images";
 import { requestLabel } from "@/lib/request-options";
 import { ActiveBookingHolds } from "@/components/customer/active-booking-holds";
@@ -61,19 +62,23 @@ export default async function CustomerOverviewPage() {
       action: "Continue payment", href: `/booking/confirmation/${stay.id}`,
     }),
   } : null;
-  const activeHolds = holds.map((hold) => {
+  const activeHolds = groupHeldRooms(holds).map((rooms) => {
+    const [hold] = rooms;
+    const several = rooms.length > 1;
+    const roomType = groupListText(rooms.map((room) => room.room_type));
+    const total = sumPesos(rooms.map((room) => room.total));
     const expiryLabel = formatHotelDateTime(hold.expires_at, policy.hotelTimezone);
     const preferences = [...(Array.isArray(hold.request_options) ? hold.request_options.map((value: string) => requestLabel(value)) : []), ...(hold.special_requests ? [String(hold.special_requests)] : []), ...(hold.transportation_preferences ? ["Transportation requested"] : [])];
     return {
-      token: hold.token, roomType: hold.room_type, roomNumber: hold.selected_room_number,
+      token: hold.token, rooms: rooms.length, roomType, roomNumber: several ? null : hold.selected_room_number,
       dates: formatStayRange(hold.check_in, hold.check_out), expiresAt: hold.expires_at, expiryLabel,
       stay: {
-        roomType: hold.room_type, roomNumber: hold.selected_room_number, photo: photo(hold.room_type),
-        dates: formatStayRange(hold.check_in, hold.check_out), guests: hold.guest_count,
-        status: "Room held", stage: "held" as const, total: Number(hold.total), paid: 0,
-        balance: Number(hold.total), deposit: Number(hold.deposit_required), preferences,
+        roomType, roomNumber: several ? null : hold.selected_room_number, photo: photo(hold.room_type),
+        dates: formatStayRange(hold.check_in, hold.check_out), guests: rooms.reduce((sum, room) => sum + Number(room.guest_count), 0),
+        status: several ? `${roomCount(rooms.length)} held` : "Room held", stage: "held" as const, total, paid: 0,
+        balance: total, deposit: sumPesos(rooms.map((room) => room.deposit_required)), preferences,
         due: `Deposit due before the hold ends: ${expiryLabel} (hotel time).`,
-        nextTitle: "Finish booking your stay", nextDetail: `Your room is held until ${expiryLabel} (hotel time). It is not confirmed. If the hold expires, check availability again.`,
+        nextTitle: "Finish booking your stay", nextDetail: `${several ? "Your rooms are" : "Your room is"} held until ${expiryLabel} (hotel time). ${several ? "They are" : "It is"} not confirmed. If the hold expires, check availability again.`,
         action: "Resume booking", href: `/booking/review/${hold.token}`,
       },
     };

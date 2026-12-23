@@ -12,6 +12,8 @@ import { MyStayCard, type MyStayCardData } from "./my-stay-card";
 
 type Hold = {
   token: string;
+  /** Rooms booked together share one hold, so releasing one releases all. */
+  rooms?: number;
   roomType: string;
   roomNumber: string | null;
   dates: string;
@@ -38,8 +40,8 @@ export function ActiveBookingHolds({ holds, featured = false }: { holds: Hold[];
 
   async function release(hold: Hold) {
     const confirmed = await dialogs.askConfirm({
-      title: "Release this room hold?",
-      message: "The room will become available for other guests to book.",
+      title: Number(hold.rooms) > 1 ? `Release all ${hold.rooms} rooms?` : "Release this room hold?",
+      message: Number(hold.rooms) > 1 ? "All rooms in this booking will become available for other guests to book." : "The room will become available for other guests to book.",
       confirmText: "Release hold",
       cancelText: "Keep hold",
       variant: "danger",

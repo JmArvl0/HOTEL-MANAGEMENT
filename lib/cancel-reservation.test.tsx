@@ -42,7 +42,7 @@ const detail = () => read("components/customer/reservation-detail-view.tsx");
 const route = () => read("app/api/account/reservations/[id]/cancel/route.ts");
 const getSlice = () => {
   const source = route();
-  return source.slice(source.indexOf("export async function GET"));
+  return source.slice(source.indexOf("export async function GET")) + readFileSync("lib/cancellation-preview-server.ts", "utf8");
 };
 
 const windows = { fullRefundDays: 14, partialRefundDays: 7, partialRefundBasisPoints: 5000, hotelTimezone: "Asia/Manila" };
@@ -214,7 +214,8 @@ describe("preview endpoint (read-only by construction)", () => {
   it("fetches the preview from the cancel endpoint the route actually serves", () => {
     // Regression: the client called .../cancel/preview, which never existed,
     // so every preview 404'd and the Cancel button stayed disabled.
-    expect(actions()).toContain("fetchPublic(`/api/account/reservations/${id}/cancel`");
+    expect(actions()).toContain("`/api/account/reservations/${id}/cancel`");
+    expect(actions()).toContain("fetchPublic(cancelPath(all)");
     expect(actions()).not.toContain("cancel/preview");
   });
 });

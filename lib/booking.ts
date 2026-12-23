@@ -4,6 +4,7 @@ import { z } from "zod";
 import { fleetOptionsSchema, validateFleetVehiclePreference } from "@/lib/fleet-pickup-input";
 import { formatPeso } from "@/lib/format";
 import { promoCodeInput } from "@/lib/promo-codes";
+import { groupRoomsSchema } from "@/lib/group-booking";
 import { supabase } from "@/lib/supabase";
 import { readAllRows } from "@/lib/read-all-rows";
 import { isBookable, stayBlock, type StayBlock } from "@/lib/stay-rules";
@@ -106,15 +107,12 @@ export const transportationPreferencesSchema = z.object({
 
 export type TransportationPreferencesInput = z.infer<typeof transportationPreferencesSchema>;
 
-export const guestDetailsSchema = z.object({
-  breakfastOfferId: z.string().uuid().optional(),
+/** What every online booking asks for, however many rooms it covers. */
+const bookingContactFields = {
   promoCode: promoCodeInput.optional(),
-  roomId: z.string().min(1).max(100).optional(),
   holdToken: z.string().uuid().optional(),
-  roomType: z.string().min(1).max(100),
   checkIn: calendarDate,
   checkOut: calendarDate,
-  guests: integerInput(1, 8),
   firstName: z.string().trim().min(1).max(80),
   lastName: z.string().trim().min(1).max(80),
   email: z.string().trim().email().max(200),
@@ -128,7 +126,9 @@ export const guestDetailsSchema = z.object({
   requestOptions: z.array(z.string().trim().min(1).max(40)).max(12).optional().default([]),
   specialRequests: z.string().trim().max(1000).optional().default(""),
   transportationPreferences: transportationPreferencesSchema.optional(),
-}).superRefine((value, ctx) => {
+};
+
+function checkBookedRide(value: { firstName: string; lastName: string; checkIn: string; checkOut: string; transportationPreferences?: TransportationPreferencesInput }, ctx: z.RefinementCtx) {
   const ride = value.transportationPreferences;
   if (!ride) return;
   if (ride.fleetOptions && `${value.firstName} ${value.lastName}`.length > 120) {
@@ -138,7 +138,22 @@ export const guestDetailsSchema = z.object({
     const date = ride[key];
     if (date && (date < value.checkIn || date > value.checkOut)) ctx.addIssue({ code: "custom", path: ["transportationPreferences", key], message: "Choose a transportation date within your stay." });
   }
-});
+}
+
+export const guestDetailsSchema = z.object({
+  breakfastOfferId: z.string().uuid().optional(),
+  roomId: z.string().min(1).max(100).optional(),
+  roomType: z.string().min(1).max(100),
+  guests: integerInput(1, 8),
+  ...bookingContactFields,
+}).superRefine(checkBookedRide);
+
+/** One booking for several rooms. `holdToken` is any room of the booking being edited. */
+export const groupDetailsSchema = z.object({ rooms: groupRoomsSchema, ...bookingContactFields }).superRefine(checkBookedRide);
+
+/** A guest form for one room, or for several when it lists `rooms`. */
+export const bookingDetailsSchemaFor = (input: unknown) =>
+  input && typeof input === "object" && "rooms" in input ? groupDetailsSchema : guestDetailsSchema;
 
 export type SearchInput = z.infer<typeof searchSchema>;
 export type GuestDetailsInput = z.infer<typeof guestDetailsSchema>;
@@ -432,17 +447,17 @@ export async function getOwnedHold(token: string, userId: string) {
 export async function getActiveGuestHolds(userId: string) {
   if (!supabase) return [];
   const { data, error } = await supabase.from("booking_holds")
-    .select("token,room_type,selected_room_number,check_in,check_out,expires_at,guest_count,total,deposit_required,deposit_policy_snapshot,request_options,special_requests,transportation_preferences")
+    .select("token,booking_group_id,group_position,room_type,selected_room_number,check_in,check_out,expires_at,guest_count,total,deposit_required,deposit_policy_snapshot,request_options,special_requests,transportation_preferences")
     .eq("user_id", userId)
     .eq("status", "active")
     .is("reservation_id", null)
     .gt("expires_at", new Date().toISOString())
-    .order("expires_at", { ascending: true });
+    .order("expires_at", { ascending: true }).order("group_position", { ascending: true });
   if (error) throw new Error("Could not load active room holds.", { cause: error });
   return data ?? [];
 }
 
-const reservationColumns = "id,confirmation_number,guest_name,guest_email,room_type,room_number,check_in,check_out,guests,status,total,deposit,deposit_required,deposit_policy_snapshot,payment_due_at,payment_status,payment_method,source,special_requests,request_options,transport_lines,transportation_preferences,expected_arrival,created_at";
+const reservationColumns = "id,booking_group_id,group_position,confirmation_number,guest_name,guest_email,room_type,room_number,check_in,check_out,guests,status,total,deposit,deposit_required,deposit_policy_snapshot,payment_due_at,payment_status,payment_method,source,special_requests,request_options,transport_lines,transportation_preferences,expected_arrival,created_at";
 
 export async function getGuestReservations(userId: string, statuses?: readonly string[]) {
   const client = supabase;

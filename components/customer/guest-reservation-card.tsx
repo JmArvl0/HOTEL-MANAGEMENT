@@ -6,14 +6,17 @@ import { StatusBadge } from "@/components/ui";
 import { calculateNights, type getGuestReservations } from "@/lib/booking";
 import { formatStayRange, guestFolioAmounts, reservationCategory, type FolioMoneyInput } from "@/lib/customer";
 import { formatPeso } from "@/lib/format";
+import { roomOfGroup } from "@/lib/group-booking";
 import { roomPhotoNeedsDirectUrl, roomPrimary } from "@/lib/room-images";
 import "./guest-finance.css";
 
-export function GuestReservationCard({ reservation, invoice, submittedDeposit, photos }: {
+export function GuestReservationCard({ reservation, invoice, submittedDeposit, photos, groupSize }: {
   reservation: Awaited<ReturnType<typeof getGuestReservations>>[number];
   invoice: FolioMoneyInput["invoice"];
   submittedDeposit?: number;
   photos?: string[];
+  /** Rooms in the same booking. Left out for a single room. */
+  groupSize?: number;
 }) {
   const { id, room_type: room, guests, status, check_in: arrival, check_out: departure } = reservation;
   const reference = reservation.confirmation_number ?? id;
@@ -34,6 +37,7 @@ export function GuestReservationCard({ reservation, invoice, submittedDeposit, p
           {submittedDeposit !== undefined && <StatusBadge status="pending_verification" label="Deposit under review" size="sm" />}
         </div>
         <h3>{room}</h3>
+        {groupSize && reservation.group_position && <div className="guest-booking-info">{roomOfGroup(reservation.group_position, groupSize)} booked together</div>}
         <div className="guest-booking-info"><CalendarDays aria-hidden="true" size={15} />{formatStayRange(arrival, departure)}</div>
         <div className="guest-booking-info">
           <Users aria-hidden="true" size={15} />

@@ -12,6 +12,7 @@ import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { useCustomerToast } from "@/components/customer/customer-toast";
 import { formatPeso } from "@/lib/format";
+import { roomCount } from "@/lib/group-booking";
 import type { CancellationPreview } from "@/lib/cancellation-preview";
 
 export interface OpenChangeRequest {
@@ -34,6 +35,7 @@ export function ReservationActions({
   roomType,
   openRequest,
   breakfastIncluded = false,
+  group = null,
 }: {
   id: string;
   status: string;
@@ -42,6 +44,8 @@ export function ReservationActions({
   roomType: string;
   openRequest: OpenChangeRequest | null;
   breakfastIncluded?: boolean;
+  /** Rooms booked together that can still be cancelled, this one included. */
+  group?: { id: string; openRooms: number } | null;
 }) {
   const router = useRouter();
   const notify = useCustomerToast();
@@ -50,6 +54,7 @@ export function ReservationActions({
 
   // Cancellation uses a review step followed by an explicit final confirmation.
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelAll, setCancelAll] = useState(false);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelError, setCancelError] = useState("");
@@ -125,13 +130,18 @@ export function ReservationActions({
 
   const cancelReasonValid = cancelReason.trim().length >= 3;
 
-  function openCancel() {
+  const several = group && group.openRooms > 1 ? group : null;
+  const cancelPath = (all: boolean) => all && several ? `/api/account/booking-groups/${several.id}/cancel` : `/api/account/reservations/${id}/cancel`;
+  const allRooms = cancelAll && several ? roomCount(several.openRooms) : null;
+
+  function openCancel(all: boolean) {
+    setCancelAll(all);
     setCancelReason("");
     setCancelError("");
     setCancelConfirmOpen(false);
     setPreview({ status: "loading" });
     setCancelOpen(true);
-    fetchPublic(`/api/account/reservations/${id}/cancel`, { cache: "no-store" })
+    fetchPublic(cancelPath(all), { cache: "no-store" })
       .then((response) => readResponse(response).then((body) => ({ response, body })))
       .then(({ response, body }) => {
         if (!response.ok || !body?.data) {
@@ -160,7 +170,7 @@ export function ReservationActions({
     setBusy(true);
     setCancelError("");
     try {
-      const response = await fetchPublic(`/api/account/reservations/${id}/cancel`, {
+      const response = await fetchPublic(cancelPath(cancelAll), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: trimmedReason }),
@@ -172,11 +182,10 @@ export function ReservationActions({
       }
       const refund = Number(body.data?.eligible_refund ?? 0);
       notify({
-        title: "Reservation cancelled",
-        detail:
-          refund > 0
-            ? "Your reservation has been cancelled. Your eligible refund has been sent to Finance for processing."
-            : "Your reservation has been cancelled. No refund is due under the applicable cancellation policy.",
+        title: allRooms ? `${allRooms} cancelled` : "Reservation cancelled",
+        detail: `${allRooms ? `Your ${allRooms} have been cancelled.` : "Your reservation has been cancelled."} ${refund > 0
+          ? "Your eligible refund has been sent to Finance for processing."
+          : "No refund is due under the applicable cancellation policy."}`,
         tone: "success",
       });
       setCancelOpen(false);
@@ -276,9 +285,13 @@ export function ReservationActions({
             <CalendarClock size={16} aria-hidden="true" /> Request a change
           </button>
         ))}
-        <button className="btn btn-soft manage-cancel" disabled={busy} onClick={openCancel}>
-          <XCircle size={16} aria-hidden="true" /> Cancel reservation
-        </button>
+        {/* Unpaid rooms booked together share one payment, so they are cancelled together. */}
+        {(!several || status === "confirmed") && <button className="btn btn-soft manage-cancel" disabled={busy} onClick={() => openCancel(false)}>
+          <XCircle size={16} aria-hidden="true" /> {several ? "Cancel this room" : "Cancel reservation"}
+        </button>}
+        {several && <button className="btn btn-soft manage-cancel" disabled={busy} onClick={() => openCancel(true)}>
+          <XCircle size={16} aria-hidden="true" /> Cancel all {roomCount(several.openRooms)}
+        </button>}
       </div>
       {breakfastIncluded && !openRequest && <p>Your booking includes breakfast. Front Desk can help change the dates or room and check whether breakfast is available for the updated stay.</p>}
 
@@ -286,8 +299,8 @@ export function ReservationActions({
       <Modal
         isOpen={cancelOpen && !cancelConfirmOpen}
         onClose={() => { if (!busy) setCancelOpen(false); }}
-        title="Cancel Reservation"
-        description="Before you cancel — review what will happen to this reservation."
+        title={allRooms ? `Cancel ${allRooms}` : several ? "Cancel this room" : "Cancel Reservation"}
+        description={allRooms ? "Before you cancel, review what will happen to these rooms." : "Before you cancel — review what will happen to this reservation."}
         size="lg"
         headerVariant="branded"
         footer={
@@ -295,7 +308,7 @@ export function ReservationActions({
             {cancelError && <HavenErrorAlert title="Cancellation needs attention" body={cancelError} variant="customer" />}
             <div className="prompt-actions">
               <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setCancelOpen(false)}>
-                Keep reservation
+                {allRooms ? "Keep rooms" : "Keep reservation"}
               </button>
               <button
                 type="button"
@@ -322,7 +335,7 @@ export function ReservationActions({
               <dl>
                 <div>
                   <dt>Reservation status</dt>
-                  <dd>This reservation will be cancelled.</dd>
+                  <dd>{allRooms ? `All ${allRooms} will be cancelled.` : several ? "This room will be cancelled. Your other rooms stay booked." : "This reservation will be cancelled."}</dd>
                 </div>
                 <div>
                   <dt>Deposit refund policy</dt>
@@ -382,10 +395,10 @@ export function ReservationActions({
         title="Confirm cancellation"
         message={
           preview.status === "ready"
-            ? `Are you sure you want to cancel this reservation? Cancellation fee: ${formatPeso(preview.data.feeAmount)}. Estimated eligible refund: ${formatPeso(preview.data.eligibleAmount)}. This action cannot be undone online.`
-            : "Are you sure you want to cancel this reservation? This action cannot be undone online. The final fee and refund will be recalculated before cancellation."
+            ? `Are you sure you want to cancel ${allRooms ?? "this reservation"}? Cancellation fee: ${formatPeso(preview.data.feeAmount)}. Estimated eligible refund: ${formatPeso(preview.data.eligibleAmount)}. This action cannot be undone online.`
+            : `Are you sure you want to cancel ${allRooms ?? "this reservation"}? This action cannot be undone online. The final fee and refund will be recalculated before cancellation.`
         }
-        confirmText="Yes, cancel reservation"
+        confirmText={allRooms ? "Yes, cancel all rooms" : "Yes, cancel reservation"}
         cancelText="Go back"
         variant="danger"
         loading={busy}
