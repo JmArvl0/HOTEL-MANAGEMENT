@@ -2,9 +2,11 @@
 
 ## Tasks 31 and 34, integration outbox and Integration Status page (2026-12-23)
 
-Branch `task-31-integration-outbox`, with current main merged in. Migrations `20261221030000_integration_outbox`, then
-`20261221040000_integration_outbox_review`, are NOT applied to the hosted database yet: that follows the merge to main.
-The Owner approved both on 2026-12-23. Fixed before the merge: a refund that is already paid is no longer sent to Finance.
+Merged to main as `14d490f0` with the Owner's go-ahead; CI passed on that commit. Migrations `20261221030000_integration_outbox`
+and `20261221040000_integration_outbox_review` are APPLIED to the hosted database (ledger 204, functions match the repo, outbox
+empty, other counts unchanged). Rollback outside the repo: `HAVEN-db-backups/rollback-functions-before-20261221030000.sql`.
+NOT deployed to the live site yet: waiting for the Owner. The signed-in page was not checked with real data.
+A refund that is already paid is no longer sent to Finance.
 Mock transports only; Finance stays disconnected (no `FINANCE_HANDOFF_TOKEN`).
 Details: [[2026-12-21 - Task 31 Integration Outbox]], [[2026-12-21 - Task 34 Integration Queue]].
 
