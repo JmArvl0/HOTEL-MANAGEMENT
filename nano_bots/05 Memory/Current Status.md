@@ -14,12 +14,13 @@ Gemini answer. Details: [[2026-12-23 - HAVEN AI per Role]].
 
 ## Serious room problems block the room (2026-12-23)
 
-Branch `room-safety-rules`, on main (`8c88e662`), NOT deployed. A high, urgent or critical report blocks the room at once, in the database.
-Migration `20261223040000_serious_problem_blocks_room` is written and NOT applied. Apply it before or with the deploy.
-A second, separate commit on the branch changes who checks a cleaned room: a required checklist makes it Ready, and the Manager inspects only
-after a serious repair and can send a Ready room back. It is PROVISIONAL: the Owner has not chosen it yet. Migration
-`20261223050000_manager_inspects_after_repair`, NOT applied, needs the first one and goes live together with the app.
-Next: the Owner's review and choice. Details: [[2026-12-23 - Serious Problems Block Rooms]], [[2026-12-23 - Manager Inspects After Repair]].
+LIVE since 2026-12-24, with the Owner's go-ahead: the app is deployed and `20261223040000_serious_problem_blocks_room` and
+`20261223050000_manager_inspects_after_repair` are APPLIED (ledger 209; bookings, payments, tasks and rooms unchanged).
+A high, urgent or critical report blocks the room at once. A required checklist makes a cleaned room Ready, and the Manager inspects only
+after a serious repair and can send a Ready room back. Rollback, old app first: `HAVEN-db-backups/rollback-functions-before-20261223040000.sql`.
+Two inspections from before the change are out of date (rooms 305 and 401) and clear with the next cleaning.
+Next: a signed-in check. Not tried on the live site: a high report, the checklist, an inspection, a send-back.
+Details: [[2026-12-23 - Serious Problems Block Rooms]], [[2026-12-23 - Manager Inspects After Repair]].
 
 ## Live check fixes, third round (2026-12-23)
 

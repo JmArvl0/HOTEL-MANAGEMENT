@@ -1863,10 +1863,9 @@ room, §7.6). One exclusive in-progress task per room is a DB invariant. Tasks a
 turnover on checkout, cleanup after a resolved maintenance order, a request from a routed housekeeping
 guest request, and deferred creation when a pending task's reservation gets its room.
 
-**A blocked room cannot pass inspection** (`ROOM_UNDER_MAINTENANCE`, migration `20261223040000`, NOT
-applied yet). It can still fail, which creates the reclean.
+**A blocked room cannot pass inspection** (`ROOM_UNDER_MAINTENANCE`, migration `20261223040000`). It can still fail, which creates the reclean.
 
-**Checklist and inspection** (migration `20261223050000`, NOT applied yet). A cleaning can only be
+**Checklist and inspection** (migration `20261223050000`). A cleaning can only be
 finished with every checklist item true (`bed_and_linen`, `bathroom`, `trash`, `amenities`) and
 `damage_found` answered (`CHECKLIST_INCOMPLETE`). When damage was found, a problem report for that task
 must exist first (`DAMAGE_REPORT_REQUIRED`); the app opens the report form. Guest deliveries have no
@@ -1885,9 +1884,6 @@ Only a Manager records a result (`HOUSEKEEPING_INSPECTION_FORBIDDEN` for every o
 **Room check.** In Room Details a Manager can send a Ready room without a guest back for cleaning
 (`manager_send_room_back`, `POST /api/manager/rooms/[id]/send-back`). The reason is required and audited;
 Housekeeping gets a high-priority `reclean`. It needs no inspection afterwards.
-
-Until `20261223050000` is applied, the database still sends every finished cleaning to inspection and
-accepts a result from Housekeeping only, so the app and the migration must be released together.
 
 **Operational queue.** All roles see the Housekeeping section as a grouped card queue
 (`components/manager/housekeeping-queue-panel.tsx`). For Housekeeping, room search and **My Tasks**
@@ -1982,7 +1978,7 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 `maintenance` and is invisible to availability until `maintenance_restore_room_state` un-blocks it
 (only when nothing else blocks it).
 
-**Serious problems block at once** (migration `20261223040000`, written, NOT applied yet): a report on a
+**Serious problems block at once** (migration `20261223040000`): a report on a
 room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets
 `serviceability_impact='blocked'` in the database, whoever files it (Housekeeping, Front Desk,
 Maintenance or an approved guest request). The room leaves assignment, check-in and sale without waiting
