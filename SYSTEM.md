@@ -2092,6 +2092,9 @@ A decline requires a guest-visible reason. Only approved requests enter the depa
 uses the same lane (`components/manager/guest-requests-panel.tsx`).
 The generic `/api/resources/guest_requests` route lists requests. Creation, review, and fulfillment
 use the respective guest or staff workflow endpoints.
+In Bookings, a full reference (`HVN-…`) is searched in the full history whatever dates are selected. Any other
+search that finds nothing in the selected dates offers "Search full history".
+
 The staff Guest Requests header shows the accessible submission total. Three
 read-only KPIs cover review waits, open service issues and resolved outcomes.
 Housekeeping sees its approved work grouped by readiness, progress and resolution.
@@ -2984,6 +2987,8 @@ Hotel Operations panel remains accessible under the operations overview.
   the command center also names the number of items. The Guest Requests page uses the same grouping
   and the same late limit (due time, else the policy's `guest_request_overdue_minutes`). Oversight lists
   single items and says so.
+- A room pre-assigned to a guest who arrives 7 or more days from now still counts as ready (`HOLD_DAYS` in
+  `lib/room-rack.ts`), so the Dashboard, Bookings and Room Management agree. The assignment checks still protect the later stay.
 - A blocked room counts once. Orders remain distinct. Room impact groups by active
   room ID with a room-number fallback for orders and tasks without an ID. Stays use
   assigned IDs, and requests link through checked-in stays. No guest identity is needed.
