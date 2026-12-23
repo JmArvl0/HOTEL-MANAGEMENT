@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Nightly room charges, Task 30 (pushed branch)
+
+[[2026-12-23 - Task 30 Nightly Room Charges]]: branch `task-30-room-charge-posting`, one new migration, not merged or applied. Next: the owner's go-ahead to merge, apply the migration, then deploy, in that order.
+
 ## Haven Money and HAVEN AI
 
 [[2026-12-23 - Haven Money 3O and HAVEN AI 3P]] finishes the 3G to 3P list. No database change. Next: check both in a signed-in session with real data before any deploy.

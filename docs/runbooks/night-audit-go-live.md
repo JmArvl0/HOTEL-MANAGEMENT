@@ -14,6 +14,12 @@ is clear, the day is locked, a summary is kept, the hotel date moves forward
 by one, and a day summary is sent to Finance (`finance_handoffs`, kind
 `operating_day`).
 
+Each close also posts **one room charge per booked room** for that night, so room
+revenue lands on the right day. The guest already owes the whole stay from booking,
+so these charges never raise a balance. Nights before tracking starts are not posted.
+This needs migration `20261223010000_nightly_room_charges.sql`, applied before the
+matching app version is deployed and before the first close.
+
 Who may close: the **Owner**, or one of the two **day-close Managers** the Owner
 assigns (main and backup). Front Desk can see what is blocking the close but
 cannot close.
@@ -184,8 +190,9 @@ Owner) can close.
    Manager's **Open booking** button shows which one), and click **Check out**.
    Mention that Front Desk can see the same list but cannot close the day.
 4. **(45 s) Close the day — Manager window.** Click **Refresh night audit**. The
-   list is now empty. Tick the review box and click **Close operating day**.
-   HAVEN shows "Operating day … closed." and the hotel date moves forward one
+   list is now empty. Open **Room charges for this close** to show each room and its
+   amount for the night. Tick the review box and click **Close operating day**.
+   HAVEN shows "Operating day … closed. … room charges posted." and the hotel date moves forward one
    day.
 5. **(30 s) The summary goes to Finance — Owner window.** Open **Executive
    Operations**, then the **Operating day & close** tab, and show the new close in the history

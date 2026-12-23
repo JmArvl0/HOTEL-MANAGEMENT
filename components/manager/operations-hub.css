@@ -90,6 +90,12 @@
 .ops-stay summary { padding-block: 14px; cursor: pointer; font-weight: 560; }
 .ops-stay summary b[data-warn=true] { color: var(--si-red); }
 .ops-stay[open] { padding-bottom: 12px; }
+.ops-room-charges p { margin: 0 0 8px; color: var(--si-muted); }
+.ops-room-charges ul { margin: 0; padding: 0; list-style: none; }
+.ops-room-charges li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--si-line); }
+.ops-room-charges li span { min-width: 0; overflow-wrap: anywhere; }
+.ops-room-charges li b { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ops-room-charges li small { display: block; color: var(--si-muted); }
 .ops-stay > div,.ops-checks li { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--si-line); }
 .ops-roster-stats,.ops-signoff {
   display: flex; gap: 8px 20px; align-items: center; flex-wrap: wrap;

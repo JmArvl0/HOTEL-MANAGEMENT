@@ -87,13 +87,16 @@ create trigger release_booking_group_holds after update of status on public.book
 
 create function pg_temp.group_patch(p_function regprocedure, p_edits text[])
 returns void language plpgsql as $$
-declare definition text := replace(pg_get_functiondef(p_function), chr(13), ''); edit integer;
+declare definition text := replace(pg_get_functiondef(p_function), chr(13), ''); edit integer; anchor text; patched text;
 begin
   for edit in 1..array_length(p_edits, 1) loop
-    if cardinality(string_to_array(definition, p_edits[edit][1])) <> 2 then
-      raise exception 'Unexpected definition of %: %', p_function, p_edits[edit][1];
+    -- A Windows checkout adds carriage returns to this file, so both sides are compared without them.
+    anchor := replace(p_edits[edit][1], chr(13), '');
+    patched := replace(p_edits[edit][2], chr(13), '');
+    if cardinality(string_to_array(definition, anchor)) <> 2 then
+      raise exception 'Unexpected definition of %: %', p_function, anchor;
     end if;
-    definition := replace(definition, p_edits[edit][1], p_edits[edit][2]);
+    definition := replace(definition, anchor, patched);
   end loop;
   execute definition;
 end $$;

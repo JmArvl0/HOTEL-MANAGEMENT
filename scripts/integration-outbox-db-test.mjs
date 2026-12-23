@@ -694,7 +694,7 @@ try {
     },
     operating_day: {
       setup: async () => (await row("select (hotel_today()+400+(random()*300)::int)::text d")).d,
-      act: day => db.query("insert into hotel_night_audits(business_date,snapshot,closed_by,idempotency_key) values($1,'{\"netReceipts\":1}',$2,gen_random_uuid())", [day, people.users.manager]),
+      act: day => db.query("insert into hotel_night_audits(business_date,snapshot,closed_by,idempotency_key) values($1,'{\"netReceipts\":1,\"roomAccrual\":0}',$2,gen_random_uuid())", [day, people.users.manager]),
       unchanged: async day => !(await row("select 1 x from hotel_night_audits where business_date=$1", [day])),
     },
   };

@@ -1,0 +1,11 @@
+/* Shared by the Manager folio and the reservation folio, so lines follow the text color of each. */
+.room-nights { margin-block: 14px; border: 1px solid color-mix(in srgb, currentColor 16%, transparent); border-radius: 12px; padding-inline: 14px; font-size: 14.5px; }
+.room-nights summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; cursor: pointer; font-weight: 600; list-style: none; }
+.room-nights summary::-webkit-details-marker { display: none; }
+.room-nights summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
+.room-nights[open] summary svg { transform: rotate(180deg); }
+.room-nights small { display: block; margin-top: 2px; font-size: 13px; font-weight: 450; opacity: .78; }
+.room-nights p { margin: 0 0 6px; font-size: 13px; opacity: .78; }
+.room-nights ul { margin: 0; padding: 0 0 6px; list-style: none; }
+.room-nights li { display: flex; justify-content: space-between; gap: 16px; padding-block: 10px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.room-nights b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }

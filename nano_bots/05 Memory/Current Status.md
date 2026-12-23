@@ -7,6 +7,12 @@ to the hosted database and must be applied before this code is deployed. Guests 
 together with one payment. The Owner has not approved the new screens yet. Not checked: a signed-in run and a real Xendit
 sandbox payment. Details: [[2026-12-23 - Task 28 Multi-Room Booking]].
 
+## Pushed branch, not merged: Task 30, nightly room charges (2026-12-23)
+
+Branch `task-30-room-charge-posting`. Each day close posts one room charge per booked room. Migration
+`20261223010000_nightly_room_charges` is NOT applied to the hosted database and must be applied before the app is
+deployed and before the first close (about 5 January). Details: [[2026-12-23 - Task 30 Nightly Room Charges]].
+
 ## Tasks 31 and 34, integration outbox and Integration Status page (2026-12-23)
 
 Merged to main as `14d490f0` with the Owner's go-ahead; CI passed on that commit. Migrations `20261221030000_integration_outbox`

@@ -132,6 +132,18 @@ describe("hotel operation screens",()=>{
   fireEvent.click(screen.getByRole("button",{name:"Open booking stay-1"}));
   expect(onReservation).toHaveBeenCalledWith("stay-1");
  });
+it("lists the room charges a close will post and reports how many were posted",async()=>{
+  const assessment={active:true,canManage:true,businessDate:"2027-01-05",version:1,blockers:[],warnings:[],metrics:{roomAccrual:2732},recentCloses:[],
+   roomCharges:[{reservationId:"a",guest:"Ana Reyes",room:"508",roomType:"Deluxe King",amount:1232},{reservationId:"b",guest:"Ben Cruz",room:"509",roomType:"Garden Twin",amount:1500}]};
+  const request=vi.fn(async(url:string)=>Response.json({data:url.endsWith("/close")?{business_date:"2027-01-05",snapshot:{bookedNights:2}}:assessment}));
+  vi.stubGlobal("fetch",request);render(<NightAuditPanel role="manager" />);
+  expect(await screen.findByText(/Room charges for this close · 2 rooms · ₱2,732/)).toBeTruthy();
+  expect(screen.getByText("Room 508")).toBeTruthy();expect(screen.getByText("Ana Reyes · Deluxe King")).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox",{name:/I reviewed the assessment/}));
+  fireEvent.click(screen.getByRole("button",{name:"Close operating day"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Confirm day close"}));
+  await screen.findByText("Operating day 2027-01-05 closed. 2 room charges posted.");
+ });
  it("uses the server capability to enable a designated Manager's close action",async()=>{
   const assessment={active:true,businessDate:"2026-11-03",version:3,blockers:[],warnings:[],metrics:null,recentCloses:[]};
   const request=vi.fn()

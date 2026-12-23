@@ -336,6 +336,8 @@ Use the existing financial calculations and server-owned posting dates. A restau
 charge increases the folio obligation; it is not a second payment. Finance must agree
 how POS revenue and Hotel settlement references are reconciled to avoid double
 counting. Night Audit must not add room charges over an existing contracted obligation.
+Its nightly `room_charge_postings` date the revenue already inside that obligation and never
+change a folio.
 
 Reliable outgoing messages are built alongside an actual receiving system: save the
 business change and event atomically, retry deliveries and deduplicate the receiving

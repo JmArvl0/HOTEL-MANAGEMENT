@@ -5,6 +5,7 @@ import { canAccess, canCollectPayment, canViewGuestContact, canViewReservationFi
 import { supabase } from "@/lib/supabase";
 import type { RecordItem, Resource, Role } from "@/lib/types";
 import { readAllRows } from "@/lib/read-all-rows";
+import { ROOM_NIGHT_FIELDS, toRoomNights } from "@/lib/room-nights";
 import { guestStayContext, type GuestDirectory } from "@/lib/guest-directory";
 
 export const operationalReservationFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,created_at";
@@ -311,7 +312,7 @@ export async function getStaffReservation(id: string, role: Role) {
   const operational = role !== "accounting";
   if (!supabase) {
     const reservation = demoStore.reservations.find((item) => item.id === id);
-    return reservation ? { reservation, group: null, guest: null, invoice: null, payments: [], charges: [], adjustments: [], refunds: [], refundAttempts: [], documents: [], changeRequests: [], assignments: [], requests: [], room: null, maintenance: [], transportation: [], approvals: [], turnover: null } : null;
+    return reservation ? { reservation, group: null, guest: null, invoice: null, payments: [], charges: [], roomNights: [], adjustments: [], refunds: [], refundAttempts: [], documents: [], changeRequests: [], assignments: [], requests: [], room: null, maintenance: [], transportation: [], approvals: [], turnover: null } : null;
   }
   const operationalFields = "id,confirmation_number,guest_id,guest_name,guest_email,room_id,room_number,room_type,check_in,check_out,guests,status,source,total,deposit,deposit_required,payment_status,payment_method,special_requests,request_options,expected_arrival,cancellation_reason,identity_status,identity_verified_at,operational_policy_snapshot,checked_in_at,checked_out_at,nightly_rates,promo_snapshot,discount_amount,created_at,booking_group_id,group_position";
   const readOperational = (fields: string) => supabase!.from("reservations").select(fields).eq("id", id).maybeSingle();
@@ -322,7 +323,7 @@ export async function getStaffReservation(id: string, role: Role) {
   if (result.error) throw result.error;
   const reservation = result.data as unknown as RecordItem | null;
   if (!reservation) return null;
-  const [{data:invoice},{data:payments},{data:charges},{data:adjustments},{data:refunds},{data:documents},{data:changeRequests},{data:assignments},{data:requests},{data:room},{data:maintenance},{data:transportation},{data:approvals},{data:turnover}] = await Promise.all([
+  const [{data:invoice},{data:payments},{data:charges},{data:adjustments},{data:refunds},{data:documents},{data:changeRequests},{data:assignments},{data:requests},{data:room},{data:maintenance},{data:transportation},{data:approvals},{data:turnover},{data:roomNights}] = await Promise.all([
     supabase.from("invoices").select("id,reservation_id,amount,paid,balance,credit_balance,status,method,due_date").eq("reservation_id",id).maybeSingle(),
     supabase.from("payments").select("id,purpose,method,reference,amount,currency,status,submitted_at,verified_at,reviewed_at,decision_reason").eq("reservation_id",id).order("created_at",{ascending:false}),
     supabase.from("folio_charges").select("id,description,category,amount,status,source,created_at").eq("reservation_id",id).order("created_at",{ascending:false}),
@@ -337,7 +338,8 @@ export async function getStaffReservation(id: string, role: Role) {
     // Manager oversight extras — read-only, batched into the same Promise.all (no N+1).
     canViewTransportation(role)?supabase.from("transportation_requests").select("id,service_type,status,pickup_location,dropoff_location,pickup_date,pickup_time,return_date,return_time,driver_name,vehicle_type_id,fare_amount").eq("reservation_id",id).order("created_at",{ascending:false}):Promise.resolve({data:[]}),
     (role==="manager"||role==="owner")?supabase.from("manager_approval_requests").select("id,request_type,severity,status,requested_at,requested_action,reason,decision_reason,execution_status,executed_at").eq("reservation_id",id).order("requested_at",{ascending:false}):Promise.resolve({data:[]}),
-    operational ? supabase.from("housekeeping_tasks").select("id,task_type,status,started_at,completed_at,inspection_status").eq("reservation_id",id).eq("task_type","checkout_cleaning").order("created_at",{ascending:false}).limit(1) : Promise.resolve({data:[]})
+    operational ? supabase.from("housekeeping_tasks").select("id,task_type,status,started_at,completed_at,inspection_status").eq("reservation_id",id).eq("task_type","checkout_cleaning").order("created_at",{ascending:false}).limit(1) : Promise.resolve({data:[]}),
+    supabase.from("room_charge_postings").select(ROOM_NIGHT_FIELDS).eq("reservation_id",id)
   ]);
   const group = await getBookingGroup(reservation.booking_group_id as string | null);
   const refundIds=(refunds??[]).map(item=>item.id);
@@ -353,7 +355,7 @@ export async function getStaffReservation(id: string, role: Role) {
     ? await supabase.from("manager_approval_requests").select("id").eq("reservation_id", id)
       .eq("request_type", "checkout_exception").eq("status", "approved").eq("execution_status", "executed").limit(1).maybeSingle()
     : null;
-  return { reservation, group, guest, invoice: invoice as RecordItem | null, payments: (payments ?? []) as RecordItem[], charges:(charges??[])as RecordItem[], adjustments:(adjustments??[])as RecordItem[], refunds:(refunds??[])as RecordItem[], refundAttempts:refundAttempts as RecordItem[], documents:(documents??[])as RecordItem[], changeRequests:(changeRequests??[])as RecordItem[], assignments:(assignments??[])as RecordItem[], requests:(requests??[])as RecordItem[], room:room as RecordItem|null, maintenance:(maintenance??[])as RecordItem[], transportation:(transportation??[])as RecordItem[], approvals:(approvals??[])as RecordItem[], turnover:(turnover?.[0] ?? null) as RecordItem|null, closedAt: closed?.data?.created_at ?? null, canCollectDepartureBalance: Boolean(departureApproval?.data) };
+  return { reservation, group, guest, invoice: invoice as RecordItem | null, payments: (payments ?? []) as RecordItem[], charges:(charges??[])as RecordItem[], roomNights:toRoomNights(roomNights??[]), adjustments:(adjustments??[])as RecordItem[], refunds:(refunds??[])as RecordItem[], refundAttempts:refundAttempts as RecordItem[], documents:(documents??[])as RecordItem[], changeRequests:(changeRequests??[])as RecordItem[], assignments:(assignments??[])as RecordItem[], requests:(requests??[])as RecordItem[], room:room as RecordItem|null, maintenance:(maintenance??[])as RecordItem[], transportation:(transportation??[])as RecordItem[], approvals:(approvals??[])as RecordItem[], turnover:(turnover?.[0] ?? null) as RecordItem|null, closedAt: closed?.data?.created_at ?? null, canCollectDepartureBalance: Boolean(departureApproval?.data) };
 }
 
 // Read-only room dossier: current state, room-type facts, physical booking history

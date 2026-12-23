@@ -5,6 +5,7 @@ import { getOperationalPolicy } from "@/lib/hotel-policy";
 import { buildReceiptDocument, receiptEligible, type ReceiptDocument } from "@/lib/receipt";
 import type { CustomerNotification } from "@/lib/notifications";
 import { readAllRows } from "@/lib/read-all-rows";
+import { ROOM_NIGHT_FIELDS, toRoomNights } from "@/lib/room-nights";
 
 export type ReservationCategory = "current" | "upcoming" | "past" | "cancelled";
 const STATUS_LABELS: Record<string,string> = {
@@ -369,13 +370,14 @@ export async function getCustomerReservationDetail(userId:string,id:string){
  const{data:reservation,error:reservationError}=await client.from("reservations").select("id,booking_group_id,group_position,confirmation_number,guest_id,guest_name,guest_email,room_type,room_number,check_in,check_out,guests,status,total,deposit,deposit_required,deposit_policy_snapshot,operational_policy_snapshot,amenity_snapshot,breakfast_snapshot,promo_snapshot,discount_amount,payment_due_at,payment_status,payment_method,source,special_requests,request_options,transport_lines,transportation_preferences,expected_arrival,cancellation_reason,identity_status,checked_out_at,created_at").eq("id",id).eq("user_id",userId).maybeSingle();
  if(reservationError)throw new Error("Could not load reservation details.",{cause:reservationError});
  if(!reservation)return null;
- const [invoiceResult,guestResult,refunds,changeRequests]=await Promise.all([
+ const [invoiceResult,guestResult,refunds,changeRequests,roomNights]=await Promise.all([
   client.from("invoices").select("id,amount,paid,balance,credit_balance,terminal_settlement,status,method,due_date").eq("reservation_id",id).maybeSingle(),
   reservation.guest_id?client.from("guests").select("name,email,phone,nationality,address").eq("id",reservation.guest_id).maybeSingle():Promise.resolve({data:null}),
   readAllRows(() => client.from("refund_requests").select("id,reason,paid_deposit,refund_basis_points,eligible_amount,status,reference,processed_at,created_at").eq("reservation_id",id).order("created_at",{ascending:false})),
   readAllRows(() => client.from("reservation_change_requests").select("id,requested_check_in,requested_check_out,requested_room_type,requested_guests,requested_special_requests,calculated_total,payment_difference,execution_status,reason,status,created_at").eq("reservation_id",id).order("created_at",{ascending:false})),
+  client.from("room_charge_postings").select(ROOM_NIGHT_FIELDS).eq("reservation_id",id),
  ]);
- for(const result of [invoiceResult,guestResult]){
+ for(const result of [invoiceResult,guestResult,roomNights]){
   if("error" in result&&result.error)throw new Error("Could not load reservation details.",{cause:result.error});
  }
  const {data:invoice}=invoiceResult,{data:guest}=guestResult;
@@ -384,5 +386,5 @@ export async function getCustomerReservationDetail(userId:string,id:string){
   readAllRows(() => client.from("folio_charges").select("id,description,category,amount,status,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
   readAllRows(() => client.from("financial_adjustments").select("id,reason,direction,amount,created_at").eq("invoice_id",invoice.id).order("created_at",{ascending:false})),
  ]) : [[], [], []];
- return{...reservation,invoice,guest,adjustments,payments,charges,refunds,changeRequests,nights:calculateNights(reservation.check_in,reservation.check_out)};
+ return{...reservation,invoice,guest,adjustments,payments,charges,refunds,changeRequests,roomNights:toRoomNights(roomNights.data??[]),nights:calculateNights(reservation.check_in,reservation.check_out)};
 }
