@@ -49,12 +49,16 @@ export async function GET(request: NextRequest) {
   const auth = await authorizedPlacement(moduleName);
   if (auth.error) return auth.error;
   // One read budget per account across all placements, separate from paid questions.
-  const rate = await aiRateLimitStatus(auth.userId!, "placement_read", 20, 60);
+  // The reads run together; nothing read here is returned when the budget is spent.
+  const [rate, context, stored] = await Promise.all([
+    aiRateLimitStatus(auth.userId!, "placement_read", 20, 60),
+    buildPlacementFacts(auth.role!, moduleName),
+    readPlacementResult(auth.role!, moduleName),
+  ]);
   if (rate === "limited") return NextResponse.json({ error: "HAVEN AI usage limit reached. Try again later." }, { status: 429 });
   if (rate === "unavailable") return NextResponse.json({ error: "AI usage controls are unavailable." }, { status: 503 });
 
-  const context = await buildPlacementFacts(auth.role!, moduleName);
-  const result = context.kind === "supported" ? await readPlacementResult(auth.role!, moduleName) : null;
+  const result = context.kind === "supported" ? stored : null;
   const state = context.kind === "supported" && result ? classifyPlacementResult(result, context.sourceVersion) : "unavailable";
   const action = result?.kind === "found" && context.kind === "supported" && result.actionId && context.actionIds.includes(result.actionId) ? context.definition.actions[result.actionId] : null;
   const validFactIds = result?.kind === "found" && context.kind === "supported"

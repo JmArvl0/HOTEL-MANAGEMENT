@@ -4,6 +4,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { createHash, randomUUID } from "node:crypto";
 import { env } from "@/lib/env";
+import { rememberAccount, type CheckedAccount } from "@/lib/session-account";
 import { supabase } from "@/lib/supabase";
 import type { Role } from "@/lib/types";
 import { evaluateSessionExpiry, loadSecurityPolicyFresh, sessionExpiryDeadline } from "@/lib/security-policy";
@@ -25,6 +26,18 @@ async function recordLoginFailure(email: string) {
   // what the lockout counts. No password or secret is ever recorded.
   await supabase.from("audit_logs").insert({ user_id: null, action: "auth_login_failed", entity_type: "user_account", entity_id: email });
 }
+
+/** The policy and last activity that decide whether a session is still valid. Never cached. */
+function readSessionLimits(activityId: string, userId: string) {
+  return Promise.all([
+    loadSecurityPolicyFresh(),
+    supabase!.from("auth_session_activity").select("last_seen_at")
+      .eq("session_id", activityId).eq("user_id", userId).maybeSingle(),
+  ]);
+}
+// The jwt and session callbacks run one after the other on the same token object, once per check.
+// The limits are requested together with the account, so a check waits for the database once.
+const startedChecks = new WeakMap<object, { limits: ReturnType<typeof readSessionLimits>; account?: CheckedAccount }>();
 
 export const authOptions: NextAuthOptions = {
   secret: env.authSecret,
@@ -98,6 +111,7 @@ export const authOptions: NextAuthOptions = {
       // NextAuth rewrites iat when its session endpoint renews the cookie.
       // Pin legacy tokens once and never accept a client-supplied replacement.
       if (typeof token.loginIssuedAt !== "number") token.loginIssuedAt = typeof token.iat === "number" ? token.iat : Math.floor(Date.now() / 1000);
+      if (!token.activityId && token.sub) token.activityId = createHash("sha256").update(`${token.sub}:${token.jti ?? token.loginIssuedAt}`).digest("hex");
       if (user) {
         token.loginIssuedAt = Math.floor(Date.now() / 1000);
         token.activityId = randomUUID();
@@ -111,12 +125,15 @@ export const authOptions: NextAuthOptions = {
         } else { token.role=signedIn.role;token.authVersion=signedIn.authVersion;token.persistent=signedIn.persistent===true;token.otpPending=false;token.disabled=false; }
       }
       else if (token.sub && supabase) {
-        const { data } = await supabase.from("user_accounts").select("role,active,auth_version,recovery_required").eq("id", token.sub).maybeSingle();
+        const limits = readSessionLimits(String(token.activityId), token.sub);
+        limits.catch(() => {}); // The session callback reports a failed read.
+        const check: { limits: typeof limits; account?: CheckedAccount } = { limits };
+        startedChecks.set(token, check);
+        const { data } = await supabase.from("user_accounts").select("id,role,active,auth_version,recovery_required").eq("id", token.sub).maybeSingle();
         const databaseVersion = data?.auth_version ?? 1;
         if (!data?.active || data.recovery_required || token.authVersion !== databaseVersion) { token.disabled=true;token.role="guest"; }
-        else { token.disabled=false;token.role=data.role as Role; }
+        else { token.disabled=false;token.role=data.role as Role;check.account=data; }
       }
-      if (!token.activityId && token.sub) token.activityId = createHash("sha256").update(`${token.sub}:${token.jti ?? token.loginIssuedAt}`).digest("hex");
       if (trigger === "update" && typeof session?.name === "string") token.name = session.name;
       if (typeof token.loginIssuedAt === "number" && Date.now() / 1000 - token.loginIssuedAt > SESSION_MAX_AGE) {
         token.disabled = true;
@@ -134,11 +151,8 @@ export const authOptions: NextAuthOptions = {
       if (session.user && !session.user.disabled && session.user.id && supabase) {
         try {
           if (!token.activityId || issuedAtSec == null) throw new Error("Session activity unavailable");
-          const [policy, seen] = await Promise.all([
-            loadSecurityPolicyFresh(),
-            supabase.from("auth_session_activity").select("last_seen_at")
-              .eq("session_id", token.activityId).eq("user_id", session.user.id).maybeSingle(),
-          ]);
+          const check = startedChecks.get(token);
+          const [policy, seen] = await (check?.limits ?? readSessionLimits(String(token.activityId), session.user.id));
           if (seen.error || !policy) throw new Error("Session activity unavailable");
           const lastSeenAt = seen.data?.last_seen_at ?? new Date(issuedAtSec * 1000).toISOString();
           const basis = { issuedAtSec, lastSeenAt, persistent: token.persistent === true, policy };
@@ -146,6 +160,7 @@ export const authOptions: NextAuthOptions = {
           session.activityId = token.activityId;
           session.signedInAt = issuedAtSec * 1000;
           session.sessionExpiresAt = sessionExpiryDeadline(basis);
+          if (check?.account) rememberAccount(session, check.account);
         } catch {
           session.user.disabled = true; session.user.role = "guest"; session.user.id = "";
         }

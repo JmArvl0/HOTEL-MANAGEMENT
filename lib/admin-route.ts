@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
 import { canAdministerSystem } from "@/lib/admin";
+import { currentAccount } from "@/lib/session-account";
 import { supabase } from "@/lib/supabase";
 import type { Role } from "@/lib/types";
 
@@ -12,7 +13,7 @@ export async function guardAdmin():Promise<AdminContext|NextResponse>{
   if(!session||session.user.disabled)return publicJson({error:"Please sign in to continue."},{status:401});
   if(!canAdministerSystem(session.user.role))return publicJson({error:"You don't have permission to manage system settings. Ask your system administrator if you need access."},{status:403});
   if(!supabase)return publicJson({error:"This service is temporarily unavailable. Please try again shortly."},{status:503});
-  const{data}=await supabase.from("user_accounts").select("id,role,active,recovery_required").eq("id",session.user.id).maybeSingle();
+  const data=await currentAccount(supabase,session);
   if(!data?.active||data.recovery_required||!canAdministerSystem(data.role as Role))return publicJson({error:"Please sign in again to continue managing system settings."},{status:401});
   return{actorId:data.id,role:data.role as Role,client:supabase};
 }
@@ -23,7 +24,7 @@ export async function guardCatalog():Promise<AdminContext|NextResponse>{
   if(!session||session.user.disabled)return publicJson({error:"Please sign in to continue."},{status:401});
   if(!canManageCatalog(session.user.role))return publicJson({error:"Only a Manager, Admin or Owner can manage the catalog."},{status:403});
   if(!supabase)return publicJson({error:"This service is temporarily unavailable. Please try again shortly."},{status:503});
-  const{data}=await supabase.from("user_accounts").select("id,role,active,recovery_required").eq("id",session.user.id).maybeSingle();
+  const data=await currentAccount(supabase,session);
   if(!data?.active||data.recovery_required||!canManageCatalog(data.role as Role))return publicJson({error:"Please sign in again to continue managing the catalog."},{status:401});
   return{actorId:data.id,role:data.role as Role,client:supabase};
 }

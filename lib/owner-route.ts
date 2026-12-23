@@ -2,6 +2,7 @@ import { publicJson } from "@/lib/server-errors";
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
+import { currentAccount } from "@/lib/session-account";
 import { STAY_TIME_ERRORS } from "@/lib/stay-time";
 import { supabase } from "@/lib/supabase";
 
@@ -11,7 +12,7 @@ export async function guardOwner(): Promise<OwnerContext | NextResponse> {
   if (!session || session.user.disabled) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   if (session.user.role !== "owner") return publicJson({ error: "Only the Owner can perform this action." }, { status: 403 });
   if (!supabase) return publicJson({ error: "This service is temporarily unavailable. Please try again shortly." }, { status: 503 });
-  const { data } = await supabase.from("user_accounts").select("id,role,active,recovery_required").eq("id", session.user.id).maybeSingle();
+  const data = await currentAccount(supabase, session);
   if (!data?.active || data.recovery_required || data.role !== "owner") return publicJson({ error: "Please sign in again to continue." }, { status: 401 });
   return { actorId: data.id, client: supabase };
 }

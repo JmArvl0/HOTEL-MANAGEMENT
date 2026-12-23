@@ -67,9 +67,54 @@ async function getDashboardRows(role: Role, today: string) {
   return { reservations, rooms, tasks, invoices, payments, requests, maintenance, recent };
 }
 
+type DrawerTotals = { cashThisShift: number; shiftFloat: number; shiftRefunds: number; shiftOpen: boolean; shiftExpected: number | null; shiftUnavailable: boolean };
+const NO_DRAWER: DrawerTotals = { cashThisShift: 0, shiftFloat: 0, shiftRefunds: 0, shiftOpen: false, shiftExpected: null, shiftUnavailable: false };
+
+// Single shared drawer: cash accountability reads the property-wide open shift
+// (not the caller's own), derived from recorded payments so no stored total
+// can drift. cashThisShift/shiftFloat are drawer totals while it is open.
+async function getDrawerTotals(role: Role, userId?: string): Promise<DrawerTotals> {
+  if (role !== "front_desk") return NO_DRAWER;
+  const client = supabase;
+  if (!client || !userId) return { ...NO_DRAWER, shiftUnavailable: true };
+  try {
+    const { data: shift, error } = await client.from("cash_shifts").select("id,opening_amount")
+      .eq("status", "open").order("opened_at", { ascending: true }).limit(1).maybeSingle();
+    if (error) throw error;
+    if (!shift) return NO_DRAWER;
+    const receipts = await readAllRows<RecordItem>(() => client.from("payments")
+      .select("id,amount,purpose,status").eq("cash_shift_id", shift.id).eq("status", "paid"));
+    const opening = cashNumber(shift.opening_amount);
+    if (opening === null || receipts.some(row => cashNumber(row.amount) === null)) throw new Error("Incomplete cash totals");
+    const totals = summarizeCollections(receipts);
+    return { cashThisShift: totals.grossCollected, shiftFloat: opening, shiftRefunds: totals.refundsIssued, shiftOpen: true,
+      shiftExpected: cashExpected(opening, totals.netCollections), shiftUnavailable: false };
+  } catch {
+    // Keep operational queues usable when drawer data cannot be verified.
+    return { ...NO_DRAWER, shiftUnavailable: true };
+  }
+}
+
 export async function getDashboard(role: Role, userId?: string): Promise<DashboardData> {
   const today = hotelToday();
-  const { reservations, rooms, tasks, invoices, payments, requests, maintenance, recent } = await getDashboardRows(role, today);
+  // Refund queue notifications belonged to the retired Accounting role; payouts now go to Finance.
+  const refundRole = role === "owner", managerRole = role === "manager", reportRoles = ["manager", "front_desk"].includes(role);
+  const none = { data: [] };
+  // None of these depends on another, so they are read together.
+  const [rows, refundResult, approvalResult, policyResult, reportResult, tripResult, drawer] = await Promise.all([
+    getDashboardRows(role, today),
+    !refundRole ? none : !supabase ? { data: demoStore.refunds } : supabase.from("refund_requests").select("id,reservation_id,eligible_amount,status,created_at").in("status", ["pending", "failed"]).order("created_at", { ascending: false }),
+    supabase && managerRole ? supabase.from("manager_approval_requests").select("id,request_type,related_entity_id,reservation_id,severity,reason,status,requested_at").order("requested_at", { ascending: false }) : none,
+    supabase && managerRole ? supabase.from("hotel_operational_policies").select("manager_arrival_risk_minutes,guest_request_overdue_minutes,housekeeping_turnover_overdue_minutes").eq("key", "default").maybeSingle() : { data: null },
+    // Daily front desk operations reports: the Manager reviews submissions,
+    // Front Desk sees manager returns that need resubmission.
+    supabase && reportRoles ? supabase.from("front_desk_reports").select("id,report_date,submitted_at,review_note").eq("status", managerRole ? "submitted" : "returned").order("submitted_at", { ascending: false }).limit(5) : none,
+    // Standalone Transportation Service: new guest requests surface for the roles that work them.
+    supabase && reportRoles ? supabase.from("transportation_requests").select("id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,created_at").eq("status", "REQUESTED").order("created_at", { ascending: false }) : none,
+    getDrawerTotals(role, userId),
+  ]);
+  const { reservations, rooms, tasks, invoices, payments, requests, maintenance, recent } = rows;
+  const { cashThisShift, shiftFloat, shiftRefunds, shiftOpen, shiftExpected, shiftUnavailable } = drawer;
   const occupied = rooms.filter((record) => record.status === "occupied").length;
   // MGR-002: one shared blocked-room derivation (room_id link with a room
   // number fallback), so metrics, board, and gates can never disagree.
@@ -107,55 +152,17 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
         check_in: record.check_in, status: record.status, source: record.source, payment_status: record.payment_status
       }))
     : [];
-  // Refund queue notifications belonged to the retired Accounting role; payouts now go to Finance.
-  const refundRole = role === "owner";
-  const refunds: RecordItem[] = refundRole ? (!supabase ? demoStore.refunds : (((await supabase.from("refund_requests").select("id,reservation_id,eligible_amount,status,created_at").in("status",["pending","failed"]).order("created_at",{ascending:false})).data ?? []) as RecordItem[])) : [];
-  const managerRole=["manager"].includes(role);
-  const [approvalResult,policyResult]=supabase&&managerRole?await Promise.all([supabase.from("manager_approval_requests").select("id,request_type,related_entity_id,reservation_id,severity,reason,status,requested_at").order("requested_at",{ascending:false}),supabase.from("hotel_operational_policies").select("manager_arrival_risk_minutes,guest_request_overdue_minutes,housekeeping_turnover_overdue_minutes").eq("key","default").maybeSingle()]):[{data:[]},{data:null}];
+  const refunds = (refundResult.data ?? []) as RecordItem[];
   const approvals=(approvalResult.data??[])as RecordItem[];const alertPolicy=policyResult.data??{manager_arrival_risk_minutes:120,guest_request_overdue_minutes:60,housekeeping_turnover_overdue_minutes:180};const now=Date.now();
   const ageMinutes=(value:unknown)=>value?Math.max((now-new Date(String(value)).getTime())/60000,0):0;
   const overdueGuestRequests=requests.filter(item=>item.status!=="completed"&&((item.due_at&&new Date(String(item.due_at)).getTime()<now)||ageMinutes(item.created_at)>Number(alertPolicy.guest_request_overdue_minutes)));
   const overdueHousekeeping=tasks.filter(item=>item.status!=="completed"&&ageMinutes(item.created_at)>Number(alertPolicy.housekeeping_turnover_overdue_minutes));
-  // Daily front desk operations reports: the Manager reviews submissions,
-  // Front Desk sees manager returns that need resubmission.
-  const reportRoles=["manager","front_desk"].includes(role);
-  const reportResult=supabase&&reportRoles?await supabase.from("front_desk_reports").select("id,report_date,submitted_at,review_note").eq("status",managerRole?"submitted":"returned").order("submitted_at",{ascending:false}).limit(5):{data:[]};
   const reportNotifications=(reportResult.data??[])as RecordItem[];
   const localDate=(value:unknown)=>value?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila"}).format(new Date(String(value))):"";
   const settledToday=payments.filter(item=>item.status==="paid"&&localDate(item.verified_at||item.created_at)===today);
   const collectionsToday=financialRole?settledToday.filter(item=>item.purpose!=="refund").reduce((sum,item)=>sum+Number(item.amount||0),0):0;
   const depositsReceived=financialRole?settledToday.filter(item=>item.purpose==="reservation_deposit").reduce((sum,item)=>sum+Number(item.amount||0),0):0;
   const refundSummary=financialRole?settledToday.filter(item=>item.purpose==="refund").reduce((sum,item)=>sum+Number(item.amount||0),0):0;
-  // Single shared drawer: cash accountability reads the property-wide open shift
-  // (not the caller's own), derived from recorded payments so no stored total
-  // can drift. cashThisShift/shiftFloat are drawer totals while it is open.
-  let cashThisShift = 0, shiftFloat = 0, shiftRefunds = 0, shiftOpen = false;
-  let shiftExpected: number | null = null;
-  let shiftUnavailable = role === "front_desk";
-  if (role === "front_desk" && supabase && userId) {
-    const client = supabase;
-    try {
-      const { data: shift, error } = await client.from("cash_shifts").select("id,opening_amount")
-        .eq("status", "open").order("opened_at", { ascending: true }).limit(1).maybeSingle();
-      if (error) throw error;
-      if (shift) {
-        const receipts = await readAllRows<RecordItem>(() => client.from("payments")
-          .select("id,amount,purpose,status").eq("cash_shift_id", shift.id).eq("status", "paid"));
-        const opening = cashNumber(shift.opening_amount);
-        if (opening === null || receipts.some(row => cashNumber(row.amount) === null)) throw new Error("Incomplete cash totals");
-        const totals = summarizeCollections(receipts);
-        shiftOpen = true;
-        shiftFloat = opening;
-        cashThisShift = totals.grossCollected;
-        shiftRefunds = totals.refundsIssued;
-        shiftExpected = cashExpected(opening, totals.netCollections);
-      }
-      shiftUnavailable = false;
-    } catch {
-      // Keep operational queues usable when drawer data cannot be verified.
-      shiftUnavailable = true;
-    }
-  }
   const notifications: DashboardData["notifications"] = [];
   if (operationalRole) {
     for (const reservation of online.filter((record) => record.status === "confirmed").slice(0, 5)) {
@@ -168,10 +175,7 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
       });
     }
   }
-  // Standalone Transportation Service: new guest requests surface for the roles that work them.
-  const pendingTrips = operationalRole && supabase
-    ? ((await supabase.from("transportation_requests").select("id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,created_at").eq("status", "REQUESTED").order("created_at", { ascending: false })).data ?? []) as RecordItem[]
-    : [];
+  const pendingTrips = (tripResult.data ?? []) as RecordItem[];
   if (operationalRole && supabase) {
     for (const trip of pendingTrips.slice(0, 5)) notifications.push({ id: `transportation-${trip.id}`, title: "New transportation request", detail: `${String(trip.service_type).replaceAll("_", " ")} - ${trip.pickup_location} → ${trip.dropoff_location} - ${trip.pickup_date}`, section: "transportation", createdAt: typeof trip.created_at === "string" ? trip.created_at : undefined });
   }
