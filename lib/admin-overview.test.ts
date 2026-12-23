@@ -11,12 +11,13 @@ const healthySystem: SystemHealth = {
 };
 
 describe("Admin overview signals", () => {
-  it("counts overlapping recovery and suspension flags once for attention", () => {
+  it("counts each account once, by its Haven Governance state", () => {
     expect(countAccountReviews([
-      { account_status: "suspended", recovery_required: true },
-      { account_status: "active", recovery_required: true },
-      { account_status: "active", recovery_required: false },
-    ])).toEqual({ attention: 2, recoveryRequiredUsers: 2, suspendedUsers: 1 });
+      { active: false, account_status: "suspended", recovery_required: true },
+      { active: true, account_status: "active", recovery_required: true },
+      { active: false, account_status: "inactive", recovery_required: true },
+      { active: true, account_status: "active", recovery_required: false },
+    ])).toEqual({ attention: 2, recoveryRequiredUsers: 1, suspendedUsers: 1 });
   });
   it("keeps distinct account and security evidence with real source modules", () => {
     const signals = buildAdminReviewSignals(

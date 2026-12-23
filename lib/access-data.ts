@@ -30,7 +30,9 @@ export async function accessResponse(request: Request, db: DB, scope: AccessScop
     if (state === "active") rows = rows.eq("active", true).eq("recovery_required", false);
     else if (state === "pending") rows = rows.eq("account_status", "inactive").eq("recovery_required", true);
     else if (state) rows = rows.eq("account_status", state);
-    if (reset) rows = rows.eq("recovery_required", reset === "yes");
+    // Same rule as accountState: setup pending and suspended accounts are not "Recovery required".
+    if (reset === "yes") rows = rows.eq("recovery_required", true).eq("account_status", "active");
+    else if (reset) rows = rows.eq("recovery_required", false);
     return rows;
   }
   async function count(rows: ReturnType<typeof select>) {

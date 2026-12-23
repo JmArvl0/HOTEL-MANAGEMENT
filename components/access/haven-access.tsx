@@ -177,7 +177,7 @@ export function HavenAccess({ scope, actorId, creating, setCreating, startWith }
           { queue: "active", label: "Active", value: summary.active, icon: UserRoundCheck, hint: "Access enabled", tone: "done" },
           { queue: "pending", label: "Setup pending", value: summary.pending, icon: Clock3, hint: "Inactive · password needed", tone: "today" },
           { queue: "suspended", label: "Suspended", value: summary.suspended, icon: CirclePause, hint: "Sign-in blocked", tone: summary.suspended ? "danger" : undefined },
-          { queue: "recovery", label: "Recovery required", value: summary.recovery, icon: KeyRound, hint: "Includes pending setup", tone: summary.recovery ? "attention" : undefined },
+          { queue: "recovery", label: "Recovery required", value: summary.recovery, icon: KeyRound, hint: "Password reset needed", tone: summary.recovery ? "attention" : undefined },
         ]} />}
     <div className="si-tools">
       <HavenSearchInput value={filters.q} onValueChange={q => change({ q: q.slice(0, 200) })} label="Search accounts" placeholder="Name, email or ID" debounceMs={250} />
@@ -185,7 +185,7 @@ export function HavenAccess({ scope, actorId, creating, setCreating, startWith }
       <div id="ax-filters" data-open={more}>
         {picker("role", "role", choices("All roles", owner ? ["owner", "admin"] : Object.keys(ROLE_CAPABILITIES), roleName))}
         {picker("status", "status", choices("All statuses", ["active", "inactive", "suspended", "pending"], value => value === "pending" ? "Setup pending" : roleName(value)))}
-        {picker("recovery", "recovery state", choices("All recovery states", ["yes", "no"], value => value === "yes" ? "Recovery required" : "No recovery required"))}
+        {picker("recovery", "recovery state", choices("All recovery states", ["yes", "no"], value => value === "yes" ? "Recovery required" : "Password already set"))}
         {picker("department", "department", choices("All departments", summary?.departments ?? []))}
       </div>
       {filtered && <button className="si-button" onClick={() => change(initialFilters)}>Clear filters</button>}

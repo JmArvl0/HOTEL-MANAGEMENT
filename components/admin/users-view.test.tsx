@@ -117,9 +117,20 @@ describe("Haven Access", () => {
     expect(within(tableRows()[0]).getByText("Dino Tan")).toBeTruthy();
 
     await chooseHaven("Filter by status", "All statuses");
+    // Suspended is Dino's state, so a pending password does not also list the account here.
     await chooseHaven("Filter by recovery state", "Recovery required");
+    await waitFor(() => expect(tableRows()).toHaveLength(0));
+  });
+
+  it("counts setup pending and recovery required apart, as Haven Governance does", async () => {
+    await renderView([account({ id: "new", name: "New Hire", email: "new@haven.test", role: "housekeeping", active: false, account_status: "inactive", recovery_required: true }),
+      account({ id: "reset", name: "Lost Password", email: "lost@haven.test", role: "front_desk", recovery_required: true })]);
+    const card = (name: RegExp) => within(screen.getByRole("group", { name: "Accounts summary" })).getByRole("button", { name });
+    expect(card(/Setup pending/).querySelector("b")?.textContent).toBe("1");
+    expect(card(/Recovery required/).querySelector("b")?.textContent).toBe("1");
+    fireEvent.click(card(/Recovery required/));
     await waitFor(() => expect(tableRows()).toHaveLength(1));
-    expect(within(tableRows()[0]).getByText("Dino Tan")).toBeTruthy();
+    expect(tableRows()[0].textContent).toContain("Lost Password");
   });
 
   it("searches name, email, and employee reference case-insensitively", async () => {
@@ -140,12 +151,12 @@ describe("Haven Access", () => {
     await renderView();
     const summary = screen.getByRole("group", { name: "Accounts summary" });
     // Counts derive from the same predicates as the selects: 3 active, 1
-    // suspended, 1 recovery-required, 3 staff among the 4 accounts.
+    // suspended, 0 recovery-required, 3 staff among the 4 accounts.
     expect(screen.getByText("Accounts on record").nextElementSibling?.textContent).toBe("4");
     expect(within(summary).getByRole("button", { name: /Active/ }).querySelector("b")?.textContent).toBe("3");
     const suspendedCard = within(summary).getByRole("button", { name: /Suspended/ });
     expect(suspendedCard.querySelector("b")?.textContent).toBe("1");
-    expect(within(summary).getByRole("button", { name: /Recovery required/ }).querySelector("b")?.textContent).toBe("1");
+    expect(within(summary).getByRole("button", { name: /Recovery required/ }).querySelector("b")?.textContent).toBe("0");
     expect(screen.getByText("Staff accounts").nextElementSibling?.textContent).toBe("3");
     // Card == filter: clicking Suspended applies the status filter.
     fireEvent.click(suspendedCard);

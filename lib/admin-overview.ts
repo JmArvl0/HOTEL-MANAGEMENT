@@ -1,3 +1,4 @@
+import { accountState, type Account } from "@/lib/access";
 import type { SystemHealth } from "@/lib/system-health";
 
 export type AdminReviewSignal = {
@@ -22,11 +23,13 @@ export type AdminPostureRow = {
 const count = (value: unknown) => Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : 0;
 const plural = (value: number, singular: string, many = `${singular}s`) => `${value} ${value === 1 ? singular : many}`;
 
-export function countAccountReviews(accounts: { account_status: string | null; recovery_required: boolean | null }[]) {
+/** Uses the same account states as Haven Governance, so an account waiting for its first password is not a recovery. */
+export function countAccountReviews(accounts: Pick<Account, "active" | "account_status" | "recovery_required">[]) {
+  const count = (...states: string[]) => accounts.filter(account => states.includes(accountState(account))).length;
   return {
-    attention: accounts.filter((account) => account.account_status === "suspended" || account.recovery_required).length,
-    recoveryRequiredUsers: accounts.filter((account) => account.recovery_required).length,
-    suspendedUsers: accounts.filter((account) => account.account_status === "suspended").length,
+    attention: count("Suspended", "Recovery required"),
+    recoveryRequiredUsers: count("Recovery required"),
+    suspendedUsers: count("Suspended"),
   };
 }
 
