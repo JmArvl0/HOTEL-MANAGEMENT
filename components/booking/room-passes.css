@@ -1,8 +1,8 @@
 /* Room passes stay night-dark in both themes, like the lit windows guests chose. */
 .room-passes { --pass: #0b1a2e; --glow: #ffd9a0; min-width: 0; margin-bottom: var(--result-gap, 24px); color: var(--cp-text, #0c1b31); }
 .room-passes h2 { margin: 0 0 14px; font: 600 19px/1.3 var(--font-sans), sans-serif; letter-spacing: -.02em; }
-.room-passes ol { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
-.room-passes li { display: flex; flex-direction: column; max-width: 420px; min-width: 0; border-radius: 16px; background: var(--pass); color: #fff; overflow: hidden; }
+.room-passes ol { display: flex; flex-wrap: wrap; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.room-passes li { display: flex; flex: 1 1 230px; flex-direction: column; max-width: 420px; min-width: 0; border-radius: 16px; background: var(--pass); color: #fff; overflow: hidden; }
 .room-pass-photo { position: relative; height: 156px; background: #1d3350; }
 .room-passes img { object-fit: cover; }
 .room-passes li > div { display: grid; flex: 1; align-content: start; gap: 4px; padding: 18px 20px; font-size: 14px; line-height: 1.45; }
@@ -13,8 +13,8 @@
 .room-passes li > a:focus-visible { outline: 2px solid var(--glow); outline-offset: 3px; }
 .room-passes > p { max-width: 62ch; margin: 14px 0 0; color: var(--cp-muted, #565f69); font-size: 14px; }
 @media (max-width: 700px) {
-  .room-passes ol { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .room-passes li { display: grid; grid-template-columns: 104px minmax(0, 1fr); max-width: none; }
+  .room-passes ol { gap: 12px; }
+  .room-passes li { display: grid; flex-basis: 100%; grid-template-columns: 104px minmax(0, 1fr); max-width: none; }
   .room-pass-photo { grid-row: span 2; height: auto; }
   .room-passes li > div { padding: 16px 16px 10px; }
   .room-passes b { font-size: 34px; }
