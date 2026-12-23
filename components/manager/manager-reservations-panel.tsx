@@ -85,7 +85,7 @@ export function ManagerReservationsPanel({ items, search, setSearch, viewReserva
   ];
 
   return <>
-    <PageHeader variant="band" eyebrow="Hotel operations" title="Reservations" subtitle="Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention." actions={<>{onOpenBookings && <button className="btn btn-soft" onClick={onOpenBookings}>Bookings list & calendar</button>}{onScan && <button className="btn btn-soft" onClick={onScan}><QrCode size={17} /> Scan QR</button>}</>} />
+    <PageHeader variant="band" eyebrow="Hotel operations" title="Reservations" subtitle="Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention." actions={<>{onOpenBookings && <button className="btn btn-soft" onClick={onOpenBookings}>Bookings list & calendar</button>}{onScan && <button className="btn btn-soft" onClick={onScan}><QrCode size={17} /> <span>Scan QR</span></button>}</>} />
     <ModuleSummaryCards cards={summaryCards} activeQueue={queue} onSelect={setQueue} ariaLabel="Reservations summary"/>
     <HavenDataToolbar
       variant="internal"

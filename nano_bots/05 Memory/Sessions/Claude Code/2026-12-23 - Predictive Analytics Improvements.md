@@ -1,6 +1,6 @@
 # Predictive Analytics improvements
 
-Branch `predictive-improvements`, cut from `haven-ai-per-role`. Not merged, not pushed, not deployed, no migration, no live data changed.
+Branch `predictive-improvements`, cut from `haven-ai-per-role`. Merged to main with the Owner's go-ahead, not deployed, no migration, no live data changed.
 The Owner asked for these before any merge.
 
 ## Work
@@ -25,4 +25,4 @@ The Owner asked for these before any merge.
 - Limits of the revenue check: today's base rates are used for past periods, and periods overlap.
 
 ## Next
-- Go-ahead to merge `haven-ai-per-role` and this branch, then a signed-in check after one daily run.
+- Deploy with the Owner's go-ahead, then a signed-in check after one daily run.

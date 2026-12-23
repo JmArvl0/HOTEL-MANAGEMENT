@@ -3,6 +3,7 @@ import { BedDouble, ChevronRight, Search } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
+import { roomListStatus } from "@/lib/room-rack";
 import type { RecordItem } from "@/lib/types";
 
 const text = (value: unknown) => String(value ?? " ").replaceAll("_", " ");
@@ -27,7 +28,7 @@ export default function UnifiedRoomMatrix({ items, onView, housekeeping = false 
               <div><h2>Room {number}</h2><p>{[room.floor != null ? `Floor ${room.floor}` : null, room.type].filter(Boolean).join(" · ")}</p></div>
             </div>
             <dl className="hk-room-states">
-              <div><dt>Room status</dt><dd>{room.status ? <StatusBadge status={String(room.status)} /> : "Unknown"}</dd></div>
+              <div><dt>Room status</dt><dd>{room.status ? <StatusBadge {...roomListStatus(room)} /> : "Unknown"}</dd></div>
               <div><dt>Housekeeping</dt><dd>{room.housekeeping ? <StatusBadge status={String(room.housekeeping)} /> : "Unknown"}</dd></div>
             </dl>
             <button type="button" className="hk-room-open" onClick={() => onView(room)} aria-label={`Room details for ${number}`}>
@@ -49,14 +50,14 @@ export default function UnifiedRoomMatrix({ items, onView, housekeeping = false 
       <div className="room-card-grid" aria-label="Rooms records">
         {items.map((item) => (
           <article
-            key={item.id} className={`room-card ${String(item.status)}`} role="button" tabIndex={0}
+            key={item.id} className={`room-card ${roomListStatus(item).status}`} role="button" tabIndex={0}
             aria-label={`View room details for Room ${text(item.number)}`}
             onClick={() => onView(item)}
             onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onView(item); } }}
           >
             <header>
               <b>Room {text(item.number)}</b>
-              <StatusBadge status={String(item.status)} label={text(item.status)} />
+              <StatusBadge status={roomListStatus(item).status} label={roomListStatus(item).label ?? text(item.status)} />
             </header>
             <RoomTypeBadge name={text(item.type)} colorKey={item.room_type_color == null ? null : String(item.room_type_color)} />
             <dl>

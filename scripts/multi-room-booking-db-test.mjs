@@ -323,6 +323,38 @@ try {
     await assert.rejects(call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: f.users.guest, p_reason: "Again" }), /RESERVATION_NOT_CANCELLABLE/);
   });
 
+  await test("the guest's requests follow the booking when their room is cancelled", async () => {
+    const f = await hotel(2, 1), { stays } = await paidGroup(f, [pick(f), pick(f, 1), pick(f.other)], "deposit",
+      { extra: { specialRequests: "Quiet rooms", requestOptions: ["extra_pillow", "late_arrival"] } });
+    const [one, two, three] = stays.map(r => r.id), group = stays[0].booking_group_id;
+    const requests = () => rows("select id,reservation_id at,request_type type,approval_status review,status from guest_requests where reservation_id=any($1) order by request_type", [[one, two, three]]);
+    const cancel = (...ids) => call("cancel_booking_group", { p_group: group, p_actor: f.users.guest, p_reason: "Fewer guests", p_rooms: `{${ids}}` });
+    const filed = await requests();
+    assert.deepEqual(filed.map(r => [r.at, r.type, r.review]), [[one, "extra_pillow", "pending"], [one, "general", "pending"], [one, "late_arrival", "pending"]]);
+    // One request is already answered, and one was made later for the first room itself.
+    await db.query("update guest_requests set approval_status='approved' where id=$1", [filed[0].id]);
+    await db.query("insert into guest_requests(reservation_id,guest_id,request,request_type,department,priority,status) values($1,$2,'Check the lamp','lamp','maintenance','normal','open')", [one, f.guest]);
+
+    await cancel(one);
+    assert.deepEqual((await requests()).map(r => [r.at, r.type, r.review, r.status]), [[one, "extra_pillow", "approved", "open"], [two, "general", "pending", "open"], [one, "lamp", "withdrawn", "cancelled"], [two, "late_arrival", "pending", "open"]]);
+    const note = async id => row("select special_requests note,request_options options from reservations where id=$1", [id]);
+    assert.deepEqual(await note(two), { note: "Quiet rooms", options: ["extra_pillow", "late_arrival"] });
+    assert.equal((await note(three)).note, null, "only one room carries the requests");
+    assert.equal(await call("file_booking_guest_requests", { p_reservation_id: two }), 1, "only the answered pillow request is missing here");
+    await db.query("delete from guest_requests where reservation_id=$1 and request_type='extra_pillow'", [two]);
+
+    await rpc(db, "cancel_reservation", { p_reservation_id: two, p_actor_user_id: f.users.guest, p_reason: "Fewer guests" });
+    assert.deepEqual((await requests()).filter(r => r.review === "pending").map(r => [r.at, r.type]), [[three, "general"], [three, "late_arrival"]], "they move again");
+    await cancel(three);
+    assert.deepEqual((await requests()).filter(r => r.at === three).map(r => [r.review, r.status]), Array(2).fill(["withdrawn", "cancelled"]), "no room is left");
+  });
+
+  await test("a room that carries no requests is cancelled without touching them", async () => {
+    const f = await hotel(1, 1), { stays } = await paidGroup(f, [pick(f), pick(f.other)], "deposit", { extra: { specialRequests: "Quiet rooms" } });
+    await rpc(db, "cancel_reservation", { p_reservation_id: stays[1].id, p_actor_user_id: f.users.guest, p_reason: "Fewer guests" });
+    assert.deepEqual(await row("select reservation_id at,approval_status review from guest_requests where reservation_id=any($1)", [stays.map(r => r.id)]), { at: stays[0].id, review: "pending" });
+  });
+
   await test("chosen rooms are cancelled together or not at all", async () => {
     const f = await hotel(2, 1), { stays } = await paidGroup(f, [pick(f), pick(f, 1), pick(f.other)], "full");
     const cancel = (...ids) => call("cancel_booking_group", { p_group: stays[0].booking_group_id, p_actor: f.users.guest, p_reason: "Fewer guests", p_rooms: `{${ids}}` });

@@ -92,7 +92,7 @@ import { accountingViews, label, pesoExact, fmtStamp } from "./manager-dashboard
     {section === "transactions" && canReconcile && <XenditReconciliationPanel />}
     <PageHeader variant="band" eyebrow="Finance review" title={view.title} subtitle={view.subtitle} actions={<>
       {section === "reconciliation" && canReconcile && <button className="btn btn-accent" onClick={recordReconciliation}>
-        <Plus size={17} /> Record reconciliation
+        <Plus size={17} /> <span>Record reconciliation</span>
       </button>}
     </>} />
     <ModuleSummaryCards layout="amounts" cards={cards[section]} ariaLabel={`${view.title} summary`} />

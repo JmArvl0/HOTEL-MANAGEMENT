@@ -6,11 +6,12 @@ import { hotelToday } from "@/lib/booking";
 import { supabase } from "@/lib/supabase";
 import { bookedOccupancyTrend } from "@/lib/analytics/occupancy";
 import { shiftDate, type ReservationLike } from "@/lib/analytics/types";
-import { maintenanceBlockedRoomIds, roomBoardState, type RackReservation, type RackRoom } from "@/lib/room-rack";
+import { inspectionWaitsForGuest, isAwaitingInspection } from "@/lib/housekeeping-queue";
+import { maintenanceBlockedRoomIds, roomBoardStates, type RackReservation } from "@/lib/room-rack";
 import { inReservationQueue } from "@/lib/reservation-workspace";
 import type { DashboardData, RecordItem, Resource, Role } from "@/lib/types";
 import { readAllRows } from "@/lib/read-all-rows";
-import { activeApprovals, countOpenRequests, REQUEST_OVERDUE_MINUTES, requestStatuses } from "@/lib/operating-workload";
+import { activeApprovals, careStatuses, countOpenRequests, REQUEST_OVERDUE_MINUTES, requestStatuses } from "@/lib/operating-workload";
 
 export const databaseMode = env.databaseMode;
 
@@ -41,7 +42,7 @@ async function getDashboardRows(role: Role, today: string) {
   const [reservations, rooms, tasks, invoices, payments, requests, maintenance, recent] = await Promise.all([
     readAllRows(() => orderField("reservations", `${recentStayFields},check_out,room_id`).or(reservationScope.join(",")).returns<RecordItem[]>()),
     readAllRows(() => orderField("rooms", "id,number,status,housekeeping,administratively_active").returns<RecordItem[]>()),
-    role === "guest" ? [] : readAllRows(() => orderField("housekeeping_tasks", "id,status,created_at").or("status.neq.completed,status.is.null").returns<RecordItem[]>()),
+    role === "guest" ? [] : readAllRows(() => orderField("housekeeping_tasks", "id,status,created_at,room_id,inspection_status").or("status.neq.completed,status.is.null,inspection_status.eq.pending").returns<RecordItem[]>()),
     role === "manager"
       ? readAllRows(() => orderField("invoices", "id,reservation_id,paid,balance").returns<RecordItem[]>())
       : role === "front_desk"
@@ -127,7 +128,7 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   // one derivation (holds + blocks included) feeding Overview, Reports, and
   // the board, so the three surfaces cannot disagree with each other.
   const rackReservations = reservations as unknown as RackReservation[];
-  const boardStateById = new Map(rooms.map((room) => [String(room.id), roomBoardState(room as unknown as RackRoom, rackReservations, today, blockedMaintenanceRoomIds).state]));
+  const boardStateById = roomBoardStates(rooms, reservations, maintenance, today);
   const countBoardState = (state: string) => rooms.filter((room) => boardStateById.get(String(room.id)) === state).length;
   const serviceableRooms = rooms.filter((record) => record.administratively_active !== false && !blockedMaintenanceRoomIds.has(record.id)).length;
   const financialRole = ["manager", "front_desk"].includes(role);
@@ -160,7 +161,11 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   const isOpenRequest = (item: RecordItem, approvals = activeApprovals) => requestStatuses.includes(String(item.status)) && approvals.includes(String(item.approval_status));
   const countRequests = (rows: RecordItem[]) => countOpenRequests(rows as unknown as Parameters<typeof countOpenRequests>[0], Number(alertPolicy.guest_request_overdue_minutes ?? REQUEST_OVERDUE_MINUTES), now);
   const openGuestRequests = countRequests(requests.filter(item => isOpenRequest(item)));
-  const overdueHousekeeping=tasks.filter(item=>item.status!=="completed"&&ageMinutes(item.created_at)>Number(alertPolicy.housekeeping_turnover_overdue_minutes));
+  // The same rule as the Tasks page. A room can wait for inspection while a guest still holds it.
+  const roomStatusById = new Map(rooms.map(room => [String(room.id), room.status]));
+  const inspections = tasks.filter(isAwaitingInspection);
+  const openCare = tasks.filter(item => careStatuses.includes(String(item.status)));
+  const overdueHousekeeping=openCare.filter(item=>ageMinutes(item.created_at)>Number(alertPolicy.housekeeping_turnover_overdue_minutes));
   const reportNotifications=(reportResult.data??[])as RecordItem[];
   const localDate=(value:unknown)=>value?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila"}).format(new Date(String(value))):"";
   const settledToday=payments.filter(item=>item.status==="paid"&&localDate(item.verified_at||item.created_at)===today);
@@ -217,9 +222,9 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
     manager: ['invoices', 'transactions', 'payments', 'refunds', 'documents', 'balancesAttention', 'pendingRefundCount', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances'],
     front_desk: ['refunds', 'reconciliation', 'staff_duty', 'room_types', 'request_types', 'insights', 'ai', 'housekeeping_tasks', 'maintenance_orders', 'inventory', 'refunds', 'reconciliation', 'pendingRefundCount', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances'],
     housekeeping: ['room_rack', 'guests', 'guest_requests', 'transportation', 'maintenance_orders', 'inventory', 'reports', 'invoices', 'transactions', 'folios', 'payments', 'refunds', 'cash_shifts', 'reconciliation', 'documents', 'staff_duty', 'room_types', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'openRequests', 'balancesAttention', 'openMaintenance', 'criticalMaintenance', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'transportationRequested', 'pendingRefundCount'],
-    maintenance: ['room_rack', 'guests', 'guest_requests', 'transportation', 'housekeeping_tasks', 'inventory', 'reports', 'invoices', 'transactions', 'folios', 'payments', 'refunds', 'cash_shifts', 'reconciliation', 'documents', 'staff_duty', 'room_types', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'openRequests', 'balancesAttention', 'roomsCleaning', 'roomsAwaitingInspection', 'overdueHousekeeping', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'transportationRequested', 'pendingRefundCount'],
-    accounting: ['room_rack', 'guests', 'guest_requests', 'transportation', 'housekeeping_tasks', 'maintenance_orders', 'inventory', 'staff_duty', 'room_types', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'outOfServiceRooms', 'openRequests', 'roomsCleaning', 'roomsAwaitingInspection', 'overdueHousekeeping', 'openMaintenance', 'criticalMaintenance', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'departmentRequests', 'transportationRequested'],
-    guest: ['occupancy', 'arrivals', 'departures', 'revenue', 'openTasks', 'availableRooms', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'outOfServiceRooms', 'openRequests', 'balancesAttention', 'roomsCleaning', 'roomsAwaitingInspection', 'overdueHousekeeping', 'openMaintenance', 'criticalMaintenance', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'departmentRequests', 'transportationRequested', 'pendingRefundCount'],
+    maintenance: ['room_rack', 'guests', 'guest_requests', 'transportation', 'housekeeping_tasks', 'inventory', 'reports', 'invoices', 'transactions', 'folios', 'payments', 'refunds', 'cash_shifts', 'reconciliation', 'documents', 'staff_duty', 'room_types', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'openRequests', 'balancesAttention', 'roomsCleaning', 'roomsAwaitingInspection', 'inspectionsWithGuest', 'overdueHousekeeping', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'transportationRequested', 'pendingRefundCount'],
+    accounting: ['room_rack', 'guests', 'guest_requests', 'transportation', 'housekeeping_tasks', 'maintenance_orders', 'inventory', 'staff_duty', 'room_types', 'request_types', 'insights', 'ai', 'occupancy', 'arrivals', 'departures', 'revenue', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'outOfServiceRooms', 'openRequests', 'roomsCleaning', 'roomsAwaitingInspection', 'inspectionsWithGuest', 'overdueHousekeeping', 'openMaintenance', 'criticalMaintenance', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'departmentRequests', 'transportationRequested'],
+    guest: ['occupancy', 'arrivals', 'departures', 'revenue', 'openTasks', 'availableRooms', 'onlineBookings', 'inHouse', 'unassignedArrivals', 'dirtyRooms', 'outOfServiceRooms', 'openRequests', 'balancesAttention', 'roomsCleaning', 'roomsAwaitingInspection', 'inspectionsWithGuest', 'overdueHousekeeping', 'openMaintenance', 'criticalMaintenance', 'overdueRequests', 'escalatedIssues', 'pendingApprovals', 'collectionsToday', 'depositsReceived', 'refundSummary', 'outstandingBalances', 'cashThisShift', 'shiftFloat', 'shiftOpen', 'pendingRequestBatches', 'departmentRequests', 'transportationRequested', 'pendingRefundCount'],
   };
 
   const metrics: DashboardData["metrics"] = {
@@ -227,7 +232,7 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
       arrivals: role === "front_desk" ? frontDeskArrivals.length : activeArrivals.length,
       departures: role === "front_desk" ? frontDeskDepartures.length : activeDepartures.length,
       revenue,
-      openTasks: tasks.filter((task) => task.status !== "completed").length,
+      openTasks: openCare.length,
       availableRooms: countBoardState("available"),
       onlineBookings: online.length,
       inHouse: reservations.filter(item=>item.status==="checked_in").length,
@@ -239,7 +244,7 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
       openRequests: openGuestRequests.requests,
       balancesAttention: [...activeArrivals, ...activeDepartures].filter(hasBalance).length,
       ...(role === "front_desk" ? { departureBalancesAttention: frontDeskDepartures.filter(hasBalance).length, shiftRefunds, shiftExpected, shiftUnavailable } : {}),
-      roomsCleaning:rooms.filter(item=>item.housekeeping==="cleaning").length,roomsAwaitingInspection:rooms.filter(item=>item.housekeeping==="inspection").length,overdueHousekeeping:overdueHousekeeping.length,openMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))).length,criticalMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))&&["urgent","critical"].includes(String(item.priority))).length,overdueRequests:openGuestRequests.overdue,escalatedIssues:requests.filter(item=>item.escalation_status==="escalated").length,pendingApprovals:approvals.filter(item=>item.status==="pending").length,collectionsToday,depositsReceived,refundSummary,outstandingBalances:financialRole?invoices.reduce((sum,item)=>sum+Number(item.balance||0),0):0,cashThisShift,shiftFloat,shiftOpen,pendingRequestBatches,departmentRequests,transportationRequested,pendingRefundCount
+      roomsCleaning:rooms.filter(item=>item.housekeeping==="cleaning").length,roomsAwaitingInspection:inspections.length,inspectionsWithGuest:inspections.filter(item=>inspectionWaitsForGuest(roomStatusById.get(String(item.room_id)))).length,overdueHousekeeping:overdueHousekeeping.length,openMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))).length,criticalMaintenance:maintenance.filter(item=>activeMaintenanceStatuses.has(String(item.status))&&["urgent","critical"].includes(String(item.priority))).length,overdueRequests:openGuestRequests.overdue,escalatedIssues:requests.filter(item=>item.escalation_status==="escalated").length,pendingApprovals:approvals.filter(item=>item.status==="pending").length,collectionsToday,depositsReceived,refundSummary,outstandingBalances:financialRole?invoices.reduce((sum,item)=>sum+Number(item.balance||0),0):0,cashThisShift,shiftFloat,shiftOpen,pendingRequestBatches,departmentRequests,transportationRequested,pendingRefundCount
   };
 
   // Zero out metrics the role cannot see (role-aware metric filtering).

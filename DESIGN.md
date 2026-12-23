@@ -1329,7 +1329,8 @@ other. The AI panel fills the viewport height on desktop and scrolls its own
 content. The edge toggle moves only vertically by drag or keyboard arrows;
 Home and End reach the allowed limits. It stays below the visible app header
 and above the viewport bottom or visible shell footer, and its per-device
-position returns when space permits after a resize. A drag does not activate
+position returns when space permits after a resize. A toggle nobody has moved
+follows the stylesheet position at every screen size. A drag does not activate
 the button. A deliberate Ask button opens the Gemini question form. The Guest
 concierge and dedicated Manager HAVEN AI page retain their separate
 presentations. Component styles live in

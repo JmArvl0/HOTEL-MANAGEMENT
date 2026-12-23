@@ -6,7 +6,7 @@ import { authOptions } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { canAccess, canOperateCashShift } from "@/lib/permissions";
 import { getCashDrawerShifts } from "@/lib/accounting";
-import type { SourceOption } from "@/lib/operational-handover";
+import { handoverSourceId, type SourceOption } from "@/lib/operational-handover";
 import type { Role } from "@/lib/types";
 import { OPERATIONAL_ROLES, operationsAction } from "@/lib/operations";
 
@@ -86,7 +86,10 @@ export async function POST(request: Request) {
   if (v.action === "schedule" || v.action === "cancel_schedule") {
     return publicJson({ error: "Schedules belong to a separate workflow." }, { status: 403 });
   } else if (v.action === "handover") {
-    rpc = "submit_shift_handover"; args = { p_actor: ctx.user.id, p_id: v.id, p_summary: v.summary, p_source_type: v.sourceType, p_source_id: v.sourceId, p_follow_up: v.followUpId };
+    let sourceId: string;
+    try { sourceId = await handoverSourceId(ctx.client, v.sourceType, v.sourceId); }
+    catch { return publicJson({ error: "Unable to check the source record. Try again shortly." }, { status: 503 }); }
+    rpc = "submit_shift_handover"; args = { p_actor: ctx.user.id, p_id: v.id, p_summary: v.summary, p_source_type: v.sourceType, p_source_id: sourceId, p_follow_up: v.followUpId };
   } else {
     rpc = "act_shift_handover"; args = { p_actor: ctx.user.id, p_id: v.id, p_version: v.version, p_action: v.action, p_resolution: v.note };
   }

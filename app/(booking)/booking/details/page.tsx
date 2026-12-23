@@ -70,7 +70,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
          {session ? <p>Select Review booking to save your details and start your room hold.</p> : <>
            <p>Book without an account. We’ll send a verification code to your email.</p>
            <a href="#stay-summary" className="guest-stay-jump">
-             <span>{room.name}{selectedRoom && ` · Room ${selectedRoom.number}`}</span>
+             <span>{room.name}{selectedRoom && ` · Room ${selectedRoom.number}`}</span>{" "}
              <span>View stay <ArrowDown size={15} aria-hidden="true" /></span>
            </a>
          </>}

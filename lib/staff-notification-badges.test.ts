@@ -17,7 +17,7 @@ describe("staff module badges — count definitions", () => {
     expect(data).toContain('countRequests(requests.filter(item => isOpenRequest(item, ["pending"]))).requests');
     expect(data).toContain('isOpenRequest(item, ["approved"]) && String(item.department) === role');
     expect(data).toContain('.eq("status", "REQUESTED")');
-    expect(data).toContain('task.status !== "completed"');
+    expect(data).toContain('openTasks: openCare.length');
     expect(data).toContain("activeMaintenanceStatuses");
   });
   it("exposes the new badge metrics on the dashboard payload contract", () => {

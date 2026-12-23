@@ -55,7 +55,7 @@ Where a rule does not carry a family prefix it is base shell furniture
 .app-shell .metric-card:after{content:"";position:absolute;right:12px;bottom:19px;width:74px;height:26px;opacity:.55;background:linear-gradient(160deg,transparent 0 31%,#3b82f61f 32% 35%,transparent 36% 47%,#3b82f61f 48% 51%,transparent 52% 65%,#3b82f61f 66% 69%,transparent 70%)}
 .app-shell .metric-card:nth-child(3):after{background:linear-gradient(160deg,transparent 0 25%,#ef44441f 26% 30%,transparent 31% 44%,#ef44441f 45% 49%,transparent 50% 64%,#ef44441f 65% 69%,transparent 70%)}
 .app-shell .metric-card span{color: var(--st-text-secondary);font-size: 13px;font-weight: 500}
-.app-shell .metric-card small{color: var(--st-text-muted);font-size: 12px;line-height:1.4}
+.app-shell .metric-card small{color: var(--st-text-secondary);font-size: 12px;line-height:1.4}
 .app-shell .metric-card>i{position:relative;z-index:2;width:27px;height:27px;color:#2a3442;background:#0f141b;border:1px solid #0f141b}
 .app-shell .metric-card>i svg{width:14px}
 .app-shell .dashboard-grid{grid-template-columns:1.62fr .88fr;gap: 16px;margin-top: 16px}
@@ -66,8 +66,8 @@ Where a rule does not carry a family prefix it is base shell furniture
 .app-shell .chart-panel{min-height:300px}
 .app-shell .recharts-cartesian-axis-tick-value{fill: #8b95a8;font-size: 11px}
 .app-shell .recharts-default-tooltip{color: #e8ecf3 !important;background: #131b2c !important;border-color:#0f141b!important;font-size: 12px;border: 1px solid #2c3a5c !important;border-radius: 8px}
-.app-shell .donut-wrap p span{color:#2a3442}
-.app-shell .arrival-row small{color:#2a3442}
+.app-shell .donut-wrap p span{color: var(--st-text-secondary)}
+.app-shell .arrival-row small{color: var(--st-text-secondary)}
 .app-shell .donut-wrap p{color:#e8edf4}
 .app-shell .arrival-row b{color:#e8edf4}
 .app-shell .arrival-row{border-color:#0f141b}
@@ -2462,6 +2462,7 @@ tbody tr:hover{background: var(--surface-hover)}
 @media (max-width: 720px){.app-shell .metric-card > b{font-size: 26px}}
 @media (max-width: 720px){.theme-light .app-shell .page-header{padding: 12px 14px;margin-bottom: 14px}}
 @media (max-width: 720px){.app-shell .page-header{padding: 12px 14px;margin-bottom: 14px}}
+@media (max-width: 720px){.app-shell .page-header-content{flex-basis: auto}}
 @media (max-width: 720px){.app-shell .page-header-actions{align-items:stretch;width:100%}}
 @media (max-width: 720px){.app-shell .page-header-actions .btn{justify-content:center;width:100%;min-height:36px}}
 @media print{.app-shell{background: #fff !important;color: #111 !important}}

@@ -1,3 +1,4 @@
+import type { RecordItem } from "@/lib/types";
 import { describe, expect, it } from "vitest";
 import {
   assignableCell,
@@ -7,6 +8,7 @@ import {
   maintenanceBlockedRoomIds,
   rackSummary,
   roomBoardState,
+  roomBoardStates,
   unassignedArrivals,
   windowDays,
   type RackReservation,
@@ -206,6 +208,17 @@ describe("heldRoomIds", () => {
     ];
     // Hold without a room, departed hold, and a room with an in-house stay never count.
     expect([...heldRoomIds(rows, "2026-09-22")]).toEqual(["RM-1"]);
+  });
+});
+
+describe("roomBoardStates for the Rooms page", () => {
+  it("counts a room as ready only when it is clean, free, open and not blocked", () => {
+    const rooms = [room({ id: "ok", number: "1" }), room({ id: "blocked", number: "2" }), room({ id: "check", number: "3", housekeeping: "inspection" }),
+      room({ id: "retired", number: "4", administratively_active: false }), room({ id: "held", number: "5" })] as unknown as RecordItem[];
+    const states = roomBoardStates(rooms,
+      [{ id: "S", room_id: "held", status: "confirmed", check_in: "2026-12-24", check_out: "2026-12-26" }],
+      [{ id: "M", room_number: "2", status: "assigned", serviceability_impact: "blocked" }], "2026-12-23");
+    expect(Object.fromEntries(states)).toEqual({ ok: "available", blocked: "out_of_service", check: "dirty", retired: "out_of_service", held: "reserved" });
   });
 });
 

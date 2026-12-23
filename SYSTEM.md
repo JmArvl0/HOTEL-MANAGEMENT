@@ -665,8 +665,7 @@ optionally only some weekdays or room types. Governance matches promo codes: Man
 - Screens: Promos & Stay Rules (`booking-rules-panel.tsx`), on the shared `approval-panel.tsx` and
   `approval-form.tsx`. DB test: `scripts/stay-rules-db-test.mjs`.
 
-**Several rooms in one booking** (plan Task 28, migration `20261223020000_multi_room_booking`, not applied yet; apply it
-before deploying this code, because reads select the new columns). One reservation per room stays the rule, so check-in,
+**Several rooms in one booking** (plan Task 28, migration `20261223020000_multi_room_booking`). One reservation per room stays the rule, so check-in,
 room moves, folio, checkout, night audit and refunds are unchanged. `booking_groups` (reference `HVG-...`) links them, with
 `booking_group_id` and `group_position` on `booking_holds` and `reservations`.
 - **Limits:** 2 to 4 rooms (`booking_group_max_rooms()`, `MAX_GROUP_ROOMS`), same dates. The single-room limit of 3 holds
@@ -682,6 +681,10 @@ room moves, folio, checkout, night audit and refunds are unchanged. `booking_gro
 - **Cancel:** `cancel_booking_group` cancels chosen rooms or all of them in one transaction, each under its own policy and
   refund. Unpaid online rooms share a payment, so they are only cancelled together (`GROUP_PAYMENT_PENDING`).
 - **First room only:** special requests and the ride. The arrival time is copied to every room.
+- **Requests after a cancellation** (migration `20261223030000_group_request_follows_booking`, NOT applied yet): when a room is
+  cancelled, its notes and the checkout requests nobody has reviewed move to the next booked room. With no room left, and for
+  requests made for the cancelled room itself, unreviewed requests become `withdrawn`. This also covers single-room bookings.
+  Reviewed requests and the ride stay where they are. Bookings cancelled before the migration are not changed.
 - **Screens:** `/booking/several-rooms` shows the real rooms by floor (`lib/group-offer.ts`), ready-made choices and guest
   spread (`lib/room-fit.ts`), then a receipt with one stub per room and one pass per room. Staff see one door per room in the
   reservation detail (`rooms-booked-together.tsx`). DB test: `scripts/multi-room-booking-db-test.mjs`.
@@ -2987,6 +2990,10 @@ Hotel Operations panel remains accessible under the operations overview.
   the command center also names the number of items. The Guest Requests page uses the same grouping
   and the same late limit (due time, else the policy's `guest_request_overdue_minutes`). Oversight lists
   single items and says so.
+- The Rooms page counts and room badges use the same board state (`roomBoardStates` in `lib/room-rack.ts`, sent as
+  `board_state`), so its "Ready to assign" equals "Rooms ready" on every dashboard. A stored `available` status alone is not ready.
+- "Awaiting inspection" counts completed tasks whose inspection is pending, the rule of the Tasks page. Rooms a guest still
+  holds are named beside the count, because `housekeeping_inspect_task` refuses them until the room is vacant.
 - A room pre-assigned to a guest who arrives 7 or more days from now still counts as ready (`HOLD_DAYS` in
   `lib/room-rack.ts`), so the Dashboard, Bookings and Room Management agree. The assignment checks still protect the later stay.
 - A blocked room counts once. Orders remain distinct. Room impact groups by active
@@ -3642,7 +3649,8 @@ applied remotely. See `docs/ROLE-IMPROVEMENT-IMPLEMENTATION.md` for deployment a
 - **Reviews:** public testimonials come from real records, with an honest empty/unavailable
   state. Production fallback never supplies sample reviews.
 - **Operational Handover** serves Manager, Front Desk, Housekeeping and
-  Maintenance. Manager can review all departments. Other staff see their own
+  Maintenance. An exact `HVN-…` number is accepted for a reservation and saved
+  as its internal id (`handoverSourceId`). Manager can review all departments. Other staff see their own
   department. Queue counts use the latest 100 authorized records before filters.
   The assignee or Manager acknowledges receipt before recording a resolution.
   GET `/api/staff/handovers?source=…` supplies recent reference suggestions

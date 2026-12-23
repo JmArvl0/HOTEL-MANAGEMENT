@@ -30,8 +30,3 @@
 .breakfast-download { text-align: center; }
 .breakfast-download .btn { min-height: 44px; background: #143b2c; color: #fffdf8; margin-bottom: 10px; }
 .breakfast-help { color: #4d6155; font-size: 14px; }
-.breakfast-service { max-width: 680px; margin: 0 auto; padding: 26px 20px; }
-.breakfast-service form { display: grid; gap: 10px; margin-block: 18px; }
-.breakfast-service input { width: 100%; min-height: 44px; }
-.breakfast-service .btn { width: fit-content; min-height: 44px; }
-.breakfast-service .breakfast-scan-image { width: fit-content; max-width: 100%; }

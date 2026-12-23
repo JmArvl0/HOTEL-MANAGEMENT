@@ -69,7 +69,7 @@ export default async function SeveralRoomsDetailsPage({ searchParams }: { search
           <h1>Guest details</h1>
           <p>{session ? `These details cover all ${roomCount(rooms.length)}. Select Review booking to hold them.`
             : `These details cover all ${roomCount(rooms.length)}. Book without an account. We’ll send a verification code to your email.`}</p>
-          <a href="#stay-summary" className="guest-stay-jump"><span>{summary}</span><span>View stay <ArrowDown size={15} aria-hidden="true" /></span></a>
+          <a href="#stay-summary" className="guest-stay-jump"><span>{summary}</span>{" "}<span>View stay <ArrowDown size={15} aria-hidden="true" /></span></a>
         </>}
         group={{
           rooms,

@@ -1,6 +1,6 @@
 # HAVEN AI per role
 
-Branch `haven-ai-per-role`, cut from main `6099c793`. Not merged, not deployed, no migration, no live data changed.
+Branch `haven-ai-per-role`, cut from main `6099c793`. Merged to main with the Owner's go-ahead, not deployed, no migration, no live data changed.
 The design was approved in a clickable preview first.
 
 ## Work
