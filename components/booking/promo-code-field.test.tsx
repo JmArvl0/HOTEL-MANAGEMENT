@@ -40,7 +40,7 @@ describe("promo code on guest details", () => {
     await apply();
     await screen.findByText("You save", { exact: false });
     for (const text of ["Room charge", "Promo SAVE20", "-₱1,000", "₱4,000", "₱1,200", "₱2,800"]) expect(within(card()).getByText(text)).toBeTruthy();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove promo code SAVE20" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove promo code SAVE20" })));
     submit(view);
     await waitFor(() => expect(push).toHaveBeenCalledWith("/booking/review/hold"));
     expect(holds()[0].promoCode).toBe("SAVE20");

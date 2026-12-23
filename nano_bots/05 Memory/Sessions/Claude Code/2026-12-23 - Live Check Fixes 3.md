@@ -35,6 +35,7 @@ Branch `fix-live-check-3`, cut from main `6099c793`. Not merged, not deployed, n
 
 - Second batch: the several-room database test (25 checks) and the other database tests pass on a throwaway local PostgreSQL 18. Guest pages were checked with sample data at 375 and 1280 px.
 - Full suite after the second batch: 458 files, 4236 tests passed. Typecheck and build pass.
+- CI on 5c5c09e8 failed on one older test, promo-code-field: it checked focus before the page had moved it. It failed 1 of 9 runs locally. The test now waits; 24 of 24 runs passed.
 
 ## Not checked
 - Signed-in pages with real data. Screens were checked with sample data in headless Edge at 375 and 1280 px, light and dark.
