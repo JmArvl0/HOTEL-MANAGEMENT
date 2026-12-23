@@ -26,12 +26,20 @@ export type RevenueForecast = { today: string; periods: RevenuePeriod[]; nights:
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 
+type AgreedPrice = { at: (date: string) => number | undefined; perNight: number | null };
+/** The accuracy check prices the same bookings for each past day it repeats. */
+const agreedPrices = new WeakMap<RevenueBooking, AgreedPrice>();
+
 /** A stay's price per night in centavos: the agreed nightly price after any promo discount, else the stay total spread evenly. */
 export function agreedNightPrice(booking: RevenueBooking) {
+  const known = agreedPrices.get(booking);
+  if (known) return known;
   const agreed = new Map(netFrozenRates(booking).map(night => [night.date, toCentavos(night.rate)]));
   const nights = daysBetween(booking.check_in, booking.check_out);
   const perNight = booking.total !== null && Number(booking.total) > 0 && nights > 0 ? toCentavos(Number(booking.total)) / nights : null;
-  return { at: (date: string) => agreed.get(date), perNight };
+  const price: AgreedPrice = { at: date => agreed.get(date), perNight };
+  agreedPrices.set(booking, price);
+  return price;
 }
 const peso = (centavos: number) => fromCentavos(Math.round(centavos));
 const per = (centavos: number, count: number) => count > 0 ? peso(centavos / count) : null;

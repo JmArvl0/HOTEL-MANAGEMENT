@@ -197,7 +197,7 @@ export function compareForecasts(metric: EvaluationMetric, runs: EvidenceRun[], 
   return [...unique.values()].sort((a, b) => a.targetDate.localeCompare(b.targetDate) || a.leadDays - b.leadDays || a.id.localeCompare(b.id));
 }
 
-export function scoreForecasts(rows: EvaluationRow[]) {
+export function scoreForecasts(rows: readonly EvaluationRow[]) {
   const modelPairs = rows.filter(row => row.actual !== null && row.predicted !== null);
   const pairs = modelPairs.filter(row => row.baseline !== null);
   const observations = pairs.length;

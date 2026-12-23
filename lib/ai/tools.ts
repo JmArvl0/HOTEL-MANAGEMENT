@@ -174,20 +174,20 @@ async function businessPerformance() {
 async function revenueForecast() {
   const outlook = await loadRevenue();
   if (!outlook) throw new Error("The revenue forecast needs the hotel database.");
-  return { today: outlook.today, periods: outlook.periods, note: "Booked is a fact. Expected is a prediction, and is null when there is not enough history. HAVEN does not measure the accuracy of this forecast yet." };
+  return { today: outlook.today, periods: outlook.periods, note: "Booked is a fact. Expected is a prediction, and is null when there is not enough history. The forecast accuracy tool holds how close past revenue forecasts were." };
 }
 
 async function rateSuggestions() {
-  const { recommendations, confidence } = await getPricingRecommendations(database());
-  return { confidence, note: "Suggestions from HAVEN's fixed pricing rules. Nothing changes until the Manager proposes a rate and the Owner approves it.",
+  const { recommendations, confidence, learning } = await getPricingRecommendations(database());
+  return { confidence, pastPriceChanges: learning, note: "Suggestions from HAVEN's pricing rules. pastPriceChanges compares rooms sold after approved raises and cuts with similar nights at the usual rate. A kind that earned less is made half as large. Nothing changes until the Manager proposes a rate and the Owner approves it.",
     suggestions: recommendations.map(row => ({ roomType: row.roomTypeName, date: row.targetDate, rateNow: row.sellingRate, suggestedRate: row.recommendedRate, changePercent: row.percentageChange, occupancyPercent: row.projectedOccupancy, occupancyIs: row.occupancyBasis === "fact" ? "booked" : "predicted" })) };
 }
 
 async function forecastAccuracy() {
   const saved = await readLatestBacktest();
   if (!saved) return { available: false, note: "No accuracy check has been saved yet." };
-  const { from, through, nightsChecked, scores } = saved;
-  return { available: true, from, through, nightsChecked, scores, note: "The occupancy forecast repeated for past nights and compared with the rooms really occupied. Misses are in occupancy points." };
+  const { from, through, nightsChecked, scores, revenue } = saved;
+  return { available: true, from, through, nightsChecked, occupancy: scores, revenue, note: "The forecasts repeated for past nights and compared with what really happened. Occupancy misses are in occupancy points. Revenue misses are a percent of the real revenue." };
 }
 
 /** Counts per department. Staff names stay in Staff & Duty. */

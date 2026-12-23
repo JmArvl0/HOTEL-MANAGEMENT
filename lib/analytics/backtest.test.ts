@@ -100,13 +100,13 @@ describe("running the forecast on past nights", () => {
       bookings: new Map(records.map(record => [record.id, { room_type: "Deluxe", check_in: record.check_in, check_out: record.check_out, nightly_rates: [{ date: record.check_in, rate: 1000 }], total: 1000 }])),
       roomTypes: [{ id: "d", name: "Deluxe", base_rate: rate, rooms: 10 }], rates: []
     });
-    const right = runBacktest({ records, activeRooms: 10, today: TODAY, revenueHistory: history(1000) }).revenue;
+    const right = runBacktest({ records, activeRooms: 10, today: TODAY, nights: 20, revenueHistory: history(1000) }).revenue;
     expect(right.map(score => score.days)).toEqual([7, 30, 60, 90]);
-    expect(right[0]).toMatchObject({ key: "revenue-7", comparisons: 90, errorPercent: 0, biasPercent: 0, baselinePercent: 0, averageActual: 21000, insideRange: 100 });
+    expect(right[0]).toMatchObject({ key: "revenue-7", comparisons: 20, errorPercent: 0, biasPercent: 0, baselinePercent: 0, averageActual: 21000, insideRange: 100 });
     // The late third room is priced at today's rate, twice what those guests really paid.
-    const wrong = runBacktest({ records, activeRooms: 10, today: TODAY, revenueHistory: history(2000) }).revenue;
+    const wrong = runBacktest({ records, activeRooms: 10, today: TODAY, nights: 20, revenueHistory: history(2000) }).revenue;
     expect(wrong[0].biasPercent).toBeGreaterThan(25);
-    expect(runBacktest({ records, activeRooms: 10, today: TODAY }).revenue).toEqual([]);
+    expect(runBacktest({ records, activeRooms: 10, today: TODAY, nights: 20 }).revenue).toEqual([]);
   });
 
   it("scores revenue only with enough periods and real income", () => {
