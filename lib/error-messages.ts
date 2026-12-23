@@ -6,6 +6,7 @@ export const STAY_EXTENSION_HOLD_MESSAGE = "A guest is holding this room for one
 export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replacement room for the amended dates. Select Execute as Front Desk to choose another room, or retry the same room after the hold expires.";
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  "This record is being sent to Finance right now. Wait a minute, then try again.": "This record is being sent to Finance right now. Wait a minute, then try again.",
   "This message is no longer in the list. Refresh and try again.": "This message is no longer in the list. Refresh and try again.",
   "This message was already handled. The list shows its latest state.": "This message was already handled. The list shows its latest state.",
   "This message changed since you opened it. Review it again.": "This message changed since you opened it. Review it again.",

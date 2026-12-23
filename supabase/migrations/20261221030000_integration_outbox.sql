@@ -1,7 +1,5 @@
 -- One shared integration outbox and delivery log for every partner (plan Task 31).
 --
--- Local only: written on a branch and NOT applied to any hosted database.
---
 -- The hotel saves each outgoing partner message here in the same transaction as
 -- the business fact that caused it, then a delivery worker sends it. Transports
 -- are chosen per partner in the application (lib/integration-outbox.ts); only a

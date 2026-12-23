@@ -466,21 +466,23 @@ describe("migration 20261221040000", () => {
     expect([...listed.matchAll(/'([a-z]+)'/g)].map(m => m[1])).toEqual([...OUTBOX_STATUSES]);
   });
 
-  it("lets a skipped message stop holding back its key everywhere the key order is read", () => {
-    expect(code.match(/'delivered','superseded','skipped'\)/g)).toHaveLength(3);
-    expect(code).not.toMatch(/not in \('delivered','superseded'\)/);
+  it("lets a skipped or withdrawn message stop holding back its key everywhere the key order is read", () => {
+    expect(code.match(/'delivered','superseded','skipped','withdrawn'\)/g)).toHaveLength(3);
+    expect(code).not.toMatch(/not in \('delivered','superseded'(,'skipped')?\)/);
   });
 
-  it("changes the claim only in the ordering gate", () => {
+  it("changes the claim only in the ordering gate and by withdrawing answered Finance handoffs first", () => {
     const first = readFileSync(join(process.cwd(), "supabase/migrations/20261221030000_integration_outbox.sql"), "utf8").replaceAll("\r\n", "\n");
     const body = (text: string) => { const from = text.indexOf("function public.integration_outbox_claim("); return text.slice(from, text.indexOf("\n$$;", from)); };
-    expect(body(sql.replaceAll("\r\n", "\n")).replace(",'skipped'", "")).toBe(body(first));
+    expect(body(sql.replaceAll("\r\n", "\n"))
+      .replace(",'skipped','withdrawn'", "")
+      .replace("  if p_partner = 'finance' then perform integration_outbox_withdraw_answered(null, p_mode); end if;\n\n", "")).toBe(body(first));
   });
 
   it("removes the retry without a request key and opens nothing to browsers", () => {
     expect(code).toContain("drop function public.integration_outbox_requeue(uuid, uuid, text, integer);");
     expect(code).not.toMatch(/grant [^;]*to (anon|authenticated|public)/i);
-    for (const name of ["held_back", "review", "overview"]) {
+    for (const name of ["held_back", "withdraw_answered", "finance_answer", "review", "overview"]) {
       expect(code.slice(code.lastIndexOf("revoke all on function"))).toContain(`public.integration_outbox_${name}(`);
       const from = code.indexOf(`create function public.integration_outbox_${name}`);
       expect(code.slice(from, code.indexOf("$$", from))).toMatch(/security definer set search_path = public as/);

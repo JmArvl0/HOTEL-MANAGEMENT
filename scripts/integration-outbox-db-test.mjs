@@ -734,6 +734,122 @@ try {
     assert.equal(await claim("finance", randomUUID(), db, "mock"), null, "a mock worker never takes a real Finance message");
   });
 
+  // A real refund handoff with its waiting Finance message.
+  const refundMessage = async () => {
+    await drain("finance", "live");
+    const reservation = await refundSetup();
+    await producers.refund_request.act(reservation);
+    const refund = await row("select id::text,status,reference from refund_requests where reservation_id=$1", [reservation]);
+    const handoff = await row("select id from finance_handoffs where kind='refund_request' and source_id=$1", [refund.id]);
+    const { id } = await row("select id from integration_outbox where source_table='finance_handoffs' and source_id=$1", [handoff.id]);
+    return { id, handoff: handoff.id, refund: refund.id };
+  };
+  const answer = (handoff, status, client = db) => call("finance_record_handoff_outcome", {
+    p_handoff_id: handoff, p_status: status, p_reference: "PAYOUT-1", p_note: "Checked by the Owner", p_idempotency_key: randomUUID(),
+    p_actor: people.users.owner, p_channel: "owner",
+  }, client);
+  const claimLive = (lease = randomUUID(), client = db) => claim("finance", lease, client, "live");
+  const live = { p_transport: "live-test" };
+  const refundStatus = async refund => (await row("select status from refund_requests where id=$1", [refund])).status;
+
+  await test("a refund paid while its message waits, is retrying or is parked is never sent", async () => {
+    for (const state of ["pending", "failed", "dead"]) {
+      const m = await refundMessage();
+      if (state !== "pending") {
+        const lease = randomUUID();
+        assert.equal((await claimLive(lease)).id, m.id);
+        await finish(m.id, lease, state === "dead" ? "rejected" : "uncertain", live);
+        await due(m.id);
+      }
+      assert.equal((await message(m.id)).status, state);
+      await answer(m.handoff, "paid");
+      assert.equal(await refundStatus(m.refund), "processed");
+      assert.equal((await message(m.id)).status, "withdrawn", state);
+      assert.equal(await claimLive(), null, "nothing is left to send");
+      assert.equal(await audited("integration_message_withdrawn", m.id), 1);
+      const log = await row("select user_id,before_data,after_data from audit_logs where action='integration_message_withdrawn' and entity_id=$1", [m.id]);
+      assert.deepEqual([log.user_id, log.before_data.status, log.before_data.attempts, log.after_data.handoffStatus],
+        [people.users.owner, state, state === "pending" ? 0 : 1, "paid"]);
+      await assert.rejects(review(m.id, people.users.owner, "retry"), /INTEGRATION_OUTBOX_NOT_PARKED/);
+      await assert.rejects(db.query("update integration_outbox set status='pending' where id=$1", [m.id]), /INTEGRATION_OUTBOX_WITHDRAWN/);
+    }
+  });
+
+  await test("a refund the hotel paid directly, and an accepted or rejected record, are never sent", async () => {
+    const paid = await refundMessage();
+    await db.query("select * from process_refund($1,$2,'PAYOUT-2','noncash',null)", [paid.refund, people.users.owner]);
+    assert.equal((await row("select decided_via from finance_handoffs where id=$1", [paid.handoff])).decided_via, "hotel_refund");
+    assert.equal((await message(paid.id)).status, "withdrawn");
+    for (const status of ["accepted", "rejected"]) {
+      const m = await refundMessage();
+      await answer(m.handoff, status);
+      assert.equal((await message(m.id)).status, "withdrawn", status);
+      assert.equal(await claimLive(), null);
+    }
+  });
+
+  await test("a refund cannot be paid while its message is being sent; afterwards it is not sent again", async () => {
+    const sent = await refundMessage();
+    const lease = randomUUID();
+    assert.equal((await claimLive(lease)).id, sent.id);
+    await assert.rejects(answer(sent.handoff, "paid"), /FINANCE_HANDOFF_SENDING/);
+    assert.equal(await refundStatus(sent.refund), "pending");
+    await finish(sent.id, lease, "delivered", live);
+    await answer(sent.handoff, "paid");
+    assert.equal((await message(sent.id)).status, "delivered");
+
+    // The worker died: once its lease ends the payout goes through and the claim withdraws the message.
+    const lost = await refundMessage();
+    assert.equal((await claimLive()).id, lost.id);
+    await expire(lost.id);
+    await answer(lost.handoff, "paid");
+    assert.equal(await claimLive(), null);
+    assert.equal((await message(lost.id)).status, "withdrawn");
+    assert.deepEqual((await attemptsOf(lost.id)).map(a => a.outcome), ["unconfirmed"]);
+
+    // Finance answers before the send is confirmed, and the send is then reported as failed.
+    const early = await refundMessage();
+    const earlyLease = randomUUID();
+    assert.equal((await claimLive(earlyLease)).id, early.id);
+    await answer(early.handoff, "accepted");
+    assert.equal((await message(early.id)).status, "delivering");
+    await finish(early.id, earlyLease, "uncertain", live);
+    await due(early.id);
+    assert.equal(await claimLive(), null);
+    assert.equal((await message(early.id)).status, "withdrawn");
+  });
+
+  await test("a payout and a claim at the same moment have one winner", async () => {
+    const other = await suite.connect();
+    try {
+      const paidFirst = await refundMessage();
+      await other.query("begin");
+      await answer(paidFirst.handoff, "paid", other);
+      assert.equal(await claimLive(), null, "an unfinished payout already holds the message");
+      await other.query("commit");
+      assert.equal(await claimLive(), null);
+      assert.equal((await message(paidFirst.id)).status, "withdrawn");
+
+      const claimedFirst = await refundMessage();
+      const lease = randomUUID();
+      await other.query("begin");
+      assert.equal((await claimLive(lease, other)).id, claimedFirst.id);
+      const payout = answer(claimedFirst.handoff, "paid").then(() => "paid", error => error.message);
+      for (let i = 0; ; i++) {
+        const waiting = (await other.query("select count(*)::int n from pg_locks where not granted")).rows[0].n;
+        if (waiting) break;
+        assert.ok(i < 200, "the payout waits for the claim");
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      await other.query("commit");
+      assert.match(await payout, /FINANCE_HANDOFF_SENDING/);
+      assert.equal(await refundStatus(claimedFirst.refund), "pending");
+      await finish(claimedFirst.id, lease, "delivered", live);
+    } finally {
+      await other.end();
+    }
+  });
+
   await test("roles: browsers get nothing; service_role reads tables and calls the functions only", async () => {
     for (const role of ["anon", "authenticated"]) {
       for (const table of ["integration_outbox", "integration_delivery_attempts"]) {

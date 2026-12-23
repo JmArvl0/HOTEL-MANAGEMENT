@@ -9,7 +9,7 @@ import { z } from "zod";
 export const INTEGRATION_PARTNERS = ["finance", "workforce", "fleet", "restaurant", "inventory", "facilities"] as const;
 export type IntegrationPartner = (typeof INTEGRATION_PARTNERS)[number];
 
-export const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "failed", "dead", "superseded", "skipped"] as const;
+export const OUTBOX_STATUSES = ["pending", "delivering", "delivered", "failed", "dead", "superseded", "skipped", "withdrawn"] as const;
 export type OutboxStatus = (typeof OUTBOX_STATUSES)[number];
 
 /** 'live' messages are real; 'mock' rows exist only when enqueued as such, for mock transports. */
@@ -191,6 +191,7 @@ export const PARTNER_LABELS: Record<IntegrationPartner, string> = {
 export const STATUS_LABELS: Record<OutboxStatus, string> = {
   pending: "Waiting", delivering: "Sending", delivered: "Delivered", failed: "Trying again", dead: "Needs review",
   superseded: "Replaced by a newer version", skipped: "Skipped",
+  withdrawn: "Not sent, already answered",
 };
 
 /** The last problem in plain words. Unknown codes never reach the screen as codes. */

@@ -1,6 +1,5 @@
 -- Review of parked integration messages: retry and skip (plan Task 34).
 --
--- Local only: written on a branch and NOT applied to any hosted database.
 -- Builds on 20261221030000_integration_outbox.sql, which must be applied first.
 --
 --   dead ──retry (Admin or Owner)──▶ pending   same event ID, up to three more attempts
@@ -11,7 +10,16 @@
 --   then releases the next oldest one only, and a late version older than the
 --   skipped one is still superseded at enqueue.
 -- * Finance messages cannot be skipped, in either mode.
--- * One function does both, so there is no path without a request key, the attempt
+-- * A Finance message is sent only while its handoff still waits for Finance. Once
+--   the handoff has an answer (accepted, paid or rejected) the message becomes
+--   'withdrawn', so a refund that is already paid is never sent to be paid again:
+--     - answering the handoff withdraws its waiting or parked message in the same
+--       transaction (integration_outbox_finance_answer);
+--     - the claim withdraws any that are left, such as one that was being sent;
+--     - a refund cannot be marked paid while its message is being sent.
+--   A withdrawn message with attempts > 0 may already have reached Finance; its
+--   audit row keeps the attempts and the last problem.
+-- * One function does both retry and skip, so there is no path without a request key, the attempt
 --   count the user saw, a reason and an audit row in the same transaction. It
 --   replaces integration_outbox_requeue.
 -- * integration_outbox_overview is the only read the panel uses. It never selects
@@ -20,16 +28,17 @@ begin;
 
 alter table public.integration_outbox drop constraint integration_outbox_status_check;
 alter table public.integration_outbox add constraint integration_outbox_status_check
-  check (status in ('pending','delivering','delivered','failed','dead','superseded','skipped'));
+  check (status in ('pending','delivering','delivered','failed','dead','superseded','skipped','withdrawn'));
 alter table public.integration_outbox add constraint integration_outbox_finance_not_skipped
   check (status <> 'skipped' or partner <> 'finance');
 
 -- Messages that hold back, or wait in, their ordering key.
 drop index public.integration_outbox_order_idx;
 create index integration_outbox_order_idx on public.integration_outbox (partner, delivery_mode, ordering_key, source_version, queue_no)
-  where ordering_key is not null and status not in ('delivered','superseded','skipped');
+  where ordering_key is not null and status not in ('delivered','superseded','skipped','withdrawn');
 
--- Same as 20261221030000, plus: skipped is final and is reached only from parked.
+-- Same as 20261221030000, plus: skipped is final and is reached only from parked;
+-- withdrawn is final and is never set on a message that is being sent.
 create or replace function public.integration_outbox_protect() returns trigger
 language plpgsql set search_path = public as $$
 begin
@@ -52,11 +61,68 @@ begin
   if new.status = 'skipped' and old.status not in ('dead','skipped') then
     raise exception 'INTEGRATION_OUTBOX_NOT_PARKED';
   end if;
+  if old.status = 'withdrawn' and new is distinct from old then
+    raise exception 'INTEGRATION_OUTBOX_WITHDRAWN';
+  end if;
+  if new.status = 'withdrawn' and old.status not in ('pending','failed','dead','withdrawn') then
+    raise exception 'INTEGRATION_OUTBOX_NOT_WAITING';
+  end if;
   return new;
 end;
 $$;
 
--- Same as 20261221030000, except that a skipped message no longer holds back its ordering key.
+-- Withdraw waiting or parked Finance messages whose handoff already has an answer.
+-- Null arguments mean every handoff or both modes.
+create function public.integration_outbox_withdraw_answered(p_handoff uuid, p_mode text) returns integer
+language sql security definer set search_path = public as $$
+  with answered as (
+    select m.id, m.status, m.partner, m.delivery_mode, m.event_type, m.attempts, m.last_error,
+      h.status as answer, h.decided_by
+    from integration_outbox m
+    join finance_handoffs h on h.id::text = m.source_id
+    where m.partner = 'finance' and m.source_table = 'finance_handoffs' and m.status in ('pending','failed','dead')
+      and h.status <> 'ready_for_finance'
+      and (p_handoff is null or h.id = p_handoff) and (p_mode is null or m.delivery_mode = p_mode)
+    for update of m skip locked
+  ), audited as (
+    insert into audit_logs(user_id, action, entity_type, entity_id, before_data, after_data)
+    select decided_by, 'integration_message_withdrawn', 'integration_outbox', id::text,
+      jsonb_build_object('status', status, 'partner', partner, 'mode', delivery_mode, 'eventType', event_type,
+        'attempts', attempts, 'lastError', last_error),
+      jsonb_build_object('status', 'withdrawn', 'handoffStatus', answer)
+    from answered
+  ), withdrawn as (
+    update integration_outbox m set status = 'withdrawn', updated_at = now()
+    from answered a where m.id = a.id returning m.id
+  )
+  select count(*)::integer from withdrawn;
+$$;
+
+-- An answer to a handoff withdraws its message in the same transaction. The row
+-- lock makes the answer and a claim take turns: the claim either finds the
+-- message withdrawn, or has it leased and a payout is refused until that ends.
+create function public.integration_outbox_finance_answer() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from integration_outbox
+  where partner = 'finance' and source_table = 'finance_handoffs' and source_id = new.id::text
+  order by id for update;
+  if new.status = 'paid' and exists (
+    select 1 from integration_outbox
+    where partner = 'finance' and delivery_mode = 'live' and source_table = 'finance_handoffs'
+      and source_id = new.id::text and status = 'delivering' and lease_until > now()) then
+    raise exception 'FINANCE_HANDOFF_SENDING';
+  end if;
+  perform integration_outbox_withdraw_answered(new.id, null);
+  return null;
+end;
+$$;
+create trigger integration_outbox_finance_answer after update of status on public.finance_handoffs
+  for each row when (new.status is distinct from old.status)
+  execute function public.integration_outbox_finance_answer();
+
+-- Same as 20261221030000, except that a skipped or withdrawn message no longer holds back its
+-- ordering key, and answered Finance handoffs are withdrawn before a message is chosen.
 create or replace function public.integration_outbox_claim(
   p_partner text, p_mode text, p_lease uuid, p_lease_seconds integer default 60
 ) returns jsonb
@@ -90,13 +156,15 @@ begin
     next_attempt_at = now(), updated_at = now()
   from expired e where m.id = e.id;
 
+  if p_partner = 'finance' then perform integration_outbox_withdraw_answered(null, p_mode); end if;
+
   select m.* into o from integration_outbox m
   where m.partner = p_partner and m.delivery_mode = p_mode
     and m.status in ('pending','failed') and m.next_attempt_at <= now()
     and (m.ordering_key is null or not exists (
       select 1 from integration_outbox earlier
       where earlier.partner = m.partner and earlier.ordering_key = m.ordering_key and earlier.delivery_mode = m.delivery_mode
-        and earlier.status not in ('delivered','superseded','skipped')
+        and earlier.status not in ('delivered','superseded','skipped','withdrawn')
         and (earlier.source_version, earlier.queue_no) < (m.source_version, m.queue_no)))
   order by m.next_attempt_at, m.created_at, m.id
   limit 1
@@ -123,7 +191,7 @@ language sql stable security definer set search_path = public as $$
   select count(*)::integer
   from integration_outbox m
   join integration_outbox later on later.partner = m.partner and later.delivery_mode = m.delivery_mode
-    and later.ordering_key = m.ordering_key and later.status not in ('delivered','superseded','skipped')
+    and later.ordering_key = m.ordering_key and later.status not in ('delivered','superseded','skipped','withdrawn')
     and (later.source_version, later.queue_no) > (m.source_version, m.queue_no)
   where m.id = p_id;
 $$;
@@ -224,10 +292,14 @@ end;
 $$;
 
 revoke all on function public.integration_outbox_held_back(uuid),
+  public.integration_outbox_withdraw_answered(uuid, text),
+  public.integration_outbox_finance_answer(),
   public.integration_outbox_review(uuid, uuid, uuid, text, integer, text),
   public.integration_outbox_overview(text)
   from public, anon, authenticated;
 grant execute on function public.integration_outbox_held_back(uuid),
+  public.integration_outbox_withdraw_answered(uuid, text),
+  public.integration_outbox_finance_answer(),
   public.integration_outbox_review(uuid, uuid, uuid, text, integer, text),
   public.integration_outbox_overview(text)
   to service_role;

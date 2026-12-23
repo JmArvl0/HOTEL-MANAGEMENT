@@ -1666,9 +1666,10 @@ guests see "Refund in process". The Owner records Finance's outcome
 (`/api/owner/finance-handoffs/[id]/outcome`); a paid refund runs the existing `process_refund`
 settlement. A token-guarded inbound route (`/api/integrations/finance/handoffs/[id]/outcome`,
 `FINANCE_HANDOFF_TOKEN`, 503 when unset) is the placeholder for Finance itself.
+A refund cannot be marked paid while its outgoing Finance message is being sent
+(`FINANCE_HANDOFF_SENDING`, 409: wait a minute and try again).
 
-**Shared integration outbox (plan Task 31, migration `20261221030000`, local branch only: not
-applied to any hosted database).** One outbox for every outgoing partner message. `integration_outbox`
+**Shared integration outbox (plan Task 31, migration `20261221030000`).** One outbox for every outgoing partner message. `integration_outbox`
 holds a stable envelope (event ID, partner, event type, schema version, `occurred_at`, source
 table/ID/version, optional ordering key, payload) plus `delivery_mode` (`live` for real messages,
 `mock` only when explicitly enqueued so) and a status: `pending → delivering → delivered`, `failed`
@@ -1698,8 +1699,7 @@ result. It runs from `POST /api/admin/integration-outbox` (Admin/Owner) only whe
 `INTEGRATION_OUTBOX_WORKER=mock` and not in production, and is audited before and after (no start
 audit, no run). No scheduler calls it.
 
-**Reviewing parked messages (plan Task 34, migration `20261221040000`, local branch only: not applied
-to any hosted database; needs `20261221030000` first).** Admin and Owner have an Integration Status page
+**Reviewing parked messages (plan Task 34, migration `20261221040000`; needs `20261221030000` first).** Admin and Owner have an Integration Status page
 under Governance (`components/admin/integration-status-panel.tsx`). `GET /api/admin/integration-outbox`
 returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
 status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
@@ -1719,6 +1719,17 @@ releases the next oldest message of that key only, and a late version older than
 still `superseded`. Finance messages cannot be skipped in either mode
 (`INTEGRATION_OUTBOX_FINANCE_SKIP_BLOCKED` and a check constraint). Finance is not connected, so its
 messages wait.
+
+**Answered Finance records are never sent (migration `20261221040000`).** A Finance message is sent only
+while its handoff is `ready_for_finance`. When the handoff is accepted, paid or rejected, by any route
+including a direct `process_refund`, the trigger `integration_outbox_finance_answer` sets its waiting,
+retrying or parked message to the final status `withdrawn` in the same transaction and audits it
+(`integration_message_withdrawn`, with the attempts so far). The claim withdraws any left over, such as
+a message that was being sent when the answer came. A row lock makes a payout and a claim take turns:
+the claim finds the message withdrawn, or the payout is refused with `FINANCE_HANDOFF_SENDING` while the
+lease is running. A withdrawn message with attempts above 0 may already have reached Finance, so Finance
+must still deduplicate by event ID. Not covered: a refund whose message was already delivered. From then
+on Finance pays it and the Owner only records Finance's payout reference.
 
 Accounting records the payout method and transaction reference. The refund form
 checks the current shared drawer before offering cash and sends that drawer's ID

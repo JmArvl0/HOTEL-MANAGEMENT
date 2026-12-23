@@ -68,7 +68,9 @@ resends the same `eventId`, so a receiver must deduplicate durably by `eventId`,
 compare the content without `attempt` or send time, return its original result
 for a replay and report a conflict for changed content. Messages that share an
 ordering key are sent one at a time in version order, and in the order they were
-queued when versions are equal; a late older version is not sent. Delivery is tracked per message with attempts, bounded backoff,
+queued when versions are equal; a late older version is not sent. A Finance
+message is not sent once the hotel has recorded an answer (accepted, paid or
+rejected) for its record. Delivery is tracked per message with attempts, bounded backoff,
 parking for review and an append-only attempt log without personal data. Only a
 mock transport exists: no message is sent to any partner. The partner terms in
 this document, including retry limits and payload fields, remain pending partner

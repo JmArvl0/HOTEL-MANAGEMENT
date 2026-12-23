@@ -1,6 +1,6 @@
 # 2026-12-21 - Task 34 Integration Queue
 
-Worktree and branch `task-31-integration-outbox`. Local and uncommitted. No hosted database was used or changed.
+Worktree and branch `task-31-integration-outbox`. The notes below describe 21 December; see the 23 December update at the end.
 
 ## Built
 
@@ -38,11 +38,21 @@ The page was renamed from Partner Messages to Integration Status.
 
 ## Open
 
-- **Gate before Finance is ever connected:** a queued refund message stays waiting after the hotel settles that refund, so
-  a real transport could send refunds that are already paid. Reconcile or re-check the handoff status first. The live
+- Fixed on 23 December: a queued refund message stayed waiting after the hotel settled that refund. The live
   database already has two paid refund handoffs; they are not in the outbox and must not be replayed.
 - A Finance message at 100 tries can be neither retried nor skipped. Needs a decision with Finance.
 
 - Not checked with a real sign-in or real data.
 - Apply order when approved: `030000`, then `040000`.
 - Whether Finance messages may ever be skipped is a later decision with Finance.
+
+## Update, 23 December: merge and the paid-refund fix
+
+- Merged current main (`faa37cbc`) into the branch; both dashboards keep main's version plus the Integration Status page.
+- A Finance message is withdrawn (new final status `withdrawn`, audited) as soon as its handoff is accepted, paid or
+  rejected, and a refund cannot be marked paid while its message is being sent. Added to `20261221040000`, which was not
+  applied anywhere yet. Details: `SYSTEM.md`, "Answered Finance records are never sent".
+- Four new database tests, including both orders of a payout and a claim at the same moment. Removing the trigger or the
+  claim check makes them fail.
+- Decision: accepted and rejected records are withdrawn too, because Finance already has them.
+- Finance stays disconnected: no transport, no `FINANCE_HANDOFF_TOKEN`.
