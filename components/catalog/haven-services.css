@@ -9,7 +9,7 @@
 .hs .hs-hero dl { display: flex; gap: 12px; margin: 0; }
 .hs .hs-hero dl div { min-width: 116px; padding: 10px 17px; border-radius: 13px; background: rgb(255 255 255 / .08); }
 .hs .hs-hero dt { font-size: 13px; color: var(--si-muted); white-space: nowrap; }
-.hs .hs-hero dd { margin: 0; font-size: 20px; font-weight: 650; line-height: 1.35; }
+.hs .hs-hero dd { margin: 0; color: #f9fafb; font-size: 20px; font-weight: 650; line-height: 1.35; }
 .hs .hs-alerts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 14px; }
 .hs .hs-alerts > button { display: flex; align-items: center; gap: 14px; min-height: 70px; padding: 12px 18px; text-align: start; color: inherit; }
 .hs .hs-cleared { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 18px; }

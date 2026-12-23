@@ -127,7 +127,7 @@ export function SecurityConfigView({ item, saveSession, saveOtp, notify, onRecov
     } catch { notify("Result unavailable. Review the latest checks before retrying.", "warning"); }
     finally { setBusy(""); delivery.retry(); }
   }
-  if (!item || item.idle_timeout_minutes == null || item.login_otp_enabled == null) return <div className="si-workspace hs">
+  if (!item || item.idle_timeout_minutes == null || item.login_otp_enabled == null) return <div className="si-workspace hsec">
     <div className="si-box si-empty"><h3>Security configuration unavailable</h3><button className="si-button" onClick={refresh}>Retry</button></div></div>;
   const otp = item.login_otp_enabled === true, cookie = item.cookie_enabled !== false;
   const idle = historyValue("idleTimeoutMinutes", item.idle_timeout_minutes);
@@ -156,7 +156,7 @@ export function SecurityConfigView({ item, saveSession, saveOtp, notify, onRecov
       : "Browser-session cookies only. The time limits below are stored but paused.",
     "Server-enforced protections apply automatically and cannot be edited here.",
   ];
-  return <section className="si-workspace hs" aria-label="Haven Security">
+  return <section className="si-workspace hsec" aria-label="Haven Security">
     <div className="si-title"><div><small>Haven Security · System Administration</small><h1>Security configuration</h1></div>
       <div className="si-options"><button className="si-button" onClick={refresh}><RefreshCw size={15} />Refresh</button>
         <button className="si-button primary" onClick={onRecovery}><ListRestart size={16} />Recovery inbox</button></div>

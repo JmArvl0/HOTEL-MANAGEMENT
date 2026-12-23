@@ -82,7 +82,7 @@ export function PasswordResetAuditView({ notify, onSettings }: { notify: Notice;
   }
   function refresh() { update({ asOf: "" }); setRevision(n => n + 1); }
   const filtered = search !== "" || queue !== "all";
-  return <section className="si-workspace ha-workspace hs" aria-label="Haven Security">
+  return <section className="si-workspace ha-workspace hsec" aria-label="Haven Security">
     <header className="si-title"><div><small>Haven Security · Recovery inbox</small><h1>Password reset audit</h1></div>
       <div className="si-options"><button className="si-button" aria-label="Refresh records" onClick={refresh}><RefreshCw size={16} /></button>
         <button className="si-button" onClick={onSettings}><ShieldCheck size={16} />Security configuration</button></div>
