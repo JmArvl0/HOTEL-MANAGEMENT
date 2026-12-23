@@ -12,7 +12,7 @@ const zone = { timeZone: "Asia/Manila" } as const;
 export const dateOf = (at: string) => new Date(at).toLocaleDateString("en-PH", { month: "short", day: "numeric", ...zone });
 const timeOf = (at: string) => new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", ...zone });
 export const hours = ({ openedAt, closedAt }: Drawer) => dateOf(openedAt) === dateOf(closedAt) ? `${dateOf(closedAt)}, ${timeOf(openedAt)} to ${timeOf(closedAt)}` : `${dateOf(openedAt)}, ${timeOf(openedAt)} to ${dateOf(closedAt)}, ${timeOf(closedAt)}`;
-export const offBy = ({ difference }: Drawer) => difference === null ? "No count saved" : difference ? `${peso(difference)} ${difference < 0 ? "short" : "over"}` : "Exact";
+export const offBy = ({ difference }: Pick<Drawer, "difference">) => difference === null ? "No count saved" : difference ? `${peso(difference)} ${difference < 0 ? "short" : "over"}` : "Exact";
 export const stageName = (refund: RefundTrack) => STAGES.find(([stage]) => stage === refund.stage)![1];
 export const possessive = (name: string) => `${name}'s`;
 
@@ -20,11 +20,14 @@ const STEP = { unsent: 0, back: 1, sent: 1, accepted: 2, paid: 3 };
 export function RefundSteps({ refund }: { refund: RefundTrack }) {
   return <span className="hc-steps" data-key={refundTone(refund)} role="img" aria-label={stageName(refund)}>{[1, 2, 3].map(step => <i key={step} data-on={step <= STEP[refund.stage] || undefined} />)}</span>;
 }
+export function Tile({ tone, mark, name, value, about, quiet, onOpen }: { tone: string; quiet?: boolean; mark: string; name: string; value: string; about: string; onOpen: () => void }) {
+  return <button data-key={tone} data-quiet={quiet || undefined} aria-label={`${name}, ${mark}, ${value}, ${about}`} onClick={onOpen}><b>{mark}</b><span>{name}</span><strong>{value}</strong></button>;
+}
 const Line = ({ name, value, sum }: { name: string; value: string; sum?: boolean }) => <li data-sum={sum || undefined}><span>{name}</span><b>{value}</b></li>;
 const Said = ({ who, children }: { who: string; children: ReactNode }) => <div className="hs-note hc-said"><span>{who}</span><p>{children}</p></div>;
 
 /** One drawer, one old cash payment or one refund. Only the first two can be saved here. */
-export function ReviewDialog({ item, canReview, save, next, onClose }: { item: ReviewItem; canReview: boolean; save: (item: ReviewItem, note: string) => Promise<string>; next?: () => void; onClose: () => void }) {
+export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the assigned day-close Manager to review this.", save, next, onClose }: { item: ReviewItem; canReview: boolean; readOnly?: string; save: (item: ReviewItem, note: string) => Promise<string>; next?: () => void; onClose: () => void }) {
   const [note, setNote] = useState(item.kind === "cash" ? item.row.note : "");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -82,6 +85,6 @@ export function ReviewDialog({ item, canReview, save, next, onClose }: { item: R
         {kind === "cash" && <p className="hs-note">A note does not change the payment or any drawer.</p>}
         {error && <p className="hs-note hr-error" role="alert">{error}</p>}
       </form>}
-      {!canReview && kind !== "refund" && !(kind === "drawer" && row.reviewed) && <p className="hs-note">Ask the Owner or the assigned day-close Manager to review this.</p>}
+      {!canReview && kind !== "refund" && !(kind === "drawer" && row.reviewed) && <p className="hs-note">{readOnly}</p>}
     </div></Modal>;
 }

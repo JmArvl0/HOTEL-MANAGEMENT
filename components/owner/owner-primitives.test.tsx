@@ -193,9 +193,8 @@ describe("owner redesign consolidation contracts", () => {
 
   it("keeps the pinned Owner layout classes and data flow", () => {
     for (const token of [
-      "metric-grid owner-metric-grid",
+      "<HavenMoney />",
       "hasOversight",
-      "dashboard-grid owner-dual-grid",
       'mode={section} start={start}',
       "/api/owner/data?section=",
     ]) {

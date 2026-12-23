@@ -9,7 +9,8 @@ import { aiGuardFailed, guardAiSession } from "@/lib/ai/guard";
 import { aiRateLimited, recordAiInteraction } from "@/lib/ai/audit";
 import { AI_ASK_FAILURE_MESSAGE, AI_DISCLOSURE, AI_UNAVAILABLE_MESSAGE, HAVEN_SYSTEM_PROMPT } from "@/lib/ai/prompts";
 import { AskReplySchema } from "@/lib/ai/schemas";
-import { aiToolDeclarations, executeAiTool } from "@/lib/ai/tools";
+import { ASK_ANSWER_MAX, ASK_HISTORY_TURNS, ASK_QUESTION_MAX, recentTurns } from "@/lib/ai/ask";
+import { AI_TOOLS, aiToolDeclarations, executeAiTool } from "@/lib/ai/tools";
 
 /**
  * Ask HAVEN: an advisory Q&A loop over the explicit read-only tool registry.
@@ -21,14 +22,18 @@ import { aiToolDeclarations, executeAiTool } from "@/lib/ai/tools";
 const ASK_TASK = `Answer the hotel manager's operational question.
 - Use the provided read-only tools to fetch HAVEN's actual data before answering; do not answer from assumptions.
 - Every figure in your answer must come from tool results. If the tools cannot answer the question, say exactly what data is missing.
+- If a tool returns an error, say which records could not be read. Never treat them as zero or as clear.
 - You advise; you cannot and must not claim to execute any operation. Direct the manager to the relevant HAVEN module for action.
 - Format for a compact operations dashboard, kept concise: short ### headings, bullets, numbered recommendations, **bold** only for FACT/PREDICTION/RECOMMENDATION labels and item names. Plain Markdown only — no HTML, no entities, no tables, no code fences, and never backslash-escape Markdown characters.`;
 
 const MAX_TOOL_PASSES = 5;
 
 const AskRequestSchema = z.object({
-  question: z.string().trim().min(3).max(600),
-  history: z.array(z.object({ role: z.enum(["user", "assistant"]), text: z.string().trim().min(1).max(600) })).max(8).default([])
+  question: z.string().trim().min(3).max(ASK_QUESTION_MAX),
+  history: z.array(z.discriminatedUnion("role", [
+    z.object({ role: z.literal("user"), text: z.string().trim().min(1).max(ASK_QUESTION_MAX) }),
+    z.object({ role: z.literal("assistant"), text: z.string().trim().min(1).max(ASK_ANSWER_MAX) })
+  ])).max(ASK_HISTORY_TURNS).default([])
 });
 
 export async function POST(request: NextRequest) {
@@ -56,7 +61,7 @@ export async function POST(request: NextRequest) {
   }
 
   const contents: Content[] = [
-    ...parsed.data.history.map((turn): Content => ({
+    ...recentTurns(parsed.data.history).map((turn): Content => ({
       role: turn.role === "user" ? "user" : "model",
       parts: [{ text: turn.text }]
     })),
@@ -64,6 +69,7 @@ export async function POST(request: NextRequest) {
   ];
 
   const toolCalls: string[] = [];
+  const failedCalls = new Set<string>();
   let latencyMs = 0;
   for (let pass = 0; pass < MAX_TOOL_PASSES; pass++) {
     const result = await generateWithTools({
@@ -86,13 +92,14 @@ export async function POST(request: NextRequest) {
     const calls = result.data.functionCalls ?? [];
     if (!calls.length) {
       const answer = normalizeAiAnswer(extractText(result.data));
-      const validated = AskReplySchema.safeParse({ answer, data_basis: toolCalls.join(", ") });
+      const read = [...new Set(toolCalls)];
+      const validated = AskReplySchema.safeParse({ answer, data_basis: read.join(", ") });
       if (!validated.success) {
         await recordAiInteraction({ userId: session.userId, role: session.role, feature: "ask", toolCalls, status: "invalid", model: result.model, latencyMs });
         return publicJson({ data: null, message: AI_ASK_FAILURE_MESSAGE }, { status: 200 });
       }
       await recordAiInteraction({ userId: session.userId, role: session.role, feature: "ask", toolCalls, status: "ok", model: result.model, latencyMs });
-      return publicJson({ data: validated.data, model: result.model, toolCalls, disclosure: AI_DISCLOSURE });
+      return publicJson({ data: validated.data, model: result.model, toolCalls: read, failedToolCalls: [...failedCalls], readAt: new Date().toISOString(), disclosure: AI_DISCLOSURE });
     }
 
     // Preserve Gemini's full returned model content (including Gemini 3
@@ -113,7 +120,9 @@ export async function POST(request: NextRequest) {
       try {
         outputs.push(await executeAiTool(name));
         toolCalls.push(name);
+        failedCalls.delete(name); // a later retry worked
       } catch {
+        if (Object.hasOwn(AI_TOOLS, name) && !toolCalls.includes(name)) failedCalls.add(name);
         outputs.push({ error: "Tool unavailable." });
       }
     }

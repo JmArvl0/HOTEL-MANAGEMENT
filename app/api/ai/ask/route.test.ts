@@ -1,0 +1,63 @@
+import { NextRequest } from "next/server";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ generate: vi.fn(), limited: vi.fn(), record: vi.fn(), run: vi.fn(), guard: vi.fn() }));
+vi.mock("@/lib/ai/guard", () => ({ guardAiSession: mocks.guard, aiGuardFailed: (value: unknown) => value instanceof Response }));
+vi.mock("@/lib/ai/audit", () => ({ aiRateLimited: mocks.limited, recordAiInteraction: mocks.record }));
+vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: {}, getOccupancyForecast: {} }, aiToolDeclarations: () => [], executeAiTool: mocks.run }));
+vi.mock("@/lib/ai/gemini-client", () => ({
+  aiConfigured: () => true, geminiModel: () => "test-model", generateWithTools: mocks.generate,
+  extractText: (data: { text?: string }) => data.text ?? "", getModelContentForToolHistory: () => ({ role: "model", parts: [] }),
+  buildFunctionResponseParts: (_: unknown, outputs: unknown[]) => outputs.map(result => ({ functionResponse: { response: { result } } })),
+}));
+const { POST } = await import("./route");
+
+const post = (body: unknown) => POST(new NextRequest("https://hotel.example.invalid/api/ai/ask", { method: "POST", body: JSON.stringify(body) }));
+const answer = (text: string) => ({ ok: true, latencyMs: 1, model: "test-model", data: { text } });
+const calls = (...names: string[]) => ({ ok: true, latencyMs: 1, model: "test-model", data: { functionCalls: names.map(name => ({ name })) } });
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  mocks.guard.mockResolvedValue({ userId: "manager-1", role: "manager" });
+  mocks.limited.mockResolvedValue(false);
+});
+
+it("accepts a follow-up after an answer of full length", async () => {
+  mocks.generate.mockResolvedValue(answer("Yes."));
+  const response = await post({ question: "And after that?", history: [{ role: "user", text: "First?" }, { role: "assistant", text: "a".repeat(2400) }] });
+  expect(response.status).toBe(200);
+  expect(mocks.generate.mock.calls[0][0].contents.map((content: { role: string }) => content.role)).toEqual(["user", "model", "user"]);
+});
+
+it("bounds what it accepts and what it sends", async () => {
+  expect((await post({ question: "Next?", history: [{ role: "assistant", text: "a".repeat(2401) }] })).status).toBe(400);
+  expect((await post({ question: "Next?", history: [{ role: "user", text: "a".repeat(601) }] })).status).toBe(400);
+  expect(mocks.generate).not.toHaveBeenCalled();
+  mocks.generate.mockResolvedValue(answer("Yes."));
+  const pair = [{ role: "user", text: "q".repeat(600) }, { role: "assistant", text: "a".repeat(2400) }];
+  expect((await post({ question: "Next?", history: [...pair, ...pair, ...pair, ...pair] })).status).toBe(200);
+  expect(mocks.generate.mock.calls[0][0].contents).toHaveLength(5);
+});
+
+it("reports the records it read and the ones that failed", async () => {
+  mocks.run.mockImplementation(async (name: string) => { if (name !== "getOccupancyForecast") throw new Error("down"); return {}; });
+  mocks.generate.mockResolvedValueOnce(calls("getOccupancyForecast", "getGuestRequestSummary", "madeUpTool")).mockResolvedValueOnce(calls("getOccupancyForecast")).mockResolvedValueOnce(answer("21 rooms are booked."));
+  const body = await (await post({ question: "How are we?" })).json();
+  expect(body).toMatchObject({ toolCalls: ["getOccupancyForecast"], failedToolCalls: ["getGuestRequestSummary"], data: { data_basis: "getOccupancyForecast" } });
+  expect(Date.parse(body.readAt)).not.toBeNaN();
+  expect(mocks.record).toHaveBeenCalledWith(expect.objectContaining({ feature: "ask", status: "ok" }));
+});
+
+it("drops a failure when a second try worked", async () => {
+  mocks.run.mockRejectedValueOnce(new Error("down")).mockResolvedValueOnce({ open: 1 });
+  mocks.generate.mockResolvedValueOnce(calls("getGuestRequestSummary")).mockResolvedValueOnce(calls("getGuestRequestSummary")).mockResolvedValueOnce(answer("1 is open."));
+  expect(await (await post({ question: "Open requests?" })).json()).toMatchObject({ toolCalls: ["getGuestRequestSummary"], failedToolCalls: [] });
+});
+
+it("keeps the guard and the rate limit in front of the model", async () => {
+  mocks.limited.mockResolvedValue(true);
+  expect((await post({ question: "How are we?" })).status).toBe(429);
+  mocks.guard.mockResolvedValue(new Response(null, { status: 403 }));
+  expect((await post({ question: "How are we?" })).status).toBe(403);
+  expect(mocks.generate).not.toHaveBeenCalled();
+});

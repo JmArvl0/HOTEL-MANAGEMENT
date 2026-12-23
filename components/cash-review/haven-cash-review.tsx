@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
-import { dateOf, hours, offBy, possessive, RefundSteps, ReviewDialog, stageName, type ReviewItem } from "@/components/cash-review/review-dialog";
+import { dateOf, hours, offBy, possessive, RefundSteps, ReviewDialog, stageName, Tile, type ReviewItem } from "@/components/cash-review/review-dialog";
 import { peso } from "@/components/folios/folio-dialog";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useRecords } from "@/components/ui/use-records";
@@ -24,9 +24,6 @@ type View = "waiting" | "drawers" | "refunds" | "cash";
 const VIEWS: [View, string, string][] = [["waiting", "To review", "Biggest difference first. Left is short, right is over."], ["drawers", "All drawers", "Reviewed drawers from the last 60 days. Older ones are in Cash & Shifts."], ["refunds", "Refunds", "Finance pays refunds. You can follow each one here."], ["cash", "No drawer", "Cash payments that were never linked to a drawer"]];
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
-function Tile({ tone, mark, name, value, about, quiet, onOpen }: { tone: string; quiet?: boolean; mark: string; name: string; value: string; about: string; onOpen: () => void }) {
-  return <button data-key={tone} data-quiet={quiet || undefined} aria-label={`${name}, ${mark}, ${value}, ${about}`} onClick={onOpen}><b>{mark}</b><span>{name}</span><strong>{value}</strong></button>;
-}
 function Beam({ drawer, max }: { drawer: Drawer; max: number }) {
   const off = drawer.difference ?? 0;
   return <span className="hc-beam" data-key={drawerTone(drawer)} role="img" aria-label={offBy(drawer)}>{off !== 0 ? <i style={{ width: `${Math.abs(off) / max * 50}%`, [off < 0 ? "right" : "left"]: "50%" }} /> : drawer.difference === 0 && <em />}</span>;

@@ -100,8 +100,8 @@ The 2026-12-05 staff integration expands a selected cash shift directly beneath
 its history row, while keeping full record and Accounting reconciliation actions.
 Operational Handover opens the selected cash follow-up in the staff Inbox
 or phone Focus view. Front Desk can start a concern with the drawer linked.
-Owner Financial Overview shows read-only drawer status and
-shift history from its existing ledger response; Admin gains no cash access.
+The Owner's Haven Money shows every drawer and the full
+shift history (Records tab); Admin gains no cash access.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
 the open drawer shown in Refunds. The payout and drawer close share a lock, so
@@ -195,7 +195,7 @@ components/
               transportation-panel, front-desk-reports-panel, guest-requests-panel,
               room-roster-panel            (physical-room configuration)
               predictive-insights-panel    (Predictive Analytics workspace, §7.13)
-              haven-ai-panel               (HAVEN AI workspace — brief + Ask HAVEN, §7.13)
+  haven-ai/   haven-ai                     (HAVEN AI workspace — brief + Ask HAVEN, §7.13)
   admin/      admin-dashboard-client      (governance)
   owner/      owner-dashboard-client      (executive/exceptions)
   catalog/    room-catalog-panel, transport-vehicle-types-panel
@@ -1901,7 +1901,7 @@ short 503) via `lib/maintenance-home.ts`.
 - Empty sections are hidden; with nothing to do it shows one "All clear" line.
 
 **Haven Folios (3M, 2026-12-22).** For the Manager the Guest Folios section renders
-`components/folios/haven-folios.tsx`; the Owner dashboard has no folio screen. It reads
+`components/folios/haven-folios.tsx`; the Owner uses Haven Money. It reads
 `GET /api/manager/folios` (Manager only, read only, 503 instead of partial amounts).
 - It opens on departures: already left, leaves today, tomorrow, staying longer, and cancelled or
   no-show when one is unsettled. A guest past checkout counts as today. The List tab has search,
@@ -1912,8 +1912,21 @@ short 503) via `lib/maintenance-home.ts`.
 - Only the primary or backup day-close Manager sees the correction button. The database functions
   still decide.
 
+**Haven Money (3O, 2026-12-23).** The Owner's `financial` section renders
+`components/owner-money/haven-money.tsx` with Now, Records and Rules tabs. It reads
+`GET /api/owner/money` (Owner only, read only, 503 if any part fails), which reuses `loadFolioDesk`
+and `loadCashReview`.
+- Now groups open items by who holds them: You, Finance, Day-close Manager and Guests, then closed days.
+  Guests who have not arrived are not counted as owing. Short and over are never netted.
+- A closed-day figure that was not saved reads "Not available", never zero.
+- The Owner records Finance's answer. HAVEN sends no money; Paid posts the refund to the folio. A
+  returned refund stays visible and cannot be answered or sent again.
+- Records covers guest bills, payments, drawers, statement checks and receipts. Rules covers the
+  correction limit and hotel fees. Saves use the existing finance, accounting and owner routes.
+- If a refresh fails, the last records stay readable and changes are off.
+
 **Haven Cash Review (3N, 2026-12-23).** For the Manager the Drawer & Refund Review section renders
-`components/cash-review/haven-cash-review.tsx`; the Owner dashboard has no drawer review. It reads
+`components/cash-review/haven-cash-review.tsx`; the Owner uses Haven Money. It reads
 `GET /api/manager/cash-review` (Manager only, read only, 503 instead of partial amounts).
 - It shows closed drawers by the hotel day they closed, cash payments with no drawer, and refunds by
   Finance step. The List tab has search, short and over bars, and reviewed drawers from the last 60 days.
@@ -3069,9 +3082,7 @@ server-side categories (`AI_TOOL_CONTEXT_ERROR` for tool-context/signature probl
 bodies, signatures, and keys never reach the browser or the logs. Access is Manager/Owner/Admin
 only (`guardAiSession`, enforced server-side before any data is fetched). Four features:
 **daily brief** (`/api/ai/brief` — Gemini narrates the analytics output into summary, priority
-actions, warnings and forecast notes; cached per hotel day, refresh rate-limited; the response also
-projects five non-AI operational indicators from the same authoritative `BriefInput`: occupied
-rooms now, tomorrow arrivals, open guest requests, high-risk supplies, and open maintenance items),
+actions, warnings and forecast notes; cached per hotel day, refresh rate-limited),
 **Ask HAVEN**
 (`/api/ai/ask` — tool-calling loop over an explicit read-only tool registry in `lib/ai/tools.ts`;
 **no generic SQL tool**; each tool returns aggregated PII-minimized payloads — "3 arrivals
@@ -3092,10 +3103,18 @@ interaction writes an `ai_interactions` audit row (user, role, feature, tool cal
 latency — no prompt/response bodies stored) which also serves as the durable rate-limit counter.
 Every AI surface carries the disclosure line: *"AI-generated operational guidance. Verify important
 decisions using authoritative HAVEN records."* Gemini never predicts, computes forecasts, or
-executes any operation. The Manager HAVEN AI workspace presents those factual indicators before a
-two-column Daily Operations Brief / Ask HAVEN decision surface and ends with the explicit
-data → HAVEN predictive analytics → Gemini explanation → human decision boundary. Missing KPI data
-is labeled `Unavailable`, never replaced with a fabricated zero.
+executes any operation. 
+
+**HAVEN AI page (3P, 2026-12-23), Manager only.** `components/haven-ai/haven-ai.tsx` shows the item to
+act on first, then figures by day, AI suggestions, and Ask in a dialog.
+- Figures come from `/api/staff/command-center` and `/api/analytics/insights`, so they show without AI.
+  Rules are in `lib/ai/hotel-figures.ts`. The first item follows a fixed order, never an AI choice.
+- A failed read shows "Could not be checked" and thin history shows "No forecast yet", never 0. Each
+  figure opens its rule, source and read time. Buttons show only for sections the role can open.
+- Suggestions show when they were written. A failed rewrite keeps the old ones.
+- Ask accepts 8 earlier turns (questions 600 characters, answers 2,400) and sends the newest that fit
+  in 6,000. It returns `failedToolCalls` and `readAt`, and the answer names records it could not read.
+- `openRepairCount()` is the one open-repairs count for the brief and Ask.
 
 **Role-aware module AI (local, migration pending):** `POST /api/ai/module/[module]`
 is a provisional implementation of seven read-only module summaries. The user

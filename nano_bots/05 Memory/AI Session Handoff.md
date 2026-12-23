@@ -1,8 +1,12 @@
 # AI Session Handoff
 
+## Haven Money and HAVEN AI
+
+[[2026-12-23 - Haven Money 3O and HAVEN AI 3P]] finishes the 3G to 3P list. No database change. Next: check both in a signed-in session with real data before any deploy.
+
 ## Haven Cash Review
 
-[[2026-12-23 - Haven Cash Review 3N]] replaces the Manager's Drawer & Refund Review tables with drawers by day, refunds by Finance step and a guided drawer review. No database change. Next screen is 3O Owner financial view, starting with recommendations.
+[[2026-12-23 - Haven Cash Review 3N]] replaces the Manager's Drawer & Refund Review tables with drawers by day, refunds by Finance step and a guided drawer review. No database change.
 
 ## Haven Folios (local commit)
 

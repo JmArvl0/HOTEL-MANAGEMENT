@@ -1,5 +1,6 @@
 import { Type, type Schema } from "@google/genai";
 import { z } from "zod";
+import { ASK_ANSWER_MAX } from "./ask";
 
 /**
  * Zod validators (the gate — model output never renders without passing) and
@@ -36,7 +37,7 @@ export const BriefResponseSchema: Schema = {
 // ---- Ask HAVEN --------------------------------------------------------------
 
 export const AskReplySchema = z.object({
-  answer: z.string().min(1).max(2400),
+  answer: z.string().min(1).max(ASK_ANSWER_MAX),
   data_basis: z.string().max(400).default("")
 });
 export type AskReply = z.infer<typeof AskReplySchema>;

@@ -25,10 +25,10 @@ export const STAGES: [RefundStage, string][] = [["back", "Returned by Finance"],
 export const RECENT_DAYS = 7;
 const DAY = 86_400_000;
 // Money is added in centavos so the screen matches the stored amounts exactly.
-const cents = (value: Money) => Math.round(Number(value ?? 0) * 100);
-const pesos = (value: number) => value / 100;
-const amountOrNull = (value: Money) => value === null ? null : pesos(cents(value));
-const hotelDay = (at: string, zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
+export const cents = (value: Money) => Math.round(Number(value ?? 0) * 100);
+export const pesos = (value: number) => value / 100;
+export const amountOrNull = (value: Money) => value === null ? null : pesos(cents(value));
+export const hotelDay = (at: string, zone: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(at));
 
 function stageOf(request: CashReviewSource["refunds"][number], handoff?: CashReviewSource["handoffs"][number]): RefundStage {
   // The hotel's own payout record wins: it is what reached the folio.

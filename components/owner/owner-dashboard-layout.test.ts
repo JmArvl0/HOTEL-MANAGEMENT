@@ -9,9 +9,8 @@ describe("Owner executive workspace layout", () => {
   it("uses Owner-scoped layouts for each information pattern", () => {
     expect(dashboard).toContain("app-shell owner-workspace");
     expect(dashboard).toContain("workspace-body owner-module");
-    expect(dashboard).toContain("metric-grid owner-metric-grid");
+    expect(dashboard).toContain("<HavenMoney />");
     expect(dashboard).toContain("<OwnerOversight");
-    expect(dashboard).toContain("dashboard-grid owner-dual-grid");
     expect(dashboard).toContain("<RolesView data={(data as Row)?.catalogue}");
     const roles = readFileSync("components/access/role-explorer.tsx", "utf8");
     expect(roles).toContain("si-split ax-roles");

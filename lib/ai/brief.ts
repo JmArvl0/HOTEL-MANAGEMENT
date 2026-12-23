@@ -4,7 +4,7 @@ import { forecastInventory } from "@/lib/analytics/inventory";
 import { assessMaintenanceRisk } from "@/lib/analytics/maintenance";
 import { forecastOccupancy } from "@/lib/analytics/occupancy";
 import { shiftDate } from "@/lib/analytics/types";
-import { guestRequestSummary, transportationSummary } from "./tools";
+import { guestRequestSummary, openRepairCount, transportationSummary } from "./tools";
 import type { InsightsResult } from "@/lib/analytics/runner";
 
 /**
@@ -33,27 +33,11 @@ export interface BriefInput {
   transportation: { pending: number };
 }
 
-export interface BriefIndicators {
-  occupiedNow: number;
-  arrivalsTomorrow: number;
-  openGuestRequests: number;
-  highRiskSupplies: number;
-  openMaintenanceItems: number;
-}
-
-export const getBriefIndicators = (input: BriefInput): BriefIndicators => ({
-  occupiedNow: input.operational.occupiedRoomsNow,
-  arrivalsTomorrow: input.arrivalsTomorrow,
-  openGuestRequests: input.guestRequests.open,
-  highRiskSupplies: input.operational.highRiskSupplies,
-  openMaintenanceItems: input.operational.openMaintenanceOrders
-});
-
 export async function buildBriefInput(insights?: InsightsResult): Promise<BriefInput> {
   const inputs = await getAnalyticsInputs();
   const today = inputs.today;
   const tomorrow = shiftDate(today, 1);
-  const [requests, transportation] = await Promise.all([guestRequestSummary(), transportationSummary()]);
+  const [requests, transportation, openMaintenanceOrders] = await Promise.all([guestRequestSummary(), transportationSummary(), openRepairCount()]);
 
   const countOn = (field: "check_in" | "check_out", date: string) => inputs.reservations.filter(
     (reservation) => ["confirmed", "checked_in"].includes(reservation.status) && reservation[field] === date
@@ -73,7 +57,7 @@ export async function buildBriefInput(insights?: InsightsResult): Promise<BriefI
       occupiedRoomsNow: inputs.rooms.filter((room) => room.status === "occupied").length,
       arrivalsToday: countOn("check_in", today),
       departuresToday: countOn("check_out", today),
-      openMaintenanceOrders: inputs.orders.filter((order) => !["resolved", "completed", "cancelled"].includes(order.status)).length,
+      openMaintenanceOrders,
       highRiskSupplies: inventory.items.filter((item) => item.risk === "high").length
     },
     occupancyTomorrow: {

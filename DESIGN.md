@@ -425,9 +425,8 @@ recorded count, variance and close note; the full record, movement list and
 Accounting reconciliation remain available through their existing controls.
 Search, status and page changes close the expansion. Cash links select the
 exact authorized follow-up across Inbox pages. Explain an unavailable link
-before showing actions for another record. Owner Financial Overview adds read-only
-drawer counts and a searchable, expandable cash shift history from the Owner
-ledger. These views use the existing Cash & Shifts ivory/forest tokens and staff
+before showing actions for another record. Haven Money lists every drawer for the Owner
+in its Records tab. These views use the existing Cash & Shifts ivory/forest tokens and staff
 or Owner theme tokens in light and dark modes. Cash permissions are unchanged.
 Each Shift history control names its action (View details or Hide details); the
 expanded information sits in a labeled, inset surface with a border and brand
@@ -1243,6 +1242,12 @@ Group folios by when the guest leaves, because the balance is collected before t
 Keep tiles light: the color sits on the room number and the amount, and only money to
 collect now gets the full color. Use plain words for corrections, never debit or credit
 direction, and show the balance before and after.
+
+### Haven Money (3O) and HAVEN AI (3P)
+
+Haven Money groups open amounts by who holds them, so the Owner sees what is theirs to do.
+HAVEN AI groups figures by when they matter. Live figures never depend on AI, forecasts use a blue
+outline, and a figure that could not be read uses a dashed tile with words, never 0.
 
 ### Haven Cash Review (3N)
 

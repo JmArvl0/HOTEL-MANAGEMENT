@@ -10,6 +10,18 @@ export const peso = (value: number) => "₱" + Math.abs(value).toLocaleString("e
 export const standing = ({ due, credit }: { due: number; credit: number }) => due ? `${peso(due)} due` : credit ? `${peso(credit)} credit` : "Settled";
 export const FIX_NAME: Record<string, string> = { reversal: "Charge removed", credit: "Credit", write_off: "Written off", adjustment: "Adjustment" };
 export const signedPeso = (value: number) => `${value < 0 ? "-" : "+"}${peso(value)}`;
+export const day = (value: string) => new Date(value.length === 10 ? `${value}T00:00:00Z` : value).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: value.length === 10 ? "UTC" : "Asia/Manila" });
+export const placeOf = (folio: Folio) => folio.room ? `Room ${folio.room}` : "No room yet";
+
+export function stayText(folio: Folio) {
+  if (!folio.stay) return "Stay details not found";
+  const { status, checkIn, checkOut } = folio.stay;
+  if (status === "checked_out") return `Left, booked ${day(checkIn)} to ${day(checkOut)}`;
+  if (status === "cancelled") return "Cancelled booking";
+  if (status === "no_show") return `Did not arrive on ${day(checkIn)}`;
+  if (folio.when === "upcoming") return `Arrives ${day(checkIn)}, leaves ${day(checkOut)}`;
+  return folio.overstay ? `Was due to leave ${day(checkOut)}` : `${folio.when === "today" ? "Leaves today" : folio.when === "tomorrow" ? "Leaves tomorrow" : `Leaves ${day(checkOut)}`}, arrived ${day(checkIn)}`;
+}
 const KIND: Record<FixKind, [string, string]> = {
   charge: ["Remove a charge", "A charge is wrong or was posted twice"], credit: ["Give a credit", "Make up for a problem during the stay"],
   add: ["Add an amount", "Something was missed on the folio"], off: ["Write off", "The hotel will not collect this balance"],
@@ -23,7 +35,7 @@ export function PayBar({ folio }: { folio: Folio }) {
 }
 
 /** One folio: what is on it, what is left to pay and a guided correction. */
-export function FolioDialog({ folio, stay, limit, canFix, save, onClose }: { folio: Folio; stay: string; limit: number; canFix: boolean; save: Save; onClose: () => void }) {
+export function FolioDialog({ folio, stay, limit, canFix, readOnly = "Ask the Owner or the assigned day-close Manager to correct this folio.", save, onClose }: { folio: Folio; stay: string; limit: number; canFix: boolean; readOnly?: string; save: Save; onClose: () => void }) {
   const [fixing, setFixing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
@@ -31,7 +43,7 @@ export function FolioDialog({ folio, stay, limit, canFix, save, onClose }: { fol
   const top = useRef<HTMLDivElement>(null), started = useRef(false);
   // Moving between the folio and its form keeps the keyboard inside the dialog.
   useEffect(() => { if (started.current) top.current?.focus(); started.current = true; }, [fixing]);
-  const place = folio.room ? `Room ${folio.room}` : "No room yet";
+  const place = placeOf(folio);
   const kinds = fixKinds(folio);
 
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={fixing ? "Correct this folio" : folio.guest} description={fixing ? `${folio.guest}, ${place}` : `${place}. ${stay}`} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
@@ -49,7 +61,7 @@ export function FolioDialog({ folio, stay, limit, canFix, save, onClose }: { fol
           <li data-sum><span>Folio total</span><b>{peso(folio.total)}</b></li>
           <li><span>Paid</span><b>{folio.paid ? "-" : ""}{peso(folio.paid)}</b></li>
         </ul>
-        {!canFix && !folio.closed && <p className="hs-note">Ask the Owner or the assigned day-close Manager to correct this folio.</p>}
+        {!canFix && !folio.closed && <p className="hs-note">{readOnly}</p>}
       </>}
     </div></Modal>;
 }

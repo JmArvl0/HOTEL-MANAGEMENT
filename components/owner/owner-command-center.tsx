@@ -115,7 +115,7 @@ function Financial({ data, navigate }: SectionProps) {
     <div><h2>Financial position</h2><small>{money?.date ? "Operating date · " + hotelDate(money.date) : at ? "No active operating day" : "Operating date unavailable"}</small></div>
     <div><small>Settled collections</small><strong>{display(money?.received)}</strong></div>
     <div><small>Outstanding folio balance</small><strong>{display(money?.outstanding)}</strong></div>
-    <button type="button" className="si-button" onClick={() => navigate("finance")}>View financial overview</button>
+    <button type="button" className="si-button" onClick={() => navigate("finance")}>Open Haven Money</button>
   </section>;
 }
 

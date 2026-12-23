@@ -234,7 +234,7 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
       <div><h2>Management</h2><small>{management ? management.pending + " pending manager review · " + management.owner + " awaiting Owner" : "Approval counts unavailable"}</small></div>
       <button className="si-button" onClick={() => open("exceptions")}>Review exceptions</button>
       <div><h2>Accounting</h2><small>{accounting ? pesos(accounting.outstanding) + " outstanding · " + pesos(accounting.refunds) + " refunded" : "Financial summary unavailable"}</small></div>
-      <button className="si-button" onClick={() => open("financial")}>Financial overview</button>
+      <button className="si-button" onClick={() => open("financial")}>Haven Money</button>
     </section>}
   </div>;
 }

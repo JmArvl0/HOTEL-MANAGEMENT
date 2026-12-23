@@ -4,7 +4,7 @@ import { useState, type KeyboardEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useRecords } from "@/components/ui/use-records";
-import { FolioDialog, fixTitle, PayBar, peso, signedPeso, standing } from "@/components/folios/folio-dialog";
+import { day, FolioDialog, fixTitle, PayBar, peso, placeOf, signedPeso, standing, stayText } from "@/components/folios/folio-dialog";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { addUp, folioTone, isDue, isSettled, type Folio, type FolioDesk, type FolioWhen } from "@/lib/folios";
 import "@/components/manager/staff-inbox.css";
@@ -19,18 +19,6 @@ const URL = "/api/manager/folios", PAGE = 25, ROW = 12, TABS = ["Departures", "L
 const GROUPS: [FolioWhen, string][] = [["left", "Already left"], ["today", "Leaves today"], ["tomorrow", "Leaves tomorrow"], ["later", "Staying longer"], ["closed", "Cancelled or no-show"]];
 const VIEWS: [string, string, (folio: Folio) => boolean][] = [["due", "Balance due", isDue], ["credit", "Guest credit", folio => folio.credit > 0], ["upcoming", "Not arrived", folio => folio.when === "upcoming"], ["fixed", "Corrected", folio => folio.fixes.length > 0],
   ["settled", "Settled", folio => isSettled(folio) && !folio.closed && folio.when !== "upcoming"], ["all", "All", () => true]];
-const day = (value: string) => new Date(value.length === 10 ? `${value}T00:00:00Z` : value).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: value.length === 10 ? "UTC" : "Asia/Manila" });
-const placeOf = (folio: Folio) => folio.room ? `Room ${folio.room}` : "No room yet";
-
-function stayText(folio: Folio) {
-  if (!folio.stay) return "Stay details not found";
-  const { status, checkIn, checkOut } = folio.stay;
-  if (status === "checked_out") return `Left, booked ${day(checkIn)} to ${day(checkOut)}`;
-  if (status === "cancelled") return "Cancelled booking";
-  if (status === "no_show") return `Did not arrive on ${day(checkIn)}`;
-  if (folio.when === "upcoming") return `Arrives ${day(checkIn)}, leaves ${day(checkOut)}`;
-  return folio.overstay ? `Was due to leave ${day(checkOut)}` : `${folio.when === "today" ? "Leaves today" : folio.when === "tomorrow" ? "Leaves tomorrow" : `Leaves ${day(checkOut)}`}, arrived ${day(checkIn)}`;
-}
 function headline(folio: Folio) {
   const amount = peso(folio.due);
   if (folio.when === "closed") return `${folio.guest} still owes ${amount} on a ${folio.stay?.status === "no_show" ? "missed" : "cancelled"} booking`;

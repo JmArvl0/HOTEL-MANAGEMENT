@@ -19,7 +19,11 @@ vi.mock("@/lib/supabase", async () => {
   } } };
 });
 
-const { AI_TOOLS, aiToolDeclarations, executeAiTool } = await import("@/lib/ai/tools");
+vi.mock("@/lib/analytics/data", async (load) => ({ ...(await load<typeof import("@/lib/analytics/data")>()) }));
+
+const { AI_TOOLS, aiToolDeclarations, executeAiTool, openRepairCount } = await import("@/lib/ai/tools");
+const { buildBriefInput } = await import("@/lib/ai/brief");
+const analytics = await import("@/lib/analytics/data");
 
 const TODAY = hotelToday();
 // A guest PII marker planted in the fixture rows: if any tool output ever
@@ -96,6 +100,19 @@ describe("tool payloads — aggregated, PII-free", () => {
     const output = await executeAiTool("getOperationalSummary");
     expect(output).toMatchObject({ occupiedNow: 1, arrivalsToday: 1, openMaintenance: 0 });
     expect(JSON.stringify(output)).not.toContain(PII_MARKER);
+  });
+
+  it("counts open repairs by one rule in the summary and the brief", async () => {
+    // Every status the database allows. Fixed, closed and cancelled work is not open.
+    const statuses = ["open", "assigned", "in_progress", "waiting_parts", "deferred", "resolved", "completed", "cancelled"];
+    const orders = statuses.map((status, index) => ({ id: `order-${index}`, status }));
+    fake.db.maintenance_orders = orders;
+    expect(await openRepairCount()).toBe(5);
+    // The analytics read uses a filter this fake cannot apply, so give it no history.
+    vi.spyOn(analytics, "getAnalyticsInputs").mockResolvedValue({ today: TODAY, reservations: [], rooms: [], tasks: [], orders: [], inventoryItems: [], movements: [], inspectionRequired: true, databaseMode: "supabase" });
+    expect(await executeAiTool("getOperationalSummary")).toMatchObject({ openMaintenance: 5 });
+    expect((await buildBriefInput()).operational.openMaintenanceOrders).toBe(5);
+    vi.restoreAllMocks();
   });
 
   it("getGuestRequestSummary aggregates open requests by department and escalation", async () => {

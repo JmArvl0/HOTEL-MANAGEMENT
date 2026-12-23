@@ -59,7 +59,7 @@ describe("Owner authority hierarchy", () => {
     expect(page).toContain('session.user.role === "owner"');
     expect(page).toContain("OwnerDashboardClient");
     expect(ownerDashboard).toContain('["overview", "Dashboard",');
-    expect(ownerDashboard).toContain("Financial Overview");
+    expect(ownerDashboard).toContain("Haven Money");
     expect(ownerDashboard).toContain("Admin Governance");
     expect(ownerDashboard).not.toContain("Mark repaired");
   });
