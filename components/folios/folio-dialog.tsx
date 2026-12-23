@@ -20,6 +20,7 @@ export function stayText(folio: Folio) {
   if (status === "checked_out") return `Left, booked ${day(checkIn)} to ${day(checkOut)}`;
   if (status === "cancelled") return "Cancelled booking";
   if (status === "no_show") return `Did not arrive on ${day(checkIn)}`;
+  if (folio.missed) return `Was due to arrive ${day(checkIn)}, booked until ${day(checkOut)}`;
   if (folio.when === "upcoming") return `Arrives ${day(checkIn)}, leaves ${day(checkOut)}`;
   return folio.overstay ? `Was due to leave ${day(checkOut)}` : `${folio.when === "today" ? "Leaves today" : folio.when === "tomorrow" ? "Leaves tomorrow" : `Leaves ${day(checkOut)}`}, arrived ${day(checkIn)}`;
 }

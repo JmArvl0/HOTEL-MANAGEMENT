@@ -4,6 +4,7 @@ import { hotelToday } from "./booking";
 import { activeApprovals, careStatuses, maintenanceStatuses, requestStatuses } from "./operating-workload";
 import type { OwnerContext } from "./owner-route";
 import { oversightSnapshot, type OperatingInput, type OversightData } from "./owner-oversight";
+import { owedOn, type OpenBalance } from "./folios";
 import { readAllRows } from "./read-all-rows";
 
 type Client = OwnerContext["client"];
@@ -12,10 +13,10 @@ type Client = OwnerContext["client"];
 // must not hide room or guest-service issues.
 async function accountingSummary(db: Client) {
   const [balances, refunds] = await Promise.all([
-    readAllRows<{ balance: number }>(() => db.from("invoices").select("id,balance").or("balance.gt.0,credit_balance.gt.0")),
+    readAllRows<OpenBalance>(() => db.from("invoices").select("id,balance,settled:terminal_settlement->>kind,reservations(status),folio_charges(amount),financial_adjustments(direction,amount)").gt("balance", 0).returns<OpenBalance[]>()),
     readAllRows<Record<string, unknown>>(() => db.from("payments").select("id,status,purpose,amount").eq("status", "paid").eq("purpose", "refund")),
   ]);
-  return { outstanding: balances.reduce((sum, row) => sum + Number(row.balance ?? 0), 0), refunds: summarizeCollections(refunds).refundsIssued };
+  return { outstanding: balances.reduce((sum, row) => sum + owedOn(row), 0), refunds: summarizeCollections(refunds).refundsIssued };
 }
 
 async function managementSummary(db: Client) {

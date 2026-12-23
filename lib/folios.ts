@@ -7,13 +7,14 @@ export type FolioCharge = { id: string; name: string; amount: number; removed: n
 export type FolioFix = { id: string; kind: string; amount: number; reason: string; at: string; chargeId: string | null };
 export type Folio = {
   id: string; reservationId: string; guest: string; room: string | null; when: FolioWhen; stay: { status: string; checkIn: string; checkOut: string } | null;
-  overstay: boolean; closed: boolean; booking: number; charges: FolioCharge[]; nights: RoomNight[]; fixes: FolioFix[]; total: number; paid: number; due: number; credit: number;
+  /** The arrival date passed and the guest is still not checked in. */ missed: boolean;
+  overstay: boolean; closed: boolean; booking: number; released: number; charges: FolioCharge[]; nights: RoomNight[]; fixes: FolioFix[]; total: number; paid: number; due: number; credit: number;
 };
 export type FolioDesk = { today: string; assigned: boolean; limit: number; folios: Folio[] };
 
 type Money = number | string | null;
 export type FolioSource = {
-  invoices: { id: string; reservation_id: string; guest_name: string | null; amount: Money; paid: Money; balance: Money; credit_balance: Money; status: string }[];
+  invoices: { id: string; reservation_id: string; guest_name: string | null; amount: Money; paid: Money; balance: Money; credit_balance: Money; status: string; settled?: string | null }[];
   stays: { id: string; status: string; check_in: string; check_out: string; room_number: string | null }[];
   charges: { id: string; invoice_id: string; description: string; amount: Money }[];
   adjustments: { id: string; invoice_id: string; transaction_type: string; direction: string; amount: Money; reason: string | null; source_charge_id: string | null; created_at: string }[];
@@ -34,6 +35,24 @@ export function whenOf(stay: { status: string; check_out: string } | undefined, 
   return stay.check_out === tomorrow ? "tomorrow" : "later";
 }
 
+/** The room charge a cancelled or missed booking no longer owes, in centavos.
+ * Cancelling settles the folio: the unused booking is released and any fee is added, and that amount stands.
+ * An online checkout that was abandoned or expired cancels the booking without settling its folio,
+ * so only what was charged on top of the booking is still money to collect. */
+function releasedOf(balance: number, over: boolean, settled: unknown, added: number) {
+  return over && !settled ? balance - Math.min(balance, Math.max(added, 0)) : 0;
+}
+const signed = (row: { direction: string; amount: Money }) => row.direction === "credit" ? -cents(row.amount) : cents(row.amount);
+const addedTo = (charges: { amount: Money }[], fixes: Parameters<typeof signed>[0][]) =>
+  charges.reduce((sum, row) => sum + cents(row.amount), 0) + fixes.reduce((sum, row) => sum + signed(row), 0);
+
+/** An invoice read with its stay, for a total that must agree with the folios. */
+export type OpenBalance = { balance: Money; settled: string | null; reservations: { status: string } | null;
+  folio_charges: { amount: Money }[]; financial_adjustments: Parameters<typeof signed>[0][] };
+/** What is still money to collect on one invoice, in pesos. */
+export const owedOn = (row: OpenBalance) => pesos(cents(row.balance) - releasedOf(cents(row.balance),
+  ["cancelled", "no_show"].includes(row.reservations?.status ?? ""), row.settled, addedTo(row.folio_charges, row.financial_adjustments)));
+
 export function buildFolios(source: FolioSource, today: string): Folio[] {
   const stays = new Map(source.stays.map(stay => [stay.id, stay]));
   const group = <T extends { invoice_id: string }>(rows: T[]) => { const map = new Map<string, T[]>(); for (const row of rows) map.set(row.invoice_id, [...map.get(row.invoice_id) ?? [], row]); return map; };
@@ -41,19 +60,20 @@ export function buildFolios(source: FolioSource, today: string): Folio[] {
   const chargesBy = group(source.charges), fixesBy = group(source.adjustments);
   const folios = source.invoices.map((invoice): Folio => {
     const stay = stays.get(invoice.reservation_id), adjustments = fixesBy.get(invoice.id) ?? [], charges = chargesBy.get(invoice.id) ?? [];
-    const signed = (row: FolioSource["adjustments"][number]) => row.direction === "credit" ? -cents(row.amount) : cents(row.amount);
-    const added = charges.reduce((sum, row) => sum + cents(row.amount), 0) + adjustments.reduce((sum, row) => sum + signed(row), 0);
+    const added = addedTo(charges, adjustments);
+    const when = whenOf(stay, today), released = releasedOf(cents(invoice.balance), when === "closed", invoice.settled, added), due = cents(invoice.balance) - released;
     return {
-      id: invoice.id, reservationId: invoice.reservation_id, guest: invoice.guest_name || "Guest", room: stay?.room_number ?? null, when: whenOf(stay, today),
+      id: invoice.id, reservationId: invoice.reservation_id, guest: invoice.guest_name || "Guest", room: stay?.room_number ?? null, when,
       stay: stay ? { status: stay.status, checkIn: stay.check_in, checkOut: stay.check_out } : null,
-      overstay: stay?.status === "checked_in" && stay.check_out < today, closed: invoice.status === "cancelled",
+      missed: when === "upcoming" && stay!.check_in < today,
+      overstay: stay?.status === "checked_in" && stay.check_out < today, closed: due === 0 && (invoice.status === "cancelled" || released > 0),
       // What the booking itself costs: the stored total without later charges and corrections.
-      booking: pesos(cents(invoice.amount) - added),
+      released: pesos(released), booking: pesos(cents(invoice.amount) - released - added),
       charges: charges.map(row => ({ id: row.id, name: row.description, amount: pesos(cents(row.amount)),
         removed: pesos(adjustments.filter(fix => fix.source_charge_id === row.id && fix.transaction_type === "reversal").reduce((sum, fix) => sum + cents(fix.amount), 0)) })),
       nights: toRoomNights(nightsBy.get(invoice.reservation_id) ?? []),
       fixes: adjustments.map(row => ({ id: row.id, kind: row.transaction_type, amount: pesos(signed(row)), reason: row.reason ?? "", at: row.created_at, chargeId: row.source_charge_id })),
-      total: pesos(cents(invoice.amount)), paid: pesos(cents(invoice.paid) + cents(invoice.credit_balance)), due: pesos(cents(invoice.balance)), credit: pesos(cents(invoice.credit_balance)),
+      total: pesos(cents(invoice.amount) - released), paid: pesos(cents(invoice.paid) + cents(invoice.credit_balance)), due: pesos(due), credit: pesos(cents(invoice.credit_balance)),
     };
   });
   const open = (folio: Folio) => folio.due ? 0 : folio.credit ? 1 : 2;
@@ -68,7 +88,7 @@ export const addUp = (folios: Folio[], key: "due" | "credit") => pesos(folios.re
 
 export type FixKind = "charge" | "credit" | "add" | "off";
 export const chargeLeft = (charge: FolioCharge) => pesos(Math.max(cents(charge.amount) - cents(charge.removed), 0));
-export const fixKinds = (folio: Folio): FixKind[] => folio.closed ? [] : [
+export const fixKinds = (folio: Folio): FixKind[] => folio.closed || folio.released ? [] : [
   ...(folio.total > 0 && folio.charges.some(charge => chargeLeft(charge) > 0) ? ["charge" as const] : []), ...(folio.total > 0 ? ["credit" as const] : []), "add", ...(folio.due > 0 ? ["off" as const] : [])];
 
 /** Reads "1,250.50". Anything that is not a plain peso amount is null. */

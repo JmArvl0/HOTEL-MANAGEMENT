@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceAfter, buildFolios, fixKinds, fixRequest, folioTone, isDue, mostFor, readAmount, whenOf, type FolioSource } from "@/lib/folios";
+import { balanceAfter, buildFolios, fixKinds, fixRequest, folioTone, isDue, mostFor, owedOn, readAmount, whenOf, type FolioSource } from "@/lib/folios";
 
 const today = "2026-12-22";
 const stay = (id: string, status: string, check_out: string, room_number: string | null = "508") => ({ id, status, check_in: "2026-12-19", check_out, room_number });
@@ -53,6 +53,37 @@ describe("folio rules", () => {
     expect(fixKinds(closed)).toEqual([]);
     expect(fixRequest(due, "off", 100, "Agreed", "").body).toMatchObject({ transactionType: "write_off", direction: "credit" });
     expect(fixRequest(due, "charge", 100, "Twice", "c-1").url).toBe("/api/accounting/charges/c-1/reverse");
+  });
+  it("asks nothing for the room of a booking cancelled before it was settled", () => {
+    const [folio] = buildFolios(source({ invoices: [invoice("a", 96000, 0, 0, "unpaid")], stays: [stay("a", "cancelled", today)] }), today);
+    expect(folio).toMatchObject({ due: 0, total: 0, booking: 0, released: 96000, closed: true });
+    expect([isDue(folio), folioTone(folio), fixKinds(folio)]).toEqual([false, "ok", []]);
+  });
+  it("still asks for a cancellation or no-show fee", () => {
+    for (const status of ["cancelled", "no_show"]) {
+      const [folio] = buildFolios(source({ invoices: [{ ...invoice("a", 1500, 0, 0, "unpaid"), settled: status }], stays: [stay("a", status, today)] }), today);
+      expect(folio, status).toMatchObject({ due: 1500, total: 1500, released: 0, closed: false });
+      expect(isDue(folio)).toBe(true);
+    }
+  });
+  it("still asks for charges added to a booking that was cancelled without settling", () => {
+    const rows = { invoices: [invoice("a", 10480, 0, 0, "unpaid")], stays: [stay("a", "cancelled", today)], charges: [{ id: "c", invoice_id: "I-a", description: "Laundry", amount: "480" }] };
+    const [folio] = buildFolios(source(rows), today);
+    expect(folio).toMatchObject({ due: 480, total: 480, booking: 0, closed: false });
+    const [removed] = buildFolios(source({ ...rows, invoices: [invoice("a", 10000, 0, 0, "unpaid")], adjustments: [{ id: "x", invoice_id: "I-a", transaction_type: "reversal", direction: "credit", amount: "480", reason: "Twice", source_charge_id: "c", created_at: "2026-12-22T01:00:00Z" }] }), today);
+    expect(removed.due).toBe(0);
+  });
+  it("adds up the same money to collect outside the folios", () => {
+    const row = { balance: "10480", settled: null, reservations: { status: "cancelled" }, folio_charges: [{ amount: "480" }], financial_adjustments: [] };
+    expect(owedOn(row)).toBe(480);
+    expect(owedOn({ ...row, settled: "cancelled" })).toBe(10480);
+    expect(owedOn({ ...row, reservations: { status: "checked_out" } })).toBe(10480);
+  });
+  it("marks a booking whose arrival date passed without collecting on it", () => {
+    const early = (check_in: string) => buildFolios(source({ invoices: [invoice("a", 1000, 0)], stays: [{ ...stay("a", "confirmed", "2026-12-30"), check_in }] }), today)[0];
+    expect(early("2026-12-21")).toMatchObject({ missed: true, when: "upcoming" });
+    expect(isDue(early("2026-12-21"))).toBe(false);
+    expect(early(today).missed).toBe(false);
   });
   it("reads peso amounts and refuses anything else", () => {
     expect(["1,250.50", " 480 ", "0", "-5", "1.234", "abc", ""].map(readAmount)).toEqual([1250.5, 480, null, null, null, null, null]);

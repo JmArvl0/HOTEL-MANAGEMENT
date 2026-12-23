@@ -18,7 +18,7 @@ type Line = { key: string; name: string; small: string; middle: string; value: R
 
 function linesOf(kind: Kind, { folios, payments, openDrawers, drawers, checks, documents }: OwnerMoney): Line[] {
   if (kind === "bills") return folios.map(folio => ({ key: folio.id, name: folio.guest, small: `${placeOf(folio)}. ${stayText(folio)}`, tone: folio.due && !isDue(folio) ? undefined : folioTone(folio), find: folio.reservationId, open: { kind: "bill", row: folio },
-    middle: folio.closed ? "Cancelled bill" : folio.due ? isDue(folio) ? "To collect" : "Not due until arrival" : folio.credit ? "Paid extra" : "Paid in full", value: peso(folio.due || folio.credit) }));
+    middle: folio.closed ? "Cancelled bill" : folio.due ? isDue(folio) ? "To collect" : folio.missed ? "Arrival date passed, not checked in" : "Not due until arrival" : folio.credit ? "Paid extra" : "Paid in full", value: peso(folio.due || folio.credit) }));
   if (kind === "payments") return payments.map(row => ({ key: row.id, name: row.guest, small: [dateOf(row.at), row.booking && `booking ${row.booking}`].filter(Boolean).join(", "), find: row.reference,
     middle: [words(row.purpose), methodName(row.method), row.status !== "paid" && `not settled, ${words(row.status).toLowerCase()}`].filter(Boolean).join(", "), value: `${row.purpose === "refund" ? "-" : ""}${peso(row.amount)}` }));
   if (kind === "drawers") return [

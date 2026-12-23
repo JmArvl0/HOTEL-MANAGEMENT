@@ -9,7 +9,7 @@ export async function loadFolioDesk(db: NonNullable<typeof supabase>, actorId: s
   const all = <T>(table: string, fields: string) => readAllRows<T>(() => db.from(table).select(fields).returns<T[]>());
   const [policy, invoices, stays, charges, adjustments, nights] = await Promise.all([
     db.from("hotel_operational_policies").select("hotel_timezone,day_close_primary_id,day_close_backup_id,manager_correction_limit").eq("key", "default").single(),
-    all<FolioSource["invoices"][number]>("invoices", "id,reservation_id,guest_name,amount,paid,balance,credit_balance,status"),
+    all<FolioSource["invoices"][number]>("invoices", "id,reservation_id,guest_name,amount,paid,balance,credit_balance,status,settled:terminal_settlement->>kind"),
     all<FolioSource["stays"][number]>("reservations", "id,status,check_in,check_out,room_number"),
     all<FolioSource["charges"][number]>("folio_charges", "id,invoice_id,description,amount"),
     all<FolioSource["adjustments"][number]>("financial_adjustments", "id,invoice_id,transaction_type,direction,amount,reason,source_charge_id,created_at"),

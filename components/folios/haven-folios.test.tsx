@@ -5,8 +5,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import HavenFolios from "@/components/folios/haven-folios";
 import type { Folio, FolioDesk } from "@/lib/folios";
 
-const base: Folio = { id: "I-1", reservationId: "R-1", guest: "Mateo Reyes", room: "508", when: "today", stay: { status: "checked_in", checkIn: "2026-12-19", checkOut: "2026-12-22" }, overstay: false, closed: false,
-  booking: 13500, charges: [{ id: "c-1", name: "Laundry", amount: 480, removed: 0 }], nights: [{ date: "2026-12-19", amount: 4500 }, { date: "2026-12-20", amount: 4500 }], fixes: [], total: 13980, paid: 10000, due: 3980, credit: 0 };
+const base: Folio = { id: "I-1", reservationId: "R-1", guest: "Mateo Reyes", room: "508", when: "today", stay: { status: "checked_in", checkIn: "2026-12-19", checkOut: "2026-12-22" }, missed: false, overstay: false, closed: false,
+  released: 0, booking: 13500, charges: [{ id: "c-1", name: "Laundry", amount: 480, removed: 0 }], nights: [{ date: "2026-12-19", amount: 4500 }, { date: "2026-12-20", amount: 4500 }], fixes: [], total: 13980, paid: 10000, due: 3980, credit: 0 };
 let desk: FolioDesk | null, refuse: { error: string } | null, posts: { url: string; body: Record<string, unknown> }[];
 
 beforeEach(() => {
