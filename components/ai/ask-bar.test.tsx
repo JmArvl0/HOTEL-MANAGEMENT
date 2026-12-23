@@ -1,0 +1,100 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import AskBar from "./ask-bar";
+import type { AttentionItem } from "@/lib/ai/attention";
+
+const at = "2026-12-23T01:00:00.000Z", later = "2099-01-01T00:00:00.000Z";
+const item = (id: string, fact: string, change: Partial<AttentionItem> = {}): AttentionItem => ({ id, mark: `${id}-1`, tone: "bad", verb: "Review", fact, context: "Yesterday's cash shift", lines: [["Expected cash", "₱12,500"]], next: "Save the reason.", source: "Closed cash shifts", place: "financial", at, ...change });
+const cash = item("cash", "₱500 short"), rate = item("rates", "₱5,300 Deluxe rate", { verb: "Approve", place: "room_types", context: "Sat, Dec 26" });
+let list: { items: AttentionItem[]; missed: string[]; at: string } | null, asked: { question: string; history: unknown[] }[], reply: () => Response;
+const onOpen = vi.fn();
+
+beforeEach(() => {
+  window.localStorage.clear(); onOpen.mockReset(); asked = [];
+  list = { items: [cash, rate], missed: [], at };
+  reply = () => Response.json({ data: { answer: "### Revenue is ₱32,500 lower\n\nFewer rooms were sold." }, toolCalls: ["getBusinessPerformance", "getRevenueForecast"], failedToolCalls: [], readAt: at });
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url).includes("/api/ai/attention")) return list ? Response.json({ data: list }) : Response.json({ error: "down" }, { status: 503 });
+    asked.push(JSON.parse(String(init?.body)));
+    return reply();
+  }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+const NAMES: Record<string, string> = { financial: "Haven Money", room_types: "Room Types & Photos", overview: "Dashboard", insights: "Predictive Analytics" };
+const show = (login = "1") => render(<AskBar role="owner" userId="owner-1" login={login} pageName={place => NAMES[place]} onOpen={onOpen} />);
+const summary = () => screen.findByRole("status", { name: "HAVEN AI summary" });
+const field = () => screen.getByRole("textbox", { name: "Ask HAVEN AI" });
+
+it("shows the summary once for each sign-in", async () => {
+  const first = show();
+  expect(within(await summary()).getByRole("heading").textContent).toBe("2 things need you today");
+  first.unmount(); show();
+  await screen.findByRole("button", { name: /Open HAVEN AI. 2 things/ });
+  expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
+  cleanup(); show("2");
+  await summary();
+});
+
+it("keeps an opened item on the list, and opens its page", async () => {
+  show();
+  fireEvent.click(within(await summary()).getByRole("button", { name: /₱500 short/ }));
+  const talk = screen.getByRole("region", { name: "HAVEN AI" });
+  expect(within(talk).getByText("₱12,500")).toBeTruthy();
+  expect(within(talk).getByRole("button", { name: /₱500 short/ }).getAttribute("data-opened")).toBe("true");
+  expect(within(talk).getByRole("button", { name: /Deluxe rate/ }).getAttribute("data-opened")).toBeNull();
+  expect(asked).toEqual([]);
+  fireEvent.click(within(talk).getByRole("button", { name: "Open Haven Money" }));
+  expect(onOpen).toHaveBeenCalledWith("financial");
+  expect(screen.queryByRole("region", { name: "HAVEN AI" })).toBeNull();
+});
+
+it("says done and drops the count when the record is settled", async () => {
+  show();
+  fireEvent.click(within(await summary()).getByRole("button", { name: /₱500 short/ }));
+  fireEvent.keyDown(document, { key: "Escape" });
+  list = { items: [rate], missed: [], at: later };
+  fireEvent.click(screen.getByRole("button", { name: /Open HAVEN AI/ }));
+  await screen.findByRole("heading", { name: "1 thing needs you today" });
+  expect(screen.getByText("Done. This is no longer on your list.")).toBeTruthy();
+});
+
+it("hides an item for later and brings it back with undo", async () => {
+  show();
+  fireEvent.click(within(await summary()).getByRole("button", { name: /₱500 short/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Remind me later" }));
+  expect(screen.getByRole("heading", { name: "1 thing needs you today" })).toBeTruthy();
+  expect(screen.getByText(/Hidden until/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+  expect(screen.getByRole("heading", { name: "2 things need you today" })).toBeTruthy();
+});
+
+it("answers with its sources and the right pages, and sends the earlier turns", async () => {
+  show();
+  fireEvent.click(within(await summary()).getByRole("button", { name: /₱500 short/ }));
+  fireEvent.click(screen.getByRole("button", { name: "How is revenue this month?" }));
+  await screen.findByRole("heading", { name: "Revenue is ₱32,500 lower" });
+  expect(screen.getByText(/From Business results, Revenue forecast/).textContent).toContain("Written by AI");
+  expect(screen.getByRole("button", { name: "Open Dashboard" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Open Predictive Analytics" })).toBeTruthy();
+  expect(asked[0].history).toHaveLength(2);
+  expect(JSON.stringify(asked[0])).not.toContain("12,500");
+  fireEvent.change(field(), { target: { value: "Why?" } });
+  fireEvent.submit(field().closest("form")!);
+  await waitFor(() => expect(asked).toHaveLength(2));
+  expect(asked[1].history).toHaveLength(4);
+});
+
+it("keeps the question when AI fails, and never calls a failed read clear", async () => {
+  list = null; reply = () => Response.json({ data: null });
+  show();
+  await act(async () => { await Promise.resolve(); });
+  fireEvent.change(field(), { target: { value: "How is the cash?" } });
+  await screen.findByRole("heading", { name: "Your list could not be checked" });
+  fireEvent.submit(field().closest("form")!);
+  expect((await screen.findByRole("alert")).textContent).toContain("HAVEN AI could not answer.");
+  reply = () => Response.json({ data: { answer: "Fine." }, toolCalls: [] });
+  fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+  await screen.findByText("Fine.");
+  expect(screen.queryByText("Nothing needs you right now")).toBeNull();
+});

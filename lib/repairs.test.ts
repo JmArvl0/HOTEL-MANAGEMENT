@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ageText, nextAction, otherActions, raiseChoices, sortRepairs, stepsDone, whyNow, type Repair } from "@/lib/repairs";
+import { isUnchecked, UNCHECKED_REASON, ageText, nextAction, otherActions, raiseChoices, sortRepairs, stepsDone, whyNow, type Repair } from "@/lib/repairs";
 
 const repair = (overrides: Partial<Repair> = {}): Repair => ({
   id: "MO-1", room_number: "508", target_label: null, issue: "Air conditioning is not cooling", category: "Air conditioning", priority: "normal", severity: null, status: "open",
@@ -61,5 +62,15 @@ describe("repair order", () => {
   it("counts age in hotel days", () => {
     expect(ageText(repair({ created_at: "2026-12-21T15:59:00Z" }), Date.parse("2026-12-21T16:01:00Z"))).toBe("open 1 day");
     expect(ageText(repair({ created_at: "2026-12-21T16:00:00Z" }), Date.parse("2026-12-22T10:00:00Z"))).toBe("reported today");
+  });
+
+  it("never offers to cancel a report that blocks a room, and knows when nobody checked it", () => {
+    const blocked = repair({ status: "open", assigned_user_id: null, serviceability_impact: "blocked", serviceability_reason: UNCHECKED_REASON });
+    expect(otherActions(blocked, "maintenance", "me")).toEqual([]);
+    expect(otherActions({ ...blocked, status: "deferred", assigned_user_id: "me" }, "maintenance", "me")).toEqual(["progress"]);
+    expect(otherActions({ ...blocked, serviceability_impact: "serviceable" }, "maintenance", "me")).toEqual(["cancel"]);
+    expect([isUnchecked(blocked), isUnchecked({ ...blocked, serviceability_reason: "Leak" })]).toEqual([true, false]);
+    const sql = readFileSync("supabase/migrations/20261223040000_serious_problem_blocks_room.sql", "utf8");
+    expect(sql).toContain(UNCHECKED_REASON);
   });
 });

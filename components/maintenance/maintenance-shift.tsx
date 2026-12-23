@@ -9,7 +9,7 @@ import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
 import type { MaintenanceHome } from "@/lib/maintenance-home";
-import { ageText, blocksRoom, isFinished, isWaiting, nextAction, placeOf, priorityOf, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
+import { ageText, blocksRoom, isFinished, isUnchecked, isWaiting, nextAction, placeOf, priorityOf, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
 import { guestText, hotelDay } from "@/lib/shift-time";
 import "@/components/manager/staff-inbox.css";
 import "@/components/manager/staff-task-dialog.css";
@@ -56,7 +56,7 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
     if (order.status === "resolved") return { text: arrival ? `Fixed. ${arrival}` : "Fixed. Close it after your last check", tone: "good" };
     if (arrival) return { text: arrival, tone: "bad" };
     if (facts.get(order.id)?.occupied) return { text: "Guest is staying in the room", tone: "warn" };
-    if (blocksRoom(order)) return { text: order.room_number ? "Room cannot be sold until this is fixed" : "Cannot be used until this is fixed", tone: "bad" };
+    if (blocksRoom(order)) return { text: isUnchecked(order) ? "Room is blocked until you check it" : order.room_number ? "Room cannot be sold until this is fixed" : "Cannot be used until this is fixed", tone: "bad" };
     return { text: !order.room_number ? "Shared area" : home ? "No guest waiting for this room" : "Guests not checked" };
   };
 

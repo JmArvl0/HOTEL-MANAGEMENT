@@ -3,7 +3,7 @@ import { roomTypeOccupancy, type RoomTypeNight } from "./room-type-occupancy";
 import type { DataQuality, ReservationLike } from "./types";
 
 export const MAX_RATE_PROPOSALS = 50;
-export const DYNAMIC_PRICING_MODEL_VERSION = "dynamic-pricing-v3";
+export const DYNAMIC_PRICING_MODEL_VERSION = "dynamic-pricing-v4";
 
 export type DemandTier = "low" | "moderate" | "high";
 export type OccupancyBasis = "fact" | "prediction";
@@ -51,6 +51,8 @@ export interface DynamicPricingInput {
   roomTypes: RoomTypePricingInput[];
   /** Occupancy per room type and night. Without it every type uses the hotel figure. */
   roomTypeNights?: readonly RoomTypeNight[];
+  /** Kinds of change that earned less than similar nights before (see price-changes.ts). They become half as large. */
+  softened?: { raise: boolean; cut: boolean };
   /** ISO timestamp. Injected so the pure engine remains deterministic in tests and snapshots. */
   now: string;
 }
@@ -137,11 +139,14 @@ export function calculateDynamicRateRecommendations(input: DynamicPricingInput):
       const sellingCents = money(roomType.sellingRates?.[day.date] ?? roomType.baseRate);
       if (sellingCents <= 0) continue;
       const demand = demandAdjustment(projectedOccupancy, bookingPace, day.date);
-      const unconstrained = Math.round((baseCents * (100 + demand.percent)) / 100);
+      const soften = demand.percent > 0 ? input.softened?.raise : demand.percent < 0 ? input.softened?.cut : false;
+      const percent = soften ? Math.round(demand.percent / 2) : demand.percent;
+      const unconstrained = Math.round((baseCents * (100 + percent)) / 100);
       const recommendedCents = clamp(unconstrained, safeFloor, safeCeiling);
       const boundApplied: RateBound = recommendedCents === unconstrained ? null : recommendedCents === safeFloor ? "floor" : "ceiling";
       const percentageChange = Math.round((((recommendedCents - sellingCents) / sellingCents) * 100) * 10) / 10;
       const signedChange = `${percentageChange >= 0 ? "+" : ""}${percentageChange}%`;
+      const learnedNote = soften ? ` Halved because past ${demand.percent > 0 ? "raises" : "cuts"} earned less than similar nights.` : "";
       const boundNote = boundApplied ? ` The ${boundApplied} bound limited the recommendation.` : "";
 
       recommendations.push({
@@ -155,7 +160,7 @@ export function calculateDynamicRateRecommendations(input: DynamicPricingInput):
         recommendedRate: fromCents(recommendedCents),
         percentageChange,
         demandTier: demand.tier,
-        reasoning: `${signedChange} vs the current selling rate. Uses ${projectedOccupancy}% ${occupancyBasis === "fact" ? "already booked" : "expected"} ${demand.dayLabel} occupancy ${own ? `for ${roomType.name} (${own.booked} of ${own.rooms} booked)` : "for the whole hotel"} and ${pacePhrase(bookingPace)}.${boundNote}`,
+        reasoning: `${signedChange} vs the current selling rate. Uses ${projectedOccupancy}% ${occupancyBasis === "fact" ? "already booked" : "expected"} ${demand.dayLabel} occupancy ${own ? `for ${roomType.name} (${own.booked} of ${own.rooms} booked)` : "for the whole hotel"} and ${pacePhrase(bookingPace)}.${learnedNote}${boundNote}`,
         bookingPace,
         confidence: day.dataQuality,
         occupancyBasis,

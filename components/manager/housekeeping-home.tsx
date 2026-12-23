@@ -12,7 +12,7 @@ import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
 import { userMessage } from "@/lib/errors";
 import type { ArrivalsToday } from "@/lib/housekeeping-arrivals";
 import { comeBackLater, failedInspections, homeTime, lowSupplies, myGuestRequests, priorityReasons, roomLook, withRequestProgress, type RoomLook } from "@/lib/housekeeping-home";
-import { inspectionWaitsForGuest, isAwaitingInspection } from "@/lib/housekeeping-queue";
+import { isAwaitingInspection } from "@/lib/housekeeping-queue";
 import { clockText, hotelDay, timeOf, untilText } from "@/lib/shift-time";
 import type { RecordItem } from "@/lib/types";
 import "@/components/manager/staff-task-dialog.css";
@@ -22,7 +22,7 @@ import "@/components/maintenance/haven-repairs.css";
 import "./housekeeping-home.css";
 
 const LOOK: Record<RoomLook, { text: string; icon: LucideIcon }> = {
-  dirty: { text: "Needs cleaning", icon: BedDouble }, cleaning: { text: "Being cleaned", icon: Sparkles }, inspect: { text: "Needs a check", icon: Search },
+  dirty: { text: "Needs cleaning", icon: BedDouble }, cleaning: { text: "Being cleaned", icon: Sparkles }, inspect: { text: "Manager checks it", icon: Search },
   ready: { text: "Ready", icon: Check }, held: { text: "With Maintenance", icon: Wrench }, guest: { text: "Guest staying", icon: DoorOpen },
 };
 const TONE = { overdue: "bad", attention: "warn", info: undefined } as const;
@@ -35,17 +35,16 @@ const isRequest = (task: RecordItem) => task.task_type === "guest_request";
 const isStay = (task: RecordItem) => task.task_type === "stayover_cleaning";
 const resting = (task: RecordItem) => task.dnd_active === true && isStay(task);
 const workable = (task: RecordItem) => task.task_type !== "inspection" && !task.maintenance_blocked && !resting(task);
-const short = (label: string) => label.replace(/ (complete|replenished)$/, "");
-const jobText = (task: RecordItem, request?: RecordItem) => isRequest(task) ? String(request?.request ?? "Guest request") : isAwaitingInspection(task) ? "Check the finished room"
+const jobText = (task: RecordItem, request?: RecordItem) => isRequest(task) ? String(request?.request ?? "Guest request") : isAwaitingInspection(task) ? "The Manager checks the room"
   : task.task_type === "reclean" ? "Clean it again" : isStay(task) ? "Clean while the guest stays" : task.task_type === "checkout_cleaning" ? "Clean after checkout"
     : String(task.task || task.task_type || "Room care").replaceAll("_", " ").replace(/^./, first => first.toUpperCase());
 const onHold = (task: RecordItem) => task.maintenance_blocked ? "Maintenance must finish the repair before this room can be released."
-  : isAwaitingInspection(task) && inspectionWaitsForGuest(task.room_status) ? "The room is occupied or reserved, so its check has to wait."
+  : isAwaitingInspection(task) ? "It had a serious repair, so the Manager checks it before a guest stays."
     : resting(task) && task.status !== "completed" ? "Front Desk clears Do Not Disturb before this room can be cleaned." : "";
 
 type Data = { tasks: RecordItem[]; rooms: RecordItem[] };
-type SheetKind = "room" | "finish" | "fail" | "report" | "defer";
-type Step = "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance";
+type SheetKind = "room" | "finish" | "damage" | "report" | "defer";
+type Step = "assign" | "start" | "complete" | "defer" | "maintenance";
 
 async function post(url: string, body: Record<string, unknown>) {
   const response = await fetchPublic(url, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -78,10 +77,9 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
     return at && !Number.isNaN(at.getTime()) ? { ...task, next_arrival: hotelDay(at), next_arrival_time: at.toLocaleTimeString("en-GB", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }) } as RecordItem : task; };
   const order = (a: RecordItem, b: RecordItem) => Number(a.status === "deferred") - Number(b.status === "deferred") || queueTaskOrder(timed(a), timed(b));
   const started = list.filter(task => mine(task) && task.status === "in_progress" && doable(task)).sort(order);
-  const toCheck = list.filter(task => isAwaitingInspection(task) && !task.maintenance_blocked && !inspectionWaitsForGuest(task.room_status));
-  const queue = [...started, ...[...list.filter(task => mine(task) && isOpen(task) && doable(task)), ...toCheck.filter(task => !mine(task))].sort(order)];
+  const queue = [...started, ...list.filter(task => mine(task) && isOpen(task) && doable(task)).sort(order)];
   const free = list.filter(task => isOpen(task) && !task.assigned_user_id && !isRequest(task) && workable(task)).sort(order);
-  const line = [...queue, ...free, ...toCheck.filter(mine).sort(order)], current = line[0], next = line[1];
+  const line = [...queue, ...free], current = line[0], next = line[1];
 
   const reload = async () => { await Promise.all([tasks.reload(), rooms.reload(), requests.reload(), arrivals.reload()]); onChanged?.(); };
   const send = async (task: RecordItem, step: Step, payload: Record<string, unknown> = {}) => {
@@ -90,27 +88,22 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
     catch (problem) { void reload(); throw problem; }
     await reload();
   };
-  const show = (task: RecordItem, fields: Record<string, unknown>, housekeeping?: string) => (data: Data): Data => ({
-    tasks: data.tasks.map(item => item.id === task.id ? { ...item, ...fields } as RecordItem : item),
-    rooms: housekeeping ? data.rooms.map(item => String(item.number) === roomOf(task) ? { ...item, housekeeping } as RecordItem : item) : data.rooms,
+  const show = (task: RecordItem, fields: Record<string, unknown>) => (data: Data): Data => ({
+    ...data, tasks: data.tasks.map(item => item.id === task.id ? { ...item, ...fields } as RecordItem : item),
   });
+  const check = (task: RecordItem, key: keyof CleaningDraft, on: boolean) => setChecks(old => ({ ...old, [task.id]: { ...old[task.id], [key]: on } }));
   const save = (text: string, run: () => Promise<void>, done?: string) => { setSheet(null); void steps.save(text, run, done); };
+  const checked = (task: RecordItem) => roomChecklist.every(({ key }) => checks[task.id]?.[key]);
+  const checklistOf = (damage: boolean) => ({ checklist: { ...Object.fromEntries(roomChecklist.map(({ key }) => [key, true])), damage_found: damage } });
   function finish(task: RecordItem) {
-    if (isRequest(task)) return save(`${place(task)} request done`, () => send(task, "complete"), `${place(task)} done`);
-    const draft = checks[task.id] ?? {}, checklist = Object.fromEntries(roomChecklist.map(({ key }) => [key, Boolean(draft[key])]));
     setSheet(null);
-    void steps.hold(`${place(task)} finished`, { apply: show(task, { status: "completed", completed_at: new Date().toISOString() }, isStay(task) ? "clean" : "inspection"), run: () => send(task, "complete", { checklist }) }, `${place(task)} is clean`);
-  }
-  function pass(task: RecordItem) {
-    const idempotencyKey = crypto.randomUUID();
-    setSheet(null);
-    void steps.hold(`${place(task)} passed the check`, { apply: show(task, { inspection_status: "passed" }, "clean"), run: () => send(task, "inspect", { result: "passed", idempotencyKey }) }, `${place(task)} is ready`);
+    // Only the server knows if the room is ready or the Manager checks it first, so the room itself waits for the saved answer.
+    void steps.hold(`${place(task)} finished`, { apply: show(task, { status: "completed", completed_at: new Date().toISOString() }), run: () => send(task, "complete", checklistOf(false)) }, `${place(task)} is clean`);
   }
   const main = (task: RecordItem): { text: string; run: () => void } | null => {
-    if (isAwaitingInspection(task)) return onHold(task) ? null : { text: "Pass, room is ready", run: () => pass(task) };
-    if (!workable(task) || isRequest(task) && !myRequests.has(String(task.guest_request_id))) return null;
-    if (task.status === "in_progress" && mine(task)) return { text: isRequest(task) ? "Mark as done" : `Finish ${place(task).toLowerCase()}`, run: () => {
-      if (!isRequest(task) && roomChecklist.some(item => !checks[task.id]?.[item.key])) setSheet({ kind: "finish", id: task.id }); else finish(task); } };
+    if (!workable(task) || isAwaitingInspection(task) || isRequest(task) && !myRequests.has(String(task.guest_request_id))) return null;
+    if (task.status === "in_progress" && mine(task)) return { text: isRequest(task) ? "Mark as done" : `Finish ${place(task).toLowerCase()}`, run: () =>
+      isRequest(task) ? save(`${place(task)} request done`, () => send(task, "complete"), `${place(task)} done`) : setSheet({ kind: "finish", id: task.id }) };
     if (!isOpen(task)) return null;
     if (!task.assigned_user_id) return { text: `Take ${place(task).toLowerCase()}`, run: () => save(`${place(task)} is on your list`, () => send(task, "assign", { reason: "Self-claimed from Housekeeping home" })) };
     return mine(task) ? { text: isRequest(task) ? "Start request" : `Start ${place(task).toLowerCase()}`, run: () => save(`${place(task)} started`, () => send(task, "start")) } : null;
@@ -159,12 +152,10 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
       {current && action ? <div className="shift-now-body" key={current.id}>
         <div className="shift-plate"><b>{current.room_number ? roomOf(current) : <BedDouble size={38} aria-hidden />}</b><small>{current.room_floor != null ? `Floor ${current.room_floor}` : "Room"}</small></div>
         <div><h2 ref={heading} tabIndex={-1}>{jobText(current, requestFor(current))}</h2><p className="shift-why" data-tone={TONE[reasons[0].tone]}>{reasons[0].text}</p>
-          <p className="shift-sub">{[current.room_type, isAwaitingInspection(current) && (mine(current) ? "You cleaned it, nobody has checked it yet" : `Cleaned by ${current.assigned_to ?? "a teammate"}`), ...reasons.slice(1).map(reason => reason.text)].filter(Boolean).join(". ")}</p></div>
-        {cleaning && <fieldset className="hk-home-checks shift-wide" disabled={steps.busy}><legend>{ticked === roomChecklist.length ? "All four checked" : `Tick as you go, ${ticked} of ${roomChecklist.length}`}</legend>{roomChecklist.map(({ key, label }) => <label key={key} data-on={draft[key] || undefined}>
-          <input type="checkbox" checked={Boolean(draft[key])} onChange={event => { const on = event.target.checked; setChecks(old => ({ ...old, [current.id]: { ...old[current.id], [key]: on } })); }} /><i aria-hidden="true"><Check size={16} strokeWidth={3} /></i>{short(label)}</label>)}</fieldset>}
-        <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={action.run}>{steps.busy ? "Saving…" : action.text}{current.status === "in_progress" || isAwaitingInspection(current) ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
-          {isAwaitingInspection(current) ? <button type="button" className="shift-more" onClick={() => setSheet({ kind: "fail", id: current.id })}>Needs another clean</button>
-            : <button type="button" className="shift-more" onClick={() => setSheet({ kind: "report", id: current.id })}><Wrench size={17} aria-hidden />Report a problem</button>}
+          <p className="shift-sub">{[current.room_type, ...reasons.slice(1).map(reason => reason.text)].filter(Boolean).join(". ")}</p></div>
+        {cleaning && <Checks legend={ticked === roomChecklist.length ? "All four checked" : `Tick as you go, ${ticked} of ${roomChecklist.length}`} disabled={steps.busy} draft={draft} onCheck={(key, on) => check(current, key, on)} />}
+        <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={action.run}>{steps.busy ? "Saving…" : action.text}{current.status === "in_progress" ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
+          <button type="button" className="shift-more" onClick={() => setSheet({ kind: "report", id: current.id })}><Wrench size={17} aria-hidden />Report a problem</button>
           {(isStay(current) || isRequest(current)) && current.status === "in_progress" && mine(current) && <button type="button" className="shift-more" onClick={() => setSheet({ kind: "defer", id: current.id })}>Do later</button>}</div>
         {next && <p className="hk-home-next shift-wide">Then <b>{place(next).toLowerCase()}</b>, {jobText(next, requestFor(next)).toLowerCase()}{next.next_arrival === today && timeOf(next.next_arrival_time) && `, guest at ${clockText(timeOf(next.next_arrival_time)!, now)}`}</p>}
       </div> : <div className="shift-now-body"><div className="shift-plate"><Check size={52} strokeWidth={2.6} aria-hidden /></div><div><h2 ref={heading} tabIndex={-1}>Nothing left for you right now</h2><p className="shift-sub">{later.length ? `${place(later[0])} still asks not to be disturbed. New rooms will show here first.` : "New rooms will show here first."}</p></div></div>}
@@ -196,30 +187,37 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
     </div>
 
     {opened && sheet.kind === "room" && <Modal isOpen onClose={() => setSheet(null)} title={place(opened)} description={[opened.room_floor != null && `Floor ${opened.room_floor}`, opened.room_type].filter(Boolean).join(", ")} headerVariant="plain" className="staff-task-dialog hk-home-dialog"
-      footer={<div className="staff-task-actions">{isAwaitingInspection(opened) && main(opened) && <button type="button" className="btn btn-soft" onClick={() => setSheet({ kind: "fail", id: opened.id })}>Needs another clean</button>}
-        {main(opened) ? <button type="button" className="btn btn-accent" disabled={steps.busy} onClick={main(opened)!.run}>{main(opened)!.text}</button> : <button type="button" className="btn btn-soft" onClick={() => setSheet(null)}>Close</button>}</div>}>
+      footer={<div className="staff-task-actions">{main(opened) ? <button type="button" className="btn btn-accent" disabled={steps.busy} onClick={main(opened)!.run}>{main(opened)!.text}</button> : <button type="button" className="btn btn-soft" onClick={() => setSheet(null)}>Close</button>}</div>}>
       <div className="shift-form"><dl className="hk-home-facts"><div><dt>Now</dt><dd>{isRequest(opened) ? opened.status === "in_progress" ? "Started" : "Not started" : who(roomOf(opened))}</dd></div><div><dt>Job</dt><dd>{jobText(opened, requestFor(opened))}</dd></div>
         {opened.assigned_user_id && <div><dt>{opened.status === "completed" ? "Cleaned by" : "Assigned to"}</dt><dd>{mine(opened) ? "You" : String(opened.assigned_to ?? "A teammate")}</dd></div>}
         {reasonsOf(opened).map(reason => <div key={reason.text}><dt>Why</dt><dd>{reason.text}</dd></div>)}</dl>
         {onHold(opened) && <p className="hk-home-hold">{onHold(opened)}</p>}
         <div className="hk-home-links"><button type="button" className="hk-home-link" onClick={() => setSheet({ kind: "report", id: opened.id })}><Wrench size={16} aria-hidden />Report a problem in this room</button>
           <button type="button" className="hk-home-link" onClick={() => onOpenTasks(roomOf(opened))}><List size={16} aria-hidden />Open in Tasks</button></div></div></Modal>}
-    {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} title={`Finish ${place(opened).toLowerCase()}?`} headerVariant="plain" className="staff-task-dialog hk-home-dialog"
-      footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" onClick={() => setSheet(null)}>Go back</button><button type="button" className="btn btn-accent" onClick={() => finish(opened)}>Finish anyway</button></div>}>
-      <div className="shift-form"><p>These are not ticked yet:</p><ul className="hk-home-missing">{roomChecklist.filter(item => !checks[opened.id]?.[item.key]).map(item => <li key={item.key}>{short(item.label)}</li>)}</ul></div></Modal>}
-    {opened && (sheet.kind === "fail" || sheet.kind === "report" || sheet.kind === "defer") && <NoteSheet key={sheet.kind} kind={sheet.kind} room={place(opened)} onClose={() => setSheet(null)} onSave={async (payload, key) => {
+    {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} title={`Finish ${place(opened).toLowerCase()}`} headerVariant="plain" className="staff-task-dialog hk-home-dialog"
+      footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={!checked(opened)} onClick={() => setSheet({ kind: "damage", id: opened.id })}>Yes, report it</button><button type="button" className="btn btn-accent" disabled={!checked(opened)} onClick={() => finish(opened)}>No damage, finish</button></div>}>
+      <div className="shift-form hk-home-finish"><Checks legend={checked(opened) ? "All four checked" : "Tick every item first"} draft={checks[opened.id] ?? {}} onCheck={(key, on) => check(opened, key, on)} />
+        <p role="status">{checked(opened) ? "Did you find any damage in the room?" : "Then say if you found any damage."}</p></div></Modal>}
+    {opened && (sheet.kind === "damage" || sheet.kind === "report" || sheet.kind === "defer") && <NoteSheet key={sheet.kind} kind={sheet.kind} room={place(opened)} onClose={() => setSheet(null)} onSave={async (payload, key) => {
       if (!await steps.flush()) throw new Error(EARLIER_STEP_FAILED_MESSAGE);
-      if (sheet.kind === "fail") await send(opened, "inspect", { result: "failed", reason: payload.text, idempotencyKey: key });
-      else if (sheet.kind === "defer") await send(opened, "defer", { reason: payload.text });
+      if (sheet.kind === "defer") await send(opened, "defer", { reason: payload.text });
       else await send(opened, "maintenance", { description: payload.text, category: payload.area, priority: payload.level, idempotencyKey: key });
-      steps.say(sheet.kind === "fail" ? `${place(opened)} needs another clean` : sheet.kind === "defer" ? `${place(opened)} moved to later` : `Problem in ${place(opened).toLowerCase()} sent to Maintenance`);
+      // The room stays in cleaning until its damage is reported, so it is never ready in between.
+      if (sheet.kind === "damage") await send(opened, "complete", checklistOf(true));
+      steps.say(sheet.kind === "damage" ? `${place(opened)} finished, and the damage was sent to Maintenance` : sheet.kind === "defer" ? `${place(opened)} moved to later` : `Problem in ${place(opened).toLowerCase()} sent to Maintenance`);
       setSheet(null);
     }} />}
   </div>;
 }
 
+/** The four things that must be done before a room is finished. */
+function Checks({ legend, draft, disabled, onCheck }: { legend: string; draft: CleaningDraft; disabled?: boolean; onCheck: (key: keyof CleaningDraft, on: boolean) => void }) {
+  return <fieldset className="hk-home-checks shift-wide" disabled={disabled}><legend>{legend}</legend>{roomChecklist.map(({ key, label }) => <label key={key} data-on={draft[key] || undefined}>
+    <input type="checkbox" checked={Boolean(draft[key])} onChange={event => onCheck(key, event.target.checked)} /><i aria-hidden="true"><Check size={16} strokeWidth={3} /></i>{label}</label>)}</fieldset>;
+}
+
 const ASK = {
-  fail: { title: "needs another clean", label: "What did you find?", hint: "Example: hair in the shower drain", save: "Send back for cleaning", max: 1000 },
+  damage: { title: "has damage", label: "What is damaged?", hint: "Example: cracked bathroom mirror", save: "Report and finish", max: 1000 },
   report: { title: "has a problem", label: "What is wrong?", hint: "Example: bathroom light does not turn on", save: "Send to Maintenance", max: 1000 },
   defer: { title: "will be done later", label: "Why later?", hint: "Example: guest asked for 4 PM", save: "Do later", max: 500 },
 };
@@ -243,8 +241,8 @@ function NoteSheet({ kind, room, onClose, onSave }: { kind: keyof typeof ASK; ro
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${room} ${ask.title}`} headerVariant="plain" className="staff-task-dialog hk-home-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="hk-home-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : ask.save}</button></div>}>
     <form id="hk-home-form" className="hs-form hr-form shift-form" noValidate onSubmit={event => void submit(event)}>
       <label className="hs-field">{ask.label}<textarea id="hk-home-note" rows={3} maxLength={ask.max} placeholder={ask.hint} value={text} disabled={busy} aria-invalid={tried && bad || undefined} aria-describedby="hk-home-note-error" onChange={event => setText(event.target.value)} />{tried && bad && <span id="hk-home-note-error" role="alert">Write a short note first.</span>}</label>
-      {kind === "report" && <>{pick("What kind?", [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air conditioning", "Aircon"], ["General", "Something else"]], area, setArea)}{pick("How soon?", [["normal", "Normal"], ["high", "Soon"], ["urgent", "Right away"]], level, setLevel)}</>}
-      {kind === "fail" && <p>This makes a new cleaning job that anyone can take.</p>}
+      {kind !== "defer" && <>{pick("What kind?", [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air conditioning", "Aircon"], ["General", "Something else"]], area, setArea)}{pick("How soon?", [["normal", "Normal"], ["high", "Soon"], ["urgent", "Right away"]], level, setLevel)}
+        {level !== "normal" && <p>The room is blocked until Maintenance fixes or checks it.</p>}</>}
       {error && <p className="hs-note hr-error" role="alert">{error}</p>}
     </form></Modal>;
 }

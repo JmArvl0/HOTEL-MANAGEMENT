@@ -28,6 +28,7 @@ const messages: Record<string, string> = {
   WORK_ORDER_NOT_FOUND: "Work order not found.", WORK_ORDER_ASSIGNED_TO_ANOTHER_TECHNICIAN: "This order is assigned to another technician.",
   WORK_ORDER_NOT_STARTABLE: "Only assigned or deferred work can be started.", WORK_ORDER_NOT_RESOLVABLE: "Only active work can be resolved.",
   DIAGNOSIS_REQUIRED: "Record the technical diagnosis before resolving the repair.", RESOLUTION_REQUIRED: "A repair resolution is required.",
+  WORK_ORDER_BLOCKS_ROOM: "This report blocks the room, so it cannot be cancelled. Fix it, or save the cause and choose that the room can be used.",
   INVALID_DIAGNOSIS: "Enter a diagnosis and a valid technical serviceability decision.", CANCELLATION_REASON_REQUIRED: "Please enter a reason for cancelling.",
 };
 

@@ -1,4 +1,3 @@
-import { Check } from "lucide-react";
 import { useId } from "react";
 import type { OutlookDay } from "@/lib/analytics/long-range";
 import { forecastDay } from "./forecast-workspace";
@@ -19,7 +18,7 @@ export function OutlookNights({ days, today, selected, onSelect }: {
   const start = Math.min(weekStart, Math.max(0, days.length - 7));
   const week = days.length === 8 ? days : days.slice(start, start + 7);
   return <fieldset className={styles.nights}>
-    <legend>Choose a hotel night</legend>
+    <legend>Expected occupancy and rooms left to sell</legend>
     <div data-count={week.length}>
       {week.map(day => {
         const expected = day.predictedOccupancyPct;
@@ -27,11 +26,10 @@ export function OutlookNights({ days, today, selected, onSelect }: {
         return <label key={day.date}>
           <input type="radio" name={name} value={day.date} checked={selected === day.date}
             onChange={() => onSelect(day.date)} />
-          <span className={styles.nightDate}>{day.date === today ? "Today" : weekday.format(new Date(day.date + "T00:00:00Z"))} <time dateTime={day.date}>{forecastDay(day.date)}</time>{selected === day.date && <Check size={16} aria-hidden="true" />}</span>
-          <strong>{day.totalRooms ? `${expected ?? day.knownOccupancyPct}%` : "—"}</strong>
-          <span>{!day.totalRooms ? "No capacity" : expected == null ? "Booked" : "Expected"}</span>
-          <small>{!day.totalRooms || available == null ? "Unavailable" : day.overbookedRooms > 0
-            ? `${day.overbookedRooms} over capacity` : `${available} available now`}</small>
+          <span>{day.date === today ? "Today" : weekday.format(new Date(day.date + "T00:00:00Z"))} <time dateTime={day.date}>{forecastDay(day.date)}</time></span>
+          <strong>{day.totalRooms ? `${expected ?? day.knownOccupancyPct}%` : "—"}{day.totalRooms > 0 && expected == null && <span> booked</span>}</strong>
+          <small>{!day.totalRooms || available == null ? "No rooms" : day.overbookedRooms > 0
+            ? `${day.overbookedRooms} over` : `${available} left`}</small>
         </label>;
       })}
     </div>

@@ -3,6 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeDb } from "@/lib/fake-supabase";
 import { hotelToday } from "@/lib/booking";
+import type { Role } from "@/lib/types";
 import { shiftDate } from "@/lib/analytics/types";
 
 const fake = vi.hoisted(() => ({ db: {} as FakeDb }));
@@ -21,6 +22,7 @@ vi.mock("@/lib/supabase", async () => {
 
 vi.mock("@/lib/analytics/data", async (load) => ({ ...(await load<typeof import("@/lib/analytics/data")>()) }));
 
+const manager = { userId: "manager-1", role: "manager" } as const;
 const { AI_TOOLS, aiToolDeclarations, executeAiTool, openRepairCount } = await import("@/lib/ai/tools");
 const { buildBriefInput } = await import("@/lib/ai/brief");
 const analytics = await import("@/lib/analytics/data");
@@ -70,34 +72,51 @@ beforeEach(() => {
 describe("the registry itself", () => {
   it("is a fixed list of named read-only summary tools", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
-      "getArrivalsSummary", "getDeparturesSummary", "getGuestRequestSummary", "getHousekeepingForecast",
-      "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getOccupancyForecast", "getOperationalSummary", "getTransportationSummary"
+      "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getGuestRequestSummary",
+      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getRateSuggestions", "getRevenueForecast", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
   });
 
   it("exposes no generic SQL or arbitrary query capability", () => {
-    const serialized = JSON.stringify(aiToolDeclarations());
+    const serialized = JSON.stringify(aiToolDeclarations("manager"));
     expect(serialized).not.toMatch(/sql|select \*|arbitrary|freeform/i);
-    for (const declaration of aiToolDeclarations()) {
+    for (const declaration of aiToolDeclarations("manager")) {
       expect(declaration.parameters).toEqual({ type: "OBJECT", properties: {} }); // every tool takes zero parameters — nothing injectable
     }
   });
 
+  it("gives each role only the tools for its own pages", async () => {
+    const names = (role: Role) => aiToolDeclarations(role).map((tool) => tool.name);
+    expect(names("owner")).toEqual(expect.arrayContaining(["getBusinessPerformance", "getCashReview", "getSystemConnections", "getRevenueForecast"]));
+    expect(names("owner")).not.toContain("getStaffWorkload");
+    expect(names("manager")).toEqual(expect.arrayContaining(["getStaffWorkload", "getCashReview", "getRevenueForecast"]));
+    expect(names("manager")).not.toContain("getBusinessPerformance");
+    expect(names("manager")).not.toContain("getSystemConnections");
+    expect(names("admin")).toEqual(["getSystemConnections"]);
+    expect(names("housekeeping")).not.toEqual(expect.arrayContaining(["getCashReview"]));
+    expect(names("guest")).toEqual([]);
+    // The model can ask for any name, so running a tool checks the role again.
+    await expect(executeAiTool("getBusinessPerformance", manager)).rejects.toThrow(/Unknown AI tool/);
+    await expect(executeAiTool("getCashReview", { userId: "h1", role: "housekeeping" })).rejects.toThrow(/Unknown AI tool/);
+    await expect(executeAiTool("toString", manager)).rejects.toThrow(/Unknown AI tool/);
+  });
+
   it("refuses unknown tool names", async () => {
-    await expect(executeAiTool("dropReservations")).rejects.toThrow(/Unknown AI tool/);
+    await expect(executeAiTool("dropReservations", manager)).rejects.toThrow(/Unknown AI tool/);
   });
 });
 
 describe("tool payloads — aggregated, PII-free", () => {
   it("getArrivalsSummary counts by date and room type, never by guest", async () => {
-    const output = await executeAiTool("getArrivalsSummary");
+    const output = await executeAiTool("getArrivalsSummary", manager);
     expect(output).toMatchObject({ totalTodayAndTomorrow: 1 }); // cancelled row excluded
     expect(JSON.stringify(output)).not.toContain(PII_MARKER);
     expect(JSON.stringify(output)).not.toContain(PII_EMAIL);
   });
 
   it("getOperationalSummary reports room counts with retired rooms excluded", async () => {
-    const output = await executeAiTool("getOperationalSummary");
+    const output = await executeAiTool("getOperationalSummary", manager);
     expect(output).toMatchObject({ occupiedNow: 1, arrivalsToday: 1, openMaintenance: 0 });
     expect(JSON.stringify(output)).not.toContain(PII_MARKER);
   });
@@ -109,25 +128,25 @@ describe("tool payloads — aggregated, PII-free", () => {
     fake.db.maintenance_orders = orders;
     expect(await openRepairCount()).toBe(5);
     // The analytics read uses a filter this fake cannot apply, so give it no history.
-    vi.spyOn(analytics, "getAnalyticsInputs").mockResolvedValue({ today: TODAY, reservations: [], rooms: [], tasks: [], orders: [], inventoryItems: [], movements: [], inspectionRequired: true, databaseMode: "supabase" });
-    expect(await executeAiTool("getOperationalSummary")).toMatchObject({ openMaintenance: 5 });
+    vi.spyOn(analytics, "getAnalyticsInputs").mockResolvedValue({ today: TODAY, reservations: [], rooms: [], tasks: [], orders: [], inventoryItems: [], movements: [], databaseMode: "supabase" });
+    expect(await executeAiTool("getOperationalSummary", manager)).toMatchObject({ openMaintenance: 5 });
     expect((await buildBriefInput()).operational.openMaintenanceOrders).toBe(5);
     vi.restoreAllMocks();
   });
 
   it("getGuestRequestSummary aggregates open requests by department and escalation", async () => {
-    const output = await executeAiTool("getGuestRequestSummary");
+    const output = await executeAiTool("getGuestRequestSummary", manager);
     expect(output).toMatchObject({ open: 3, escalated: 1 });
     expect(JSON.stringify(output)).not.toContain(PII_MARKER);
   });
 
   it("getTransportationSummary aggregates pending requests by service type", async () => {
-    const output = await executeAiTool("getTransportationSummary");
+    const output = await executeAiTool("getTransportationSummary", manager);
     expect(output).toMatchObject({ pending: 2 });
   });
 
   it("getOccupancyForecast returns HAVEN's own forecast structure with honest quality labels", async () => {
-    const output = (await executeAiTool("getOccupancyForecast")) as { days: { date: string; knownOccupied: number; dataQuality: string }[]; method: string };
+    const output = (await executeAiTool("getOccupancyForecast", manager)) as { days: { date: string; knownOccupied: number; dataQuality: string }[]; method: string };
     expect(output.days).toHaveLength(8);
     expect(output.days[0].knownOccupied).toBe(2); // confirmed + checked_in cover tonight
     expect(output.method).toContain("average net pickup");

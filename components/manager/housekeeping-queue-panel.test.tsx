@@ -110,22 +110,41 @@ describe("HousekeepingQueuePanel workspace", () => {
     fireEvent.click(screen.getByRole("option", { name: /Room 302/ }));
     expect(screen.getByRole("heading", { name: "Room 302" })).toBeTruthy();
   });
-  it("routes handoff pass and reclean choices through Housekeeping inspection only", () => {
+  it("lets only the Manager pass or fail an inspection", () => {
     const item = task({ status: "completed", inspection_status: "pending", completed_at: nowIso, room_housekeeping: "inspection" });
     const action = vi.fn();
-    render(<HousekeepingQueuePanel role="housekeeping" userId="u1" items={[item]} search="" setSearch={noop}
+    render(<HousekeepingQueuePanel role="manager" userId="u1" items={[item]} search="" setSearch={noop}
       housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
     const handoff = screen.getByRole("region", { name: "Selected room handoff" });
     fireEvent.click(within(handoff).getByRole("button", { name: "Pass inspection" }));
     fireEvent.click(within(handoff).getByRole("button", { name: "Fail / reclean" }));
     expect(action).toHaveBeenNthCalledWith(1, item, "inspect", "passed");
     expect(action).toHaveBeenNthCalledWith(2, item, "inspect", "failed");
-    cleanup();
-    render(<HousekeepingQueuePanel role="front_desk" userId="u1" items={[item]} search="" setSearch={noop}
-      housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
-    const frontDeskHandoff = screen.getByRole("region", { name: "Selected room handoff" });
-    expect(within(frontDeskHandoff).queryByRole("button", { name: "Pass inspection" })).toBeNull();
-    expect(within(frontDeskHandoff).queryByRole("button", { name: "Fail / reclean" })).toBeNull();
+    for (const role of ["housekeeping", "front_desk"] as const) {
+      cleanup();
+      render(<HousekeepingQueuePanel role={role} userId="u1" items={[item]} search="" setSearch={noop}
+        housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+      const other = screen.getByRole("region", { name: "Selected room handoff" });
+      expect(other.textContent).toContain("Waiting for the Manager");
+      expect(within(other).queryByRole("button", { name: "Pass inspection" })).toBeNull();
+      expect(within(other).queryByRole("button", { name: "Fail / reclean" })).toBeNull();
+    }
+  });
+
+  it("shows the inspection opened after a repair to the Manager", () => {
+    const item = task({ task_type: "inspection", status: "assigned", inspection_status: "pending", room_housekeeping: "inspection" });
+    expect(groupQueueTask(item, "u1", TODAY)).toBe("waiting_inspection");
+    renderPanel([item], "manager");
+    expect(screen.getByRole("button", { name: "Pass inspection" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Prioritize" })).toBeNull();
+  });
+
+  it("shows a cleaned room that needed no inspection as Ready", () => {
+    renderPanel([task({ status: "completed", inspection_status: "not_required", room_housekeeping: "clean", room_status: "available", completed_at: nowIso })]);
+    expect(screen.getByRole("region", { name: "Room readiness" }).textContent).toContain("Ready for Front Desk");
+    const steps = screen.getByRole("list", { name: "Room turnover progress" });
+    expect(steps.textContent).not.toContain("Inspection");
+    expect(steps.querySelectorAll('[data-state="done"]')).toHaveLength(3);
   });
 
   it("never presents a maintenance-held room as ready after inspection", () => {
@@ -140,8 +159,8 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(handoff.textContent).not.toContain("Ready for Front Desk");
   });
 
-  it("keeps inspection available to Housekeeping even when another worker cleaned", () => {
-    renderPanel([task({ status: "completed", assigned_user_id: "other", inspection_status: "pending", completed_at: nowIso })]);
+  it("lets the Manager inspect whoever cleaned, without offering the cleaning", () => {
+    renderPanel([task({ status: "completed", assigned_user_id: "other", inspection_status: "pending", completed_at: nowIso })], "manager");
     expect(screen.getByRole("button", { name: "Pass inspection" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Complete cleaning" })).toBeNull();
   });
@@ -335,7 +354,7 @@ describe("HousekeepingQueuePanel workspace", () => {
     const items = [task({status: "in_progress"}), task({id: "other", room_number: "102", status: "in_progress"})];
     render(<HousekeepingQueuePanel role="housekeeping" userId="u1" items={items} search="" setSearch={noop}
       housekeepingAction={action} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
-    const bathroom = () => screen.getByRole<HTMLInputElement>("checkbox", {name: "Bathroom complete"});
+    const bathroom = () => screen.getByRole<HTMLInputElement>("checkbox", {name: "Bathroom clean"});
     fireEvent.click(bathroom());
     fireEvent.click(screen.getByRole("button", { name: "Next task" }));
     expect(bathroom().checked).toBe(false);

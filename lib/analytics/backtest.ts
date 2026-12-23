@@ -1,7 +1,9 @@
 import { closedOccupancy } from "./evaluation";
-import { forecastLongRange, indexPickups, LAST_YEAR_OFFSET, LONG_RANGE_MODEL_VERSION, MAX_LEAD, type OutlookDay } from "./long-range";
+import { combineOutlook, forecastLongRange, indexPickups, LAST_YEAR_OFFSET, LONG_RANGE_MODEL_VERSION, MAX_LEAD, type OutlookDay } from "./long-range";
 import { eventPickups, learnEvents, type HotelEvent } from "./events";
 import { LEAD_SPREAD } from "./nights";
+import { REVENUE_MODEL_VERSION } from "./revenue";
+import { closedRevenue, revenuePairs, scoreRevenue, type RevenueHistory, type RevenuePair, type RevenueScore } from "./revenue-backtest";
 import { DAILY_FORECAST_DAYS, forecastOccupancy, OCCUPANCY_MODEL_VERSION, PICKUP_HISTORY_DAYS, type ClosedPickup, type OccupancyDay } from "./occupancy";
 import { analyticsDay, shiftDate, type ReservationLike, type RoomLike } from "./types";
 
@@ -15,8 +17,8 @@ import { analyticsDay, shiftDate, type ReservationLike, type RoomLike } from "./
  * forecasts have been saved.
  */
 
-/** Names both forecasts, so changing either one starts a new set of results. */
-export const BACKTEST_VERSION = `${OCCUPANCY_MODEL_VERSION}+${LONG_RANGE_MODEL_VERSION}`;
+/** Names every forecast checked here, so changing one starts a new set of results. */
+export const BACKTEST_VERSION = `${OCCUPANCY_MODEL_VERSION}+${LONG_RANGE_MODEL_VERSION}+${REVENUE_MODEL_VERSION}`;
 export const BACKTEST_NIGHTS = 90;
 export const MIN_BACKTEST_NIGHTS = 14;
 /** Booking history one check reads, including last year's weeks for the season adjustment. */
@@ -64,6 +66,7 @@ export type BacktestResult = {
   activeRooms: number;
   nightsChecked: number;
   scores: BacktestScore[];
+  revenue: RevenueScore[];
 };
 
 type BookingRow = Omit<ReservationLike, "source">;
@@ -101,7 +104,7 @@ export function bookingRecords(
 }
 
 /** Known before the hotel day began: that day's own bookings and cancellations are not used. */
-const heldOn = (record: BookingRecord, day: string) => record.knownOn < day && (record.endedOn === null || record.endedOn >= day);
+export const heldOn = (record: BookingRecord, day: string) => record.knownOn < day && (record.endedOn === null || record.endedOn >= day);
 
 export function reservationsAsOf(records: readonly BookingRecord[], day: string): ReservationLike[] {
   return records.filter(record => record.check_out > day && heldOn(record, day)).map(record => ({
@@ -110,7 +113,7 @@ export function reservationsAsOf(records: readonly BookingRecord[], day: string)
 }
 
 /** Cancelled and no-show bookings never stay. Someone who left early no longer does. */
-const stayed = (record: BookingRecord, night: string) =>
+export const stayed = (record: BookingRecord, night: string) =>
   (record.status === "checked_in" || record.status === "checked_out") && (record.endedOn === null || record.endedOn > night);
 
 type BookingHistory = {
@@ -178,17 +181,21 @@ export function scoreRange(range: { key: BacktestRangeKey; fromLead: number; thr
   };
 }
 
-export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIGHTS, events = [] }: {
+export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIGHTS, events = [], revenueHistory }: {
   records: readonly BookingRecord[]; activeRooms: number; today: string; nights?: number; events?: readonly HotelEvent[];
+  /** Agreed prices and past rates. Without them only occupancy is checked. */
+  revenueHistory?: RevenueHistory;
 }): BacktestResult {
   const from = shiftDate(today, -nights);
   const through = shiftDate(today, -1);
-  const { actual, pickups } = bookingHistory(records, activeRooms, shiftDate(today, -BACKTEST_HISTORY_DAYS), today, MAX_LEAD + LEAD_SPREAD);
+  const { firstNight, actual, pickups } = bookingHistory(records, activeRooms, shiftDate(today, -BACKTEST_HISTORY_DAYS), today, MAX_LEAD + LEAD_SPREAD);
   const pickupIndex = indexPickups(pickups);
   const lifts = learnEvents(events, pickupIndex);
   const firstWeekPickups = pickups.filter(pickup => pickup.lead < DAILY_FORECAST_DAYS);
   const rooms: RoomLike[] = Array.from({ length: activeRooms }, (_, index) => ({ id: String(index), number: String(index), status: "available" }));
   const pairs: Pair[] = [];
+  const revenue = revenueHistory && closedRevenue(records, revenueHistory.bookings, today);
+  const moneyPairs: RevenuePair[] = [];
 
   for (let issued = shiftDate(from, -MAX_LEAD); issued < through; issued = shiftDate(issued, 1)) {
     const lastWeek = Array.from({ length: 7 }, (_, index) => actual.get(shiftDate(issued, -index - 1)));
@@ -206,11 +213,15 @@ export function runBacktest({ records, activeRooms, today, nights = BACKTEST_NIG
         ...(day.lowPct !== undefined && day.highPct !== undefined && { inside: happened >= day.lowPct - 0.5 && happened <= day.highPct + 0.5 })
       });
     });
+    if (revenueHistory && revenue && firstNight) moneyPairs.push(...revenuePairs({
+      history: revenueHistory, held: reservations, days: combineOutlook(firstWeek, later), revenue, activeRooms, issued, from, firstNight, today
+    }));
   }
 
   return {
     from, through, activeRooms,
     nightsChecked: new Set(pairs.map(pair => pair.night)).size,
-    scores: BACKTEST_RANGES.flatMap(range => scoreRange(range, pairs) ?? [])
+    scores: BACKTEST_RANGES.flatMap(range => scoreRange(range, pairs) ?? []),
+    revenue: scoreRevenue(moneyPairs)
   };
 }

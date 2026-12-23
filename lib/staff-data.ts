@@ -404,17 +404,17 @@ export async function getRoomDetail(id: string, role: Role) {
     bookingVisible ? supabase.from("reservation_room_assignments").select("id,room_id,check_in,check_out,assigned_at,released_at,status,reason,is_upgrade,reservations(id,confirmation_number,guest_name,status,check_in,check_out,checked_in_at,checked_out_at)").eq("room_id", id).order("check_in", { ascending: false }).limit(25) : Promise.resolve({ data: [] }),
     bookingVisible ? supabase.from("reservations").select("id,confirmation_number,guest_name,check_in,check_out,guests,status,checked_in_at").eq("room_id", id).eq("status", "checked_in").maybeSingle() : Promise.resolve({ data: null }),
     bookingVisible ? supabase.from("reservations").select("id,confirmation_number,guest_name,check_in,check_out,guests,status,expected_arrival").eq("room_id", id).in("status", ["pending", "confirmed"]).order("check_in", { ascending: true }).limit(1).maybeSingle() : Promise.resolve({ data: null }),
-    supabase.from("housekeeping_tasks").select("id,task,task_type,assignee,assigned_user_id,priority,status,notes,started_at,completed_at,deferred_at,deferred_reason,inspection_status,inspected_by,inspected_at,created_at").eq("room_id", id).order("created_at", { ascending: false }).limit(15),
+    supabase.from("housekeeping_tasks").select("id,task,task_type,assignee,assigned_user_id,priority,status,notes,started_at,completed_at,completed_by,deferred_at,deferred_reason,inspection_status,inspected_by,inspected_at,created_at").eq("room_id", id).order("created_at", { ascending: false }).limit(15),
     supabase.from("maintenance_orders").select("id,issue,category,assignee,assigned_user_id,priority,status,serviceability_impact,serviceability_reason,diagnosis,resolution,created_at,started_at,resolved_at,completed_at").eq("room_id", id).order("created_at", { ascending: false }).limit(15)
   ]);
-  const userIds = Array.from(new Set([...(tasks ?? []).flatMap((task) => [task.assigned_user_id, task.inspected_by]), ...(orders ?? []).map((order) => order.assigned_user_id)].filter(Boolean))) as string[];
+  const userIds = Array.from(new Set([...(tasks ?? []).flatMap((task) => [task.assigned_user_id, task.completed_by, task.inspected_by]), ...(orders ?? []).map((order) => order.assigned_user_id)].filter(Boolean))) as string[];
   const activeOrderIds = (orders ?? []).filter((order) => !["resolved", "completed", "cancelled"].includes(String(order.status))).map((order) => order.id);
   const [usersResult, eventsResult] = await Promise.all([
     userIds.length ? supabase.from("user_accounts").select("id,name").in("id", userIds) : Promise.resolve({ data: [] }),
     activeOrderIds.length ? supabase.from("maintenance_order_events").select("id,order_id,event_type,from_status,to_status,note,created_at").in("order_id", activeOrderIds).order("created_at", { ascending: false }) : Promise.resolve({ data: [] })
   ]);
   const name = (userId: string | null | undefined) => usersResult.data?.find((user) => user.id === userId)?.name ?? null;
-  const decoratedTasks = (tasks ?? []).map((task) => ({ ...task, assigned_to: name(task.assigned_user_id) ?? task.assignee ?? "Unassigned", inspected_by_name: name(task.inspected_by) }));
+  const decoratedTasks = (tasks ?? []).map((task) => ({ ...task, assigned_to: name(task.assigned_user_id) ?? task.assignee ?? "Unassigned", completed_by_name: name(task.completed_by), inspected_by_name: name(task.inspected_by) }));
   const decoratedOrders = (orders ?? []).map((order) => ({ ...order, assigned_to: name(order.assigned_user_id) ?? order.assignee ?? "Unassigned", events: (eventsResult.data ?? []).filter((event) => event.order_id === order.id) }));
   return {
     room,

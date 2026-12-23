@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CalendarDays, CalendarRange } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -53,7 +53,7 @@ function SeasonalChart({ days }: { days: SeasonalOccupancy["days"] }) {
   );
 }
 
-export default function SeasonalOccupancyPanel({ today, snapshotAt }: { today: string; snapshotAt: string | null }) {
+export default function SeasonalOccupancyPanel({ today, snapshotAt, explain }: { today: string; snapshotAt: string | null; explain?: (focus?: string) => ReactNode }) {
   const id = useId();
   const targetInput = useRef<HTMLInputElement>(null);
   const [selection, setSelection] = useState<SeasonalSelection>(() => {
@@ -123,9 +123,8 @@ export default function SeasonalOccupancyPanel({ today, snapshotAt }: { today: s
   return (
     <article className={`${frame.panel} insights-tabpanel`} role="tabpanel" id="forecast-panel-seasonal" aria-labelledby="forecast-tab-seasonal" tabIndex={0}>
       <header className={frame.header}>
-        <div>
-          <h3>Seasonal Occupancy</h3>
-        </div>
+        <h3>Seasonal Occupancy</h3>
+        {data && explain?.([selection.view, selection.target, selection.referenceYear, selection.match ?? "calendar"].join("|"))}
         <div className={styles.views} role="group" aria-label="Outlook view">
           <button type="button" aria-pressed={!daily} onClick={() => { if (daily) selectView("month"); }}><CalendarRange size={16} aria-hidden="true" /> Month</button>
           <button type="button" aria-pressed={daily} onClick={() => { if (!daily) selectView("date"); }}><CalendarDays size={16} aria-hidden="true" /> Specific date</button>

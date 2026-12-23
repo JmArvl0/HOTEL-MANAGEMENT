@@ -64,10 +64,28 @@ describe("forecastOccupancy", () => {
     const reservations = [reservation({ check_out: shiftDate(TODAY, 2) })];
     const sparse = forecastOccupancy({ reservations, rooms: ROOMS, today: TODAY, pickupHistory: history.slice(0, 4) });
     expect(sparse.days[1].predictedOccupied).toBeUndefined();
-    expect(pickupEstimate(history, TODAY, 1)).toEqual({ pickup: -2, observations: 5 });
+    expect(pickupEstimate(history, TODAY, 1)).toEqual({ pickup: -2, observations: 5, basis: "all" });
     const rich = forecastOccupancy({ reservations, rooms: ROOMS, today: TODAY, pickupHistory: history });
     expect(rich.days[1]).toMatchObject({ knownOccupied: 1, predictedOccupied: 0, basisObservations: 5 });
     expect(rich.days[3].predictedOccupied).toBeUndefined();
+  });
+
+  it("keeps busy weekends out of the weekday estimate, and the other way round", () => {
+    // TODAY is a Tuesday. Friday and Saturday nights gain 4 rooms, the others lose 1.
+    const history = Array.from({ length: 84 }, (_, index) => shiftDate(TODAY, -index - 1)).flatMap(night =>
+      [3, 4].map(lead => ({ night, lead, booked: 2, occupied: [5, 6].includes(new Date(`${night}T00:00:00Z`).getUTCDay()) ? 6 : 1 })));
+    const reservations = Array.from({ length: 3 }, () => reservation({ check_out: shiftDate(TODAY, 8) }));
+    const { days } = forecastOccupancy({ reservations, rooms: ROOMS, today: TODAY, pickupHistory: history });
+    expect(days[3]).toMatchObject({ predictedOccupied: 7, basisNights: "weekend", basisObservations: 24, dataQuality: "medium" });
+    expect(days[4]).toMatchObject({ predictedOccupied: 7, basisNights: "weekend" });
+    const thursday = forecastOccupancy({ reservations, rooms: ROOMS, today: shiftDate(TODAY, -1), pickupHistory: history }).days[3];
+    expect(thursday).toMatchObject({ predictedOccupied: 2, basisNights: "weekday" });
+  });
+
+  it("uses all nights, and says the data is limited, until eight nights of a kind have closed", () => {
+    const history = Array.from({ length: 20 }, (_, index) => ({ night: shiftDate(TODAY, -index - 1), lead: 3, booked: 0, occupied: 2 }));
+    expect(forecastOccupancy({ reservations: [], rooms: ROOMS, today: TODAY, pickupHistory: history }).days[3])
+      .toMatchObject({ basisNights: "all", basisObservations: 20, dataQuality: "limited" });
   });
 
   it("uses the hotel date for a historical booking cutoff", () => {

@@ -38,8 +38,8 @@ export const checkDateProblem = (next: string, saved: string, today: string) =>
   next === saved ? null : !next ? "cleared" as const : next < soonestCheckDate(today) ? "too-soon" as const : null;
 
 const OWN_COLUMNS = new Set(["key", "version", "updated_at", "deposit_method", "hotel_timezone", "check_in_time", "check_out_time", "no_show_cutoff_time", "minimum_booking_age", "valid_id_required", "cancellation_full_refund_days", "cancellation_partial_refund_days",
-  "cancellation_partial_refund_basis_points", "self_service_modification_days", "early_check_in_allowed", "housekeeping_inspection_required", "vat_rate_bp", "service_charge_bp"]);
-const OTHER_NAMES: Record<string, string> = { incidentals_due: "Incidentals due", pets_allowed: "Pets allowed", smoking_allowed: "Smoking allowed", special_requests_guaranteed: "Special requests guaranteed", deposit_sla_hours: "Hours to verify a deposit",
+  "cancellation_partial_refund_basis_points", "self_service_modification_days", "early_check_in_allowed", "vat_rate_bp", "service_charge_bp"]);
+const OTHER_NAMES: Record<string, string> = { housekeeping_inspection_required: "Manager inspects after a serious repair", incidentals_due: "Incidentals due", pets_allowed: "Pets allowed", smoking_allowed: "Smoking allowed", special_requests_guaranteed: "Special requests guaranteed", deposit_sla_hours: "Hours to verify a deposit",
   transfer_hotel_label: "Pickup point name", transfer_hotel_lat: "Pickup point latitude", transfer_hotel_lon: "Pickup point longitude", gcash_enabled: "GCash deposits", gcash_account_name: "GCash account name", gcash_mobile_number: "GCash mobile number", gcash_qr_storage_path: "GCash QR" };
 /** Everything else stored with the policy stays visible, so no setting is ever hidden. */
 export const otherSettings = (row: RecordItem) => Object.keys(row).filter(key => !OWN_COLUMNS.has(key)).map(key => {

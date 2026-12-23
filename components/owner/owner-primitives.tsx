@@ -239,7 +239,7 @@ const POLICY_CHANGE_LABELS: Record<string, string> = {
   cancellationPartialRefundBasisPoints: "Partial refund rate",
   selfServiceModificationDays: "Self-service modification window",
   earlyCheckInAllowed: "Early check-in allowed",
-  housekeepingInspectionRequired: "Inspection before re-occupancy",
+  housekeepingInspectionRequired: "Manager inspects after a serious repair",
   depositSlaHours: "Deposit verification SLA",
   vatRateBp: "VAT rate",
   serviceChargeBp: "Service charge rate",

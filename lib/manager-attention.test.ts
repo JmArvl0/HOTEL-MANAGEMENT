@@ -55,9 +55,17 @@ describe("manager reservation attention", () => {
     expect(issues[0]).toMatchObject({ key: "manager_review", label: "Manager review required", detail: "early check in" });
   });
 
-  it("9: today's arrival on a maintenance-blocked room → Maintenance conflict (high)", () => {
+  it("9: today's arrival on a maintenance-blocked room → Room needs replacing (high)", () => {
     const issues = deriveReservationAttention(row({ room_number: "302", room_maintenance_blocked: true }), TODAY);
-    expect(issues[0]).toMatchObject({ key: "maintenance_conflict", label: "Maintenance conflict", severity: "high" });
+    expect(issues[0]).toMatchObject({ key: "room_needs_replacing", label: "Room needs replacing", severity: "high" });
+    expect(issues.filter(issue => issue.severity === "high")).toHaveLength(1);
+  });
+
+  it("9a: a later arrival on a blocked room is flagged too, but a past or finished stay is not", () => {
+    const blocked = { room_number: "302", room_maintenance_blocked: true };
+    expect(deriveReservationAttention(row({ ...blocked, check_in: "2026-10-30" }), TODAY)[0].key).toBe("room_needs_replacing");
+    for (const over of [{ status: "checked_in" }, { status: "cancelled" }, { check_in: "2026-08-01" }])
+      expect(deriveReservationAttention(row({ ...blocked, ...over }), TODAY).some(issue => issue.key === "room_needs_replacing")).toBe(false);
   });
 
   it("10: orders multiple issues by severity, overdue checkout first", () => {

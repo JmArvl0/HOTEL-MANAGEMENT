@@ -9,7 +9,7 @@ import OwnerCommandCenter from "./owner-command-center";
 afterEach(cleanup);
 
 const board = {
-  occupied: 39, serviceable: 50, ready: 8, dirty: 3, blocked: 2,
+  occupied: 39, serviceable: 50, ready: 8, dirty: 3, blocked: 2, toInspect: 0,
   arrivalTotal: 12, arrivalRemaining: 7, departureTotal: 9, departureRemaining: 4,
   arrivals: [],
   departures: [],

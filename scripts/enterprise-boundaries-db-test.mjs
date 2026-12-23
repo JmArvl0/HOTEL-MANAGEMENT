@@ -95,21 +95,25 @@ try {
   check('technical completion creates cleanup and preserves dirty state', Boolean(cleanup.cleanupTaskId) && (await q('select housekeeping from rooms where id=$1', [room.id]))[0].housekeeping === 'dirty');
   const cleanArgs = {p_task_id: cleanup.cleanupTaskId, p_staff_user_id: f.users.housekeeping};
   await rpc(db, 'housekeeping_start_task', cleanArgs);
-  await rpc(db, 'housekeeping_complete_task', {...cleanArgs, p_checklist: {}, p_notes: 'Post-repair cleaning'});
+  await rpc(db, 'housekeeping_complete_task', {...cleanArgs, p_checklist: {bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found: false}, p_notes: 'Post-repair cleaning'});
   // Same-day sale no longer waits for housekeeping (20261209050000); assignment and check-in still do.
   check('cleanup completion waits for Hotel inspection and the repaired room is sellable again', (await q('select housekeeping from rooms where id=$1', [room.id]))[0].housekeeping === 'inspection' && (await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
   const reopened = await create(room, second);
   await start(reopened);
   await rejects('maintenance_resolve_work_order', {p_order_id: second, p_resolution: 'Late older completion', p_cleanup_required: false, p_staff_user_id: f.users.maintenance}, 'WORK_ORDER_NOT_RESOLVABLE');
-  await rpc(db, 'housekeeping_inspect_task', {...cleanArgs, p_result: 'passed', p_reason: null, p_idempotency_key: randomUUID()});
-  check('new linked unsafe incident survives old completion and passed inspection', (await q('select maintenance_room_is_blocked($1) blocked,room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].blocked && !(await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
+  const passed = () => ({...cleanArgs, p_staff_user_id: f.users.manager, p_result: 'passed', p_reason: null, p_idempotency_key: randomUUID()});
+  await rejects('housekeeping_inspect_task', passed(), 'ROOM_UNDER_MAINTENANCE');
+  check('new linked unsafe incident survives old completion and refuses the inspection', (await q('select maintenance_room_is_blocked($1) blocked,room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].blocked && !(await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
   await resolve(reopened, false);
+  await rpc(db, 'housekeeping_inspect_task', passed());
   check('room releases only after all technical blocks and inspection clear', (await q('select room_is_sellable($1,hotel_today(),null) sellable', [room.id]))[0].sellable);
 
   const discrepancy = (await rpc(db, 'hotel_room_discrepancy_report', {p_room_id: room.id, p_observed_occupancy: 'occupied', p_reason: 'Unexpected guest belongings during safety review', p_task_id: null, p_key: randomUUID(), p_actor: f.users.front_desk}))[0].hotel_room_discrepancy_report;
   const anotherRepair = await create(room);
   await start(anotherRepair);
   await resolve(anotherRepair, false);
+  const recheck = (await q("select id from housekeeping_tasks where room_id=$1 and task_type='inspection' and inspection_status='pending'", [room.id]))[0].id;
+  await rpc(db, 'housekeeping_inspect_task', {...passed(), p_task_id: recheck});
   check('repair completion cannot clear an independent Hotel discrepancy', (await q('select status from room_discrepancies where id=$1', [discrepancy.id]))[0].status === 'open' && !(await q('select front_desk_room_is_eligible($1,$2) eligible', [room.id, stay]))[0].eligible);
   const investigation = (await rpc(db, 'hotel_room_discrepancy_update', {p_discrepancy_id: discrepancy.id, p_action: 'investigate', p_reason: 'Reviewed current room and reservation state', p_version: 1, p_key: randomUUID(), p_actor: f.users.front_desk}))[0].hotel_room_discrepancy_update;
   await rpc(db, 'hotel_room_discrepancy_update', {p_discrepancy_id: discrepancy.id, p_action: 'resolve', p_reason: 'Room verified vacant with no remaining belongings', p_version: investigation.version, p_key: randomUUID(), p_actor: f.users.front_desk});

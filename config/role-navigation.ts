@@ -59,7 +59,8 @@ export const NAV_ITEMS: NavItem[] = [
   { label: "Request Types", section: "request_types", roles: ["manager"], group: "management" },
   // Visible roles follow lib/analytics/access.ts (Owner and Admin use their own dashboards).
   { label: "Predictive Analytics", section: "insights", roles: ["manager", "front_desk", "housekeeping", "maintenance"], group: "management" },
-  { label: "HAVEN AI", section: "ai", roles: ["manager"], group: "management" },
+  // The Manager asks HAVEN AI from the header bar. The older page stays reachable from saved links.
+  { label: "HAVEN AI", section: "ai", roles: ["manager"], group: "management", hidden: true },
 ];
 
 export const groupedNav = <T extends { section: Section; group: NavGroupId }>(items: T[]) =>

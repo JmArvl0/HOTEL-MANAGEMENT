@@ -44,10 +44,10 @@ export const queueTaskOrder = (a: RecordItem, b: RecordItem): number =>
   || String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));
 
 export const roomChecklist = [
-  { key: "bed_and_linen", label: "Bed and linen complete" },
-  { key: "bathroom", label: "Bathroom complete" },
-  { key: "amenities", label: "Amenities replenished" },
-  { key: "safety_check", label: "Final safety check complete" },
+  { key: "bed_and_linen", label: "Bed made with clean linen" },
+  { key: "bathroom", label: "Bathroom clean" },
+  { key: "trash", label: "Trash removed" },
+  { key: "amenities", label: "Towels and amenities restocked" },
 ] as const;
 export type CleaningDraft = Partial<Record<typeof roomChecklist[number]["key"], boolean>>;
 
@@ -185,7 +185,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
         { label: "Urgent", queue: "urgent", value: totals.urgent, hint: "High and urgent priority", icon: BellRing, tone: "attention" },
         { label: "Arrivals due", queue: "due", value: totals.due, hint: workload.early ? `${workload.early} with early arrivals` : "Tasks for today’s arrivals", icon: CalendarClock, tone: "today" },
         { label: "In progress", queue: "working", value: totals.working, hint: "Cleaning underway", icon: Sparkles, tone: "active" },
-        { label: "Inspections", queue: "inspection", value: totals.inspection, hint: inspectionHint(workload.guestHeld, "Awaiting inspection"), icon: ClipboardCheck, tone: "done" },
+        { label: "Inspections", queue: "inspection", value: totals.inspection, hint: inspectionHint(workload.guestHeld, "Waiting for the Manager"), icon: ClipboardCheck, tone: "done" },
       ]} />
     <div className="si-tools">
       <HavenSearchInput value={search} onValueChange={setSearch} label="Search the room-care queue" placeholder="Room, attendant or task" />
@@ -241,7 +241,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
   const assignedElsewhere = Boolean(item.assigned_user_id) && item.assigned_user_id !== userId;
   const canWork = canHousekeep && !assignedElsewhere;
   const stayServiceTask = ["stayover_cleaning", "guest_request"].includes(type);
-  const inspection = String(item.inspection_status ?? "none");
+  const inspection = String(item.inspection_status ?? "none").replace("not_required", "none");
   const maintenanceHold = item.maintenance_blocked === true;
   const dndHold = item.dnd_active === true;
   const completed = String(item.status) === "completed";
@@ -249,14 +249,15 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
     && String(item.room_housekeeping) === "clean" && String(item.room_status) === "available";
   const state = maintenanceHold ? { label: "Maintenance hold", title: "Repair blocks room release", detail: "Maintenance must resolve the room hold before Housekeeping can release it.", owner: "Maintenance", tone: "hold" }
     : dndHold ? { label: "Do Not Disturb", title: "Guest privacy hold", detail: "Wait for the service instruction to clear before continuing room care.", owner: "Front Desk", tone: "hold" }
-    : inspection === "failed" ? { label: "Reclean required", title: "Inspection failed", detail: "The failed inspection remains recorded. Complete and inspect the reclean task.", owner: "Housekeeping", tone: "watch" }
-    : inspection === "pending" ? { label: "Inspection needed", title: "Inspect before release", detail: "Pass the inspection or record a reason for another clean.", owner: "Housekeeping", tone: "watch" }
+    : inspection === "failed" ? { label: "Reclean required", title: "Inspection failed", detail: "The failed inspection remains recorded. Complete the reclean task, then the Manager inspects again.", owner: "Housekeeping", tone: "watch" }
+    : inspection === "pending" ? { label: "Inspection needed", title: canCoordinate ? "Inspect before release" : "Waiting for the Manager", detail: canCoordinate ? "Pass the inspection or record a reason for another clean." : "The Manager inspects this room before it is ready.", owner: "Manager", tone: "watch" }
     : ready ? { label: "Ready", title: "Ready for Front Desk", detail: "Housekeeping release is complete. Front Desk owns the arrival handoff.", owner: "Front Desk", tone: "ready" }
     : completed ? { label: "Task complete", title: "Room care recorded", detail: "Check the room state before assigning an arrival.", owner: "Housekeeping", tone: "pending" }
-    : status === "in_progress" ? { label: "In progress", title: "Cleaning in progress", detail: "Complete the task and check whether an inspection is needed.", owner: "Housekeeping", tone: "pending" }
+    : status === "in_progress" ? { label: "In progress", title: "Cleaning in progress", detail: type === "guest_request" ? "Complete the request when it is delivered." : "Finish the checklist to make the room ready.", owner: "Housekeeping", tone: "pending" }
     : { label: taskSignal(item).label, title: openTaskStatuses.includes(status) && type === "checkout_cleaning" ? "Turnover cleaning" : label(type), detail: "Check service notes before starting this task.", owner: "Housekeeping", tone: "pending" };
-  const cleaningDone = completed || Boolean(item.completed_at);
-  const progress = ready ? 5 : cleaningDone ? 3 : status === "in_progress" ? 2 : 1;
+  // Only a room that is waiting for the Manager, or was inspected, has the inspection step.
+  const steps = ["pending", "passed"].includes(inspection) ? ["Pending", "Cleaning", "Inspection", "Ready"] : ["Pending", "Cleaning", "Ready"];
+  const progress = ready ? steps.length + 1 : completed || inspection === "pending" ? 3 : status === "in_progress" ? 2 : 1;
   const events: { date: unknown; text: string }[] = [];
   if (item.inspected_at) events.push({ date: item.inspected_at, text: `Inspection ${inspection}` });
   if (item.completed_at) events.push({ date: item.completed_at, text: "Cleaning completed" });
@@ -282,7 +283,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
       {Boolean(item.notes || item.task) && <p className="room-note">{label(item.notes || item.task)}</p>}
       {item.service_outcome && <p>Service outcome · {label(item.service_outcome)}{item.service_outcome_note ? ` · ${item.service_outcome_note}` : ""}</p>}
       <div className="si-actions">
-        {canHousekeep && inspection === "pending" && !maintenanceHold && <>
+        {canCoordinate && inspection === "pending" && !maintenanceHold && <>
           <button type="button" className="si-button primary" onClick={() => housekeepingAction(item, "inspect", "passed")}>Pass inspection</button>
           <button type="button" className="si-button" onClick={() => housekeepingAction(item, "inspect", "failed")}>Fail / reclean</button>
         </>}
@@ -295,7 +296,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
         {canWork && status === "in_progress" && ["stayover_cleaning", "guest_request"].includes(type) && <button className="si-button" onClick={() => housekeepingAction(item, "defer")}>Defer</button>}
         {canHousekeep && status !== "cancelled" && <button className="si-button" onClick={() => housekeepingAction(item, "maintenance")}>Report issue</button>}
         {item.maintenance_blocked === true && <button className="si-button" onClick={() => onViewMaintenance(item)}>View work order</button>}
-        {canCoordinate && status !== "completed" && <button className="si-button" onClick={() => coordinate(item)}>Prioritize</button>}
+        {canCoordinate && status !== "completed" && inspection !== "pending" && <button className="si-button" onClick={() => coordinate(item)}>Prioritize</button>}
         <button className="si-button" onClick={() => onViewRoom(item)}>Room Details</button>
         {canHousekeep && assignedElsewhere && ["pending", "assigned", "deferred", "in_progress"].includes(status) && <span>Assigned to another Housekeeping worker</span>}
         {!canHousekeep && !canCoordinate && <span>View only</span>}
@@ -303,7 +304,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
     </section>
     {checklist && <fieldset className="room-checklist">
       <legend>Room checklist · {checked} of {roomChecklist.length}</legend>
-      <small>{status === "in_progress" ? "Review these checks when you complete the task." : "Start cleaning to check off tasks."}</small>
+      <small>{status === "in_progress" ? "Check every item before you complete the task." : "Start cleaning to check off tasks."}</small>
       {roomChecklist.map(({ key, label }) => <label key={key}>
         <input type="checkbox" checked={Boolean(draft[key])} disabled={status !== "in_progress"} onChange={event => onCheck(key, event.target.checked)} />
         {label}
@@ -317,7 +318,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
     </div>
     {["checkout_cleaning", "maintenance_cleanup", "inspection"].includes(type) && (!completed || ready || inspection === "pending") &&
       <ol className="room-progress" aria-label="Room turnover progress">
-        {["Pending", "Cleaning", "Inspection", "Ready"].map((step, index) =>
+        {steps.map((step, index) =>
           <li key={step} data-state={index + 1 < progress ? "done" : index + 1 === progress ? "current" : "upcoming"}>
             {index + 1 < progress && <Check size={14} />}{step}
           </li>)}

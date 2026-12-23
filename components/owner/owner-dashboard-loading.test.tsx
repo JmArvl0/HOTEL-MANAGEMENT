@@ -17,7 +17,7 @@ vi.mock("@/components/manager/hotel-command-center", () => ({
 vi.mock("@/components/owner/business-performance", () => ({ default: () => null }));
 vi.mock("@/components/front-desk/past-checkout-panel", () => ({ PastCheckoutPanel: () => null }));
 vi.mock("@/components/manager/hotel-operations-panel", () => ({ default: () => <div>Hotel operations</div>, OperatingDateBanner: () => null }));
-vi.mock("@/components/ai/ai-drawer-entry", () => ({ default: () => null }));
+vi.mock("@/components/ai/ask-bar", () => ({ default: () => null }));
 vi.mock("@/components/auth/session-expiry-guard", () => ({ SessionExpiryGuard: () => null }));
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 vi.mock("@/components/ui/ProfilePopover", () => ({ ProfilePopover: () => null }));

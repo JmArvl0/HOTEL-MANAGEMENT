@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BadgeCheck, Check, Hand, Stethoscope, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { userMessage } from "@/lib/errors";
-import { ageText, blocksRoom, isRoom, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
+import { ageText, blocksRoom, isRoom, isUnchecked, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
 
 const STEPS = [["Claimed", Hand], ["Started", Wrench], ["Cause found", Stethoscope], ["Fixed", Check], ["Closed", BadgeCheck]] as const;
@@ -73,12 +73,12 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
   const changing = action === "diagnose";
   const [note, setNote] = useState(changing ? order.diagnosis ?? "" : "");
   const [use, setUse] = useState(changing && order.serviceability_impact ? order.serviceability_impact : "serviceable");
-  const [reason, setReason] = useState(changing ? order.serviceability_reason ?? "" : "");
+  const [reason, setReason] = useState(changing && !isUnchecked(order) ? order.serviceability_reason ?? "" : "");
   const [severity, setSeverity] = useState(changing && order.severity ? order.severity : "normal");
   const [parts, setParts] = useState(action === "defer" ? "ordered" : order.parts_status ?? "none");
   const [outside, setOutside] = useState(Boolean(order.external_service_required));
   const [hold, setHold] = useState("waiting_parts");
-  const [clean, setClean] = useState("no");
+  const [clean, setClean] = useState(blocksRoom(order) ? "yes" : "no");
   const [level, setLevel] = useState<string>(raiseChoices(order).at(-1) ?? "urgent");
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
@@ -115,6 +115,7 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
     {action === "start" && <p className="hs-note">This shows everyone that the repair is under way.</p>}
     {action === "close" && <p className="hs-note">The repair is done. Close the order after your last check.</p>}
     {action === "escalate" && raiseChoices(order).length > 1 && pick("level", "New priority", raiseChoices(order).map(value => [value, cap(value)] as const), level, setLevel)}
+    {action === "escalate" && isRoom(order) && <p className="hs-note">The room is blocked right away, until Maintenance fixes it or says it can be used.</p>}
     {action === "defer" && pick("hold", "Why is it on hold?", [["waiting_parts", "Waiting for parts"], ["deferred", "Postponed"]], hold, setHold)}
     {ask && <NoteField ref={noteField} name="note" label={ask[0]} hint={ask[1]} value={note} onChange={setNote} bad={tried && badNote} max={LIMIT[action] ?? 2000} disabled={busy} />}
     {action === "diagnose" && <>

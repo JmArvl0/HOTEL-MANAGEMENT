@@ -46,7 +46,12 @@
 .hk-home-facts dt { color: var(--task-muted); } .hk-home-facts dd { margin: 0; font-weight: 610; overflow-wrap: anywhere; }
 .hk-home-hold { padding: 12px 14px; border-radius: 12px; background: var(--task-soft); box-shadow: inset 0 0 0 1px var(--task-line); }
 .hk-home-link { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; padding: 0; border: 0; background: none; color: var(--task-blue); font: 620 14.5px/1.3 var(--font-sans); cursor: pointer; }
-.hk-home-missing { display: grid; gap: 6px; margin: 0; padding: 0 0 0 20px; font-weight: 610; }
+/* The dialog sits outside the page, so the checks take their colors from it. */
+.hk-home-finish { --k-paper: var(--task-paper); --k-line: var(--task-line); --k-muted: var(--task-muted); --k-green: #76dfbf; --k-blue: var(--task-blue); }
+.theme-light .hk-home-finish { --k-green: #096650; }
+.hk-home-dialog .staff-task-actions .btn:disabled { opacity: .5 !important; cursor: not-allowed; }
+.hk-home-finish .hk-home-checks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hk-home-finish label:has(input:focus-visible) { outline: 2px solid var(--k-blue); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
   .hk-home-checks [data-on] i { animation: shift-pop .25s cubic-bezier(.34,1.45,.64,1); }
   .hk-home :is(.hk-home-chip, .hk-home-floors button) { transition: transform .12s cubic-bezier(.23,1,.32,1); }

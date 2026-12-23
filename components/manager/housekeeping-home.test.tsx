@@ -44,6 +44,8 @@ const click = (name: string | RegExp, inside: ReturnType<typeof within> | typeof
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); onOpenTasks.mockClear(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+const DONE = (damage_found: boolean) => ({ bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found });
+
 describe("Housekeeping home", () => {
   it("puts the started room first and says why it matters", async () => {
     await show({ tasks: [task({ id: "t2", room_number: "102", priority: "urgent" }), task({ status: "in_progress", next_arrival: TODAY, next_arrival_time: "14:00" })] });
@@ -57,36 +59,54 @@ describe("Housekeeping home", () => {
     const mock = await show({ tasks: [task({ status: "in_progress" }), task({ id: "t2", room_number: "102" })] });
     for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
     click("Finish room 101");
+    click("No damage, finish");
     expect(await screen.findByText("Room 101 finished")).toBeTruthy();
     expect(posts(mock)).toEqual([]);
     click("Undo");
     expect(await screen.findByRole("button", { name: "Finish room 101" })).toBeTruthy();
     expect(posts(mock)).toEqual([]);
     click("Finish room 101");
+    click("No damage, finish");
     fireEvent.click(await screen.findByRole("button", { name: "Start room 102" }));
     await waitFor(() => expect(posts(mock)).toEqual([
-      ["/api/housekeeping/tasks/t1/complete", { checklist: { bed_and_linen: true, bathroom: true, amenities: true, safety_check: true } }],
+      ["/api/housekeeping/tasks/t1/complete", { checklist: DONE(false) }],
       ["/api/housekeeping/tasks/t2/start", {}]]));
   });
 
   it("sends a held step when the person leaves the page", async () => {
-    const mock = await show({ tasks: [task({ status: "completed", inspection_status: "pending", assigned_user_id: "other", room_status: "available" })] });
-    click("Pass, room is ready");
+    const mock = await show({ tasks: [task({ status: "in_progress" })] });
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    click("Finish room 101");
+    click("No damage, finish");
     await screen.findByRole("button", { name: "Undo" });
     cleanup();
-    await waitFor(() => expect(posts(mock)[0]).toEqual(["/api/housekeeping/tasks/t1/inspect", { result: "passed", idempotencyKey: expect.any(String) }]));
+    await waitFor(() => expect(posts(mock)).toEqual([["/api/housekeeping/tasks/t1/complete", { checklist: DONE(false) }]]));
   });
 
-  it("asks before finishing with unticked checks, and sends them as not done", async () => {
-    const mock = await show({ tasks: [task({ status: "in_progress" })] });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Bathroom" }));
+  it("cannot finish a room until every item is ticked", async () => {
+    await show({ tasks: [task({ status: "in_progress" })] });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bathroom clean" }));
     click("Finish room 101");
     const dialog = within(await screen.findByRole("dialog"));
-    expect(dialog.getAllByRole("listitem").map(row => row.textContent)).toEqual(["Bed and linen", "Amenities", "Final safety check"]);
-    click("Finish anyway", dialog);
-    await screen.findByRole("button", { name: "Undo" });
-    cleanup();
-    await waitFor(() => expect(posts(mock)[0][1]).toEqual({ checklist: { bed_and_linen: false, bathroom: true, amenities: false, safety_check: false } }));
+    const finish = dialog.getByRole("button", { name: "No damage, finish" }) as HTMLButtonElement;
+    expect([finish.disabled, (dialog.getByRole("button", { name: "Yes, report it" }) as HTMLButtonElement).disabled]).toEqual([true, true]);
+    for (const name of ["Bed made with clean linen", "Trash removed", "Towels and amenities restocked"]) fireEvent.click(dialog.getByRole("checkbox", { name }));
+    expect(finish.disabled).toBe(false);
+  });
+
+  it("reports damage first, then finishes the room", async () => {
+    const mock = await show({ tasks: [task({ status: "in_progress" })] });
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    click("Finish room 101");
+    click("Yes, report it");
+    const dialog = within(await screen.findByRole("dialog"));
+    click("Report and finish", dialog);
+    expect(await dialog.findByText("Write a short note first.")).toBeTruthy();
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Cracked mirror" } });
+    click("Report and finish", dialog);
+    await waitFor(() => expect(posts(mock)).toEqual([
+      ["/api/housekeeping/tasks/t1/maintenance", { description: "Cracked mirror", category: "General", priority: "normal", idempotencyKey: expect.any(String) }],
+      ["/api/housekeeping/tasks/t1/complete", { checklist: DONE(true) }]]));
   });
 
   it("counts readiness from the room, for every arrival, even without a task", async () => {
@@ -99,17 +119,15 @@ describe("Housekeeping home", () => {
     expect(screen.getByText("Next guest 3:00 PM")).toBeTruthy();
   });
 
-  it("sends an occupied room's check nowhere, and a failed check needs a reason", async () => {
-    const checked = { status: "completed", inspection_status: "pending", assigned_user_id: "other" };
-    const mock = await show({ tasks: [task({ ...checked, room_status: "available" }), task({ ...checked, id: "t2", room_number: "102", room_status: "occupied" })] });
-    expect((await section("Do this now")).textContent).not.toContain("102");
-    click("Needs another clean");
+  it("leaves inspections to the Manager", async () => {
+    await show({ tasks: [task({ status: "completed", inspection_status: "pending" }), task({ id: "t2", room_number: "102", task_type: "inspection", inspection_status: "pending", assigned_user_id: null })],
+      rooms: [room("101", { housekeeping: "inspection" }), room("102", { housekeeping: "inspection" })] });
+    expect((await section("Do this now")).textContent).toContain("Nothing left for you right now");
+    click("By floor");
+    click("Room 101: Manager checks it");
     const dialog = within(await screen.findByRole("dialog"));
-    click("Send back for cleaning", dialog);
-    expect(await dialog.findByText("Write a short note first.")).toBeTruthy();
-    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Hair in the drain" } });
-    click("Send back for cleaning", dialog);
-    await waitFor(() => expect(posts(mock)).toEqual([["/api/housekeeping/tasks/t1/inspect", { result: "failed", reason: "Hair in the drain", idempotencyKey: expect.any(String) }]]));
+    expect(dialog.getByText("It had a serious repair, so the Manager checks it before a guest stays.")).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: /pass|another clean/i })).toBeNull();
   });
 
   it("keeps the note and reuses the key when a report could not be confirmed", async () => {
@@ -155,7 +173,7 @@ describe("Housekeeping home", () => {
     expect(screen.getByRole("button", { name: "Start room 102" })).toBeTruthy();
   });
 
-  it("shows the inspector's reason for unclaimed re-cleans, not a teammate's", async () => {
+  it("shows the Manager's reason for unclaimed re-cleans, not a teammate's", async () => {
     const failed = { task_type: "reclean", notes: "Inspection failed: Hair in the shower drain" };
     await show({ tasks: [task({ status: "in_progress" }), task({ ...failed, id: "t2", room_number: "102", assigned_user_id: null }), task({ ...failed, id: "t3", room_number: "103", assigned_user_id: "other" })] });
     const region = await section("Keep in mind");

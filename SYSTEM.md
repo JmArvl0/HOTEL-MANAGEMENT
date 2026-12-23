@@ -455,9 +455,9 @@ separate from `hotel_operational_policies` so auth values never freeze into book
 snapshots. Remember Me ("Keep me signed in") is always available by default;
 there is no persistence toggle. Cookie policy OFF suspends the session policy:
 browser-session cookies only (no `maxAge`, die on browser close), Remember Me
-hidden on `/login`, the header countdown hidden, and live Remember-Me sessions
+hidden on `/login`, the sign-out warning hidden, and live Remember-Me sessions
 collapse to the idle window at the next validation — login itself keeps working.
-Cookie policy ON restores the full policy and the countdown resumes. Enforcement is live in the NextAuth `session` callback (which runs on every
+Cookie policy ON restores the full policy and the warning resumes. Enforcement is live in the NextAuth `session` callback (which runs on every
 `getServerSession`; JWT revalidation also runs there): idle timeout against
 server-side `auth_session_activity.last_seen_at`, keyed by the individual signed-in device
 (activity writes throttled to one per minute), absolute lifetime against immutable `loginIssuedAt` (legacy tokens pin their
@@ -476,8 +476,9 @@ Authenticated shells receive `sessionExpiresAt`, the earliest idle or absolute
 server deadline. Background dashboard polling and non-mutating
 `GET /api/auth/session-status` checks never extend inactivity; only the throttled
 `POST` made after explicit pointer or keyboard activity updates
-the current device's `auth_session_activity.last_seen_at`. Staff headers display the deadline as a
-compact countdown. The guest header hides the countdown and keeps the same session guard.
+the current device's `auth_session_activity.last_seen_at`. Staff see no
+permanent countdown. In the last five minutes a band says "You will be signed out in m:ss" with
+**Stay signed in**. The guest portal keeps the same session guard without the band.
 On expiry, the server neutralizes the session before the client
 shows a blocking Session Expired dialog whose only recovery is **Sign in again**.
 
@@ -857,28 +858,16 @@ stays. It shows rating, comment, guest first name and last initial, room type an
 stay month. The landing prioritizes booking essentials, active room types,
 facilities, gallery, contact, the location guide and FAQ.
 
-**Public navigation (2026-11-12).** The shared `LandingNav` tracks section
-positions during scrolling instead of treating the URL hash as the current
-location. One gold underline moves between desktop links; the mobile drawer
-shares `aria-current="location"`. FAQ is a desktop shortcut and the demo omits
-the duplicate Contact/Location destination. Secondary pages retain their
-explicit current-page link. A floating Top button appears after scrolling,
-clears the old fragment while preserving query/history state, and returns
-keyboard focus to the brand. Reduced motion uses instant scrolling. Homepage
-anchor margins complement the root header padding instead of doubling it.
-The homepage header (2026-12-15) pairs the white logo with the serif
-“Hotel & Residences” label over the hero and switches to navy on scroll.
-The hero retains the district and city. Desktop centers the section links
-between the brand and Book your stay. At 1080px and below the button stays
-visible beside the menu, which retains the account action and booking shortcut.
-Secondary pages keep the full brand, account link and header CTA.
-
-Book your stay opens the Plan your stay dialog. It reads the hero's dates and
-guest count. Both dates start empty until the guest chooses them. A new
-check-in clears check-out, and both are required for search. It uses the
-homepage room capacity limit, hotel time and the same calendar grid
-as the existing search form. Dismissing it leaves the hero unchanged. Check
-availability submits checkIn, checkOut and guests to /booking/search.
+**Public navigation (2026-12-24).** `components/landing/public-header.tsx` serves the homepage,
+`/booking/search`, `/gallery` and `/booking-policy`. It marks the current page or homepage section,
+opens a menu drawer on phones, and shows Back to top after scrolling. The chosen stay (dates and
+guests) is kept for the browser tab in `sessionStorage` (`haven-stay`, `lib/public-stay.ts`), so every
+public page shows the same dates. Past or damaged values are dropped, and the server checks the
+dates again. The stay button opens the stay editor (`stay-editor.tsx`): a dialog on desktop, a bottom
+sheet on phones. Dates start empty, a new check-in clears check-out, and both are required. It uses
+the homepage room capacity limit, hotel time and the shared calendar grid. Saving sends
+checkIn, checkOut and guests to `/booking/search`. `/booking-policy` applies the policy to the kept
+stay (`stay-terms-line.tsx`).
 
 **Homepage first screen (2026-11-13).** The hero and Plan your stay form fill a
 stage at least one viewport tall. Rooms & suites and its decorative arch start
@@ -1151,6 +1140,11 @@ preserves the meal snapshot, and creates one entitlement per date. New guest
 manual and PayMongo payments remain retired.
 Legacy amendments that would reprice or invalidate the covered stay are blocked.
 
+The breakfast offers screen (2026-12-24, `components/catalog/breakfast-offers.tsx`) puts every room type on
+one 28-day calendar with a movable example stay and what the booking page would show for it.
+Publishing replaces the live offer at once, so the dialog names the mornings it would leave without
+breakfast. Room types are saved one at a time. If one fails, the dialog names what was saved.
+
 Guests open the date-specific Breakfast Pass from confirmation or My Reservations
 and can save its PNG. Front Desk and Manager can check a pass and record meals
 in Breakfast service. The hotel database checks the service date, current stay
@@ -1234,11 +1228,11 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    at room assignment and check-in. Front Desk arrival room suggestions still offer only rooms that
    are clean now for a same-day arrival (local migration `20261209070000`). Types with
    `availableUnits > 0` are offered first, cheapest first; sold-out types stay visible as
-   Unavailable with booking disabled (details page redirects them back to search). Guests can
-   narrow the list by bed (King/Queen/Twin/Double, read from `room_types.beds`; chips only when
-   more than one kind exists) and hide sold-out types; filters are client-only (`RoomOrder`). On
-   phones (≤640px) the results bar sticks under the header and each type is a compact card
-   (small photo beside name and facts, no description). Search
+   Unavailable with booking disabled (details page redirects them back to search). The list
+   (`components/booking/room-list.tsx`) is shared by `/booking/search` and `/account/find-room`. Guests can
+   filter by bed (read from `room_types.beds`), change the order, and compare two room types side by
+   side. These controls are client-only and never change availability or price. `StayBar` says which
+   stay the prices are for and opens the stay editor. Search
    and room pages show completed-stay reviews (`lib/stay-reviews.getBookingReviews`: newest 500,
    average per room type and hotel-wide, newest three comments, names masked, low ratings not
    filtered out; nothing shown when there are no reviews) and the ways to pay: GCash/Maya for the
@@ -1270,13 +1264,13 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    (hero form GET submit, `checkIn`/`checkOut`/`guests`) → *availability mode* — live per-type
    inventory, summary chip counts room **types and physical units**; **View all rooms** →
    *browse mode* — `lib/booking.getRoomCatalog()` (same `room_types` table, `active = true`, same
-   photo chain; no second catalog), base rates only, "Check dates for availability" — never a
+   photo chain; no second catalog), base rates only, "Choose dates" on every card — never a
    fabricated count; **Featured Stay card** (`?roomType=<name>`; room-type *name* is the stable
    identifier used across reservations/booking) → *focused room mode* — the type is sorted first,
    ringed + text-chipped ("Selected from homepage") and scrolled into view
    (`components/booking/room-focus.tsx`, reduced-motion aware), never auto-selected. Dates chosen
-   in the landing hero ride along on featured links via the client intent context
-   (`components/landing/booking-intent.tsx`). Invalid dates/guests fall back to browse with the
+   in the landing hero ride along on featured links through the kept stay
+   (`components/landing/booking-intent.tsx`, `lib/public-stay.ts`). Invalid dates/guests fall back to browse with the
    zod issue as a notice; unknown/unpublished `roomType` is dropped with a notice. Signed-in
    guests are redirected to `/account/find-room` with all params (including `roomType`)
    forwarded, and that page derives modes identically.
@@ -1397,6 +1391,9 @@ Unresolved attempts block a second checkout and retain their references for reco
 The base Xendit checkout is deployed and has hosted sandbox verification. These new audit
 repairs and their six migrations remain local pending rollout. See
 `docs/integrations/XENDIT_SANDBOX.md` for setup and verification limits.
+
+**Payment Settings (2026-12-24).** The Owner page (`components/owner/payment-settings-panel.tsx`) keeps the
+same settings, RPCs and version checks, with past changes listed beside them.
 
 **Checkout configuration.** Owner Payment Settings and Admin System Health offer
 `xendit` and `off` for new online payments. Both use `PATCH /api/admin/deposit-method`
@@ -1854,23 +1851,40 @@ an immediate due time. Neither outcome changes room cleanliness. These service a
 deployed until the migration and matching application release are applied.
 
 Assign → start (advisory lock on the room; task-type/room-state compatibility) → **complete** (next
-room state from the policy's `housekeepingInspectionRequired` and whether an open work order blocks
+room state from whether the Manager must inspect it and whether an open work order blocks
 the room; completes a linked guest request; emits a `housekeeping_room_ready` audit event only when
 the room truly becomes available) → **inspect** (pass → clean/available; fail → `reclean_required`
 **plus a child reclean task**). Only `stayover_cleaning`/`guest_request` can be deferred (DND etc.).
-Housekeeping can report a maintenance issue from a task (opens a work order; the cleaner never blocks
-the room). One exclusive in-progress task per room is a DB invariant. Tasks auto-created by triggers:
+Housekeeping can report a maintenance issue from a task (opens a work order; high and urgent block the
+room, §7.6). One exclusive in-progress task per room is a DB invariant. Tasks auto-created by triggers:
 turnover on checkout, cleanup after a resolved maintenance order, a request from a routed housekeeping
 guest request, and deferred creation when a pending task's reservation gets its room.
 
-**Inspection semantics** (policy-gated, `housekeepingInspectionRequired`, default on): completing a
-vacant room's turnover parks it at `housekeeping='inspection'`, `inspection_status='pending'` — the
-room is **not sellable same-day** until an inspection is recorded. Pass → clean/available (+
-`housekeeping_room_ready` audit); fail (reason mandatory) → `reclean_required` and a child `reclean`
-task; history is never rewritten — the failure stays on the original task. Inspection authority is
-housekeeping-only (`HOUSEKEEPING_INSPECTION_FORBIDDEN` for every other role); since assignment is
-self-serve, **the person who cleaned may inspect their own work** — a deliberate, documented
-separation-of-duties trade-off, kept after review.
+**A blocked room cannot pass inspection** (`ROOM_UNDER_MAINTENANCE`, migration `20261223040000`, NOT
+applied yet). It can still fail, which creates the reclean.
+
+**Checklist and inspection** (migration `20261223050000`, NOT applied yet). A cleaning can only be
+finished with every checklist item true (`bed_and_linen`, `bathroom`, `trash`, `amenities`) and
+`damage_found` answered (`CHECKLIST_INCOMPLETE`). When damage was found, a problem report for that task
+must exist first (`DAMAGE_REPORT_REQUIRED`); the app opens the report form. Guest deliveries have no
+checklist. A finished vacant room is Ready directly, with `completed_by` and `completed_at` and a
+`housekeeping_room_ready` audit.
+
+The Manager inspects only a room that comes back from a high, urgent or critical repair block.
+`rooms.manager_inspection_required` is set when such an order is fixed, or when Maintenance calls the
+room usable after confirming the block. "Usable" on a report nobody had confirmed is a false alarm and
+sets nothing. With no cleaning ahead, a clean room gets an `inspection` task at once; otherwise the next
+cleaning ends in one, also after a guest's stay. Pass clears the flag; fail (reason mandatory) opens a
+child `reclean`, which is inspected again. A newer cleaning replaces an older waiting inspection. The
+policy `housekeepingInspectionRequired` ("Manager inspects after a serious repair") switches this rule.
+Only a Manager records a result (`HOUSEKEEPING_INSPECTION_FORBIDDEN` for every other role).
+
+**Room check.** In Room Details a Manager can send a Ready room without a guest back for cleaning
+(`manager_send_room_back`, `POST /api/manager/rooms/[id]/send-back`). The reason is required and audited;
+Housekeeping gets a high-priority `reclean`. It needs no inspection afterwards.
+
+Until `20261223050000` is applied, the database still sends every finished cleaning to inspection and
+accepts a result from Housekeeping only, so the app and the migration must be released together.
 
 **Operational queue.** All roles see the Housekeeping section as a grouped card queue
 (`components/manager/housekeeping-queue-panel.tsx`). For Housekeeping, room search and **My Tasks**
@@ -1890,15 +1904,19 @@ timestamps. Inspection Pass and Fail open the existing guarded form with the cho
 failure still requires a reason. The pane grants no new role access and never infers a check-in
 time from the arrival date.
 
-Housekeeping Home shows the signed-in worker’s active workload and Manila-day
-completions as task counts. The priority cards open active tasks in the room
-queue or start an eligible assigned task through the existing action handler.
-Every priority card says why it is there (next arrival and time, overdue, earlier than the
-standard check-in time, late service, re-clean, staff note). Below them, only when there is
-something to show: failed-inspection re-cleans with the inspector's reason (the worker's own and
-unclaimed ones), open guest requests whose room task is assigned to the worker (Start/Complete
-through `/api/guest-requests/[id]/progress`), stayovers held by Do Not Disturb, and supplies at or
-below reorder point (Maintenance categories left out). Rules live in `lib/housekeeping-home.ts`.
+**Housekeeping Home (2026-12-24, `components/manager/housekeeping-home.tsx`).** It opens on one card:
+the room to do now, why, and one main button (take, start or finish). The started room stays first,
+then the worker's own work and requests by guest time, then free rooms. To finish, every checklist
+item must be ticked and the damage question answered. "No damage" waits 8 seconds for Undo before it
+is sent. "Yes" sends the problem report first, then finishes the room. Rooms waiting for an
+inspection are never the worker's next job and say "Manager checks it". A finished room is shown as
+Ready only after the server says so.
+Below the card, "Ready before the guest" lists today's arrivals that have a room, by expected time,
+or the hotel by floor. It reads `GET /api/housekeeping/arrivals` (Housekeeping only, read only, room and
+time without guest names, 503 on failure). At the side, only when there is something to show: other
+work, rooms sent back by the Manager with the reason, stayovers held by Do Not Disturb, and supplies
+at or below reorder point (Maintenance categories left out). Rules live in `lib/housekeeping-home.ts`
+and `lib/housekeeping-arrivals.ts`.
 VIP flags and early check-in approvals are not shown: the Housekeeping role cannot read them.
 Starting or completing a request also starts or completes its linked room task in the same
 transaction (migration `20261212020000`). On start the task
@@ -1911,7 +1929,7 @@ persist in the URL, with task room search kept in browser history. The task
 queue API pages by task ID and returns current work, outstanding inspections, and the Manila calendar
 day's completions. Earlier completed work remains in the room dossier. A
 blocked room opens the dossier's read-only Maintenance tab. The inspection
-form requires an explicit result while the inspection role stays unchanged.
+form requires an explicit result and only the Manager sees it.
 
 **Suggested assignments** (roadmap Phase 6 — advisory only). `GET /api/housekeeping/
 assignment-suggestions` (housekeeping/manager/owner/admin) returns a suggested plan for the queue's
@@ -1963,7 +1981,19 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 `deferred`, `cancelled`. A **serviceability model** decides room blocking: diagnosis sets
 `serviceability_impact ∈ {serviceable, blocked, out_of_service}` — a blocked room flips to
 `maintenance` and is invisible to availability until `maintenance_restore_room_state` un-blocks it
-(only when nothing else blocks it). Technicians self-assign; roles are re-checked. Resolution
+(only when nothing else blocks it).
+
+**Serious problems block at once** (migration `20261223040000`, written, NOT applied yet): a report on a
+room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets
+`serviceability_impact='blocked'` in the database, whoever files it (Housekeeping, Front Desk,
+Maintenance or an approved guest request). The room leaves assignment, check-in and sale without waiting
+for a diagnosis. Lower priorities only open the work order; planned equipment service never blocks. An
+occupied room keeps its guest and a booking keeps its assigned room: Front Desk and the Manager see it
+under "Rooms to replace". Maintenance releases the room by resolving the order or by recording it as
+usable. Lowering the priority does not release it, and the order cannot be cancelled while it blocks
+(`WORK_ORDER_BLOCKS_ROOM`). Reports open before the migration are not changed.
+
+Technicians self-assign; roles are re-checked. Resolution
 requires a diagnosis, and if `cleanup_required` it creates the housekeeping cleanup task. Room-level
 departments are coordinated, not owned, by maintenance (escalation is a Manager action, §7.8).
 
@@ -1976,11 +2006,12 @@ registration, registry updates and preventive scheduling no longer exist here. T
 service on an existing linked order, preserving service evidence and the audit
 log. Hotel work-order diagnosis and room inspection govern room serviceability.
 
-**Maintenance home (2026-12-15, branch `maintenance-dashboard`).** The Maintenance Dashboard
-opens with "What to fix first" (`components/maintenance/maintenance-home-panel.tsx`); the
-Maintenance section itself is Haven Repairs (below). Data: `GET
+**Maintenance home (2026-12-24).** Maintenance's Dashboard is `components/maintenance/maintenance-shift.tsx`: one
+repair to do now with its next step, then the rest of the route floor by floor. Steps use the Haven
+Repairs dialog and routes, and simple ones can be undone for 8 seconds. Both shift homes share
+`components/shift/*`. The Maintenance section itself is Haven Repairs (below). `GET
 /api/maintenance/home` (Maintenance and Manager only, read only; other roles 403; errors a
-short 503) via `lib/maintenance-home.ts`.
+short 503) via `lib/maintenance-home.ts` supplies:
 - Open work orders (open, assigned, in progress, waiting for parts, deferred) are sorted:
   a guest arriving today in that room (pending/confirmed reservation with `check_in` today),
   then a guest in the room now (room status occupied), then room blocked by diagnosis, then
@@ -2568,9 +2599,11 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   archive state independently of physical room availability.
   **Roles & Permissions** renders the fixed `ROLE_CAPABILITIES` catalogue in a read-only
   two-role comparison. Matching capability labels appear once in the shared list.
-  Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies** groups the raw policy columns into labeled, formatted
-  sections (times as `HH:MM`, booleans as Yes/No, basis points as a percent, unknown keys under
-  "Additional settings" so schema additions are never hidden); **Admin Reports**
+  Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies**
+  (2026-12-24, `components/policies/hotel-policies.tsx`, shared by Admin and Owner) shows every rule on one
+  sample stay: times and refund days are dragged or typed. Rules and values that this page does not
+  edit stay under "Other settings on record", so no setting is hidden (`lib/policy-rules.ts`). The
+  operational policy and the guest checks are separate records, and each is sent only when it changed; **Admin Reports**
   opens **Haven Governance (3G)**. `GET /api/admin/data?section=reports` reads every account and
   unexpired setup link, then classifies each account once with `accountState()`. Totals, role
   counts, review checks and the five-row lists share that classifier. Missing sources return 503
@@ -3043,7 +3076,9 @@ hotel operational data → lib/analytics (HAVEN's own forecasts — the ONLY pre
 unit-testable). Four operational forecasts plus one governed pricing recommendation model:
 **occupancy** (tonight and seven future dates; booked room counts from confirmed and checked-in
 reservations, plus net pickup from historically saved booking counts and verified occupied nights
-at the same lead time). At least five pairs are required. Occupancy uses administratively active
+at the same lead time). Since `occupancy-v4` (branch `predictive-improvements`) Friday and Saturday learn from past Fridays and Saturdays,
+and the other nights from each other, once 8 nights of that kind exist; before that all nights are pooled and the quality is limited.
+The Data quality note says which nights were used. At least five pairs are required. Occupancy uses administratively active
 rooms. Current sellable capacity accounts for maintenance blocks and is shown separately;
 **housekeeping workload** (today's open work and expected additional jobs, with linked turnover
 tasks deduplicated. Cleaning and guest-request labor is estimated by task type where timed
@@ -3079,12 +3114,10 @@ recorded work-order counts for flagged rooms and equipment. A compact forecast s
 supports smaller desktop workspaces. Managers also switch views from the sidebar, which lists only the views their
 role may open. The Owner's sidebar has no such list, so the view tabs stay visible there.
 
-**How to read this (2026-12-19, branch `task-23-chart-help`).** Every Predictive Analytics view
-(all eight tabs) has a closed-by-default "How to read this" panel under its header
-(`components/manager/forecast-help.tsx`): what the view shows, how to read the chart (facts vs
-estimates named apart) and what to do with it, in plain words. `ForecastHeader` renders it, so a
-new view gets it by adding its entry to `FORECAST_HELP`; Seasonal and Forecast Accuracy add it to
-their own headers. Copy only; no data or permission change.
+**Compact screens (2026-12-23, branch `predictive-improvements`).** One title, one row of short tabs and one line of figures per view.
+Repeated figures were removed and the long tables ("Daily cleaning breakdown", "Inventory forecast by item", "Demand by room type",
+"Reviewed rate outcomes") open on request. Controls are 36px with a mouse and 44px on phones and touch screens. The "How to read
+this" panels are no longer shown.
 
 **Forecast Accuracy** (`/api/analytics/evaluation`, Manager/Owner/Admin API; Admin's only Predictive Analytics view)
 compares saved predictions with recorded actuals and an issuance-time benchmark. Occupancy and
@@ -3139,7 +3172,7 @@ read the table. Events are marked on the chart, the nightly table and the select
 group in the 8 weeks before. The average extra rooms are added to a coming official event only after 8 such past nights
 from 3 different events. Public holidays and long weekends learn together; local events learn alone. Otherwise the screen says demand
 may be higher and the estimate does not change. Unofficial dates never change it. On an adjusted night, last year's ratio comes
-from the weeks on either side, so the holiday is counted once. The first seven nights (`occupancy-v3`) get the same adjustment.
+from the weeks on either side, so the holiday is counted once. The first seven nights get the same adjustment.
 If the table cannot be read, forecasts run without events.
 
 **Cancellations and no-shows** (D-045). `lib/analytics/arrivals.ts` works out the share of held room-nights that did
@@ -3154,7 +3187,18 @@ and 90 nights. Booked nights use the frozen `nightly_rates`, then the stay total
 expected amount keeps the bookings likely to stay at their agreed price and prices the other expected rooms at the active rate plans, averaged by
 active rooms per type. Amounts include VAT and service charge, as rates do; no tax is calculated. Extra charges, refunds
 and kept deposits are left out. The range adds each night's low and high, so it is wide. ADR divides by rooms sold and RevPAR by
-serviceable rooms. A period shows bookings only unless every night has an estimate. It is not saved and its accuracy is not scored yet.
+serviceable rooms. A period shows bookings only unless every night has an estimate. The forecast is not saved.
+Its accuracy is: `lib/analytics/revenue-backtest.ts` repeats it for past 7, 30, 60 and 90-night periods with only the bookings known then and compares it with
+the agreed prices of the stays that happened. It needs 14 comparisons, is saved with the daily check (inside `scores`, no migration) and shows as
+**Revenue accuracy**. Limits: base rates have no history, so today's are used, and the periods overlap.
+
+**Past rate changes** (branch `predictive-improvements`). `lib/analytics/price-changes.ts` compares each approved predictive rate of the last 180 days with at least 8
+similar nights of the same room type that kept their price (same kind of night, similar bookings when the rate was approved, no event). After 8 measured raises or cuts
+that earned under 95% of the similar nights, `dynamic-pricing-v4` halves that kind of suggestion. It never enlarges one. The rates view shows
+the result under "Did past rate changes help?". It is a comparison, not proof of cause.
+
+**Explain with Gemini** covers all eight views for the Manager and Owner. The server gives Gemini only that view's figures, including holidays and past accuracy, and
+`lib/ai/number-check.ts` rejects an answer with a number that is not in them. It retries once, then shows no explanation.
 
 **Seasonal Occupancy** (`/api/analytics/seasonal-occupancy`, Manager/Owner API, Manager and Owner
 workspace) adds planning by month or exact calendar date. The reference year defaults to the prior
@@ -3218,7 +3262,23 @@ Every AI surface carries the disclosure line: *"AI-generated operational guidanc
 decisions using authoritative HAVEN records."* Gemini never predicts, computes forecasts, or
 executes any operation. 
 
-**HAVEN AI page (3P, 2026-12-23), Manager only.** `components/haven-ai/haven-ai.tsx` shows the item to
+**One HAVEN AI per role (branch `haven-ai-per-role`, 2026-12-23, not merged).** The Owner and the Manager ask
+HAVEN AI from a bar in the header (`components/ai/ask-bar.tsx`), so one assistant covers all of that role's
+pages from any page. For these two roles it replaces the header search button and the side drawer; the sidebar
+search and Ctrl K stay. Other roles keep the drawer.
+- **Your list.** `GET /api/ai/attention` returns what needs this person today (`lib/ai/attention.ts`): cash shifts
+  that do not match, rates and offers to decide, approvals, rooms not ready, late requests, repairs, cleaning and
+  low supplies. Fixed rules and a fixed order, no AI call. An item leaves only when its record changes. There is
+  no "mark as done". Records that failed are named, never shown as clear.
+- The summary opens once for each sign-in. Opened items turn lighter and stay. "Remind me later" hides an item
+  for 3 hours on that device only.
+- **Questions.** Each tool in `lib/ai/tools.ts` has an `allow(role)` rule that reuses the page's own access rule.
+  The model is given only that role's tools, and running a tool checks the role again. Business results and system
+  connections are Owner tools, staff workload is a Manager tool. Tools send totals without guest or staff names.
+- Answers are in English, start with the main point, and name the records read, the time, and the page to open.
+  HAVEN AI stays read-only: decisions are saved on the real page.
+
+**HAVEN AI page (3P, 2026-12-23), Manager only.** On the branch above it leaves the menu and stays for saved links. `components/haven-ai/haven-ai.tsx` shows the item to
 act on first, then figures by day, AI suggestions, and Ask in a dialog.
 - Figures come from `/api/staff/command-center` and `/api/analytics/insights`, so they show without AI.
   Rules are in `lib/ai/hotel-figures.ts`. The first item follows a fixed order, never an AI choice.
@@ -3742,7 +3802,7 @@ availability/room-state counts, and write `audit_logs` rows. Grouped by workflow
 | Booking & availability | `room_nightly_rates` (**the one pricing resolver** — per-night winning rate for a type/window, §6), `create_booking_hold` (price + hold; validates request options + transportation preferences; `ROOM_TYPE_UNAVAILABLE`), `submit_reservation_deposit` (pending res + invoice + pending deposit + proof metadata; `PROOF_REQUIRED` for manual methods; idempotent by token; per-night `RATE_CHANGED` re-check), `verify_reservation_deposit` (historical manual workflow), `expire_booking_holds`, `front_desk_create_reservation`, `file_booking_guest_requests` (+ batch trigger), `file_booking_transportation_request` (+ confirmation trigger) |
 | Front desk | `front_desk_room_is_eligible`, `front_desk_eligible_room_inventory`, `front_desk_assign_room`, `front_desk_check_in`, `front_desk_change_room`, `front_desk_extend_stay` (the one extension implementation — also performed by approved `stay_extension` execution), `front_desk_extend_stay_preview` (read-only dialog preview; nights/rate/totals/conflict), `front_desk_checkout`, `front_desk_update_guest`, `verify_guest_identity`, `record_staff_payment`, `post_folio_charge`, `customer_submit_stay_payment` / `verify_customer_stay_payment` (historical manual workflow) |
 | Guest requests | `customer_submit_guest_requests` (batch), `front_desk_review_guest_request_batch` (approve/reject whole batch; note required on reject), `guest_request_route` (single department-routing table), request/task-creation triggers, `link_housekeeping_tasks_to_assigned_room` |
-| Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `housekeeping_defer_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
+| Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `manager_send_room_back`, `housekeeping_defer_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
 | Maintenance | `maintenance_create_work_order`, `maintenance_assign_work_order`, `maintenance_start_work_order`, `maintenance_record_diagnosis`, `maintenance_defer_work_order`, `maintenance_add_progress`, `maintenance_resolve_work_order`, `maintenance_close_work_order`, `maintenance_cancel_work_order`, `maintenance_room_is_blocked`, `maintenance_restore_room_state` |
 | Transportation | `customer_submit_transportation_request` (idempotent; hotel-side route from policy), `customer_cancel_transportation_request` (reason + version), `staff_transition_transportation_request` (one version-guarded RPC for review/schedule/assign/start/complete/cancel/reject; fare posting at assign), `enforce_transportation_stay_window` (trigger fn) |
 | Cancellation/refunds | `cancel_reservation` (snapshot-timezone refund basis points; opens `refund_requests`), `process_refund` (idempotent `purpose='refund'` payment; refund attempts; `REFUND_EXCEEDS_RECEIVED`), `accounting_fail_refund`, `reverse_reservation_transport` (+ cancel trigger) |
@@ -3785,7 +3845,7 @@ guarded; DELETE removes a staged path for that hold); `POST /booking/holds/[toke
 Accounting only); `POST /register`; `POST /recover/[token]`; `/api/auth/[...nextauth]` (NextAuth
 handler).
 
-**Customer self-service** (`/api/account`): `PATCH profile`, `PATCH password`,
+**Customer self-service** (`/api/account`): `PATCH profile`, `PATCH password`, `GET/POST ai/concierge`,
 `POST requests` (guest-request batch), `POST reservations/[id]/cancel`,
 `POST reservations/[id]/change-request`, `POST reservations/[id]/payments` (submit stay-payment
 proof), `GET receipts/[paymentId]` (the one authorized door to a customer receipt — 401/403/503
@@ -3806,7 +3866,8 @@ acknowledge/return).
 
 **Housekeeping** (`/api/housekeeping/tasks/[id]/`): `POST assign, start, complete, inspect, defer,
 maintenance`; **`GET /api/housekeeping/assignment-suggestions`** (housekeeping/manager/owner/admin —
-advisory assignment plan, §7.5; applying still goes through the audited assign route).
+advisory assignment plan, §7.5; applying still goes through the audited assign route);
+`GET /api/housekeeping/arrivals` (Housekeeping only: rooms with a guest arriving today and the expected time).
 
 **Maintenance** (`/api/maintenance`): `POST orders`, `POST orders/[id]/[action]`
 (action ∈ assign, start, diagnose, defer, progress, resolve, close, cancel);
@@ -3900,6 +3961,8 @@ uses a server-owned topic and module-specific role check. It reserves usage
 and audits through `20261118010000_ai_module_assistants.sql`. Both paths are
 advisory. The dedicated Manager HAVEN AI page and Guest concierge are separate.
 The concierge selects the signed-in guest’s earliest eligible stay by check-in date.
+`GET /api/account/ai/concierge` returns the guest’s own stay, breakfast pass, open requests and
+hotel contact without calling the AI. `POST` asks a question and keeps the hourly limit.
 Only the server attaches a reservation ID to service drafts. Guests confirm separately.
 See [AI placement](docs/ai-placement-by-account.md) for the design brief.
 
@@ -3995,11 +4058,12 @@ inside SAVEPOINTs so the run continues), and **always rolls back** — no data i
 names, invoked positionally with parameter binding) so signature drift never breaks a call. Lanes:
 Guest (far-out booking: Xendit payment → provider confirmation → requests → self-change → full-refund cancel), Front Desk +
 Maintenance (interleaved: walk-in lifecycle on one room while the spare is maintenance-blocked,
-proving availability math), Housekeeping (turnover lifecycle, **then the full inspection cycle**:
-policy flipped on via the Owner RPC — completion parks the room at `inspection`/pending and it is
-`room_is_sellable`-false same-day, manager/front-desk/maintenance inspection refusals, fail-with-reason
-→ `reclean_required` + child reclean task with history intact, double-inspect refusal, reclean pass →
-clean/available/sellable + `housekeeping_room_ready` audit), Accounting (settled-payment
+proving availability math), Housekeeping (turnover lifecycle with the
+required checklist and damage answer, **then the Manager inspection cycle**: policy turned on via the
+Owner RPC — an ordinary cleaning is still Ready at once, the Manager sends that room back with a reason,
+then a high-priority repair makes the cleaned room wait for the Manager, not assignable, every other
+role refused, fail-with-reason → `reclean_required` + child reclean task, double-inspect refusal,
+reclean pass → clean/available + `housekeeping_room_ready` audit), Accounting (settled-payment
 immutability first, then refund processing), Manager (escalation review), **Front Desk daily
 operations report** (submit → double-submit refused → manager returns → front desk resubmits →
 manager acknowledges; RBAC + version guards exercised), **physical rooms** (front desk refused;

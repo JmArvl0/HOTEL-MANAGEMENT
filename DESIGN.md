@@ -866,11 +866,15 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   read-only role comparison. Group matching entries once. Show account details by
   default, with permissions and history on demand. Reset to Details on a new selection.
 - **Admin governance modules** share the workload strip, search-first toolbar,
-  filtered counts and clear-filters empty state. Hotel Policies groups the
-  raw columns into labeled stat tiles (times `HH:MM`, booleans Yes/No, basis points as a
-   percent) with a fallback group so schema additions are never hidden. Admin CSS lives in
+  filtered counts and clear-filters empty state. Hotel Policies shows
+  every rule on one sample stay with draggable times and refund days, plain consequences beside
+  each rule, and "Other settings on record" for the rest. Admin CSS lives in
    the `admin-*` block of `app/staff-theme.css` (dark + `.theme-light` mirrors).
 
+- **Public pages (2026-12-24).** One light header on every public page carries the chosen stay. Room cards
+  show the price for the whole stay, facts drawn to scale, and a two-room comparison. The guest
+  portal reuses the same list with its own tokens, light and dark. The concierge opens on the
+  guest's own stay and requests; the AI answers only when asked.
 - **Data toolbar convention (search-first).** Every combined search/filter surface
   follows the same DOM and visual order: search → quick-filter badges → advanced
   filters → results. Search updates after a 350ms debounce and never needs Apply;
@@ -1042,17 +1046,11 @@ auth screens are explicitly out of scope and untouched.
   7–9px micro-type, decorative metric-card stripes. Landing/customer/auth
   keep their existing systems.
 
-## 17. Authenticated header session countdown
+## 17. Session warning (2026-12-24)
 
-- Shared Customer, operational staff, System Administrator, and Owner headers
-  place the countdown in the top-right control group after role indicators and
-  before theme, notification, and profile controls.
-- Visible content is only a clock glyph plus `HH:MM:SS` while at least one
-  hour remains, otherwise `MM:SS`. The glyph hides at compact mobile widths;
-  the timer stays visible.
-- Normal, approaching-expiration, and critical states use the existing
-  neutral/info, warning, and danger tokens. A non-live accessible expiration
-  label prevents screen readers from announcing every tick.
+- No header shows a permanent countdown. In the last five minutes staff see one band:
+  "You will be signed out in m:ss" with **Stay signed in**. Guests keep the guard without the band.
+- Screen readers hear it when the minute changes, not every second.
 - Expiration opens a blocking, focus-directed dialog with one action:
   **Sign in again**.
 
@@ -1076,12 +1074,11 @@ Each role chooses the composition and queues that support its work.
   one, plus Owner Reports).
 - **Manager Today panel** stays under the Manager command center with operational
   summaries and booking links. Financial amounts stay private to Front Desk.
-- **Maintenance home (2026-12-15):** top of the Maintenance Dashboard and of the Manager's
-  Maintenance section. Same card language as the Owner business view (16px cards, big tabular
-  numbers, small chips) on the shell tokens with the Front Desk Today §21 status pairs; every
-  chip carries an icon or words. Work-order rows are full-width 64px buttons with a room badge;
-  all taps are at least 44px; empty sections are hidden and a single "All clear" line replaces
-  them. Short rise on entry, off under reduced motion; skeleton while loading. No new tokens.
+- **Shift homes for Maintenance and Housekeeping (2026-12-24):** `components/shift/shift-kit.*`. One card says
+  what to do now, why, and has one main button. A dark plate carries the room number. Finishing shows
+  a short "done" moment, then an Undo for 8 seconds. Everything else is quieter below or at the side,
+  and empty panels are hidden. Room color always comes with an icon and words. Taps are at least
+  44px. Motion stops under reduced motion. Never say a room is Ready before the server does.
 - **Owner · Haven Decisions (2U)** opens on pending exceptions, critical first,
   then oldest escalation. Keep the decision inbox next to one case on desktop
   and use Focus on phones. Compare the recorded policy with the requested

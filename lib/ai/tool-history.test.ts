@@ -30,6 +30,7 @@ const {
 } = await import("@/lib/ai/gemini-client");
 const { AI_ASK_FAILURE_MESSAGE } = await import("@/lib/ai/prompts");
 const { BriefSchema } = await import("@/lib/ai/schemas");
+const manager = { userId: "manager-1", role: "manager" } as const;
 const { AI_TOOLS, aiToolDeclarations, executeAiTool } = await import("@/lib/ai/tools");
 
 const TEST_KEY = "test-only-key";
@@ -161,22 +162,23 @@ describe("no leaks to the client", () => {
 });
 
 describe("read-only tool guarantee intact", () => {
-  it("registry is unchanged: fixed read-only summaries, zero params, unknown rejected", async () => {
+  it("registry is fixed: read-only summaries, zero params, unknown rejected", async () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
-      "getArrivalsSummary", "getDeparturesSummary", "getGuestRequestSummary", "getHousekeepingForecast",
-      "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getOccupancyForecast", "getOperationalSummary", "getTransportationSummary"
+      "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getGuestRequestSummary",
+      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getRateSuggestions", "getRevenueForecast", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
-    for (const declaration of aiToolDeclarations()) {
+    for (const declaration of aiToolDeclarations("manager")) {
       expect(declaration.parameters).toEqual({ type: "OBJECT", properties: {} });
     }
-    await expect(executeAiTool("dropReservations")).rejects.toThrow(/Unknown AI tool/);
-    await expect(executeAiTool("verify_reservation_deposit")).rejects.toThrow(/Unknown AI tool/);
-    await expect(executeAiTool("front_desk_check_in")).rejects.toThrow(/Unknown AI tool/);
+    await expect(executeAiTool("dropReservations", manager)).rejects.toThrow(/Unknown AI tool/);
+    await expect(executeAiTool("verify_reservation_deposit", manager)).rejects.toThrow(/Unknown AI tool/);
+    await expect(executeAiTool("front_desk_check_in", manager)).rejects.toThrow(/Unknown AI tool/);
   });
 
   it("no tool declaration exposes a write-like capability", () => {
-    const names = aiToolDeclarations().map((declaration) => declaration.name ?? "").join(" ");
+    const names = aiToolDeclarations("manager").map((declaration) => declaration.name ?? "").join(" ");
     expect(names).not.toMatch(/verify|refund|post|delete|update|create|approve|execute|checkin|checkout/i);
-    expect(JSON.stringify(aiToolDeclarations())).not.toMatch(/sql|arbitrary/i);
+    expect(JSON.stringify(aiToolDeclarations("manager"))).not.toMatch(/sql|arbitrary/i);
   });
 });

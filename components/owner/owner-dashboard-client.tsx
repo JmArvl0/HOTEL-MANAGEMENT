@@ -1,5 +1,4 @@
 "use client";
-import { HeaderSearch } from "@/components/ui/header-search";
 import HotelPolicies from "@/components/policies/hotel-policies";
 import { HotelDate } from "@/components/ui/hotel-date";
 import { HavenAccess } from "@/components/access/haven-access";
@@ -12,7 +11,8 @@ import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar, governanceGroups } from "@/components/ui/account-sidebar";
 
 
-import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
+import AskBar from "@/components/ai/ask-bar";
+import type { Place } from "@/lib/ai/attention";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 
@@ -64,12 +64,16 @@ export const NAV_GROUPS: { id: string; label: string; sections: Section[] }[] = 
 // day/hour counts and basis points never render as currency). Stored values
 // are never touched.
 
-export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user: User; sessionExpiresAt?: string | null }) {
+export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInAt }: { user: User; sessionExpiresAt?: string | null; signedInAt?: number }) {
   const [section, selectSection] = useState<Section>("overview");
   const [start, setStart] = useState<OversightStart>({});
   function setSection(next: Section) {
     setStart({});
     selectSection(next);
+  }
+  function openPlace(place: Place) {
+    const target = nav.find(([key]) => key === place)?.[0];
+    if (target) setSection(target);
   }
   const [commandTransport, setCommandTransport] = useState(false);
   const [forecastTab, setForecastTab] = useState<ForecastTab>("occupancy");
@@ -103,13 +107,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const toastController = useToasts();
 
   const [menu, setMenu] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
-  const changeAiOpen = useCallback((next: boolean) => {
-    setAiOpen(next);
-    if (!next) return;
-    setMenu(false);
-  }, []);
-
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
   const dialogs = useActionDialogs();
 
@@ -211,18 +208,17 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   return <div className="app-shell owner-workspace">
     <AccountSidebar id="owner-navigation" role="owner" roleLabel="Owner" userId={user.id}
       groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
-      mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
-      assistantOpen={aiOpen} onExpand={() => setAiOpen(false)} />
+      mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)} />
     {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
 
-    <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><HotelDate /></div><div className="header-actions"><HeaderSearch onOpen={() => setCmdOpen(true)} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><SessionExpiryGuard expiresAt={sessionExpiresAt} /><OperatingDateBanner /><ToastStack controller={toastController} />
+    <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => setMenu(true)} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><HotelDate /></div><AskBar role="owner" userId={user.id} login={String(signedInAt ?? "")} pageName={place => nav.find(([key]) => key === place)?.[1]} onOpen={openPlace} /><div className="header-actions"><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><SessionExpiryGuard expiresAt={sessionExpiresAt} /><OperatingDateBanner /><ToastStack controller={toastController} />
       <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{(section === "overview" || section === "exceptions") && <PastCheckoutPanel role="owner" />}{section === "admins" ? <><HavenAccess scope="owner" actorId={user.id} creating={creating} setCreating={setCreating} /></> : section === "audit" || section === "security" ? <HavenActivity role="owner" view={section} onView={setSection} /> : section === "integration_status" ? <IntegrationStatusPanel /> : section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "promo_codes" ? <BookingRulesPanel role="owner" /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "financial" ? <HavenMoney /> : section === "policy" ? <HotelPolicies role="owner" notify={notify} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
         <OwnerOversight key={section} mode={section} start={start} data={data as OversightData}
           busy={loading} error={loadError} refresh={() => void load(true)} open={setSection} />
         {section === "operations" && <HotelOperationsPanel role="owner" actorId={user.id} />}
       </> : hasDecisions ? <OwnerDecisions data={data as DecisionData} actorId={user.id} busy={loading} error={loadError}
         refresh={() => load(true)} /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "roles" ? <RolesView data={(data as Row)?.catalogue} principles={(data as Row)?.ownerPrinciples as string[]} /> : null}</div>
-    </main><AiDrawerEntry role="owner" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
+    </main>{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;
 }
 

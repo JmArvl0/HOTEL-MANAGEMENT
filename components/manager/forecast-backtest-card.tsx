@@ -27,7 +27,7 @@ const habit = (bias: number) => Math.abs(bias) < 1
   ? "It does not lean too high or too low."
   : `It usually guesses ${about(Math.abs(bias))} too ${bias > 0 ? "high" : "low"}.`;
 
-export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotAt: string | null; onOpen?: () => void }) {
+function useBacktest(snapshotAt: string | null) {
   const [result, setResult] = useState<{ key: string | null; backtest: SavedBacktest | null; failed: boolean } | null>(null);
 
   useEffect(() => {
@@ -46,7 +46,35 @@ export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotA
   }, [snapshotAt]);
 
   const loading = !result || result.key !== snapshotAt;
-  const backtest = loading ? null : result.backtest;
+  return { loading, failed: !loading && result.failed, backtest: loading ? null : result.backtest };
+}
+
+/** How far past revenue forecasts were from what the hotel really earned. */
+export function RevenueAccuracyCard({ days, refreshKey }: { days: number; refreshKey: string }) {
+  const { loading, failed, backtest } = useBacktest(refreshKey);
+  const score = backtest?.revenue?.find(entry => entry.days === days);
+  return <ForecastCard title="Revenue accuracy">
+    {loading ? <p className={styles.description} role="status">Checking past revenue…</p>
+      : failed ? <p className={styles.description}>Revenue accuracy is unavailable right now.</p>
+        : !score ? <p className={styles.description}><strong>Not enough past nights yet.</strong> HAVEN checks this again every day.</p> : <>
+          <p className={styles.accuracy}>Usually off by about {Math.round(score.errorPercent)}%</p>
+          <p className={styles.description}>For {days}-night forecasts. {Math.abs(score.biasPercent) < 1 ? "It does not lean too high or too low."
+            : `It is usually about ${Math.round(Math.abs(score.biasPercent))}% too ${score.biasPercent > 0 ? "high" : "low"}.`}</p>
+          <details className={frame.details}>
+            <summary>Accuracy figures</summary>
+            <dl className={styles.facts}>
+              <div><dt>Past forecasts checked</dt><dd>{score.comparisons}</dd></div>
+              {score.baselinePercent !== null && <div><dt>Error if the last {days} nights were repeated</dt><dd>{Math.round(score.baselinePercent)}%</dd></div>}
+              {score.insideRange !== null && <div><dt>Ended inside the likely range</dt><dd>{score.insideRange}%</dd></div>}
+            </dl>
+            <p>Checked with today’s base rates. The periods overlap.</p>
+          </details>
+        </>}
+  </ForecastCard>;
+}
+
+export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotAt: string | null; onOpen?: () => void }) {
+  const { loading, failed, backtest } = useBacktest(snapshotAt);
   const week = backtest?.scores.find(score => score.key === "week");
   const withRange = backtest?.scores.filter(score => score.insideRange !== null) ?? [];
   const insideRange = withRange.length ? Math.round(withRange.reduce((sum, score) => sum + score.insideRange! * score.comparisons, 0) / withRange.reduce((sum, score) => sum + score.comparisons, 0)) : null;
@@ -54,20 +82,18 @@ export default function ForecastBacktestCard({ snapshotAt, onOpen }: { snapshotA
 
   return <ForecastCard title="Forecast accuracy">
     {loading ? <p className={styles.description} role="status">Checking past nights…</p>
-      : result.failed ? <p className={styles.description}>Forecast accuracy is unavailable right now.</p>
+      : failed ? <p className={styles.description}>Forecast accuracy is unavailable right now.</p>
         : !backtest || !week ? <>
           <p className={styles.description}><strong>Not enough past nights yet.</strong></p>
           <p className={styles.description}>HAVEN needs at least {MIN_BACKTEST_NIGHTS} past nights with an estimate{backtest ? `. It has ${backtest.nightsChecked} so far` : ""}. This is checked again every day.</p>
         </> : <>
           <p className={styles.accuracy}>Usually off by {about(week.meanError)}</p>
           <p className={styles.description}>For the next 7 nights, on average. One point is 1% of your rooms. {habit(week.bias)}</p>
-          <dl className={styles.facts}>
-            {ranges.map(score => <div key={score.key}><dt>{RANGE_LABELS[score.key as keyof typeof RANGE_LABELS]}</dt><dd>{points(score.meanError)}</dd></div>)}
-          </dl>
           <details className={frame.details}>
             <summary>Accuracy figures · {backtest.nightsChecked} nights</summary>
             <p>{forecastPeriod(backtest.from, backtest.through)} · {backtest.activeRooms} active rooms</p>
             <dl className={styles.facts}>
+              {ranges.map(score => <div key={score.key}><dt>{RANGE_LABELS[score.key as keyof typeof RANGE_LABELS]}</dt><dd>{points(score.meanError)}</dd></div>)}
               {week.baselineError !== null && <div><dt>7-day average error</dt><dd>{points(week.baselineError)}</dd></div>}
               {week.percentageError !== null && <div><dt>MAPE</dt><dd>{week.percentageError}%</dd></div>}
               {week.averageActual != null && <div><dt>Average occupancy</dt><dd>{week.averageActual}%</dd></div>}

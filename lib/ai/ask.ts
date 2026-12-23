@@ -1,3 +1,5 @@
+import type { Place } from "./attention";
+
 /** Limits and record names shared by the Ask route and its screen. Keep this file free of server imports. */
 export const ASK_QUESTION_MAX = 600;
 export const ASK_ANSWER_MAX = 2400;
@@ -15,15 +17,26 @@ export function recentTurns(history: readonly AskTurn[]): AskTurn[] {
   return history.slice(start);
 }
 
-/** What each lookup reads, in words the hotel uses. `figure` is the matching figure on the HAVEN AI page, when there is one. */
-export const ASK_RECORDS: Record<string, { name: string; figure?: string }> = {
-  getOperationalSummary: { name: "Rooms and today's stays", figure: "ready" },
-  getOccupancyForecast: { name: "Room forecast", figure: "expected" },
-  getArrivalsSummary: { name: "Arrivals", figure: "arrivals" },
-  getDeparturesSummary: { name: "Departures", figure: "departures" },
-  getHousekeepingForecast: { name: "Cleaning forecast", figure: "cleans" },
-  getInventoryRiskSummary: { name: "Supplies forecast", figure: "supplies" },
-  getMaintenanceRiskSummary: { name: "Repeat repairs" },
-  getGuestRequestSummary: { name: "Guest requests", figure: "requests" },
-  getTransportationSummary: { name: "Rides to confirm" },
+/**
+ * What each lookup reads, in words the hotel uses. `owner` and `manager` name the page where that person
+ * sees the same records. `figure` is the matching figure on the HAVEN AI page, when there is one.
+ */
+export const ASK_RECORDS: Record<string, { name: string; figure?: string; owner?: Place; manager?: Place }> = {
+  getOperationalSummary: { name: "Rooms and today's stays", figure: "ready", owner: "operations", manager: "room_rack" },
+  getOccupancyForecast: { name: "Room forecast", figure: "expected", owner: "insights", manager: "insights" },
+  getArrivalsSummary: { name: "Arrivals", figure: "arrivals", owner: "operations", manager: "reservations" },
+  getDeparturesSummary: { name: "Departures", figure: "departures", owner: "operations", manager: "reservations" },
+  getHousekeepingForecast: { name: "Cleaning forecast", figure: "cleans", owner: "insights", manager: "insights" },
+  getInventoryRiskSummary: { name: "Supplies forecast", figure: "supplies", owner: "departments", manager: "inventory" },
+  getMaintenanceRiskSummary: { name: "Repeat repairs", owner: "insights", manager: "insights" },
+  getGuestRequestSummary: { name: "Guest requests", figure: "requests", owner: "departments", manager: "guest_requests" },
+  getTransportationSummary: { name: "Rides to confirm", owner: "transportation", manager: "transportation" },
+  getNeedsYouToday: { name: "Your list for today" },
+  getCashReview: { name: "Cash shifts and refunds", owner: "financial", manager: "reconciliation" },
+  getBusinessPerformance: { name: "Business results", owner: "overview" },
+  getRevenueForecast: { name: "Revenue forecast", owner: "insights", manager: "insights" },
+  getRateSuggestions: { name: "Rate suggestions", owner: "insights", manager: "insights" },
+  getForecastAccuracy: { name: "Forecast accuracy", owner: "insights", manager: "insights" },
+  getStaffWorkload: { name: "Staff workload", manager: "staff_duty" },
+  getSystemConnections: { name: "Connections and security", owner: "integration_status" },
 };

@@ -7,7 +7,7 @@ afterEach(cleanup);
 
 describe("Forecast headers", () => {
   it.each(FORECAST_TABS)("keeps the $label date range and actions without a tutorial", tab => {
-    render(<ForecastHeader view={tab.key} title={tab.label} period="Dec 20 – Dec 22">
+    render(<ForecastHeader title={tab.label} period="Dec 20 – Dec 22">
       <button type="button">Review</button>
     </ForecastHeader>);
     expect(screen.getByRole("heading", { name: tab.label })).toBeTruthy();

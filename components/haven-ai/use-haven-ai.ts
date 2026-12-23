@@ -55,6 +55,17 @@ export function useSuggestions() {
 
 export interface Answer { question: string; text: string; read: string[]; failed: string[]; at: string }
 
+/** Sends one question with the newest answers before it. Returns the answer, or a sentence that says what went wrong. */
+export async function askHaven(text: string, earlier: Answer[]): Promise<Answer | string> {
+  const history: AskTurn[] = earlier.flatMap(answer => [{ role: "user" as const, text: answer.question }, { role: "assistant" as const, text: answer.text }]).slice(-ASK_HISTORY_TURNS);
+  try {
+    const response = await fetchPublic("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: text, history }) });
+    const body = await readResponse(response);
+    if (response.ok && body.data?.answer) return { question: text, text: body.data.answer, read: body.toolCalls ?? [], failed: body.failedToolCalls ?? [], at: body.readAt ?? new Date().toISOString() };
+    return response.status === 429 && body.error ? body.error : "HAVEN AI could not answer.";
+  } catch { return "HAVEN could not be reached."; }
+}
+
 /** Ask HAVEN. The question stays in the field until it has an answer. */
 export function useAsk() {
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -72,19 +83,10 @@ export function useAsk() {
     return true;
   }
   async function send(text: string) {
-    const history: AskTurn[] = answers.flatMap(answer => [{ role: "user" as const, text: answer.question }, { role: "assistant" as const, text: answer.text }]).slice(-ASK_HISTORY_TURNS);
-    let problem = "HAVEN AI could not answer.";
-    try {
-      const response = await fetchPublic("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: text, history }) });
-      const body = await readResponse(response);
-      if (response.ok && body.data?.answer) {
-        setAnswers(list => [...list, { question: text, text: body.data.answer, read: body.toolCalls ?? [], failed: body.failedToolCalls ?? [], at: body.readAt ?? new Date().toISOString() }]);
-        setPending("");
-        return;
-      }
-      if (response.status === 429 && body.error) problem = body.error;
-    } catch { problem = "HAVEN could not be reached."; }
-    setError(`${problem} Your question is still here.`); setQuestion(typed => typed || text); setPending("");
+    const result = await askHaven(text, answers);
+    if (typeof result === "string") { setError(`${result} Your question is still here.`); setQuestion(typed => typed || text); }
+    else setAnswers(list => [...list, result]);
+    setPending("");
   }
   return { answers, question, pending, error, ask, type: (value: string) => { setQuestion(value); setError(""); } };
 }

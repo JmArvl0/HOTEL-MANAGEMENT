@@ -1,18 +1,19 @@
 import type { ReactNode } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, BedDouble, Boxes, CalendarDays, CalendarRange, ChartNoAxesCombined, CircleHelp, Target, TrendingUp, WalletCards, Wrench, type LucideIcon } from "lucide-react";
+import { Activity, BedDouble, Boxes, CalendarRange, ChartNoAxesCombined, CircleHelp, Target, TrendingUp, WalletCards, Wrench } from "lucide-react";
 import { CHART_GRID } from "@/lib/chart-tokens";
 import styles from "./forecast-workspace.module.css";
 
+// `short` is part of `label`, so the visible tab text always matches its full name.
 export const FORECAST_TABS = [
-  { key: "occupancy", label: "Occupancy Forecast", icon: BedDouble },
-  { key: "rates", label: "Demand & Rate Forecast", icon: TrendingUp },
-  { key: "revenue", label: "Revenue Forecast", icon: WalletCards },
-  { key: "housekeeping", label: "Housekeeping Workload", icon: Activity },
-  { key: "inventory", label: "Inventory Consumption", icon: Boxes },
-  { key: "maintenance", label: "Recurring Maintenance Risk", icon: Wrench },
-  { key: "seasonal", label: "Seasonal Outlook", icon: CalendarRange },
-  { key: "evaluation", label: "Forecast Accuracy", icon: ChartNoAxesCombined }
+  { key: "occupancy", label: "Occupancy Forecast", short: "Occupancy", icon: BedDouble },
+  { key: "rates", label: "Demand & Rate Forecast", short: "Demand & Rate", icon: TrendingUp },
+  { key: "revenue", label: "Revenue Forecast", short: "Revenue", icon: WalletCards },
+  { key: "housekeeping", label: "Housekeeping Workload", short: "Housekeeping", icon: Activity },
+  { key: "inventory", label: "Inventory Consumption", short: "Inventory", icon: Boxes },
+  { key: "maintenance", label: "Recurring Maintenance Risk", short: "Maintenance", icon: Wrench },
+  { key: "seasonal", label: "Seasonal Outlook", short: "Seasonal", icon: CalendarRange },
+  { key: "evaluation", label: "Forecast Accuracy", short: "Accuracy", icon: ChartNoAxesCombined }
 ] as const;
 export type ForecastTab = (typeof FORECAST_TABS)[number]["key"];
 
@@ -25,18 +26,21 @@ export const forecastPeriod = (from?: string, through?: string) => {
   return from === through ? forecastDay(from) : `${forecastDay(from)} – ${forecastDay(through)}`;
 };
 
-export function ForecastHeader({ title, period, children, view = "rates" }: {
-  title: string; period: string; children?: ReactNode; view?: ForecastTab;
-}) {
-  const Icon = FORECAST_TABS.find(tab => tab.key === view)?.icon ?? Activity;
-  return <header className={styles.header} data-view={view}>
-    <span className={styles.headingIcon}><Icon size={27} aria-hidden="true" /></span>
+export function ForecastHeader({ title, period, children }: { title: string; period: string; children?: ReactNode }) {
+  return <header className={styles.header}>
     <h2>{title}</h2>
-    <div className={styles.controls}>
-      <span className={styles.period}><CalendarDays size={16} aria-hidden="true" />{period}</span>
-      {children}
-    </div>
+    <span className={styles.period}>{period}</span>
+    <div className={styles.controls}>{children}</div>
   </header>;
+}
+
+/** One row of choices, used to pick how far ahead to look. */
+export function ForecastChoice<T extends string | number>({ label, options, value, onChange }: {
+  label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (value: T) => void;
+}) {
+  return <div className={styles.horizons} role="group" aria-label={label}>
+    {options.map(option => <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>)}
+  </div>;
 }
 
 // Labels and exact quantities live alongside the bars, including when no scale is available.
@@ -52,19 +56,22 @@ export function QuantityBar({ value, maximum, estimate = false, shortage = 0 }: 
 }
 
 export function ForecastMetrics({ metrics }: {
-  metrics: { label: string; value: ReactNode; detail: string; icon?: LucideIcon }[];
+  metrics: { label: string; value: ReactNode; detail: string }[];
 }) {
-  return <dl className={styles.metrics}>{metrics.map(({ label, value, detail, icon: Icon = Activity }) => <div key={label}>
-    <dt><span><Icon size={19} aria-hidden="true" /></span>{label}</dt><dd>{value}</dd><dd>{detail}</dd>
+  return <dl className={styles.metrics}>{metrics.map(({ label, value, detail }) => <div key={label}>
+    <dt>{label}</dt><dd>{value}</dd><dd>{detail}</dd>
   </div>)}</dl>;
 }
 
-export function ForecastCard({ title, description, children, emphasis = false }: {
-  title: string; description?: string; children?: ReactNode; emphasis?: boolean;
+/** `fold` keeps supporting figures closed until someone asks for them. */
+export function ForecastCard({ title, description, children, action, fold = false }: {
+  title: string; description?: string; children?: ReactNode; action?: ReactNode; fold?: boolean;
 }) {
-  return <section className={emphasis ? `${styles.card} ${styles.emphasis}` : styles.card}>
-    <h3>{title}</h3>{description && <p className={styles.description}>{description}</p>}
-    {children}
+  const body = <>{description && <p className={styles.description}>{description}</p>}{children}</>;
+  if (fold) return <details className={`${styles.card} ${styles.fold}`}><summary><h3>{title}</h3></summary>{body}</details>;
+  return <section className={styles.card}>
+    <div className={styles.cardHead}><h3>{title}</h3>{action}</div>
+    {body}
   </section>;
 }
 
@@ -127,10 +134,10 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
   if (!hasActual && !hasExpected && !hasBooked) return <p className={styles.unavailable}>There are no recorded values for this chart yet.</p>;
   return <div className={styles.chart}>
     <ResponsiveContainer width="100%" height="100%">
-      <ComposedChart data={data} accessibilityLayer margin={{ top: 22, right: 16 }}>
+      <ComposedChart data={data} accessibilityLayer margin={{ top: 16, right: 12 }}>
         <CartesianGrid stroke={`var(--forecast-grid, ${CHART_GRID})`} strokeDasharray="3 4" vertical={false} />
-        <XAxis dataKey="date" tickFormatter={forecastDay} fontSize={14} axisLine={false} tickLine={false} minTickGap={20} />
-        <YAxis fontSize={14} domain={[0, maximum ?? "auto"]} unit={unit === "%" ? "%" : undefined} allowDecimals={unit !== "orders"} axisLine={false} tickLine={false} width={formatAxis ? 66 : 52} tickCount={5} tickFormatter={formatAxis} />
+        <XAxis dataKey="date" tickFormatter={forecastDay} fontSize={12} axisLine={false} tickLine={false} minTickGap={20} />
+        <YAxis fontSize={12} domain={[0, maximum ?? "auto"]} unit={unit === "%" ? "%" : undefined} allowDecimals={unit !== "orders"} axisLine={false} tickLine={false} width={formatAxis ? 58 : 44} tickCount={5} tickFormatter={formatAxis} />
         <Tooltip cursor={{ stroke: "var(--forecast-cursor)", strokeDasharray: "4 4" }}
           content={props => <ForecastTooltip {...props} units={format ? (_, value) => format(value) : unit} risk={risk} events={events} />} />
         {hasRange && <Area type="linear" dataKey="range" name="Likely range" stroke="none" fill="var(--forecast-projection)" fillOpacity={0.16} dot={false} activeDot={false} isAnimationActive={animated} />}
@@ -142,7 +149,7 @@ export function ForecastTimeline({ data, actualLabel, expectedLabel, unit, today
           dot={data.length > 40 ? false : { r: 2.4, fill: "var(--st-bg-surface)", stroke: "var(--forecast-projection)" }}
           activeDot={{ r: 5, fill: "var(--forecast-projection)", stroke: "var(--st-bg-surface)", strokeWidth: 2 }} isAnimationActive={animated} />}
         {[...new Set(events.map(event => event.date))].map(date => <ReferenceLine key={date} x={date} stroke="var(--warning-fg)" strokeWidth={1.5} strokeDasharray="1 4" strokeLinecap="round" />)}
-        {today && <ReferenceLine x={today} stroke="var(--st-text-secondary)" strokeDasharray="4 4" label={{ value: "Today", position: "insideTopLeft", fill: "var(--st-text-primary)", fontSize: 14 }} />}
+        {today && <ReferenceLine x={today} stroke="var(--st-text-secondary)" strokeDasharray="4 4" label={{ value: "Today", position: "insideTopLeft", fill: "var(--st-text-primary)", fontSize: 12 }} />}
         {focus && focusValue != null && <ReferenceDot x={focus.date} y={focusValue} r={5} fill="var(--forecast-projection)" stroke="var(--st-bg-surface)" strokeWidth={2} />}
       </ComposedChart>
     </ResponsiveContainer>

@@ -6,7 +6,7 @@ type Work = NonNullable<Overview["work"]["data"]>;
 const work = (change: Partial<Work> = {}): Work => ({ housekeeping: 8, maintenance: 7, requests: 6, requestItems: 9, trips: 0, freshness: { housekeeping: at, maintenance: at, requests: at, transport: at }, overdueHousekeeping: 0, overdueRequests: 2, criticalMaintenance: 1, ...change });
 const quiet = work({ overdueRequests: 0, criticalMaintenance: 0 });
 const overview = (data: Work = work(), approvals: number | null = 2): Read<Overview> => ({ tried, data: { today: "2026-12-23", work: { data, at }, approvals: approvals === null ? { data: null, at: null } : { data: approvals, at },
-  board: { at, data: { occupied: 18, serviceable: 32, ready: 9, dirty: 5, blocked: 4, arrivalTotal: 7, departureTotal: 6, arrivalRemaining: 3, departureRemaining: 2, arrivals: [], departures: [] } } } });
+  board: { at, data: { occupied: 18, serviceable: 32, ready: 9, dirty: 5, blocked: 4, toInspect: 0, arrivalTotal: 7, departureTotal: 6, arrivalRemaining: 3, departureRemaining: 2, arrivals: [], departures: [], arrivalsNotReady: 0, arrivalsNoRoom: 0, firstNotReady: null } } } });
 type Item = Forecasts["inventory"]["items"][number];
 const item = (name: string, projectedShortage: number | null) => ({ itemId: name, name, unit: "pieces", currentStock: 24, predictedConsumption: projectedShortage === null ? null : 24 + projectedShortage, projectedShortage, belowReorderPoint: false }) as Item;
 const forecasts = (items: Item[] = [item("Bath towels", 14), item("Slippers", null)], day: object = { predictedOccupied: 23, predictedOccupancyPct: 64 }, views = ["occupancy", "housekeeping", "inventory"]) => ({ tried, data: { generatedAt: at, views, inventory: { items },

@@ -17,7 +17,7 @@ export default function ForecastArrivalsCard({ day, summary, loading }: { day?: 
     {loading && !summary ? <p className={styles.description} role="status">Checking past bookings…</p> : <>
       {day && (estimate ? <>
         <p className={styles.accuracy}>Booked {estimate.booked}, expected to arrive about {estimate.expected}</p>
-        <p className={styles.description}>{forecastDay(day.date)}. Likely between {estimate.low} and {estimate.high} rooms.</p>
+        <p className={styles.description}>{forecastDay(day.date)}.{estimate.low !== estimate.high && ` Likely between ${estimate.low} and ${estimate.high} rooms.`}</p>
       </> : <p className={styles.description}>{learned && day.knownOccupied === 0
         ? `No bookings yet for ${forecastDay(day.date)}.`
         : <><strong>Not enough history.</strong> The forecast is not adjusted for cancellations on {forecastDay(day.date)}.</>}</p>)}

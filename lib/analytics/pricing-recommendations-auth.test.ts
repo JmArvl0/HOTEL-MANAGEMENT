@@ -21,7 +21,7 @@ const recommendation = {
   confidence: "medium" as const, occupancyBasis: "prediction" as const, occupancyScope: "room_type" as const,
   floorRate: 4640, ceilingRate: 7830, boundApplied: null,
 };
-const pricing = { generatedAt: "2026-09-22T00:00:00Z", modelRunId, modelVersion: "dynamic-pricing-v1", recommendations: [recommendation], outcomes: [], roomTypeNights: [], confidence: { level: "medium" as const, basis: "Supported." } };
+const pricing = { generatedAt: "2026-09-22T00:00:00Z", modelRunId, modelVersion: "dynamic-pricing-v1", recommendations: [recommendation], outcomes: [], learning: [], roomTypeNights: [], confidence: { level: "medium" as const, basis: "Supported." } };
 
 beforeEach(() => {
   vi.mocked(guardCatalog).mockReset();

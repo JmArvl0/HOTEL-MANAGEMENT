@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import PredictivePricingPanel from "./predictive-pricing-panel";
+import PredictivePricingPanel, { PastPriceChanges } from "./predictive-pricing-panel";
 
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
 globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
@@ -15,6 +15,20 @@ const recommendation = {
 };
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("PastPriceChanges", () => {
+  const raise = { direction: "raise" as const, measured: 9, roomsAfter: 2, usualRooms: 3, earned: 8000, usualEarned: 10000, softened: true };
+  it("says whether past changes earned more and when HAVEN became more careful", () => {
+    render(<PastPriceChanges learning={[raise, { ...raise, direction: "cut", measured: 1, earned: 11000, softened: false }]} />);
+    expect(screen.getByText("9 rate raises: earned 20% less")).toBeTruthy();
+    expect(screen.getByText(/HAVEN now suggests raises half as large/)).toBeTruthy();
+    expect(screen.getByText("1 rate cut: earned 10% more")).toBeTruthy();
+  });
+  it("claims nothing without a fair comparison", () => {
+    render(<PastPriceChanges learning={[]} />);
+    expect(screen.getByText(/No approved rate change has enough similar nights/)).toBeTruthy();
+  });
+});
 
 describe("PredictivePricingPanel", () => {
   it("separates prediction from facts and exposes transparent demand reasoning", async () => {

@@ -116,5 +116,5 @@ it("reads refunds, dragged times and unknown settings plainly", () => {
   const rules = rulesFrom(start, null);
   expect([14, 13, 7, 6, 0].map(days => refundPercent(rules, days))).toEqual([100, 50, 50, 0, 0]);
   expect([toTime(902), toTime(1436), toTime(-5)]).toEqual(["15:00", "23:59", "00:00"]);
-  expect(otherSettings(start)).toEqual([{ key: "deposit_sla_hours", name: "Hours to verify a deposit", value: "6" }, { key: "future_flag", name: "Future flag", value: "Yes" }]);
+  expect(otherSettings(start)).toEqual([{ key: "housekeeping_inspection_required", name: "Manager inspects after a serious repair", value: "Yes" }, { key: "deposit_sla_hours", name: "Hours to verify a deposit", value: "6" }, { key: "future_flag", name: "Future flag", value: "Yes" }]);
 });

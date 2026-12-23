@@ -6,7 +6,8 @@ const hotelDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
 const clock = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
 const shortDay = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", month: "short", day: "numeric" });
 
-const INSPECTION_NOTE = "Inspection failed: ";
+/** What the Manager wrote after a failed inspection or a room check. */
+const MANAGER_NOTE = /^(Inspection failed|Manager check): /;
 const GENERATED_NOTE = "Created from authoritative Guest Request";
 const OPEN_TASK = ["pending", "assigned", "deferred"];
 
@@ -23,7 +24,7 @@ export function homeTime(value: unknown, now: Date): string | null {
 
 const inspectionReason = (task: RecordItem) => {
   const notes = String(task.notes ?? "");
-  return notes.startsWith(INSPECTION_NOTE) ? notes.slice(INSPECTION_NOTE.length).trim() : "";
+  return MANAGER_NOTE.test(notes) ? notes.replace(MANAGER_NOTE, "").trim() : "";
 };
 
 /** Why a task is near the top. Always at least one reason, so no card is left unexplained. */
@@ -41,7 +42,7 @@ export function priorityReasons(task: RecordItem, now: Date): PriorityReason[] {
   if (task.service_outcome === "late_service") reasons.push({ text: "Guest asked for late service", tone: "attention" });
   if (task.task_type === "reclean") reasons.push({ text: inspectionReason(task) ? `Last check found: ${inspectionReason(task)}` : "Needs another clean", tone: "attention" });
   const note = String((task.service_outcome === "late_service" && task.service_outcome_note) || task.notes || "").trim();
-  if (note && note !== GENERATED_NOTE && !note.startsWith(INSPECTION_NOTE)) reasons.push({ text: `Note: ${note}`, tone: "info" });
+  if (note && note !== GENERATED_NOTE && !MANAGER_NOTE.test(note)) reasons.push({ text: `Note: ${note}`, tone: "info" });
   if (!reasons.length) reasons.push({ tone: "info", text: task.priority === "urgent" ? "Marked urgent" : task.priority === "high" ? "Marked high priority"
     : task.status === "in_progress" ? "Already started" : "Next in your assigned work" });
   return reasons;

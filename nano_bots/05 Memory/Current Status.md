@@ -1,18 +1,46 @@
 # Current Status
 
+## New screens (2026-12-24)
+
+Branch `new-screens`, with main (`29ed4b65`) merged in. NOT merged to main, not deployed. Nine screens were rebuilt from the approved
+prototype: Maintenance and Housekeeping homes, session warning, Hotel Policies, Payment Settings, breakfast offers, concierge, public header and
+room results. No migration of its own. The Housekeeping home follows the provisional checklist rule, so it needs migration
+`20261223050000_manager_inspects_after_repair` together with the deploy. Next: the Owner's go-ahead to merge, then a signed-in check. Details: [[2026-12-24 - New Screens]].
+
+## Predictive Analytics improvements (2026-12-23)
+
+Branch `predictive-improvements`, on top of `haven-ai-per-role`. Merged to main with the Owner's go-ahead, NOT deployed. Weekend forecasts are separate, revenue
+forecasts are checked against real results, past rate changes shape new suggestions, Gemini's numbers are checked, and the screens are
+smaller. No migration. Next: the Owner's go-ahead to deploy, then a signed-in check after one daily run. Details: [[2026-12-23 - Predictive Analytics Improvements]].
+
+## One HAVEN AI per role (2026-12-23)
+
+Branch `haven-ai-per-role`, merged to main with the Owner's go-ahead, NOT deployed. Owner and Manager get one HAVEN AI in the header with a summary of what
+needs them after sign-in. No migration. Next: deploy, then a signed-in check with real data and a real
+Gemini answer. Details: [[2026-12-23 - HAVEN AI per Role]].
+
+## Serious room problems block the room (2026-12-23)
+
+Branch `room-safety-rules`, on main (`8c88e662`), NOT deployed. A high, urgent or critical report blocks the room at once, in the database.
+Migration `20261223040000_serious_problem_blocks_room` is written and NOT applied. Apply it before or with the deploy.
+A second, separate commit on the branch changes who checks a cleaned room: a required checklist makes it Ready, and the Manager inspects only
+after a serious repair and can send a Ready room back. It is PROVISIONAL: the Owner has not chosen it yet. Migration
+`20261223050000_manager_inspects_after_repair`, NOT applied, needs the first one and goes live together with the app.
+Next: the Owner's review and choice. Details: [[2026-12-23 - Serious Problems Block Rooms]], [[2026-12-23 - Manager Inspects After Repair]].
+
 ## Live check fixes, third round (2026-12-23)
 
-Branch `fix-live-check-3`, pushed, NOT merged or deployed. Fixes the inspection and ready-room counts, the `HVN-` number in Operational
+Branch `fix-live-check-3`, MERGED to main with the Owner's go-ahead (`e58770e3`, CI passed), NOT deployed yet. Fixes the inspection and ready-room counts, the `HVN-` number in Operational
 Handover, the look of `/breakfast-service`, and Scan QR, the AI button and dark captions on phones. A second batch fixes guest
 findings: requests of a cancelled room in a several-room booking, My Stay times, dark filter dropdowns, and a missing space.
-Migration `20261223030000_group_request_follows_booking` is written and NOT applied; the code works with or without it.
-Next: the Owner's go-ahead to merge and deploy, and two policy choices on inspections. Details: [[2026-12-23 - Live Check Fixes 3]].
+Migration `20261223030000_group_request_follows_booking` is APPLIED to the hosted database (ledger 207, bookings and requests unchanged).
+Rollback: `HAVEN-db-backups/rollback-functions-before-20261223030000.sql`. Next: the Owner deploys. Details: [[2026-12-23 - Live Check Fixes 3]].
 
 ## Live check fixes, second round (2026-12-23)
 
-Branch `fix-live-check-2`, pushed, NOT merged or deployed. Fixes the Manager crash from Approvals to Maintenance, the error page,
+Branch `fix-live-check-2`, on main, NOT deployed. Fixes the Manager crash from Approvals to Maintenance, the error page,
 the Request Types numbers in light mode, the counts that disagreed, the Demo data badge, the top bar and the several-rooms row.
-No migration. Next: the Owner's go-ahead to merge and deploy, then a signed-in check. Details: [[2026-12-23 - Live Check Fixes 2]].
+No migration. Next: the Owner's go-ahead to deploy, then a signed-in check. Details: [[2026-12-23 - Live Check Fixes 2]].
 
 ## Live check fixes and speed (2026-12-23)
 

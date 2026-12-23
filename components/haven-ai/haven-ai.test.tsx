@@ -6,7 +6,7 @@ import { staffSections, type Section } from "@/config/role-navigation";
 
 const at = "2026-12-23T01:41:00Z";
 const overview = (requests: number | null = 6) => ({ today: "2026-12-23", approvals: { data: 2, at },
-  board: { at, data: { occupied: 18, serviceable: 32, ready: 9, dirty: 5, blocked: 4, arrivalTotal: 7, departureTotal: 6, arrivalRemaining: 3, departureRemaining: 2, arrivals: [], departures: [] } },
+  board: { at, data: { occupied: 18, serviceable: 32, ready: 9, dirty: 5, blocked: 4, toInspect: 0, arrivalTotal: 7, departureTotal: 6, arrivalRemaining: 3, departureRemaining: 2, arrivals: [], departures: [] } },
   work: { at, data: { housekeeping: 8, maintenance: 7, requests, trips: 0, freshness: { housekeeping: at, maintenance: at, requests: requests === null ? null : at, transport: at }, overdueHousekeeping: 0, overdueRequests: requests === null ? null : 2, criticalMaintenance: 1 } } });
 const insights = { generatedAt: at, views: ["occupancy", "housekeeping", "inventory"], housekeeping: { days: [{ date: "2026-12-24", checkoutCleans: 5, stayoverServices: 14, inspections: 5 }] },
   occupancy: { today: "2026-12-23", days: [{ date: "2026-12-24", totalRooms: 36, serviceableRooms: 32, overbookedRooms: 0, knownOccupied: 21, knownOccupancyPct: 58, predictedOccupied: 23, predictedOccupancyPct: 64, dataQuality: "medium", basisObservations: 16 }] },

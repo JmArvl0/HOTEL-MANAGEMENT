@@ -43,7 +43,7 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
       const selectedRows = (queue: "arrivals" | "departures") => reservations.filter(row => inReservationQueue(row, queue, today));
       const entries = (rows: ReturnType<typeof selectedRows>) => [...rows]
         .sort((a, b) => (a.expected_arrival || "~").localeCompare(b.expected_arrival || "~") || a.id.localeCompare(b.id))
-        .slice(0, 5).map(row => {
+        .map(row => {
           const room = active.find(candidate => candidate.id === row.room_id);
           const readiness = !row.room_id ? "Unassigned" : !room ? "Unavailable"
             : isBlocked(room) ? "Blocked"
@@ -51,15 +51,18 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
           // Owner can review the executive operating board without guest identity details.
           return { id: row.id, reference: row.confirmation_number ?? row.id, time: row.expected_arrival?.match(/^([01]\d|2[0-3]):[0-5]\d/)?.[0] ?? null, room: room?.number ?? row.room_number ?? null, readiness, status: row.status };
         });
-      const arrivals = selectedRows("arrivals");
+      const arrivals = selectedRows("arrivals"), arrivalEntries = entries(arrivals);
+      const waiting = arrivalEntries.filter(entry => entry.readiness !== "Ready" && entry.readiness !== "Unassigned");
       const departures = selectedRows("departures");
       return {
         occupied, serviceable: serviceable.length, ready: [...states.values()].filter(state => state === "available").length,
         dirty: active.filter(room => ["dirty", "reclean_required"].includes(room.housekeeping) || room.status === "dirty").length,
         blocked: active.filter(isBlocked).length,
+        toInspect: active.filter(room => room.housekeeping === "inspection" && !isBlocked(room) && !["occupied", "reserved"].includes(room.status)).length,
         arrivalTotal: arrivals.length + reservations.filter(row => row.check_in === today && ["checked_in", "checked_out"].includes(row.status)).length,
         departureTotal: departures.length + reservations.filter(row => row.check_out === today && row.status === "checked_out").length,
-        arrivalRemaining: arrivals.length, departureRemaining: departures.length, arrivals: entries(arrivals), departures: entries(departures)
+        arrivalRemaining: arrivals.length, departureRemaining: departures.length, arrivals: arrivalEntries.slice(0, 5), departures: entries(departures).slice(0, 5),
+        arrivalsNotReady: waiting.length, arrivalsNoRoom: arrivalEntries.filter(entry => entry.readiness === "Unassigned").length, firstNotReady: waiting.find(entry => entry.time)?.time ?? null
       };
     }),
     source(async () => {
