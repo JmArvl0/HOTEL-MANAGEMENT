@@ -55,12 +55,16 @@ function AskForm({ field, value, busy, onType, onSend, className, children }: { 
  * HAVEN AI for one role, in the header, so it stays while the person moves between pages.
  * The list and the item details are records with fixed rules. Only a typed or suggested question uses AI.
  */
-export default function AskBar({ role, userId, login, pageName, onOpen }: { role: AttentionRole; userId: string; login: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void }) {
+export default function AskBar({ role, userId, login, page, pageName, onOpen }: { role: AttentionRole; userId: string; login: string; page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void }) {
   const attention = useAttention(userId);
   const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
   const { data, items, hasNew } = attention;
+
+  // Opening another page closes everything, however it was opened: mouse, keyboard, search or the back button.
+  const [shownPage, setShownPage] = useState(page), [moved, setMoved] = useState(false);
+  if (page !== shownPage) { setShownPage(page); setMoved(true); setOpen(false); setGreeting(false); }
 
   useEffect(() => {
     const header = root.current?.parentElement;
@@ -73,9 +77,10 @@ export default function AskBar({ role, userId, login, pageName, onOpen }: { role
   const waiting = items.length;
   useEffect(() => {
     if (!waiting) return;
-    const timer = window.setTimeout(() => { if (firstTimeThisLogin(userId, login)) setGreeting(true); }, 0);
+    // A list that arrives after the person moved on must not cover the new page. The red dot still shows it.
+    const timer = window.setTimeout(() => { if (firstTimeThisLogin(userId, login) && !moved) setGreeting(true); }, 0);
     return () => window.clearTimeout(timer);
-  }, [waiting, userId, login]);
+  }, [waiting, userId, login, moved]);
 
   useEffect(() => {
     if (!open && !greeting) return;
@@ -85,8 +90,8 @@ export default function AskBar({ role, userId, login, pageName, onOpen }: { role
       setOpen(false); setGreeting(false);
       if (root.current?.contains(document.activeElement)) (opener.current ?? field.current)?.focus();
     };
-    document.addEventListener("pointerdown", outside); document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+    document.addEventListener("pointerdown", outside, true); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", escape); };
   }, [open, greeting]);
 
   // Show the start of the newest message, because a long answer is taller than the panel.

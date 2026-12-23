@@ -22,7 +22,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const NAMES: Record<string, string> = { financial: "Haven Money", room_types: "Room Types & Photos", overview: "Dashboard", insights: "Predictive Analytics" };
-const show = (login = "1") => render(<AskBar role="owner" userId="owner-1" login={login} pageName={place => NAMES[place]} onOpen={onOpen} />);
+const bar = (page = "overview", login = "1") => <AskBar role="owner" userId="owner-1" login={login} page={page} pageName={place => NAMES[place]} onOpen={onOpen} />;
+const show = (login = "1") => render(bar("overview", login));
 const summary = () => screen.findByRole("status", { name: "HAVEN AI summary" });
 const field = () => screen.getByRole("textbox", { name: "Ask HAVEN AI" });
 
@@ -34,6 +35,25 @@ it("shows the summary once for each sign-in", async () => {
   expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
   cleanup(); show("2");
   await summary();
+});
+
+it("closes the summary and the conversation when another page opens, and keeps the red dot", async () => {
+  const view = show();
+  await summary();
+  view.rerender(bar("financial"));
+  expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Open HAVEN AI. 2 things need you today" }));
+  expect(screen.getByRole("region", { name: "HAVEN AI" })).toBeTruthy();
+  view.rerender(bar("reports"));
+  expect(screen.queryByRole("region", { name: "HAVEN AI" })).toBeNull();
+});
+
+it("does not cover a new page when the list arrives late", async () => {
+  const view = show();
+  view.rerender(bar("financial"));
+  await screen.findByRole("button", { name: "Open HAVEN AI. 2 things need you today" });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
 });
 
 it("keeps an opened item on the list, and opens its page", async () => {

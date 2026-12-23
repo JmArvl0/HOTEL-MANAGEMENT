@@ -10,6 +10,9 @@ Branch `haven-ai-all-roles`, cut from main `29ed4b65`. Not merged, no migration,
 - `guardAiSession(roles)`: Ask HAVEN admits every staff role. Brief, explanations and report summaries stay Owner/Manager/Admin.
 - The header bar is in the staff and Admin dashboards. The old side drawer is no longer opened by any page.
 
+- The summary and conversation close on every page change (the user reported it stayed open). `AskBar` takes `page`.
+  Branch `fix-manager-small-findings` has the same fix plus a re-read after saves. Whoever merges second keeps both.
+
 ## Decisions
 - [[Decisions]] D-047 now covers every staff role.
 

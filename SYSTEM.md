@@ -3274,7 +3274,8 @@ search and Ctrl K stay.
   guests today, urgent unclaimed repairs, own repairs, late equipment checks. Admin: stopped messages, accounts that need
   recovery, a failed forecast update, failed sign-ins. Guest names stay in the detail lines, which never go to Gemini. Fixed rules and a fixed order, no AI call. An item leaves only when its record changes. There is
   no "mark as done". Records that failed are named, never shown as clear.
-- The summary opens once for each sign-in. Opened items turn lighter and stay. "Remind me later" hides an item
+- The summary opens once for each sign-in. It and the conversation close when another page opens, and a list that loads
+  after the person moved on only shows the red dot. Opened items turn lighter and stay. "Remind me later" hides an item
   for 3 hours on that device only.
 - **Questions.** Each tool in `lib/ai/tools.ts` has an `allow(role)` rule that reuses the page's own access rule.
   The model is given only that role's tools, and running a tool checks the role again. Business results and system
