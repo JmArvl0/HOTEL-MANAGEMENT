@@ -86,7 +86,7 @@ it("says so when nothing is waiting", async () => {
 });
 it("says when the arrival date passed instead of not due until arrival", async () => {
   money = { ...full, folios: [{ ...folio, id: "I-3", guest: "Noel Abad", when: "upcoming", missed: true, due: 63800, stay: { status: "confirmed", checkIn: "2026-10-02", checkOut: "2026-10-13" } } as Folio, { ...folio, id: "I-4", guest: "Kai Ocampo", when: "upcoming", missed: false, due: 12000 } as Folio] };
-  await open(); fireEvent.click(screen.getByRole("button", { name: /Guest bills|Bills/ }));
+  await open(); fireEvent.click(screen.getByText("Records"));
   expect(await screen.findByText("Arrival date passed, not checked in")).toBeTruthy();
   expect(screen.getByText("Not due until arrival")).toBeTruthy();
   expect(screen.getByText(/Was due to arrive .*, booked until/)).toBeTruthy();
