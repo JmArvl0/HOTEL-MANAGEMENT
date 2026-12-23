@@ -1,4 +1,4 @@
-/* HAVEN AI in the Owner and Manager header. Colors come from the shared staff tokens. */
+/* HAVEN AI in every staff header. Colors come from the shared staff tokens. */
 .app-shell .app-header:has(> .ab){display:grid;grid-template-columns:auto minmax(max-content,1fr) minmax(0,min(620px,50%)) minmax(max-content,1fr);justify-content:stretch}
 /* The page name always shows. A long subtitle is cut before it can push the bar. */
 .app-shell .app-header:has(> .ab)>.menu-btn+div>small{display:block;width:0;min-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -35,7 +35,8 @@
 .ab-shade{position:absolute;top:100%;left:0;width:100%;height:calc(100dvh - 100%);background:var(--st-bg-page);opacity:.65}
 .ab-panel{position:absolute;top:calc(100% + 8px);background:var(--ab-card);border:1px solid var(--ab-line);border-radius:24px;box-shadow:0 18px 50px #0003;transform-origin:50% 0;animation:ab-drop .22s cubic-bezier(.2,.8,.2,1)}
 .ab:not([data-compact]) .ab-hang{position:relative}
-.ab:not([data-compact]) .ab-panel{left:0;right:0;top:calc(100% + 16px)}
+/* A narrow bar still gets a conversation that is wide enough to read. */
+.ab:not([data-compact]) .ab-panel{--ab-w:max(100%,460px);width:var(--ab-w);left:calc((100% - var(--ab-w))/2);top:calc(100% + 16px)}
 @keyframes ab-drop{from{transform:translateY(-8px) scale(.985);opacity:0}}
 .ab-greeting{padding:12px}
 .ab-greeting>header{display:flex;align-items:center;justify-content:space-between;padding-left:10px}
@@ -77,7 +78,7 @@
 .ab-answer dl{background:var(--ab-soft);border-radius:18px;padding:4px 16px}
 .ab-answer dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--ab-line)}
 .ab-answer dl>div:first-child{border-top:0}
-.ab-answer dt{color:var(--ab-mute)}.ab-answer dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
+.ab-answer dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-answer dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
 .ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-size:14px;font-weight:500}
 .ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
@@ -87,9 +88,15 @@
 .ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s;margin-right:5px}
 @keyframes ab-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 
+.app-shell.housekeeping-shell .app-header .ab .ab-form input{border:1px solid var(--ab-line);border-radius:24px}
+
 /* Phones: the panel fills the screen under the header and has its own field. */
 .ab[data-compact] .ab-greeting{left:12px;right:12px}
 .ab[data-compact] .ab-talk{top:100%;left:0;right:0;height:calc(100dvh - 100%);max-height:none;border:0;border-radius:0;box-shadow:none}
+/* Housekeeping's bottom menu would cover the field. */
+.app-shell:has(.ab[data-compact][data-open]) .hk-bottom-nav{display:none}
+@media(max-width:1240px){.front-desk-shell .app-header .profile-menu-btn>:is(span,svg){display:none}}
+@media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
 .ab[data-compact] .ab-foot{padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--ab-line)}
 .ab[data-compact] .ab-foot input{height:48px;border-radius:24px;font-size:16px;padding:0 56px 0 18px}
 .ab[data-compact] .ab-foot>.ab-send{top:14px;right:20px}

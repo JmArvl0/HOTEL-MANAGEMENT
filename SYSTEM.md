@@ -3233,7 +3233,8 @@ keeps working (Ask HAVEN UI: "HAVEN AI couldn't complete that request right now.
 other surfaces: "AI assistance is temporarily unavailable…"). Failure reasons map to sanitized
 server-side categories (`AI_TOOL_CONTEXT_ERROR` for tool-context/signature problems); raw provider
 bodies, signatures, and keys never reach the browser or the logs. Access is Manager/Owner/Admin
-only (`guardAiSession`, enforced server-side before any data is fetched). Four features:
+only, except Ask HAVEN, which every staff role may use with its own tools (`guardAiSession`, enforced server-side
+before any data is fetched). Four features:
 **daily brief** (`/api/ai/brief` — Gemini narrates the analytics output into summary, priority
 actions, warnings and forecast notes; cached per hotel day, refresh rate-limited),
 **Ask HAVEN**
@@ -3258,19 +3259,24 @@ Every AI surface carries the disclosure line: *"AI-generated operational guidanc
 decisions using authoritative HAVEN records."* Gemini never predicts, computes forecasts, or
 executes any operation. 
 
-**One HAVEN AI per role (branch `haven-ai-per-role`, 2026-12-23, not merged).** The Owner and the Manager ask
+**One HAVEN AI per role (2026-12-24).** Every staff role asks
 HAVEN AI from a bar in the header (`components/ai/ask-bar.tsx`), so one assistant covers all of that role's
-pages from any page. For these two roles it replaces the header search button and the side drawer; the sidebar
-search and Ctrl K stay. Other roles keep the drawer.
+pages from any page. It replaces the header search button and the side drawer; the sidebar
+search and Ctrl K stay.
 - **Your list.** `GET /api/ai/attention` returns what needs this person today (`lib/ai/attention.ts`): cash shifts
   that do not match, rates and offers to decide, approvals, rooms not ready, late requests, repairs, cleaning and
-  low supplies. Fixed rules and a fixed order, no AI call. An item leaves only when its record changes. There is
+  low supplies. The other roles have their own rules in `lib/ai/attention-staff.ts`. Front Desk: rooms to replace, late
+  checkouts, guest alerts, arrivals without a ready room, rides, requests to review, balances, the cash shift. Housekeeping:
+  own rooms with a guest today, rooms sent back, guest requests, rooms nobody has taken. Maintenance: repairs that affect
+  guests today, urgent unclaimed repairs, own repairs, late equipment checks. Admin: stopped messages, accounts that need
+  recovery, a failed forecast update, failed sign-ins. Guest names stay in the detail lines, which never go to Gemini. Fixed rules and a fixed order, no AI call. An item leaves only when its record changes. There is
   no "mark as done". Records that failed are named, never shown as clear.
 - The summary opens once for each sign-in. Opened items turn lighter and stay. "Remind me later" hides an item
   for 3 hours on that device only.
 - **Questions.** Each tool in `lib/ai/tools.ts` has an `allow(role)` rule that reuses the page's own access rule.
   The model is given only that role's tools, and running a tool checks the role again. Business results and system
-  connections are Owner tools, staff workload is a Manager tool. Tools send totals without guest or staff names.
+  connections are Owner tools (Admin also has connections), staff workload is a Manager tool. `getFrontDeskDay`,
+  `getMyCleaningWork`, `getMyRepairs` and `getAccountSummary` each belong to one role. Tools send totals without guest or staff names.
 - Answers are in English, start with the main point, and name the records read, the time, and the page to open.
   HAVEN AI stays read-only: decisions are saved on the real page.
 
@@ -3337,7 +3343,7 @@ while the drawer is open. The summary card opens by itself only when there is
 a saved recommendation; otherwise only the AI tab shows.
 The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
 keeps its dedicated workspace without a nested drawer. The existing general
-Ask route still permits only Manager/Owner/Admin; the placement route has its
+Ask route permits every staff role with its own tools; the placement route has its
 own seven-role allowlist. A local background recommendation worker and
 service-role-only result/queue SQL draft are staged, but not active in the
 hosted system: the SQL is unnumbered pending a live migration-ledger check,
@@ -3939,14 +3945,16 @@ Legs under review and closed stays stay quiet. **Pickup reminders** go out once 
 (`CRON_SECRET` bearer only) and from an open ride page. `.github/workflows/ride-reminders.yml` calls the
 route every 10 minutes and does nothing until `HAVEN_RIDE_REMINDERS_URL` and `HAVEN_CRON_SECRET` are set.
 
-**AI assistance** (`/api/ai`, §7.13; **manager/owner/admin only**, `guardAiSession`): `GET /brief`
+**AI assistance** (`/api/ai`, §7.13; **manager/owner/admin only**, `guardAiSession`; `POST /ask` and
+`GET /attention` admit every staff role, limited per tool): `GET /brief`
 (daily cache, 20 generations per user per hour, 3 per 10 minutes for `?refresh=1`)
 and `POST /ask` (question + short history → tool-loop
 answer with tool provenance); `POST /explain` (type ∈ occupancy/housekeeping/inventory/maintenance
 — server rebuilds the forecast context); `POST /report-summary` (AI-assisted summary of a hotel
 day's report). These endpoints return tool-specific fallback responses when Gemini is down.
 
-**Staff module assistance** uses separate authorization. The drawer calls
+**Staff module assistance** uses separate authorization. No page opens this drawer since 2026-12-24; its code and routes
+remain. The drawer calls
 `GET /api/ai/placement?module=...` for the signed-in role's purpose and available
 aggregate facts. This read makes no Gemini request. Each account can make 20 reads
 per hour across modules, counted separately from questions. `POST /api/ai/placement`
@@ -4120,8 +4128,8 @@ of CI/tests), `migrate.mjs` (legacy; **not** the supported migration path).
   **server-side Gemini client** (§7.13) also keeps `GEMINI_API_KEY` out of browser JavaScript
   (no `NEXT_PUBLIC_` variant exists), never logged, and never returned by any route; routes only
   report whether AI is configured.
-- **AI is advisory and read-only** (§7.13). Server-side RBAC (manager/owner/admin) before any data
-  fetch or Gemini call; no generic SQL tool — only an explicit registry of read-only functions
+- **AI is advisory and read-only** (§7.13). Server-side RBAC before any data
+  fetch or Gemini call (manager/owner/admin; Ask HAVEN also other staff, each tool limited by role); no generic SQL tool — only an explicit registry of read-only functions
   returning aggregated, PII-minimized payloads; every response zod-validated before render; every
   interaction audited (`ai_interactions`) and rate-limited; Gemini cannot mutate any row, execute
   any RPC, or bypass any business rule — all operations still run through the existing role-guarded

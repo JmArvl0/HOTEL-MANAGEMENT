@@ -87,8 +87,8 @@ export function failedInspections(tasks: RecordItem[], userId: string): Reclean[
   }).sort((a, b) => Number(b.mine) - Number(a.mine));
 }
 
-// Inventory categories are free text; leave out the ones that belong to Maintenance.
+// Inventory categories are free text; each team sees only the ones that belong to it.
 const MAINTENANCE_SUPPLY = /maintenance|engineering|spare|tool|hardware|equipment|hvac|electrical|plumbing/i;
-export const lowSupplies = (inventory: RecordItem[]) => inventory
-  .filter(item => !MAINTENANCE_SUPPLY.test(String(item.category ?? "")) && Number(item.quantity) <= Number(item.reorder_point))
+export const lowSupplies = (inventory: RecordItem[], team: "housekeeping" | "maintenance" = "housekeeping") => inventory
+  .filter(item => MAINTENANCE_SUPPLY.test(String(item.category ?? "")) === (team === "maintenance") && Number(item.quantity) <= Number(item.reorder_point))
   .sort((a, b) => Number(a.quantity) / (Number(a.reorder_point) || 1) - Number(b.quantity) / (Number(b.reorder_point) || 1) || String(a.name).localeCompare(String(b.name)));

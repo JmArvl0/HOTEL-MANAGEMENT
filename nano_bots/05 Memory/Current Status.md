@@ -1,15 +1,21 @@
 # Current Status
 
+## HAVEN AI for every staff role (2026-12-24)
+
+Branch `haven-ai-all-roles`, NOT merged. Front Desk, Housekeeping, Maintenance and the System Administrator now have the header HAVEN AI too,
+with their own daily list and their own limits. No migration. Next: the Owner's go-ahead to merge, then a signed-in check of each role and a
+real Gemini answer. Details: [[2026-12-24 - HAVEN AI for All Roles]].
+
 ## Predictive Analytics improvements (2026-12-23)
 
-Branch `predictive-improvements`, on top of `haven-ai-per-role`. Merged to main with the Owner's go-ahead, NOT deployed. Weekend forecasts are separate, revenue
+Branch `predictive-improvements`, on top of `haven-ai-per-role`. Merged to main, live on 2026-12-24 (the Owner deployed main). Weekend forecasts are separate, revenue
 forecasts are checked against real results, past rate changes shape new suggestions, Gemini's numbers are checked, and the screens are
-smaller. No migration. Next: the Owner's go-ahead to deploy, then a signed-in check after one daily run. Details: [[2026-12-23 - Predictive Analytics Improvements]].
+smaller. No migration. Next: a signed-in check after one daily run. Details: [[2026-12-23 - Predictive Analytics Improvements]].
 
 ## One HAVEN AI per role (2026-12-23)
 
-Branch `haven-ai-per-role`, merged to main with the Owner's go-ahead, NOT deployed. Owner and Manager get one HAVEN AI in the header with a summary of what
-needs them after sign-in. No migration. Next: deploy, then a signed-in check with real data and a real
+Branch `haven-ai-per-role`, merged to main, live on 2026-12-24 (the Owner deployed main). Owner and Manager get one HAVEN AI in the header with a summary of what
+needs them after sign-in. No migration. Next: a signed-in check with real data and a real
 Gemini answer. Details: [[2026-12-23 - HAVEN AI per Role]].
 
 ## Serious room problems block the room (2026-12-23)

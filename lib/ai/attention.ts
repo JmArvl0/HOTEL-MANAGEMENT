@@ -4,6 +4,7 @@ import type { CommandCenterData } from "@/lib/command-center";
 import type { RatePlan } from "@/lib/rate-plans";
 import { nightlyRates } from "@/lib/rate-plans";
 import { shiftDate } from "@/lib/analytics/types";
+import type { Role } from "@/lib/types";
 
 /**
  * What needs this person today. Fixed rules over HAVEN's own records, with no AI.
@@ -11,11 +12,15 @@ import { shiftDate } from "@/lib/analytics/types";
  * it goes away when the drawer is reviewed, the rate is decided or the room is ready.
  * A record that could not be read is named in `missed`, never treated as clear.
  */
-export type AttentionRole = "owner" | "manager";
+export const ATTENTION_ROLES = ["owner", "manager", "front_desk", "housekeeping", "maintenance", "admin"] as const satisfies readonly Role[];
+export type AttentionRole = (typeof ATTENTION_ROLES)[number];
+export type LeaderRole = "owner" | "manager";
+export const hasAttention = (role: Role): role is AttentionRole => (ATTENTION_ROLES as readonly Role[]).includes(role);
 export type AttentionTone = "bad" | "warn" | "watch";
-export type AttentionVerb = "Review" | "Approve" | "Check" | "Watch";
+export type AttentionVerb = "Review" | "Approve" | "Check" | "Watch" | "Assign" | "Check out" | "Collect" | "Do" | "Open" | "Close" | "Read" | "Clean" | "Take" | "Later" | "Repair" | "Claim";
 export type OwnerPlace = "financial" | "room_types" | "promo_codes" | "exceptions" | "operations" | "departments" | "integration_status";
-export type Place = Section | OwnerPlace;
+export type AdminPlace = "users" | "security" | "system" | "integration_status";
+export type Place = Section | OwnerPlace | AdminPlace;
 export interface AttentionItem {
   id: string;
   /** Changes when the facts change, so an item that was already seen shows as new again. */
@@ -37,14 +42,14 @@ export interface Attention { items: AttentionItem[]; missed: string[]; at: strin
 
 export interface PendingRate { id: string; roomType: string; rate: number; now: number | null; from: string | null; to: string | null; reason: string }
 export interface Decisions { rates: PendingRate[]; promos: number; rules: number }
-type Read<T> = { data: T | null; at: string | null };
+export type Read<T> = { data: T | null; at: string | null };
 export interface AttentionSources { overview: Read<CommandCenterData>; cash: Read<CashReview>; decisions: Read<Decisions> | null }
 
-const count = (n: number) => n.toLocaleString("en-US");
-const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
+export const count = (n: number) => n.toLocaleString("en-US");
+export const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
 export const peso = (amount: number) => `₱${amount.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const dayName = (date: string) => new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`));
-const clock = (time: string) => { const [hour, minute] = time.split(":").map(Number); return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`; };
+export const clock = (time: string) => { const [hour, minute] = time.split(":").map(Number); return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`; };
 const span = ({ from, to }: PendingRate) => !from ? "Standard rate" : from === to || !to ? dayName(from) : `${dayName(from)} to ${dayName(to)}`;
 
 /** The rate guests pay now for the first night a proposal would change. */
@@ -54,7 +59,7 @@ export function currentRate(baseRate: number | string, active: RatePlan[], from:
 
 const CLOSED = { today: "Today's cash shift", yesterday: "Yesterday's cash shift", earlier: "Cash shift from an earlier day" } as const;
 
-function cashItems(cash: CashReview, role: AttentionRole, at: string): AttentionItem[] {
+function cashItems(cash: CashReview, role: LeaderRole, at: string): AttentionItem[] {
   const place: Place = role === "owner" ? "financial" : "reconciliation", items: AttentionItem[] = [];
   const open = cash.drawers.filter(drawer => !drawer.reviewed && drawer.difference !== 0), [first] = open;
   const words = (difference: number | null) => difference === null ? "No cash count" : `${peso(Math.abs(difference))} ${difference < 0 ? "short" : "over"}`;
@@ -96,7 +101,7 @@ function decisionItems({ rates, promos, rules }: Decisions, at: string): Attenti
   return items;
 }
 
-function overviewItems({ board, work, approvals, stock }: CommandCenterData, role: AttentionRole): { items: AttentionItem[]; missed: string[] } {
+function overviewItems({ board, work, approvals, stock }: CommandCenterData, role: LeaderRole): { items: AttentionItem[]; missed: string[] } {
   const items: AttentionItem[] = [], missed: string[] = [], owner = role === "owner";
   const verb: AttentionVerb = owner ? "Watch" : "Check", tone = (own: AttentionTone): AttentionTone => owner ? "watch" : own;
   if (approvals.data === null || !approvals.at) missed.push("Approvals");
@@ -145,7 +150,7 @@ function overviewItems({ board, work, approvals, stock }: CommandCenterData, rol
 /** Money first, then decisions, then the day's work. The order is fixed, never an AI choice. */
 const ORDER = ["cash", "rates", "approvals", "rooms", "inspect", "requests", "repairs", "cleaning", "refunds", "offers", "supplies"];
 
-export function buildAttention(role: AttentionRole, { overview, cash, decisions }: AttentionSources, at = new Date().toISOString()): Attention {
+export function buildAttention(role: LeaderRole, { overview, cash, decisions }: AttentionSources, at = new Date().toISOString()): Attention {
   const items: AttentionItem[] = [], missed: string[] = [];
   if (overview.data) { const found = overviewItems(overview.data, role); items.push(...found.items); missed.push(...found.missed); }
   else missed.push("Hotel overview");

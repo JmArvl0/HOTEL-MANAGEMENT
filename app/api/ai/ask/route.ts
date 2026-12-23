@@ -10,7 +10,7 @@ import { aiRateLimited, recordAiInteraction } from "@/lib/ai/audit";
 import { AI_ASK_FAILURE_MESSAGE, AI_DISCLOSURE, AI_UNAVAILABLE_MESSAGE, HAVEN_SYSTEM_PROMPT } from "@/lib/ai/prompts";
 import { AskReplySchema } from "@/lib/ai/schemas";
 import { ASK_ANSWER_MAX, ASK_HISTORY_TURNS, ASK_QUESTION_MAX, recentTurns } from "@/lib/ai/ask";
-import type { Role } from "@/lib/types";
+import { ATTENTION_ROLES, hasAttention, type AttentionRole } from "@/lib/ai/attention";
 import { AI_TOOLS, aiToolDeclarations, executeAiTool } from "@/lib/ai/tools";
 
 /**
@@ -31,10 +31,13 @@ const ASK_TASK = `Answer the question.
 - Format for a compact operations dashboard, kept concise: bullets, numbered recommendations, **bold** only for FACT/PREDICTION/RECOMMENDATION labels and item names. Plain Markdown only — no HTML, no entities, no tables, no code fences, and never backslash-escape Markdown characters.`;
 
 /** One assistant per role. The tools decide what it can read; this tells it whom it is helping. */
-const ASK_ROLE: Partial<Record<Role, string>> = {
+const ASK_ROLE: Record<AttentionRole, string> = {
   owner: "You are helping the hotel Owner, who may ask about any part of the hotel: money, rates, forecasts, rooms, departments and system status. Point out what needs the Owner's own decision. The departments do the daily work.",
   manager: "You are helping the hotel Manager, who runs the day: rooms, bookings, requests, cleaning, repairs, staff workload, supplies, cash review and forecasts. Say what to do first. Business results against earlier periods, system settings and security belong to the Owner.",
-  admin: "You are helping the System Administrator, who looks after connections and security, not hotel money or guests.",
+  front_desk: "You are helping a Front Desk agent, who checks guests in and out, assigns rooms, takes payments, reviews guest requests and arranges rides. Say which room to handle first and why. Use room numbers. Room rates, hotel revenue, other people's cash reviews and system settings belong to the Manager or the Owner.",
+  housekeeping: "You are helping a Housekeeper, who cleans rooms, finishes the checklist and brings what guests ask for. Say which room to clean next and why, in very short steps. Bookings, payments, repairs and reports belong to other teams.",
+  maintenance: "You are helping a Maintenance technician, who claims repairs, finds the cause, fixes and closes them, and services equipment. Say which repair to do next and why. Bookings, payments, cleaning and reports belong to other teams.",
+  admin: "You are helping the System Administrator, who looks after accounts, connections, security and forecast updates, not hotel money, guests or daily work.",
 };
 const ASK_SCOPE = "The person can ask about any of their work from any page. If your tools do not cover the question, say in one sentence that it is outside what you can check for this role, then name what you can help with.";
 
@@ -49,7 +52,7 @@ const AskRequestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const session = await guardAiSession();
+  const session = await guardAiSession(ATTENTION_ROLES);
   if (aiGuardFailed(session)) return session;
 
   if (!aiConfigured()) {
@@ -80,7 +83,7 @@ export async function POST(request: NextRequest) {
     { role: "user", parts: [{ text: parsed.data.question }] }
   ];
 
-  const systemInstruction = [HAVEN_SYSTEM_PROMPT, ASK_ROLE[session.role], ASK_SCOPE, ASK_TASK].join("\n\n");
+  const systemInstruction = [HAVEN_SYSTEM_PROMPT, hasAttention(session.role) ? ASK_ROLE[session.role] : "", ASK_SCOPE, ASK_TASK].join("\n\n");
   const tools = aiToolDeclarations(session.role);
   const toolCalls: string[] = [];
   const failedCalls = new Set<string>();

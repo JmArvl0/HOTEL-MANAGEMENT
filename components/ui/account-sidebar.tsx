@@ -24,8 +24,6 @@ type Props<K extends string> = {
   mobile: boolean;
   onClose: () => void;
   onSearch: () => void;
-  assistantOpen?: boolean;
-  onExpand?: () => void;
   detail?: ReactNode;
   children?: ReactNode;
 };
@@ -145,7 +143,7 @@ function useAutoHide(enabled: boolean) {
 
 function SidebarBody<K extends string>({
   id, role, userId, roleLabel, groups, section, onSelect, onClose, onSearch,
-  mobile, assistantOpen, onExpand, badges, children, detail,
+  mobile, badges, children, detail,
 }: Props<K>) {
   const { prefs, update } = useSidebarPreferences(userId, role);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -156,7 +154,7 @@ function SidebarBody<K extends string>({
   const [snapshot, setSnapshot] = useState<string[] | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const close = useRef<HTMLButtonElement>(null);
-  const layout = assistantOpen ? "compact" : prefs.layout;
+  const { layout } = prefs;
   const rail = layout !== "expanded" && !mobile;
   const auto = layout === "auto" && !mobile;
   const { aside, reveal, hide, cancel } = useAutoHide(auto);
@@ -212,7 +210,6 @@ function SidebarBody<K extends string>({
     hide();
     setPanel(null);
     setIndex(null);
-    if (value !== "compact") onExpand?.();
     update({ layout: value });
     requestAnimationFrame(() => aside.current?.querySelector<HTMLButtonElement>(".sn-prefs")?.focus({ preventScroll: true }));
   }

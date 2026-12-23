@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowUp, Banknote, BedDouble, Bell, ClipboardCheck, Package, RotateCcw, Sparkles, SprayCan, Tag, Wrench, X } from "lucide-react";
+import { ArrowUp, Banknote, BedDouble, Bell, BellOff, Car, ClipboardCheck, Clock, KeyRound, LogOut, Package, Repeat, RotateCcw, Send, ShieldAlert, Sparkles, SprayCan, StickyNote, Tag, TrendingUp, UserCheck, Wrench, X } from "lucide-react";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
 import AiMarkdown from "@/components/manager/ai-markdown";
@@ -12,10 +12,18 @@ import "./ask-bar.css";
 
 const ICONS: Record<string, React.ElementType> = {
   cash: Banknote, refunds: RotateCcw, rates: Tag, offers: Tag, approvals: ClipboardCheck, rooms: BedDouble, inspect: ClipboardCheck, requests: Bell, repairs: Wrench, cleaning: SprayCan, supplies: Package,
+  replace: Repeat, checkout: LogOut, alert: ShieldAlert, arrivals: BedDouble, rides: Car, "new-rides": Car, "own-requests": Bell, balances: Banknote, drawer: Banknote, late: Clock, handover: StickyNote,
+  "my-arrivals": SprayCan, "sent-back": RotateCcw, "my-requests": Bell, "free-arrivals": BedDouble, "my-rooms": SprayCan, "free-rooms": BedDouble, later: BellOff,
+  "repair-arrivals": Wrench, "repair-urgent": ShieldAlert, "repair-mine": Wrench, "repair-close": ClipboardCheck, "repair-waiting": Clock, "repair-free": Wrench, service: ClipboardCheck, repeats: Repeat,
+  messages: Send, recovery: UserCheck, forecast: TrendingUp, "sign-ins": KeyRound,
 };
 const SUGGESTIONS: Record<AttentionRole, string[]> = {
   owner: ["How is revenue this month?", "How busy is the next week?", "How accurate are the forecasts?"],
   manager: ["What should I do first?", "How much cleaning is there tomorrow?", "Which supplies will run short?"],
+  front_desk: ["What should I do first?", "Which arrivals still need a room?", "How busy is the next week?"],
+  housekeeping: ["Which room should I clean next?", "Which rooms have guests today?", "How much cleaning is there tomorrow?"],
+  maintenance: ["Which repair should I do next?", "Which repairs affect guests today?", "Which rooms keep having the same problem?"],
+  admin: ["What should I check first?", "Are all connections working?", "How many accounts need attention?"],
 };
 /** The login summary stays short. The rest is in the conversation. */
 const SUMMARY_MAX = 5;

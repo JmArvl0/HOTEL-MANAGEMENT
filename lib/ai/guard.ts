@@ -7,17 +7,16 @@ import type { Role } from "@/lib/types";
 import { AI_MODULE_METADATA, type AiModuleId } from "./module-metadata";
 
 /**
- * Server-side AI RBAC. Manager gets broad operational assistance; Owner gets
- * executive assistance; Admin per its administrative authority. No AI access
- * for Front Desk, Housekeeping, Maintenance or Guests — enforced
- * here, on the server, before any data is fetched or any Gemini call is made.
+ * Server-side AI RBAC, checked before any data is fetched or any Gemini call is made.
+ * The default is for the brief, forecast explanations and report summaries. Ask HAVEN passes every
+ * staff role with its own assistant; each lookup then has its own role rule in lib/ai/tools.ts.
  */
 export const AI_ROLES: Role[] = ["manager", "owner", "admin"];
 
-export async function guardAiSession(): Promise<{ userId: string; role: Role } | NextResponse> {
+export async function guardAiSession(roles: readonly Role[] = AI_ROLES): Promise<{ userId: string; role: Role } | NextResponse> {
   const session = await getServerSession(authOptions);
   if (!session || session.user.disabled) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
-  if (!AI_ROLES.includes(session.user.role as Role)) return publicJson({ error: "AI assistant access required." }, { status: 403 });
+  if (!roles.includes(session.user.role as Role)) return publicJson({ error: "AI assistant access required." }, { status: 403 });
   return { userId: session.user.id, role: session.user.role as Role };
 }
 

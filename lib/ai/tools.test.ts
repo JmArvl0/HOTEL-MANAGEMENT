@@ -20,12 +20,16 @@ vi.mock("@/lib/supabase", async () => {
   } } };
 });
 
+vi.mock("@/lib/maintenance-home", async (load) => ({ ...(await load<typeof import("@/lib/maintenance-home")>()) }));
+vi.mock("@/lib/ai/attention-data", async (load) => ({ ...(await load<typeof import("@/lib/ai/attention-data")>()) }));
 vi.mock("@/lib/analytics/data", async (load) => ({ ...(await load<typeof import("@/lib/analytics/data")>()) }));
 
 const manager = { userId: "manager-1", role: "manager" } as const;
 const { AI_TOOLS, aiToolDeclarations, executeAiTool, openRepairCount } = await import("@/lib/ai/tools");
 const { buildBriefInput } = await import("@/lib/ai/brief");
 const analytics = await import("@/lib/analytics/data");
+const repairs = await import("@/lib/maintenance-home");
+const desk = await import("@/lib/ai/attention-data");
 
 const TODAY = hotelToday();
 // A guest PII marker planted in the fixture rows: if any tool output ever
@@ -72,8 +76,8 @@ beforeEach(() => {
 describe("the registry itself", () => {
   it("is a fixed list of named read-only summary tools", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
-      "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getGuestRequestSummary",
-      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
+      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
       "getRateSuggestions", "getRevenueForecast", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
   });
@@ -93,12 +97,23 @@ describe("the registry itself", () => {
     expect(names("manager")).toEqual(expect.arrayContaining(["getStaffWorkload", "getCashReview", "getRevenueForecast"]));
     expect(names("manager")).not.toContain("getBusinessPerformance");
     expect(names("manager")).not.toContain("getSystemConnections");
-    expect(names("admin")).toEqual(["getSystemConnections"]);
-    expect(names("housekeeping")).not.toEqual(expect.arrayContaining(["getCashReview"]));
+    // Exact lists, so a new tool never reaches a role by accident.
+    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getTransportationSummary"]);
+    expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday"]);
+    expect(names("maintenance").sort()).toEqual(["getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday"]);
+    expect(names("admin").sort()).toEqual(["getAccountSummary", "getNeedsYouToday", "getSystemConnections"]);
+    expect(names("accounting")).toEqual([]);
     expect(names("guest")).toEqual([]);
     // The model can ask for any name, so running a tool checks the role again.
     await expect(executeAiTool("getBusinessPerformance", manager)).rejects.toThrow(/Unknown AI tool/);
     await expect(executeAiTool("getCashReview", { userId: "h1", role: "housekeeping" })).rejects.toThrow(/Unknown AI tool/);
+    const outside: [Role, string[]][] = [
+      ["front_desk", ["getCashReview", "getRevenueForecast", "getRateSuggestions", "getBusinessPerformance", "getStaffWorkload", "getSystemConnections", "getAccountSummary", "getMyRepairs"]],
+      ["housekeeping", ["getFrontDeskDay", "getArrivalsSummary", "getCashReview", "getRevenueForecast", "getMyRepairs", "getSystemConnections"]],
+      ["maintenance", ["getFrontDeskDay", "getGuestRequestSummary", "getOccupancyForecast", "getCashReview", "getMyCleaningWork", "getSystemConnections"]],
+      ["admin", ["getFrontDeskDay", "getCashReview", "getRevenueForecast", "getOccupancyForecast", "getGuestRequestSummary"]],
+    ];
+    for (const [role, tools] of outside) for (const tool of tools) await expect(executeAiTool(tool, { userId: "x", role }), `${role} ${tool}`).rejects.toThrow(/Unknown AI tool/);
     await expect(executeAiTool("toString", manager)).rejects.toThrow(/Unknown AI tool/);
   });
 
@@ -108,6 +123,29 @@ describe("the registry itself", () => {
 });
 
 describe("tool payloads — aggregated, PII-free", () => {
+  it("gives Housekeeping its own requests only", async () => {
+    expect(await executeAiTool("getGuestRequestSummary", { userId: "h1", role: "housekeeping" })).toEqual({ open: 2, byDepartment: { housekeeping: 2 }, escalated: 1 });
+  });
+  it("gives a technician their own and unclaimed repairs, without the written problem", async () => {
+    vi.spyOn(repairs, "loadMaintenanceHome").mockResolvedValueOnce({ today: TODAY, total: 2, preventive: null, repeats: [], orders: [
+      { id: "m1", room: "201", issue: `Reported by ${PII_MARKER}`, category: "Plumbing", priority: "high", status: "in_progress", ageDays: 2, arrivalToday: false, occupied: true, blocksRoom: false, mine: true, unassigned: false },
+      { id: "m2", room: "999", issue: "Not theirs", category: "Door", priority: "high", status: "in_progress", ageDays: 2, arrivalToday: false, occupied: true, blocksRoom: false, mine: false, unassigned: false },
+    ] } as unknown as import("@/lib/maintenance-home").MaintenanceHome);
+    const output = await executeAiTool("getMyRepairs", { userId: "t1", role: "maintenance" });
+    expect(output).toMatchObject({ allOpenRepairs: 2, mine: { count: 1, repairs: [{ place: "201", kind: "Plumbing", claimedByThisPerson: true }] } });
+    expect(JSON.stringify(output)).not.toMatch(new RegExp(`${PII_MARKER}|999`));
+  });
+  it("gives Front Desk its day by room number, without guest names", async () => {
+    vi.spyOn(desk, "loadDesk").mockResolvedValueOnce({ requests: { data: null, at: null }, rides: { data: 1, at: TODAY }, cash: { data: { openedOn: null, mine: false }, at: TODAY }, today: { at: TODAY, data: {
+      today: TODAY, now: "09:00", money: true, roomTypes: [], replaceRooms: [], followUp: { handovers: 0, approvals: [] }, inHouse: [],
+      arrivals: [{ id: "a", reference: "HVN-1", guestName: PII_MARKER, roomType: "Deluxe", roomNumber: null, hasRoom: false, roomReady: false, expectedArrival: "14:00", minutesLate: 0, balance: 0, depositDue: true, flags: [{ type: "vip", instructions: PII_MARKER }], notes: PII_EMAIL, requests: [] }],
+      departures: [{ id: "d", reference: "HVN-2", guestName: PII_MARKER, roomNumber: "305", balance: 900, overdue: false }],
+      transfers: [{ id: "t", reservationId: "a", guestName: PII_MARKER, kind: "pickup", time: "10:00", from: "Airport", to: "Hotel", passengers: 1, status: "ASSIGNED", driver: "Ben" }],
+    } } });
+    const output = await executeAiTool("getFrontDeskDay", { userId: "f1", role: "front_desk" });
+    expect(output).toMatchObject({ arrivals: [{ room: "not assigned", depositStillDue: true }], departures: [{ room: "305", amountOwed: 900 }], guestRequests: "could not be read", cashShift: { open: false } });
+    expect(JSON.stringify(output)).not.toMatch(new RegExp(`${PII_MARKER}|${PII_EMAIL}|HVN-|Ben`));
+  });
   it("getArrivalsSummary counts by date and room type, never by guest", async () => {
     const output = await executeAiTool("getArrivalsSummary", manager);
     expect(output).toMatchObject({ totalTodayAndTomorrow: 1 }); // cancelled row excluded

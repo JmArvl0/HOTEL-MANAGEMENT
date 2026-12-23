@@ -19,7 +19,12 @@ import { canReadHotelOverview } from "@/lib/command-center";
 import { canReconcileFinancials, canViewStaffDuty } from "@/lib/permissions";
 import { getStaffDutySnapshot } from "@/lib/staff-duty";
 import type { Role } from "@/lib/types";
-import { hasAttention, loadAttention } from "./attention-data";
+import { hotelToday } from "@/lib/booking";
+import { listForRole } from "@/lib/staff-data";
+import { canReadMaintenanceHome, loadMaintenanceHome } from "@/lib/maintenance-home";
+import { hasAttention } from "./attention";
+import { loadAccounts, loadAttention, loadConnections, loadDesk, loadFailedSignIns, loadForecastRun } from "./attention-data";
+import { careGroups, repairGroups } from "./attention-staff";
 
 /**
  * EXPLICIT READ-ONLY tools for the Ask HAVEN assistant. Each tool is a plain
@@ -39,6 +44,9 @@ export interface AiTool {
 
 const forecast = (view: ForecastView) => (role: Role) => canViewForecast(role, view);
 const isGovernance = (role: Role) => role === "owner" || role === "admin";
+const only = (role: Role) => (actual: Role) => actual === role;
+/** Front Desk works with rooms, bookings, requests and rides, so it reads the same totals. */
+const canReadStays = (role: Role) => canReadHotelOverview(role) || role === "front_desk";
 function database() {
   if (!supabase) throw new Error("These records need the hotel database.");
   return supabase;
@@ -100,9 +108,10 @@ async function arrivalsDepartures(kind: "arrivals" | "departures") {
   return { today, tomorrow, totalTodayAndTomorrow: rows.length, byDate, byRoomType };
 }
 
-export async function guestRequestSummary() {
+export async function guestRequestSummary(department?: string) {
   if (supabase) {
-    const { data, error } = await supabase.from("guest_requests").select("department,status,escalation_status").in("status", ["open", "in_progress", "pending_approval"]);
+    const open = supabase.from("guest_requests").select("department,status,escalation_status").in("status", ["open", "in_progress", "pending_approval"]);
+    const { data, error } = await (department ? open.eq("department", department) : open);
     if (error) throw error;
     const rows = data ?? [];
     return {
@@ -144,6 +153,9 @@ async function operationalSummary() {
   const occupiedNow = roomCounts.occupied ?? 0;
   return { today, roomCounts, occupiedNow, arrivalsToday, departuresToday, openMaintenance };
 }
+
+/** Housekeeping sees only its own department's requests, as on its page. */
+const requestsFor = ({ role }: AiActor) => guestRequestSummary(role === "housekeeping" ? "housekeeping" : undefined);
 
 /** The same list the person sees when HAVEN AI opens. Names, bookings and written reasons stay out. */
 async function needsYouToday({ userId, role }: AiActor) {
@@ -198,19 +210,64 @@ async function staffWorkload() {
 
 async function systemConnections() {
   const db = database(), since = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [outbox, security] = await Promise.all([
-    db.rpc("integration_outbox_overview", { p_mode: "live" }),
+  const [connections, security] = await Promise.all([
+    loadConnections(db),
     db.from("audit_logs").select("id", { count: "exact", head: true }).gte("created_at", since).or("action.ilike.security_%,action.ilike.auth_%,action.ilike.otp_%"),
   ]);
-  if (outbox.error || security.error || security.count === null) throw new Error("System records could not be read.");
-  const { partners = [], parked = [] } = (outbox.data ?? {}) as { partners?: { partner: string; counts: Record<string, number> }[]; parked?: unknown[] };
-  return { connections: partners.map(({ partner, counts }) => ({ partner, messages: counts })), messagesThatNeedReview: parked.length, securityEventsInTheLast7Days: security.count };
+  if (security.error || security.count === null) throw new Error("System records could not be read.");
+  return { ...connections, securityEventsInTheLast7Days: security.count };
+}
+
+async function accountSummary() {
+  const db = database();
+  const [accounts, failedSignInsInTheLast24Hours, forecast] = await Promise.all([loadAccounts(db), loadFailedSignIns(db), loadForecastRun(db)]);
+  return { ...accounts, failedSignInsInTheLast24Hours, lastForecastUpdate: forecast };
+}
+
+/** Front Desk's day by room number. No guest names, notes or contact details. */
+async function frontDeskDay({ userId }: AiActor) {
+  const { today, requests, rides, cash } = await loadDesk(database(), userId);
+  if (!today.data) throw new Error("Today's bookings could not be read.");
+  const { arrivals, departures, transfers, roomTypes, replaceRooms = [], inHouse = [], now } = today.data;
+  return {
+    timeNow: now, roomsWithGuestsNow: inHouse.length,
+    arrivals: arrivals.map(row => ({ room: row.roomNumber ?? "not assigned", roomType: row.roomType, roomReady: Boolean(row.roomReady), expectedAt: row.expectedArrival ?? "no time given", minutesLate: row.minutesLate, depositStillDue: row.depositDue })),
+    departures: departures.map(row => ({ room: row.roomNumber ?? "no room", amountOwed: row.balance, pastCheckout: row.overdue })),
+    readyRoomsByType: roomTypes, bookingsThatNeedAnotherRoom: replaceRooms.map(row => ({ blockedRoom: row.roomNumber, arrivesOn: row.checkIn })),
+    ridesToday: transfers?.map(trip => ({ time: trip.time, kind: trip.kind, passengers: trip.passengers, driverAssigned: Boolean(trip.driver) })) ?? "could not be read",
+    guestRequests: requests.data ?? "could not be read", newRideRequests: rides.data ?? "could not be read",
+    cashShift: cash.data ? cash.data.openedOn ? { open: true, openedOn: cash.data.openedOn, openedByThisPerson: cash.data.mine } : { open: false } : "could not be read",
+    note: "Amounts are in Philippine pesos. amountOwed is null when it could not be read. Do not treat it as zero. The guest's name is in Bookings.",
+  };
+}
+
+/** This housekeeper's own work and the work nobody has taken. Written notes and other staff stay out. */
+async function cleaningWork({ userId, role }: AiActor) {
+  const today = hotelToday();
+  const [rows, requests] = await Promise.all([listForRole("housekeeping_tasks", role), listForRole("guest_requests", role)]);
+  const groups = careGroups(rows, requests, userId, today);
+  const show = (tasks: typeof rows) => ({ count: tasks.length, tasks: tasks.slice(0, 20).map(task => ({ room: task.room_number ?? "hotel area", work: String(task.task_type ?? "cleaning").replaceAll("_", " "), status: task.status, nextGuestArrives: task.next_arrival ?? null, at: task.next_arrival_time ?? null })) });
+  return {
+    today, mineWithAGuestToday: show(groups.mineArriving), sentBackToClean: show(groups.sentBack), guestRequestsForMe: show(groups.guest), myOtherWork: show(groups.mine),
+    noHousekeeperYetWithAGuestToday: show(groups.freeArriving), noHousekeeperYet: show(groups.free), doNotDisturb: show(groups.later),
+    finishedTodayByMe: rows.filter(task => task.assigned_user_id === userId && task.status === "completed").length,
+  };
+}
+
+/** This technician's repairs and the unclaimed ones. The written problem stays in Maintenance. */
+async function repairWork({ userId }: AiActor) {
+  const home = await loadMaintenanceHome(database(), userId), groups = repairGroups(home.orders);
+  const show = (orders: typeof home.orders) => ({ count: orders.length, repairs: orders.slice(0, 20).map(order => ({ place: order.room ?? "hotel facility", kind: order.category, priority: order.priority, status: order.status.replaceAll("_", " "), daysOpen: order.ageDays, guestArrivesToday: order.arrivalToday, guestInRoom: order.occupied, roomCannotBeSold: order.blocksRoom, claimedByThisPerson: order.mine })) });
+  return {
+    today: home.today, allOpenRepairs: home.total, affectGuestsToday: show(groups.arrivals), urgentNotClaimed: show(groups.urgent), mine: show(groups.mine), onHold: show(groups.waiting), otherNotClaimed: show(groups.free),
+    equipmentChecks: home.preventive ? { overdue: home.preventive.overdue.map(row => ({ name: row.name, due: row.dueDate })), dueIn7Days: home.preventive.dueSoon.map(row => ({ name: row.name, due: row.dueDate })) } : "could not be read",
+  };
 }
 
 export const AI_TOOLS: Record<string, AiTool> = {
   getOperationalSummary: {
     declaration: { name: "getOperationalSummary", description: "Current hotel operational snapshot: room status counts, arrivals and departures today, open maintenance orders.", parameters: noParams },
-    allow: canReadHotelOverview,
+    allow: canReadStays,
     execute: operationalSummary
   },
   getOccupancyForecast: {
@@ -220,12 +277,12 @@ export const AI_TOOLS: Record<string, AiTool> = {
   },
   getArrivalsSummary: {
     declaration: { name: "getArrivalsSummary", description: "Expected arrivals for today and tomorrow, aggregated by date and room type. No guest names.", parameters: noParams },
-    allow: canReadHotelOverview,
+    allow: canReadStays,
     execute: () => arrivalsDepartures("arrivals")
   },
   getDeparturesSummary: {
     declaration: { name: "getDeparturesSummary", description: "Expected departures for today and tomorrow, aggregated by date and room type. No guest names.", parameters: noParams },
-    allow: canReadHotelOverview,
+    allow: canReadStays,
     execute: () => arrivalsDepartures("departures")
   },
   getHousekeepingForecast: {
@@ -245,16 +302,16 @@ export const AI_TOOLS: Record<string, AiTool> = {
   },
   getGuestRequestSummary: {
     declaration: { name: "getGuestRequestSummary", description: "Open guest requests aggregated by department and escalation status. No guest names.", parameters: noParams },
-    allow: canReadHotelOverview,
-    execute: guestRequestSummary
+    allow: (role) => canReadStays(role) || role === "housekeeping",
+    execute: requestsFor
   },
   getTransportationSummary: {
     declaration: { name: "getTransportationSummary", description: "Pending transportation requests aggregated by service type.", parameters: noParams },
-    allow: canReadHotelOverview,
+    allow: canReadStays,
     execute: transportationSummary
   },
   getNeedsYouToday: {
-    declaration: { name: "getNeedsYouToday", description: "The list of what needs this person today: cash to review, decisions waiting, rooms not ready, late work, low supplies. Use it for questions such as what should I do first.", parameters: noParams },
+    declaration: { name: "getNeedsYouToday", description: "The list of what needs this person today, most urgent first. Use it for questions such as what should I do first.", parameters: noParams },
     allow: hasAttention,
     execute: needsYouToday
   },
@@ -292,6 +349,26 @@ export const AI_TOOLS: Record<string, AiTool> = {
     declaration: { name: "getSystemConnections", description: "Messages to connected systems by status, messages that need review, and the number of security events in the last 7 days.", parameters: noParams },
     allow: isGovernance,
     execute: systemConnections
+  },
+  getAccountSummary: {
+    declaration: { name: "getAccountSummary", description: "User accounts by role and state, failed sign-ins in the last 24 hours, and whether the last forecast update worked. Counts only, no names.", parameters: noParams },
+    allow: only("admin"),
+    execute: accountSummary
+  },
+  getFrontDeskDay: {
+    declaration: { name: "getFrontDeskDay", description: "Front Desk's work for today by room number: arrivals with room readiness and lateness, departures with the amount owed, bookings that need another room, rides, guest requests and the cash shift. No guest names.", parameters: noParams },
+    allow: only("front_desk"),
+    execute: frontDeskDay
+  },
+  getMyCleaningWork: {
+    declaration: { name: "getMyCleaningWork", description: "This housekeeper's cleaning tasks, rooms sent back, guest requests and do-not-disturb rooms, and the tasks nobody has taken, by room number.", parameters: noParams },
+    allow: only("housekeeping"),
+    execute: cleaningWork
+  },
+  getMyRepairs: {
+    declaration: { name: "getMyRepairs", description: "This technician's repairs, repairs nobody has claimed, repairs that affect guests today, repairs on hold, and equipment checks that are due.", parameters: noParams },
+    allow: (role) => role === "maintenance" && canReadMaintenanceHome(role),
+    execute: repairWork
   }
 };
 

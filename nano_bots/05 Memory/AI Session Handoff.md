@@ -1,8 +1,12 @@
 # AI Session Handoff
 
+## HAVEN AI for every staff role (branch)
+
+[[2026-12-24 - HAVEN AI for All Roles]]: branch `haven-ai-all-roles`, no migration, not merged. Next: the Owner's go-ahead to merge, then a signed-in check of each role.
+
 ## Predictive Analytics improvements (main)
 
-[[2026-12-23 - Predictive Analytics Improvements]]: branch `predictive-improvements`, on top of `haven-ai-per-role`, no migration, merged to main with the Owner's go-ahead, not deployed. Next: deploy with the Owner's go-ahead, then a signed-in check after one daily run.
+[[2026-12-23 - Predictive Analytics Improvements]]: branch `predictive-improvements`, on top of `haven-ai-per-role`, no migration, merged to main, live on 2026-12-24 (the Owner deployed main). Next: a signed-in check after one daily run.
 
 ## Serious room problems (main), live check fixes third round (merged)
 
@@ -12,7 +16,7 @@
 
 ## One HAVEN AI per role (main)
 
-[[2026-12-23 - HAVEN AI per Role]]: branch `haven-ai-per-role`, Owner and Manager, no migration, merged to main, not deployed. Next: deploy, then a signed-in check. Other roles and voice come later.
+[[2026-12-23 - HAVEN AI per Role]]: branch `haven-ai-per-role`, Owner and Manager, no migration, merged to main, live on 2026-12-24 (the Owner deployed main). Next: a signed-in check.
 
 ## Live check fixes, second round (main)
 

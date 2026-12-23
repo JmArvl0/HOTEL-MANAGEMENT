@@ -1,10 +1,9 @@
 "use client";
-import { HeaderSearch } from "@/components/ui/header-search";
 import { HotelDate } from "@/components/ui/hotel-date";
 import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
-import AiDrawerEntry from "@/components/ai/ai-drawer-entry";
 import AskBar from "@/components/ai/ask-bar";
+import { hasAttention } from "@/lib/ai/attention";
 import { formatStayDate } from "@/lib/format";
 import "./staff-workspaces.css";
 
@@ -195,12 +194,6 @@ const required = (message = "This field is required.") => (v: string | number | 
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
   }, [isHousekeeping]); const [menu, setMenu] = useState(false); // Transient toast stack — one controller for both surfaces: new-alert toasts
-  const [aiOpen, setAiOpen] = useState(false);
-  const changeAiOpen = useCallback((next: boolean) => {
-    setAiOpen(next);
-    if (!next) return;
-    setMenu(false);
-  }, [setAiOpen, setMenu]);
   // (from the dashboard poll diff) and local action feedback (notify()).
   const toastController = useToasts(); const [notificationsHover, setNotificationsHover] = useState(false); const [notificationsPinned, setNotificationsPinned] = useState(false); const [historyOpen, setHistoryOpen] = useState(false); const staffBellBtn = useRef<HTMLButtonElement>(null); const staffReadKey = `haven-staff-read:${user.id}:${user.role}`; const [staffReadIds, setStaffReadIds] = useState<Set<string>>(() => { try { const raw = window.localStorage.getItem(staffReadKey); const parsed: unknown = raw ? JSON.parse(raw) : []; return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []); } catch { return new Set<string>(); } }); const [profileOpen, setProfileOpen] = useState(false); const [settingsOpen, setSettingsOpen] = useState(false); const [soundOn, setSoundOn] = useNotificationSound(); const [detail, setDetail] = useState<ReservationDetail | null>(null); const [guestProfile, setGuestProfile] = useState<GuestProfile | null>(null); const [roomDetail, setRoomDetail] = useState<RecordItem | null>(null); const [roomDetailActions, setRoomDetailActions] = useState<{ label: string; hint?: string; onSelect: () => void }[]>([]); const [rackEntry, setRackEntry] = useState<{ view: "board" | ReservationQueue; tab: ReservationQueue; roomStatus?: "available"; filters?: RackFilters } | null>(null); useEffect(() => {
     if (section !== "room_rack" && section !== "reservations") setRackEntry(null); if (section !== "transportation") setTransportEntry(null); if (section !== "hotel_operations") setCommandFinance(false); if (section !== "reports") setReportEntry("analytical"); setDetail(null); setGuestProfile(null); setRoomDetail(null); setRoomDetailActions([]); // eslint-disable-line react-hooks/set-state-in-effect -- section-scoped detail modals must not survive navigation (QA BUG-003); setting already-null state bails out with no render.
@@ -850,7 +843,6 @@ const required = (message = "This field is required.") => (v: string | number | 
     <AccountSidebar id="staff-navigation" role={user.role} roleLabel={label(user.role)} userId={user.id}
       groups={groupedNav(visibleNav)} section={section} badges={badges} onSelect={setSection}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
-      assistantOpen={aiOpen} onExpand={() => setAiOpen(false)}
       detail={section === "insights" && (
         <ForecastLinks role={user.role} view={forecastView} onSelect={setForecastView} />
       )}>
@@ -866,13 +858,12 @@ const required = (message = "This field is required.") => (v: string | number | 
           </a>;
         })}
         <button type="button" onClick={() => { setMenu(false); setCmdOpen(true); }}><Search size={18} aria-hidden="true" />Search workspace</button>
-        <button type="button" onClick={() => changeAiOpen(true)}><Sparkles size={18} aria-hidden="true" />HAVEN AI</button>
         <div className="hk-more-appearance"><span>Appearance</span><ThemeToggle /></div>
       </nav>}
     </AccountSidebar>
     <main className="workspace">
       <header className="app-header">
-        <button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-controls="staff-navigation" aria-expanded={menu} aria-label="Open navigation" title="Open navigation">
+        <button className="menu-btn brand-menu-btn" onClick={() => setMenu(true)} aria-controls="staff-navigation" aria-expanded={menu} aria-label="Open navigation" title="Open navigation">
           <span className="brand-mark">
             <HavenLogo size={31} small />
           </span>
@@ -882,11 +873,10 @@ const required = (message = "This field is required.") => (v: string | number | 
           <HotelDate />
           {isHousekeeping && <span className="hk-mobile-wordmark"><strong>HAVEN</strong><span>Housekeeping workspace</span></span>}
         </div>
-        {user.role === "manager" && <AskBar role="manager" userId={user.id} login={String(signedInAt ?? "")}
+        {hasAttention(user.role) && <AskBar role={user.role} userId={user.id} login={String(signedInAt ?? "")}
           pageName={place => visibleNav.find(item => item.section === place)?.label}
           onOpen={place => { const target = visibleNav.find(item => item.section === place)?.section; if (target) setSection(target); }} />}
         <div className="header-actions">
-          {user.role !== "manager" && <HeaderSearch onOpen={() => setCmdOpen(true)} />}
           {mode === "demo" ? <span className="mode-pill">Demo data</span> : null}
           {cashHandling && myShift && <span className={`mode-pill shift-pill ${myShift.open ? "open" : "closed"}`} title={myShift.open ? `Cash shift open${myShift.location ? ` at ${myShift.location}` : ""}${myShift.mine ? "" : myShift.staff_name ? ` by ${myShift.staff_name}` : ""}${myShift.opened_at ? ` since ${new Date(myShift.opened_at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short" })}` : ""}` : undefined}>
             Cash<span className="shift-pill-word"> shift</span>: {myShift.open ? (myShift.mine ? "Open" : myShift.staff_name ? <>Open<span className="shift-pill-word"> · {myShift.staff_name}</span></> : "Open") : "Closed"}
@@ -978,11 +968,10 @@ const required = (message = "This field is required.") => (v: string | number | 
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
         </a>
       ))}
-      <button type="button" aria-controls="staff-navigation" aria-expanded={menu} onClick={() => { changeAiOpen(false); setMenu(!menu); }}>
+      <button type="button" aria-controls="staff-navigation" aria-expanded={menu} onClick={() => setMenu(!menu)}>
         <Menu size={19} aria-hidden="true" /><span>More</span>
       </button>
     </nav>}
-    {user.role !== "manager" && <AiDrawerEntry role={user.role} module={NAV_ITEMS.find((item) => item.section === section)?.label ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />}
     {settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}
     {roomDetail && <RoomDetailModal sheet={section === "room_rack" || section === "reservations"} key={String(roomDetail.id)} room={roomDetail} role={user.role} onSendBack={user.role === "manager" ? room => { setRoomDetail(null); setRoomDetailActions([]); void sendRoomBack(room); } : undefined} initialTab={roomDetail.initial_tab === "maintenance" || roomDetail.initial_tab === "housekeeping" ? roomDetail.initial_tab : undefined} onClose={() => { setRoomDetail(null); setRoomDetailActions([]); }} actions={roomDetailActions.map((action) => ({ ...action, onSelect: () => { const run = action.onSelect; setRoomDetail(null); setRoomDetailActions([]); run(); } }))} onViewReservation={id => { setRoomDetail(null); setRoomDetailActions([]); void viewReservation({ id }); }} />}
     {paymentDetails && <PaymentRecordDialog item={paymentDetails} onClose={() => setPaymentDetails(null)} />}

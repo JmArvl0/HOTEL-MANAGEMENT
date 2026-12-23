@@ -164,8 +164,8 @@ describe("no leaks to the client", () => {
 describe("read-only tool guarantee intact", () => {
   it("registry is fixed: read-only summaries, zero params, unknown rejected", async () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
-      "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getGuestRequestSummary",
-      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
+      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
       "getRateSuggestions", "getRevenueForecast", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
     for (const declaration of aiToolDeclarations("manager")) {

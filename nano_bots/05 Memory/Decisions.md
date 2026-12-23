@@ -6,7 +6,7 @@ current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority o
 
 ## D-048 — Forecasts learn by kind of night and from past rate changes (2026-12-23)
 
-Status: Built on branch `predictive-improvements`; merged to main, not deployed
+Status: Merged to main, live on 2026-12-24 (the Owner deployed main)
 
 Weekend and weekday nights learn separately after 8 nights each. A rate suggestion can be halved when past changes earned
 less than similar nights, never enlarged. Gemini only explains HAVEN's figures, and an answer with an unknown number is
@@ -14,7 +14,7 @@ not shown. See [[2026-12-23 - Predictive Analytics Improvements]].
 
 ## D-047 — One HAVEN AI per role, in the header (2026-12-23)
 
-Status: Built on branch `haven-ai-per-role` for Owner and Manager; merged to main, not deployed
+Status: Owner and Manager merged to main, live on 2026-12-24 (the Owner deployed main). Every other staff role is on branch `haven-ai-all-roles`, not merged
 
 One assistant per role answers about every page that role can open, from any page. The role's own page rules decide
 what it can read, on the server. What needs attention comes from records and fixed rules, not from AI, and an item

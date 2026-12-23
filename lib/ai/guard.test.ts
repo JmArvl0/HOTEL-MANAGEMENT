@@ -1,11 +1,12 @@
-// AI RBAC: manager/owner/admin only, enforced server-side before any data is
-// fetched or any Gemini call is made. No AI access for operational roles or guests.
+// AI RBAC, enforced server-side before any data is fetched or any Gemini call is made.
+// The default is manager/owner/admin. Ask HAVEN also admits the operational roles, never guests.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("next-auth", () => ({ getServerSession: vi.fn() }));
 
 const { guardAiSession, guardModuleAiSession, moduleGuardFailed, AI_ROLES } = await import("@/lib/ai/guard");
+const { ATTENTION_ROLES } = await import("@/lib/ai/attention");
 const { getServerSession } = await import("next-auth");
 
 const MANAGER = "11111111-1111-1111-1111-111111111111";
@@ -44,6 +45,20 @@ describe("guardAiSession", () => {
       vi.mocked(getServerSession).mockResolvedValue({ user: { id: MANAGER, role, disabled: false } } as never);
       const guard = await guardAiSession();
       expect(guard, role).toMatchObject({ userId: MANAGER, role });
+    }
+  });
+});
+
+describe("guardAiSession for Ask HAVEN", () => {
+  it("admits every staff role and still refuses guests and the retired role", async () => {
+    for (const role of ["owner", "manager", "front_desk", "housekeeping", "maintenance", "admin"]) {
+      vi.mocked(getServerSession).mockResolvedValue({ user: { id: MANAGER, role, disabled: false } } as never);
+      expect(await guardAiSession(ATTENTION_ROLES), role).toMatchObject({ role });
+    }
+    for (const role of ["guest", "accounting"]) {
+      vi.mocked(getServerSession).mockResolvedValue({ user: { id: MANAGER, role, disabled: false } } as never);
+      const guard = await guardAiSession(ATTENTION_ROLES);
+      expect(guard instanceof Response && guard.status, role).toBe(403);
     }
   });
 });
