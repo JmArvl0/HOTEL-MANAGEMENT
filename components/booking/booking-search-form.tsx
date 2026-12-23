@@ -4,6 +4,7 @@ import Link from "next/link";
 import { StayCalendar } from "./stay-calendar";
 import { ArrowRight, CalendarDays, ChevronDown, UsersRound } from "lucide-react";
 import { BookingNoticeToast } from "./booking-notice-toast";
+import { MAX_GROUP_ROOMS, SEVERAL_ROOMS_PATH } from "@/lib/group-booking";
 
 export function BookingSearchForm({
   initial,
@@ -114,7 +115,9 @@ export function BookingSearchForm({
   const submitButton = <button className={hero ? "hero-booking-submit" : "btn btn-accent"} type="submit" aria-busy={submitting} disabled={submitting}>
     {submitting ? "Searching…" : "Check availability"} <ArrowRight size={17} aria-hidden="true" />
   </button>;
-  const partyHelp = <p className="booking-party-help">One room per reservation. For parties larger than {maxGuests}, book separate rooms or <Link href="/#contact">contact Front Desk</Link> for assistance.</p>;
+  const partyHelp = <p className="booking-party-help">Need more than one room? {checkIn >= today && checkOut > checkIn
+    ? <Link href={`${SEVERAL_ROOMS_PATH}?${new URLSearchParams({ checkIn, checkOut, guests: String(guests) })}`}>Book up to {MAX_GROUP_ROOMS} rooms together</Link>
+    : <>Choose your dates, then book up to {MAX_GROUP_ROOMS} rooms together</>}. For a larger group, <Link href="/#contact">contact Front Desk</Link>.</p>;
 
   if (hero) return <form className="hero-booking-form" action={action} method="get" aria-label="Check availability" onSubmit={submit}>
     <div className="hero-booking-bar">

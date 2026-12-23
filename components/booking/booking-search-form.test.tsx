@@ -35,6 +35,18 @@ describe("Booking search", () => {
     expect(document.querySelector<HTMLInputElement>('input[name="roomType"]')?.value).toBe("Ocean Suite");
     expect(screen.getAllByRole("button", { name: "Check availability" })).toHaveLength(2);
   });
+  it("links to the several rooms page with the chosen dates", () => {
+    render(<BookingSearchForm initial={{ checkIn: "2099-09-06", checkOut: "2099-09-08", guests: 5 }} />);
+    expect(screen.getByRole("link", { name: "Book up to 4 rooms together" }).getAttribute("href")).toBe("/booking/several-rooms?checkIn=2099-09-06&checkOut=2099-09-08&guests=5");
+    fireEvent.change(screen.getByLabelText("Check out"), { target: { value: "2099-09-10" } });
+    expect(screen.getByRole("link", { name: "Book up to 4 rooms together" }).getAttribute("href")).toContain("checkOut=2099-09-10");
+    expect(screen.queryByText(/One room per reservation/)).toBeNull();
+  });
+  it("asks for dates first when none are chosen", () => {
+    render(<BookingSearchForm hero emptyDates />);
+    expect(screen.queryByRole("link", { name: /rooms together/ })).toBeNull();
+    expect(screen.getByText(/Choose your dates, then book up to 4 rooms together/)).toBeTruthy();
+  });
   it("starts empty on the landing hero and reports intent once dates are picked", () => {
     const intents: Array<{ checkIn: string; checkOut: string; guests: number }> = [];
     render(<BookingSearchForm emptyDates onIntentChange={(value) => intents.push(value)} />);
