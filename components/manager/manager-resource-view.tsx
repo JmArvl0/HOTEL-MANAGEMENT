@@ -227,7 +227,7 @@ export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, 
                   {canHousekeep && item.status === "in_progress" && <button className="table-action action-primary" onClick={() => housekeepingAction(item, "complete")}>
                     Complete
                   </button>}
-                  {canHousekeep && item.inspection_status === "pending" && <button className="table-action" onClick={() => housekeepingAction(item, "inspect")}>
+                  {canCoordinate && item.inspection_status === "pending" && <button className="table-action" onClick={() => housekeepingAction(item, "inspect")}>
                     Inspect
                   </button>}
                   {canHousekeep && item.status === "in_progress" && ["stayover_cleaning", "guest_request"].includes(String(item.task_type)) && <button className="table-action" onClick={() => housekeepingAction(item, "defer")}>

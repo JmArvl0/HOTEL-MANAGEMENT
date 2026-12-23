@@ -40,7 +40,6 @@ beforeEach(() => {
     ],
     inventoryItems: [],
     movements: [],
-    inspectionRequired: true,
     databaseMode: "demo"
   };
   mocks.requests = { open: 4, byDepartment: { front_desk: 2, housekeeping: 2 }, escalated: 1 };

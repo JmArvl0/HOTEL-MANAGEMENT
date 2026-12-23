@@ -61,6 +61,7 @@ function Priorities({ data, navigate }: { data: CommandCenterData; navigate: Nav
     { label: "Critical maintenance", group: "Urgent", count: work?.criticalMaintenance, icon: Wrench, context: "Maintenance · Work orders", action: "Review orders", target: "maintenance" },
     { label: "Overdue guest requests", group: "Urgent", count: work?.overdueRequests, icon: Bell, context: "Front Desk · Housekeeping", action: "Review requests", target: "requests" },
     { label: "Awaiting your approval", group: "Decisions", count: data.approvals.data, icon: ClipboardCheck, context: "Manager decisions", action: "Review approvals", target: "approvals" },
+    { label: "Rooms to inspect", group: "Decisions", count: data.board.data?.toInspect, icon: ClipboardCheck, context: "Housekeeping · Not ready until you inspect", action: "Inspect rooms", target: "housekeeping" },
     { label: "Overdue housekeeping", group: "Follow-ups", count: work?.overdueHousekeeping, icon: BedDouble, context: "Housekeeping · Turnover tasks", action: "Review tasks", target: "housekeeping" },
     { label: "At or below reorder point", group: "Follow-ups", count: stock?.low, icon: Boxes, context: "Hotel supplies · Current stock", action: "Review stock", target: "stock" },
     { label: "Predicted shortages", group: "Follow-ups", count: shortageCount, icon: Package, context: "Next 3 days · Based on average use", action: "Review stock", target: "stock" },

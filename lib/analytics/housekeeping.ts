@@ -8,7 +8,7 @@ import { analyticsDay, NIGHT_COVERING_STATUSES, shiftDate, type DataQuality, typ
  * appear when real completed-task durations exist.
  */
 
-export const HOUSEKEEPING_MODEL_VERSION = "housekeeping-v3";
+export const HOUSEKEEPING_MODEL_VERSION = "housekeeping-v4";
 const REQUEST_HISTORY_DAYS = 14;
 const DURATION_HISTORY_DAYS = 30;
 const MIN_DURATION_SAMPLES = 5;
@@ -43,7 +43,6 @@ export interface HousekeepingInput {
   tasks: TaskLike[];
   today: string;
   horizon?: number;
-  inspectionRequired?: boolean;
 }
 
 export const LABOR_TASK_TYPES = ["checkout_cleaning", "stayover_cleaning", "guest_request"] as const;
@@ -56,7 +55,6 @@ export const minutesBetween = (start: string | null | undefined, end: string | n
 
 export function forecastHousekeeping(input: HousekeepingInput): HousekeepingForecast {
   const horizon = input.horizon ?? DAILY_FORECAST_DAYS;
-  const inspectionRequired = input.inspectionRequired ?? true;
   const notes: string[] = [];
 
   // Expected guest-request volume: mean daily guest_request tasks over trailing window.
@@ -130,8 +128,8 @@ export function forecastHousekeeping(input: HousekeepingInput): HousekeepingFore
     const checkoutCleans = scheduledCheckouts + (isToday ? openCheckouts.length : 0);
     const stayoverServices = scheduledStayovers + (isToday ? openStayovers.length : 0);
     const guestRequestTasks = isToday ? openRequests.length : meanDailyRequests;
-    const plannedInspections = inspectionRequired ? checkoutCleans : 0;
-    const inspections = plannedInspections + (isToday ? openInspections.length : 0);
+    // Only a serious repair needs an inspection, so none are planned for later days.
+    const inspections = isToday ? openInspections.length : 0;
     const openTasks = isToday ? open.length + openInspections.filter(task => task.task_type !== "inspection").length : 0;
     const totalTasks = checkoutCleans + stayoverServices + guestRequestTasks + inspections + (isToday ? otherOpenTasks : 0);
     const laborCounts = [checkoutCleans, stayoverServices, guestRequestTasks];

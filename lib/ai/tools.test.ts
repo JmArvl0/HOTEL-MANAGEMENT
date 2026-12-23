@@ -109,7 +109,7 @@ describe("tool payloads — aggregated, PII-free", () => {
     fake.db.maintenance_orders = orders;
     expect(await openRepairCount()).toBe(5);
     // The analytics read uses a filter this fake cannot apply, so give it no history.
-    vi.spyOn(analytics, "getAnalyticsInputs").mockResolvedValue({ today: TODAY, reservations: [], rooms: [], tasks: [], orders: [], inventoryItems: [], movements: [], inspectionRequired: true, databaseMode: "supabase" });
+    vi.spyOn(analytics, "getAnalyticsInputs").mockResolvedValue({ today: TODAY, reservations: [], rooms: [], tasks: [], orders: [], inventoryItems: [], movements: [], databaseMode: "supabase" });
     expect(await executeAiTool("getOperationalSummary")).toMatchObject({ openMaintenance: 5 });
     expect((await buildBriefInput()).operational.openMaintenanceOrders).toBe(5);
     vi.restoreAllMocks();

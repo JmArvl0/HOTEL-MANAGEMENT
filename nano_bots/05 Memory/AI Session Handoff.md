@@ -2,7 +2,7 @@
 
 ## Serious room problems (pushed branch), live check fixes third round (merged)
 
-[[2026-12-23 - Serious Problems Block Rooms]]: branch `room-safety-rules`, not merged. Migration `20261223040000_serious_problem_blocks_room` is written, not applied.
+[[2026-12-23 - Serious Problems Block Rooms]]: branch `room-safety-rules`, not merged. Migration `20261223040000_serious_problem_blocks_room` is written, not applied. [[2026-12-23 - Manager Inspects After Repair]]: same branch, separate commit and migration `20261223050000`, provisional until the Owner chooses it.
 
 [[2026-12-23 - Live Check Fixes 3]]: merged to main (`e58770e3`), not deployed. Migration `20261223030000_group_request_follows_booking` is applied. Next: the Owner deploys.
 

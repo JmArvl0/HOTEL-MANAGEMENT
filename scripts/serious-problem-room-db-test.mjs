@@ -7,6 +7,7 @@ import { hotelFixture, hotelTestDatabase, rpc } from "./hotel-db-test-helpers.mj
 
 const suite = await hotelTestDatabase();
 const { db } = suite;
+const checklist = { bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found: false };
 let passed = 0, failed = 0;
 const test = async (name, run) => {
   try { await run(); passed++; console.log(`PASS ${name}`); }
@@ -33,8 +34,8 @@ try {
       p_parts_required: false, p_parts_status: "none", p_external_service_required: false, p_estimated_completion: null });
     f.resolve = (id, cleanup) => f.act("resolve_work_order", id, { p_resolution: "Fixed the drain", p_cleanup_required: cleanup });
     f.raise = (id, priority) => rpc(db, "manager_escalate_maintenance", { p_order_id: id, p_priority: priority, p_reason: "Guest safety", p_manager_user_id: f.users.manager });
-    f.inspect = (id, result = "passed") => one("housekeeping_inspect_task", { p_task_id: id, p_result: result, p_reason: result === "failed" ? "Dust" : null, p_idempotency_key: randomUUID(), p_staff_user_id: f.users.housekeeping });
-    f.clean = async id => { await rpc(db, "housekeeping_start_task", { p_task_id: id, p_staff_user_id: f.users.housekeeping }); await rpc(db, "housekeeping_complete_task", { p_task_id: id, p_checklist: {}, p_notes: null, p_staff_user_id: f.users.housekeeping }); };
+    f.inspect = (id, result = "passed") => one("housekeeping_inspect_task", { p_task_id: id, p_result: result, p_reason: result === "failed" ? "Dust" : null, p_idempotency_key: randomUUID(), p_staff_user_id: f.users.manager });
+    f.clean = async id => { await rpc(db, "housekeeping_start_task", { p_task_id: id, p_staff_user_id: f.users.housekeeping }); await rpc(db, "housekeeping_complete_task", { p_task_id: id, p_checklist: checklist, p_notes: null, p_staff_user_id: f.users.housekeeping }); };
     return f;
   };
   const order = id => row("select * from maintenance_orders where id=$1", [id]);
@@ -140,7 +141,7 @@ try {
 
   await test("a room waiting for inspection cannot pass while blocked, then goes repair, clean, inspect, ready", async () => {
     const f = await setup(), room = f.rooms[0];
-    await db.query("update rooms set status='dirty',housekeeping='dirty' where id=$1", [room.id]);
+    await db.query("update rooms set status='dirty',housekeeping='dirty',manager_inspection_required=true where id=$1", [room.id]);
     const first = (await row("insert into housekeeping_tasks(room_id,room_number,task,task_type,status) values($1,$2,'Turnover','checkout_cleaning','pending') returning id", [room.id, room.number])).id;
     await f.clean(first);
     const id = await f.report("urgent");
@@ -158,7 +159,7 @@ try {
 
   await test("without extra cleaning, the waiting inspection can pass after the repair", async () => {
     const f = await setup(), room = f.rooms[0];
-    await db.query("update rooms set status='dirty',housekeeping='dirty' where id=$1", [room.id]);
+    await db.query("update rooms set status='dirty',housekeeping='dirty',manager_inspection_required=true where id=$1", [room.id]);
     const task = (await row("insert into housekeeping_tasks(room_id,room_number,task,task_type,status) values($1,$2,'Turnover','checkout_cleaning','pending') returning id", [room.id, room.number])).id;
     await f.clean(task);
     const id = await f.report("high");
@@ -169,7 +170,7 @@ try {
 
   await test("a blocked room can still fail inspection, and two problems must both clear", async () => {
     const f = await setup(), room = f.rooms[0];
-    await db.query("update rooms set status='dirty',housekeeping='dirty' where id=$1", [room.id]);
+    await db.query("update rooms set status='dirty',housekeeping='dirty',manager_inspection_required=true where id=$1", [room.id]);
     const task = (await row("insert into housekeeping_tasks(room_id,room_number,task,task_type,status) values($1,$2,'Turnover','checkout_cleaning','pending') returning id", [room.id, room.number])).id;
     await f.clean(task);
     const a = await f.report("high"), b = await f.report("urgent");

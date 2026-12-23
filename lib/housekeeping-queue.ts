@@ -29,8 +29,9 @@ const toDay = (value: unknown): string | null => {
     : manilaDay.format(date);
 };
 
-export const isAwaitingInspection = (item: RecordItem) =>
-  item.status === "completed" && item.inspection_status === "pending";
+/** Finished cleanings and the inspection opened after a serious repair. */
+export const isAwaitingInspection = (item: RecordItem) => item.inspection_status === "pending"
+  && (item.status === "completed" || (item.task_type === "inspection" && ["assigned", "in_progress"].includes(String(item.status))));
 
 /** The server refuses an inspection result while the room is occupied or reserved. */
 export const inspectionWaitsForGuest = (roomStatus: unknown) => ["occupied", "reserved"].includes(String(roomStatus));
@@ -41,9 +42,9 @@ export const inspectionHint = (waiting: number, otherwise: string) => waiting ? 
 export function groupQueueTask(item: RecordItem, userId: string, today: string): QueueGroup | null {
   const status = String(item.status);
   if (status === "cancelled") return null;
+  if (isAwaitingInspection(item)) return "waiting_inspection";
   const maintenanceBlocked = item.maintenance_blocked === true;
   if (status === "completed") {
-    if (isAwaitingInspection(item)) return "waiting_inspection";
     if (toDay(item.completed_at) === today) return "completed_today";
     return null; // older history — the room detail modal owns it
   }

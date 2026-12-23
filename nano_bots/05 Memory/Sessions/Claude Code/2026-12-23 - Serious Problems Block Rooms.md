@@ -19,7 +19,7 @@ The Owner decided that a room with a serious reported problem goes to Maintenanc
 - Reports already open are not changed. Raising one later applies the rule.
 
 ## Open
-- Who inspects cleaned rooms: the Owner is still deciding. Nothing built.
+- Who inspects cleaned rooms: see [[2026-12-23 - Manager Inspects After Repair]], built as a separate commit and waiting for the Owner's choice.
 - Found, not fixed: reporting a problem with no room always fails, because `maintenance_orders.room_number` cannot be empty and `maintenance_create_work_order` leaves it empty.
 
 ## Checks

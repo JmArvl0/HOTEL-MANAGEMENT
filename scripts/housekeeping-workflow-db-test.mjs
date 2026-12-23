@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {hotelFixture,hotelTestDatabase,rpc} from './hotel-db-test-helpers.mjs';
 const testDb = await hotelTestDatabase();
+const checklist = {bed_and_linen:true,bathroom:true,trash:true,amenities:true,damage_found:false};
 const {db} = testDb;
 let checks=0;
 const check=(name,condition)=>{assert.ok(condition,name);checks++;console.log('PASS '+name);};
@@ -54,20 +55,22 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
   await rejected('housekeeping_assign_task',[task.id,other,'Inactive target',roleIds.owner],'INVALID_HOUSEKEEPING_ASSIGNEE');
   await q('update user_accounts set active=true where id=$1',[other]);
   await rejected('housekeeping_start_task',[task.id,other],'TASK_ASSIGNED_TO_ANOTHER_WORKER');
+  // The room came back from a serious repair, so its next cleaning ends in a Manager inspection.
+  await q('update rooms set manager_inspection_required=true where id=$1',[room]);
   await call('housekeeping_start_task',[task.id,roleIds.housekeeping]);
   state=(await q('select housekeeping from rooms where id=$1',[room]))[0];check('start updates room to cleaning',state.housekeeping==='cleaning');
-  await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.housekeeping],'INSPECTION_ALREADY_RECORDED');
-  await call('housekeeping_complete_task',[task.id,JSON.stringify({bed_and_linen:true,bathroom:true,amenities:true,safety_check:true}),'Isolated completion',roleIds.housekeeping]);
+  await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.manager],'INSPECTION_ALREADY_RECORDED');
+  await call('housekeeping_complete_task',[task.id,JSON.stringify(checklist),'Isolated completion',roleIds.housekeeping]);
   state=(await q('select housekeeping,public.room_is_sellable(id,hotel_today(),null) as sellable from rooms where id=$1',[room]))[0];
   // Same-day sale no longer waits for housekeeping (20261209050000); assignment and check-in still do.
   check('completed cleaning waits for inspection but stays sellable for same-day booking',state.housekeeping==='inspection'&&state.sellable===true);
   await rejected('housekeeping_inspect_task',[task.id,'passed',null,randomUUID(),roleIds.front_desk],'HOUSEKEEPING_INSPECTION_FORBIDDEN');
-  await call('housekeeping_inspect_task',[task.id,'failed','Bathroom needs another clean',randomUUID(),roleIds.housekeeping]);
+  await call('housekeeping_inspect_task',[task.id,'failed','Bathroom needs another clean',randomUUID(),roleIds.manager]);
   const reclean=(await q('select * from housekeeping_tasks where parent_task_id=$1',[task.id]))[0];
   check('failed inspection creates a pending child reclean',reclean?.status==='pending'&&reclean.task_type==='reclean');
   await call('housekeeping_start_task',[reclean.id,roleIds.housekeeping]);
-  await call('housekeeping_complete_task',[reclean.id,'{}','Reclean complete',roleIds.housekeeping]);
-  await call('housekeeping_inspect_task',[reclean.id,'passed',null,randomUUID(),roleIds.housekeeping]);
+  await call('housekeeping_complete_task',[reclean.id,JSON.stringify(checklist),'Reclean complete',roleIds.housekeeping]);
+  await call('housekeeping_inspect_task',[reclean.id,'passed',null,randomUUID(),roleIds.manager]);
   state=(await q('select status,housekeeping,public.room_is_sellable(id,hotel_today(),null) as sellable from rooms where id=$1',[room]))[0];
   check('passed inspection makes room available clean and sellable',state.status==='available'&&state.housekeeping==='clean'&&state.sellable===true);
   const original=(await q('select inspection_status from housekeeping_tasks where id=$1',[task.id]))[0];check('reclean preserves original failed inspection history',original.inspection_status==='failed');
@@ -85,17 +88,18 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
    const f = await hotelFixture(db,1);
    const target=f.rooms[0];
    await q("update rooms set status='dirty',housekeeping='dirty' where id=$1",[target.id]);
+   await q('update rooms set manager_inspection_required=true where id=$1',[target.id]);
    const pending=[];
    for(let i=0;i<2;i++)pending.push((await q("insert into housekeeping_tasks(room_id,room_number,task,task_type,status) values($1,$2,'Race turnover','checkout_cleaning','pending') returning id",[target.id,target.number]))[0].id);
    const starts=await Promise.allSettled(pending.map((id,i)=>rpc(i?peer:db,'housekeeping_start_task',{p_task_id:id,p_staff_user_id:i?other:f.users.housekeeping})));
    check('competing room starts have exactly one winner',starts.filter(r=>r.status==='fulfilled').length===1);
    check('competing start fails explicitly',starts.some(r=>r.status==='rejected'&&r.reason.message.includes('TASK_ALREADY_STARTED')));
    const winner=(await q("select id,started_by from housekeeping_tasks where room_id=$1 and status='in_progress'",[target.id]))[0];
-   const completeArgs={p_task_id:winner.id,p_checklist:{},p_notes:'Retry test',p_staff_user_id:winner.started_by};
+   const completeArgs={p_task_id:winner.id,p_checklist:checklist,p_notes:'Retry test',p_staff_user_id:winner.started_by};
    const finishes=await Promise.allSettled([rpc(db,'housekeeping_complete_task',completeArgs),rpc(peer,'housekeeping_complete_task',completeArgs)]);
    check('concurrent completion has one business effect',finishes.filter(r=>r.status==='fulfilled').length===1);
    await assert.rejects(rpc(db,'housekeeping_complete_task',completeArgs),/TASK_NOT_COMPLETABLE/);
-   const inspectArgs={p_task_id:winner.id,p_result:'failed',p_reason:'Retry inspection',p_idempotency_key:randomUUID(),p_staff_user_id:winner.started_by};
+   const inspectArgs={p_task_id:winner.id,p_result:'failed',p_reason:'Retry inspection',p_idempotency_key:randomUUID(),p_staff_user_id:f.users.manager};
    const inspections=await Promise.allSettled([rpc(db,'housekeeping_inspect_task',inspectArgs),rpc(peer,'housekeeping_inspect_task',inspectArgs)]);
    check('concurrent inspection replays the result and creates one reclean child',
      inspections.every(r=>r.status==='fulfilled')&&Number((await q('select count(*) n from housekeeping_tasks where parent_task_id=$1',[winner.id]))[0].n)===1);
@@ -133,12 +137,12 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
 
    const blocked=await hotelFixture(db,1);
    const blockedRoom=blocked.rooms[0];
-   await q("update rooms set status='maintenance',housekeeping='dirty' where id=$1",[blockedRoom.id]);
+   await q("update rooms set status='maintenance',housekeeping='dirty',manager_inspection_required=true where id=$1",[blockedRoom.id]);
    await q("insert into maintenance_orders(room_id,room_number,issue,priority,status,serviceability_impact) values($1,$2,'Blocked plumbing','normal','waiting_parts','blocked')",[blockedRoom.id,blockedRoom.number]);
    const blockedTask=(await q("insert into housekeeping_tasks(room_id,room_number,task,task_type,status) values($1,$2,'Cleanup test','maintenance_cleanup','pending') returning id",[blockedRoom.id,blockedRoom.number]))[0].id;
    await rpc(db,'housekeeping_start_task',{p_task_id:blockedTask,p_staff_user_id:blocked.users.housekeeping});
-   await rpc(db,'housekeeping_complete_task',{p_task_id:blockedTask,p_checklist:{},p_notes:'Blocked test',p_staff_user_id:blocked.users.housekeeping});
-   await assert.rejects(rpc(db,'housekeeping_inspect_task',{p_task_id:blockedTask,p_result:'passed',p_reason:null,p_idempotency_key:randomUUID(),p_staff_user_id:blocked.users.housekeeping}),/ROOM_UNDER_MAINTENANCE/);
+   await rpc(db,'housekeeping_complete_task',{p_task_id:blockedTask,p_checklist:checklist,p_notes:'Blocked test',p_staff_user_id:blocked.users.housekeeping});
+   await assert.rejects(rpc(db,'housekeeping_inspect_task',{p_task_id:blockedTask,p_result:'passed',p_reason:null,p_idempotency_key:randomUUID(),p_staff_user_id:blocked.users.manager}),/ROOM_UNDER_MAINTENANCE/);
    check('inspection cannot release a Maintenance-blocked room',!(await q('select room_is_sellable($1,hotel_today(),null) sellable',[blockedRoom.id]))[0].sellable);
    check('waiting-parts restriction keeps the physical status under maintenance',
      (await q('select status from rooms where id=$1',[blockedRoom.id]))[0].status==='maintenance');
@@ -256,13 +260,14 @@ const rejected=async(name,args,code)=>{await q('savepoint rejected_action');let 
    await q('select maintenance_restore_room_state($1)',[exceptionRoom.id]);
    check('resolving one work order keeps the other restriction active',
      (await q('select status from rooms where id=$1',[exceptionRoom.id]))[0].status==='maintenance');
-   const cleaner=exception.users.housekeeping;
+   const cleaner=exception.users.housekeeping, manager=exception.users.manager;
+   await q('update rooms set manager_inspection_required=true where id=$1',[exceptionRoom.id]);
    await call('housekeeping_start_task',[departure.housekeepingTaskId,cleaner]);
-   await call('housekeeping_complete_task',[departure.housekeepingTaskId,'{}',null,cleaner]);
+   await call('housekeeping_complete_task',[departure.housekeepingTaskId,JSON.stringify(checklist),null,cleaner]);
    await call('housekeeping_start_task',[unrelated,cleaner]);
-   await call('housekeeping_complete_task',[unrelated,'{}',null,cleaner]);
-   await assert.rejects(call('housekeeping_inspect_task',[departure.housekeepingTaskId,'passed',null,randomUUID(),cleaner]),/INSPECTION_STALE/);
-   await assert.rejects(call('housekeeping_inspect_task',[unrelated,'passed',null,randomUUID(),cleaner]),/ROOM_UNDER_MAINTENANCE/);
+   await call('housekeeping_complete_task',[unrelated,JSON.stringify(checklist),null,cleaner]);
+   await assert.rejects(call('housekeeping_inspect_task',[departure.housekeepingTaskId,'passed',null,randomUUID(),manager]),/INSPECTION_ALREADY_RECORDED/);
+   await assert.rejects(call('housekeeping_inspect_task',[unrelated,'passed',null,randomUUID(),manager]),/ROOM_UNDER_MAINTENANCE/);
    check('neither old cleaning nor a blocked room can pass inspection',
      (await q('select status from rooms where id=$1',[exceptionRoom.id]))[0].status==='maintenance');
    const tender={p_reservation_id:exceptionStay,p_amount:100,p_method:'card',

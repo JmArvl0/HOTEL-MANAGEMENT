@@ -46,7 +46,7 @@ const occupancyForecast = async () => {
 
 const housekeepingForecast = async () => {
   const inputs = await getAnalyticsInputs();
-  return forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today: inputs.today, inspectionRequired: inputs.inspectionRequired });
+  return forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today: inputs.today });
 };
 
 const inventoryRisk = async () => {

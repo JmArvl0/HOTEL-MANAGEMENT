@@ -180,7 +180,7 @@ export default function HousekeepingShift({ userId, staffName, onOpenTasks, onSt
           </section>
           {recleans.length > 0 && <HomeSection id="hk-reclean-heading" title="Needs re-cleaning">
             {recleans.map(({ task, reason, mine }) => <article className="hk-shift-next hk-shift-row" key={task.id}>
-              <div><h3>Room {String(task.room_number ?? "")}</h3><p><b>Inspector’s reason:</b> {reason}</p>{!mine && <p>Not assigned yet</p>}</div>
+              <div><h3>Room {String(task.room_number ?? "")}</h3><p><b>Manager’s reason:</b> {reason}</p>{!mine && <p>Not assigned yet</p>}</div>
               <button type="button" className="hk-shift-link" aria-label={`Open re-clean for room ${task.room_number}`} onClick={() => onOpenTasks(String(task.room_number ?? ""))}>Open task <ArrowRight size={14} aria-hidden="true" /></button>
             </article>)}
           </HomeSection>}

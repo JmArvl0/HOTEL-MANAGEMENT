@@ -8,6 +8,13 @@ export const AMENDMENT_REPLACEMENT_HOLD_MESSAGE = "A guest is holding the replac
 export const GROUP_PAYMENT_PENDING_MESSAGE = "These rooms share one unpaid online payment. Cancel all rooms together.";
 
 export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  "Only a Manager can pass or fail an inspection.": "Only a Manager can pass or fail an inspection.",
+  "Finish every item on the room checklist first.": "Finish every item on the room checklist first.",
+  "Report the damage before you finish this room.": "Report the damage before you finish this room.",
+  "Only a Manager can send a room back for cleaning.": "Only a Manager can send a room back for cleaning.",
+  "Enter what needs cleaning, up to 500 characters.": "Enter what needs cleaning, up to 500 characters.",
+  "This room is not ready or has a guest, so it cannot be sent back. Refresh and check its status.": "This room is not ready or has a guest, so it cannot be sent back. Refresh and check its status.",
+  "Unable to send this room back.": "Unable to send this room back.",
   "This record is being sent to Finance right now. Wait a minute, then try again.": "This record is being sent to Finance right now. Wait a minute, then try again.",
   "This room has a serious problem that Maintenance has not cleared, so it cannot pass inspection yet.": "This room has a serious problem that Maintenance has not cleared, so it cannot pass inspection yet.",
   "This report blocks the room, so it cannot be cancelled. Fix it, or save the cause and choose that the room can be used.": "This report blocks the room, so it cannot be cancelled. Fix it, or save the cause and choose that the room can be used.",

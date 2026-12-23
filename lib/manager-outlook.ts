@@ -145,7 +145,7 @@ export async function loadManagerOutlook(db: Client): Promise<ManagerOutlook> {
   return buildManagerOutlook({
     today,
     occupancy: forecastOccupancy({ reservations: inputs.reservations, rooms: inputs.rooms, today, horizon: OUTLOOK_DAYS, pickupHistory: inputs.pickupHistory, eventPickup: inputs.eventPickup }),
-    housekeeping: forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today, horizon: OUTLOOK_DAYS, inspectionRequired: inputs.inspectionRequired }),
+    housekeeping: forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today, horizon: OUTLOOK_DAYS }),
     roster,
     reviews: (latest.data ?? []).map(row => ({ ...row, guest_name: byId.get(String(row.reservation_id))?.guest_name, room_type: byId.get(String(row.reservation_id))?.room_type })),
     recentRatings: recent.map(row => Number(row.rating)),

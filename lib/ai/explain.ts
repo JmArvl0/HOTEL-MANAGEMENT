@@ -39,7 +39,7 @@ export async function buildExplainContext(type: ExplainType, focus?: string): Pr
       };
     }
     case "housekeeping": {
-      const forecast = forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today, inspectionRequired: inputs.inspectionRequired });
+      const forecast = forecastHousekeeping({ reservations: inputs.reservations, tasks: inputs.tasks, today });
       return {
         label: EXPLAIN_LABELS.housekeeping,
         method: forecast.method,
