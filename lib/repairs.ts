@@ -24,6 +24,8 @@ export const isWaiting = (order: Repair) => order.status === "waiting_parts" || 
 export const isFinished = (order: Repair) => order.status === "completed" || order.status === "cancelled";
 export const blocksRoom = (order: Repair) => !isFinished(order) && (order.serviceability_impact === "blocked" || order.serviceability_impact === "out_of_service");
 export const isRoom = (order: Repair) => Boolean(order.room_number);
+/** The database asks the Manager to inspect a room after a serious repair that blocked it. */
+export const managerInspects = (order: Repair) => isRoom(order) && blocksRoom(order) && RANK[priorityOf(order)] <= RANK.high;
 export const placeOf = (order: Repair) => order.room_number ? `Room ${order.room_number}` : order.target_label?.trim() || "Hotel facility";
 
 /** How many of the five steps (claimed, started, cause found, fixed, closed) are behind this order. */

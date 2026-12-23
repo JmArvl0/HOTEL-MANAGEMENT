@@ -114,7 +114,7 @@ export function assignableCell(
 ): CellBlock {
   if (room.administratively_active === false) return { ok: false, reason: "Room is retired from inventory." };
   if (room.type !== reservation.room_type) return { ok: false, reason: `Needs a ${reservation.room_type} room.` };
-  if (["maintenance", "out_of_service"].includes(room.status) || room.housekeeping === "reclean_required")
+  if (["maintenance", "out_of_service"].includes(room.status))
     return { ok: false, reason: "Room is out of service." };
   if (room.housekeeping !== "clean" || room.status !== "available")
     return { ok: false, reason: "Room is not ready — dispatch housekeeping first." };
@@ -224,10 +224,11 @@ export function roomBoardState(
   if (
     room.administratively_active === false ||
     ["maintenance", "out_of_service"].includes(room.status) ||
-    room.housekeeping === "reclean_required"
+    // Sent back for cleaning is not out of service, unless Maintenance also blocks the room.
+    (room.housekeeping === "reclean_required" && blockedIds?.has(room.id))
   )
     return { state: "out_of_service", stay: null, upcoming: null };
-  if (room.housekeeping === "dirty" || room.status === "dirty")
+  if (["dirty", "reclean_required"].includes(room.housekeeping) || room.status === "dirty")
     return { state: "dirty", stay: null, upcoming: null };
   const linked = linkedRoomStay(room.id, reservations, today);
   if (linked?.status === "checked_in") return { state: "occupied", stay: linked, upcoming: null };

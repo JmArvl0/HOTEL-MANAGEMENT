@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AskBar from "./ask-bar";
+import { fetchPublic } from "@/lib/client-errors";
 import type { AttentionItem } from "@/lib/ai/attention";
 
 const at = "2026-12-23T01:00:00.000Z", later = "2099-01-01T00:00:00.000Z";
@@ -22,7 +23,8 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const NAMES: Record<string, string> = { financial: "Haven Money", room_types: "Room Types & Photos", overview: "Dashboard", insights: "Predictive Analytics" };
-const show = (login = "1") => render(<AskBar role="owner" userId="owner-1" login={login} pageName={place => NAMES[place]} onOpen={onOpen} />);
+const bar = (login = "1", page = "overview") => <AskBar role="owner" userId="owner-1" login={login} page={page} pageName={place => NAMES[place]} onOpen={onOpen} />;
+const show = (login = "1") => render(bar(login));
 const summary = () => screen.findByRole("status", { name: "HAVEN AI summary" });
 const field = () => screen.getByRole("textbox", { name: "Ask HAVEN AI" });
 
@@ -57,6 +59,21 @@ it("says done and drops the count when the record is settled", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Open HAVEN AI/ }));
   await screen.findByRole("heading", { name: "1 thing needs you today" });
   expect(screen.getByText("Done. This is no longer on your list.")).toBeTruthy();
+});
+
+it("reads the list again after a save, and closes when the page changes", async () => {
+  const { rerender } = show();
+  await summary();
+  list = { items: [rate], missed: [], at: later };
+  await act(async () => { await fetchPublic("/api/housekeeping/tasks/T1/inspect", { method: "POST", body: "{}" }); });
+  expect(await screen.findByRole("heading", { name: "1 thing needs you today" })).toBeTruthy();
+  list = { items: [cash, rate], missed: [], at: later };
+  rerender(bar("1", "rooms"));
+  expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: /Open HAVEN AI. 2 things/ }));
+  expect(screen.getByRole("region", { name: "HAVEN AI" })).toBeTruthy();
+  rerender(bar("1", "overview"));
+  expect(screen.queryByRole("region", { name: "HAVEN AI" })).toBeNull();
 });
 
 it("hides an item for later and brings it back with undo", async () => {

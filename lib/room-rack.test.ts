@@ -121,6 +121,15 @@ describe("roomBoardState", () => {
     expect(roomBoardState(room({ administratively_active: false }), rows, "2026-09-22").state).toBe("out_of_service");
     expect(roomBoardState(room(), [], "2026-09-22").state).toBe("available");
   });
+  it("shows a room sent back for cleaning as needing cleaning, unless Maintenance blocks it", () => {
+    const back = room({ status: "dirty", housekeeping: "reclean_required" });
+    expect(roomBoardState(back, [], "2026-09-22", new Set()).state).toBe("dirty");
+    expect(roomBoardState(back, [], "2026-09-22", new Set(["RM-1"])).state).toBe("out_of_service");
+    expect(roomBoardState({ ...back, status: "maintenance" }, [], "2026-09-22").state).toBe("out_of_service");
+    // Still off sale, whatever its stored status says.
+    expect(roomBoardState({ ...back, status: "available" }, [], "2026-09-22").state).toBe("dirty");
+    expect(assignableCell({ ...back, status: "available" }, stay({ id: "u" }), []).ok).toBe(false);
+  });
   it("keeps a room ready when its next guest is more than a week away, as the room board shows it", () => {
     const later = (check_in: string) => [stay({ id: "u", room_id: "RM-1", check_in, check_out: "2027-01-14" })];
     expect(roomBoardState(room(), later("2027-01-12"), "2026-12-23").state).toBe("available");
