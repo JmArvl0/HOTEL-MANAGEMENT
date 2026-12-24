@@ -1686,6 +1686,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "We couldn't confirm the cancellation. Check the reservation status before trying again.": "We couldn't confirm the cancellation. Check the reservation status before trying again.",
   "We couldn't confirm the payment cancellation. Check your reservation and payment status before trying again.": "We couldn't confirm the payment cancellation. Check your reservation and payment status before trying again.",
   "We couldn't confirm the payment setup. Check your reservation before trying again.": "We couldn't confirm the payment setup. Check your reservation before trying again.",
+  "We couldn't confirm the charge. Check the folio. If it isn't there, try again with the same details.": "We couldn't confirm the charge. Check the folio. If it isn't there, try again with the same details.",
   "We couldn't confirm the payment update. Check the reservation and payment status before paying or collecting payment again.": "We couldn't confirm the payment update. Check the reservation and payment status before paying or collecting payment again.",
   "We couldn't confirm the tracking-link renewal. Reload the ride and retry the same request if it is still pending.": "We couldn't confirm the tracking-link renewal. Reload the ride and retry the same request if it is still pending.",
   "We couldn't confirm the update. Check the record before trying again.": "We couldn't confirm the update. Check the record before trying again.",

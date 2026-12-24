@@ -69,10 +69,12 @@ export interface AskFormOptions {
   initialData?: Record<string, string | number | boolean>;
   submitText?: string;
   cancelText?: string;
+  /** Saves while the form stays open. A returned message is shown there and nothing typed is lost. */
+  submit?: (data: AskFormData) => Promise<string | void>;
   size?: "sm" | "md" | "lg" | "xl" | "full";
   className?: string;
 }
-export interface AskMultiStepOptions extends AskFormOptions {
+export interface AskMultiStepOptions extends Omit<AskFormOptions, "submit"> {
   steps: { title: string; description?: string; fields: FormField[] }[];
 }
 export type AskRoomOptions = Pick<RoomSelectDialogProps, "title" | "message" | "rooms" | "currentRoom">;
@@ -97,8 +99,9 @@ export function useActionDialogs() {
     return null;
   });
 
+  // Closes only the dialog it was rendered for, never one asked right after it.
   const cancel = () => setPending((prev) => {
-    if (!prev) return null;
+    if (!prev || prev !== pending) return prev;
     prev.resolve(prev.kind === "confirm" ? false : null);
     return null;
   });
@@ -148,15 +151,21 @@ export function useActionDialogs() {
             {...(pending.props as AskSelectOptions)}
           />
         );
-      case "form":
+      case "form": {
+        const { submit, ...formProps } = pending.props as AskFormOptions;
         return (
           <FormDialog
             isOpen
             onClose={cancel}
-            onSubmit={(data) => commit(data)}
-            {...(pending.props as AskFormOptions)}
+            {...formProps}
+            onSubmit={async (data) => {
+              const message = await submit?.(data);
+              if (message) return message;
+              commit(data);
+            }}
           />
         );
+      }
       case "multistep":
         return (
           <MultiStepFormDialog

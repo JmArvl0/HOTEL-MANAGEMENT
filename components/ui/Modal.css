@@ -3406,6 +3406,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-action-danger:hover {
+  color: #fff !important;
   border-color: #991b1b !important;
   background: #991b1b !important;
 }

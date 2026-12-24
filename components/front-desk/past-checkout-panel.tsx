@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlarmClock } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { userMessage } from "@/lib/errors";
 import {
   OVERSTAY_ACTIONS, overstayActions, overstayStageLabel, stayTimeLabel, stayTimeLength,
@@ -21,10 +22,7 @@ export function PastCheckoutPanel({ role, onOpen, refreshKey }: { role: string; 
   const [deciding, setDeciding] = useState<Overstay | null>(null);
   const [fee, setFee] = useState<{ item: StayTimeFee; action: "waive" | "charge" } | null>(null);
   const [message, setMessage] = useState("");
-  useEffect(() => {
-    const timer = window.setInterval(() => { if (!document.hidden) void refresh(); }, refreshEvery);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
+  useVisibleRefresh(refresh, refreshEvery);
   const first = useRef(true);
   useEffect(() => { if (first.current) first.current = false; else void refresh(); }, [refreshKey, refresh]);
 

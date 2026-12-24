@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Boxes, ChevronLeft, ChevronRight, Inbox, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { HavenFilterBadges, HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
@@ -9,6 +9,7 @@ import { TablePagination, paginateTableRows } from "@/components/ui/table-pagina
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { askRepairNote } from "@/components/maintenance/repair-note";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { ERROR_COPY, userMessage } from "@/lib/errors";
 import { canAccess } from "@/lib/permissions";
 import { clockTime, display, priorityLevels, queueCounts, queueLabels, requestQueue, stockIndex, stockLabels,
@@ -87,15 +88,7 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
   const { refresh: reload } = feed;
   const { refresh: reloadStock } = stock;
   const refresh = useCallback(() => Promise.all([reload(), reloadStock()]), [reload, reloadStock]);
-  useEffect(() => {
-    const poll = () => { if (!document.hidden) void refresh(); };
-    const timer = window.setInterval(poll, 30_000);
-    document.addEventListener("visibilitychange", poll);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", poll);
-    };
-  }, [refresh]);
+  useVisibleRefresh(refresh);
 
   const [queue, setQueue] = useState<Queue>("all");
   const [search, setSearch] = useState("");

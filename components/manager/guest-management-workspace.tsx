@@ -6,6 +6,7 @@ import { InboxEntry, InboxHeader, inboxPageSize } from "./staff-inbox";
 import { ModuleSummaryCards } from "./module-summary-cards";
 import { GuestAvatar, GuestFlagBadges, GuestLoyalty, GuestProfileDetails, guestDate, type GuestProfile } from "./guest-profile";
 import { useHotelResource } from "./hotel-operations-client";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -79,10 +80,7 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
   const workspace = useRef<HTMLDivElement>(null);
   const backButton = useRef<HTMLButtonElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => {
-    const timer = window.setInterval(() => void refresh(), 30_000);
-    return () => window.clearInterval(timer);
-  }, [refresh]);
+  useVisibleRefresh(refresh);
 
   const rows = data?.rows ?? emptyRows;
   const options = useMemo(() => queues.filter(item => item.value !== "vip" || data?.flagsAvailable), [data?.flagsAvailable]);
