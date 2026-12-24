@@ -112,7 +112,7 @@ describe("guest date changes", () => {
   it("turns the database refusal into a message", async () => {
     signIn("guest");
     state.rpc.mockResolvedValue({ data: null, error: { message: "STAY_CLOSED_TO_ARRIVAL:2026-12-24" } });
-    const response = await changeRequest(post({ checkIn: "2026-12-24", checkOut: "2026-12-26", reason: "Plans changed", idempotencyKey: "05fd8571-ff9b-4368-a3a7-1419c953842e" }), params);
+    const response = await changeRequest(post({ checkIn: "2026-12-24", checkOut: "2026-12-26", reason: "Plans changed", idempotencyKey: "05fd8571-ff9b-4368-a3a7-1419c953842e", expectedTotal: 100, expectedReview: false }), params);
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ code: "STAY_CLOSED_TO_ARRIVAL", error: "No check-in on Dec 24." });
   });
