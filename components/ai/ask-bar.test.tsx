@@ -42,7 +42,7 @@ it("starts with one short message, and shows the rest when asked", async () => {
   list = { items: [cash, rate, item("a", "Third"), item("b", "Fourth"), item("c", "Fifth")], missed: [], at };
   show();
   const first = within(await summary());
-  expect(first.getByText(/Start with this/).textContent).toBe("Start with this: ₱500 short. Yesterday's cash shift.");
+  expect(first.getAllByRole("button")[0].textContent).toBe("₱500 shortYesterday's cash shift (new)Review");
   expect(first.queryByRole("button", { name: /Fourth/ })).toBeNull();
   fireEvent.click(first.getByRole("button", { name: "See 2 more" }));
   const talk = within(screen.getByRole("region", { name: "HAVEN AI" }));

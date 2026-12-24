@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowUp, Sparkles, X } from "lucide-react";
+import { ArrowRight, ArrowUp, Sparkles, X } from "lucide-react";
 import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
@@ -42,18 +42,17 @@ function Says({ children, below, note, ai }: { children: ReactNode; below?: Reac
     <div><div className="ab-bubble">{children}</div>{below}{(ai || note) && <small>{ai && <span className="ab-ai" title="Written by AI">AI</span>}{note}</small>}</div></div>;
 }
 
-/** The first message: what needs the person, with the items as quick replies. It is fixed text with live records, so it is instant and exact. */
+/** The first message: what needs the person, the item to start with, and the next ones as quick replies. It is fixed text with live records, so it is instant and exact. */
 function FirstMessage({ data, items, all, isOpened, onPick, onMore, onRetry }: { data: Attention | null | undefined; items: AttentionItem[]; all: boolean; isOpened: (item: AttentionItem) => boolean; onPick: (item: AttentionItem) => void; onMore: () => void; onRetry: () => void }) {
-  const missed = data?.missed ?? [], shown = all ? items : items.slice(0, FIRST_ITEMS), rest = items.length - shown.length;
+  const missed = data?.missed ?? [], [lead, ...others] = items, shown = all ? others : others.slice(0, FIRST_ITEMS - 1), rest = others.length - shown.length;
+  const fresh = (item: AttentionItem) => !isOpened(item) && <span className="sr-only"> (new)</span>;
   const retry = <button type="button" className="ab-text" onClick={onRetry}>Try again</button>;
-  const below = items.length > 0 && <ul className="ab-picks">{shown.map(item => {
-    const opened = isOpened(item);
-    return <li key={item.id}><button type="button" data-tone={item.tone} data-opened={opened || undefined} onClick={() => onPick(item)}>{item.fact}{!opened && <span className="sr-only"> (new)</span>}</button></li>;
-  })}{rest > 0 && <li><button type="button" className="ab-more" onClick={onMore}>See {rest} more</button></li>}</ul>;
+  const below = lead && <><button type="button" className="ab-lead" data-tone={lead.tone} data-opened={isOpened(lead) || undefined} onClick={() => onPick(lead)}>
+    <span><b>{lead.fact}</b><span>{lead.context}</span>{fresh(lead)}</span><em>{lead.verb}<ArrowRight size={16} aria-hidden="true" /></em></button>
+    {others.length > 0 && <ul className="ab-picks">{shown.map(item => <li key={item.id}><button type="button" data-tone={item.tone} data-opened={isOpened(item) || undefined} onClick={() => onPick(item)}>{item.fact}{fresh(item)}</button></li>)}{rest > 0 && <li><button type="button" className="ab-more" onClick={onMore}>See {rest} more</button></li>}</ul>}</>;
   return <Says below={below}><p>{hello()}</p>
     <h2>{data === undefined ? "Checking what needs you" : data === null ? "Your list could not be checked" : items.length ? heading(items.length) : missed.length ? "Nothing found in the records that were read" : "Nothing needs you right now"}</h2>
-    {items.length > 1 && <p>Start with this: <b>{items[0].fact}</b>. {items[0].context}.</p>}
-    {items.length === 1 && <p>{items[0].context}.</p>}
+    {others.length > 0 && <p>Start with this one.</p>}
     {data === null && <p>HAVEN could not read the records. This does not mean all is clear. {retry}</p>}
     {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. {retry}</p>}</Says>;
 }
