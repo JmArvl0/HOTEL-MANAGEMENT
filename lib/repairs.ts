@@ -26,6 +26,8 @@ export const blocksRoom = (order: Repair) => !isFinished(order) && (order.servic
 export const isRoom = (order: Repair) => Boolean(order.room_number);
 /** The database asks the Manager to inspect a room after a serious repair that blocked it. */
 export const managerInspects = (order: Repair) => isRoom(order) && blocksRoom(order) && RANK[priorityOf(order)] <= RANK.high;
+/** A place name that is really a room number. Such a report must name the room, or a serious problem would not block it. */
+export const namesRoom = (place: string) => /^(room|rm\.?|#)?\s*\d+[a-z]?$/i.test(place.trim());
 export const placeOf = (order: Repair) => order.room_number ? `Room ${order.room_number}` : order.target_label?.trim() || "Hotel facility";
 
 /** How many of the five steps (claimed, started, cause found, fixed, closed) are behind this order. */

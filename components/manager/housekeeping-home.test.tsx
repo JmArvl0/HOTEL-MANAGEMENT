@@ -23,6 +23,7 @@ const requestTask = (overrides: Record<string, unknown> = {}) => task({ id: "rt1
 
 type Feeds = { tasks?: RecordItem[]; requests?: RecordItem[] | null; inventory?: RecordItem[] | null; rooms?: RecordItem[]; arrivals?: ArrivalsToday; progress?: { status: number; body: unknown } };
 const onOpenTasks = vi.fn();
+const onReport = vi.fn();
 const room = (number: string, overrides: Record<string, unknown> = {}) => ({ id: `r-${number}`, number, floor: 1, type: "Deluxe", status: "available", housekeeping: "dirty", administratively_active: true, board_state: "dirty", ...overrides }) as unknown as RecordItem;
 async function show({ tasks = [task()], requests = [], inventory = [], rooms = [room("101")], arrivals = { arrivals: [], withoutRoom: 0 }, progress = { status: 200, body: { data: {} } } }: Feeds) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -32,7 +33,7 @@ async function show({ tasks = [task()], requests = [], inventory = [], rooms = [
     return rows ? Response.json({ data: rows }) : Response.json({ error: "Unavailable" }, { status: 500 });
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<HousekeepingHome userId="me" staffName="Ana Cruz" onOpenTasks={onOpenTasks} onScan={vi.fn()} />);
+  render(<HousekeepingHome userId="me" staffName="Ana Cruz" onOpenTasks={onOpenTasks} onScan={vi.fn()} onReport={onReport} />);
   await screen.findByRole("region", { name: "Do this now" });
   await waitFor(() => expect(screen.queryByText("Loading rooms…")).toBeNull());
   return fetchMock;
@@ -128,6 +129,12 @@ describe("Housekeeping home", () => {
     const dialog = within(await screen.findByRole("dialog"));
     expect(dialog.getByText("It had a serious repair, so the Manager checks it before a guest stays.")).toBeTruthy();
     expect(dialog.queryByRole("button", { name: /pass|another clean/i })).toBeNull();
+  });
+
+  it("offers a report for another place, also without any task", async () => {
+    await show({ tasks: [] });
+    click("Report another place");
+    expect(onReport).toHaveBeenCalledOnce();
   });
 
   it("keeps the note and reuses the key when a report could not be confirmed", async () => {

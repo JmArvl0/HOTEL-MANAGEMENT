@@ -20,7 +20,8 @@ import "./haven-today.css";
 type Destination = DashboardData["notifications"][number]["section"];
 type Props = {
   data: DashboardData; desk?: DeskControls; allowed: string[]; navigate: (target: Destination) => void;
-  scan: () => void; create: () => void; queue: (tab: ReservationQueue) => void; rack: () => void;
+  /** Reports a problem in a room or another place to Maintenance. */
+  report?: () => void; scan: () => void; create: () => void; queue: (tab: ReservationQueue) => void; rack: () => void;
 };
 const dateFormat = new Intl.DateTimeFormat("en-PH", { timeZone: "UTC", weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
@@ -122,7 +123,7 @@ function ShiftLinks({ data, desk, allowed, navigate }: Pick<Props, "data" | "des
   </section>;
 }
 
-export function HavenToday({ data, desk, allowed, navigate, scan, create, queue, rack }: Props) {
+export function HavenToday({ data, desk, allowed, navigate, report, scan, create, queue, rack }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   async function refresh() {
     if (!desk || refreshing) return;
@@ -162,6 +163,7 @@ export function HavenToday({ data, desk, allowed, navigate, scan, create, queue,
       <div className="ht-actions">
         {desk && <button type="button" className="si-button ht-search" title="Find a guest, room, booking or action (Ctrl or Cmd + K)" aria-label="Search guest, room, booking or action" onClick={desk.search}><Search size={16} /><span>Find</span><kbd>⌘ / Ctrl K</kbd></button>}
         <button type="button" className="si-button" onClick={scan}><QrCode size={16} />Scan QR</button>
+        {report && <button type="button" className="si-button" onClick={report}><Wrench size={16} />Report a problem</button>}
         <Link href="/breakfast-service" className="si-button"><Coffee size={16} />Breakfast</Link>
         {allowed.includes("reservations") && <button type="button" className="si-button primary" onClick={create}><Plus size={16} />New booking</button>}
       </div>
