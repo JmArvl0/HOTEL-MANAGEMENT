@@ -2,10 +2,10 @@
 
 ## New Booking policy page (2026-12-24)
 
-Branch `booking-policy-redesign`, NOT merged, NOT deployed, no migration. `/booking-policy` now has a bar that answers Pay, Cancel, Arrive and Leave,
+Branch `booking-policy-redesign`, merged to main with the Owner's go-ahead, NOT deployed, no migration. `/booking-policy` now has a bar that answers Pay, Cancel, Arrive and Leave,
 and a slider that shows what comes back on each cancel day. The Owner picked Option A. The refund, deposit and arrival rules did not change.
-Open question for the Owner: this page says a no-show is reviewed, but the guest's booking page says the deposit is forfeited.
-Next: the Owner approves the merge, then deploys.
+The page now says a no-show loses the deposit, which is what `mark_reservation_no_show` and the guest's booking page already do.
+Next: the Owner deploys.
 
 ## Guest sees the price before a booking changes (2026-12-24)
 

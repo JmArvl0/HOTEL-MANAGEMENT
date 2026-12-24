@@ -143,7 +143,7 @@ export function BookingPolicyPage({ information: { deposit, operations: policy }
         </ul>
         <dl className="rules-facts">
           <div><dt>Coming early?</dt><dd>Ask us first. Early check-in needs our confirmation and may have a charge.</dd></div>
-          <div><dt>Cannot make it?</dt><dd>No-shows are reviewed under the policy saved with your booking.</dd></div>
+          <div><dt>Cannot make it?</dt><dd>If you do not arrive, the deposit is not returned.</dd></div>
         </dl>
       </div>
     </section>

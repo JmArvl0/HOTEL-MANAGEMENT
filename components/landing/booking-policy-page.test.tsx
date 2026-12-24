@@ -34,6 +34,7 @@ describe("booking policy page", () => {
     expect(pay.getByText(/for 18 minutes/)).toBeTruthy();
     expect(pay.getByText("Balance due on arrival")).toBeTruthy();
     expect(pay.getByText("9% VAT and 8% service charge")).toBeTruthy();
+    expect(section(/^Arriving/).getByText("If you do not arrive, the deposit is not returned.")).toBeTruthy();
     for (const name of [/^Arriving/, /^Leaving/]) expect(section(name).getByText("Hotel time (Asia/Manila)")).toBeTruthy();
     expect(section(/^Arriving/).getByText(/aged 21 or older/)).toBeTruthy();
     expect(section(/^Arriving/).getByText(/government-issued ID/)).toBeTruthy();
