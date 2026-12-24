@@ -5,7 +5,7 @@ import { isUnchecked, UNCHECKED_REASON, ageText, nextAction, otherActions, raise
 const repair = (overrides: Partial<Repair> = {}): Repair => ({
   id: "MO-1", room_number: "508", target_label: null, issue: "Air conditioning is not cooling", category: "Air conditioning", priority: "normal", severity: null, status: "open",
   assignee: null, assigned_user_id: null, serviceability_impact: "serviceable", serviceability_reason: null, diagnosis: null, parts_status: "none", external_service_required: false,
-  estimated_completion: null, waiting_reason: null, resolution: null, created_at: "2026-12-20T02:00:00Z", resolved_at: null, completed_at: null, ...overrides,
+  estimated_completion: null, waiting_reason: null, resolution: null, version: 1, created_at: "2026-12-20T02:00:00Z", resolved_at: null, completed_at: null, ...overrides,
 });
 const mine = { assigned_user_id: "me", assignee: "Me" };
 
@@ -39,9 +39,19 @@ describe("repair steps", () => {
   });
 
   it("matches what the database allows for the less common steps", () => {
-    expect(otherActions(repair({ ...mine, status: "in_progress", diagnosis: "x" }), "maintenance", "me")).toEqual(["defer", "progress", "diagnose"]);
-    expect(otherActions(repair({ ...mine, status: "deferred" }), "maintenance", "me")).toEqual(["progress", "cancel"]);
-    expect(otherActions(repair({ ...mine, status: "resolved" }), "maintenance", "me")).toEqual([]);
+    expect(otherActions(repair({ ...mine, status: "in_progress", diagnosis: "x" }), "maintenance", "me")).toEqual(["defer", "progress", "diagnose", "handover"]);
+    expect(otherActions(repair({ ...mine, status: "deferred" }), "maintenance", "me")).toEqual(["progress", "cancel", "handover"]);
+    expect(otherActions(repair({ ...mine, status: "resolved" }), "maintenance", "me")).toEqual(["handover"]);
+  });
+
+  it("lets a technician move their own repair, and a Manager anyone's", () => {
+    for (const status of ["assigned", "in_progress", "waiting_parts", "deferred", "resolved"] as const) {
+      const held = repair({ status, assigned_user_id: "rico" });
+      expect(otherActions(held, "manager", "me")).toEqual(["handover"]);
+      expect(otherActions(held, "maintenance", "rico")).toContain("handover");
+      expect(otherActions(held, "owner", "me")).toEqual([]);
+    }
+    for (const done of [{ status: "completed" }, { status: "cancelled" }] as Partial<Repair>[]) expect(otherActions(repair({ ...mine, ...done }), "manager", "me")).toEqual([]);
   });
 });
 
@@ -53,6 +63,14 @@ describe("repair order", () => {
   it("falls back to blocked rooms, priority and age", () => {
     const blocked = repair({ id: "blocked", priority: "low", serviceability_impact: "blocked" }), old = repair({ id: "old", created_at: "2026-12-01T00:00:00Z" });
     expect(sortRepairs([...list, old, blocked], null).map(order => order.id).slice(0, 4)).toEqual(["blocked", "old", "b", "a"]);
+  });
+  it("puts a critical problem first and never calls a serious one in a shared place harmless", () => {
+    const gas = repair({ id: "gas", room_number: null, target_label: "Kitchen", priority: "critical" }), wet = repair({ id: "wet", room_number: null, target_label: "Lobby", priority: "high" });
+    const blocked = repair({ id: "blocked", priority: "low", serviceability_impact: "blocked" });
+    expect(sortRepairs([blocked, wet, gas], null).map(order => order.id)).toEqual(["gas", "wet", "blocked"]);
+    expect([gas, wet].map(order => whyNow(order, { arrivalToday: false, occupied: false }))).toEqual([{ text: "Serious problem in a shared area", tone: "bad" }, { text: "Serious problem in a shared area", tone: "bad" }]);
+    expect(whyNow({ ...gas, status: "resolved" }, undefined).text).toBe("Ready to close");
+    expect(whyNow({ ...gas, priority: "normal" }, undefined).text).toBe("No guest affected");
   });
   it("does not claim that no guest is affected when that was not checked", () => {
     expect(whyNow(repair(), undefined).text).toBe("Guests not checked");
@@ -67,7 +85,7 @@ describe("repair order", () => {
   it("never offers to cancel a report that blocks a room, and knows when nobody checked it", () => {
     const blocked = repair({ status: "open", assigned_user_id: null, serviceability_impact: "blocked", serviceability_reason: UNCHECKED_REASON });
     expect(otherActions(blocked, "maintenance", "me")).toEqual([]);
-    expect(otherActions({ ...blocked, status: "deferred", assigned_user_id: "me" }, "maintenance", "me")).toEqual(["progress"]);
+    expect(otherActions({ ...blocked, status: "deferred", assigned_user_id: "me" }, "maintenance", "me")).toEqual(["progress", "handover"]);
     expect(otherActions({ ...blocked, serviceability_impact: "serviceable" }, "maintenance", "me")).toEqual(["cancel"]);
     expect([isUnchecked(blocked), isUnchecked({ ...blocked, serviceability_reason: "Leak" })]).toEqual([true, false]);
     const sql = readFileSync("supabase/migrations/20261223040000_serious_problem_blocks_room.sql", "utf8");

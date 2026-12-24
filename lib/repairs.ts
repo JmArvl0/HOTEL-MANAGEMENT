@@ -9,9 +9,9 @@ export type Repair = {
   id: string; room_number: string | null; target_label: string | null; issue: string; category: string | null; priority: string | null; severity: string | null;
   status: RepairStatus; assignee: string | null; assigned_user_id: string | null; serviceability_impact: string | null; serviceability_reason: string | null;
   diagnosis: string | null; parts_status: string | null; external_service_required: boolean | null; estimated_completion: string | null;
-  waiting_reason: string | null; resolution: string | null; created_at: string; resolved_at: string | null; completed_at: string | null;
+  waiting_reason: string | null; resolution: string | null; notes?: string | null; version: number; created_at: string; resolved_at: string | null; completed_at: string | null;
 };
-export type RepairAction = "assign" | "start" | "diagnose" | "resolve" | "close" | "defer" | "progress" | "cancel" | "escalate";
+export type RepairAction = "assign" | "start" | "diagnose" | "resolve" | "close" | "defer" | "progress" | "cancel" | "escalate" | "handover";
 export type RepairImpact = Pick<HomeOrder, "arrivalToday" | "occupied">;
 
 export const STATUS_TEXT: Record<RepairStatus, string> = {
@@ -23,7 +23,11 @@ export const priorityOf = (order: Pick<Repair, "priority">) => order.priority &&
 export const isWaiting = (order: Repair) => order.status === "waiting_parts" || order.status === "deferred";
 export const isFinished = (order: Repair) => order.status === "completed" || order.status === "cancelled";
 export const blocksRoom = (order: Repair) => !isFinished(order) && (order.serviceability_impact === "blocked" || order.serviceability_impact === "out_of_service");
-export const isRoom = (order: Repair) => Boolean(order.room_number);
+export const isRoom = (order: Pick<Repair, "room_number">) => Boolean(order.room_number);
+/** Open and critical, wherever it is. It comes before every other repair, also before a guest arriving. */
+export const isCritical = (order: Repair) => !isFinished(order) && order.status !== "resolved" && priorityOf(order) === "critical";
+/** A serious problem in a shared place blocks no room, so it needs its own warning. */
+export const isSeriousPlace = (order: Pick<Repair, "room_number" | "priority"> & { status: string }) => !isRoom(order) && !["resolved", "completed", "cancelled"].includes(order.status) && RANK[priorityOf(order)] <= RANK.high;
 /** The database asks the Manager to inspect a room after a serious repair that blocked it. */
 export const managerInspects = (order: Repair) => isRoom(order) && blocksRoom(order) && RANK[priorityOf(order)] <= RANK.high;
 /** A place name that is really a room number. Such a report must name the room, or a serious problem would not block it. */
@@ -60,8 +64,12 @@ export const isUnchecked = (order: Repair) => blocksRoom(order) && order.service
 
 /** Less common steps, kept inside the open repair. A report that blocks a room cannot be cancelled. */
 export function otherActions(order: Repair, role: Role, actorId: string): RepairAction[] {
-  return stepsFor(order, role, actorId).filter(action => action !== "cancel" || !(blocksRoom(order) && isRoom(order)));
+  const steps = stepsFor(order, role, actorId).filter(action => action !== "cancel" || !(blocksRoom(order) && isRoom(order)));
+  return canHandOver(order, role, actorId) ? [...steps, "handover"] : steps;
 }
+/** Technicians move their own repairs. A Manager can move anyone's, such as when the technician has left. */
+const canHandOver = (order: Repair, role: Role, actorId: string) => Boolean(order.assigned_user_id) && !isFinished(order)
+  && (role === "manager" || role === "maintenance" && order.assigned_user_id === actorId);
 function stepsFor(order: Repair, role: Role, actorId: string): RepairAction[] {
   if (role !== "maintenance") return [];
   if (!order.assigned_user_id) return ["open", "assigned", "waiting_parts", "deferred"].includes(order.status) ? ["cancel"] : [];
@@ -78,15 +86,17 @@ export function sortRepairs(orders: Repair[], ranking: Map<string, number> | nul
   const place = (order: Repair) => ranking?.get(order.id) ?? Number.MAX_SAFE_INTEGER;
   return [...orders].sort((a, b) => group(a) - group(b)
     || (isFinished(a) ? b.created_at.localeCompare(a.created_at) : 0)
-    || place(a) - place(b) || Number(blocksRoom(b)) - Number(blocksRoom(a)) || RANK[priorityOf(a)] - RANK[priorityOf(b)] || a.created_at.localeCompare(b.created_at));
+    || place(a) - place(b) || Number(isCritical(b)) - Number(isCritical(a)) || Number(blocksRoom(b) || isSeriousPlace(b)) - Number(blocksRoom(a) || isSeriousPlace(a)) || RANK[priorityOf(a)] - RANK[priorityOf(b)] || a.created_at.localeCompare(b.created_at));
 }
 
+export const SERIOUS_PLACE = "Serious problem in a shared area";
 /** Why this repair matters now. Without the arrivals check it says so instead of "no guest". */
 export function whyNow(order: Repair, impact: RepairImpact | undefined): { text: string; tone?: "bad" | "warn" } {
   if (isFinished(order)) return { text: "Nothing left to do" };
   if (impact?.arrivalToday) return { text: "Guest arrives today", tone: "bad" };
   if (impact?.occupied) return { text: "Guest is in the room", tone: "warn" };
   if (blocksRoom(order)) return { text: isRoom(order) ? "Room cannot be sold" : "Cannot be used", tone: "bad" };
+  if (isSeriousPlace(order)) return { text: SERIOUS_PLACE, tone: "bad" };
   if (order.status === "resolved") return { text: "Ready to close" };
   return { text: impact || !isRoom(order) ? "No guest affected" : "Guests not checked" };
 }

@@ -20,7 +20,7 @@ import "./haven-repairs.css";
 
 const BUTTON: Partial<Record<RepairAction, string>> = { assign: "Claim", start: "Start repair", diagnose: "Record cause", resolve: "Mark fixed", close: "Close order", escalate: "Raise priority" };
 // These close the dialog. The other steps keep it open on the next one, which already shows the progress.
-const FINISHED: Partial<Record<RepairAction, string>> = { close: "Order closed", defer: "Repair on hold", progress: "Update saved", cancel: "Repair cancelled", escalate: "Priority raised" };
+const FINISHED: Partial<Record<RepairAction, string>> = { close: "Order closed", defer: "Repair on hold", progress: "Update saved", cancel: "Repair cancelled", escalate: "Priority raised", handover: "Repair handed over" };
 const PAGE = 25;
 const TABS = ["Map", "List"];
 const day = (value: string) => new Date(value).toLocaleDateString("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
@@ -90,7 +90,7 @@ export default function HavenRepairs({ items, role, actorId, search, setSearch, 
 
   const firstAction = first && act(first);
   return <section className="si-workspace gv hs hr" aria-label="Haven Repairs">
-    <header className="si-title"><div><h1>Haven Repairs</h1><p className="gv-muted">{role === "manager" ? "Maintenance does the repair. You can raise its priority." : "What to fix first, and the next step for each repair"}</p></div>
+    <header className="si-title"><div><h1>Haven Repairs</h1><p className="gv-muted">{role === "manager" ? "Maintenance does the repair. You can raise its priority or give it to another technician." : "What to fix first, and the next step for each repair"}</p></div>
       <div className="si-options"><div className="hs-tabs" role="tablist" aria-label="View">{TABS.map((name, index) => <button key={name} role="tab" id={`hr-tab-${index}`} aria-controls="hr-panel" aria-selected={view === index} tabIndex={view === index ? 0 : -1} onClick={() => setView(index)} onKeyDown={tabKey}>{name}</button>)}</div>
         <button className="si-button" disabled={refreshing} onClick={() => void refresh()}><RefreshCw size={15} aria-hidden />Refresh</button>
         {onReport && <button className="si-button primary" onClick={onReport}><Plus size={16} aria-hidden />Report a problem</button>}</div></header>
@@ -106,7 +106,7 @@ export default function HavenRepairs({ items, role, actorId, search, setSearch, 
       {(view === 1 || !home && check.failed) && items.length > 0 && <><div className="hs-tools"><div className="gv-pills" role="group" aria-label="Show only">{views.map(([key, name, list]) => <button key={key} aria-pressed={show === key} onClick={() => choose(key)}>{name}<b>{list.length}</b></button>)}</div>
         <HavenSearchInput value={search} onValueChange={value => { setSearch(value); setLimit(PAGE); }} label="Find a repair" placeholder="Room or problem" /></div>
       {(rows.length > 0 || !plain) && <section className="si-box hs-list hr-list" aria-label="Repairs">
-        <header><h2>{text ? "Matching repairs" : !plain ? views.find(([key]) => key === show)![1] : first && first === open[0] ? "After that" : "Other repairs"}</h2>{plain && <p className="gv-muted">{facts ? "Arriving guests first, then guests in the room, then blocked rooms" : "Blocked rooms first, then priority and age"}</p>}</header>
+        <header><h2>{text ? "Matching repairs" : !plain ? views.find(([key]) => key === show)![1] : first && first === open[0] ? "After that" : "Other repairs"}</h2>{plain && <p className="gv-muted">{facts ? "Critical problems first, then arriving guests, guests in the room and blocked rooms" : "Critical problems first, then blocked rooms, priority and age"}</p>}</header>
         {rows.length > 0 ? <><div className="hr-cols" aria-hidden="true"><span>Room</span><span>Problem</span><span>Why now</span><span>Status</span><span>Next step</span></div>
           <ul>{rows.slice(0, limit).map(row)}</ul>
           {rows.length > limit && <button className="si-button hr-more" onClick={() => setLimit(value => value + PAGE)}>Show more, {rows.length - limit} left</button>}</>

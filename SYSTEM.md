@@ -2004,6 +2004,14 @@ under "Rooms to replace". Maintenance releases the room by resolving the order o
 usable. Lowering the priority does not release it, and the order cannot be cancelled while it blocks
 (`WORK_ORDER_BLOCKS_ROOM`). Reports open before the migration are not changed.
 
+**Handing over a repair** (migration `20261224050000`): `maintenance_hand_over_order`, through
+`POST /api/maintenance/orders/[id]/hand-over`, moves a claimed repair to another technician or to anyone. A technician
+moves only their own ("Hand over"). The Manager moves anyone's ("Reassign"), also when that account is off. The server
+allows the Owner too, but the Owner has no button for it. It needs a reason, checks `version`, and is audited. Started
+work goes back to claimed, or to open when it is left for anyone. The cause, parts, hold and room block stay. A fixed
+order needs a named technician, who closes it. The repair shows its notes, so the next technician can read the reason.
+A claim on a repair that another technician already has is refused.
+
 Technicians self-assign; roles are re-checked. Resolution
 requires a diagnosis, and if `cleanup_required` it creates the housekeeping cleanup task. Room-level
 departments are coordinated, not owned, by maintenance (escalation is a Manager action, §7.8).
@@ -2024,9 +2032,9 @@ Repairs dialog and routes, and simple ones can be undone for 8 seconds. Both shi
 /api/maintenance/home` (Maintenance and Manager only, read only; other roles 403; errors a
 short 503) via `lib/maintenance-home.ts` supplies:
 - Open work orders (open, assigned, in progress, waiting for parts, deferred) are sorted:
-  a guest arriving today in that room (pending/confirmed reservation with `check_in` today),
-  then a guest in the room now (room status occupied), then room blocked by diagnosis, then
-  priority and age. Chips say it in words.
+  critical first, wherever it is, then a guest arriving today in that room (pending/confirmed reservation with `check_in` today),
+  then a guest in the room now (room status occupied), then room blocked by diagnosis or a
+  high or urgent problem in a shared place, then priority and age. Chips say it in words.
 - KPI cards: open orders, orders in arriving rooms, critical/urgent (plus high and waiting),
   and the oldest open order in hotel days.
 - Preventive service due: overdue or due within 7 days, read only from the existing

@@ -1,11 +1,12 @@
 import { hotelToday } from "@/lib/booking";
 import { timeOf } from "@/lib/shift-time";
 import { readAllRows } from "@/lib/read-all-rows";
+import { isSeriousPlace } from "@/lib/repairs";
 import type { supabase as supabaseClient } from "@/lib/supabase";
 import type { Role } from "@/lib/types";
 
 // Maintenance home: what needs a technician first. Open work orders whose room has a guest
-// arriving today or staying now come first; then counts, the oldest open order, preventive
+// arriving today or staying now come first, after anything critical; then counts, the oldest open order, preventive
 // service due from the existing equipment register (read only: the Hotel app no longer
 // creates schedules) and rooms with the same problem more than once in 90 days.
 
@@ -78,7 +79,10 @@ export function buildMaintenanceHome(source: MaintenanceSource, { today, actorId
     blocksRoom: order.serviceability_impact === "blocked" || order.serviceability_impact === "out_of_service",
     mine: order.assigned_user_id === actorId, unassigned: !order.assigned_user_id,
   }));
-  const weight = (order: HomeOrder) => order.arrivalToday ? 0 : order.occupied ? 1 : order.blocksRoom ? 2 : 3;
+  // Critical comes first wherever it is: a gas smell in the kitchen cannot wait for an arriving guest's slow drain.
+  // A serious problem in a shared place counts like a blocked room, because no room is there to block.
+  const places = new Set(open.filter(isSeriousPlace).map(order => order.id));
+  const weight = (order: HomeOrder) => order.priority === "critical" ? 0 : order.arrivalToday ? 1 : order.occupied ? 2 : order.blocksRoom || places.has(order.id) ? 3 : 4;
   orders.sort((a, b) => weight(a) - weight(b) || PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority] || b.ageDays - a.ageDays || a.id.localeCompare(b.id));
 
   const byStatus = Object.fromEntries(OPEN_ORDER_STATUSES.map(status => [status, orders.filter(order => order.status === status).length])) as MaintenanceHome["byStatus"];

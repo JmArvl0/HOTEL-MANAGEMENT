@@ -23,7 +23,7 @@ describe("Maintenance ownership and least privilege", () => {
     expect(migration).toContain("actor not in('owner','admin','maintenance')");
     const order = { status: "in_progress", priority: "normal", assigned_user_id: "manager-1", diagnosis: "Leak" } as Repair;
     expect(nextAction(order, "manager", "manager-1")).toBe("escalate");
-    expect(otherActions(order, "manager", "manager-1")).toEqual([]);
+    expect(otherActions(order, "manager", "manager-1")).toEqual(["handover"]);
     expect(dashboard).toMatch(/user\.role\s*===\s*"maintenance"\s*\|\|\s*user\.role\s*===\s*"manager"\)\s*\?\s*<HavenRepairs/);
   });
 });

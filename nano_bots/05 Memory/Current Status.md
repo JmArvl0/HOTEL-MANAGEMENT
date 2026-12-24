@@ -1,5 +1,13 @@
 # Current Status
 
+## Maintenance: hand over, one claim, critical first (2026-12-24)
+
+Merged to main, NOT deployed. The three urgent fixes from the Maintenance QA
+(https://claude.ai/artifact/J3qJZ6TWzTzxQ1cLTNfTU7). A technician can hand over a repair and the Manager can reassign anyone's, with a reason.
+A second claim on the same repair is refused. Critical problems come first wherever they are, and a serious problem in a shared area is red on the map.
+Migration `20261224050000_maintenance_hand_over` adds one function, changes one, changes no rows and is NOT applied. Apply it before the app is deployed.
+Test: `node scripts/maintenance-hand-over-db-test.mjs`. The Owner approved the merge. Next: the QA of the Manager role, and the rest of the Maintenance QA list if picked.
+
 ## Housekeeping: hand over, Do later and lost saves (2026-12-24)
 
 Branch `housekeeping-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Housekeeping QA
