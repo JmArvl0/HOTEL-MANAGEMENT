@@ -1890,7 +1890,8 @@ in the bottom navigation goes straight to this queue. The remaining groups are N
 Scheduled open work, and Completed today (collapsed). The Housekeeping view places the queue overview
 and assignment suggestions in expandable sections after the room cards. The overview's In progress
 metric counts every loaded task with that status, including active work grouped under My Tasks or a
-maintenance hold. Within each stage, cards sort by stored priority, next arrival, then age. They show
+maintenance hold. The header counts the rooms on maintenance hold with the dashboard metric
+`outOfServiceRooms`, so a blocked room without an open task counts too. Within each stage, cards sort by stored priority, next arrival, then age. They show
 the room's recorded state. Actions
 reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
 front desk views. Readiness is decided by the audited workflow, not by the view.
@@ -1979,8 +1980,8 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 `maintenance` and is invisible to availability until `maintenance_restore_room_state` un-blocks it
 (only when nothing else blocks it).
 
-**Problems outside a room** (migration `20261223060000`, written, NOT applied yet): a report for a facility or equipment needs no
-room number. Until it is applied, every report without a room fails. A report for a room still needs one.
+**Problems outside a room** (migration `20261223060000`): a report for a facility or equipment needs no
+room number. A report for a room still needs one.
 
 **Serious problems block at once** (migration `20261223040000`): a report on a
 room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets
@@ -3024,6 +3025,7 @@ Hotel Operations panel remains accessible under the operations overview.
   single items and says so.
 - The Rooms page counts and room badges use the same board state (`roomBoardStates` in `lib/room-rack.ts`, sent as
   `board_state`), so its "Ready to assign" equals "Rooms ready" on every dashboard. A stored `available` status alone is not ready.
+  A room sent back for cleaning (`reclean_required`) counts as needing cleaning. It is out of service only when Maintenance also blocks it.
 - "Awaiting inspection" counts completed tasks whose inspection is pending, the rule of the Tasks page. Rooms a guest still
   holds are named beside the count, because `housekeeping_inspect_task` refuses them until the room is vacant.
 - A room pre-assigned to a guest who arrives 7 or more days from now still counts as ready (`HOLD_DAYS` in
@@ -3274,8 +3276,10 @@ search and Ctrl K stay.
   guests today, urgent unclaimed repairs, own repairs, late equipment checks. Admin: stopped messages, accounts that need
   recovery, a failed forecast update, failed sign-ins. Guest names stay in the detail lines, which never go to Gemini. Fixed rules and a fixed order, no AI call. An item leaves only when its record changes. There is
   no "mark as done". Records that failed are named, never shown as clear.
-- The summary opens once for each sign-in. It and the conversation close when another page opens, and a list that loads
-  after the person moved on only shows the red dot. Opened items turn lighter and stay. "Remind me later" hides an item
+- The list is read again after any saved change (`haven:saved`, sent by `fetchPublic`), on another page and when the person comes back to the
+  window. The summary and the conversation close when the page changes, and a list that loads after the person moved on
+  only shows the red dot.
+- The summary opens once for each sign-in. Opened items turn lighter and stay. "Remind me later" hides an item
   for 3 hours on that device only.
 - **Questions.** Each tool in `lib/ai/tools.ts` has an `allow(role)` rule that reuses the page's own access rule.
   The model is given only that role's tools, and running a tool checks the role again. Business results and system

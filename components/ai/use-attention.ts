@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Attention, AttentionItem } from "@/lib/ai/attention";
-import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { fetchPublic, readResponse, SAVED_EVENT } from "@/lib/client-errors";
 
 const FRESH_MS = 60_000;
 export const LATER_MS = 3 * 60 * 60_000;
@@ -18,8 +18,8 @@ function save(key: string, value: string) {
   try { window.localStorage.setItem(key, value); } catch { /* private browsing: it lasts until the page closes */ }
 }
 
-/** The list of what needs this person, read again when they come back to it. */
-export function useAttention(userId: string) {
+/** The list of what needs this person, read again after a save, on another page and when they come back to it. */
+export function useAttention(userId: string, page: string) {
   const key = `haven-ai:${userId}`;
   const [data, setData] = useState<Attention | null>();
   const [readAt, setReadAt] = useState(0);
@@ -41,14 +41,15 @@ export function useAttention(userId: string) {
     }
     void load();
     return () => controller.abort();
-  }, [key, asked]);
+  }, [key, asked, page]);
 
   const refresh = useCallback(() => setAsked(n => n + 1), []);
   useEffect(() => {
     const back = () => { if (!document.hidden && readAt && Date.now() - readAt > FRESH_MS) refresh(); };
+    window.addEventListener(SAVED_EVENT, refresh);
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
-    return () => { window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
+    return () => { window.removeEventListener(SAVED_EVENT, refresh); window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); };
   }, [readAt, refresh]);
 
   const remember = (change: (old: Memory) => Memory) => {

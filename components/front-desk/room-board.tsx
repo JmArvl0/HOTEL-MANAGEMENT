@@ -7,7 +7,7 @@ import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import { HavenEmptyState } from "@/components/ui";
 import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { groupRoomsByType, type RackReservation, type RackRoom, type roomBoardState } from "@/lib/room-rack";
-import { housekeepingLabel, RoomPopover, roomReason, RoomStatus } from "./room-presentation";
+import { dirtyLabel, housekeepingLabel, RoomPopover, roomReason, RoomStatus } from "./room-presentation";
 import styles from "./room-board.module.css";
 
 export type BoardAction = {
@@ -46,7 +46,7 @@ function RoomCard({ room, entry, blocked, large, actions, onOpen, today }: {
   const maintenance = blocked || ["maintenance", "out_of_service"].includes(room.status);
   const tab = room.administratively_active === false ? undefined : maintenance ? "maintenance" : reason ? "housekeeping" : undefined;
   const floor = `Floor ${room.floor ?? "—"}`;
-  const occupancy = { available: "Available", occupied: "Occupied", dirty: "Turnover due", reserved: "Reserved", out_of_service: "Out of service" }[state];
+  const occupancy = { available: "Available", occupied: "Occupied", dirty: dirtyLabel(room), reserved: "Reserved", out_of_service: "Out of service" }[state];
   const guest = reservation?.guest_name || reservation?.confirmation_number;
   const arrivalDue = next && next.check_in.slice(0, 10) <= today;
   const primary: BoardAction = actions.find(action => action.primary) ?? {

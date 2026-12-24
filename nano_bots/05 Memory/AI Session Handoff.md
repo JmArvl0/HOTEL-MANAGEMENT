@@ -1,8 +1,8 @@
 # AI Session Handoff
 
-## HAVEN AI for every staff role (branch)
+## HAVEN AI for every staff role (main)
 
-[[2026-12-24 - HAVEN AI for All Roles]]: branch `haven-ai-all-roles`, no migration, not merged. Next: the Owner's go-ahead to merge, then a signed-in check of each role.
+[[2026-12-24 - HAVEN AI for All Roles]]: branch `haven-ai-all-roles`, no migration, merged to main, not deployed. Next: the Owner deploys, then a signed-in check of each role.
 
 ## Predictive Analytics improvements (main)
 

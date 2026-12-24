@@ -14,7 +14,7 @@ not shown. See [[2026-12-23 - Predictive Analytics Improvements]].
 
 ## D-047 — One HAVEN AI per role, in the header (2026-12-23)
 
-Status: Owner and Manager merged to main, live on 2026-12-24 (the Owner deployed main). Every other staff role is on branch `haven-ai-all-roles`, not merged
+Status: Owner and Manager merged to main, live on 2026-12-24 (the Owner deployed main). Every other staff role merged to main on 2026-12-24, not deployed
 
 One assistant per role answers about every page that role can open, from any page. The role's own page rules decide
 what it can read, on the server. What needs attention comes from records and fixed rules, not from AI, and an item

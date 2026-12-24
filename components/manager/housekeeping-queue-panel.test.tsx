@@ -58,9 +58,22 @@ describe("HousekeepingQueuePanel summary cards", () => {
       { label: "In progress", value: "3" },
       { label: "Inspections", value: "1" },
     ]);
-    expect(screen.getByText("2 maintenance holds · 1 completed today")).toBeTruthy();
+    expect(screen.getByText("1 completed today")).toBeTruthy();
     fireEvent.click(within(summary).getByText("In progress"));
     expect(screen.getByText("Showing 3 of 3 tasks")).toBeTruthy();
+  });
+
+  it("counts blocked rooms like the dashboard, also when the room's cleaning is finished", async () => {
+    // Seen live: the cleaning of a blocked room was done, so no open task was on hold and the header said 0.
+    const items = [task({ status: "completed", completed_at: nowIso, maintenance_blocked: true }), task({ id: "t2", room_number: "102" })];
+    const props = { role: "housekeeping" as const, userId: "u1", items, search: "", setSearch: noop, housekeepingAction: noop, coordinate: noop, onViewMaintenance: noop, onViewRoom: noop };
+    const { rerender } = render(<HousekeepingQueuePanel {...props} blockedRooms={1} />);
+    expect(screen.getByText("1 room on maintenance hold · 1 completed today")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Room care filter/ }));
+    expect(await screen.findByRole("option", { name: "Maintenance holds (1)" })).toBeTruthy();
+    // Two rooms can be blocked with no task at all.
+    rerender(<HousekeepingQueuePanel {...props} items={[]} blockedRooms={2} />);
+    expect(screen.getByText("2 rooms on maintenance hold · 0 completed today")).toBeTruthy();
   });
 
   it("renders valid zero counts instead of hiding cards", () => {

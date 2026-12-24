@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BadgeCheck, Check, Hand, Stethoscope, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { userMessage } from "@/lib/errors";
-import { ageText, blocksRoom, isRoom, isUnchecked, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
+import { ageText, blocksRoom, isRoom, isUnchecked, managerInspects, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
 
 const STEPS = [["Claimed", Hand], ["Started", Wrench], ["Cause found", Stethoscope], ["Fixed", Check], ["Closed", BadgeCheck]] as const;
@@ -126,7 +126,9 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
     {(action === "diagnose" || action === "defer" || action === "progress") && pick("parts", "Parts", PARTS, parts, setParts)}
     {action === "diagnose" && <label className="hs-switch"><span>An outside company is needed</span><input type="checkbox" role="switch" checked={outside} disabled={busy} onChange={event => setOutside(event.target.checked)} /></label>}
     {action === "resolve" && <>{room && pick("clean", "Does the room need cleaning?", [["no", "No"], ["yes", "Yes, send Housekeeping"]], clean, setClean)}
-      {room && blocksRoom(order) && <p className="hs-note">The room can be sold again after this, once it is clean and nothing else blocks it.</p>}</>}
+      {room && blocksRoom(order) && <p className="hs-note">{managerInspects(order)
+        ? "This was a serious repair. The Manager inspects the room once it is clean. It can be sold again after it passes and nothing else blocks it."
+        : "The room can be sold again after this, once it is clean and nothing else blocks it."}</p>}</>}
     {error && <p className="hs-note hr-error" role="alert">{error}</p>}
   </form>;
 }

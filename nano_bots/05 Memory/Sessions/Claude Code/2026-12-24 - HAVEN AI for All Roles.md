@@ -1,6 +1,6 @@
 # HAVEN AI for all roles
 
-Branch `haven-ai-all-roles`, cut from main `29ed4b65`. Not merged, no migration, no live data changed. Follows [[2026-12-23 - HAVEN AI per Role]].
+Branch `haven-ai-all-roles`, cut from main `29ed4b65`. Merged to main with the Owner's go-ahead, not deployed, no migration, no live data changed. Follows [[2026-12-23 - HAVEN AI per Role]].
 
 ## Work
 - `lib/ai/attention-staff.ts`: the daily list for Front Desk, Housekeeping, Maintenance and Admin. It reuses the rules of
@@ -11,7 +11,7 @@ Branch `haven-ai-all-roles`, cut from main `29ed4b65`. Not merged, no migration,
 - The header bar is in the staff and Admin dashboards. The old side drawer is no longer opened by any page.
 
 - The summary and conversation close on every page change (the user reported it stayed open). `AskBar` takes `page`.
-  Branch `fix-manager-small-findings` has the same fix plus a re-read after saves. Whoever merges second keeps both.
+  It is combined with the same fix from `fix-manager-small-findings`, which also reads the list again after a save.
 
 ## Decisions
 - [[Decisions]] D-047 now covers every staff role.
@@ -24,4 +24,4 @@ Branch `haven-ai-all-roles`, cut from main `29ed4b65`. Not merged, no migration,
 - A signed-in session, real hotel records, a real Gemini answer, a real phone.
 
 ## Next
-- Go-ahead to merge. Then remove the old drawer, its routes and its worker, if the Owner agrees.
+- Deploy, then a signed-in check. Later remove the old drawer, its routes and its worker, if the Owner agrees.

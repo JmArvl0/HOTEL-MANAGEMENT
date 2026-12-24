@@ -65,6 +65,8 @@ type QueueProps = {
   applySuggestion?: (suggestion: AssignmentSuggestion) => void;
   /** Advisory plan from /api/housekeeping/assignment-suggestions — the parent owns data fetching, this panel stays presentational. */
   suggestions?: AssignmentSuggestion[];
+  /** Rooms Maintenance has blocked, the same count as the dashboard. Tasks cannot give it: a blocked room may have none open. */
+  blockedRooms?: number;
   onViewMaintenance: (item: RecordItem) => void;
   onViewRoom: (item: RecordItem) => void;
   /** Open approved guest-service items routed to Housekeeping (parent's live badge metric) — display only; work happens in Guest Requests. */
@@ -103,12 +105,13 @@ function taskInfo(item: RecordItem, mine: string, today: string) {
   const working = item.status === "in_progress";
   const early = due && item.next_arrival_early === true;
   const rank = group === "my_tasks" ? (working ? 0 : 1) : !active ? 5 : group === "blocked" ? 4 : urgent ? 2 : 3;
-  return { group, urgent, due, working, rank, early };
+  const held = group !== null && item.maintenance_blocked === true;
+  return { group, urgent, due, working, rank, early, held };
 }
 
 export default function HousekeepingQueuePanel(props: QueueProps) {
   const { role, userId, items, allItems = items, search, setSearch, applySuggestion, suggestions = [],
-    guestRequestOpen = 0, onOpenGuestRequests, stale = false, onRefresh } = props;
+    guestRequestOpen = 0, blockedRooms, onOpenGuestRequests, stale = false, onRefresh } = props;
   const [workType, setWorkType] = useState("all");
   const [workStatus, setWorkStatus] = useState("all");
   const [floor, setFloor] = useState("all");
@@ -144,7 +147,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
       { value: "working", label: "In progress", matches: t => t.working },
       { value: "inspection", label: "Inspections", matches: t => t.group === "waiting_inspection" },
       { value: "attention", label: "Needs attention", matches: t => t.group === "needs_attention" },
-      { value: "blocked", label: "Maintenance holds", matches: t => t.group === "blocked" },
+      { value: "blocked", label: "Maintenance holds", matches: t => t.held },
       { value: "completed", label: "Completed today", matches: t => t.group === "completed_today" },
     ] satisfies { value: string; label: string; matches: (t: ReturnType<typeof taskInfo>) => boolean }[];
     const totals = Object.fromEntries(choices.map(option => [option.value, tasks.filter(option.matches).length]));
@@ -177,7 +180,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
   return <div className="si-workspace room-care">
     <header className="si-title">
       <div><small>Hotel operations</small><h1>{canHousekeep ? "Tasks" : "Housekeeping"}</h1></div>
-      <span className="si-result">{totals.blocked} {totals.blocked === 1 ? "maintenance hold" : "maintenance holds"} · {totals.completed} completed today</span>
+      <span className="si-result">{blockedRooms !== undefined && `${blockedRooms} ${blockedRooms === 1 ? "room" : "rooms"} on maintenance hold · `}{totals.completed} completed today</span>
     </header>
     {stale && <div role="status" className="hk-shift-status">Couldn’t refresh this queue. The tasks shown are from the last successful load. {onRefresh && <button type="button" onClick={onRefresh}>Refresh tasks</button>}</div>}
     <ModuleSummaryCards layout="workload" ariaLabel="Housekeeping summary" activeQueue={queue}
