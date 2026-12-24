@@ -3,7 +3,7 @@ import { NAV_ITEMS, staffSections } from "@/config/role-navigation";
 import { listForRole } from "@/lib/staff-data";
 import { supabase } from "@/lib/supabase";
 import type { AiActor } from "./tools";
-import { ACTION_ROLES, REPORT_MAX, REPORT_PRIORITIES, type HavenAction, type Offer, type ProblemReport, type ReportPriority } from "./actions";
+import { ACTION_ROLES, REPORT_MAX, type HavenAction, type Offer, type ProblemReport } from "./actions";
 import { ASK_RECORDS } from "./ask";
 import { hasAttention, type Place } from "./attention";
 import { loadAttention } from "./attention-data";
@@ -23,7 +23,7 @@ const PICK: FunctionDeclaration = {
 };
 const REPORT: FunctionDeclaration = {
   name: "offerProblemReport", description: "Shows a repair report the person can check, change and send. Use it when they say something in a room is broken or unsafe. Ask for the room number first if they did not give one.",
-  parameters: { type: Type.OBJECT, properties: { room: text("Room number, such as 203"), problem: text("What is wrong, translated to one simple English sentence, using only what the person said. No guest names."), priority: { type: Type.STRING, enum: [...REPORT_PRIORITIES], description: "urgent only for a danger or a room nobody can use" } }, required: ["room", "problem", "priority"] },
+  parameters: { type: Type.OBJECT, properties: { room: text("The room number the person gave"), problem: text("What is wrong, always in English. Translate Tagalog or Taglish into one simple English sentence, such as \"The air conditioning is broken.\" Use only what the person said. No guest names.") }, required: ["room", "problem"] },
 };
 const OFFER_MAX = 3;
 const OPEN_TASKS = ["pending", "assigned", "in_progress", "deferred"];
@@ -43,16 +43,15 @@ function pagesFor(role: AiActor["role"]): { place: Place; name: string }[] {
 async function draftReport({ userId, role }: AiActor, args: Record<string, unknown>): Promise<ProblemReport | string> {
   const room = String(args.room ?? "").replace(/^\s*room\s*/i, "").trim().slice(0, 20), problem = String(args.problem ?? "").trim().slice(0, REPORT_MAX);
   if (!room || problem.length < 3) return "Ask for the room number and what is wrong.";
-  const priority: ReportPriority = REPORT_PRIORITIES.find(value => value === args.priority) ?? "normal";
   if (role === "housekeeping") {
     const here = (await listForRole("housekeeping_tasks", role)).filter(task => String(task.room_number ?? "") === room && OPEN_TASKS.includes(String(task.status)));
     const task = here.find(row => row.assigned_user_id === userId) ?? here[0];
-    return task ? { via: "task", id: task.id, room, problem, priority } : `There is no open cleaning task for room ${room}. They can tell Front Desk, who can report it.`;
+    return task ? { via: "task", id: task.id, room, problem, priority: null } : `There is no open cleaning task for room ${room}. They can tell Front Desk, who can report it.`;
   }
   if (!supabase) throw new Error("Rooms need the hotel database.");
   const { data, error } = await supabase.from("rooms").select("id").eq("number", room).maybeSingle();
   if (error) throw error;
-  return data ? { via: "room", id: String(data.id), room, problem, priority } : `There is no room ${room}. Ask for the right room number.`;
+  return data ? { via: "room", id: String(data.id), room, problem, priority: null } : `There is no room ${room}. Ask for the right room number.`;
 }
 
 export function createOffers(actor: AiActor) {

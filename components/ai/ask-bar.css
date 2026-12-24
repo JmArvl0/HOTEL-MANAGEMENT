@@ -20,15 +20,15 @@
 
 .ab-bar{position:relative;z-index:2}
 .ab .ab-form{position:relative;margin:0}
-.ab-form input{width:100%;height:44px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-soft);padding:0 96px 0 52px;font-size:15px}
+.ab-form input{width:100%;height:44px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-soft);padding:0 52px;font-size:15px}
 .ab-form input::placeholder{color:var(--ab-mute);opacity:1}
 .ab .ab-icon{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;border-radius:50%}
 .ab-bar>.ab-icon{position:absolute;left:0;top:0;z-index:1}
 .ab-mark{position:relative;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#176052;color:#fff}
 .ab-mark[data-new]::after{content:"";position:absolute;top:-2px;right:-2px;width:12px;height:12px;border-radius:50%;background:#dc2626;border:2px solid var(--ab-card)}
 .ab-send,.ab-close{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;border-radius:50%;color:var(--ab-mute)}
-.ab-form>.ab-send,.ab-form>.ab-close{position:absolute;top:0;right:2px}
-.ab-form:has(>.ab-close)>.ab-send{right:44px}
+.ab-form>.ab-send,.ab-title>.ab-close{position:absolute;top:0;right:2px}
+.app-shell .app-header .ab .ab-title{display:flex;align-items:center;height:44px;padding:0 52px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-weight:600}
 .ab .ab-send:not(:disabled){color:var(--ab-teal)}.ab .ab-send:disabled{cursor:default;opacity:.5}
 
 /* The shade and the phone panel hang from the page header. The wide panel hangs from the bar. */
@@ -56,6 +56,11 @@
 
 .ab-talk{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(100dvh - 96px)}
 .ab-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:18px;padding:18px 20px 20px}
+.ab-foot{display:grid;gap:6px;padding:10px 16px 12px;border-top:1px solid var(--ab-line)}
+.ab-foot input{height:48px;border-radius:24px;font-size:16px;padding:0 56px 0 18px}
+.ab .ab-foot input:focus-visible{outline-width:2px;outline-offset:-1px}
+.ab-foot .ab-send{top:2px;right:4px}
+.app-shell .app-header .ab .ab-foot small{font-size:12px;text-align:center}
 .ab-log::-webkit-scrollbar{display:none}
 .ab-log>*{flex:none}
 /* No scrollbar, so a fade shows that there is more above or below. */
@@ -65,25 +70,33 @@
 @property --ab-t{syntax:"<length>";inherits:false;initial-value:0px}
 @property --ab-b{syntax:"<length>";inherits:false;initial-value:0px}
 @keyframes ab-fade{0%{--ab-t:0px;--ab-b:32px}8%{--ab-t:24px;--ab-b:32px}92%{--ab-t:24px;--ab-b:32px}100%{--ab-t:24px;--ab-b:0px}}
-.ab-first{margin:0 -10px;display:grid;gap:6px}
-.ab-first>:is(h2,p){padding:0 10px}
+/* HAVEN AI talks on the left, the person on the right. */
+.ab-says{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.ab-says>.ab-mark{width:28px;height:28px;margin-top:6px}
+.ab-says>div{display:grid;gap:10px;justify-items:start}
+.ab-bubble{display:grid;gap:10px;max-width:100%;padding:11px 16px;border-radius:5px 20px 20px 20px;background:var(--ab-soft);overflow-wrap:anywhere}
+.app-shell .app-header .ab .ab-bubble :is(h2,h3,h4){font-size:15px;font-weight:600;line-height:1.5}
+.app-shell .app-header .ab .ab-bubble>p+h2{margin-top:-10px}
+.ab-bubble:has(>.ab-todo){width:100%}
+.app-shell .app-header .ab .ab-bubble>.ab-todo{margin:0 -8px -3px}
+.ab-bubble .ab-todo button{grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:8px}
+.ab-bubble .ab-todo i{width:36px;height:36px;border-radius:12px}.ab-bubble .ab-todo b{font-size:15px}
+.ab-says>div>:is(.ab-confirm,.ab-done){width:100%}
+.ab-says>div>small{padding-left:4px}
 .ab-log article{display:grid;gap:14px;scroll-margin-top:24px}
 .app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:9px 16px;border-radius:20px 20px 5px 20px;overflow-wrap:anywhere}
-.ab-answer,.ab-text-body{display:grid;gap:12px}
-.app-shell .app-header .ab .ab-answer h3,.app-shell .app-header .ab .ab-text-body>h4:first-child{font-size:22px;font-weight:600;line-height:1.25;text-wrap:balance}
-.app-shell .app-header .ab .ab-answer h4{font-size:16px;font-weight:600}
-.app-shell .app-header .ab .ab-answer>h3+p{color:var(--ab-mute);margin-top:-8px}
-.app-shell .app-header .ab .ab-text-body :is(ul,ol){padding-left:20px;display:grid;gap:6px}
-.app-shell .app-header .ab .ab-text-body ul{list-style:disc}.app-shell .app-header .ab .ab-text-body ol{list-style:decimal}
-.ab-answer dl{background:var(--ab-soft);border-radius:18px;padding:4px 16px}
-.ab-answer dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid var(--ab-line)}
-.ab-answer dl>div:first-child{border-top:0}
-.ab-answer dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-answer dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
+.app-shell .app-header .ab .ab-bubble :is(ul,ol):not(.ab-todo){padding-left:20px;display:grid;gap:4px}
+.app-shell .app-header .ab .ab-bubble ul:not(.ab-todo){list-style:disc}.app-shell .app-header .ab .ab-bubble ol{list-style:decimal}
+.ab-bubble:has(>dl){width:100%}
+.ab-bubble dl>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--ab-line)}
+.ab-bubble dl>div:last-child{border-bottom:1px solid var(--ab-line)}
+.ab-bubble dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
 .ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-size:14px;font-weight:500}
 .ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
 /* What the person confirms, and the report they check before it is sent. */
-.ab-confirm{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--ab-soft)}
+.ab-suggest{justify-content:flex-end}
+.ab-confirm{display:grid;gap:12px;padding:16px;border-radius:18px;border:1px solid var(--ab-line);background:var(--ab-card)}
 .ab-confirm>b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:1.35;outline:none}
 .ab-confirm>b svg{flex:none;color:var(--ab-mute)}
 .ab-confirm>label{display:grid;gap:6px;font-size:14px;font-weight:500}
@@ -96,9 +109,9 @@
 .ab .ab-actions button:disabled{opacity:.55;cursor:default}
 .app-shell .app-header .ab .ab-done{display:flex;gap:8px;font-weight:500}.ab-done svg{flex:none;margin-top:2px;color:var(--ab-teal)}
 .ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
-@media(hover:hover){.ab-todo button:hover{background:var(--ab-soft)}.ab-suggest button:hover,.ab-actions button:hover{border-color:var(--ab-teal)}.ab-send:hover,.ab-close:hover{color:var(--ab-ink)}}
-.app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;color:var(--ab-mute);font-size:14px}
-.ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s;margin-right:5px}
+@media(hover:hover){.ab-todo button:hover{background:var(--st-bg-page)}.ab-suggest button:hover,.ab-actions button:hover{border-color:var(--ab-teal)}.ab-send:hover,.ab-close:hover{color:var(--ab-ink)}}
+.app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;height:24px}
+.ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s}
 @keyframes ab-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
 
 .app-shell.housekeeping-shell .app-header .ab .ab-form input{border:1px solid var(--ab-line);border-radius:24px}
@@ -110,9 +123,8 @@
 .app-shell:has(.ab[data-compact][data-open]) .hk-bottom-nav{display:none}
 @media(max-width:1240px){.front-desk-shell .app-header .profile-menu-btn>:is(span,svg){display:none}}
 @media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
-.ab[data-compact] .ab-foot{padding:12px 16px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--ab-line)}
-.ab[data-compact] .ab-foot input{height:48px;border-radius:24px;font-size:16px;padding:0 56px 0 18px}
-.ab[data-compact] .ab-foot>.ab-send{top:14px;right:20px}
-@media(max-width:420px){.ab-todo button{gap:12px}}
+.ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+/* On a phone the colors and words are enough. The icons would squeeze the text. */
+@media(max-width:480px){.ab-todo button{gap:12px}.ab-bubble .ab-todo button{grid-template-columns:minmax(0,1fr) auto}.ab-bubble .ab-todo i{display:none}}
 @media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i{animation:none}}
 @media print{.ab{display:none}}

@@ -12,10 +12,10 @@ const list = (...actions: HavenAction[]) => ({ items: [{ id: "x", actions }, { i
 beforeEach(() => { vi.resetAllMocks(); mocks.room.mockResolvedValue({ data: { id: "room-1" }, error: null }); });
 
 it("offers only steps of this role, and never shows the AI a record id or a written note", async () => {
-  mocks.attention.mockResolvedValue(list(action("task-start", "t1", "Start cleaning room 203"), action("rate-approve", "r1", "Approve ₱5,300")));
+  mocks.attention.mockResolvedValue(list({ ...action("task-start", "t1", "Start cleaning room 203"), shown: "Start: Flowers" }, action("rate-approve", "r1", "Approve ₱5,300")));
   const offers = createOffers({ userId: "hk-1", role: "housekeeping" }), seen = await offers.run("getPossibleActions");
   expect(seen).toMatchObject({ actions: [{ ref: "do:0", what: "Start cleaning room 203" }] });
-  expect(JSON.stringify(seen)).not.toMatch(/Approve|t1|Ana Reyes|payments|Bookings/);
+  expect(JSON.stringify(seen)).not.toMatch(/Approve|t1|Ana Reyes|payments|Bookings|Flowers/);
   await offers.run("offerActions", { refs: ["do:0", "do:1", "do:-1", "open:guest_requests", "open:cash_shifts", "made up"] });
   expect(offers.offer.actions.map(item => item.id)).toEqual(["t1"]);
   expect(offers.offer.pages).toEqual(["guest_requests"]);
@@ -35,7 +35,7 @@ it("drafts a report for a real room only, and bounds what the AI wrote", async (
   expect(offers.offer.report).toBeNull();
   await offers.run("offerProblemReport", { room: "Room 203", problem: "x".repeat(3000), priority: "critical" });
   expect(mocks.room).toHaveBeenLastCalledWith("203");
-  expect(offers.offer.report).toMatchObject({ via: "room", id: "room-1", room: "203", priority: "normal" });
+  expect(offers.offer.report).toMatchObject({ via: "room", id: "room-1", room: "203", priority: null });
   expect(offers.offer.report!.problem).toHaveLength(1000);
 });
 

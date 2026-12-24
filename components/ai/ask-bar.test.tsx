@@ -108,9 +108,12 @@ it("hides an item for later and brings it back with undo", async () => {
 it("answers with its sources and the right pages, and sends the earlier turns", async () => {
   show();
   fireEvent.click(within(await summary()).getByRole("button", { name: /₱500 short/ }));
-  fireEvent.click(screen.getByRole("button", { name: "How is revenue this month?" }));
+  expect(screen.queryByRole("button", { name: "How is revenue this month?" })).toBeNull(); // the item has its own next steps
+  fireEvent.change(field(), { target: { value: "How is revenue this month?" } });
+  fireEvent.submit(field().closest("form")!);
   await screen.findByRole("heading", { name: "Revenue is ₱32,500 lower" });
-  expect(screen.getByText(/From Business results, Revenue forecast/).textContent).toContain("Written by AI");
+  expect(screen.getByText(/Business results, Revenue forecast, /)).toBeTruthy();
+  expect(screen.getByText(/AI can make mistakes/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open Dashboard" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open Predictive Analytics" })).toBeTruthy();
   expect(asked[0].history).toHaveLength(2);
@@ -119,6 +122,16 @@ it("answers with its sources and the right pages, and sends the earlier turns", 
   fireEvent.submit(field().closest("form")!);
   await waitFor(() => expect(asked).toHaveLength(2));
   expect(asked[1].history).toHaveLength(4);
+});
+
+it("moves what the person types in the header to the box under the conversation", async () => {
+  show();
+  await summary();
+  fireEvent.change(field(), { target: { value: "H" } });
+  const box = field() as HTMLInputElement;
+  expect(within(screen.getByRole("region", { name: "HAVEN AI" })).getByRole("textbox")).toBe(box);
+  expect(box.value).toBe("H");
+  expect(document.activeElement).toBe(box);
 });
 
 it("keeps the question when AI fails, and never calls a failed read clear", async () => {

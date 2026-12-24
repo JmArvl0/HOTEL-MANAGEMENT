@@ -29,6 +29,12 @@ it("changes nothing until the person confirms, then tells the page", async () =>
   window.removeEventListener(AI_SAVED_EVENT, saved);
 });
 
+it("shows what the guest asked for when the label alone is not clear", () => {
+  render(<ActionButtons actions={[{ ...start, shown: "Start: Early check-in" }, { ...start, id: "t2", shown: "Start: Flowers" }]} />);
+  press("Start: Flowers");
+  expect(screen.getByText("Start: Flowers?")).toBeTruthy();
+});
+
 it("needs a reason for a rate, and removes both choices after one is made", async () => {
   const rate = (kind: HavenAction["kind"], label: string): HavenAction => ({ kind, id: "p1", label, effect: "New bookings will pay it." });
   render(<ActionButtons actions={[rate("nightly-approve", "Approve ₱5,300"), rate("nightly-decline", "Decline ₱5,300")]} />);
@@ -53,10 +59,12 @@ it("keeps the step open when it was refused, and does not send it twice when the
 });
 
 it("sends the report the person corrected, with one key for every try", async () => {
-  const report: ProblemReport = { via: "room", id: "room-1", room: "203", problem: "Aircon is broken", priority: "normal" };
+  const report: ProblemReport = { via: "room", id: "room-1", room: "203", problem: "Aircon is broken", priority: null };
   reply = () => Response.json({ error: "Unable to create the work order." }, { status: 409 });
   render(<ReportCard report={report} />);
   fireEvent.change(screen.getByLabelText("What is wrong"), { target: { value: "Aircon leaks on the bed" } });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send report" }).disabled).toBe(true);
+  expect(screen.queryByText(/blocks the room/)).toBeNull();
   fireEvent.click(screen.getByLabelText("Unsafe or unusable"));
   expect(screen.getByText(/blocks the room/)).toBeTruthy();
   press("Send report");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ArrowUp, Banknote, BedDouble, Bell, BellOff, Car, ClipboardCheck, Clock, KeyRound, LogOut, Package, Repeat, RotateCcw, Send, ShieldAlert, Sparkles, SprayCan, StickyNote, Tag, TrendingUp, UserCheck, Wrench, X } from "lucide-react";
 import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
@@ -34,6 +34,10 @@ const COMPACT_WIDTH = 700;
 
 type Entry = { id: number } & ({ kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer } | { kind: "failed"; question: string; problem: string });
 
+const hello = () => {
+  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", hourCycle: "h23" }).format(new Date()));
+  return hour < 5 || hour >= 18 ? "Good evening." : hour < 12 ? "Good morning." : "Good afternoon.";
+};
 const heading = (count: number) => count === 1 ? "1 thing needs you today" : `${count} things need you today`;
 const asTurn = ({ fact, context, next, at }: AttentionItem): Answer => ({ question: `Tell me about this: ${fact}`, text: `${fact}. ${context}. ${next}`.slice(0, ASK_ANSWER_MAX), read: [], failed: [], at });
 
@@ -46,11 +50,17 @@ function Todo({ items, isOpened, onPick }: { items: AttentionItem[]; isOpened: (
   })}</ul>;
 }
 
-function AskForm({ field, value, busy, onType, onSend, className, children }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void; className: string; children?: ReactNode }) {
+/** What HAVEN AI says, on the left with its mark. Buttons go under the bubble, like quick replies. */
+function Says({ children, below, note }: { children: ReactNode; below?: ReactNode; note?: string }) {
+  return <div className="ab-says"><span className="ab-mark" aria-hidden="true"><Sparkles size={14} /></span>
+    <div><div className="ab-bubble">{children}</div>{below}{note && <small>{note}</small>}</div></div>;
+}
+
+function AskForm({ field, value, busy, placeholder, onType, onSend, className }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; placeholder: string; onType: (value: string) => void; onSend: () => void; className: string }) {
   function submit(event: FormEvent) { event.preventDefault(); onSend(); }
   return <form className={className} onSubmit={submit} noValidate>
-    <input ref={field} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder="How can I help you?" onChange={event => onType(event.target.value)} />
-    <button type="submit" className="ab-send" aria-label="Send" disabled={busy || value.trim().length < 3}><ArrowUp size={18} aria-hidden="true" /></button>{children}</form>;
+    <input ref={field} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder={placeholder} onChange={event => onType(event.target.value)} />
+    <button type="submit" className="ab-send" aria-label="Send" disabled={busy || value.trim().length < 3}><ArrowUp size={18} aria-hidden="true" /></button></form>;
 }
 
 /**
@@ -109,6 +119,13 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
     if (open && box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
   }, [open, log.length, pending]);
 
+  // The person types where the newest message is. A phone waits for a tap, so its keyboard does not cover the list.
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (!open || compact || !input) return;
+    input.focus({ preventScroll: true }); input.setSelectionRange(input.value.length, input.value.length);
+  }, [open, compact]);
+
   function show() {
     if (open) return;
     setGreeting(false); setOpen(true); attention.notice(); attention.refresh();
@@ -137,25 +154,27 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
   function itemEntry({ item }: { item: AttentionItem }) {
     const until = attention.laterUntil(item), current = data?.items.find(entry => entry.id === item.id);
     const finished = Boolean(data) && data!.at > item.at && !current && !data!.missed.length;
-    return <div className="ab-answer"><h3>{item.fact}</h3><p>{item.context}</p>
-      <dl>{item.lines.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+    const buttons = until ? null
+      : <ActionButtons actions={finished ? [] : item.actions ?? []}>{!finished && <>{openButton(item.place, !item.actions?.length)}<button type="button" onClick={() => attention.remindLater(item)}>Remind me later</button></>}</ActionButtons>;
+    return <Says below={buttons} note={`${item.source}, ${timeOf(item.at)}`}><p>{item.context}.</p>
+      <dl>{item.lines.map(([name, value], index) => <div key={index}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {finished ? <p role="status">Done. This is no longer on your list.</p> : <p>{item.next}</p>}
-      {until ? <p role="status">Hidden until {timeOf(new Date(until).toISOString())}. <button type="button" className="ab-text" onClick={() => attention.undoLater(item)}>Undo</button></p>
-        : <ActionButtons actions={finished ? [] : item.actions ?? []}>{!finished && <>{openButton(item.place, !item.actions?.length)}<button type="button" onClick={() => attention.remindLater(item)}>Remind me later</button></>}</ActionButtons>}
-      <small>From {item.source}, read at {timeOf(item.at)}</small></div>;
+      {until && <p role="status">Hidden until {timeOf(new Date(until).toISOString())}. <button type="button" className="ab-text" onClick={() => attention.undoLater(item)}>Undo</button></p>}</Says>;
   }
   function answerEntry({ answer }: { answer: Answer }) {
     const names = answer.read.flatMap(tool => ASK_RECORDS[tool]?.name ?? []), failed = answer.failed.flatMap(tool => ASK_RECORDS[tool]?.name ?? []);
     const offer = answer.offer, places = [...new Set([...offer?.pages ?? [], ...answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? [])])].slice(0, 2);
-    return <div className="ab-answer"><div className="ab-text-body"><AiMarkdown text={answer.text} /></div>
-      {failed.length > 0 && <p role="note"><b>Could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}
-      {offer?.report && <ReportCard report={offer.report} />}
-      {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}
-      <small>{names.length ? `From ${names.join(", ")}, read at ${timeOf(answer.at)}. ` : offer?.report || offer?.actions.length || offer?.pages.length ? "" : "No hotel records were read for this answer. "}Written by AI. Check important decisions in HAVEN.</small></div>;
+    const below = <>{offer?.report && <ReportCard report={offer.report} />}
+      {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}</>;
+    const offered = offer?.report || offer?.actions.length || offer?.pages.length;
+    return <Says below={below} note={names.length ? `${names.join(", ")}, ${timeOf(answer.at)}` : offered ? undefined : "No hotel records were read for this answer."}>
+      <AiMarkdown text={answer.text} />
+      {failed.length > 0 && <p role="note"><b>I could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}</Says>;
   }
 
   const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));
-  const suggestions = pending ? [] : SUGGESTIONS[role].filter(question => !asked.has(question));
+  // After an item, its own buttons are the next step.
+  const suggestions = pending || log.at(-1)?.kind === "item" ? [] : SUGGESTIONS[role].filter(question => !asked.has(question));
   const missed = data?.missed ?? [];
   const mark = <span className="ab-mark" data-new={(hasNew && !open) || undefined}><Sparkles size={18} aria-hidden="true" /></span>;
   const label = open ? "Close HAVEN AI" : hasNew ? `Open HAVEN AI. ${heading(waiting)}` : "Open HAVEN AI";
@@ -167,26 +186,27 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
       ? <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{open ? <X size={22} aria-hidden="true" /> : mark}</button>
       : <div className="ab-bar" onFocus={event => { if (event.target === field.current && text) show(); }} onClick={event => { if (event.target === field.current) show(); }}>
         <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{mark}</button>
-        <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} onType={value => { setText(value); show(); }} onSend={() => void ask(text)}>
-          {open && <button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button>}</AskForm></div>}
+        {open ? <p className="ab-title">HAVEN AI<button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button></p>
+          : <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="How can I help you?" onType={value => { setText(value); show(); }} onSend={() => void ask(text)} />}</div>}
     {greeting && !open && waiting > 0 && <section className="ab-panel ab-greeting" role="status" aria-label="HAVEN AI summary">
       <header><h2>{heading(waiting)}</h2><button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></header>
       <Todo items={items.slice(0, SUMMARY_MAX)} isOpened={attention.isOpened} onPick={pick} />
       {waiting > SUMMARY_MAX && <button type="button" className="ab-text" onClick={show}>See {waiting - SUMMARY_MAX} more</button>}</section>}
     {open && <section className="ab-panel ab-talk" aria-label="HAVEN AI">
       <div ref={talk} className="ab-log" aria-live="polite" tabIndex={0} role="group" aria-label="Conversation">
-        <div className="ab-first">
+        <Says><p>{hello()}</p>
           <h2>{data === undefined ? "Checking what needs you" : data === null ? "Your list could not be checked" : waiting ? heading(waiting) : missed.length ? "Nothing found in the records that were read" : "Nothing needs you right now"}</h2>
           <Todo items={items} isOpened={attention.isOpened} onPick={pick} />
           {data === null && <p>HAVEN could not read the records. This does not mean all is clear. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}
-          {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}</div>
+          {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}</Says>
         {log.map((entry, index) => <article key={entry.id} ref={!pending && index === log.length - 1 ? last : undefined}>
-          <p className="ab-question">{entry.kind === "item" ? entry.item.fact : entry.kind === "answer" ? entry.answer.question : entry.question}</p>
+          <p className="ab-question">{entry.kind === "item" ? `Help me with this: ${entry.item.fact}` : entry.kind === "answer" ? entry.answer.question : entry.question}</p>
           {entry.kind === "item" ? itemEntry(entry) : entry.kind === "answer" ? answerEntry(entry)
-            : <div className="ab-answer"><p role="alert">{entry.problem} Your list and all hotel pages still work.</p><div className="ab-actions"><button type="button" disabled={Boolean(pending)} onClick={() => void ask(entry.question)}>Ask again</button></div></div>}</article>)}
-        {pending && <article ref={last}><p className="ab-question">{pending}</p><p className="ab-wait"><i /><i /><i />Checking HAVEN&apos;s records</p></article>}
+            : <Says below={<div className="ab-actions"><button type="button" disabled={Boolean(pending)} onClick={() => void ask(entry.question)}>Ask again</button></div>}><p role="alert">{entry.problem} Your list and all hotel pages still work.</p></Says>}</article>)}
+        {pending && <article ref={last}><p className="ab-question">{pending}</p><Says><p className="ab-wait"><i /><i /><i /><span className="sr-only">Checking HAVEN&apos;s records</span></p></Says></article>}
         {suggestions.length > 0 && <div className="ab-suggest">{suggestions.map(question => <button key={question} type="button" onClick={() => void ask(question)}>{question}</button>)}</div>}</div>
-      {compact && <AskForm className="ab-form ab-foot" field={field} value={text} busy={Boolean(pending)} onType={setText} onSend={() => void ask(text)} />}</section>}
+      <div className="ab-foot"><AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="Type a message" onType={setText} onSend={() => void ask(text)} />
+        <small>AI can make mistakes. Check important decisions in HAVEN.</small></div></section>}
     </div>
   </div>;
 }

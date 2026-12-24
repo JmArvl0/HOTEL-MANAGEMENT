@@ -7,6 +7,7 @@ import { AI_SAVED_EVENT, fetchPublic, readResponse } from "@/lib/client-errors";
 
 /** Two at a time, so the first record comes first. The next one appears when a step is done. */
 const SHOWN = 2;
+const nameOf = (action: HavenAction) => action.shown ?? action.label;
 const URGENCY: Record<ReportPriority, string> = { normal: "Can wait", high: "Today", urgent: "Unsafe or unusable" };
 
 /** Sends one confirmed step. `sure` is false when HAVEN cannot tell if it was saved, so it must not be sent again blindly. */
@@ -39,7 +40,7 @@ function ConfirmCard({ action, onDone, onCancel }: { action: HavenAction; onDone
   const title = useRef<HTMLElement>(null), id = useId(), asks = needsReason(action);
   useEffect(() => { title.current?.focus(); }, []);
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
-    <b id={id} ref={title} tabIndex={-1}>{action.label}?</b><p>{action.effect}</p>
+    <b id={id} ref={title} tabIndex={-1}>{nameOf(action)}?</b><p>{action.effect}</p>
     {asks && <label>Reason<input value={reason} maxLength={500} disabled={busy} onChange={event => setReason(event.target.value)} /></label>}
     {problem && <p role="alert">{problem}</p>}
     <div className="ab-actions">
@@ -51,9 +52,9 @@ function ConfirmCard({ action, onDone, onCancel }: { action: HavenAction; onDone
 export function ActionButtons({ actions, children }: { actions: HavenAction[]; children?: ReactNode }) {
   const [asking, setAsking] = useState<HavenAction | null>(null), [done, setDone] = useState<HavenAction[]>([]);
   const left = actions.filter(action => !done.some(item => item.id === action.id)).slice(0, SHOWN);
-  return <>{done.map(action => <Done key={action.id}>{action.label}. {doneText(action)}</Done>)}
+  return <>{done.map(action => <Done key={action.id}>{nameOf(action)}. {doneText(action)}</Done>)}
     {asking ? <ConfirmCard key={`${asking.kind}:${asking.id}`} action={asking} onCancel={() => setAsking(null)} onDone={() => { setDone(list => [...list, asking]); setAsking(null); }} />
-      : (left.length > 0 || children) && <div className="ab-actions">{left.map((action, index) => <button key={`${action.kind}:${action.id}`} type="button" className={index ? undefined : "ab-main"} onClick={() => setAsking(action)}>{action.label}</button>)}{children}</div>}</>;
+      : (left.length > 0 || children) && <div className="ab-actions">{left.map((action, index) => <button key={`${action.kind}:${action.id}`} type="button" className={index ? undefined : "ab-main"} onClick={() => setAsking(action)}>{nameOf(action)}</button>)}{children}</div>}</>;
 }
 
 /** A repair report drafted from the person's words. They can change it, and nothing is sent until they press Send. */
@@ -66,9 +67,9 @@ export function ReportCard({ report }: { report: ProblemReport }) {
     <b id={id}><Wrench size={18} aria-hidden="true" />Report a problem in room {report.room}</b>
     <label>What is wrong<textarea rows={3} value={draft.problem} maxLength={REPORT_MAX} disabled={busy} onChange={event => setDraft({ ...draft, problem: event.target.value })} /></label>
     <fieldset disabled={busy}><legend>How soon</legend>{REPORT_PRIORITIES.map(value => <label key={value}><input type="radio" name={id} checked={draft.priority === value} onChange={() => setDraft({ ...draft, priority: value })} />{URGENCY[value]}</label>)}</fieldset>
-    {draft.priority !== "normal" && <p>HAVEN blocks the room until it is fixed.</p>}
+    {(draft.priority === "high" || draft.priority === "urgent") && <p>HAVEN blocks the room until it is fixed.</p>}
     {problem && <p role="alert">{problem}</p>}
     {/* The same key goes with every try, so a second press never makes a second report. */}
-    <div className="ab-actions"><button type="button" className="ab-main" disabled={busy || draft.problem.trim().length < REASON_MIN} onClick={() => void run(reportRequest(draft, key), () => setState("sent"))}>{busy ? "Sending" : unsure ? "Check and send again" : "Send report"}</button>
+    <div className="ab-actions"><button type="button" className="ab-main" disabled={busy || !draft.priority || draft.problem.trim().length < REASON_MIN} onClick={() => void run(reportRequest(draft, key), () => setState("sent"))}>{busy ? "Sending" : unsure ? "Check and send again" : "Send report"}</button>
       <button type="button" disabled={busy} onClick={() => setState("closed")}>Cancel</button></div></div>;
 }

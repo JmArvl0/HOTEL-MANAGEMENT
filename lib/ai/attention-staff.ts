@@ -35,6 +35,8 @@ function list() {
 interface DeskRequest { id: string; room: string | null; text: string }
 export interface DeskRequests { toReview: number; reviewLate: number; own: number; ownLate: number; batches: DeskRequest[]; ownList: (DeskRequest & { started: boolean })[] }
 const requestRoom = ({ room }: DeskRequest) => room ? `room ${room}` : "a guest without a room";
+/** Several guests can be without a room, so on screen their buttons say what each one asked for. */
+const requestLabel = ({ room, text }: DeskRequest, label: string, short: string) => room ? { label } : { label, shown: `${short}: ${text.length > 60 ? `${text.slice(0, 59).trimEnd()}…` : text}` };
 /** The button names the room. What the guest wrote is only in the lines above it. */
 const requestLine = (request: DeskRequest): [string, string] => [request.room ? `Room ${request.room}` : "No room yet", request.text];
 export interface DeskSources { today: Read<FrontDeskToday>; requests: Read<DeskRequests>; rides: Read<number>; cash: Read<{ openedOn: string | null; mine: boolean }> }
@@ -53,7 +55,7 @@ export function frontDeskItems({ today, requests, rides, cash }: DeskSources): B
     const overdue = departures.filter(row => row.overdue);
     if (overdue.length) out.add(at, {
       id: "checkout", mark: marks(overdue), tone: "bad", verb: "Check out", place, source,
-      fact: plural(overdue.length, "guest is past checkout", "guests are past checkout"), context: "Due to leave before today",
+      fact: plural(overdue.length, "guest is past checkout", "guests are past checkout"), context: `${overdue.length === 1 && overdue[0].roomNumber ? `Room ${overdue[0].roomNumber}, due` : "Due"} to leave before today`,
       lines: overdue.slice(0, SHOWN).map(row => [row.guestName, row.roomNumber ? `Room ${row.roomNumber}` : "No room number"]),
       next: "Ask if they are staying longer. Extend the stay, or settle the bill and check them out.",
     });
@@ -111,8 +113,8 @@ export function frontDeskItems({ today, requests, rides, cash }: DeskSources): B
       fact: plural(toReview, "guest request to review", "guest requests to review"), context: reviewLate ? `${count(reviewLate)} past due` : "No one can start until you do",
       lines: batches.length ? batches.slice(0, SHOWN).map(requestLine) : [["Waiting for review", count(toReview)], ["Past due", count(reviewLate)]], next: "Approve or decline the one that has waited longest.",
       actions: batches.slice(0, SHOWN).flatMap((batch): HavenAction[] => [
-        { kind: "request-approve", id: batch.id, label: `Approve the request for ${requestRoom(batch)}`, effect: `Approves everything in it: ${batch.text}. The team can start and the guest is told.` },
-        { kind: "request-decline", id: batch.id, label: `Decline the request for ${requestRoom(batch)}`, effect: "The guest gets your reason, so write it for them." },
+        { kind: "request-approve", id: batch.id, ...requestLabel(batch, `Approve the request for ${requestRoom(batch)}`, "Approve"), effect: `Approves everything in it: ${batch.text}. The team can start and the guest is told.` },
+        { kind: "request-decline", id: batch.id, ...requestLabel(batch, `Decline the request for ${requestRoom(batch)}`, "Decline"), effect: "The guest gets your reason, so write it for them." },
       ]),
     });
     if (own) out.add(work.at, {
@@ -120,8 +122,8 @@ export function frontDeskItems({ today, requests, rides, cash }: DeskSources): B
       fact: plural(own, "guest request for Front Desk", "guest requests for Front Desk"), context: ownLate ? `${count(ownLate)} past due` : "Approved and not finished",
       lines: ownList.length ? ownList.slice(0, SHOWN).map(requestLine) : [["To finish", count(own)], ["Past due", count(ownLate)]], next: "Finish the request, then mark it done.",
       actions: ownList.slice(0, SHOWN).map((request): HavenAction => request.started
-        ? { kind: "request-done", id: request.id, label: `Mark the request for ${requestRoom(request)} as done`, effect: "The guest request closes." }
-        : { kind: "request-start", id: request.id, label: `Start the request for ${requestRoom(request)}`, effect: "Your team sees that you are on it." }),
+        ? { kind: "request-done", id: request.id, ...requestLabel(request, `Mark the request for ${requestRoom(request)} as done`, "Mark as done"), effect: "The guest request closes." }
+        : { kind: "request-start", id: request.id, ...requestLabel(request, `Start the request for ${requestRoom(request)}`, "Start"), effect: "Your team sees that you are on it." }),
     });
   }
   const trips = out.from("Rides to confirm", rides);
