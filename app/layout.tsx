@@ -21,8 +21,9 @@ import "./ui-primitives.css";
 
 
 
-const inter = localFont({ src: "./fonts/Inter-Variable.ttf", weight: "100 900", display: "swap", variable: "--font-sans", adjustFontFallback: "Arial" });
-const playfair = localFont({ src: "./fonts/PlayfairDisplay-Variable.ttf", weight: "400 900", display: "swap", variable: "--font-display", adjustFontFallback: "Times New Roman" });
+// Smaller Latin copies for the browser. The TTF originals stay for the PDF documents.
+const inter = localFont({ src: "./fonts/Inter-Variable.woff2", weight: "100 900", display: "swap", variable: "--font-sans", adjustFontFallback: "Arial" });
+const playfair = localFont({ src: "./fonts/HavenDisplay-Variable.woff2", weight: "400 900", display: "swap", variable: "--font-display", adjustFontFallback: "Times New Roman" });
 
 export const metadata: Metadata = { title: "Haven Hotel Management", description: "Thoughtful stays, seamlessly managed.", icons: { icon: "/haven-logo-small.png", apple: "/haven-logo-small.png" } };
 export const viewport = {

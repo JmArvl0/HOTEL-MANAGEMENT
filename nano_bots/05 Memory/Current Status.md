@@ -1,5 +1,12 @@
 # Current Status
 
+## Guest speed and security, first part (2026-12-24)
+
+Branch `guest-speed-security`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Fonts per page drop from 581 KB to 238 KB
+(Latin WOFF2 copies; the PDFs still read the TTFs), Change password allows 10 attempts per 15 minutes for every role, and the site no longer
+sends the Next.js header. Full tests (4,382), types and build passed. Still open from the Guest QA report (https://claude.ai/artifact/A3uxdBFnLc73B9xxamH4Tm):
+booking change without a price first, the 404 page, notification times, the report-only Content Security Policy, and a signed-in live check.
+
 ## HAVEN AI can confirm steps and draft reports (2026-12-24)
 
 Branch `haven-ai-actions`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Staff can confirm a step or send a problem report

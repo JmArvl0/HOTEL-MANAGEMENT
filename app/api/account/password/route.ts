@@ -1,9 +1,14 @@
 import { publicJson } from "@/lib/server-errors";
 import { validationBody } from "@/lib/errors";
+import { authRequestBudget } from "@/lib/auth-request-budget";
 import { newPasswordSchema, confirmPasswordSchema } from "@/lib/input-validation";
 import{getServerSession}from"next-auth";import bcrypt from"bcryptjs";import{z}from"zod";import{authOptions}from"@/lib/auth";import{supabase}from"@/lib/supabase";
 const schema=z.object({currentPassword:z.string().min(1).max(128),newPassword:newPasswordSchema,confirmPassword: confirmPasswordSchema}).refine((value)=>value.newPassword===value.confirmPassword,{message:"Please enter the same new password in both fields.",path:["confirmPassword"]});
 export async function PATCH(request:Request){const session=await getServerSession(authOptions);if(!session||session.user.disabled)return publicJson({error:"Please sign in to continue."},{status:401});if(!supabase)return publicJson({error:"This service is temporarily unavailable. Please try again shortly."},{status:503});try{const parsed=schema.safeParse(await request.json().catch(()=>null));if(!parsed.success)return publicJson(validationBody(parsed.error, { error:parsed.error.issues[0]?.message??"Please check the password requirements." }),{status:400});const{data:account,error}=await supabase.from("user_accounts").select("password_hash,active,auth_version,recovery_required").eq("id",session.user.id).single();if(error||!account?.active||account.recovery_required)return publicJson({error:"Account is unavailable."},{status:403});
+  // Same limit as signing in, counted for this account, so a signed-in device cannot be used to guess the password.
+  const budget = await authRequestBudget("login", `password-change:${session.user.id}`, request.headers);
+  if (budget === "limited") return publicJson({ error: "Too many password attempts. Try again in 15 minutes." }, { status: 429 });
+  if (budget !== "allowed") return publicJson({ error: "This service is temporarily unavailable. Please try again shortly." }, { status: 503 });
   if (!account.password_hash || !(await bcrypt.compare(parsed.data.currentPassword, account.password_hash))) {
     const message = "Current password is incorrect.";
     return publicJson({ error: message, fields: { currentPassword: message } }, { status: 400 });
