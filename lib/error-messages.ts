@@ -1116,6 +1116,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "The email provider did not return a delivery receipt.": "The email provider did not return a delivery receipt.",
   "The end date cannot be before the start date.": "The end date cannot be before the start date.",
   "The exception exceeds remaining settled payment.": "The exception exceeds remaining settled payment.",
+  "Another approved refund for this booking has not been paid yet. Together they are more than the deposit left. Check the refund list first.": "Another approved refund for this booking has not been paid yet. Together they are more than the deposit left. Check the refund list first.",
   "The exception exceeds the remaining settled payment.": "The exception exceeds the remaining settled payment.",
   "The exception has changed. Refresh and try again.": "The exception has changed. Refresh and try again.",
   "The file could not be prepared. Try again.": "The file could not be prepared. Try again.",

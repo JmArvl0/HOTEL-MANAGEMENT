@@ -94,8 +94,7 @@ export async function GET(request: Request) {
           check_in: string; check_out: string; status: string }>;
         requester: Person; escalator: Person; reviewer: Person; executor: Person;
       };
-      const [rows, timeZone] = await Promise.all([
-        readAllRows<Case>(() => db.from("manager_approval_requests").select(`
+      const cases = () => db.from("manager_approval_requests").select(`
           id,request_type,related_entity_type,related_entity_id,reservation_id,department,severity,reason,
           requested_action,normal_policy_result,requested_by,requested_at,status,reviewed_by,reviewed_at,
           decision_reason,execution_status,executed_by,executed_at,guest_accepted_at,version,authority_level,
@@ -103,9 +102,15 @@ export async function GET(request: Request) {
           stay:reservations!reservation_id(confirmation_number,guest_name,room_type,room_number,check_in,check_out,status),
           requester:user_accounts!requested_by(name),escalator:user_accounts!owner_escalated_by(name),
           reviewer:user_accounts!owner_reviewed_by(name),executor:user_accounts!executed_by(name)
-        `).eq("authority_level", "owner")),
+        `);
+      // Also the credits a Manager approved that still wait: the Owner can apply those too.
+      const [owned, credits, timeZone] = await Promise.all([
+        readAllRows<Case>(() => cases().eq("authority_level", "owner")),
+        readAllRows<Case>(() => cases().eq("authority_level", "manager").eq("request_type", "guest_compensation")
+          .eq("status", "approved").eq("execution_status", "awaiting_execution")),
         getBookingTimezone(),
       ]);
+      const rows = [...owned, ...credits];
       const items = rows.map(({ stay: reservation, requester, escalator, reviewer, executor, ...row }) => {
         const stay = one(reservation);
         return {

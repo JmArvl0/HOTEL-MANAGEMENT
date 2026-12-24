@@ -33,6 +33,7 @@ export function ownerRpcFailure(error: { message: string }, fallback: string) {
     UPGRADE_ROOM_UNAVAILABLE: "No safe upgrade room is currently available.",
     MODIFICATION_INVENTORY_UNAVAILABLE: "The requested stay cannot be supported by current inventory.",
     REFUND_EXCEPTION_EXCEEDS_SETTLED_PAYMENT: "The exception exceeds remaining settled payment.",
+    REFUND_ALREADY_APPROVED: "Another approved refund for this booking has not been paid yet. Together they are more than the deposit left. Check the refund list first.",
     COMPENSATION_EXCEEDS_FOLIO: "The compensation exceeds the current folio obligation."
   };
   const key = Object.keys(messages).find((value) => error.message.includes(value));

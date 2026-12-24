@@ -2198,7 +2198,14 @@ Late checkout checks the assignment
 conflict, compensation ≤ folio, refund exception ≤ settled deposit. **Execution is separated from
 approval**: the front desk (`front_desk_execute_manager_approval`) executes the approved operational
 exception, accounting executes the financial one (`accounting_execute_manager_financial_approval`,
-guest compensation as a credit). High/critical exceptions can be **escalated to Owner**
+guest compensation as a credit). **Compensation above the Manager limit** (`manager_correction_limit`,
+migration `20261224060000_manager_approval_gaps`, not applied yet) cannot be approved by a Manager
+(`MANAGER_CORRECTION_LIMIT_EXCEEDED`). The Manager sends it to the Owner whatever its severity, and the
+Owner approves it and applies the credit in Haven Decisions. The limit is checked per request.
+Rejecting a guest escalation sets it to `resolved` and keeps the reason in `manager_resolution`, which staff
+see on the guest request; they can escalate it again. A refund exception also subtracts refund exceptions
+that are approved but not paid (`REFUND_ALREADY_APPROVED`); the waiting policy refund is not subtracted.
+High/critical exceptions can be **escalated to Owner**
 (`escalate_manager_approval_to_owner`), after which only an Owner re-read as `owner` can review them
 (`review_owner_exception` → delegates to `review_manager_approval` then stamps the owner review).
 
@@ -3028,7 +3035,9 @@ history. Date filters use hotel-local escalation or review dates respectively.
 
 The Owner uses the existing versioned review endpoint for one request at a
 time. Approval can record guest coordination or create a pending refund
-request. The screen exposes no payment, credit or room execution controls.
+request. The one thing carried out here is an approved guest compensation credit: every credit that is
+approved and waiting is listed under Awaiting execution, also one approved by a Manager, and the Owner can
+apply it to the bill. The screen exposes no payment, refund or room execution controls.
 Failed refreshes keep the prior snapshot read-only. A changed or uncertain
 decision requires a refresh before retrying. Loss of access clears the data.
 

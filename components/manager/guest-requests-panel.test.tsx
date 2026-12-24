@@ -95,6 +95,14 @@ describe("GuestRequestsPanel render layer", () => {
       { severity: "high", reason: "Need help with this delivery." }));
   });
 
+  it("shows staff the Manager's answer after an escalation closes and lets them escalate again", async () => {
+    mockFetch([submission({ approval_status: "approved", escalation_status: "resolved", manager_resolution: "Offer another room first" })], []);
+    render(<GuestRequestsPanel role="housekeeping" onEscalate={vi.fn()} />);
+    expect(await screen.findByText(/Offer another room first/)).toBeTruthy();
+    expect(screen.queryByText("Escalated to Manager")).toBeNull();
+    expect(screen.getByRole("button", { name: "Escalate" })).toBeTruthy();
+  });
+
   it("makes stock accessible from the empty state", async () => {
     mockFetch([], [stock()]);
     render(<GuestRequestsPanel role="manager" />);

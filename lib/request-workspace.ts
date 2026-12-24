@@ -11,6 +11,7 @@ export type StaffRequest = RequestBatchItem & {
   severity?: string | null;
   escalation_status?: string | null;
   escalated_at?: string | null;
+  manager_resolution?: string | null;
   completed_at?: string | null;
   due_at?: string | null;
   /** When the hotel counts it late: its due time, or the policy's limit. Set by the server. */

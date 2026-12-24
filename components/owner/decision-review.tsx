@@ -5,7 +5,7 @@ import { approvalLabel } from "@/lib/approval-workflow";
 import { formatDetail, waitingSince } from "@/lib/approval-display";
 import { afterAuthorization, type DecisionRow } from "@/lib/owner-decisions";
 
-export type OwnerDecision = { row: DecisionRow; command: "approve" | "reject" };
+export type OwnerDecision = { row: DecisionRow; command: "approve" | "reject" | "financial-execute" };
 
 export function DecisionSummary({ row, zone }: { row: DecisionRow; zone: string }) {
   return <div className="ap-detail hd-summary">
@@ -35,11 +35,14 @@ export function DecisionReview({ row, now, zone, disabled, decide }: {
       {item.current_room && <span>Room {item.current_room}</span>}
       {item.reservation_status && <span>{approvalLabel(item.reservation_status)}</span>}
     </div>
-    <section className="hd-why">
+    {item.owner_escalated_at || pending ? <section className="hd-why">
       <h3>Why this was escalated{item.escalator_name && " · " + item.escalator_name}</h3>
       <p>{item.owner_escalation_reason || "Escalation reason not recorded"}</p>
       <small>{item.requester_name || "Original request"} · {item.reason || "Original reason not recorded"}</small>
-    </section>
+    </section> : <section className="hd-why">
+      <h3>Approved by the Manager</h3>
+      <p>{item.reason || "Original reason not recorded"}</p>
+    </section>}
     <DecisionSummary row={row} zone={zone}/>
     {policy && <details className="ap-policy"><summary>Policy at request</summary><p>{policy}</p></details>}
     {pending ? <section className="hd-verdict">
@@ -55,6 +58,8 @@ export function DecisionReview({ row, now, zone, disabled, decide }: {
     </section> : <section className="hd-verdict">
       <h3><CheckCircle2 size={16} aria-hidden="true"/>{row.awaiting ? "Authorized · " + row.step : row.step}</h3>
       <p>{item.decision_reason || "Decision reason not recorded"}</p>
+      {row.canApplyCredit && <div className="si-actions"><button className="si-button primary" disabled={disabled}
+        onClick={() => decide({ row, command: "financial-execute" })}>Apply credit to the bill</button></div>}
     </section>}
     <Timeline row={row} timeZone={zone}/>
   </article>;

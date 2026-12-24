@@ -55,6 +55,27 @@ describe("Haven Decisions", () => {
     expect(screen.queryByRole("button", { name: "Authorize exception" })).toBeNull();
   });
 
+  it("applies an approved credit once, also one that only the Manager had approved", async () => {
+    const credit = { ...item, request_type: "guest_compensation", authority_level: "manager", owner_escalated_at: null,
+      status: "approved", execution_status: "awaiting_execution", reviewed_at: "2026-12-21T01:30:00Z", requested_action: { amount: 2000 } };
+    const refresh = vi.fn();
+    render(view(snapshot([credit]), refresh));
+    fireEvent.click(button(/Awaiting execution/));
+    expect(screen.getByText("Approved by the Manager")).toBeTruthy();
+    fireEvent.click(button("Apply credit to the bill"));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText("₱2,000.00")).toBeTruthy();
+    expect(dialog.queryByRole("textbox")).toBeNull();
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ data: { status: "executed", folioBalance: 1000 } }));
+    const submit = dialog.getByRole("button", { name: "Apply credit" });
+    fireEvent.click(submit);
+    fireEvent.click(submit);
+    await screen.findByText(/Credit applied\. Bill balance ₱1,000\.00/);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith("/api/manager/approvals/case/financial-execute", { method: "POST" });
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it("preserves the reason on validation failure and blocks an unconfirmed retry", async () => {
     render(view());
     const { dialog, reason, submit } = open("Reject");

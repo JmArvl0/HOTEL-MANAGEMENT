@@ -134,11 +134,13 @@ export function ApprovalContext({ row, decide, disabled }: {
   const policy = formatDetail(item.normal_policy_result);
   const reason = item.reason || "No reason supplied";
   const next = owner ? "Only the Owner can decide this request."
+    : review && row.overLimit ? "This credit is above your limit of " + cashMoney(item.manager_limit) + ". The Owner must decide it and apply it."
     : review ? "Approval authorizes the request. Any required operational or financial action is separate."
     : pending ? "The Manager will review this request."
     : command === "record-acceptance" ? "Confirm the guest agreed to the extra charge. Recording acceptance posts it to the folio."
     : command === "execute" ? "Front Desk must apply this approved change. Current conditions will be checked again."
     : command === "financial-execute" ? "Confirm the credit before applying it to the guest folio."
+    : row.step === "With Owner" ? "Approved, but this credit is above your limit of " + cashMoney(item.manager_limit) + ". The Owner must apply it."
     : item.execution_status === "awaiting_execution" ? "Approved. The responsible team still needs to complete the action." : "";
   return <article className="si-box si-body ap-detail" aria-label="Request details">
     <header className="si-record">
@@ -160,8 +162,8 @@ export function ApprovalContext({ row, decide, disabled }: {
       <h3>{row.step}</h3><p>{next}</p>
       {(review || command) && <div className="si-actions">
         {review && <>
-          {!row.missingSnapshot && <button className="si-button primary" disabled={disabled} onClick={() => decide("approve")}>Approve {row.type === "room_upgrade" ? "upgrade" : row.type === "late_checkout" ? "late checkout" : "request"}</button>}
-          {row.urgent && <button className="si-button" disabled={disabled} onClick={() => decide("escalate-owner")}>Escalate to Owner</button>}
+          {!row.missingSnapshot && !row.overLimit && <button className="si-button primary" disabled={disabled} onClick={() => decide("approve")}>Approve {row.type === "room_upgrade" ? "upgrade" : row.type === "late_checkout" ? "late checkout" : "request"}</button>}
+          {row.canEscalate && <button className={"si-button" + (row.overLimit ? " primary" : "")} disabled={disabled} onClick={() => decide("escalate-owner")}>{row.overLimit ? "Send to Owner" : "Escalate to Owner"}</button>}
           <button className="si-button danger" disabled={disabled} onClick={() => decide("reject")}>Reject</button>
         </>}
         {command && <button className="si-button primary" disabled={disabled} onClick={() => decide(command)}>{row.action}</button>}

@@ -96,7 +96,8 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
               {showStock && open && item.inventory_item_id && <StockHint line={line} loading={stockLoading} />}
             </div>
             {blocked && <small data-tone="out">Restock this item before marking it complete.</small>}
-            {item.escalation_status === "escalated" && <small data-tone="low">Escalated to Manager</small>}
+            {item.escalation_status === "escalated" ? <small data-tone="low">Escalated to Manager</small>
+              : item.manager_resolution && <small>Manager’s answer: {item.manager_resolution}</small>}
             {(work || escalate) && <div className="rq-actions">
               {work && item.status === "open" && <button type="button" className="rq-button" disabled={disabled}
                 onClick={() => progress(item, "start")}>{saving === item.id + "-start" ? "Starting…" : "Start"}</button>}

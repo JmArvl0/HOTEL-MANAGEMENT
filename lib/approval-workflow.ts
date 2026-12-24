@@ -46,7 +46,11 @@ export function approvalRow(item: RecordItem, role: Role, actorId: string) {
   const missingSnapshot = (roomChange && !financials) || (type === "stay_extension" && !extension);
   const pending = item.status === "pending";
   const owner = pending && item.authority_level === "owner";
+  // Set only on the Manager's list. Above it, the Owner decides and applies the credit.
+  const overLimit = type === "guest_compensation" && item.manager_limit != null
+    && Number(proposal.amount) > Number(item.manager_limit);
   const review = pending && !owner && canReviewManagerApprovals(role) && item.requested_by !== actorId;
+  const canEscalate = review && (overLimit || item.severity === "critical" || item.severity === "high");
   const urgent = pending && (item.severity === "critical" || item.severity === "high");
   const escalation = approvalKind(type) === "escalation";
   const awaiting = item.status === "approved" && item.execution_status === "awaiting_execution";
@@ -54,14 +58,14 @@ export function approvalRow(item: RecordItem, role: Role, actorId: string) {
   const acceptance = operational && type === "room_upgrade" && financials?.responsibility === "guest"
     && financialDifference(financials) > 0 && !item.guest_accepted_at;
   const execute = operational && canExecuteManagerApproval(role);
-  const credit = awaiting && type === "guest_compensation" && canExecuteManagerFinancialApproval(role);
+  const credit = awaiting && type === "guest_compensation" && !overLimit && canExecuteManagerFinancialApproval(role);
   const completed = item.status === "approved" && (item.execution_status === "executed" || item.execution_status === "not_required");
   const command: ApprovalCommand | undefined = execute ? acceptance ? "record-acceptance" : "execute"
     : credit ? "financial-execute" : undefined;
   const step = owner ? "Awaiting Owner" : review ? "Needs review" : pending ? "Awaiting Manager"
     : completed ? "Completed" : acceptance ? "Guest acceptance needed"
     : operational ? execute ? "Ready to execute" : "With Front Desk"
-    : credit ? "Credit to apply" : awaiting && type === "refund_exception" ? "Awaiting refund"
+    : awaiting && overLimit ? "With Owner" : credit ? "Credit to apply" : awaiting && type === "refund_exception" ? "Awaiting refund"
     : awaiting ? type === "guest_compensation" ? "Awaiting credit" : "Awaiting execution"
     : item.execution_status === "cancelled" ? "Cancelled" : approvalLabel(item.status);
   const action = command === "record-acceptance" ? "Record guest acceptance"
@@ -72,7 +76,7 @@ export function approvalRow(item: RecordItem, role: Role, actorId: string) {
     item.requester_name, item.reviewer_name, item.decision_reason, title, approvalLabel(item.department),
     proposal.requestedRoomType, proposal.roomType, proposal.requestedRoomNumber, step].join(" ").toLowerCase();
   return { item, id: item.id, title, type, reference, proposal, extension, financials, missingSnapshot, roomChange,
-    review, urgent, owner, pending, escalation, completed, command, step, action, search };
+    review, urgent, overLimit, canEscalate, owner, pending, escalation, completed, command, step, action, search };
 }
 
 export type ApprovalRow = ReturnType<typeof approvalRow>;

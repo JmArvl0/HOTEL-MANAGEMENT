@@ -166,6 +166,27 @@ describe("ManagerApprovalView", () => {
     expect(detail().queryByRole("button")).toBeNull();
   });
 
+  it("sends compensation above the Manager limit to the Owner instead of approving it", async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const comp = (id: string, amount: number, extra = {}) => ({ ...decidedComp, id, status: "pending", execution_status: "pending_review",
+      manager_limit: 500, requested_action: { amount }, ...extra }) as unknown as RecordItem;
+    renderView({ items: [comp("above", 500.01)], onSave: save });
+    expect(detail().getByText(/above your limit of ₱500\.00/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Approve/ })).toBeNull();
+    fireEvent.click(button("Send to Owner"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Above my limit" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Send to Owner" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: "above" }), "escalate-owner", "Above my limit"));
+    cleanup();
+    renderView({ items: [comp("at", 500)] });
+    expect(button("Approve request")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Owner$/ })).toBeNull();
+    cleanup();
+    renderView({ items: [comp("old", 2000, { status: "approved", execution_status: "awaiting_execution" })] });
+    expect(screen.queryByRole("button", { name: "Apply credit" })).toBeNull();
+    expect(detail().getByText(/The Owner must apply it/)).toBeTruthy();
+  });
+
   it("requires a trimmed reason, preserves failed inputs and posts one explicit decision at a time", async () => {
     const save = vi.fn().mockResolvedValueOnce({ error: "Please check availability." }).mockResolvedValueOnce(undefined);
     renderView({ items: [normalCheckout], onSave: save });
