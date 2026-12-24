@@ -8,7 +8,7 @@ import type { Repair } from "@/lib/repairs";
 const NOW = new Date("2026-12-15T04:00:00Z"); // noon in Manila
 const repair = (id: string, room: string | null, over: Partial<Repair> = {}): Repair => ({
   id, room_number: room, target_label: room ? null : "Pool deck", issue: `Problem ${id}`, category: "Plumbing", priority: "normal", severity: null, status: "open", assignee: null, assigned_user_id: null,
-  serviceability_impact: "serviceable", serviceability_reason: null, diagnosis: null, parts_status: "none", external_service_required: false, estimated_completion: null, waiting_reason: null, resolution: null,
+  serviceability_impact: "serviceable", serviceability_reason: null, diagnosis: null, parts_status: "none", external_service_required: false, estimated_completion: null, waiting_reason: null, resolution: null, version: 1,
   created_at: "2026-12-14T02:00:00Z", resolved_at: null, completed_at: null, ...over });
 const mine = { assigned_user_id: "me", assignee: "Leo" };
 let orders: Repair[] = [], homeFails = false, postStatus = 200;
@@ -94,4 +94,20 @@ it("says so when nothing is left, and keeps held and other people's work apart",
   expect(screen.getByRole("region", { name: "With other technicians" }).textContent).toContain("Dan, being repaired");
   fireEvent.click(screen.getByRole("button", { name: "All repairs" }));
   expect(onOpenRepairs).toHaveBeenCalled();
+});
+
+it("puts a critical problem in a shared place on the card, before a guest arriving", async () => {
+  const now = await show([repair("b", "304"), repair("gas", null, { target_label: "Kitchen", priority: "critical" }), repair("c", "201", { priority: "urgent" })]);
+  expect(await now.findByRole("heading", { name: "Problem gas" })).toBeTruthy();
+  expect(now.getByText("Serious problem in a shared area")).toBeTruthy();
+  expect(screen.getByRole("region", { name: "Then, floor by floor" }).textContent).toContain("Urgent priority");
+});
+
+it("offers a critical problem to someone already repairing, and lists it first", async () => {
+  await show([repair("a", "304", { ...mine, status: "in_progress" }), repair("gas", null, { target_label: "Kitchen", priority: "critical" }), repair("c", "201")]);
+  const route = screen.getByRole("region", { name: "Then, floor by floor" });
+  await waitFor(() => expect([...route.querySelectorAll(".maintenance-stop strong")].map(item => item.textContent)).toEqual(["Shared areas", "Floor 2"]));
+  expect(route.textContent).toContain("Critical problems first.");
+  fireEvent.click(await screen.findByRole("button", { name: "Switch" }));
+  expect(screen.getByRole("heading", { name: "Problem gas" })).toBeTruthy();
 });

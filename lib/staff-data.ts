@@ -224,7 +224,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return data as RecordItem[];
   }
   if (resource === "maintenance_orders") {
-    const { data, error } = await supabase.from("maintenance_orders").select("id,room_id,room_number,reservation_id,guest_request_id,target_type,target_label,issue,category,assignee,assigned_user_id,priority,severity,status,serviceability_impact,serviceability_reason,diagnosis,parts_required,parts_status,external_service_required,estimated_completion,waiting_reason,resolution,cleanup_required,source_type,created_at,updated_at,resolved_at,completed_at").order("created_at", { ascending: false });
+    const { data, error } = await supabase.from("maintenance_orders").select("id,room_id,room_number,reservation_id,guest_request_id,target_type,target_label,issue,category,assignee,assigned_user_id,priority,severity,status,serviceability_impact,serviceability_reason,diagnosis,parts_required,parts_status,external_service_required,estimated_completion,waiting_reason,resolution,notes,version,cleanup_required,source_type,created_at,updated_at,resolved_at,completed_at").order("created_at", { ascending: false });
     if (error) throw error;
     return data as RecordItem[];
   }

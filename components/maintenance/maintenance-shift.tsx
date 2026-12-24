@@ -9,7 +9,7 @@ import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
 import type { MaintenanceHome } from "@/lib/maintenance-home";
-import { ageText, blocksRoom, isFinished, isUnchecked, isWaiting, nextAction, placeOf, priorityOf, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
+import { ageText, blocksRoom, isCritical, isFinished, isSeriousPlace, isUnchecked, isWaiting, nextAction, placeOf, priorityOf, SERIOUS_PLACE, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
 import { guestText, hotelDay } from "@/lib/shift-time";
 import "@/components/manager/staff-inbox.css";
 import "@/components/manager/staff-task-dialog.css";
@@ -20,7 +20,7 @@ import "./haven-repairs.css";
 import "./maintenance-shift.css";
 
 const DO: Partial<Record<RepairAction, string>> = { assign: "Claim", start: "Start repair", diagnose: "Record the cause", resolve: "Mark fixed", close: "Close order" };
-const SAID: Partial<Record<RepairAction, string>> = { assign: "is yours", start: "repair started", diagnose: "cause saved", resolve: "marked fixed", close: "closed", defer: "put on hold", progress: "update saved", cancel: "repair cancelled" };
+const SAID: Partial<Record<RepairAction, string>> = { assign: "is yours", start: "repair started", diagnose: "cause saved", resolve: "marked fixed", close: "closed", defer: "put on hold", progress: "update saved", cancel: "repair cancelled", handover: "handed over" };
 const STEPS = ["Claimed", "Started", "Cause found", "Fixed", "Closed"];
 const NONE: Repair[] = [];
 const label = (order: Repair, action: RepairAction) => action === "start" && isWaiting(order) ? "Resume" : DO[action]!;
@@ -59,6 +59,7 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
     if (arrival) return { text: arrival, tone: "bad" };
     if (facts.get(order.id)?.occupied) return { text: "Guest is staying in the room", tone: "warn" };
     if (blocksRoom(order)) return { text: isUnchecked(order) ? "Room is blocked until you check it" : order.room_number ? "Room cannot be sold until this is fixed" : "Cannot be used until this is fixed", tone: "bad" };
+    if (isSeriousPlace(order)) return { text: SERIOUS_PLACE, tone: "bad" };
     return { text: !order.room_number ? "Shared area" : home ? "No guest waiting for this room" : "Guests not checked" };
   };
 
@@ -90,10 +91,10 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
   if (!orders.data) return <div className="shift-kit maintenance-home">{title()}{orders.failed
     ? <Stale text="Your repairs could not be loaded." retry={() => void reload()} /> : <div role="status" aria-label="Loading your repairs"><HavenSkeletonCard hasHeader /></div>}</div>;
 
-  // The floor you are already on, then floors with a guest coming, then the closest floor.
+  // A critical problem first, then the floor you are already on, then floors with a guest coming, then the closest floor.
   const here = current ? floorOf(current) : 0;
   const route = [...new Set(rest.map(floorOf))].map(floor => ({ floor, list: rest.filter(order => floorOf(order) === floor) }))
-    .sort((a, b) => Number(b.floor === here) - Number(a.floor === here) || Number(b.list.some(comes)) - Number(a.list.some(comes)) || Number(!a.floor) - Number(!b.floor) || Math.abs(a.floor - here) - Math.abs(b.floor - here));
+    .sort((a, b) => Number(b.list.some(isCritical)) - Number(a.list.some(isCritical)) || Number(b.floor === here) - Number(a.floor === here) || Number(b.list.some(comes)) - Number(a.list.some(comes)) || Number(!a.floor) - Number(!b.floor) || Math.abs(a.floor - here) - Math.abs(b.floor - here));
   const held = all.filter(order => isWaiting(order) && (!order.assigned_user_id || order.assigned_user_id === actorId));
   const others = all.filter(order => !isFinished(order) && order.assigned_user_id && order.assigned_user_id !== actorId);
   const today = hotelDay(now);
@@ -101,7 +102,8 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
   const coming = todo.filter(order => comes(order) && order.status !== "resolved").length;
   const services = home?.preventive ? [...home.preventive.overdue, ...home.preventive.dueSoon] : [];
   const opened = steps.rows.find(order => order.id === openId);
-  const sooner = current && top && top !== current && comes(top) && (!comes(current) || (timeFor(top) ?? "99:99") < (timeFor(current) ?? "99:99")) ? top : null;
+  const earlier = () => comes(top) && (!comes(current!) || (timeFor(top) ?? "99:99") < (timeFor(current!) ?? "99:99"));
+  const sooner = current && top && top !== current && !isCritical(current) && (isCritical(top) || earlier()) ? top : null;
   const reached = current ? stepsDone(current) : 0, action = current && act(current);
   const good = (home?.repeats.length ?? 0) + services.length;
 
@@ -117,7 +119,7 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
         <ol className="maintenance-steps shift-wide" aria-label="Repair progress">{STEPS.map((name, index) => <li key={name} data-state={index < reached ? "done" : index === reached ? "next" : undefined}><i aria-hidden="true" />{name}{index < reached && <span className="sr-only">, done</span>}</li>)}</ol>
         {current.diagnosis && <p className="maintenance-cause shift-wide"><b>Cause:</b> {current.diagnosis}</p>}
         <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={() => step(current)}>{steps.busy ? "Saving…" : label(current, action)}{action === "close" ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
-          <button type="button" className="shift-more" onClick={() => setOpenId(current.id)}>{current.status === "in_progress" ? "Details or put on hold" : "Details"}</button></div>
+          <button type="button" className="shift-more" onClick={() => setOpenId(current.id)}>{current.status === "in_progress" ? "Details, hold or hand over" : "Details"}</button></div>
         {sooner && <p className="maintenance-sooner shift-wide"><span>{placeOf(sooner)} is needed sooner. {why(sooner).text}.</span><button type="button" className="shift-btn" onClick={() => setPin(sooner.id)}>Switch</button></p>}
       </div> : <div className="shift-now-body"><div className="shift-plate"><Check size={52} strokeWidth={2.6} aria-hidden /></div><div><h2 ref={heading} tabIndex={-1}>Nothing left for you to repair</h2><p className="shift-sub">{held.length ? `${repairs(held.length)} on hold. Resume when the part is here.` : "New reports will show here first."}</p></div></div>}
       <DoneMoment moment={steps.moment} />
@@ -125,11 +127,11 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
     <ShiftNote steps={steps} />
 
     <div className="shift-cols" data-flat={!rest.length || undefined}>
-      {rest.length > 0 && <Panel title="Then, floor by floor" hint={current && here ? `Stay on floor ${here}, then floors with a guest arriving.` : undefined}>
+      {rest.length > 0 && <Panel title="Then, floor by floor" hint={rest.some(isCritical) ? "Critical problems first." : current && here ? `Stay on floor ${here}, then floors with a guest arriving.` : undefined}>
         <ol className="maintenance-route">{route.map(({ floor, list }) => <li key={floor}>
           <div className="maintenance-stop"><b aria-hidden="true">{floor || <Wrench size={17} />}</b><span><strong>{floor ? `Floor ${floor}` : "Shared areas"}</strong>{current && floor > 0 && floor === here && <small>Same floor as {placeOf(current)}</small>}</span></div>
           <ul>{list.map(order => <li key={order.id}>
-            <button type="button" className="maintenance-job" onClick={() => setOpenId(order.id)}><b>{order.room_number ?? placeOf(order)}</b><span><strong>{order.issue}</strong><small data-tone={why(order).tone}>{why(order).text}</small></span></button>
+            <button type="button" className="maintenance-job" onClick={() => setOpenId(order.id)}><b>{order.room_number ?? placeOf(order)}</b><span><strong>{order.issue}</strong><small data-tone={why(order).tone}>{why(order).text}</small>{["critical", "urgent", "high"].includes(priorityOf(order)) && <small>{priorityOf(order)[0].toUpperCase()}{priorityOf(order).slice(1)} priority</small>}</span></button>
             <button type="button" className="shift-btn" disabled={steps.busy} aria-label={`${label(order, act(order)!)}, ${placeOf(order)}, ${order.issue}`} onClick={() => step(order)}>{label(order, act(order)!)}</button></li>)}</ul></li>)}</ol>
       </Panel>}
       <div className="shift-side">

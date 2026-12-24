@@ -7,18 +7,19 @@ import type { Repair } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
 
 const base: Repair = { id: "MO-1", room_number: "508", target_label: null, issue: "Air conditioning is not cooling", category: "Air conditioning", priority: "urgent", severity: null, status: "open", assignee: null, assigned_user_id: null,
-  serviceability_impact: "serviceable", serviceability_reason: null, diagnosis: null, parts_status: "none", external_service_required: false, estimated_completion: null, waiting_reason: null, resolution: null, created_at: new Date().toISOString(), resolved_at: null, completed_at: null };
+  serviceability_impact: "serviceable", serviceability_reason: null, diagnosis: null, parts_status: "none", external_service_required: false, estimated_completion: null, waiting_reason: null, resolution: null, version: 1, created_at: new Date().toISOString(), resolved_at: null, completed_at: null };
 const fact = (id: string, arrivalToday = false) => ({ id, arrivalToday, occupied: false });
-let posts: { url: string; body: Record<string, unknown> }[], home: unknown, refuse: string, server: Repair[];
+let posts: { url: string; body: Record<string, unknown> }[], home: unknown, refuse: string, server: Repair[], team: { id: string; name: string; role: string }[] | null;
 
 beforeEach(() => {
-  posts = []; refuse = ""; home = { orders: [fact("MO-2", true), fact("MO-1")], repeats: [], preventive: null, rooms: [{ number: "305", floor: 3 }, { number: "306", floor: 3 }, { number: "508", floor: 5 }] };
+  posts = []; refuse = ""; team = [{ id: "me", name: "Me", role: "maintenance" }, { id: "ben", name: "Ben", role: "maintenance" }, { id: "hk", name: "Hana", role: "housekeeping" }]; home = { orders: [fact("MO-2", true), fact("MO-1")], repeats: [], preventive: null, rooms: [{ number: "305", floor: 3 }, { number: "306", floor: 3 }, { number: "508", floor: 5 }] };
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (url.includes("assignees")) return team ? Response.json({ data: team }) : Response.json({ error: "x" }, { status: 503 });
     if (init?.method !== "POST") return home ? Response.json({ data: home }) : Response.json({ error: "x" }, { status: 503 });
     posts.push({ url, body: JSON.parse(String(init.body)) });
     if (refuse) return Response.json({ error: refuse }, { status: 409 });
     const action = url.split("/").at(-1)!, body = posts.at(-1)!.body;
-    server = server.map(order => !url.includes(order.id) ? order : { ...order, ...({ assign: { status: "assigned", assigned_user_id: "me", assignee: "Me" }, start: { status: "in_progress" }, diagnose: { diagnosis: String(body.diagnosis) }, resolve: { status: "resolved" }, close: { status: "completed" } } as Record<string, Partial<Repair>>)[action] });
+    server = server.map(order => !url.includes(order.id) ? order : { ...order, ...({ assign: { status: "assigned", assigned_user_id: "me", assignee: "Me" }, start: { status: "in_progress" }, diagnose: { diagnosis: String(body.diagnosis) }, resolve: { status: "resolved" }, close: { status: "completed" }, "hand-over": { status: "assigned", assigned_user_id: "ben", assignee: "Ben" } } as Record<string, Partial<Repair>>)[action] });
     return Response.json({ data: {} });
   }));
 });
@@ -123,4 +124,48 @@ it("says the Manager inspects the room only after a serious repair", async () =>
     expect(dialog.getByText(/can be sold again/)).toBeTruthy();
     cleanup();
   }
+});
+
+const names = () => [...(screen.getByLabelText(/Who/) as HTMLSelectElement).options].map(option => option.text);
+const started: Repair = { ...base, status: "in_progress", assigned_user_id: "me", assignee: "Me", version: 4 };
+
+it("hands a started repair to a teammate, with a reason", async () => {
+  show([started]);
+  fireEvent.click(screen.getByRole("button", { name: "Record cause" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  await waitFor(() => expect(names()).toEqual(["Any technician", "Ben"]));
+  fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  expect(await dialog.findByText("Write a short note first.")).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Who takes it?"), { target: { value: "ben" } });
+  fireEvent.change(dialog.getByLabelText("Why, and what is left to do?"), { target: { value: "Shift ended" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(posts).toEqual([{ url: "/api/maintenance/orders/MO-1/hand-over", body: { assignedUserId: "ben", reason: "Shift ended", expectedVersion: 4 } }]);
+  expect(screen.getByText("Repair handed over: Room 508")).toBeTruthy();
+});
+
+it("lets a Manager reassign a repair, also a top priority one, and names who closes a fixed one", async () => {
+  show([{ ...started, assigned_user_id: "rico", assignee: "Rico", status: "resolved" }], "manager");
+  fireEvent.click(screen.getByRole("tab", { name: "List" }));
+  fireEvent.click(screen.getByRole("button", { name: "View, Room 508" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Reassign" }));
+  await waitFor(() => expect(names()).toEqual(["Choose a technician", "Me", "Ben"]));
+  fireEvent.change(dialog.getByLabelText("Why is it moving?"), { target: { value: "Rico left" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Reassign" }));
+  expect(await dialog.findByText("Choose a technician first.")).toBeTruthy();
+  expect(posts).toEqual([]);
+});
+
+it("can still leave a repair for the team when the list of technicians does not load", async () => {
+  team = null;
+  show([started]);
+  fireEvent.click(screen.getByRole("button", { name: "Record cause" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  expect(await dialog.findByText(/could not be loaded/)).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("Why, and what is left to do?"), { target: { value: "Shift ended" } });
+  fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
+  await waitFor(() => expect(posts[0]?.body.assignedUserId).toBeNull());
 });

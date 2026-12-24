@@ -7,6 +7,7 @@
 .maintenance-home :is(.shift-acts, .maintenance-cause, .maintenance-sooner) { grid-column: 1 / -1; }
 .maintenance-cause { overflow-wrap: anywhere; }
 .maintenance-sooner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 8px 8px 16px !important; border-radius: 13px; background: color-mix(in srgb, var(--k-red) 10%, var(--k-paper)); font-weight: 570; }
+.maintenance-sooner .shift-btn { flex: none; }
 .maintenance-route { padding: 0 20px 10px !important; }
 .maintenance-route > li { position: relative; padding-bottom: 12px; }
 /* The line joins one floor to the next, like the panel in a lift. */
@@ -21,7 +22,7 @@
 .maintenance-job > b { display: grid; place-items: center; min-height: 46px; padding: 4px; border-radius: 11px; background: var(--k-soft); box-shadow: inset 0 0 0 1px var(--k-line); font-size: 17px; font-weight: 680; line-height: 1.1; text-align: center; }
 .maintenance-route li:has(> .maintenance-job) .maintenance-job > b:not(:empty) { overflow-wrap: anywhere; }
 .maintenance-job strong { display: block; font-size: 15px; font-weight: 620; }
-.maintenance-job small { font-size: 13.5px; color: var(--k-muted); }
+.maintenance-job small { display: block; font-size: 13.5px; color: var(--k-muted); }
 .maintenance-job small[data-tone=bad] { color: var(--k-red); } .maintenance-job small[data-tone=warn] { color: var(--k-amber); } .maintenance-job small[data-tone=good] { color: var(--k-green); }
 @media (hover: hover) { .maintenance-job:hover strong { text-decoration: underline; text-underline-offset: 3px; } }
 @media (max-width: 700px) {

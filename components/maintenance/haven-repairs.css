@@ -79,6 +79,7 @@
 .hr-facts { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 14px; margin: 0; padding: 16px 0; border-block: 1px solid var(--task-line); }
 .hr-facts div { min-width: 0; overflow-wrap: anywhere; }
 .hr-facts [data-wide] { grid-column: 1 / -1; }
+.hr-facts .hr-notes { white-space: pre-line; }
 .hr-facts dt { font-size: 13px; color: var(--task-muted); }
 .hr-facts dd { margin: 2px 0 0; font-size: 14.5px; font-weight: 610; line-height: 1.45; }
 .hr-facts [data-tone=bad], .hs-form .hr-error { color: var(--task-red); }

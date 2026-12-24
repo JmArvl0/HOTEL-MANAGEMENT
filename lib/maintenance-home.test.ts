@@ -10,10 +10,21 @@ const source = (over: Partial<MaintenanceSource> = {}): MaintenanceSource => ({ 
 const build = (over: Partial<MaintenanceSource> = {}) => buildMaintenanceHome(source(over), { today: TODAY, actorId: "me" });
 
 describe("buildMaintenanceHome", () => {
+  it("puts critical problems first, wherever they are, then serious shared places with blocked rooms", () => {
+    const home = build({
+      orders: [
+        order("arriving", { room_number: "101" }), order("low", { room_number: "104", priority: "low" }), order("lobby", { target_label: "Lobby", priority: "high" }),
+        order("blocked", { room_number: "103", serviceability_impact: "blocked" }), order("gas", { target_label: "Kitchen", priority: "critical" }),
+      ],
+      arrivals: [{ room_id: null, room_number: "101" }],
+    });
+    expect(home.orders.map(item => item.id)).toEqual(["gas", "arriving", "lobby", "blocked", "low"]);
+  });
+
   it("puts rooms with a guest arriving today first, then occupied and blocked rooms", () => {
     const home = build({
       orders: [
-        order("A", { priority: "critical", room_id: "r4", room_number: "104" }),
+        order("A", { priority: "urgent", room_id: "r4", room_number: "104" }),
         order("B", { room_id: "r1", room_number: "101" }),
         order("C", { room_id: "r2", room_number: "102" }),
         order("D", { room_id: "r3", room_number: "103", serviceability_impact: "blocked" }),

@@ -3,21 +3,23 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BadgeCheck, Check, Hand, Stethoscope, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { useRecords } from "@/components/ui/use-records";
 import { userMessage } from "@/lib/errors";
 import { ageText, blocksRoom, isRoom, isUnchecked, managerInspects, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
 
 const STEPS = [["Claimed", Hand], ["Started", Wrench], ["Cause found", Stethoscope], ["Fixed", Check], ["Closed", BadgeCheck]] as const;
-const SAVE: Record<RepairAction, string> = { assign: "Claim repair", start: "Start repair", diagnose: "Save cause", resolve: "Mark fixed", close: "Close order", defer: "Put on hold", progress: "Save update", cancel: "Cancel repair", escalate: "Raise priority" };
-const OTHER: Partial<Record<RepairAction, string>> = { defer: "Put on hold", progress: "Add an update", diagnose: "Change the cause", cancel: "Cancel repair" };
+const SAVE: Record<RepairAction, string> = { assign: "Claim repair", start: "Start repair", diagnose: "Save cause", resolve: "Mark fixed", close: "Close order", defer: "Put on hold", progress: "Save update", cancel: "Cancel repair", escalate: "Raise priority", handover: "Hand over" };
+const OTHER: Partial<Record<RepairAction, string>> = { defer: "Put on hold", progress: "Add an update", diagnose: "Change the cause", cancel: "Cancel repair", handover: "Hand over" };
 const PARTS = [["none", "Not needed"], ["required", "Needed"], ["ordered", "Ordered"], ["available", "Here already"]] as const;
 const PARTS_TEXT: Record<string, string> = { required: "Needed", ordered: "Ordered", available: "Here already" };
 const NOTE: Partial<Record<RepairAction, [string, string]>> = {
   diagnose: ["What is causing it?", "Example: hair in the drain trap"], resolve: ["What did you do?", "Example: replaced the pipe and tested it"],
   defer: ["What are you waiting for?", "Example: compressor, arriving Friday"], progress: ["What changed?", "Example: old pipe removed"],
   cancel: ["Why cancel this repair?", "Example: reported twice"], escalate: ["Why now?", "Example: VIP guest arrives at 2 PM"],
+  handover: ["Why, and what is left to do?", "Example: shift ended, new valve still to fit"],
 };
-const LIMIT: Partial<Record<RepairAction, number>> = { defer: 1500, cancel: 1500, escalate: 500 };
+const LIMIT: Partial<Record<RepairAction, number>> = { defer: 1500, cancel: 1500, escalate: 500, handover: 500 };
 export type SaveRepair = (order: Repair, action: RepairAction, payload: Record<string, unknown>) => Promise<void>;
 type Shared = { order: Repair; role: Role; actorId: string; impact?: RepairImpact; now: number; save: SaveRepair };
 
@@ -36,12 +38,12 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
     const now = `${step}-${action}`;
     if (last.current === now) return;
     last.current = now;
-    (form.current?.querySelector<HTMLElement>("textarea") ?? document.getElementById("hr-save"))?.focus();
+    (form.current?.querySelector<HTMLElement>("select, textarea") ?? document.getElementById("hr-save"))?.focus();
   }, [step, action]);
 
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
     footer={action ? <div className="staff-task-actions hr-foot">{action !== next && <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setOther(undefined)}>Back</button>}
-      <button id="hr-save" type="submit" form="hr-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : action === "start" && order.status !== "assigned" ? "Resume repair" : SAVE[action]}</button></div> : undefined}>
+      <button id="hr-save" type="submit" form="hr-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : action === "start" && order.status !== "assigned" ? "Resume repair" : action === "handover" && role === "manager" ? "Reassign" : SAVE[action]}</button></div> : undefined}>
     <div className="hs-form hr-form">
       {order.status !== "cancelled" && <ol className="hr-steps" aria-label="Repair progress">{STEPS.map(([label, Icon], index) => { const state = index < done ? "done" : index === done ? "now" : undefined, Mark = state === "done" ? Check : Icon;
         return <li key={label} data-state={state} aria-current={state === "now" ? "step" : undefined}><span><Mark size={19} aria-hidden /></span><b>{label}</b>{state === "done" && <i className="sr-only">, done</i>}</li>; })}</ol>}
@@ -54,11 +56,12 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
         {order.waiting_reason && <div data-wide><dt>Waiting for</dt><dd>{order.waiting_reason}</dd></div>}
         {PARTS_TEXT[order.parts_status ?? ""] && <div><dt>Parts</dt><dd>{PARTS_TEXT[order.parts_status!]}</dd></div>}
         {order.external_service_required && <div data-wide><dt>Outside help</dt><dd>An outside company is needed</dd></div>}
+        {order.notes?.trim() && <div data-wide><dt>Notes</dt><dd className="hr-notes">{order.notes.trim()}</dd></div>}
         {order.resolution && <div data-wide><dt>What was done</dt><dd>{order.resolution}</dd></div>}
       </dl>
       {action ? <StepForm key={`${step}-${action}`} {...shared} action={action} formRef={form} busy={busy} setBusy={setBusy} />
         : <p className="hs-note">{idle(order, role)}</p>}
-      {action === next && otherActions(order, role, actorId).length > 0 && <div className="hr-other" role="group" aria-label="Other steps">{otherActions(order, role, actorId).map(name => <button key={name} type="button" disabled={busy} data-danger={name === "cancel" || undefined} onClick={() => setOther({ step, action: name })}>{OTHER[name]}</button>)}</div>}
+      {action === next && otherActions(order, role, actorId).length > 0 && <div className="hr-other" role="group" aria-label="Other steps">{otherActions(order, role, actorId).map(name => <button key={name} type="button" disabled={busy} data-danger={name === "cancel" || undefined} onClick={() => setOther({ step, action: name })}>{name === "handover" && role === "manager" ? "Reassign" : OTHER[name]}</button>)}</div>}
     </div></Modal>;
 }
 
@@ -69,7 +72,7 @@ function idle(order: Repair, role: Role) {
   return order.assignee ? `${order.assignee} is handling this repair.` : "No technician is recorded for this repair.";
 }
 
-function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { action: RepairAction; formRef: React.RefObject<HTMLFormElement | null>; busy: boolean; setBusy: (busy: boolean) => void }) {
+function StepForm({ order, role, action, save, formRef, busy, setBusy }: Shared & { action: RepairAction; formRef: React.RefObject<HTMLFormElement | null>; busy: boolean; setBusy: (busy: boolean) => void }) {
   const changing = action === "diagnose";
   const [note, setNote] = useState(changing ? order.diagnosis ?? "" : "");
   const [use, setUse] = useState(changing && order.serviceability_impact ? order.serviceability_impact : "serviceable");
@@ -80,11 +83,14 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
   const [hold, setHold] = useState("waiting_parts");
   const [clean, setClean] = useState(blocksRoom(order) ? "yes" : "no");
   const [level, setLevel] = useState<string>(raiseChoices(order).at(-1) ?? "urgent");
+  // A fixed repair needs a named technician for the last check. Any other can be left for the team.
+  const named = order.status === "resolved";
+  const [to, setTo] = useState(named ? "" : "anyone");
   const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
   const noteField = useRef<HTMLTextAreaElement>(null), reasonField = useRef<HTMLTextAreaElement>(null);
   const ask = NOTE[action], room = isRoom(order);
-  const badNote = Boolean(ask) && note.trim().length < (action === "escalate" ? 3 : 1), badReason = changing && use !== "serviceable" && !reason.trim();
+  const badNote = Boolean(ask) && note.trim().length < (action === "escalate" || action === "handover" ? 3 : 1), badTo = action === "handover" && !to, badReason = changing && use !== "serviceable" && !reason.trim();
 
   function payload(): Record<string, unknown> {
     const text = note.trim();
@@ -94,12 +100,14 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
     if (action === "defer") return { status: hold, reason: text, partsStatus: parts };
     if (action === "progress") return { note: text, partsStatus: parts };
     if (action === "cancel") return { reason: text };
+    if (action === "handover") return { assignedUserId: to === "anyone" ? null : to, reason: text, expectedVersion: order.version };
     return action === "escalate" ? { priority: level, reason: text } : {};
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
     setTried(true);
+    if (badTo) { document.getElementById("hr-to")?.focus(); return; }
     if (badNote) { noteField.current?.focus(); return; }
     if (badReason) { reasonField.current?.focus(); return; }
     setBusy(true); setError("");
@@ -117,7 +125,9 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
     {action === "escalate" && raiseChoices(order).length > 1 && pick("level", "New priority", raiseChoices(order).map(value => [value, cap(value)] as const), level, setLevel)}
     {action === "escalate" && isRoom(order) && <p className="hs-note">The room is blocked right away, until Maintenance fixes it or says it can be used.</p>}
     {action === "defer" && pick("hold", "Why is it on hold?", [["waiting_parts", "Waiting for parts"], ["deferred", "Postponed"]], hold, setHold)}
-    {ask && <NoteField ref={noteField} name="note" label={ask[0]} hint={ask[1]} value={note} onChange={setNote} bad={tried && badNote} max={LIMIT[action] ?? 2000} disabled={busy} />}
+    {action === "handover" && <TeamField order={order} named={named} value={to} onChange={setTo} bad={tried && badTo} disabled={busy} />}
+    {action === "handover" && order.status === "in_progress" && <p className="hs-note">The next technician presses Start first. The cause and the notes stay on the repair.</p>}
+    {ask && <NoteField ref={noteField} name="note" label={action === "handover" && role === "manager" ? "Why is it moving?" : ask[0]} hint={ask[1]} value={note} onChange={setNote} bad={tried && badNote} max={LIMIT[action] ?? 2000} disabled={busy} />}
     {action === "diagnose" && <>
       {pick("use", room ? "Can the room be used?" : "Can it still be used?", [["serviceable", "Yes"], ["blocked", "No, until fixed"], ["out_of_service", "No, long repair"]], use, setUse)}
       {use !== "serviceable" && <NoteField ref={reasonField} name="reason" label="Why can it not be used?" hint="Example: water on the bathroom floor" value={reason} onChange={setReason} bad={tried && badReason} max={1000} disabled={busy} />}
@@ -131,6 +141,18 @@ function StepForm({ order, action, save, formRef, busy, setBusy }: Shared & { ac
         : "The room can be sold again after this, once it is clean and nothing else blocks it."}</p>}</>}
     {error && <p className="hs-note hr-error" role="alert">{error}</p>}
   </form>;
+}
+
+function TeamField({ order, named, value, onChange, bad, disabled }: { order: Repair; named: boolean; value: string; onChange: (value: string) => void; bad: boolean; disabled: boolean }) {
+  const people = useRecords<{ id: string; name: string; role: string }[]>("/api/staff/handover/assignees", 0);
+  const team = people.data?.filter(person => person.role === "maintenance" && person.id !== order.assigned_user_id) ?? [];
+  return <label className="hs-field">{named ? "Who checks and closes it?" : "Who takes it?"}
+    <select id="hr-to" value={value} disabled={disabled} aria-invalid={bad || undefined} aria-describedby="hr-to-note" onChange={event => onChange(event.target.value)}>
+      {named ? <option value="">Choose a technician</option> : <option value="anyone">Any technician</option>}
+      {team.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select>
+    {bad ? <span id="hr-to-note" role="alert">Choose a technician first.</span>
+      : people.failed ? <span id="hr-to-note" role="alert">The list of technicians could not be loaded.{named ? "" : " You can still leave it for any technician."} <button type="button" className="si-button" onClick={people.retry}>Try again</button></span>
+        : people.data && !team.length ? <span id="hr-to-note">No other technician has an active account.</span> : null}</label>;
 }
 
 function NoteField({ ref, name, label, hint, value, onChange, bad, max, disabled }: { ref: React.Ref<HTMLTextAreaElement>; name: string; label: string; hint: string; value: string; onChange: (value: string) => void; bad: boolean; max: number; disabled: boolean }) {

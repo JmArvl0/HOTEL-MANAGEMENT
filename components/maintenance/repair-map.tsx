@@ -10,7 +10,7 @@ function iconFor(order: Repair) {
   const match = (text: string | null) => ICONS.find(([words]) => words.test(text?.toLowerCase() ?? ""))?.[1];
   return match(order.category) ?? match(order.issue) ?? Wrench;
 }
-const KEY = [["bad", "Guest arriving or room blocked"], ["warn", "Guest in the room"], ["calm", "No guest affected"], ["hold", "On hold"], ["fixed", "Fixed, not closed"]] as const;
+const KEY = [["bad", "Guest arriving, room blocked or serious problem"], ["warn", "Guest in the room"], ["calm", "No guest affected"], ["hold", "On hold"], ["fixed", "Fixed, not closed"]] as const;
 // Map.groupBy is missing on phones older than 2024.
 function groupBy<T, K>(list: T[], key: (item: T) => K) {
   const groups = new Map<K, T[]>();
