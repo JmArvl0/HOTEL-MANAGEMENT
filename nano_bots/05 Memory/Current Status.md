@@ -2,11 +2,11 @@
 
 ## Guest sees the price before a booking changes (2026-12-24)
 
-Branch `guest-change-price-and-404`, NOT merged, waiting for the Owner to approve the screenshots. "Change reservation" now shows the current total, new total and
+Branch `guest-change-price-and-404`, merged to main with the Owner's go-ahead, NOT deployed. "Change reservation" now shows the current total, new total and
 difference before the guest confirms or sends the request. Wrong links say "Page not found", and a booking that is not in the account has its own message.
 Notification and reservation activity times use hotel time. Accent buttons stay readable on hover in dark mode. Migration
 `20261224020000_guest_change_price_first` adds two functions, changes no rows and is NOT applied. Apply it before the app is deployed.
-Next: merge and apply the migration with the Owner's go-ahead, then a signed-in check.
+Next: apply the migration with the Owner's go-ahead, deploy, then a signed-in check.
 
 ## Guest speed and security, first part (2026-12-24)
 
