@@ -63,7 +63,7 @@
 @property --ab-t{syntax:"<length>";inherits:false;initial-value:0px}
 @property --ab-b{syntax:"<length>";inherits:false;initial-value:0px}
 @keyframes ab-fade{0%{--ab-t:0px;--ab-b:32px}8%{--ab-t:24px;--ab-b:32px}92%{--ab-t:24px;--ab-b:32px}100%{--ab-t:24px;--ab-b:0px}}
-/* HAVEN AI writes on the page itself. Only what the person says has a bubble. */
+/* HAVEN AI answers in a card on the left, with its details and buttons inside. The person has a dark bubble on the right. */
 .ab-says{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:start}
 .ab-says>.ab-mark{width:28px;height:28px}
 .ab-says>div{display:grid;gap:14px;justify-items:start}
@@ -85,6 +85,12 @@
 .ab-list [data-opened] :is(b,em){color:var(--ab-mute);font-weight:500}.ab-list [data-opened] i{opacity:.35}
 .ab .ab-list .ab-more{display:block;min-height:48px;color:var(--ab-teal);font-size:14px;font-weight:600;text-align:center;padding:10px 18px}
 .ab .ab-list button:focus-visible{outline-offset:-3px;border-radius:20px}
+/* The login pop-up is already a card, so only the conversation adds one. */
+.ab-log .ab-says>div{padding:13px 16px 16px;border-radius:6px 22px 22px 22px;background:var(--ab-soft)}
+.app-shell .app-header .ab .ab-log :is(.ab-list,.ab-bubble dl,.ab-confirm){background:var(--ab-card);border-radius:16px}
+.ab .ab-log .ab-actions button:not(.ab-main){background:var(--ab-card)}
+.ab .ab-log .ab-confirm .ab-actions button:not(.ab-main){background:var(--ab-soft)}
+.ab-log .ab-says:has(.ab-wait)>div{width:max-content;padding:10px 18px}
 .ab-says>div>:is(.ab-confirm,.ab-done){width:100%}
 .ab-ai{margin-right:7px;padding:1px 6px;border:1px solid var(--ab-line);border-radius:6px;font-size:12px;font-weight:600}
 .ab-log article{display:grid;gap:20px;scroll-margin-top:24px}
@@ -134,6 +140,6 @@
 @media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
 .ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 /* On a phone the arrow is enough, so the text keeps its room. */
-@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
+@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i,.ab-log article>*{animation:none}}
 @media print{.ab{display:none}}
