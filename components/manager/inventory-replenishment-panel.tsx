@@ -42,7 +42,7 @@ export function ReceiveDelivery({ order, onReceive, onClose }: { order: PoOrder;
     } finally { setBusy(false); }
   }
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Check in delivery" description={[orderDate(order) && `Ordered ${orderDate(order)}`, `order ${order.id.slice(0, 8)}`].filter(Boolean).join(", ")}
-    headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
+ className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button>
       <button type="button" className="btn btn-accent" disabled={busy || wrong || !total} onClick={() => void save()}>{busy ? "Adding…" : "Add to stock"}</button></div>}>
     <div className="hs-form">

@@ -607,32 +607,22 @@ Canonical base (in `ui-primitives.css`, overrides the three legacy `.btn` blocks
 
 ## 6. Forms & modals
 
-**Shared modal refinement (2026-11-29, local).** The shared `Modal` portal keeps
-a light white panel, ink branded header, cool-paper footer and 16px radius in
-both staff themes and guest flows. Staff modal titles use Inter; the guest
-display and the payment receipt's documented green/paper treatment remain
-scoped exceptions. Paired form controls start at the same top edge and use
-matching 44px field heights. Grouped reservation, room, arrival, change and
-settings facts use neutral cool-paper insets with a visible structural shadow;
-status colors remain on labels and decision states. The account modal keeps
-its own dark/light identity. The standalone 22-pattern, all-account preview is at
-`public/prototypes/haven-modal-system.html` and remains sample-only.
+**One look for every modal (2026-12-24).** The Owner picked look A for all modals and
+look B for New promo code only. This replaces the ink branded header.
 
-The branded header is now the default for the shared `Modal`, `ConfirmDialog`,
-`PromptDialog` and `SelectDialog`; callers can still request a plain header.
-All shared dialog helpers place their actions in the non-scrolling footer,
-including form submit buttons associated with forms in the body. The light
-panel scopes ink primary and white secondary buttons in both staff themes.
-
-The live all-account rollout also places final actions from guest requests,
-transportation, account profile, admin location editing, catalog editors,
-room roster, cash reconciliation, refund payout, payment collection, handover,
-and QR results in the shared footer. Native form association keeps validation
-and submission working while the body scrolls. Local light-panel tokens protect
-role-specific forms from dark shell colors; neutral inset shadows now cover
-guest, owner, staff duty, cash, rate-plan, QR, and room-choice facts. Receipt,
-account, photo-lightbox, and session-expiry surfaces keep their purpose-specific
-skins and interaction patterns.
+- **Look A.** Plain header in the panel color: 21px title, 14px subtitle, 44px round close.
+  The answer comes first (`ModalAnswer`, 34px value on a soft panel), then label and value rows
+  (`ModalRows`), then a note only when something needs attention (`ModalNote`: ok, warn, bad, info).
+  The footer names the action ("Extend to Sep 15, 2026", not "Confirm") and never scrolls away.
+- **Look B.** `Modal` takes an `aside`: the form on the left, a dark live result on the right.
+  On a phone the result goes under the form and the footer repeats the main number.
+- **Tokens.** Colors come from `--modal-*` in `components/ui/Modal.css`, set once for staff light,
+  staff dark and the guest portal. The public website stays light. Do not write fixed colors in a dialog.
+- **Size.** Text 13px or more, controls 44px, inputs 16px on phones. A dialog is centered on desktop
+  and a full-width bottom sheet on a phone.
+- **Red** is only for actions that end or remove something.
+- Final actions stay in the footer, joined to the form in the body with the native `form` attribute.
+  The photo lightbox and the session-expiry dialog keep their own look.
 
 In Bookings review, the approved layout uses the shared ink header with a
 status chip, a compact stay strip, and Overview, Payments, Requests and History

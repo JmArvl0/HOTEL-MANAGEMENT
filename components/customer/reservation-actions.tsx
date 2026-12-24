@@ -245,7 +245,6 @@ export function ReservationActions({
         title={quote ? "Check your change" : "Change your reservation"}
         description={quote ? "Nothing has changed yet." : "Choose new dates or another room type. You'll see the new price before anything changes."}
         size="md"
-        headerVariant="branded"
         footer={
           <div className="prompt-actions">
             <button type="button" className="btn btn-soft" disabled={busy} onClick={() => { if (quote) { setQuote(null); setError(""); } else setChangeOpen(false); }}>

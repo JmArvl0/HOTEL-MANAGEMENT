@@ -308,14 +308,6 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   --cp-green: var(--hk-focus);
   --cp-accent: var(--hk-primary);
 }
-.app-shell.housekeeping-shell :is(.modal-content, .modal-branded) .modal-header {
-  background: var(--hk-surface-soft);
-  color: var(--hk-text);
-  border-color: var(--hk-border);
-}
-.app-shell.housekeeping-shell :is(.modal-header, .modal-branded .modal-header) :is(.modal-title, .modal-close) { color: var(--hk-text); }
-.app-shell.housekeeping-shell .modal-content .modal-title { font: 700 1.25rem/1.25 var(--font-sans); }
-.app-shell.housekeeping-shell .modal-content .modal-description { color: var(--hk-muted); font-size: .875rem; }
 .app-shell.housekeeping-shell :is(.form-label, .prompt-label, .nh-title, .profile-popover-name, .profile-popover-item-label, .cnr-title) { color: var(--hk-text); }
 .app-shell.housekeeping-shell :is(.checkbox-option, .checklist-item, .settings-theme-row) {
   color: var(--hk-text);
@@ -599,10 +591,4 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .hk-filters[open] { flex: 1 1 100%; }
   .app-shell.housekeeping-shell .housekeeping-workspace .hk-filters > div { left: 0; right: 0; width: auto; }
   .app-shell.housekeeping-shell .hk-filters > summary { min-height: 44px; }
-}
-/* The branded ink header keeps a white close control in either theme. */
-.haven-modal-portal.app-shell.housekeeping-shell .modal-branded .modal-header .modal-close {
-  border-color: rgb(255 255 255 / .25);
-  background: rgb(255 255 255 / .08);
-  color: #fff;
 }

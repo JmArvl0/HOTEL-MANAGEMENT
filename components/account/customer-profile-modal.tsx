@@ -136,25 +136,25 @@ function OpenCustomerProfileModal({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      confirmDiscard={!message}
       title="My Profile"
       description="Manage your guest details, contact information, and stay preferences."
       size="md"
-      headerVariant="branded"
       portal={true}
       returnFocusRef={returnFocusRef as RefObject<HTMLElement>}
       className="customer-profile-dialog"
       footer={<div className="cpm-footer">
         <div>
           {onOpenSecurity && (
-            <button type="button" className="cpm-btn cpm-btn-security" onClick={() => { onClose(); onOpenSecurity(); }} title="Open password & sound settings">
-              <Shield size={14} aria-hidden="true" /> Account Security
+            <button type="button" className="btn btn-soft" onClick={() => { onClose(); onOpenSecurity(); }} title="Open password & sound settings">
+              <Shield size={14} aria-hidden="true" /> Account security
             </button>
           )}
         </div>
         <div className="cpm-footer-right">
-          <button type="button" className="cpm-btn cpm-btn-secondary" onClick={onClose} disabled={loading}>Close</button>
-          <button type="submit" form={formId} className="cpm-btn cpm-btn-primary" disabled={loading || fetching}>
-            {loading ? <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Saving…</> : <><Save size={14} aria-hidden="true" /> Save Changes</>}
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>Close</button>
+          <button type="submit" form={formId} className="btn btn-accent" disabled={loading || fetching}>
+            {loading ? <><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Saving…</> : <><Save size={14} aria-hidden="true" /> Save changes</>}
           </button>
         </div>
       </div>}

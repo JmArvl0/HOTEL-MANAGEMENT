@@ -154,11 +154,3 @@
 @media (prefers-reduced-motion: no-preference) {
   .ax .ax-views button { transition: color .14s ease, box-shadow .14s ease; }
 }
-.app-shell.haven-modal-portal .dialog.ax-dialog .modal-header {
-  background: var(--task-paper); color: var(--task-fg); border-color: var(--task-line);
-}
-.app-shell.haven-modal-portal .ax-dialog .modal-header .modal-title { color: var(--task-fg); }
-.app-shell.haven-modal-portal .ax-dialog .modal-header .modal-description { color: var(--task-muted); overflow-wrap: anywhere; }
-.app-shell.haven-modal-portal .ax-dialog .modal-header .modal-close { color: var(--task-fg); background: var(--task-soft); border-color: var(--task-line); }
-.ax-dialog { color-scheme: dark; }
-.theme-light .ax-dialog { color-scheme: light; }

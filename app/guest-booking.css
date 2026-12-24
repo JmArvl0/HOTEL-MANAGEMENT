@@ -1059,8 +1059,8 @@
   .cgr-batch-items{padding:2px 15px 8px}
 }
 
-/* Transportation modal refinement — the branded forest header/body rhythm now
-   lives on the Modal primitive (headerVariant="branded" in components/ui/Modal.css);
+/* Transportation modal refinement — the header and body
+   live on the Modal primitive (components/ui/Modal.css);
    only the form-specific ctr-* refinements are scoped here. */
 .customer-transportation-dialog .ctr-service-options{gap:10px;margin-bottom:20px}
 .customer-transportation-dialog .ctr-service-option{min-height:76px;padding:14px;transition:border-color .18s ease,background-color .18s ease,transform .18s ease}
@@ -1243,19 +1243,8 @@ button.customer-inline-action:focus-visible{outline:2px solid var(--cp-green);ou
 .crd-refund-help-note{font-size:11px;color:var(--cp-muted,#5b6472);line-height:1.55;padding:10px 12px;border-radius:8px;background:var(--cp-panel-2,#f9fafb);border:1px dashed var(--cp-line,#d1d5db)}
 .crd-refund-help-note strong{color:var(--cp-text,#111827)}
 @media(max-width:540px){.crd-refund-tiers-mini{grid-template-columns:1fr}.crd-refund-summary-grid{grid-template-columns:1fr}}
-/* Cancel modal consequence panel — snapshot-derived preview before commit. */
-.cancel-consequence{display:grid;gap:14px}
 .cancel-dialog-footer{display:grid;gap:10px;width:100%;min-width:0}
 .cancel-dialog-footer>.prompt-actions{margin-top:0}
-.cancel-consequence-panel{border:1px solid var(--cp-line,#d1d5db);border-radius:12px;background:var(--cp-panel-2,#f3f3f3);padding:16px 18px}
-.cancel-consequence-panel h3{margin:0 0 4px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.7px;color:var(--cp-text,#111827)}
-.cancel-consequence-panel dl{margin:0;display:grid;gap:0}
-.cancel-consequence-panel dl>div{display:grid;grid-template-columns:150px 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--cp-line,#d1d5db);font-size:12px}
-.cancel-consequence-panel dl>div:last-child{border-bottom:0}
-.cancel-consequence-panel dt{color:var(--cp-muted,#5b6472);font-weight:700}
-.cancel-consequence-panel dd{margin:0;color:var(--cp-text,#111827);line-height:1.55}
-.cancel-consequence-panel .summary-note{margin:10px 0 0}
-@media(max-width:560px){.cancel-consequence-panel dl>div{grid-template-columns:1fr;gap:2px}}
 /* Centered transient toasts on customer surfaces (shared ToastStack) */
 .customer-shell .toast-stack{position:fixed;top:76px;left:50%;transform:translateX(-50%);z-index:900;display:flex;flex-direction:column;gap:8px;width:min(520px,calc(100vw - 32px));pointer-events:none}
 .customer-shell .toast-stack .toast-card{pointer-events:auto;display:flex;align-items:flex-start;gap:10px;padding:12px 12px 12px 14px;background:var(--cp-panel,#fff);border:1px solid var(--cp-line);border-radius:12px;box-shadow:0 12px 32px rgba(8,75,85,.18)}

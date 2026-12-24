@@ -1,5 +1,13 @@
 # Current Status
 
+## One look for every modal (2026-12-24)
+
+Branch `modal-redesign`, committed locally, NOT merged, NOT deployed, no migration. The Owner picked look A for all modals and look B for New promo code only.
+Every dialog has a plain header, the answer first, named buttons and working dark colors. Closing a dialog with typed changes asks "Discard your changes?".
+Guest Cancel reservation is now one dialog: the refund and the reason, with no second "Are you sure" dialog. Rules and server checks did not change.
+Rules are in `DESIGN.md` section 6. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner approves push and merge.
+The pickup reminder schedule (branch `pickup-reminder-schedule`) is still on hold.
+
 ## HAVEN AI as a chat (2026-12-24)
 
 Branch `haven-ai-chat`, merged to main with the Owner's go-ahead, NOT deployed, no migration. HAVEN AI is now a chat: each reply in a card, the summary as the first message, the text box at the bottom.

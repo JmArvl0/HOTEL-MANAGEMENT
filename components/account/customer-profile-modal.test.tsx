@@ -75,7 +75,7 @@ describe("CustomerProfileModal", () => {
     const dialog = screen.getByRole("dialog", { name: "My Profile" });
     expect(dialog).toBeTruthy();
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(dialog.querySelector(".modal-footer .cpm-btn-primary")).toBeTruthy();
+    expect(dialog.querySelector(".modal-footer .cpm-footer .btn-accent")).toBeTruthy();
     expect(dialog.querySelector(".modal-body .cpm-footer")).toBeNull();
 
     // Backdrop exists for background dimming
@@ -131,7 +131,7 @@ describe("CustomerProfileModal", () => {
     );
 
     const nameInput = screen.getByLabelText(/Full Name/) as HTMLInputElement;
-    const submitBtn = screen.getByRole("button", { name: /Save Changes/ });
+    const submitBtn = screen.getByRole("button", { name: "Save changes" });
 
     // Wait for initial fetch to resolve so form is interactive
     await waitFor(() => {
@@ -167,7 +167,7 @@ describe("CustomerProfileModal", () => {
       />
     );
 
-    const securityBtn = screen.getByRole("button", { name: /Account Security/ });
+    const securityBtn = screen.getByRole("button", { name: "Account security" });
     fireEvent.click(securityBtn);
 
     expect(onClose).toHaveBeenCalled();

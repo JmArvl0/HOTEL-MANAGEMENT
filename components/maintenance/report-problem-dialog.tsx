@@ -46,7 +46,7 @@ export function ReportProblemDialog({ role, start = "room", onClose, onSaved }: 
   const pick = (label: string, choices: readonly (readonly [string, string])[], value: string, set: (value: string) => void) => <fieldset className="hs-field hr-pick" disabled={busy}><legend>{label}</legend><div>{choices.map(([key, title]) =>
     <label key={key}><input type="radio" name={`rp-${label}`} checked={value === key} onChange={() => set(key)} />{title}</label>)}</div></fieldset>;
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Report a problem" headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Report a problem" className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
     <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="rp-form" className="btn btn-accent" disabled={busy}>{busy ? "Sending…" : "Send to Maintenance"}</button></div>}>
     <form id="rp-form" ref={form} className="hs-form hr-form" noValidate onSubmit={event => void submit(event)}>
       {pick("Where is it?", [["room", "A room"], ["place", "Another place"]], where, value => { setWhere(value as "room" | "place"); setTried(false); setError(""); })}

@@ -80,19 +80,16 @@ body:has(.dialog-backdrop) {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* Pin the dialog panel to the light surface regardless of the visitor's OS
-   preference or app theme: the :root --cp-* aliases flip dark under
-   prefers-color-scheme, which made shared-kit modal bodies OS-dependent.
-   The staff shell keeps its dark chrome — only this panel is always light,
-   matching the branded-header reference modal. */
+/* The panel reads the --modal-* surface set on the dialog below. Aliasing the
+   older --cp-* names here keeps every form inside on that same surface. */
 .modal-content {
-  --cp-panel: #fff;
-  --cp-panel-2: #f3f3f3;
-  --cp-line: #d1d5db;
-  --cp-text: #111827;
-  --cp-muted: #5b6472;
-  --cp-green: #111827;
-  --cp-accent: #111827;
+  --cp-panel: var(--modal-paper, #fff);
+  --cp-panel-2: var(--modal-soft, #f3f4f6);
+  --cp-line: var(--modal-line, #d1d5db);
+  --cp-text: var(--modal-ink, #111827);
+  --cp-muted: var(--modal-muted, #4b5563);
+  --cp-green: var(--modal-ink, #111827);
+  --cp-accent: var(--modal-ink, #111827);
   background: var(--cp-panel, #fff);
   border: 1px solid var(--cp-line, #d1d5db);
   border-radius: 12px;
@@ -145,8 +142,8 @@ body:has(.dialog-backdrop) {
 }
 
 .modal-close {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border: 1px solid var(--cp-line, #d1d5db);
@@ -210,37 +207,6 @@ body:has(.dialog-backdrop) {
   gap: 10px;
 }
 
-/* Branded header variant — the Haven forest surface standardized from the
-   "Request transportation" modal. Applied via headerVariant="branded" on
-   <Modal>; tokens live in app/design-tokens.css. Title/description/close
-   only — the body stays on the light panel surface for contrast. */
-.modal-branded .modal-header {
-  padding: 24px 28px;
-  border-bottom-color: var(--modal-header-branded-border, #111827);
-  background: var(--modal-header-branded-bg, #111827);
-  color: var(--modal-header-branded-fg, #fff);
-}
-
-.modal-branded .modal-title {
-  font: 500 28px/1.1 var(--font-display, Georgia, serif);
-  color: var(--modal-header-branded-fg, #fff);
-}
-
-/* Size-relative title scale: the 28px reference is an xl modal; smaller
-   branded dialogs step down so the header stays proportional. */
-.modal-branded.modal-md .modal-title {
-  font-size: 22px;
-}
-
-.modal-branded.modal-sm .modal-title {
-  font-size: 19px;
-}
-
-.modal-branded .modal-description {
-  margin-top: 7px; /* +3px header-text gap = the reference modal's 10px rhythm */
-  color: var(--modal-header-branded-muted, #93a0b4);
-}
-
 .hk-action-dialog .checkbox-option {
   color: var(--st-text-primary);
   background: var(--st-bg-surface-subtle);
@@ -263,11 +229,6 @@ body:has(.dialog-backdrop) {
 
   .hk-action-dialog .modal-header {
     padding: 16px 20px;
-  }
-
-  .hk-action-dialog .modal-close {
-    width: 44px;
-    height: 44px;
   }
 
   .hk-action-dialog .form-dialog {
@@ -293,36 +254,6 @@ body:has(.dialog-backdrop) {
 
   .app-shell .hk-action-dialog .modal-content :is(textarea, select, input.form-input, .prompt-input) {
     font-size: 16px;
-  }
-}
-
-.modal-branded .modal-close {
-  border-color: var(--modal-header-branded-close-border, rgba(255, 255, 255, 0.17));
-  background: var(--modal-header-branded-close-bg, rgba(255, 255, 255, 0.05));
-  color: var(--modal-header-branded-fg, #fff);
-}
-
-.modal-branded .modal-close:hover {
-  background: var(--modal-header-branded-close-hover, rgba(255, 255, 255, 0.1));
-  color: var(--modal-header-branded-fg, #fff);
-}
-
-/* The green focus ring disappears on the forest surface. */
-.modal-branded .modal-close:focus-visible {
-  outline-color: var(--modal-header-branded-fg, #fff);
-}
-
-/* Body padding matches the header rhythm (the reference modal's sticky
-   footer margins are coupled to these values). */
-.modal-branded .modal-body {
-  padding: 24px 28px;
-}
-
-@media (max-width: 720px) {
-  .modal-branded .modal-header,
-  .modal-branded .modal-body {
-    padding-left: 20px;
-    padding-right: 20px;
   }
 }
 
@@ -1961,79 +1892,294 @@ body:has(.dialog-backdrop) {
   }
 }
 
-/* Shared modal refinement. The staff theme is imported after this sheet and has
-   older unscoped .modal-content/.modal-header/.modal-footer rules. Anchor the
-   light dialog surface to the portal so those shell rules cannot repaint it.
-   Receipt and account dialogs retain their own documented treatments. */
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
-  --modal-fact-bg: #f3f3f3;
-  --modal-fact-shadow: 0 3px 10px rgb(17 24 39 / 14%);
-  /* Role-specific modal forms also read shell tokens. Pin those tokens to the
-     same light panel values in either staff theme and in the guest portal. */
-  --surface: #fff;
-  --surface-hover: #f3f3f3;
-  --floor: #f3f3f3;
-  --text: #111827;
-  --ink: #111827;
-  --muted: #5b6472;
-  --line: #d1d5db;
-  --line-strong: #9ca3af;
-  --st-bg-surface: #fff;
-  --st-bg-surface-subtle: #f3f3f3;
-  --st-text-primary: #111827;
-  --st-text-secondary: #5b6472;
-  --st-border-color: #d1d5db;
-  --success-fg: #047857;
-  --warning-fg: #b45309;
-  --danger-fg: #b91c1c;
-  --info-fg: #1d4ed8;
-  --btn-primary-bg: #111827;
-  --btn-primary-fg: #fff;
-  --btn-primary-hover: #1f2937;
-  --btn-secondary-bg: #fff;
-  --btn-secondary-fg: #111827;
-  --btn-secondary-border: #d1d5db;
-  --btn-secondary-hover-bg: #f3f3f3;
-  --btn-secondary-hover-border: #9ca3af;
-  --btn-secondary-hover-fg: #111827;
-  background: #fff;
-  border: 1px solid #d1d5db;
-  border-radius: 16px;
-  color: #111827;
-  color-scheme: light;
-  box-shadow: 0 24px 60px rgb(17 24 39 / 25%);
+/* One look for every dialog: a light header, soft round close button, the
+   answer first, plain rows, then named actions. The surface is set on the
+   dialog so the panel, header and footer follow one theme. The staff theme is
+   imported after this sheet, so these rules are anchored to the portal. */
+.haven-modal-portal .dialog {
+  --modal-paper: #fff;
+  --modal-soft: #f3f4f6;
+  --modal-ink: #111827;
+  --modal-muted: #4b5563;
+  --modal-line: #d1d5db;
+  --modal-ok: #047857;
+  --modal-ok-soft: #ecfdf3;
+  --modal-warn: #92400e;
+  --modal-warn-soft: #fff6e6;
+  --modal-bad: #b91c1c;
+  --modal-bad-soft: #fef2f2;
+  --modal-info: #1d4ed8;
+  --modal-info-soft: #eff6ff;
+  --modal-control: #8b93a1;
+  --modal-scheme: light;
+}
+/* The public website has no shell and stays light. */
+html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dialog {
+  --modal-paper: var(--st-bg-surface, #161f30);
+  --modal-soft: var(--st-bg-surface-subtle, #1b273b);
+  --modal-ink: var(--st-text-primary, #f9fafb);
+  --modal-muted: #b7c3d5;
+  --modal-line: var(--st-border-color, #35435a);
+  --modal-ok: #6fdcad;
+  --modal-ok-soft: #173a37;
+  --modal-warn: #f5d399;
+  --modal-warn-soft: #382f23;
+  --modal-bad: #ffaba5;
+  --modal-bad-soft: #40242a;
+  --modal-info: #99c6ff;
+  --modal-info-soft: #1d3150;
+  --modal-control: #6d7c95;
+  --modal-scheme: dark;
+}
+/* Repeated classes keep the guest palette above the dark staff one. */
+.haven-modal-portal.customer-shell.customer-shell .dialog.dialog {
+  --modal-paper: var(--cp-panel);
+  --modal-soft: var(--cp-panel-2);
+  --modal-ink: var(--cp-text);
+  --modal-muted: var(--cp-muted);
+  --modal-line: var(--cp-line);
 }
 
-.theme-light .haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
-  box-shadow: 0 24px 60px rgb(17 24 39 / 16%);
+.haven-modal-portal .dialog[role="dialog"] .modal-content {
+  --modal-fact-bg: var(--modal-soft);
+  /* Role-specific forms also read shell tokens. Point them at this surface. */
+  --surface: var(--modal-paper);
+  --surface-hover: var(--modal-soft);
+  --floor: var(--modal-soft);
+  --text: var(--modal-ink);
+  --ink: var(--modal-ink);
+  --muted: var(--modal-muted);
+  --line: var(--modal-line);
+  --line-strong: color-mix(in srgb, var(--modal-muted) 60%, var(--modal-line));
+  --st-bg-surface: var(--modal-paper);
+  --st-bg-surface-subtle: var(--modal-soft);
+  --st-text-primary: var(--modal-ink);
+  --st-text-secondary: var(--modal-muted);
+  --st-border-color: var(--modal-line);
+  --success-fg: var(--modal-ok);
+  --warning-fg: var(--modal-warn);
+  --danger-fg: var(--modal-bad);
+  --color-ink: var(--modal-ink);
+  --color-slate-500: var(--modal-muted);
+  --color-slate-600: var(--modal-muted);
+  --color-line: var(--modal-line);
+  --surface-card: var(--modal-paper);
+  --surface-card-hover: var(--modal-soft);
+  --input-bg: var(--modal-paper);
+  --input-fg: var(--modal-ink);
+  --input-border: var(--modal-control);
+  --info-fg: var(--modal-info);
+  --btn-primary-bg: var(--modal-ink);
+  --btn-primary-fg: var(--modal-paper);
+  --btn-primary-hover: color-mix(in srgb, var(--modal-ink) 88%, var(--modal-paper));
+  --btn-secondary-bg: var(--modal-paper);
+  --btn-secondary-fg: var(--modal-ink);
+  --btn-secondary-border: var(--modal-line);
+  --btn-secondary-hover-bg: var(--modal-soft);
+  --btn-secondary-hover-border: var(--modal-muted);
+  --btn-secondary-hover-fg: var(--modal-ink);
+  --select-bg: var(--modal-paper);
+  --select-border: var(--modal-line);
+  --select-border-hover: var(--modal-muted);
+  --select-border-focus: var(--modal-ink);
+  --select-text: var(--modal-ink);
+  --select-muted: var(--modal-muted);
+  --select-hover: var(--modal-soft);
+  --select-selected: var(--modal-soft);
+  --select-selected-text: var(--modal-ink);
+  background: var(--modal-paper);
+  border: 0;
+  border-radius: 18px;
+  color: var(--modal-ink);
+  color-scheme: var(--modal-scheme);
+  box-shadow: 0 24px 60px rgb(15 23 42 / 25%);
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-header {
+.haven-modal-portal .dialog[role="dialog"] .modal-header {
   align-items: flex-start;
-  border-color: #d1d5db;
-  background: #fff;
+  padding: 20px 20px 16px 24px;
+  border: 0;
+  background: var(--modal-paper);
+  color: var(--modal-ink);
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-header {
-  background: var(--modal-header-branded-bg, #111827);
-  border-color: var(--modal-header-branded-border, #111827);
+.haven-modal-portal .dialog[role="dialog"] .modal-title {
+  font: 650 21px/1.25 var(--font-sans, Inter, system-ui, sans-serif);
+  letter-spacing: -.018em;
+  color: var(--modal-ink);
+  overflow-wrap: anywhere;
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-title {
-  color: var(--modal-header-branded-fg, #fff);
+.haven-modal-portal.customer-shell .dialog[role="dialog"] .modal-title {
+  font: 600 25px/1.2 var(--font-display, Georgia, serif);
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-description {
-  color: var(--modal-header-branded-muted, #93a0b4);
+.haven-modal-portal .dialog[role="dialog"] .modal-description {
+  font-size: 14px;
+  color: var(--modal-muted);
+  overflow-wrap: anywhere;
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-body {
-  background: #fff;
+.haven-modal-portal .dialog[role="dialog"] .modal-close {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  margin-block: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--modal-soft);
+  color: var(--modal-ink);
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-footer {
-  border-color: #d1d5db;
-  background: #f3f3f3;
+.haven-modal-portal .dialog[role="dialog"] .modal-close:hover {
+  background: var(--modal-line);
+}
+
+.haven-modal-portal .dialog[role="dialog"] .modal-close:focus-visible {
+  outline: 2px solid var(--modal-info);
+  outline-offset: 2px;
+}
+
+.haven-modal-portal .dialog[role="dialog"] .modal-body {
+  padding: 4px 24px 22px;
+  background: var(--modal-paper);
+  overscroll-behavior: contain;
+}
+
+.haven-modal-portal .dialog[role="dialog"] .modal-footer {
+  flex: none;
+  padding: 14px 24px;
+  border-color: var(--modal-line);
+  background: var(--modal-paper);
+}
+
+.haven-modal-portal .dialog[role="dialog"] .modal-footer[hidden] {
+  display: none;
+}
+
+.haven-modal-portal .dialog[role="dialog"] .modal-footer .btn {
+  min-height: 44px;
+  margin: 0;
+  border-radius: 11px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .modal-discard p {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.haven-modal-portal .dialog[role="dialog"] .modal-footer .danger-action {
+  border-color: transparent !important;
+  background: #b91c1c !important;
+  color: #fff !important;
+}
+
+/* The parts of a dialog body: the answer, its rows and one next-step note. */
+.modal-stack { display: grid; gap: 18px; }
+.haven-modal-portal .modal-answer { display: grid; gap: 4px; padding: 16px 18px; border-radius: 14px; background: var(--modal-soft); }
+.haven-modal-portal .modal-answer p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--modal-muted); }
+.haven-modal-portal .modal-answer .modal-answer-value {
+  margin: 2px 0;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--modal-ink);
+  overflow-wrap: anywhere;
+}
+.haven-modal-portal .modal-answer .modal-answer-value[data-size="text"] { font-size: 26px; }
+.modal-rows { margin: 0; font-size: 15px; }
+.modal-rows > div { display: flex; justify-content: space-between; gap: 18px; padding: 9px 0; border-top: 1px solid var(--modal-line); }
+.modal-rows > div:first-child { border-top: 0; }
+.modal-rows dt { flex: none; max-width: 48%; color: var(--modal-muted); }
+.modal-rows dd { min-width: 0; margin: 0; text-align: right; font-weight: 550; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.modal-note { margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--modal-soft); color: var(--modal-ink); font-size: 14px; line-height: 1.5; }
+.modal-note strong { display: block; font-size: 15px; }
+.modal-note[data-tone="ok"] { background: var(--modal-ok-soft); color: var(--modal-ok); }
+.modal-note[data-tone="warn"] { background: var(--modal-warn-soft); color: var(--modal-warn); }
+.modal-note[data-tone="bad"] { background: var(--modal-bad-soft); color: var(--modal-bad); }
+.modal-tag { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 13px; font-weight: 600; background: var(--modal-line); color: var(--modal-ink); }
+.modal-tag[data-tone="ok"] { background: var(--modal-ok-soft); color: var(--modal-ok); }
+.modal-tag[data-tone="warn"] { background: var(--modal-warn-soft); color: var(--modal-warn); }
+.modal-tag[data-tone="bad"] { background: var(--modal-bad-soft); color: var(--modal-bad); }
+/* Touch size and readable text for controls that come from other screens. */
+.haven-modal-portal .modal-content :is(.haven-select-trigger, select, .btn, .nh-tab, .nh-mark, .cash-text-action, .sys-cli-copy, .desk-amount-entry > button, .qr-manual-row input) { min-height: 44px; }
+.haven-modal-portal .modal-content .rd-arrow { width: 44px; height: 44px; }
+.haven-modal-portal .modal-content :is(
+  .rd-count, .rd-heading, .rd-foot-rate small, .rd-facts li, .room-deposit-estimate, .change-field-note, .customer-data-note,
+  .nh-tab span, .cnr-meta time, .cnr-detail, .cnr-severity, .ctr-hotel-end :is(b, span), .ctr-stay-window :is(b, small, span), .ctr-grid small
+) { font-size: 13px; letter-spacing: 0; }
+
+.modal-field { display: grid; gap: 7px; font-size: 14px; font-weight: 600; color: var(--modal-ink); }
+.modal-field small { font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--modal-muted); }
+.haven-modal-portal .modal-field :is(input, textarea, select) {
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--modal-control);
+  border-radius: 11px;
+  background: var(--modal-paper);
+  color: var(--modal-ink);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.haven-modal-portal .modal-field :is(input, textarea, select):focus-visible,
+.modal-chips button:focus-visible,
+.modal-stepper button:focus-visible,
+.modal-more > summary:focus-visible { outline: 2px solid var(--modal-info); outline-offset: 2px; }
+.modal-stepper { display: grid; grid-template-columns: 48px minmax(0, 110px) 48px; gap: 8px; }
+.modal-stepper button { display: grid; place-items: center; min-height: 46px; padding: 0; border: 1px solid var(--modal-control); border-radius: 11px; background: var(--modal-paper); color: var(--modal-ink); cursor: pointer; }
+.modal-stepper button:disabled { opacity: .45; cursor: default; }
+.haven-modal-portal .modal-stepper input { text-align: center; font-size: 18px; font-weight: 650; appearance: textfield; }
+.modal-stepper input::-webkit-inner-spin-button { appearance: none; }
+.modal-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.modal-chips button { min-height: 44px; padding: 0 15px; border: 1px solid var(--modal-control); border-radius: 99px; background: var(--modal-paper); color: var(--modal-ink); font: 500 14px/1.2 var(--font-sans, Inter, system-ui, sans-serif); cursor: pointer; }
+.modal-chips button[aria-pressed="true"] { border-color: var(--modal-ink); background: var(--modal-ink); color: var(--modal-paper); }
+.modal-more { border-top: 1px solid var(--modal-line); font-size: 14px; }
+.modal-more > summary { min-height: 44px; padding: 11px 0; font-weight: 600; cursor: pointer; }
+
+.haven-modal-portal .modal-content :is(.required, .haven-error-alert, .booking-error, .arrival-error, .form-error, .prompt-error, .haven-error-content :is(h2, h3, p)) { color: var(--modal-bad); opacity: 1; }
+.haven-modal-portal .modal-content :is(.haven-error-alert, .booking-error, .arrival-error) { border-color: transparent; background: var(--modal-bad-soft); }
+
+/* A live result beside the form. On a phone it follows the fields and the
+   whole dialog scrolls, with the actions kept in reach. */
+@media (min-width: 701px) {
+  .haven-modal-portal .dialog[role="dialog"] .modal-has-aside {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 330px;
+    width: min(900px, 100%);
+    overflow: hidden;
+  }
+  .modal-has-aside > * { grid-column: 1; }
+  .modal-has-aside > .modal-footer { grid-row: 3; }
+  .modal-has-aside > .modal-aside { grid-column: 2; grid-row: 1 / -1; overflow: auto; }
+}
+.modal-aside { display: grid; align-content: start; gap: 18px; padding: 26px 24px; background: #111827; color: #f9fafb; }
+.modal-aside h3 { margin: 0; font-size: 14px; font-weight: 600; color: #c3cad6; }
+.modal-aside .modal-rows { --modal-line: #323c4e; --modal-muted: #c3cad6; font-size: 14px; }
+
+@media (max-width: 700px) {
+  .haven-modal-portal .dialog[role="dialog"] .modal-header { padding: 18px 16px 12px 18px; }
+  .haven-modal-portal .dialog[role="dialog"] .modal-has-aside { overflow: auto; }
+  .haven-modal-portal .dialog[role="dialog"] .modal-has-aside > .modal-body { flex: none; overflow: visible; }
+  .modal-has-aside > .modal-aside { flex: none; padding: 20px 18px; }
+  .haven-modal-portal .dialog[role="dialog"] .modal-has-aside > .modal-footer { position: sticky; bottom: 0; z-index: 2; }
+  .haven-modal-portal .dialog[role="dialog"] .modal-body { padding: 4px 18px 18px; }
+  .haven-modal-portal .dialog[role="dialog"] .modal-footer { padding: 12px 18px max(18px, env(safe-area-inset-bottom)); }
+  .haven-modal-portal .dialog[role="dialog"] { width: 100%; padding: 0; align-items: flex-end; }
+  .haven-modal-portal .dialog[role="dialog"] .modal-content { border-radius: 22px 22px 0 0; }
+  .haven-modal-portal .modal-discard { flex-flow: row wrap; }
+  .haven-modal-portal .modal-discard p { flex-basis: 100%; }
+  .haven-modal-portal .modal-discard .btn { flex: 1; }
+  .haven-modal-portal .modal-answer .modal-answer-value { font-size: 30px; }
 }
 
 .haven-modal-portal .modal-footer > :is(
@@ -2066,30 +2212,13 @@ body:has(.dialog-backdrop) {
   }
 }
 
-.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-title {
-  font: 600 18px/1.3 var(--font-sans, Inter, system-ui, sans-serif);
-}
-
-.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded .modal-title {
-  font-size: 22px;
-}
-
-.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded.modal-sm .modal-title {
-  font-size: 19px;
-}
-
-.haven-modal-portal.app-shell .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-branded.modal-xl .modal-title {
-  font-size: 24px;
-}
-
 /* The reservation fact blocks have a visible, neutral inset surface. Color is
    reserved for status chips and decision states, following the staff palette. */
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-body :is(
+.haven-modal-portal .dialog[role="dialog"] .modal-body :is(
   .reservation-detail-grid section:not(.rd-readiness-review),
   .reservation-payment-history,
   .room-detail-grid section,
   .arrival-facts > div,
-  .cancel-consequence-panel,
   .change-stay-summary,
   .crd-refund-summary-box,
   .crd-refund-policy-section,
@@ -2107,7 +2236,6 @@ body:has(.dialog-backdrop) {
   background: var(--modal-fact-bg);
   border: 0;
   border-radius: 12px;
-  box-shadow: var(--modal-fact-shadow);
 }
 
 .haven-modal-portal .modal-body .cash-detail-list > div,
@@ -2120,14 +2248,12 @@ body:has(.dialog-backdrop) {
   .checklist-item:not(:has(input:checked))
 ) {
   background: var(--modal-fact-bg);
-  box-shadow: var(--modal-fact-shadow);
 }
 
-.haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-body .hms-cash-count dl {
+.haven-modal-portal .dialog[role="dialog"] .modal-body .hms-cash-count dl {
   padding: 4px 14px;
   background: var(--modal-fact-bg);
   border-radius: 12px;
-  box-shadow: var(--modal-fact-shadow);
 }
 
 .haven-modal-portal .modal-content :is(.form-grid, .walk-in-fields, .arrival-facts, .room-detail-grid) {
@@ -2149,18 +2275,18 @@ body:has(.dialog-backdrop) {
 }
 
 .haven-modal-portal .modal-content :is(.prompt-input, .form-input):focus {
-  border-color: #1d4ed8;
+  border-color: var(--modal-info);
   box-shadow: 0 0 0 3px rgb(29 78 216 / 15%);
 }
 
 .haven-modal-portal .modal-content :is(.prompt-input, .form-input).error:focus {
-  border-color: #b91c1c;
+  border-color: var(--modal-bad);
   box-shadow: 0 0 0 3px rgb(185 28 28 / 15%);
 }
 
 .haven-modal-portal .modal-content :is(.room-option, .checklist-item):has(input:checked) {
-  border-color: #1d4ed8;
-  background: #eff6ff;
+  border-color: var(--modal-info);
+  background: var(--modal-info-soft);
 }
 
 .haven-modal-portal .modal-content .room-option:has(input:checked) {
@@ -2177,7 +2303,7 @@ body:has(.dialog-backdrop) {
   .arrival-facts dd,
   .arrival-option-name b,
   .walk-in-price b
-) { color: #111827; }
+) { color: var(--modal-ink); }
 
 .haven-modal-portal.app-shell .modal-content :is(
   .settings-theme-row small,
@@ -2187,79 +2313,75 @@ body:has(.dialog-backdrop) {
   .arrival-exception-hint,
   .walk-in-search-hint,
   .walk-in-price small
-) { color: #5b6472; }
+) { color: var(--modal-muted); }
 
 .haven-modal-portal.app-shell .modal-content :is(.arrival-step.done, .arrival-step.done .arrival-step-badge, .arrival-option-ready, .arrival-approval-title, .arrival-approval-detail, .arrival-approval-detail b, .arrival-approval-title svg, .account-success) {
-  color: #047857;
+  color: var(--modal-ok);
 }
 
 .haven-modal-portal.app-shell .modal-content :is(.arrival-notice, .arrival-notice .table-action) {
-  color: #1d4ed8;
+  color: var(--modal-info);
 }
 
 .haven-modal-portal.app-shell .modal-content .arrival-notice {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: var(--modal-info-soft);
+  border-color: transparent;
 }
 
 .haven-modal-portal.app-shell .modal-content :is(.arrival-notice.warn, .arrival-exception-hint.warn) {
-  background: #fffbeb;
-  border-color: #fcd34d;
-  color: #b45309;
+  background: var(--modal-warn-soft);
+  border-color: transparent;
+  color: var(--modal-warn);
 }
 
 .haven-modal-portal.app-shell .modal-content :is(.arrival-approval, .arrival-step.done .arrival-step-badge) {
-  background: #ecfdf3;
-  border-color: #a7f3d0;
+  background: var(--modal-ok-soft);
+  border-color: transparent;
 }
 
 .haven-modal-portal.app-shell .modal-content :is(.arrival-error, .booking-error) {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #b91c1c;
+  background: var(--modal-bad-soft);
+  border-color: transparent;
+  color: var(--modal-bad);
 }
 
 .haven-modal-portal.app-shell .modal-content .arrival-option.selected {
-  border-color: #1d4ed8;
-  background: #eff6ff;
+  border-color: var(--modal-info);
+  background: var(--modal-info-soft);
   box-shadow: none;
 }
 
 .haven-modal-portal.app-shell .modal-content .arrival-empty {
-  border-color: #d1d5db;
-  background: #f3f3f3;
+  border-color: var(--modal-line);
+  background: var(--modal-soft);
 }
 
 .haven-modal-portal.app-shell .modal-content .arrival-notice.approved {
-  border-color: #a7f3d0;
-  background: #ecfdf3;
-  color: #047857;
+  border-color: transparent;
+  background: var(--modal-ok-soft);
+  color: var(--modal-ok);
 }
 
 .haven-modal-portal.app-shell .modal-content .arrival-notice.approved svg {
-  color: #047857;
+  color: var(--modal-ok);
 }
 
 @media (max-width: 480px) {
-  .haven-modal-portal .dialog:not(.payment-receipt):not(.haven-account-dialog) .modal-content {
+  .haven-modal-portal .dialog[role="dialog"] .modal-content {
     border-radius: 18px 18px 0 0;
   }
 }
 
-/* All task dialogs share placement and retain their own desktop widths. */
+/* Every dialog is centered on a desktop and a bottom sheet on a phone. */
 @media screen {
-  .haven-modal-portal:is(.app-shell, .customer-shell) .dialog:is(
-    .desk-sheet, .room-dossier-sheet, .guest-task-panel, .front-desk-arrival-dialog
-  ) {
+  .haven-modal-portal .dialog[role="dialog"] {
     --entry: translateY(8px);
     align-items: center;
     width: auto;
     height: 100dvh;
     padding: min(3dvh, 24px) 24px;
 
-    .modal-content { border-radius: 20px; }
-
-    @media (max-width: 700px) {
+        @media (max-width: 700px) {
       --entry: translateY(100%);
       align-items: flex-end;
       padding: 0;
@@ -2332,7 +2454,6 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .modal-header {
   align-items: center;
-  padding: 21px 28px;
 }
 
 .haven-modal-portal .reservation-detail-modal .modal-title {
@@ -2340,8 +2461,6 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
-  font: 700 23px/1.25 var(--font-sans, system-ui, sans-serif);
-  letter-spacing: -.025em;
 }
 
 .haven-modal-portal .reservation-detail-modal .modal-description {
@@ -2349,36 +2468,15 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status {
-  --status-bg: rgb(16 185 129 / 13%);
-  --status-fg: #a7f3d0;
-  --status-border: rgb(167 243 208 / 38%);
   font: 600 12px/1.2 var(--font-sans, system-ui, sans-serif);
   letter-spacing: 0;
   text-transform: capitalize;
 }
 
-.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status--warning {
-  --status-bg: rgb(245 158 11 / 13%);
-  --status-fg: #fcd34d;
-  --status-border: rgb(252 211 77 / 42%);
-}
-
-.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status--danger {
-  --status-bg: rgb(239 68 68 / 14%);
-  --status-fg: #fca5a5;
-  --status-border: rgb(252 165 165 / 42%);
-}
-
-.haven-modal-portal .reservation-detail-modal .rd-header-status .haven-status--info {
-  --status-bg: rgb(147 197 253 / 13%);
-  --status-fg: #bfdbfe;
-  --status-border: rgb(191 219 254 / 38%);
-}
-
 .haven-modal-portal .reservation-detail-modal .modal-body {
   padding: 0;
-  background: #fff;
-  color: #111827;
+  background: var(--modal-paper);
+  color: var(--modal-ink);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-stay-strip {
@@ -2386,8 +2484,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   grid-template-columns: 1.05fr 1.3fr 1.45fr .55fr;
   gap: 0;
   padding: 17px 28px;
-  border-bottom: 1px solid #d1d5db;
-  background: #f6f7f8;
+  border-bottom: 1px solid var(--modal-line);
+  background: var(--modal-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-stay-strip > div:not(.rd-stay-alerts) {
@@ -2396,7 +2494,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   gap: 4px;
   min-width: 0;
   padding: 0 18px;
-  border-left: 1px solid #d1d5db;
+  border-left: 1px solid var(--modal-line);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-stay-strip > div:first-child {
@@ -2405,13 +2503,13 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-stay-strip span:not(.arrival-chip) {
-  color: #5b6472;
+  color: var(--modal-muted);
   font-size: 12px;
   font-weight: 600;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-stay-strip strong {
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 13px;
   line-height: 1.4;
   overflow-wrap: anywhere;
@@ -2431,8 +2529,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   top: 0;
   z-index: 1;
   padding: 0 28px;
-  border-bottom: 1px solid #d1d5db;
-  background: #fff;
+  border-bottom: 1px solid var(--modal-line);
+  background: var(--modal-paper);
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -2443,18 +2541,18 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   border: 0;
   border-bottom: 3px solid transparent;
   background: transparent;
-  color: #5b6472;
+  color: var(--modal-muted);
   font: 600 13px/1.3 var(--font-sans, system-ui, sans-serif);
   cursor: pointer;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-tabs button[aria-selected="true"] {
   border-bottom-color: #111827;
-  color: #111827;
+  color: var(--modal-ink);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-tabs button:hover {
-  color: #111827;
+  color: var(--modal-ink);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-tabs button:focus-visible,
@@ -2489,9 +2587,9 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-card,
 .haven-modal-portal .reservation-detail-modal .rd-readiness-card {
-  border: 1px solid #e0e3e8;
+  border: 1px solid var(--modal-line);
   border-radius: 12px;
-  background: #f8f9fa;
+  background: var(--modal-soft);
   box-shadow: 0 3px 11px rgb(17 24 39 / 13%);
 }
 
@@ -2502,13 +2600,13 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #e0e3e8;
-  background: #f8f9fa;
+  border: 1px solid var(--modal-line);
+  background: var(--modal-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-review.has-blockers {
-  border-color: #f6ba66;
-  background: #fffaf2;
+  border-color: color-mix(in srgb, var(--modal-warn) 30%, transparent);
+  background: var(--modal-warn-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-heading {
@@ -2517,11 +2615,11 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   justify-content: space-between;
   gap: 12px;
   padding: 16px 18px;
-  background: #f1f3f5;
+  background: var(--modal-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .has-blockers .rd-readiness-heading {
-  background: #fff5e7;
+  background: var(--modal-warn-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-heading h3 {
@@ -2529,33 +2627,33 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   align-items: center;
   gap: 10px;
   margin: 0;
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 16px;
   font-weight: 700;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-heading h3 svg {
   flex: none;
-  color: #047857;
+  color: var(--modal-ok);
 }
 
 .haven-modal-portal .reservation-detail-modal .has-blockers .rd-readiness-heading h3 svg {
-  color: #b45309;
+  color: var(--modal-warn);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-count {
   flex: none;
   padding: 7px 10px;
   border-radius: 8px;
-  background: #dcfce7;
-  color: #166534;
+  background: var(--modal-ok-soft);
+  color: var(--modal-ok);
   font-size: 12px;
   font-weight: 700;
 }
 
 .haven-modal-portal .reservation-detail-modal .has-blockers .rd-readiness-count {
-  background: #ffebcc;
-  color: #92400e;
+  background: var(--modal-warn-soft);
+  color: var(--modal-warn);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-body {
@@ -2575,8 +2673,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   gap: 12px;
   min-height: 48px;
   padding: 10px 8px;
-  border-bottom: 1px solid #e5e1d9;
-  color: #111827;
+  border-bottom: 1px solid var(--modal-line);
+  color: var(--modal-ink);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -2588,12 +2686,12 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   height: 17px;
   border: 1.5px solid #64748b;
   border-radius: 4px;
-  background: #fff;
+  background: var(--modal-paper);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-body p {
   margin: 16px 0 0;
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -2608,7 +2706,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-readiness-foot small {
-  color: #475569;
+  color: var(--modal-muted);
   font-size: 12px;
 }
 
@@ -2620,7 +2718,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   padding: 0 4px;
   border: 0;
   background: transparent;
-  color: #1d4ed8;
+  color: var(--modal-info);
   font: 600 12px/1.3 var(--font-sans, system-ui, sans-serif);
   cursor: pointer;
 }
@@ -2646,11 +2744,11 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   margin-top: 24px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #e0e3e8;
+  border: 1px solid var(--modal-line);
   border-radius: 12px;
-  background: #f8f9fa;
+  background: var(--modal-soft);
   box-shadow: 0 3px 11px rgb(17 24 39 / 13%);
-  color: #111827;
+  color: var(--modal-ink);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-head {
@@ -2659,7 +2757,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   justify-content: space-between;
   gap: 20px;
   padding: 20px 22px;
-  border-bottom: 1px solid #dce1e7;
+  border-bottom: 1px solid var(--modal-line);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-head h3 {
@@ -2667,19 +2765,19 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   align-items: center;
   gap: 9px;
   margin: 0 0 6px;
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 16px;
   font-weight: 700;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-head h3 svg {
   flex: none;
-  color: #0f4c55;
+  color: var(--modal-ink);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-head p {
   max-width: 60ch;
-  color: #526174;
+  color: var(--modal-muted);
   font-size: 13px;
   line-height: 1.5;
 }
@@ -2695,18 +2793,18 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-party-tally strong {
   padding: 6px 10px;
   border-radius: 8px;
-  background: #ffebcc;
-  color: #92400e;
+  background: var(--modal-warn-soft);
+  color: var(--modal-warn);
   font-size: 12px;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-tally.is-complete strong {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--modal-ok-soft);
+  color: var(--modal-ok);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-tally small {
-  color: #526174;
+  color: var(--modal-muted);
   font-size: 12px;
 }
 
@@ -2717,10 +2815,10 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   max-width: none;
   margin: 18px 22px 4px;
   padding: 12px 14px;
-  border: 1px solid #f5d9ad;
+  border: 1px solid color-mix(in srgb, var(--modal-warn) 30%, transparent);
   border-radius: 8px;
-  background: #fff5e7;
-  color: #7c3f0b;
+  background: var(--modal-warn-soft);
+  color: var(--modal-warn);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -2737,7 +2835,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-party-list > li {
   gap: 12px;
   padding: 18px 0;
-  border-color: #dce1e7;
+  border-color: var(--modal-line);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-list > li > span:first-child {
@@ -2746,12 +2844,12 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-list strong {
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 14px;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-list small {
-  color: #526174;
+  color: var(--modal-muted);
   font-size: 12px;
   opacity: 1;
 }
@@ -2768,7 +2866,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields > label {
   min-width: 0;
-  color: #374151;
+  color: var(--modal-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2776,10 +2874,10 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields input,
 .haven-modal-portal .reservation-detail-modal .rd-party-list > li > .hotel-ops-fields select {
   min-height: 40px;
-  border-color: #cbd5e1;
+  border-color: var(--modal-line);
   border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  background: var(--modal-paper);
+  color: var(--modal-ink);
   font-size: 13px;
   font-weight: 400;
 }
@@ -2798,10 +2896,10 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   align-items: center;
   gap: 5px;
   padding: 6px 9px;
-  border: 1px solid #b6decf;
+  border: 1px solid var(--modal-line);
   border-radius: 8px;
-  background: #e6f5ef;
-  color: #166534;
+  background: var(--modal-ok-soft);
+  color: var(--modal-ok);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2809,7 +2907,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-party-empty {
   margin: 0 22px;
   padding: 20px 0;
-  color: #526174;
+  color: var(--modal-muted);
   font-size: 13px;
 }
 
@@ -2819,7 +2917,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-add h4 {
   margin: 0 0 12px;
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 14px;
   font-weight: 700;
 }
@@ -2833,7 +2931,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-add-fields > label {
   min-width: 0;
-  color: #374151;
+  color: var(--modal-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2841,10 +2939,10 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-party-add-fields input,
 .haven-modal-portal .reservation-detail-modal .rd-party-add-fields select {
   min-height: 40px;
-  border-color: #cbd5e1;
+  border-color: var(--modal-line);
   border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  background: var(--modal-paper);
+  color: var(--modal-ink);
   font-size: 13px;
   font-weight: 400;
 }
@@ -2856,7 +2954,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-confirm {
   margin: 16px 22px;
-  color: #374151;
+  color: var(--modal-muted);
   font-size: 13px;
 }
 
@@ -2866,8 +2964,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   gap: 8px;
   margin: 0;
   padding: 14px 22px;
-  border-top: 1px solid #dce1e7;
-  background: #f3f5f7;
+  border-top: 1px solid var(--modal-line);
+  background: var(--modal-soft);
 }
 
 @media (max-width: 760px) {
@@ -2950,8 +3048,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-register {
-  border-color: #cbd5e1;
-  background: #f8f9fa;
+  border-color: var(--modal-line);
+  background: var(--modal-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-head {
@@ -2978,7 +3076,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-tally small {
   padding-left: 14px;
-  border-left: 1px solid #a8b0bc;
+  border-left: 1px solid var(--modal-line);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -2988,8 +3086,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   min-height: 46px;
   margin: 22px 24px 18px;
   padding: 11px 15px;
-  border-color: #f6ba66;
-  color: #7c3f0b;
+  border-color: color-mix(in srgb, var(--modal-warn) 30%, transparent);
+  color: var(--modal-warn);
   font-size: 14px;
 }
 
@@ -2998,18 +3096,18 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-register .rd-party-warning.is-complete {
-  border-color: #b6decf;
-  background: #e6f5ef;
-  color: #166534;
+  border-color: var(--modal-line);
+  background: var(--modal-ok-soft);
+  color: var(--modal-ok);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-rows {
   margin: 0 24px;
   padding: 0;
   overflow: hidden;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--modal-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--modal-paper);
   list-style: none;
 }
 
@@ -3020,7 +3118,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   gap: 14px;
   min-height: 76px;
   padding: 13px 20px;
-  border-bottom: 1px solid #dce1e7;
+  border-bottom: 1px solid var(--modal-line);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-row:last-child {
@@ -3033,8 +3131,8 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   width: 36px;
   height: 36px;
   border-radius: 8px;
-  background: #edf0f3;
-  color: #374151;
+  background: var(--modal-soft);
+  color: var(--modal-muted);
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -3042,7 +3140,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-row-title,
 .haven-modal-portal .reservation-detail-modal .rd-party-person strong {
-  color: #111827;
+  color: var(--modal-ink);
   font-size: 15px;
   font-weight: 700;
 }
@@ -3055,7 +3153,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-person small,
 .haven-modal-portal .reservation-detail-modal .rd-party-row-note {
-  color: #526174;
+  color: var(--modal-muted);
   font-size: 12px;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -3065,16 +3163,16 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   justify-self: start;
   padding: 6px 10px;
   border-radius: 8px;
-  background: #edf0f3;
-  color: #4b5563;
+  background: var(--modal-soft);
+  color: var(--modal-muted);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-row-status.is-verified {
-  background: #e6f5ef;
-  color: #166534;
+  background: var(--modal-ok-soft);
+  color: var(--modal-ok);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-row-actions {
@@ -3107,15 +3205,15 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 
 .haven-modal-portal .reservation-detail-modal .rd-party-row .rd-party-companion-action {
   min-width: 168px;
-  border: 1px solid #cbd5e1;
-  background: #fff;
-  color: #111827;
+  border: 1px solid var(--modal-line);
+  background: var(--modal-paper);
+  color: var(--modal-ink);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-row .rd-party-companion-action:disabled {
-  border-color: #d7dce2;
-  background: #e5e7eb;
-  color: #6b7280;
+  border-color: var(--modal-line);
+  background: var(--modal-soft);
+  color: var(--modal-muted);
   cursor: not-allowed;
 }
 
@@ -3127,12 +3225,12 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   width: 100%;
   gap: 12px;
   padding-top: 12px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--modal-line);
 }
 
 .haven-modal-portal .reservation-detail-modal .rd-party-inline-form > label {
   min-width: 0;
-  color: #374151;
+  color: var(--modal-muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -3140,10 +3238,10 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-party-inline-form input,
 .haven-modal-portal .reservation-detail-modal .rd-party-inline-form select {
   min-height: 40px;
-  border-color: #cbd5e1;
+  border-color: var(--modal-line);
   border-radius: 8px;
-  background: #fff;
-  color: #111827;
+  background: var(--modal-paper);
+  color: var(--modal-ink);
   font-size: 13px;
   font-weight: 400;
 }
@@ -3194,7 +3292,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   align-items: center;
   gap: 9px;
   max-width: none;
-  color: #526174;
+  color: var(--modal-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -3338,9 +3436,9 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
 .haven-modal-portal .reservation-detail-modal .rd-empty {
   margin: 0;
   padding: 24px;
-  border: 1px dashed #d1d5db;
+  border: 1px dashed var(--modal-line);
   border-radius: 12px;
-  color: #5b6472;
+  color: var(--modal-muted);
   font-size: 13px;
 }
 
@@ -3348,7 +3446,7 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   position: relative;
   z-index: 2;
   padding: 13px 28px;
-  background: #f6f7f8;
+  background: var(--modal-soft);
 }
 
 .haven-modal-portal .reservation-detail-modal .reservation-detail-actions {
@@ -3384,9 +3482,9 @@ body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-pre
   max-height: min(340px, 48dvh);
   overflow-y: auto;
   padding: 12px;
-  border: 1px solid #d1d5db;
+  border: 1px solid var(--modal-line);
   border-radius: 12px;
-  background: #fff;
+  background: var(--modal-paper);
   box-shadow: 0 12px 36px rgb(17 24 39 / 22%);
 }
 

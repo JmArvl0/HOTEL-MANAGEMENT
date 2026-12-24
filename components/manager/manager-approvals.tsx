@@ -201,7 +201,7 @@ export function ApprovalReviewModal({ item, close, review, execute, recordAccept
     if (result === true) close();
     else if (typeof result === "string") setActionError(result);
   };
-  return <Modal isOpen onClose={() => { if (!recordingAcceptance) close(); }} title={kind === "escalation" ? "Review escalation" : "Review request"} description={`${label(item.request_type)} · ${label(item.severity)} priority · ${label(item.status)}`} size="lg" headerVariant="branded" className="approval-review-modal" footer={<div className="room-action-footer">
+  return <Modal isOpen onClose={() => { if (!recordingAcceptance) close(); }} title={kind === "escalation" ? "Review escalation" : "Review request"} description={`${label(item.request_type)} · ${label(item.severity)} priority · ${label(item.status)}`} size="lg" className="approval-review-modal" footer={<div className="room-action-footer">
     {actionError && <HavenErrorAlert title={actionError} />}
     <div className="reservation-detail-actions">
       {actionable ? <>

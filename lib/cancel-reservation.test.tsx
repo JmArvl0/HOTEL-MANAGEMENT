@@ -8,7 +8,7 @@
 //   manual "Request Refund" step), retries stay idempotent,
 // - the customer gets toast + bell confirmation and a folio handoff,
 // - cancellation/inventory/refund responsibilities stay separated.
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -100,22 +100,13 @@ describe("preview math (mirrors cancel_reservation semantics)", () => {
 });
 
 describe("cancel reason input", () => {
-  const cancelFlow = () => {
-    const source = actions();
-    return source.slice(
-      source.indexOf("Cancellation review: consequences and required reason"),
-      source.indexOf("Change Request — one complete modal"),
-    );
-  };
-
   it("renders a required textarea with no dropdown affordance", () => {
     expect(actions()).toContain("<textarea");
-    expect(actions()).toContain("Reason for cancellation");
-    expect(actions()).toContain("Tell us why you're cancelling this reservation.");
-    expect(cancelFlow()).not.toContain("SelectDialog");
-    expect(cancelFlow()).not.toContain("HavenSelect");
-    expect(cancelFlow()).not.toContain("<select");
-    expect(cancelFlow()).not.toMatch(/chevron|dropdown arrow/i);
+    expect(actions()).toContain("Why are you cancelling?");
+    expect(actions()).not.toContain("SelectDialog");
+    expect(actions()).not.toContain("HavenSelect");
+    expect(actions()).not.toContain("<select");
+    expect(actions()).not.toMatch(/chevron|dropdown arrow/i);
   });
 
   it("requires the reason client-side and server-side with the same floor", () => {
@@ -124,7 +115,7 @@ describe("cancel reason input", () => {
     expect(route()).toContain("z.string().trim().min(3).max(500)");
   });
 
-  it("requires a second explicit confirmation before sending cancellation", async () => {
+  it("shows the refund and needs a reason before the named button can cancel", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({
         ok: true,
@@ -160,33 +151,23 @@ describe("cancel reason input", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel reservation" }));
-    await screen.findByText("Cancellation & refund");
-    fireEvent.change(screen.getByLabelText(/Reason for cancellation/), { target: { value: "Change of plans" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to cancellation" }));
+    await screen.findByText("You get back");
+    expect(screen.getAllByText("₱2,500").length).toBeGreaterThan(0);
+    expect(screen.getByText("Your room is released right away")).toBeTruthy();
+    const dialog = screen.getByRole("dialog", { name: "Cancel your stay?" });
+    const confirm = within(dialog).getByRole("button", { name: "Cancel reservation" }) as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
 
-    expect(screen.getByRole("dialog", { name: "Confirm cancellation" })).toBeTruthy();
-    expect(screen.getByText(/Are you sure you want to cancel this reservation/i)).toBeTruthy();
-    expect(screen.getByText(/Cancellation fee: ₱2,500/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Why are you cancelling/), { target: { value: "Change of plans" } });
+    expect(confirm.disabled).toBe(false);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Go back" }));
-    expect((screen.getByLabelText(/Reason for cancellation/) as HTMLTextAreaElement).value).toBe("Change of plans");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole("button", { name: "Continue to cancellation" }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel reservation" }));
+    fireEvent.click(confirm);
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls[1][1]).toMatchObject({
       method: "POST",
       body: JSON.stringify({ reason: "Change of plans" }),
     });
-  });
-
-  it("keeps the preview and required reason in the first dialog", () => {
-    expect(actions()).not.toContain("PromptDialog");
-    expect(actions()).toContain("ConfirmDialog");
-    expect(actions()).toContain("cancel-consequence-panel");
   });
 });
 

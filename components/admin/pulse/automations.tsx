@@ -71,7 +71,7 @@ export function Automations({ data, refresh, stale, viewAccuracy }: { viewAccura
       </article>;
     })}</div>
     {task && <Modal isOpen title={task.retry ? "Retry failed reminders?" : "Run " + task.job.name.toLowerCase() + "?"}
-      className="staff-task-dialog hp-confirm" headerVariant="plain" onClose={() => { if (!busy) setTask(undefined); }}
+      className="staff-task-dialog hp-confirm" onClose={() => { if (!busy) setTask(undefined); }}
       showCloseButton={!busy} closeOnOverlayClick={false} footer={<div className="staff-task-actions">
         <button disabled={busy} className="btn btn-secondary" onClick={() => setTask(undefined)}>Cancel</button>
         <button disabled={busy || blockedTask} className="btn btn-primary" onClick={run}>{busy ? "Running…" : task.retry ? "Retry failed" : "Confirm run"}</button>

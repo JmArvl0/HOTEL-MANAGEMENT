@@ -566,7 +566,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {preview && (
         <Modal isOpen onClose={() => setPreview(null)} title={preview.name}
           description={`Rooms & suites · up to ${preview.max_guests} guest${preview.max_guests !== 1 ? "s" : ""}`}
-          size="full" headerVariant="branded" className="room-details-modal"
+          size="full" className="room-details-modal"
           footer={<span className="rd-foot-rate"><small>Nightly base rate</small><strong>{peso(preview.base_rate)}</strong></span>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           {!preview.active && <strong className="rd-draft-banner">DRAFT — not visible to guests{pendingOf(preview) ? " (rate approval pending)" : ""}</strong>}
           <RoomTypeDetailsBody
@@ -580,7 +580,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {planType && (
         <Modal isOpen onClose={() => { setPlanType(null); setPlans(null); setPlanDraft(null); }} title={`Rate plans — ${planType.name}`}
           description={`Dated overlays on the ${peso(planType.base_rate)} base rate: weekends, seasons, holidays. A live plan prices future bookings only — confirmed bookings keep their agreed rates. When plans overlap, the narrowest date range wins.`}
-          size="lg" headerVariant="branded" footer={plans && <div className="form-actions">{planDraft ? <><button type="button" className="btn btn-soft" onClick={() => setPlanDraft(null)}>Cancel</button><button type="button" className="btn btn-accent" onClick={proposePlan} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Send for approval</button></> : canPropose ? <button type="button" className="btn btn-soft" onClick={() => setPlanDraft(emptyPlanDraft())}><Plus size={15}/> Propose rate plan</button> : <button type="button" className="btn btn-soft" onClick={() => { setPlanType(null); setPlans(null); }}>Close</button>}</div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          size="lg" footer={plans && <div className="form-actions">{planDraft ? <><button type="button" className="btn btn-soft" onClick={() => setPlanDraft(null)}>Cancel</button><button type="button" className="btn btn-accent" onClick={proposePlan} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Send for approval</button></> : canPropose ? <button type="button" className="btn btn-soft" onClick={() => setPlanDraft(emptyPlanDraft())}><Plus size={15}/> Propose rate plan</button> : <button type="button" className="btn btn-soft" onClick={() => { setPlanType(null); setPlans(null); }}>Close</button>}</div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           {plans == null ? (
             <div className="empty"><Loader2 className="spin"/><h3>Loading rate plans…</h3></div>
           ) : (
@@ -662,7 +662,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {photoType && photoDraft != null && (
         <Modal isOpen onClose={closePhotos} title={`Manage photos — ${photoType.name}`}
           description="The first photo is the cover guests see. Reorder, set a new cover, add by URL or upload."
-          size="lg" headerVariant="branded" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={closePhotos}>Cancel</button><button type="button" className="btn btn-accent" onClick={savePhotos} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Save photos</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          size="lg" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={closePhotos}>Cancel</button><button type="button" className="btn btn-accent" onClick={savePhotos} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Save photos</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           <div className="form-dialog">
             <div className="form-field">
               <div className="form-field-wrapper">
@@ -690,7 +690,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
             : canPropose
               ? "New room types start inactive. As Manager, your rate goes to Owner/Admin for approval before the type can go live."
               : "Create a guest-facing room type. It appears on Find a Room once active."}
-          size="lg" headerVariant="branded" footer={<div className="form-actions">{editing && canPropose && <button type="button" className="btn btn-soft" onClick={() => void proposeRate(editing)}>Propose new rate…</button>}<button type="button" className="btn btn-soft" onClick={closeEditor}>Cancel</button><button type="button" className="btn btn-accent" onClick={save} disabled={busy || (!editing && uploading)}>{busy ? <Loader2 className="spin" size={15}/> : null} {editing ? "Save changes" : "Create room type"}</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          size="lg" footer={<div className="form-actions">{editing && canPropose && <button type="button" className="btn btn-soft" onClick={() => void proposeRate(editing)}>Propose new rate…</button>}<button type="button" className="btn btn-soft" onClick={closeEditor}>Cancel</button><button type="button" className="btn btn-accent" onClick={save} disabled={busy || (!editing && uploading)}>{busy ? <Loader2 className="spin" size={15}/> : null} {editing ? "Save changes" : "Create room type"}</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           <div className="form-dialog">
             {!editing && (
               <div className="form-field">

@@ -46,7 +46,7 @@ export function MoneyDialog({ title, about, task, action, form, back, blocked, o
   // The form goes away after saving, so the keyboard moves to the result.
   useEffect(() => { if (saved) top.current?.focus(); }, [saved]);
   const leave = back && <button type="button" className="btn btn-soft" disabled={busy} onClick={back.go}>{back.name}</button>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog"
     footer={open || saved || back ? <div className="staff-task-actions hr-foot">{leave}{open ? <button type="submit" form={id} className="btn btn-accent" disabled={busy}>{task?.busy ? "Saving…" : action}</button> : saved && <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>}</div> : undefined}>
     <div className="hs-form hr-form hf-form hc-form hm-form" ref={top} tabIndex={-1}>
       {saved && <p className="hs-note hf-saved" role="status"><CheckCircle2 size={19} aria-hidden />{saved}</p>}

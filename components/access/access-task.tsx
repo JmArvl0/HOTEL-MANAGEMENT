@@ -94,7 +94,7 @@ export function AccessDialog({ task, scope, close, saved }: {
   }
 
   return <Modal isOpen onClose={() => { if (!busy) close(); }} showCloseButton={!busy} closeOnOverlayClick={false}
-    className="staff-task-dialog ax-dialog" headerVariant="plain" title={link ? "One-time link ready" : title}
+    className="staff-task-dialog ax-dialog" title={link ? "One-time link ready" : title}
     description={item ? item.name + " · " + item.email : owner ? "System Administrator" : "Staff access"}
     footer={<div className="staff-task-actions">
       {!link && <button className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>}

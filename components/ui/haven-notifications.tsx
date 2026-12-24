@@ -254,10 +254,10 @@ export function HavenNotificationModal({
     <Modal
       isOpen={open}
       onClose={onClose}
+      confirmDiscard={false}
       title="All notifications"
       description={density === "customer" ? "Stay updated with important information about your reservations, payments, and stay." : "Review the complete set of operational alerts currently available to your role."}
       size="xl"
-      headerVariant="branded"
       className={`nh-modal haven-notification-modal density-${density}`}
       returnFocusRef={returnFocusRef}
       portal

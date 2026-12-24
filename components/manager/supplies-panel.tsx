@@ -199,7 +199,7 @@ function SupplyDialog({ item, canRecord, lasts, due, movements, save, reload, on
     catch (problem) { setError(userMessage(problem, "Save unavailable. Keep your entries and retry.")); setBusy(false); reload(); }
   }
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={item.name} description={[item.category, due].filter(Boolean).join(". ")} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={item.name} description={[item.category, due].filter(Boolean).join(". ")} className="staff-task-dialog ax-dialog hs-dialog"
     footer={canRecord ? <div className="staff-task-actions hp-foot"><p>Saved with your name</p><button type="submit" form="hp-form" className="btn btn-accent" disabled={busy || moved}>{busy ? "Saving…" : using ? "Record use" : "Save count"}</button></div> : undefined}>
     <form id="hp-form" className="hs-form hp-form" onSubmit={event => void submit(event)} noValidate>
       <div className="hp-now"><span><small>On the shelf</small><b>{amount(item.quantity)}</b><small>{item.unit}, minimum {amount(item.reorder_point)}</small></span>

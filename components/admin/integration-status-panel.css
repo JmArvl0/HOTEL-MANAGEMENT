@@ -16,7 +16,7 @@
 .integration-status-details code { font-size: 12px; overflow-wrap: anywhere; }
 .integration-status-details ol { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.7; }
 .app-shell .integration-status .page-header-actions .btn, .app-shell .integration-status .haven-error-action .btn { min-height: 44px; }
-.app-shell .integration-status .haven-error-dismiss, .app-shell .integration-status-dialog .modal-close { min-width: 44px; min-height: 44px; }
+.app-shell .integration-status .haven-error-dismiss { min-width: 44px; min-height: 44px; }
 /* White on the shared danger red is 3.8:1. This button is final, so its label must read clearly. */
 .app-shell .integration-status-dialog .btn-danger { background: var(--color-red-700) !important; border-color: var(--color-red-700) !important; }
 @media (max-width: 640px) {

@@ -88,7 +88,7 @@ function Compare({ options, pair, setPair, largest, inPortal, onClose }: { optio
   const gap = Math.abs(price(a) - price(b)), cheaper = price(a) < price(b) ? a : b;
   const footer = <div className="rooms-duo rooms-pick">{priced(a) ? two.map(({ room, href }) => open(room) ? <Link key={room.id} className="rooms-solid" href={href}>Choose {room.name}</Link> : <button type="button" key={room.id} className="rooms-solid" disabled>{statusOf(room as AvailableRoomType)}</button>)
     : <div className="is-wide" onClick={onClose}><ChooseDatesButton label="Add dates to see stay totals" /></div>}</div>;
-  return <Modal isOpen onClose={onClose} title="Compare two rooms" size="lg" headerVariant="plain" className={`rooms-compare${inPortal ? " is-portal" : ""}`} footer={footer}>
+  return <Modal isOpen onClose={onClose} confirmDiscard={false} title="Compare two rooms" size="lg" className={`rooms-compare${inPortal ? " is-portal" : ""}`} footer={footer}>
     <div className="rooms-duo">{two.map(({ room }, i) => <div key={i} className="rooms-col">
       <div className="rooms-col-photo"><RoomPhoto src={photosOf(room)[0]} alt={illustrative(room) ? `Illustrative photo for ${room.name}` : room.name} fill sizes="(max-width: 700px) 50vw, 400px" /></div>
       <label><span className="rooms-sr">{i ? "Second room" : "First room"}</span><select value={room.id} onChange={event => { const id = event.target.value; setPair(id === pair[1 - i] ? [pair[1], pair[0]] : i ? [pair[0], id] : [id, pair[1]]); }}>{options.map(option => <option key={option.room.id} value={option.room.id}>{option.room.name}</option>)}</select></label>

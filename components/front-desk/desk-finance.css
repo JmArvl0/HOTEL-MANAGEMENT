@@ -7,26 +7,6 @@
   max-height: min(93dvh, 920px);
   overflow: hidden;
 }
-.haven-modal-portal.app-shell .dialog.desk-sheet .modal-content .modal-header {
-  padding: 24px 26px 18px;
-  background: #faf8f2;
-  border-color: #e3e1db;
-}
-.haven-modal-portal.app-shell .dialog.desk-sheet .modal-header .modal-title {
-  color: #102339;
-  font: 600 24px/1.25 var(--font-sans, sans-serif);
-  letter-spacing: -.035em;
-}
-.haven-modal-portal .dialog.desk-sheet .modal-description {
-  color: #526072;
-  overflow-wrap: anywhere;
-}
-.haven-modal-portal .dialog.desk-sheet .modal-body { padding: 22px 26px; }
-.haven-modal-portal.app-shell .dialog.desk-sheet .modal-content .modal-footer {
-  padding: 15px 26px max(17px, env(safe-area-inset-bottom));
-  background: #fff;
-  border-color: #e3e6eb;
-}
 .desk-actions { width: 100%; display: flex; gap: 10px; justify-content: flex-end; }
 .haven-modal-portal .desk-actions .btn { min-height: 46px; border-radius: 10px; }
 .haven-modal-portal .dialog .modal-footer .btn.desk-primary {
@@ -34,12 +14,12 @@
   justify-content: center;
   align-items: center;
   gap: 9px;
-  background: #102339;
-  border: 1px solid #102339;
-  color: #fff;
+  background: var(--btn-primary-bg, #102339);
+  border: 1px solid transparent;
+  color: var(--btn-primary-fg, #fff);
   box-shadow: none;
 }
-.haven-modal-portal .dialog .modal-footer .btn.desk-primary:hover:not(:disabled) { background: #203c58; }
+.haven-modal-portal .dialog .modal-footer .btn.desk-primary:hover:not(:disabled) { background: var(--btn-primary-hover, #203c58); }
 .haven-modal-portal .desk-actions .btn.desk-primary { flex: 1 1 auto; }
 .desk-folio {
   display: grid;
@@ -59,26 +39,26 @@
   margin-bottom: 16px;
   padding: 12px 16px;
   border-radius: 12px;
-  color: #10553f;
-  background: #edf7f3;
+  color: var(--modal-ink, #10553f);
+  background: var(--modal-ok-soft, #edf7f3);
   font-weight: 600;
 }
 .desk-success .btn { margin-left: auto; }
 .haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body .desk-activity .reservation-payment-history.rd-list {
   box-shadow: none;
-  border: 1px solid #dce1e6;
+  border: 1px solid var(--modal-line, #dce1e6);
   border-radius: 14px;
   margin: 16px 0 0;
   padding: 16px;
-  background: var(--arr-panel, #fff);
+  background: var(--arr-panel, var(--modal-paper, #fff));
 }
 .haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body .desk-activity .reservation-payment-history.rd-list:first-child { margin-top: 0; }
 .haven-modal-portal .desk-summary {
   min-width: 0;
   align-self: start;
-  background: #fff;
-  color: #14243a;
-  border: 1px solid #d9dfe5;
+  background: var(--modal-paper, #fff);
+  color: var(--modal-ink, #14243a);
+  border: 1px solid var(--modal-line, #d9dfe5);
   border-radius: 15px;
   overflow: hidden;
   font: 500 14px/1.45 var(--font-sans, sans-serif);
@@ -113,33 +93,33 @@
   justify-content: space-between;
   gap: 4px 12px;
 }
-.haven-modal-portal .desk-summary dt { color: #526072; }
-.haven-modal-portal .desk-summary dd { margin: 0; font-weight: 650; color: #14243a; }
-.desk-baseline { margin: 0 20px; padding: 14px 0; color: #526072; border-top: 1px dashed #cbd2da; font-size: 13px; }
+.haven-modal-portal .desk-summary dt { color: var(--modal-muted, #526072); }
+.haven-modal-portal .desk-summary dd { margin: 0; font-weight: 650; color: var(--modal-ink, #14243a); }
+.desk-baseline { margin: 0 20px; padding: 14px 0; color: var(--modal-muted, #526072); border-top: 1px dashed var(--modal-line, #cbd2da); font-size: 13px; }
 .haven-modal-portal .desk-summary > button.btn { margin: 0 16px 16px; width: calc(100% - 32px); min-height: 42px; }
-.desk-departure, .desk-payment > fieldset, .desk-receipt { display: grid; gap: 18px; color: #14243a; }
+.desk-departure, .desk-payment > fieldset, .desk-receipt { display: grid; gap: 18px; color: var(--modal-ink, #14243a); }
 .desk-stay, .desk-guidance p, .desk-payment p, .desk-receipt p {
   margin: 0;
-  color: #526072;
+  color: var(--modal-muted, #526072);
   font-size: 14px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
-.desk-stay strong, .desk-guidance strong { color: #14243a; }
+.desk-stay strong, .desk-guidance strong { color: var(--modal-ink, #14243a); }
 .desk-guidance p { margin-top: 4px; }
-.desk-outstanding { padding: 14px 16px; background: #f1f5f7; border-radius: 10px; }
-.desk-outstanding strong { font-size: 19px; font-variant-numeric: tabular-nums; color: #102339; }
+.desk-outstanding { padding: 14px 16px; background: var(--modal-soft, #f1f5f7); border-radius: 10px; }
+.desk-outstanding strong { font-size: 19px; font-variant-numeric: tabular-nums; color: var(--modal-ink, #102339); }
 .desk-payment fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.desk-payment label, .desk-payment legend { display: grid; gap: 8px; color: #14243a; font-size: 14px; font-weight: 600; }
+.desk-payment label, .desk-payment legend { display: grid; gap: 8px; color: var(--modal-ink, #14243a); font-size: 14px; font-weight: 600; }
 .haven-modal-portal .desk-payment label input:not([type="radio"]) {
   display: block;
   width: 100%;
   min-height: 48px;
   padding: 10px 14px;
   font-size: 16px;
-  color: #14243a;
-  background: white;
-  border: 1px solid #aab5c1;
+  color: var(--modal-ink, #14243a);
+  background: var(--modal-paper, white);
+  border: 1px solid var(--modal-line, #aab5c1);
   border-radius: 10px;
 }
 .desk-methods legend { padding: 0 0 9px; }
@@ -155,18 +135,18 @@
   text-align: center;
   padding: 6px 2px;
   font-size: 13px;
-  border: 1px solid #c8d1db;
+  border: 1px solid var(--modal-line, #c8d1db);
   border-radius: 10px;
   cursor: pointer;
 }
 .desk-methods label input[type="radio"] { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.haven-modal-portal .desk-methods label:has(:checked) { border-color: #11664c; background: #edf7f3; color: #10553f; box-shadow: inset 0 0 0 1px; }
+.haven-modal-portal .desk-methods label:has(:checked) { border-color: #11664c; background: var(--modal-ok-soft, #edf7f3); color: var(--modal-ink, #10553f); box-shadow: inset 0 0 0 1px; }
 .desk-methods label:has(:focus-visible), .desk-payment input:focus-visible { outline: 3px solid #346db5; outline-offset: 2px; }
 .desk-hint { display: flex; align-items: flex-start; gap: 8px; }
 .desk-hint svg { flex-shrink: 0; margin-top: 2px; }
-.desk-sheet p[role="alert"] { color: #a32626; }
+.desk-sheet p[role="alert"] { color: var(--modal-bad, #a32626); }
 .desk-receipt .verified-receipt { grid-area: auto; }
-.desk-document { border-top: 1px dashed #cbd2da; margin-top: 12px; padding-top: 12px; overflow-wrap: anywhere; }
+.desk-document { border-top: 1px dashed var(--modal-line, #cbd2da); margin-top: 12px; padding-top: 12px; overflow-wrap: anywhere; }
 .desk-receipt p { text-align: center; }
 /* Reservation identity stays in the fixed header. Keep the activity list unobstructed. */
 .desk-reservation .desk-today { color: #f5dca8; font-weight: 650; }
@@ -181,7 +161,7 @@
 }
 .rd-tools-actions section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .rd-tools-actions section:not(:has(.btn)) { display: none; }
-.rd-tools-actions section strong { grid-column: 1 / -1; font-size: 13px; color: #47566a; }
+.rd-tools-actions section strong { grid-column: 1 / -1; font-size: 13px; color: var(--modal-muted, #47566a); }
 .haven-modal-portal.app-shell .desk-reservation .modal-footer .reservation-detail-actions .btn,
 .haven-modal-portal.app-shell .desk-reservation .modal-body .desk-folio .btn {
   min-height: 44px;
@@ -192,7 +172,7 @@
 .haven-modal-portal .desk-reservation .rd-tab-list:has(.desk-folio) { padding: 22px 26px; }
 .desk-ledger {
   font: 500 14px/1.45 var(--font-sans, Inter, sans-serif);
-  color: #102339;
+  color: var(--modal-ink, #102339);
   font-variant-numeric: tabular-nums;
 }
 .desk-ledger-heading, .desk-entry-detail, .desk-checks summary, .desk-preview {
@@ -205,7 +185,7 @@
 .desk-ledger-heading { margin-bottom: 10px; }
 .haven-modal-portal .desk-ledger .desk-ledger-heading h3 {
   margin: 0;
-  color: #102339;
+  color: var(--modal-ink, #102339);
   font-size: 20px;
   font-weight: 650;
   letter-spacing: -.035em;
@@ -213,16 +193,16 @@
 .haven-modal-portal .desk-ledger .desk-ledger-heading select {
   width: auto;
   min-height: 44px;
-  border: 1px solid #d8dfe6;
-  background-color: #fff;
+  border: 1px solid var(--modal-line, #d8dfe6);
+  background-color: var(--modal-paper, #fff);
   border-radius: 10px;
-  color: #344357;
+  color: var(--modal-muted, #344357);
   padding: 0 10px;
   font: 550 13px var(--font-sans, sans-serif);
   background-image: none;
   appearance: auto;
 }
-.desk-entry { border-top: 1px solid #e1e6ea; }
+.desk-entry { border-top: 1px solid var(--modal-line, #e1e6ea); }
 .desk-entry summary {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) auto minmax(110px, auto) 16px;
@@ -234,17 +214,17 @@
 }
 .desk-entry summary::-webkit-details-marker, .desk-checks summary::-webkit-details-marker { display: none; }
 .desk-entry-title { overflow-wrap: anywhere; font-weight: 620; grid-column: 2; }
-.desk-entry-title small { display: block; font-weight: 450; color: #546273; margin-top: 3px; font-size: 12px; }
-.desk-entry-icon { display: grid; place-items: center; height: 36px; border-radius: 11px; background: #f1f4f6; color: #455973; }
-.desk-entry-icon[data-kind="Payment"] { color: #106349; background: #e7f5ef; }
-.desk-entry-icon[data-kind^="Refund"] { color: #8b5210; background: #fff4df; }
-.desk-entry summary strong { grid-column: 4; text-align: right; font-weight: 650; color: #102339; overflow-wrap: anywhere; }
-.desk-entry summary strong[data-credit="true"], .desk-settled { color: #11664c; }
-.desk-entry summary > svg { color: #617186; grid-column: 5; }
+.desk-entry-title small { display: block; font-weight: 450; color: var(--modal-muted, #546273); margin-top: 3px; font-size: 12px; }
+.desk-entry-icon { display: grid; place-items: center; height: 36px; border-radius: 11px; background: var(--modal-soft, #f1f4f6); color: var(--modal-muted, #455973); }
+.desk-entry-icon[data-kind="Payment"] { color: var(--modal-ok, #106349); background: var(--modal-ok-soft, #e7f5ef); }
+.desk-entry-icon[data-kind^="Refund"] { color: var(--modal-warn, #8b5210); background: var(--modal-warn-soft, #fff4df); }
+.desk-entry summary strong { grid-column: 4; text-align: right; font-weight: 650; color: var(--modal-ink, #102339); overflow-wrap: anywhere; }
+.desk-entry summary strong[data-credit="true"], .desk-settled { color: var(--modal-ok, #11664c); }
+.desk-entry summary > svg { color: var(--modal-muted, #617186); grid-column: 5; }
 .desk-entry[open] summary > svg, .desk-checks details[open] summary svg, .desk-breakdown[aria-expanded="true"] svg { transform: rotate(180deg); }
-.desk-entry-detail { padding: 0 4px 14px 50px; color: #526072; font-size: 13px; overflow-wrap: anywhere; }
-.desk-no-entries { display: flex; align-items: center; justify-content: center; gap: 10px; color: #526072; padding: 32px 0; }
-.desk-fees { border-block: 1px solid #dce1e6; }
+.desk-entry-detail { padding: 0 4px 14px 50px; color: var(--modal-muted, #526072); font-size: 13px; overflow-wrap: anywhere; }
+.desk-no-entries { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--modal-muted, #526072); padding: 32px 0; }
+.desk-fees { border-block: 1px solid var(--modal-line, #dce1e6); }
 .desk-breakdown { display: none; }
 .desk-amount-entry { position: relative; }
 .desk-amount-entry > button {
@@ -256,27 +236,27 @@
   border: 0;
   background: transparent;
   font: 650 13px var(--font-sans, sans-serif);
-  color: #11664c;
+  color: var(--modal-ok, #11664c);
   cursor: pointer;
 }
-.desk-preview { color: #526072; margin-top: 8px; min-height: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
-.desk-preview strong { font-size: 15px; color: #102339; }
+.desk-preview { color: var(--modal-muted, #526072); margin-top: 8px; min-height: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.desk-preview strong { font-size: 15px; color: var(--modal-ink, #102339); }
 .haven-modal-portal .desk-payment label input[aria-invalid="true"] { border-color: #a32626; }
 .desk-checks { display: grid; gap: 8px; }
 .desk-checks .desk-stay strong, .desk-guidance strong, .desk-settled { display: inline-flex; gap: 8px; align-items: center; }
-.desk-checks .desk-stay svg { color: #11664c; }
-.desk-checks summary { min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; border-block: 1px solid #e3e6eb; }
+.desk-checks .desk-stay svg { color: var(--modal-ok, #11664c); }
+.desk-checks summary { min-height: 44px; cursor: pointer; font-size: 14px; font-weight: 600; border-block: 1px solid var(--modal-line, #e3e6eb); }
 .desk-checks details .desk-stay { padding-block: 6px; }
-.desk-guidance { border-radius: 12px; padding: 14px 16px; background: #fdf5e3; }
-.desk-guidance strong { color: #855008; }
-.desk-guidance[data-clear="true"] { background: #eaf6f0; }
-.desk-guidance[data-clear="true"] strong { color: #11664c; }
+.desk-guidance { border-radius: 12px; padding: 14px 16px; background: var(--modal-warn-soft, #fdf5e3); }
+.desk-guidance strong { color: var(--modal-warn, #855008); }
+.desk-guidance[data-clear="true"] { background: var(--modal-ok-soft, #eaf6f0); }
+.desk-guidance[data-clear="true"] strong { color: var(--modal-ok, #11664c); }
 .desk-receipt .receipt-stamp { font-size: 12px; }
 .desk-receipt .receipt-balance strong { font-size: 16px; }
 .front-desk-shell .toast-stack .toast-card.success .toast-icon { border-radius: 50%; }
 .haven-modal-portal .desk-actions .btn { white-space: normal; line-height: 1.35; }
 @media (hover: hover) {
-  .desk-entry summary:hover { background: #f8fafb; }
+  .desk-entry summary:hover { background: var(--modal-soft, #f8fafb); }
   .desk-amount-entry > button:hover { text-decoration: underline; }
 }
 @media (max-width: 780px) {
@@ -317,8 +297,6 @@
   .desk-folio > .desk-summary { position: static; }
 }
 @media (max-width: 560px) {
-  .haven-modal-portal.app-shell .dialog.desk-sheet .modal-content :is(.modal-header, .modal-body, .modal-footer) { padding-inline: 16px; }
-  .haven-modal-portal .dialog.desk-sheet .modal-body { padding-block: 16px; }
   .desk-methods > div { grid-template-columns: 1fr 1fr; }
   .haven-modal-portal .desk-methods label { flex-direction: row; min-height: 48px; }
   .desk-actions { display: grid; grid-template-columns: auto minmax(0,1fr); }

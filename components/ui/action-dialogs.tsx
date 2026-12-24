@@ -36,11 +36,13 @@ type Pending = {
   resolve: DialogCallback;
 };
 
-export type AskConfirmOptions = Pick<ConfirmDialogProps, "title" | "message" | "confirmText" | "cancelText" | "variant" | "portal" | "headerVariant">;
+export type AskConfirmOptions = Pick<ConfirmDialogProps, "title" | "message" | "confirmText" | "cancelText" | "variant" | "portal">;
 export type AskPromptOptions = Pick<
   PromptDialogProps,
   | "title"
   | "message"
+  | "summary"
+  | "variant"
   | "label"
   | "placeholder"
   | "defaultValue"
@@ -55,7 +57,7 @@ export type AskPromptOptions = Pick<
   | "submitText"
   | "cancelText"
   | "portal"
-  | "headerVariant"
+
   | "className"
 >;
 export type AskSelectOptions = Pick<

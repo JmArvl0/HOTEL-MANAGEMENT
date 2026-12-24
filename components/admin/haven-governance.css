@@ -117,7 +117,6 @@
 }
 .gv-sheet .gv .gv-foot .table-pagination :is(.table-pagination-summary, .table-pagination-button) { color: var(--si-fg); }
 .gv-sheet .gv .gv-foot .table-pagination-button { background: var(--si-paper); border-color: var(--si-line); }
-.app-shell.haven-modal-portal .staff-task-dialog.gv-sheet .modal-close { width: 44px; height: 44px; }
 @media print {
   .gv > :not(.si-title, .gv-print), .gv .si-title .si-options { display: none; }
   .gv .gv-print { display: table; width: 100%; border-collapse: collapse; font-size: 11pt; color: #101828; }

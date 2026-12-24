@@ -30,7 +30,11 @@ export function useApprovalForm<Draft extends Record<string, string>, Output>({ 
   const set = (field: keyof Draft & string, value: string) => { setDraft(current => ({ ...current, [field]: value })); clear(field); };
   const fail = (errors: FormFieldErrors) => {
     setFields(errors);
-    requestAnimationFrame(() => document.getElementById(`${prefix}-${Object.keys(errors)[0]}`)?.focus());
+    requestAnimationFrame(() => {
+      const field = document.getElementById(`${prefix}-${Object.keys(errors)[0]}`);
+      field?.closest("details")?.setAttribute("open", "");
+      field?.focus();
+    });
   };
 
   async function save() {
@@ -83,20 +87,25 @@ export function useApprovalForm<Draft extends Record<string, string>, Output>({ 
   };
 }
 
-export function ApprovalDialog({ form, title, description, summary, onClose, children }: {
+export function ApprovalDialog({ form, title, description, summary, aside, action = "Send for approval", brief, onClose, children }: {
   form: { error: string; saving: boolean; save: () => void }; title: string; description: string;
   /** The live plain-language sentence at the end of the form. */
-  summary: ReactNode; onClose: () => void; children: ReactNode;
+  summary: ReactNode;
+  /** Shows the result beside the form. The sentence is then read aloud only. */
+  aside?: ReactNode; action?: string;
+  /** The result in a few words, kept beside the actions on a phone. */
+  brief?: ReactNode; onClose: () => void; children: ReactNode;
 }) {
-  return <Modal isOpen onClose={onClose} title={title} description={description} size="lg" headerVariant="branded"
+  return <Modal isOpen onClose={onClose} title={title} description={description} size="lg" aside={aside}
     footer={<div className="form-actions approval-form-actions">
+      {brief && <p className="approval-form-brief" aria-hidden="true">{brief}</p>}
       <button type="button" className="btn btn-soft" onClick={onClose}>Cancel</button>
-      <button type="button" className="btn btn-accent" onClick={form.save} disabled={form.saving}>{form.saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {form.saving ? "Sending" : "Send for approval"}</button>
+      <button type="button" className="btn btn-accent" onClick={form.save} disabled={form.saving}>{form.saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {form.saving ? "Sending" : action}</button>
     </div>}>
     <div className="form-dialog approval-form">
       {form.error && <p className="booking-error" role="alert">{form.error}</p>}
       {children}
-      <p className="approval-form-summary" aria-live="polite">{summary}</p>
+      <p className={`approval-form-summary${aside ? " sr-only" : ""}`} aria-live="polite">{summary}</p>
     </div>
   </Modal>;
 }

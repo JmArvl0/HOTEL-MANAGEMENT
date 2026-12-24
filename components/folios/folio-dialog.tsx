@@ -48,7 +48,7 @@ export function FolioDialog({ folio, stay, limit, canFix, readOnly = "Ask the Ow
   const place = placeOf(folio);
   const kinds = fixKinds(folio);
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={fixing ? "Correct this folio" : folio.guest} description={fixing ? `${folio.guest}, ${place}` : `${place}. ${stay}`} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={fixing ? "Correct this folio" : folio.guest} description={fixing ? `${folio.guest}, ${place}` : `${place}. ${stay}`} className="staff-task-dialog ax-dialog hs-dialog"
     footer={fixing ? <div className="staff-task-actions hr-foot"><button type="button" className="btn btn-soft" disabled={busy} onClick={() => { setFixing(false); setReady(false); }}>Back to folio</button><button type="submit" form="hf-form" className="btn btn-accent" disabled={busy || !ready}>{busy ? "Saving…" : "Save correction"}</button></div>
       : canFix && kinds.length > 0 ? <div className="staff-task-actions hr-foot"><button type="button" className="btn btn-accent" onClick={() => { setSaved(""); setFixing(true); }}>Correct this folio</button></div> : undefined}>
     <div className="hs-form hr-form hf-form" ref={top} tabIndex={-1}>

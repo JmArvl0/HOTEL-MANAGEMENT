@@ -99,7 +99,6 @@ html:not(.theme-light) .hs .hs-phone { border-color: #33435f; }
 .hs-diff strong { grid-column: 1 / -1; font-weight: 630; }
 .hs-diff :is(span, svg) { color: var(--task-muted); }
 .hs-diff b { font-weight: 600; }
-.app-shell.haven-modal-portal .staff-task-dialog.hs-dialog .modal-close { width: 44px; height: 44px; }
 
 .hs .toast-stack .toast-card .toast-action { min-height: 32px; margin: 2px 0 -6px; padding: 0 12px 0 0; font-size: 13px; color: var(--si-blue); }
 

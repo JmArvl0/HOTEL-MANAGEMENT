@@ -526,7 +526,6 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
         title="Refund Policy & Eligibility"
         description={`Reservation ${data.confirmationNumber} · ${data.roomType}`}
         size="md"
-        headerVariant="branded"
         portal={true}
         footer={
           <div className="prompt-actions">

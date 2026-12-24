@@ -101,7 +101,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     </section>
     <Modal isOpen={open} onClose={close} title={submitted ? "Request submitted" : "Make a request"}
       description={submitted ? undefined : "Select one or more services. Front Desk will review them together."}
-      size="xl" headerVariant="branded" className="customer-guest-request-dialog guest-task-panel"
+      size="xl" className="customer-guest-request-dialog guest-task-panel"
       closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
       footer={<div className="cgr-modal-actions">{submitted ? <>
         <button type="button" className="btn btn-soft" onClick={() => setSubmitted(null)}>Submit another request</button>

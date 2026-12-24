@@ -115,28 +115,6 @@
 .cash-filters :is(input,select):focus, .cash-count-dialog :is(input,textarea):focus { outline: 2px solid var(--cash-blue); outline-offset: 1px; }
 
 /* The shared modal is portaled outside the workspace. Scope every surface to the cash dialog. */
-.app-shell.haven-modal-portal .dialog.cash-count-dialog { align-items: center; justify-content: center; padding: 16px; }
-.app-shell.haven-modal-portal .dialog.cash-count-dialog[role=dialog] .modal-content {
-  --modal-fact-bg: var(--cash-soft);
-  --modal-fact-shadow: none;
-  --btn-primary-bg: var(--cash-fg);
-  --btn-primary-fg: var(--cash-surface);
-  --btn-primary-hover: color-mix(in srgb, var(--cash-fg) 88%, var(--cash-surface));
-  --btn-secondary-hover-bg: var(--cash-soft);
-  --btn-secondary-hover-border: var(--cash-blue);
-  --btn-secondary-hover-fg: var(--cash-fg);
-  --btn-secondary-bg: var(--cash-surface);
-  --btn-secondary-fg: var(--cash-fg);
-  --btn-secondary-border: var(--cash-line);
-  color-scheme: inherit;
-  width: min(100%, 570px); max-width: 100%; max-height: calc(100dvh - 32px); border-radius: 18px;
-  display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--cash-line);
-}
-.app-shell.haven-modal-portal .dialog.cash-count-dialog[role=dialog] :is(.modal-content, .modal-body, .modal-footer) {
-  color: var(--cash-fg); background: var(--cash-surface); border-color: var(--cash-line);
-}
-.app-shell.haven-modal-portal .dialog.cash-count-dialog[role=dialog] .modal-body { overflow-y: auto; min-height: 0; padding: 18px 22px; }
-.app-shell.haven-modal-portal .dialog.cash-count-dialog[role=dialog] .modal-footer { flex: none; padding: 14px 22px; }
 .cash-count-dialog .hms-cash-count { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin: 0; }
 .cash-count-dialog .hms-cash-count label:not([hidden], .cash-payout-confirm) { display: grid; font-size: 13px; font-weight: 600; }
 .cash-count-dialog .hms-cash-count p { color: var(--cash-sub); font-size: 13px; line-height: 1.5; }

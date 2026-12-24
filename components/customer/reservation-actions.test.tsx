@@ -54,14 +54,13 @@ describe("ReservationActions cancellation", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel reservation" }));
     await screen.findByRole("region", { name: "Cancellation and refund" });
-    fireEvent.change(screen.getByLabelText(/Reason for cancellation/), { target: { value: "Travel plans changed." } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to cancellation" }));
-    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel reservation" }));
+    fireEvent.change(screen.getByLabelText("Why are you cancelling?"), { target: { value: "Travel plans changed." } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel reservation" }));
 
-    const review = await screen.findByRole("dialog", { name: "Cancel Reservation" });
+    const review = await screen.findByRole("dialog", { name: "Cancel your stay?" });
     const alert = within(review).getByRole("alert");
     expect(alert.textContent).toContain("We couldn't confirm the cancellation. Check the reservation status before trying again.");
-    const continueButton = within(review).getByRole("button", { name: "Continue to cancellation" });
+    const continueButton = within(review).getByRole("button", { name: "Cancel reservation" });
     expect(alert.closest(".modal-footer")).toBe(continueButton.closest(".modal-footer"));
     expect(within(review).getByDisplayValue("Travel plans changed.")).toBeTruthy();
     expect(screen.queryByText("Reservation cancelled", { exact: true })).toBeNull();
@@ -82,9 +81,8 @@ describe("Cancelling rooms booked together", () => {
     await within(dialog).findByRole("region", { name: "Cancellation and refund" });
     expect(within(dialog).getByText("1 room stays booked.")).toBeTruthy();
     expect(fetch).toHaveBeenLastCalledWith("/api/account/booking-groups/g/cancel?room=R1&room=R2", expect.anything());
-    fireEvent.change(screen.getByLabelText(/Reason for cancellation/), { target: { value: "Fewer guests" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue to cancellation" }));
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Yes, cancel 2 rooms" })); });
+    fireEvent.change(screen.getByLabelText("Why are you cancelling?"), { target: { value: "Fewer guests" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Cancel 2 rooms" })); });
     const sent = fetch.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect([sent[0], JSON.parse(sent[1].body)]).toEqual(["/api/account/booking-groups/g/cancel", { reason: "Fewer guests", rooms: ["R1", "R2"] }]);
   });
@@ -93,7 +91,7 @@ describe("Cancelling rooms booked together", () => {
     mockFetch(() => ({ data: settled }));
     render(<ReservationActions {...base} status="pending" group={{ id: "g", rooms: [room(1, "pending"), room(2, "pending")] }} />);
     fireEvent.click(screen.getByRole("button", { name: "Cancel all 2 rooms" }));
-    expect(await screen.findByRole("dialog", { name: "Cancel your rooms" })).toBeTruthy();
+    expect(await screen.findByRole("dialog", { name: "Cancel your rooms?" })).toBeTruthy();
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });

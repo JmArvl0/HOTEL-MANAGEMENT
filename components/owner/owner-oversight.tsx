@@ -123,7 +123,7 @@ function RiskExplorer({ rows, scope, linked, format, reset }: {
       </article>;
     })}
     {page.pageCount > 1 && <TablePagination {...page} noun="records" onPageChange={page.setPage} />}
-    {selected && <Modal isOpen className="desk-sheet ho-dialog" headerVariant="plain" onClose={() => setId("")}
+    {selected && <Modal isOpen className="desk-sheet ho-dialog" onClose={() => setId("")}
       title={selected.room ? "Room " + selected.room : departments[selected.department]} description={scopes[scope] + " · Read-only"}>
       <div className="ho-details">
         <ReviewLine row={selected} format={format} />

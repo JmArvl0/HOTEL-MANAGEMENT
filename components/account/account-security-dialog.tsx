@@ -24,7 +24,6 @@ export function AccountSecurityDialog({ isOpen, onClose }: { isOpen: boolean; on
       title="Account security"
       description="Manage notification sound and sign-in settings."
       size="sm"
-      headerVariant="branded"
     >
       <div className="settings-body">
         <SoundToggleRow />

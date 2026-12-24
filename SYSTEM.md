@@ -317,6 +317,11 @@ Key properties:
   (`/api/owner/data`) is computed by the same helper, never a second copy.
 - **Promise-based dialog bridge.** All three dashboards run their confirm/prompt/form dialogs
   through `components/ui/action-dialogs.tsx` (`useActionDialogs`) — no ad-hoc dialog state.
+- **Unsaved changes in a dialog.** `Modal` watches typed changes. A click outside, X or Esc then asks
+  "Discard your changes?" (Keep editing / Discard). Cancel buttons close directly. Dialogs whose fields
+  only filter or save at once pass `confirmDiscard={false}`. Dialog bodies use `components/ui/modal-parts.tsx`
+  (`ModalAnswer`, `ModalRows`, `ModalNote`); see `DESIGN.md` §6. The guest details step keeps the browser's
+  own leave-page prompt, because it must answer at once.
 
 ## 6. Auth, roles & RBAC
 
@@ -1453,7 +1458,9 @@ Self-service actions and their constraints:
 - **Cancel** — one modal (`ReservationActions`): a server-authoritative read-only preview
   (`GET /api/account/reservations/[id]/cancel/preview`, snapshot-derived eligibility/amount/summary
   via `lib/cancellation-preview`, never trusted for settlement) plus a required free-text reason
-  (textarea, min 3 / max 500, client and server). `POST .../cancel` sends only `{reason}`;
+  (textarea with three one-tap common reasons, min 3 / max 500, client and server). The refund or fee
+  shows first, and the named "Cancel reservation" button stays off until there is a reason. There is
+  no second confirmation dialog. `POST .../cancel` sends only `{reason}`;
   `cancel_reservation` re-verifies ownership/status, recomputes entitlement from the *booking's
   frozen policy snapshot* (Asia/Manila day count) against settled `reservation_deposit` payments,
   cancels atomically, releases the assignment via trigger, and inserts exactly one

@@ -632,16 +632,6 @@
   --modal-max-width-xl: 960px;
   --modal-max-width-full: 95vw;
   --modal-padding: var(--space-6);
-  /* Branded header (Haven forest surface, from the transportation request modal).
-     Fixed brand values like --sidebar-bg: the surface is self-contained dark
-     green, so it does not remap between light and dark themes. */
-  --modal-header-branded-bg: #111827;
-  --modal-header-branded-border: #111827;
-  --modal-header-branded-fg: #fff;
-  --modal-header-branded-muted: #93a0b4;
-  --modal-header-branded-close-border: rgba(255, 255, 255, 0.17);
-  --modal-header-branded-close-bg: rgba(255, 255, 255, 0.05);
-  --modal-header-branded-close-hover: rgba(255, 255, 255, 0.1);
 
   /* -- Table -- */
   --table-cell-padding-x: var(--space-4);

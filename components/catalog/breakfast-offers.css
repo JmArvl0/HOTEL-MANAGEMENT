@@ -71,11 +71,6 @@
 
 /* Review and editor */
 .app-shell.haven-modal-portal .dialog.staff-task-dialog.breakfast-dialog[role=dialog] .modal-content { width: min(840px, 100%); }
-.app-shell.haven-modal-portal .dialog.staff-task-dialog.breakfast-dialog .modal-header { background: var(--task-paper); border-color: var(--task-line); }
-.app-shell.haven-modal-portal .breakfast-dialog .modal-title { color: var(--task-fg); }
-.app-shell.haven-modal-portal .breakfast-dialog .modal-description { color: var(--task-muted); font-size: 14px; }
-.app-shell.haven-modal-portal .breakfast-dialog .modal-close { color: var(--task-fg); background: var(--task-soft); border-color: var(--task-line); }
-.app-shell.haven-modal-portal .breakfast-dialog .modal-close { width: 44px; height: 44px; }
 .breakfast-impact { display: flex; gap: 11px; padding: 13px 15px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--tone) 10%, var(--bf-paper)); --tone: var(--bf-green); }
 .breakfast-impact[data-tone=warn] { --tone: var(--bf-amber); }
 .breakfast-impact svg { color: var(--tone); margin-top: 1px; }
