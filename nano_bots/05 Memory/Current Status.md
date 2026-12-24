@@ -11,11 +11,23 @@ Branch `haven-ai-all-roles`, merged to main with the Owner's go-ahead, NOT deplo
 with their own daily list and their own limits. No migration. Next: the Owner deploys, then a signed-in check of each role and a
 real Gemini answer. Details: [[2026-12-24 - HAVEN AI for All Roles]].
 
+## Report a problem in another place (2026-12-24)
+
+Branch `report-another-place`, merged to main with the Owner's go-ahead. The Owner chose that Maintenance, Front Desk and Housekeeping can report a problem in "A room" or
+"Another place" with a name, such as the lobby. A place never blocks a room; a room follows the same rules as before. Migration
+`20261224010000_housekeeping_reports_any_place` only adds the Housekeeping role and is NOT applied. Apply it before the app is
+deployed. Housekeeping is in its own commit. Next: apply the migration after CI, then deploy.
+
+## Staff account menu (2026-12-24)
+
+Branch `tidy-account-menu`, merged to main with the Owner's go-ahead, not deployed. The header shows only the first name, and the menu gives the name,
+email and role their own styles. Header text rules target `p`, so the menu uses `div`.
+
 ## Small fixes from the live check (2026-12-24)
 
-Two pushed branches, NOT merged, no migration. `fix-maintenance-hold-count`: the Housekeeping header counts blocked rooms like the dashboard.
-`fix-manager-small-findings`: the HAVEN AI list refreshes after a save and closes on another page, a room sent back shows "Needs cleaning",
-prompt dialogs name the missing field, and "Mark fixed" mentions the Manager's inspection. Next: the Owner's go-ahead to merge, then deploy.
+LIVE (main `43af0802`, no migration). The Housekeeping header counts blocked rooms like the dashboard, the HAVEN AI list refreshes after a save and
+closes on another page, a room sent back shows "Needs cleaning", prompt dialogs name the missing field, and "Mark fixed" mentions the
+Manager's inspection.
 
 ## Reports without a room (2026-12-23)
 
@@ -1887,7 +1899,6 @@ in-session. Remaining: manual UI verification (role logins); the tree was commit
   Focused tests 43/43, full suite 1568/1568, typecheck, touched ESLint,
   production build, and UI detector green. See
   [[2026-09-21 - Session Countdown and Expiration]].
-
 
 - **Universal search/filter standard completed (2026-09-20)** — the
   search-first → chips → advanced → results order was already in place; this

@@ -81,3 +81,4 @@ html:not(.theme-light) .hk-home-dialog .modal-content {
 .hk-home > .hk-home-track { margin-top: -6px !important; }
 .hk-home-empty { padding: 4px 20px 18px !important; color: var(--k-muted); }
 .hk-home-links { display: flex; flex-wrap: wrap; gap: 0 22px; }
+@media (max-width: 700px) { .hk-home .shift-links .shift-btn { flex: 1 0 auto; } }

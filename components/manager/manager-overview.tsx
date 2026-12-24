@@ -15,10 +15,10 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { type Section, label, peso } from "./manager-dashboard-shared";
  // Role-based Overview composition (exported for the jsdom composition test;
 // the dashboard itself uses it internally).
-export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, onNewReservation, desk }: { desk?: DeskControls; data: DashboardData; setSection: (s: Section) => void; allowed: Section[]; role: Role; onScan: () => void; onOpenRack?: (view: "board" | ReservationQueue, tab: ReservationQueue) => void; onNewReservation?: () => void; }) {
+export function Overview({ data, setSection, allowed, role, onScan, onOpenRack, onNewReservation, onReport, desk }: { onReport?: () => void; desk?: DeskControls; data: DashboardData; setSection: (s: Section) => void; allowed: Section[]; role: Role; onScan: () => void; onOpenRack?: (view: "board" | ReservationQueue, tab: ReservationQueue) => void; onNewReservation?: () => void; }) {
   const m = data.metrics;
   if (role === "front_desk") {
-    return <HavenToday data={data} desk={desk} allowed={allowed} navigate={setSection} scan={onScan}
+    return <HavenToday data={data} desk={desk} allowed={allowed} navigate={setSection} scan={onScan} report={onReport}
       create={onNewReservation ?? (() => setSection("reservations"))}
       queue={tab => onOpenRack ? onOpenRack(tab, tab) : setSection("reservations")}
       rack={() => onOpenRack ? onOpenRack("board", "arrivals") : setSection("room_rack")} />;

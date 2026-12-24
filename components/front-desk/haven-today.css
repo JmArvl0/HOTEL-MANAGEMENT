@@ -170,6 +170,7 @@
 }
 @container staff-inbox (max-width: 338px) {
   .ht-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .ht-actions .primary:nth-child(odd) { grid-column: 1 / -1; }
   .ht-search span, .ht-actions a.si-button svg { display: inline; }
   .ht-filters button { padding-inline: 6px; }
   .ht-task { grid-template-columns: minmax(0,1fr); }
