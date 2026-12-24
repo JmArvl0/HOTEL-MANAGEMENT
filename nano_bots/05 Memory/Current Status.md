@@ -2,12 +2,19 @@
 
 ## Housekeeping: hand over, Do later and lost saves (2026-12-24)
 
-Branch `housekeeping-qa-fixes`, NOT merged, NOT deployed. The three urgent fixes from the Housekeeping QA
+Branch `housekeeping-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Housekeeping QA
 (https://claude.ai/artifact/Q9XXsYMGGukUkMWrYyej4n). A worker can hand over their own task and the Manager can reassign anyone's, with a reason.
 "Do later" puts the room back to its earlier state instead of clean, and a guest request that is put off is open again. A finish that fails after
-leaving Home now shows "Not saved" with Try again, also in Maintenance. Full tests (4,460), database tests, types and build passed. Checked on phone and desktop with sample data. Hand over and Reassign are Claude's proposal, the Owner has not reviewed them yet.
+leaving Home now shows "Not saved" with Try again, also in Maintenance. Full tests (4,460), database tests, types and build passed. Checked on phone and desktop with sample data. How Hand over and Reassign work was Claude's proposal; the Owner approved the merge.
 Migration `20261224040000_housekeeping_hand_over` adds one column and two functions, changes two functions, changes no rows and is NOT applied.
-Apply it before the app is deployed. Test: `node scripts/housekeeping-hand-over-db-test.mjs`. Next: the Owner's review, then the rest of the QA list.
+Apply it before the app is deployed. Test: `node scripts/housekeeping-hand-over-db-test.mjs`. Next: the rest of the QA list.
+
+## New Booking policy page (2026-12-24)
+
+Branch `booking-policy-redesign`, merged to main with the Owner's go-ahead, NOT deployed, no migration. `/booking-policy` now has a bar that answers Pay, Cancel, Arrive and Leave,
+and a slider that shows what comes back on each cancel day. The Owner picked Option A. The refund, deposit and arrival rules did not change.
+The page now says a no-show loses the deposit, which is what `mark_reservation_no_show` and the guest's booking page already do.
+Next: the Owner deploys.
 
 ## Front Desk page addresses and hidden-tab refresh (2026-12-24)
 

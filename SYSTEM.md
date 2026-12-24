@@ -868,14 +868,14 @@ public page shows the same dates. Past or damaged values are dropped, and the se
 dates again. The stay button opens the stay editor (`stay-editor.tsx`): a dialog on desktop, a bottom
 sheet on phones. Dates start empty, a new check-in clears check-out, and both are required. It uses
 the homepage room capacity limit, hotel time and the shared calendar grid. Saving sends
-checkIn, checkOut and guests to `/booking/search`. `/booking-policy` applies the policy to the kept
-stay (`stay-terms-line.tsx`).
+checkIn, checkOut and guests to `/booking/search`. `/booking-policy` applies the refund rules to the
+kept stay.
 
 **Homepage first screen (2026-11-13).** The hero and Plan your stay form fill a
 stage at least one viewport tall. Rooms & suites and its decorative arch start
 after that stage. Narrow windows and long booking copy can grow in normal flow.
 The homepage snapshot was removed at the user's request. The footer links to
-`/booking-policy`, which renders the four highlights from live settings.
+`/booking-policy`, which answers pay, cancel, arrive and leave from live settings.
 
 **Homepage scroll reveals (2026-11-13).** `HotelScrollReveal` provides one-time
 IntersectionObserver entrances below the hero through the Web Animations API.
@@ -912,24 +912,16 @@ nearby photos first scroll into view they settle from a 1.12 zoom over 1.3s
 (`scale` property, so hover's `transform` is unaffected). Touch devices skip the
 hover effects, and the existing reduced-motion rule disables all of it.
 
-**Booking policy (2026-11-13).** `/booking-policy` uses a centered editorial
-header, four-item policy snapshot, overview/at-a-glance sidebar, three detailed
-policy sections and a support panel. Deposit amount/type/enabled state, hold,
-taxes, cancellation tiers, arrival times, timezone and identity requirements
-still come from the existing policy readers. Identity and the support email
-use published Website Content. The screen-fit follow-up compacts the title,
-spacing, sidebar and support panel, and replaces the large footer with one
-Booking policy link. Quick links and the separate public terms/privacy pages
-were removed at the user's request. `/terms` and `/privacy` redirect to
-`/booking-policy`. The shared public footer links to the dedicated Booking
-policy page. Legacy CMS legal drafts remain stored but no longer back public
-pages. At 1100px and below, keyboard-accessible tabs show one policy section at
-a time; desktop shows all three. Hash links select their matching tab. Without
-JavaScript all sections remain readable. Duplicated sidebar summaries and optional
-support copy are omitted when space is limited; long copy/small phones grow in
-normal flow rather than clipping text. Artwork is decorative and documented
-in `public/decor/README.md`. No new policy source, CMS schema or migration.
-See `docs/qa/booking-policy-links-2026-11-13.md` and the screen-fit/reference QA.
+**Booking policy (2026-12-24).** `/booking-policy` (`booking-policy-page.tsx`) opens with a sticky bar
+that answers Pay, Cancel, Arrive and Leave and jumps to each section, on every screen size. Paying
+shows the deposit share, the hold and the steps to confirmation. Cancelling has a slider for the
+cancel day. It shows what comes back, and the exact dates in hotel time once the guest has chosen a
+stay. `refundTiers` follows the whole-day tiers of `cancel_reservation`. The section ids
+`before-you-reserve`, `cancellation-refunds` and `arrival-departure` are kept; `departure` is new.
+Deposit, hold, taxes, tiers, times, timezone, age and ID rules come from the existing policy readers,
+and the support email from published Website Content. There is no new policy source or migration.
+The compact footer links to Booking policy and Privacy. `/terms` redirects to `/booking-policy`.
+`/privacy` is its own page, styled by `guest-privacy.css`.
 
 **Before you arrive FAQ (2026-11-12).** The reference-style FAQ preserves
 policy-derived answers and Website Content custom questions. Five shortcuts open

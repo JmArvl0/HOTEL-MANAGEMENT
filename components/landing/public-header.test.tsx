@@ -7,7 +7,6 @@ import { DEFAULT_OPERATIONAL_POLICY as policy } from "@/lib/hotel-policy";
 import { resetPublicStayForTesting, savePublicStay } from "@/lib/public-stay";
 import { BookingIntentProvider, HeroBookingForm } from "./booking-intent";
 import { PublicHeader } from "./public-header";
-import { StayTermsLine } from "./stay-terms-line";
 
 vi.mock("next-auth/react", () => ({ getSession: vi.fn() }));
 vi.mock("@/lib/supabase", () => ({ supabase: null }));
@@ -127,12 +126,6 @@ describe("public header", () => {
     expect(screen.getByRole("dialog", { name: "Your stay" })).toBeTruthy();
   });
 
-  it("answers the policy page with the exact terms for the chosen dates", () => {
-    render(<StayTermsLine policy={policy} />);
-    expect(screen.getByText(/Add your dates to see/)).toBeTruthy();
-    act(() => { savePublicStay({ ...stay, checkIn: "2027-01-20", checkOut: "2027-01-22" }); });
-    expect(screen.getByText(/Free cancellation until Jan 6, 2027/)).toBeTruthy();
-  });
 });
 
 describe("homepage scrolling", () => {

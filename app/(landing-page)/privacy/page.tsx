@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PublicWebsiteNav } from "@/components/landing/public-website-nav";
 import { WebsiteFooter } from "@/components/landing/website-footer";
 import { getPublishedWebsiteContent } from "@/lib/website-content-server";
-import "@/components/landing/booking-policy-page.css";
+import "@/components/landing/guest-privacy.css";
 
 export const metadata = { title: "Guest privacy information" };
 

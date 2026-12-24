@@ -174,25 +174,15 @@ reading and a distinct confirmation for recording meals.
 **Homepage first screen (2026-11-13).** The photographic hero and Plan your
 stay form share a stage at least one viewport tall. The hero fills the space
 above the form. Rooms & suites and its decorative arch begin after this stage.
-Narrow layouts let the stage grow with the booking form. The live snapshot
-appears on the dedicated booking policy page, accessible from the footer.
+Narrow layouts let the stage grow with the booking form. The booking terms
+are on the dedicated booking policy page, accessible from the footer.
 
-**Booking policy (2026-11-13).** The supplied reference extends the existing
-ivory/navy/gold Inter/Playfair system: centered title and italic subtitle,
-four-item snapshot, 250px overview sidebar, open editorial policy sections,
-thin gold dividers and a bell/flowers support panel. The screen-fit follow-up
-uses height-aware spacing/type and a compact footer. The follow-up removes
-Quick links and consolidates the three public policy links into one Booking
-policy destination in the footer. At-a-glance
-facts now use the freed sidebar space; short windows omit the repeated intro.
-All three sections fit the tested desktop/laptop windows.
-At 1100px and below, three keyboard-accessible tabs replace the section jump;
-the snapshot stays two columns and the repeated sidebar is omitted. The current
-631px-wide preview fits every tab without scrolling. Small phones/long content
-retain natural scrolling and 16px policy text. Decorative leaves are reused; the
-new still life has generation provenance in `public/decor/README.md`.
-Focus rings and reduced-motion feedback remain explicit. See
-`docs/qa/booking-policy-links-2026-11-13.md` and the screen-fit QA.
+**Booking policy (2026-12-24).** The Owner picked Option A of three previews. A large Playfair title
+sits above a sticky white bar with four short answers, which is also the page navigation. Sections
+have the heading on the left and content on the right, split by thin lines, and become one column at
+1000px. Pine marks the deposit and the current section. Refund tiers use green, amber and stone, always
+with words. Only the refund slider and the help panel are white cards. Text is at least 13px, targets
+are 44px, and the page is light only like the other public pages.
 
 **Amenities & dining (2026-11-12).** The supplied reference owns this section:
 centered Playfair heading, sprout divider, ivory/navy/gold palette, subtle
