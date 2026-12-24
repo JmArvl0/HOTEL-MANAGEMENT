@@ -1,10 +1,11 @@
 "use client";
 
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { RefreshCw } from "lucide-react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatHotelDateTime } from "@/lib/format";
@@ -40,11 +41,14 @@ export default function WorkforcePanel({ compact = false }: { compact?: boolean 
     } finally { if (!signal?.aborted) setRefreshing(false); }
   }, []);
   useInitialLoad(load);
-  useEffect(() => {
-    const controller = new AbortController();
-    const timer = window.setInterval(() => { setNow(Date.now()); void load(controller.signal); }, 30_000);
-    return () => { controller.abort(); window.clearInterval(timer); };
-  }, [load]);
+  const background = useRef<AbortController | null>(null);
+  useVisibleRefresh(useCallback(() => {
+    setNow(Date.now());
+    background.current?.abort();
+    background.current = new AbortController();
+    return load(background.current.signal);
+  }, [load]));
+  useEffect(() => () => background.current?.abort(), []);
 
   async function save(payload: Record<string, unknown>) {
     setBusy(true); setMessage("");

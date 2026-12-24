@@ -2516,7 +2516,12 @@ Refresh architecture: no Supabase Realtime exists anywhere (the browser never ta
 service-role-only, §13 — and realtime would require anon-key policies). Instead the operational
 client polls `/api/manager_dashboard` every 30 s even on non-Dashboard sections (a dedicated
    `refreshAlerts` interval) so badges, bell, and toasts stay live everywhere — the same cadence as the
-   section-data poll, never faster. Contract tests: `lib/staff-notification-badges.test.ts` (count
+   section-data poll, never faster.
+   Operational lists use `hooks/use-visible-refresh.ts`: they stop in a hidden tab and refresh once on return.
+   Alerts and the session check keep running while hidden, so the alert sound still plays.
+   Front Desk and Housekeeping pages have their own address, `/manager_dashboard?view=<section>`; `sectionFromView`
+   allows only sections the role can open and falls back to the Dashboard. Other roles keep one address.
+   Contract tests: `lib/staff-notification-badges.test.ts` (count
    definitions, role gating, silent seed, id dedup); history tests: `lib/notification-history.test.ts`
    (Manila day bucketing, day resolution, unread-first grouping, guest read scoping),
    `components/customer/notification-history-modal.test.tsx` (filtering, sorting, counts, empty

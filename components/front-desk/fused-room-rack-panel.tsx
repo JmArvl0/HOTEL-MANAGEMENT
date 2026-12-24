@@ -4,7 +4,7 @@ import { userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List, LayoutGrid, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ConfirmDialog } from "@/components/ui/Modal";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
@@ -12,6 +12,7 @@ import { HavenDataToolbar, HavenSearchInput, PageHeader } from "@/components/ui"
 import { inReservationQueue, reservationQueues } from "@/lib/reservation-workspace";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { useFrontOfficeRack } from "@/hooks/use-front-office-rack";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import BoardReservationTabs, { type BoardTab } from "./board-reservation-tabs";
 import BookingToolbar from "./booking-toolbar";
 import type { BookingFilters } from "@/lib/booking-filters";
@@ -274,12 +275,20 @@ export default function FrontOfficeRack({
     return () => { window.clearTimeout(timeout); controller.abort(); };
   }, [historyKey, refreshVersion, historyVersion, workspace, view]);
 
+  const historyRefreshedAt = useRef(0);
+  useVisibleRefresh(useCallback(() => {
+    historyRefreshedAt.current = Date.now();
+    setHistoryVersion(v => v + 1);
+  }, []), 30_000, workspace !== "rooms");
   useEffect(() => {
     if (workspace === "rooms") return;
-    const refresh = () => { setHistoryLoading(true); setHistoryVersion(v => v + 1); };
+    const refresh = () => {
+      // Coming back to the tab also focuses the window, and the refresh above already covers that.
+      if (document.hidden || Date.now() - historyRefreshedAt.current < 1000) return;
+      setHistoryLoading(true); setHistoryVersion(v => v + 1);
+    };
     window.addEventListener("focus", refresh);
-    const timer = window.setInterval(() => setHistoryVersion(v => v + 1), 30000);
-    return () => { window.removeEventListener("focus", refresh); window.clearInterval(timer); };
+    return () => window.removeEventListener("focus", refresh);
   }, [workspace]);
 
   function retryHistory() { setHistoryLoading(true); setHistoryVersion(v => v + 1); }

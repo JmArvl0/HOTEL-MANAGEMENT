@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { userMessage } from "@/lib/errors";
 import { CalendarClock, ChevronDown, ClipboardList, Link2, Plus } from "lucide-react";
 import { HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
@@ -12,6 +12,7 @@ import { canViewGuestContact } from "@/lib/permissions";
 import type { Handover } from "@/lib/hotel-operations";
 import type { Role } from "@/lib/types";
 import { hotelRequest, useHotelResource } from "./hotel-operations-client";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 
 type HandoverList = { items: Handover[] };
 type Assignee = { id: string; name: string; role: string };
@@ -132,7 +133,7 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
   const current = useHotelResource<HandoverList>("/api/staff/handover?archived=false");
   const [now,setNow] = useState(() => Date.now());
   const {refresh:refreshCurrent} = current;
-  useEffect(()=>{const timer=window.setInterval(()=>{if(document.hidden)return;setNow(Date.now());void refreshCurrent();},30000);return()=>window.clearInterval(timer);},[refreshCurrent]);
+  useVisibleRefresh(useCallback(()=>{setNow(Date.now());return refreshCurrent();},[refreshCurrent]));
   const [filter,setFilter] = useState("active");
   const [department,setDepartment] = useState("");
   const [search,setSearch] = useState("");
@@ -145,11 +146,7 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
   const [notice,setNotice] = useState("");
   const archived = useHotelResource<HandoverList>("/api/staff/handover?archived=true");
   const {refresh:refreshArchive} = archived;
-  useEffect(()=>{
-    if(filter!=="archived")return;
-    const timer=window.setInterval(()=>{if(!document.hidden)void refreshArchive();},30000);
-    return()=>window.clearInterval(timer);
-  },[filter,refreshArchive]);
+  useVisibleRefresh(refreshArchive,30_000,filter==="archived");
   const {data:assignees} = useHotelResource<Assignee[]>("/api/staff/handover/assignees");
   const {data:references,error:referenceError} = useHotelResource<References>("/api/staff/handover/references");
   const dialogs = useActionDialogs();

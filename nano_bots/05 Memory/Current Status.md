@@ -1,5 +1,13 @@
 # Current Status
 
+## Front Desk page addresses and hidden-tab refresh (2026-12-24)
+
+Branch `front-desk-qa-fixes`, not merged and NOT deployed, no migration of its own. Each Front Desk page has its own address
+(`/manager_dashboard?view=<section>`), like Housekeeping, so Back, Forward and refresh keep the page. Permission comes from `staffSections`;
+anything unknown or not allowed opens the Dashboard. Manager and Maintenance keep one address. Lists use `hooks/use-visible-refresh.ts`:
+they stop in a hidden tab and refresh once on return. Alerts and the session check keep running, so the alert sound still plays.
+Front Desk "View work order" on a blocked room opens the room's Maintenance tab instead of the Dashboard. Next: merge with the Owner's go-ahead, then a signed-in check.
+
 ## Front Desk bug fixes from the QA (2026-12-24)
 
 Branch `front-desk-qa-fixes`, not merged and NOT deployed. Cancel on the assignment note no longer assigns the room. Post charge and Edit stay contact stay open
