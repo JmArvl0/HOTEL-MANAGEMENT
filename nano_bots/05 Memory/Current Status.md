@@ -2,8 +2,8 @@
 
 ## HAVEN AI can confirm steps and draft reports (2026-12-24)
 
-Branch `haven-ai-actions`, on top of main `fc8f4b4d`. NOT merged, not deployed, no migration. Staff can confirm a step or send a problem report
-inside HAVEN AI. It also fixes slow and failed Gemini answers. Next: the Owner's go-ahead to merge. Details: [[2026-12-24 - HAVEN AI Actions]].
+Branch `haven-ai-actions`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Staff can confirm a step or send a problem report
+inside HAVEN AI. It also fixes slow and failed Gemini answers. Next: the Owner deploys, then a signed-in check of one step for each role. Details: [[2026-12-24 - HAVEN AI Actions]].
 
 ## HAVEN AI for every staff role (2026-12-24)
 

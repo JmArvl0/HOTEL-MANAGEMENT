@@ -3288,7 +3288,7 @@ search and Ctrl K stay.
   connections are Owner tools (Admin also has connections), staff workload is a Manager tool. `getFrontDeskDay`,
   `getMyCleaningWork`, `getMyRepairs` and `getAccountSummary` each belong to one role. Tools send totals without guest or staff names.
 - Answers are in English, start with the main point, and name the records read, the time, and the page to open.
-- **Steps to confirm (branch `haven-ai-actions`, not merged).** Under an item or an answer, HAVEN AI can show a button for a
+- **Steps to confirm (2026-12-24).** Under an item or an answer, HAVEN AI can show a button for a
   step this person may take (`lib/ai/actions.ts`). Housekeeping: take or start a room, start or finish an own request. Maintenance: claim, start
   or close a repair. Front Desk: approve or decline a guest request, start or finish an own one. Owner: approve or decline a room rate.
   Manager and Admin get page buttons only. The person reads what will change and confirms, then the browser calls the

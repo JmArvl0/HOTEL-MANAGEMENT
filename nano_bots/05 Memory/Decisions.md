@@ -6,7 +6,7 @@ current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority o
 
 ## D-049 — HAVEN AI can offer a step, and the person confirms it (2026-12-24)
 
-Status: Built on branch `haven-ai-actions`; not merged or deployed
+Status: Merged to main on 2026-12-24, not deployed
 
 Asked for by the Owner. It replaces the "stays read-only" part of D-047. The AI only picks from steps HAVEN already allows for that
 person, and the confirmed step goes to the real page's route. Money, check-in, checkout and finishing a room

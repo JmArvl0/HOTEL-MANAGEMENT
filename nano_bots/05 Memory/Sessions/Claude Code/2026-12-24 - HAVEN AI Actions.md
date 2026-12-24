@@ -1,6 +1,6 @@
 # HAVEN AI actions
 
-Branch `haven-ai-actions`, cut from main `fc8f4b4d`. Not merged, not deployed, no migration, no live data changed. Follows [[2026-12-24 - HAVEN AI for All Roles]].
+Branch `haven-ai-actions`, cut from main `fc8f4b4d`. Merged to main with the Owner's go-ahead, not deployed, no migration, no live data changed. Follows [[2026-12-24 - HAVEN AI for All Roles]].
 
 ## Work
 - `lib/ai/actions.ts`: the steps a role can confirm and the existing route each one calls.
@@ -25,4 +25,4 @@ This fits the live failures, but the live key and its limits were not checked.
 - A signed-in session, a real saved step, a real phone.
 
 ## Next
-- Merge with the Owner's go-ahead, deploy, then confirm one step for each role.
+- Deploy, then confirm one step for each role.
