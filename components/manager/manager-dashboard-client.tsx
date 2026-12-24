@@ -25,7 +25,7 @@ import HavenFolios from "@/components/folios/haven-folios";
 import LostFoundPanel from "@/components/manager/lost-found-panel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { signOut } from "next-auth/react";
-import { BadgePercent, Activity, AlertTriangle, BedDouble, Bell, Boxes, Building2, CalendarDays, CarTaxiFront, Home, Menu, ChevronDown, ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Gauge, Landmark, LayoutGrid, ListChecks, LogOut, QrCode, ReceiptText, Scale, Search, Settings, Sparkles, TrendingUp, Users, Wallet, Wrench } from "lucide-react";
+import { BadgePercent, Activity, AlertTriangle, BedDouble, Bell, Boxes, Building2, CalendarDays, CarTaxiFront, Home, Menu, ChevronRight, CircleDollarSign, ClipboardCheck, FileText, Gauge, Landmark, LayoutGrid, ListChecks, LogOut, QrCode, ReceiptText, Scale, Search, Settings, Sparkles, TrendingUp, Users, Wallet, Wrench } from "lucide-react";
 import { ROOM_TYPE_CHANGE_REASONS } from "@/lib/room-type-change-reasons";
 import { formatPaymentSubmittedAt } from "@/lib/payment-display";
 import { filterStaffItems } from "@/lib/staff-search";
@@ -76,6 +76,7 @@ import MaintenanceShift from "@/components/maintenance/maintenance-shift";
 import { NAV_GROUPS, NAV_ITEMS, housekeepingSection, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
 import { HavenNotificationPopover } from "@/components/ui/haven-notifications";
 import { HavenNotificationBell, ProfilePopover } from "@/components/ui";
+import { AccountButton } from "@/components/ui/account-button";
 import { playNotificationTone } from "@/lib/notification-sound";
 import { HavenLogo } from "@/components/ui/haven-logo";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
@@ -894,11 +895,7 @@ const required = (message = "This field is required.") => (v: string | number | 
             </div>}
           </div>
           <div className="profile-menu-wrap">
-            <button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu">
-              <b>{(user.name || "H").split(" ").map(x => x[0]).join("").slice(0, 2)}</b>
-              <span>{user.name}</span>
-              <ChevronDown size={14} />
-            </button>
+            <AccountButton ref={profileBtn} name={user.name} email={user.email} open={profileOpen} onToggle={() => setProfileOpen(value => !value)} />
             <ProfilePopover
               variant="staff"
               user={user}

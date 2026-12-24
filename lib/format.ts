@@ -41,6 +41,9 @@ export function formatHotelDateTime(value: Date | string | number | null | undef
 export const REFUND_RETRYABLE_STATUSES = ["pending", "failed"] as const;
 export const isRefundActionable = (status: string) => (REFUND_RETRYABLE_STATUSES as readonly string[]).includes(status);
 
+/** The first word of a name. Staff accounts keep one name field. */
+export const firstName = (name: string) => name.trim().split(/\s+/)[0];
+
 /** First and last initials for an avatar. */
 export function initials(name: string) {
   const parts = name.trim().split(/\s+/);

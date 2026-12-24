@@ -4,6 +4,7 @@ import Image from "next/image";
 
 import { useEffect, useRef, useState, forwardRef } from "react";
 import { ChevronRight, Settings, Volume2, VolumeX, LogOut } from "lucide-react";
+import { initials } from "@/lib/format";
 
 interface ProfilePopoverAction {
   label: string;
@@ -191,7 +192,7 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
 
   if (!open) return null;
 
-  const initials = user?.avatarInitials || (user?.name ?? user?.email ?? "U").slice(0, 2).toUpperCase();
+  const mark = user?.avatarInitials || initials(user?.name?.trim() || user?.email || "U");
 
   // Collect all actions
   const allActions: ProfilePopoverAction[] = [
@@ -239,13 +240,14 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
             {avatar || (user?.avatarUrl ? (
               <Image width={40} height={40} unoptimized src={user.avatarUrl} alt="" className="profile-avatar-image" />
             ) : (
-              <span className="profile-avatar-mark">{user?.avatarInitials || initials}</span>
+              <span className="profile-avatar-mark">{mark}</span>
             ))}
           </div>
           <div className="profile-popover-info">
-            <p className="profile-popover-name">{user?.name ?? "User"}</p>
-            {user?.email && <p className="profile-popover-email">{user.email}</p>}
-            {roleLabel && <p className="profile-popover-role">{roleLabel}</p>}
+            {/* Not <p>: the header styles its own paragraphs, which made these three lines look the same. */}
+            <div className="profile-popover-name" title={user?.name ?? undefined}>{user?.name?.trim() || "User"}</div>
+            {user?.email && <div className="profile-popover-email" title={user.email}>{user.email}</div>}
+            {roleLabel && <div className="profile-popover-role">{roleLabel}</div>}
           </div>
         </div>
 
