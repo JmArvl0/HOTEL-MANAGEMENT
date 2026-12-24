@@ -1,6 +1,6 @@
 # HAVEN AI as a chat
 
-Branch `haven-ai-chat`, cut from main `46d9f693`. Not merged, not deployed, no migration. Follows [[2026-12-24 - HAVEN AI Actions]].
+Branch `haven-ai-chat`, cut from main `46d9f693`. Merged to main with the Owner's go-ahead, not deployed, no migration. Follows [[2026-12-24 - HAVEN AI Actions]].
 
 ## Live test before this work (Front Desk, main `0624e222`)
 The list, answers and report card worked with real records. Nothing was saved. Five problems:
@@ -20,6 +20,7 @@ The list, answers and report card worked with real records. Nothing was saved. F
 
 ## Checked
 - Real Gemini with sample data for Front Desk, Housekeeping and Owner. Real dashboards with sample data at 390 and 1360 px, light and dark.
+- Combined with main `1646760f`: 4,492 tests, types, lint and the GitHub build passed.
 
 ## Not checked
 - The new version on the live site, a real phone.

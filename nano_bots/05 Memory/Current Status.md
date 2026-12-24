@@ -1,5 +1,11 @@
 # Current Status
 
+## HAVEN AI as a chat (2026-12-24)
+
+Branch `haven-ai-chat`, merged to main with the Owner's go-ahead, NOT deployed, no migration. HAVEN AI is now a chat: each reply in a card, the summary as the first message, the text box at the bottom.
+It also fixes 5 problems from the live test, such as a room number that did not exist. See [[2026-12-24 - HAVEN AI Chat]].
+Next: deploy when the Owner says so, after the waiting migrations below, then check it signed in.
+
 ## Maintenance: hand over, one claim, critical first (2026-12-24)
 
 Merged to main, NOT deployed. The three urgent fixes from the Maintenance QA

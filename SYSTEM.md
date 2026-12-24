@@ -3322,7 +3322,7 @@ search and Ctrl K stay.
   that the person edits and sends. One idempotency key per draft, so a second press makes no second report.
   The person always chooses how soon, because a serious problem blocks the room.
 - Finishing a room, check-in, checkout, payments, refunds and Manager approvals stay on their own pages.
-- **It is a chat (branch `haven-ai-chat`, not merged).** HAVEN AI answers in a card on the left, the person has a bubble on the right, and the text box is under the
+- **It is a chat (merged 2026-12-24, not deployed).** HAVEN AI answers in a card on the left, the person has a bubble on the right, and the text box is under the
   conversation. The header field moves there when it opens. Answers use `HAVEN_CHAT_PROMPT`: short sentences without headings or labels.
   Answers from Gemini carry a small "AI" label. Replies to a list item are fixed text with live records, so they have none.
   The first message (`FirstMessage`) is also the login pop-up: the count and the 3 most urgent items in one list, then "See more".
