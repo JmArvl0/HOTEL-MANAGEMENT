@@ -17,6 +17,9 @@
   pointer-events: none;
 }
 
+/* The light red of the dark theme is too pale to read on white. */
+.theme-light .profile-popover-wrapper { --popover-danger: #b91c1c; }
+
 .profile-popover-arrow {
   position: absolute;
   top: -6px;
@@ -50,9 +53,9 @@
 /* Header */
 .profile-popover-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
-  padding: 14px 16px;
+  padding: 16px;
   border-bottom: 1px solid var(--popover-border);
 }
 
@@ -103,21 +106,33 @@
 }
 
 .profile-popover-name {
-  font-weight: 600;
-  font-size: 14px;
+  font-weight: 650;
+  font-size: 15px;
+  line-height: 1.35;
   color: var(--popover-text);
-  margin-bottom: 2px;
 }
 
 .profile-popover-email {
-  font-size: 12px;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
   color: var(--popover-text-2);
-  margin-bottom: 1px;
 }
 
 .profile-popover-role {
-  font-size: 11px;
-  color: var(--popover-text-2);
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 10px;
+  padding: 3px 9px;
+  border: 1px solid var(--popover-border);
+  border-radius: 99px;
+  background: var(--popover-hover);
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: var(--popover-text);
+  text-transform: capitalize;
 }
 
 /* Actions */
