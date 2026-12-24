@@ -1,0 +1,54 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import type { HavenAction } from "./actions";
+
+const mocks = vi.hoisted(() => ({ attention: vi.fn(), list: vi.fn(), room: vi.fn() }));
+vi.mock("./attention-data", () => ({ loadAttention: mocks.attention }));
+vi.mock("@/lib/staff-data", () => ({ listForRole: mocks.list }));
+vi.mock("@/lib/supabase", () => ({ supabase: { from: () => ({ select: () => ({ eq: (_: string, number: string) => ({ maybeSingle: () => mocks.room(number) }) }) }) } }));
+const { createOffers } = await import("./offers");
+
+const action = (kind: HavenAction["kind"], id: string, label: string): HavenAction => ({ kind, id, label, effect: "Extra towels for Ana Reyes" });
+const list = (...actions: HavenAction[]) => ({ items: [{ id: "x", actions }, { id: "no-actions" }], missed: [], at: "2026-12-24T00:00:00.000Z" });
+beforeEach(() => { vi.resetAllMocks(); mocks.room.mockResolvedValue({ data: { id: "room-1" }, error: null }); });
+
+it("offers only steps of this role, and never shows the AI a record id or a written note", async () => {
+  mocks.attention.mockResolvedValue(list(action("task-start", "t1", "Start cleaning room 203"), action("rate-approve", "r1", "Approve ₱5,300")));
+  const offers = createOffers({ userId: "hk-1", role: "housekeeping" }), seen = await offers.run("getPossibleActions");
+  expect(seen).toMatchObject({ actions: [{ ref: "do:0", what: "Start cleaning room 203" }] });
+  expect(JSON.stringify(seen)).not.toMatch(/Approve|t1|Ana Reyes|payments|Bookings/);
+  await offers.run("offerActions", { refs: ["do:0", "do:1", "do:-1", "open:guest_requests", "open:cash_shifts", "made up"] });
+  expect(offers.offer.actions.map(item => item.id)).toEqual(["t1"]);
+  expect(offers.offer.pages).toEqual(["guest_requests"]);
+});
+
+it("ignores a step the AI names before HAVEN listed it", async () => {
+  const offers = createOffers({ userId: "mt-1", role: "maintenance" });
+  await offers.run("offerActions", { refs: ["do:0"] });
+  await offers.run("offerActions", {});
+  expect(offers.offer).toEqual({ actions: [], report: null, pages: [] });
+});
+
+it("drafts a report for a real room only, and bounds what the AI wrote", async () => {
+  const offers = createOffers({ userId: "fd-1", role: "front_desk" });
+  mocks.room.mockResolvedValueOnce({ data: null, error: null });
+  expect(await offers.run("offerProblemReport", { room: "999", problem: "No hot water", priority: "high" })).toMatchObject({ shown: false });
+  expect(offers.offer.report).toBeNull();
+  await offers.run("offerProblemReport", { room: "Room 203", problem: "x".repeat(3000), priority: "critical" });
+  expect(mocks.room).toHaveBeenLastCalledWith("203");
+  expect(offers.offer.report).toMatchObject({ via: "room", id: "room-1", room: "203", priority: "normal" });
+  expect(offers.offer.report!.problem).toHaveLength(1000);
+});
+
+it("reports through the housekeeper's own cleaning task", async () => {
+  mocks.list.mockResolvedValue([{ id: "a", room_number: "203", status: "completed" }, { id: "b", room_number: "203", status: "pending" }, { id: "c", room_number: "203", status: "assigned", assigned_user_id: "hk-1" }]);
+  const offers = createOffers({ userId: "hk-1", role: "housekeeping" });
+  await offers.run("offerProblemReport", { room: "203", problem: "Broken lamp", priority: "normal" });
+  expect(offers.offer.report).toMatchObject({ via: "task", id: "c" });
+  expect(await offers.run("offerProblemReport", { room: "500", problem: "Broken lamp", priority: "normal" })).toMatchObject({ shown: false });
+});
+
+it("gives problem reports only to the roles whose page can send them", () => {
+  for (const role of ["owner", "manager", "admin"] as const) expect(createOffers({ userId: "u", role }).has("offerProblemReport")).toBe(false);
+  for (const role of ["front_desk", "housekeeping", "maintenance"] as const) expect(createOffers({ userId: "u", role }).has("offerProblemReport")).toBe(true);
+  expect(createOffers({ userId: "u", role: "guest" }).has("deleteRoom")).toBe(false);
+});

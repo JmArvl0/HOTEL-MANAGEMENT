@@ -2,12 +2,14 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { ArrowUp, Banknote, BedDouble, Bell, BellOff, Car, ClipboardCheck, Clock, KeyRound, LogOut, Package, Repeat, RotateCcw, Send, ShieldAlert, Sparkles, SprayCan, StickyNote, Tag, TrendingUp, UserCheck, Wrench, X } from "lucide-react";
+import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
 import AiMarkdown from "@/components/manager/ai-markdown";
 import { ASK_ANSWER_MAX, ASK_QUESTION_MAX, ASK_RECORDS } from "@/lib/ai/ask";
 import type { AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
 import { firstTimeThisLogin, useAttention } from "./use-attention";
+import { ActionButtons, ReportCard } from "./confirm-action";
 import "./ask-bar.css";
 
 const ICONS: Record<string, React.ElementType> = {
@@ -55,7 +57,7 @@ function AskForm({ field, value, busy, onType, onSend, className, children }: { 
  * HAVEN AI for one role, in the header, so it stays while the person moves between pages.
  * The list and the item details are records with fixed rules. Only a typed or suggested question uses AI.
  */
-export default function AskBar({ role, userId, login, page, pageName, onOpen }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void }) {
+export default function AskBar({ role, userId, login, page, pageName, onOpen, onSaved }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void; /** After a step was confirmed here. */ onSaved?: () => void }) {
   const attention = useAttention(userId, page);
   const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
@@ -73,6 +75,12 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen }: 
     watch.observe(header);
     return () => watch.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!onSaved) return;
+    window.addEventListener(AI_SAVED_EVENT, onSaved);
+    return () => window.removeEventListener(AI_SAVED_EVENT, onSaved);
+  }, [onSaved]);
 
   const waiting = items.length;
   useEffect(() => {
@@ -133,16 +141,17 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen }: 
       <dl>{item.lines.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       {finished ? <p role="status">Done. This is no longer on your list.</p> : <p>{item.next}</p>}
       {until ? <p role="status">Hidden until {timeOf(new Date(until).toISOString())}. <button type="button" className="ab-text" onClick={() => attention.undoLater(item)}>Undo</button></p>
-        : !finished && <div className="ab-actions">{openButton(item.place, true)}<button type="button" onClick={() => attention.remindLater(item)}>Remind me later</button></div>}
+        : <ActionButtons actions={finished ? [] : item.actions ?? []}>{!finished && <>{openButton(item.place, !item.actions?.length)}<button type="button" onClick={() => attention.remindLater(item)}>Remind me later</button></>}</ActionButtons>}
       <small>From {item.source}, read at {timeOf(item.at)}</small></div>;
   }
   function answerEntry({ answer }: { answer: Answer }) {
     const names = answer.read.flatMap(tool => ASK_RECORDS[tool]?.name ?? []), failed = answer.failed.flatMap(tool => ASK_RECORDS[tool]?.name ?? []);
-    const places = [...new Set(answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? []))].slice(0, 2);
+    const offer = answer.offer, places = [...new Set([...offer?.pages ?? [], ...answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? [])])].slice(0, 2);
     return <div className="ab-answer"><div className="ab-text-body"><AiMarkdown text={answer.text} /></div>
       {failed.length > 0 && <p role="note"><b>Could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}
-      {places.length > 0 && <div className="ab-actions">{places.map(place => openButton(place))}</div>}
-      <small>{names.length ? `From ${names.join(", ")}, read at ${timeOf(answer.at)}. ` : "No hotel records were read for this answer. "}Written by AI. Check important decisions in HAVEN.</small></div>;
+      {offer?.report && <ReportCard report={offer.report} />}
+      {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}
+      <small>{names.length ? `From ${names.join(", ")}, read at ${timeOf(answer.at)}. ` : offer?.report || offer?.actions.length || offer?.pages.length ? "" : "No hotel records were read for this answer. "}Written by AI. Check important decisions in HAVEN.</small></div>;
   }
 
   const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));

@@ -31,6 +31,19 @@ const blank = (value: string | undefined) => {
 
 const apiKey = () => blank(process.env.GEMINI_API_KEY);
 export const geminiModel = () => blank(process.env.GEMINI_MODEL) ?? GEMINI_MODEL_DEFAULT;
+/**
+ * The quick model. It answers Ask HAVEN, where a person waits through several calls, and it takes over when
+ * the main model cannot answer. Measured on 2026-12-24 with the hotel's free key: the main model took 10 to
+ * 20 seconds a call, answered 503 often and allowed 20 calls a day. The quick model took about 1 second
+ * and allowed 15 calls a minute. Google counts every model separately, so the next one can still answer.
+ */
+export const GEMINI_FAST_MODEL_DEFAULT = "gemini-3.5-flash-lite";
+export const geminiFastModel = () => blank(process.env.GEMINI_FAST_MODEL) ?? GEMINI_FAST_MODEL_DEFAULT;
+/** The models to ask for a question, in order. */
+export const askModels = () => [...new Set([geminiFastModel(), geminiModel()])];
+/** Slow, overloaded, used up or retired: another model may still answer. A bad key or a wrong request fails there too. */
+export const canTryOtherModel = ({ reason, httpStatus }: { reason: AiFailureReason; httpStatus?: number }) =>
+  reason === "timeout" || reason === "rate_limited" || (reason === "unavailable" && (httpStatus === undefined || httpStatus === 404 || httpStatus >= 500));
 export const aiConfigured = () => Boolean(apiKey());
 
 let client: GoogleGenAI | null = null;
@@ -93,12 +106,13 @@ export interface GeminiCallOptions {
   responseSchema?: Schema;
   tools?: FunctionDeclaration[];
   timeoutMs?: number;
+  model?: string;
 }
 
 async function callModel(options: GeminiCallOptions): Promise<AiResult<GenerateContentResponse>> {
   const ai = getClient();
   if (!ai) return { ok: false, reason: "unconfigured", message: "GEMINI_API_KEY is not configured on the server." };
-  const model = geminiModel();
+  const model = options.model ?? geminiModel();
   const started = Date.now();
   try {
     const response = await ai.models.generateContent({
@@ -133,13 +147,19 @@ async function callModel(options: GeminiCallOptions): Promise<AiResult<GenerateC
   }
 }
 
+/** One answer without tools. When the main model cannot answer, the quick model gets one try. */
+async function callWithBackup(options: GeminiCallOptions): Promise<AiResult<GenerateContentResponse>> {
+  const first = await callModel(options), backup = geminiFastModel();
+  return first.ok || !canTryOtherModel(first) || backup === (options.model ?? geminiModel()) ? first : callModel({ ...options, model: backup });
+}
+
 export function extractText(response: GenerateContentResponse): string {
   return typeof response.text === "string" ? response.text : "";
 }
 
 /** Structured output: JSON response guided by an SDK schema, then zod-validated before it ever reaches the UI. */
 export async function generateJson<T>(options: GeminiCallOptions & { schema: z.ZodType<T> }): Promise<AiResult<T>> {
-  const result = await callModel(options);
+  const result = await callWithBackup(options);
   if (!result.ok) return result;
   try {
     const parsed = JSON.parse(extractText(result.data));
@@ -152,7 +172,7 @@ export async function generateJson<T>(options: GeminiCallOptions & { schema: z.Z
 }
 
 export async function generateText(options: GeminiCallOptions): Promise<AiResult<string>> {
-  const result = await callModel(options);
+  const result = await callWithBackup(options);
   if (!result.ok) return result;
   const text = extractText(result.data);
   if (!text.trim()) return { ok: false, reason: "invalid", message: "Gemini returned an empty response." };

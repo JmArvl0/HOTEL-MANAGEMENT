@@ -870,7 +870,7 @@ const required = (message = "This field is required.") => (v: string | number | 
           <HotelDate />
           {isHousekeeping && <span className="hk-mobile-wordmark"><strong>HAVEN</strong><span>Housekeeping workspace</span></span>}
         </div>
-        {hasAttention(user.role) && <AskBar role={user.role} page={section} userId={user.id} login={String(signedInAt ?? "")}
+        {hasAttention(user.role) && <AskBar role={user.role} page={section} onSaved={() => void load(true)} userId={user.id} login={String(signedInAt ?? "")}
           pageName={place => visibleNav.find(item => item.section === place)?.label}
           onOpen={place => { const target = visibleNav.find(item => item.section === place)?.section; if (target) setSection(target); }} />}
         <div className="header-actions">

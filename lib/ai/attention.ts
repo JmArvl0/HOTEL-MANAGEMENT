@@ -5,6 +5,7 @@ import type { RatePlan } from "@/lib/rate-plans";
 import { nightlyRates } from "@/lib/rate-plans";
 import { shiftDate } from "@/lib/analytics/types";
 import type { Role } from "@/lib/types";
+import type { HavenAction } from "./actions";
 
 /**
  * What needs this person today. Fixed rules over HAVEN's own records, with no AI.
@@ -37,6 +38,8 @@ export interface AttentionItem {
   source: string;
   place: Place;
   at: string;
+  /** What the person can confirm here, without opening the page. */
+  actions?: HavenAction[];
 }
 export interface Attention { items: AttentionItem[]; missed: string[]; at: string }
 
@@ -55,6 +58,15 @@ const span = ({ from, to }: PendingRate) => !from ? "Standard rate" : from === t
 /** The rate guests pay now for the first night a proposal would change. */
 export function currentRate(baseRate: number | string, active: RatePlan[], from: string): number | null {
   return nightlyRates(baseRate, active, from, shiftDate(from, 1))[0]?.rate ?? null;
+}
+
+/** Approve or decline one rate. A dated rate and a standard rate are different records. */
+function rateActions(rate: PendingRate): HavenAction[] {
+  const kind = rate.from ? "nightly" : "rate", name = `${peso(rate.rate)} for ${rate.roomType}, ${span(rate)}`;
+  return [
+    { kind: `${kind}-approve`, id: rate.id, label: `Approve ${name}`, effect: `New bookings will pay ${peso(rate.rate)} a night${rate.now === null ? "" : ` instead of ${peso(rate.now)}`}. Bookings already made keep their rate.` },
+    { kind: `${kind}-decline`, id: rate.id, label: `Decline ${name}`, effect: "The rate stays as it is now." },
+  ];
 }
 
 const CLOSED = { today: "Today's cash shift", yesterday: "Yesterday's cash shift", earlier: "Cash shift from an earlier day" } as const;
@@ -90,7 +102,7 @@ function decisionItems({ rates, promos, rules }: Decisions, at: string): Attenti
     lines: rates.length === 1
       ? [["Room type", first.roomType], ["Nights", span(first)], ["Rate now", first.now === null ? "Not found" : peso(first.now)], ["Proposed rate", peso(first.rate)], ...(first.reason ? [["Reason given", first.reason] as [string, string]] : [])]
       : rates.slice(0, 5).map((rate): [string, string] => [`${rate.roomType}, ${span(rate)}`, peso(rate.rate)]),
-    next: "Guests keep paying the old rate until you decide.",
+    next: "Guests keep paying the old rate until you decide.", actions: rates.slice(0, 5).flatMap(rateActions),
   });
   const other = promos + rules;
   if (other) items.push({

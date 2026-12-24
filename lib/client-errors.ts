@@ -36,6 +36,8 @@ function transportMessage(url: string, writing: boolean) {
 
 /** Sent to the page after a hotel record was saved, so summaries can read it again. */
 export const SAVED_EVENT = "haven:saved";
+/** Sent after a step was confirmed inside HAVEN AI, so the page behind it reads its records again. */
+export const AI_SAVED_EVENT = "haven:ai-saved";
 
 /** Local JSON APIs: a broken connection or HTML proxy page becomes an explicit, unconfirmed result. */
 export async function fetchPublic(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

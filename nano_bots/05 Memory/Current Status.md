@@ -1,5 +1,10 @@
 # Current Status
 
+## HAVEN AI can confirm steps and draft reports (2026-12-24)
+
+Branch `haven-ai-actions`, on top of main `fc8f4b4d`. NOT merged, not deployed, no migration. Staff can confirm a step or send a problem report
+inside HAVEN AI. It also fixes slow and failed Gemini answers. Next: the Owner's go-ahead to merge. Details: [[2026-12-24 - HAVEN AI Actions]].
+
 ## HAVEN AI for every staff role (2026-12-24)
 
 Branch `haven-ai-all-roles`, merged to main with the Owner's go-ahead, NOT deployed. Front Desk, Housekeeping, Maintenance and the System Administrator now have the header HAVEN AI too,

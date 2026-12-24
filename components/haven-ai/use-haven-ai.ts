@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Read } from "@/lib/ai/hotel-figures";
 import { ASK_HISTORY_TURNS, type AskTurn } from "@/lib/ai/ask";
+import type { Offer } from "@/lib/ai/actions";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 /** One read. A failed read replaces the old data, because an old figure must not look current. */
@@ -53,7 +54,7 @@ export function useSuggestions() {
   return { saved, problem, busy: done !== asked, write: () => setAsked(n => n + 1) };
 }
 
-export interface Answer { question: string; text: string; read: string[]; failed: string[]; at: string }
+export interface Answer { question: string; text: string; read: string[]; failed: string[]; at: string; offer?: Offer }
 
 /** Sends one question with the newest answers before it. Returns the answer, or a sentence that says what went wrong. */
 export async function askHaven(text: string, earlier: Answer[]): Promise<Answer | string> {
@@ -61,7 +62,7 @@ export async function askHaven(text: string, earlier: Answer[]): Promise<Answer 
   try {
     const response = await fetchPublic("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: text, history }) });
     const body = await readResponse(response);
-    if (response.ok && body.data?.answer) return { question: text, text: body.data.answer, read: body.toolCalls ?? [], failed: body.failedToolCalls ?? [], at: body.readAt ?? new Date().toISOString() };
+    if (response.ok && body.data?.answer) return { question: text, text: body.data.answer, read: body.toolCalls ?? [], failed: body.failedToolCalls ?? [], at: body.readAt ?? new Date().toISOString(), offer: body.offer };
     return response.status === 429 && body.error ? body.error : "HAVEN AI could not answer.";
   } catch { return "HAVEN could not be reached."; }
 }

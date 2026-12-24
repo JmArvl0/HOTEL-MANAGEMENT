@@ -2,6 +2,7 @@ import { comeBackLater, failedInspections, lowSupplies, myGuestRequests, priorit
 import type { FrontDeskToday } from "@/lib/front-desk-today";
 import type { HomeOrder, MaintenanceHome } from "@/lib/maintenance-home";
 import type { RecordItem } from "@/lib/types";
+import type { HavenAction } from "./actions";
 import { clock, count, peso, plural, type AttentionItem, type Read } from "./attention";
 
 /**
@@ -31,7 +32,11 @@ function list() {
   };
 }
 
-export interface DeskRequests { toReview: number; reviewLate: number; own: number; ownLate: number }
+interface DeskRequest { id: string; room: string | null; text: string }
+export interface DeskRequests { toReview: number; reviewLate: number; own: number; ownLate: number; batches: DeskRequest[]; ownList: (DeskRequest & { started: boolean })[] }
+const requestRoom = ({ room }: DeskRequest) => room ? `room ${room}` : "a guest without a room";
+/** The button names the room. What the guest wrote is only in the lines above it. */
+const requestLine = (request: DeskRequest): [string, string] => [request.room ? `Room ${request.room}` : "No room yet", request.text];
 export interface DeskSources { today: Read<FrontDeskToday>; requests: Read<DeskRequests>; rides: Read<number>; cash: Read<{ openedOn: string | null; mine: boolean }> }
 
 export function frontDeskItems({ today, requests, rides, cash }: DeskSources): Built {
@@ -100,16 +105,23 @@ export function frontDeskItems({ today, requests, rides, cash }: DeskSources): B
   }
   const work = out.from("Guest requests", requests);
   if (work) {
-    const { toReview, reviewLate, own, ownLate } = work.data;
+    const { toReview, reviewLate, own, ownLate, batches, ownList } = work.data;
     if (toReview) out.add(work.at, {
       id: "requests", mark: toReview, tone: reviewLate ? "bad" : "warn", verb: "Review", place: "guest_requests", source: "Guest requests",
       fact: plural(toReview, "guest request to review", "guest requests to review"), context: reviewLate ? `${count(reviewLate)} past due` : "No one can start until you do",
-      lines: [["Waiting for review", count(toReview)], ["Past due", count(reviewLate)]], next: "Approve or decline the one that has waited longest.",
+      lines: batches.length ? batches.slice(0, SHOWN).map(requestLine) : [["Waiting for review", count(toReview)], ["Past due", count(reviewLate)]], next: "Approve or decline the one that has waited longest.",
+      actions: batches.slice(0, SHOWN).flatMap((batch): HavenAction[] => [
+        { kind: "request-approve", id: batch.id, label: `Approve the request for ${requestRoom(batch)}`, effect: `Approves everything in it: ${batch.text}. The team can start and the guest is told.` },
+        { kind: "request-decline", id: batch.id, label: `Decline the request for ${requestRoom(batch)}`, effect: "The guest gets your reason, so write it for them." },
+      ]),
     });
     if (own) out.add(work.at, {
       id: "own-requests", mark: own, tone: ownLate ? "bad" : "warn", verb: "Do", place: "guest_requests", source: "Guest requests",
       fact: plural(own, "guest request for Front Desk", "guest requests for Front Desk"), context: ownLate ? `${count(ownLate)} past due` : "Approved and not finished",
-      lines: [["To finish", count(own)], ["Past due", count(ownLate)]], next: "Finish the request, then mark it done.",
+      lines: ownList.length ? ownList.slice(0, SHOWN).map(requestLine) : [["To finish", count(own)], ["Past due", count(ownLate)]], next: "Finish the request, then mark it done.",
+      actions: ownList.slice(0, SHOWN).map((request): HavenAction => request.started
+        ? { kind: "request-done", id: request.id, label: `Mark the request for ${requestRoom(request)} as done`, effect: "The guest request closes." }
+        : { kind: "request-start", id: request.id, label: `Start the request for ${requestRoom(request)}`, effect: "Your team sees that you are on it." }),
     });
   }
   const trips = out.from("Rides to confirm", rides);
@@ -146,6 +158,22 @@ function handoverItem(out: ReturnType<typeof list>, handovers: Read<number>) {
 export interface CareSources { tasks: Read<RecordItem[]>; requests: Read<RecordItem[]>; supplies: Read<RecordItem[]>; handovers: Read<number> }
 const OPEN_CARE = ["pending", "assigned", "deferred", "in_progress"];
 const room = (task: RecordItem) => task.room_number ? `Room ${task.room_number}` : "Hotel area";
+const named = (place: string) => place.charAt(0).toLowerCase() + place.slice(1);
+
+/** The next step of a task that needs nothing but a yes. Finishing a room needs the checklist, so that stays on its page. */
+function careAction(task: RecordItem): HavenAction[] {
+  const at = named(room(task)), started = task.status === "in_progress", request = String(task.guest_request_id ?? "");
+  if (task.task_type === "guest_request") return !request ? [] : [started
+    ? { kind: "request-done", id: request, label: `Mark the request for ${at} as done`, effect: "The guest request closes." }
+    : { kind: "request-start", id: request, label: `Start the request for ${at}`, effect: "Your team sees that you are on it." }];
+  if (!task.assigned_user_id) return [{ kind: "task-take", id: task.id, label: `Take ${at}`, effect: "It goes on your list, so nobody else takes it." }];
+  return started ? [] : [{ kind: "task-start", id: task.id, label: `Start cleaning ${at}`, effect: "The room shows as being cleaned by you." }];
+}
+function repairAction(order: HomeOrder): HavenAction[] {
+  const at = named(where(order));
+  if (order.unassigned) return [{ kind: "repair-claim", id: order.id, label: `Claim the repair in ${at}`, effect: "It goes on your list, so nobody else takes it." }];
+  return order.status === "in_progress" ? [] : [{ kind: "repair-start", id: order.id, label: `Start the repair in ${at}`, effect: "Your team sees that you are working on it." }];
+}
 
 /** What this housekeeper can work on now, each task in one group only. */
 export function careGroups(rows: RecordItem[], requests: RecordItem[], userId: string, today: string) {
@@ -170,7 +198,7 @@ export function housekeepingItems({ tasks, requests, supplies, handovers }: Care
     const groups = careGroups(care.data, asked?.data ?? [], userId, today), at = care.at;
     const why = (task: RecordItem): [string, string] => [room(task), groups.reasons.get(task.id) || priorityReasons(task, now)[0].text];
     const add = (id: string, rows: RecordItem[], tone: AttentionItem["tone"], verb: AttentionItem["verb"], one: string, many: string, context: string, next: string, target: AttentionItem["place"] = place) => {
-      if (rows.length) out.add(at, { id, mark: marks(rows), tone, verb, place: target, source, fact: plural(rows.length, one, many), context, lines: rows.slice(0, SHOWN).map(why), next });
+      if (rows.length) out.add(at, { id, mark: marks(rows), tone, verb, place: target, source, fact: plural(rows.length, one, many), context, lines: rows.slice(0, SHOWN).map(why), next, actions: id === "later" ? [] : rows.slice(0, SHOWN).flatMap(careAction) });
     };
     const times = groups.mineArriving.map(task => String(task.next_arrival_time ?? "")).filter(time => /^\d{2}:\d{2}/.test(time)).sort();
     add("my-arrivals", groups.mineArriving, "bad", "Clean", "of your rooms has a guest today", "of your rooms have guests today", times[0] ? `First guest at ${clock(times[0])}` : "Clean these first", "Clean the room with the earliest guest first.");
@@ -216,7 +244,7 @@ export function maintenanceItems({ home, toClose, supplies, handovers }: RepairS
     const groups = repairGroups(work.data.orders), at = work.at;
     const line = (order: HomeOrder): [string, string] => [where(order), `${order.issue}${order.unassigned ? ", not claimed" : ""}`];
     const add = (id: string, rows: HomeOrder[], tone: AttentionItem["tone"], verb: AttentionItem["verb"], one: string, many: string, context: string, next: string) => {
-      if (rows.length) out.add(at, { id, mark: marks(rows), tone, verb, place, source, fact: plural(rows.length, one, many), context, lines: rows.slice(0, SHOWN).map(line), next });
+      if (rows.length) out.add(at, { id, mark: marks(rows), tone, verb, place, source, fact: plural(rows.length, one, many), context, lines: rows.slice(0, SHOWN).map(line), next, actions: rows.slice(0, SHOWN).flatMap(repairAction) });
     };
     const firstGuest = groups.arrivals.map(order => order.arrivalTime).filter((time): time is string => time !== null).sort()[0];
     add("repair-arrivals", groups.arrivals, "bad", "Repair", "repair affects a guest today", "repairs affect guests today", firstGuest ? `First guest at ${clock(firstGuest)}` : "Guests arrive in these rooms today", "Do these first. Tell Front Desk early if a room will not be ready.");
@@ -243,6 +271,7 @@ export function maintenanceItems({ home, toClose, supplies, handovers }: RepairS
     id: "repair-close", mark: marks(fixed.data), tone: "warn", verb: "Close", place, source,
     fact: plural(fixed.data.length, "fixed repair to close", "fixed repairs to close"), context: "Done but still open",
     lines: fixed.data.slice(0, SHOWN).map(row => [row.room_number ? `Room ${row.room_number}` : row.target_label ?? "Hotel facility", "Fixed, not closed"]), next: "Close it so the room can be used again.",
+    actions: fixed.data.slice(0, SHOWN).map(row => ({ kind: "repair-close", id: row.id, label: `Close the repair in ${row.room_number ? `room ${row.room_number}` : row.target_label ?? "the hotel facility"}`, effect: "The repair is finished and leaves your list." })),
   });
   const stock = out.from("Supplies", supplies);
   if (stock) lowStock(out, lowSupplies(stock.data, "maintenance"), stock.at);

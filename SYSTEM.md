@@ -248,7 +248,7 @@ HAVEN-FINAL-DEPLOYMENT-REPORT.md  SYSTEM-TEST-REPORT.md  DESIGN-STATUS.md  DESIG
 `.env.example` categories: `NEXTAUTH_URL`, `NEXTAUTH_SECRET` (session signing; a hard-coded
 dev-only secret is used in non-production for zero-config demo runs), `NEXT_PUBLIC_SUPABASE_URL`,
 `SUPABASE_SERVICE_ROLE_KEY`, `DIRECT_URL` (used by maintenance and system-test scripts), and — for
-the innovation layer only — `GEMINI_API_KEY` + optional `GEMINI_MODEL` (server-side Gemini access;
+the innovation layer only — `GEMINI_API_KEY` + optional `GEMINI_MODEL` and `GEMINI_FAST_MODEL` (server-side Gemini access;
 **never** a `NEXT_PUBLIC_` Gemini variable) and `CRON_SECRET` (Vercel cron bearer for
 `/api/analytics/generate`). The server uses the same SMTP settings for account and guest email.
 Durable in-app notifications continue to work without SMTP.
@@ -3230,8 +3230,10 @@ staff sidebar. "Explain with Gemini" buttons appear only to Manager and Owner in
 `/api/ai/explain` gate (`AI_ROLES`) still admits Admin, but Admin's module view has no explain button.
 
 **Gemini AI assistance** (`lib/ai/`, server-side only, `@google/genai` 2.21.0). `gemini-client.ts`
-is the single source of truth for the model (`GEMINI_MODEL_DEFAULT = "gemini-3.6-flash"`,
-overridable with server-side `GEMINI_MODEL`; never `NEXT_PUBLIC_`). It
+is the single source of truth for the models: the main one (`GEMINI_MODEL_DEFAULT = "gemini-3.6-flash"`,
+overridable with server-side `GEMINI_MODEL`; never `NEXT_PUBLIC_`) and the quick one (`gemini-3.5-flash-lite`, override
+`GEMINI_FAST_MODEL`). Ask HAVEN uses the quick model first and starts again on the main one when it is slow, overloaded or used up.
+The other features do the reverse. It
 returns a discriminated `AiResult` and **never throws** — a Gemini outage (unconfigured,
 unavailable, rate-limited, timeout, invalid, tool_context) only disables AI explanations; every HAVEN operation
 keeps working (Ask HAVEN UI: "HAVEN AI couldn't complete that request right now. Please try again.";
@@ -3286,7 +3288,15 @@ search and Ctrl K stay.
   connections are Owner tools (Admin also has connections), staff workload is a Manager tool. `getFrontDeskDay`,
   `getMyCleaningWork`, `getMyRepairs` and `getAccountSummary` each belong to one role. Tools send totals without guest or staff names.
 - Answers are in English, start with the main point, and name the records read, the time, and the page to open.
-  HAVEN AI stays read-only: decisions are saved on the real page.
+- **Steps to confirm (branch `haven-ai-actions`, not merged).** Under an item or an answer, HAVEN AI can show a button for a
+  step this person may take (`lib/ai/actions.ts`). Housekeeping: take or start a room, start or finish an own request. Maintenance: claim, start
+  or close a repair. Front Desk: approve or decline a guest request, start or finish an own one. Owner: approve or decline a room rate.
+  Manager and Admin get page buttons only. The person reads what will change and confirms, then the browser calls the
+  same route as the button on the real page, so its role, status and audit rules decide. The AI never sends anything. It only picks from
+  the labels that `lib/ai/offers.ts` gives it, never a record id, and at most 3.
+- **Problem reports.** Front Desk, Housekeeping and Maintenance can describe a problem in a room. HAVEN AI drafts a report
+  that the person edits and sends. One idempotency key per draft, so a second press makes no second report.
+- Finishing a room, check-in, checkout, payments, refunds and Manager approvals stay on their own pages.
 
 **HAVEN AI page (3P, 2026-12-23), Manager only.** On the branch above it leaves the menu and stays for saved links. `components/haven-ai/haven-ai.tsx` shows the item to
 act on first, then figures by day, AI suggestions, and Ask in a dialog.
@@ -4145,7 +4155,7 @@ of CI/tests), `migrate.mjs` (legacy; **not** the supported migration path).
   returning aggregated, PII-minimized payloads; every response zod-validated before render; every
   interaction audited (`ai_interactions`) and rate-limited; Gemini cannot mutate any row, execute
   any RPC, or bypass any business rule — all operations still run through the existing role-guarded
-  workflows; a Gemini outage degrades to a message, never an error cascade.
+  workflows. A step confirmed in HAVEN AI is sent by the person's browser to the page's own route, after they read and confirm it; a Gemini outage degrades to a message, never an error cascade.
 - **QR codes carry no guest data and grant nothing on their own** (§7.13). Tokens are opaque
   crypto-random strings stored only as SHA-256 hashes; every scan re-validates session, role and
   current resource state (a cancelled or checked-out reservation can never initiate check-in);

@@ -82,6 +82,19 @@
 .ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
 .ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-size:14px;font-weight:500}
 .ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
+/* What the person confirms, and the report they check before it is sent. */
+.ab-confirm{display:grid;gap:12px;padding:16px;border-radius:18px;background:var(--ab-soft)}
+.ab-confirm>b{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;line-height:1.35;outline:none}
+.ab-confirm>b svg{flex:none;color:var(--ab-mute)}
+.ab-confirm>label{display:grid;gap:6px;font-size:14px;font-weight:500}
+.ab .ab-confirm :is(input:not([type=radio]),textarea){width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--ab-line);border-radius:12px;background:var(--ab-card);font-size:16px;font-weight:400;line-height:1.45;resize:vertical}
+.ab-confirm fieldset{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0;border:0}
+.ab-confirm legend{padding:0;font-size:14px;font-weight:500}
+.ab-confirm fieldset label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.ab-confirm input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--ab-teal)}
+.app-shell .app-header .ab .ab-confirm [role=alert]{color:var(--ab-bad)}
+.ab .ab-actions button:disabled{opacity:.55;cursor:default}
+.app-shell .app-header .ab .ab-done{display:flex;gap:8px;font-weight:500}.ab-done svg{flex:none;margin-top:2px;color:var(--ab-teal)}
 .ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
 @media(hover:hover){.ab-todo button:hover{background:var(--ab-soft)}.ab-suggest button:hover,.ab-actions button:hover{border-color:var(--ab-teal)}.ab-send:hover,.ab-close:hover{color:var(--ab-ink)}}
 .app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;color:var(--ab-mute);font-size:14px}

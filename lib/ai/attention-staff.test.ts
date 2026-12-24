@@ -16,7 +16,7 @@ describe("Front Desk", () => {
   const arrival = (change: Partial<TodayArrival> = {}): TodayArrival => ({ id: "a1", reference: "R1", guestName: GUEST, roomType: "Deluxe", roomNumber: "201", hasRoom: true, roomReady: true, expectedArrival: "14:00", minutesLate: 0, balance: 0, depositDue: false, flags: [], notes: null, requests: [], ...change });
   const departure = (change: Partial<TodayDeparture> = {}): TodayDeparture => ({ id: "d1", reference: "R2", guestName: GUEST, roomNumber: "305", balance: 0, overdue: false, ...change });
   const today = (change: Partial<FrontDeskToday> = {}): FrontDeskToday => ({ today: "2026-12-23", now: "09:00", money: true, arrivals: [], departures: [], transfers: [], roomTypes: [], replaceRooms: [], followUp: { handovers: 0, approvals: [] }, ...change });
-  const sources = (change: Partial<DeskSources> = {}): DeskSources => ({ today: read(today()), requests: read({ toReview: 0, reviewLate: 0, own: 0, ownLate: 0 }), rides: read(0), cash: read({ openedOn: "2026-12-23", mine: true }), ...change });
+  const sources = (change: Partial<DeskSources> = {}): DeskSources => ({ today: read(today()), requests: read({ toReview: 0, reviewLate: 0, own: 0, ownLate: 0, batches: [], ownList: [] }), rides: read(0), cash: read({ openedOn: "2026-12-23", mine: true }), ...change });
 
   it("has nothing to do on a clear day", () => expect(frontDeskItems(sources())).toEqual({ items: [], missed: [] }));
   it("puts urgent work first and keeps guest names out of what the AI can read", () => {
@@ -24,7 +24,7 @@ describe("Front Desk", () => {
       arrivals: [arrival({ roomReady: false, expectedArrival: "09:30" }), arrival({ id: "a2", minutesLate: 45, expectedArrival: "08:15" })],
       departures: [departure({ overdue: true }), departure({ id: "d2", balance: 1500.5 })],
       transfers: [{ id: "t1", reservationId: "a1", guestName: GUEST, kind: "pickup", time: "09:40", from: "Airport", to: "Hotel", passengers: 2, status: "ASSIGNED", driver: "Ben" }, { id: "t2", reservationId: "a1", guestName: GUEST, kind: "pickup", time: "13:00", from: "Airport", to: "Hotel", passengers: 2, status: "ASSIGNED", driver: null }],
-    })), requests: read({ toReview: 3, reviewLate: 1, own: 0, ownLate: 0 }) }));
+    })), requests: read({ toReview: 3, reviewLate: 1, own: 0, ownLate: 0, batches: [], ownList: [] }) }));
     expect(ids(result)).toEqual(["checkout", "arrivals", "requests", "rides", "balances", "late"]);
     expect(result.items[1]).toMatchObject({ tone: "bad", fact: "1 arrival has no ready room", context: "First guest at 9:30 AM" });
     expect(result.items[3]).toMatchObject({ tone: "warn", fact: "1 ride in the next hour" });
@@ -63,6 +63,11 @@ describe("Housekeeping", () => {
     expect(ids(result)).toEqual(["my-arrivals", "free-arrivals", "my-rooms", "free-rooms"]);
     expect(result.items[0]).toMatchObject({ fact: "1 of your rooms has a guest today", context: "First guest at 2:00 PM", place: "housekeeping_tasks" });
     expect(JSON.stringify(result)).not.toMatch(/999|205|206|207/);
+  });
+  it("offers the next step of each room, and nothing for a started one that needs the checklist", () => {
+    const today = { next_arrival: "2026-12-23" };
+    const result = build(sources([task("203", today), task("204", { ...today, status: "in_progress" }), task("301", { assigned_user_id: null })]));
+    expect(result.items.flatMap(item => item.actions ?? []).map(({ kind, label }) => [kind, label])).toEqual([["task-start", "Start cleaning room 203"], ["task-take", "Take room 301"]]);
   });
   it("counts a guest request only when it is approved and assigned to this person", () => {
     const request = (id: string, approval_status: string) => ({ id, status: "open", approval_status, department: "housekeeping", request: "Extra towels" }) as unknown as RecordItem;

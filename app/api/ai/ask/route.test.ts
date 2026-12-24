@@ -6,7 +6,7 @@ vi.mock("@/lib/ai/guard", () => ({ guardAiSession: mocks.guard, aiGuardFailed: (
 vi.mock("@/lib/ai/audit", () => ({ aiRateLimited: mocks.limited, recordAiInteraction: mocks.record }));
 vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: { allow: () => true }, getOccupancyForecast: { allow: () => true }, getBusinessPerformance: { allow: (role: string) => role === "owner" } }, aiToolDeclarations: (role: string) => [{ name: `tools for ${role}` }], executeAiTool: mocks.run }));
 vi.mock("@/lib/ai/gemini-client", () => ({
-  aiConfigured: () => true, geminiModel: () => "test-model", generateWithTools: mocks.generate,
+  aiConfigured: () => true, geminiModel: () => "test-model", askModels: () => ["fast-model", "test-model"], canTryOtherModel: ({ reason }: { reason: string }) => reason === "timeout" || reason === "unavailable", generateWithTools: mocks.generate,
   extractText: (data: { text?: string }) => data.text ?? "", getModelContentForToolHistory: () => ({ role: "model", parts: [] }),
   buildFunctionResponseParts: (_: unknown, outputs: unknown[]) => outputs.map(result => ({ functionResponse: { response: { result } } })),
 }));
@@ -69,9 +69,27 @@ it("tells the model whom it helps, and gives it only that role's tools", async (
   await post({ question: "How are we?" });
   const [[manager], [owner]] = mocks.generate.mock.calls;
   expect(manager.systemInstruction).toContain("helping the hotel Manager");
-  expect(manager.tools).toEqual([{ name: "tools for manager" }]);
+  expect(manager.tools.map((tool: { name: string }) => tool.name)).toEqual(["tools for manager", "getPossibleActions", "offerActions"]);
   expect(owner.systemInstruction).toContain("helping the hotel Owner");
-  expect(owner.tools).toEqual([{ name: "tools for owner" }]);
+  expect(owner.tools.map((tool: { name: string }) => tool.name)).toEqual(["tools for owner", "getPossibleActions", "offerActions"]);
+});
+
+it("asks the other model once, from the start, when the quick one is overloaded", async () => {
+  const down = { ok: false, reason: "unavailable", message: "", httpStatus: 503 };
+  mocks.run.mockResolvedValue({ open: 1 });
+  mocks.generate.mockResolvedValueOnce(calls("getGuestRequestSummary")).mockResolvedValueOnce(down).mockResolvedValueOnce(answer("1 is open."));
+  expect(await (await post({ question: "Open requests?" })).json()).toMatchObject({ data: { answer: "1 is open." } });
+  expect(mocks.generate.mock.calls.map(([options]) => options.model)).toEqual(["fast-model", "fast-model", "test-model"]);
+  expect(mocks.generate.mock.calls[2][0].contents).toHaveLength(1);
+  mocks.generate.mockReset().mockResolvedValue(down);
+  expect((await (await post({ question: "Open requests?" })).json()).data).toBeNull();
+  expect(mocks.generate).toHaveBeenCalledTimes(2);
+});
+
+it("sends the offered buttons with the answer, and does not count them as records read", async () => {
+  mocks.generate.mockResolvedValueOnce({ ok: true, latencyMs: 1, model: "m", data: { functionCalls: [{ name: "offerActions", args: { refs: ["open:guest_requests", "open:security"] } }] } }).mockResolvedValueOnce(answer("Open Guest Requests."));
+  expect(await (await post({ question: "Where are the requests?" })).json()).toMatchObject({ toolCalls: [], failedToolCalls: [], offer: { actions: [], report: null, pages: ["guest_requests"] } });
+  expect(mocks.run).not.toHaveBeenCalled();
 });
 
 it("runs a tool as the signed-in person and does not name one the role may not use", async () => {

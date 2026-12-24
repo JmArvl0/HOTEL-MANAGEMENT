@@ -4,6 +4,14 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-049 — HAVEN AI can offer a step, and the person confirms it (2026-12-24)
+
+Status: Built on branch `haven-ai-actions`; not merged or deployed
+
+Asked for by the Owner. It replaces the "stays read-only" part of D-047. The AI only picks from steps HAVEN already allows for that
+person, and the confirmed step goes to the real page's route. Money, check-in, checkout and finishing a room
+stay on their pages. Ask HAVEN uses a quick Gemini model first, because the main one was too slow. See [[2026-12-24 - HAVEN AI Actions]].
+
 ## D-048 — Forecasts learn by kind of night and from past rate changes (2026-12-23)
 
 Status: Merged to main, live on 2026-12-24 (the Owner deployed main)

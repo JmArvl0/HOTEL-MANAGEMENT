@@ -69,15 +69,22 @@ const loadHandovers = (db: Client, actorId: string, department: string) =>
 
 /** Requests Front Desk must review, and the approved ones that Front Desk itself must finish. */
 async function loadDeskRequests(db: Client): Promise<DeskRequests> {
-  type Row = { id: string; batch_id: string | null; created_at: string; due_at: string | null; department: string; approval_status: string };
+  type Row = { id: string; batch_id: string | null; created_at: string; due_at: string | null; department: string; approval_status: string; status: string; request: string | null; reservations: { room_number: string | null } | { room_number: string | null }[] | null };
   const [rows, policy] = await Promise.all([
-    readAllRows<Row>(() => db.from("guest_requests").select("id,batch_id,created_at,due_at,department,approval_status").in("status", requestStatuses).in("approval_status", activeApprovals)),
+    readAllRows<Row>(() => db.from("guest_requests").select("id,batch_id,created_at,due_at,department,approval_status,status,request,reservations(room_number)").in("status", requestStatuses).in("approval_status", activeApprovals)),
     db.from("hotel_operational_policies").select("guest_request_overdue_minutes").eq("key", "default").maybeSingle(),
   ]);
   const tally = (list: Row[]) => countOpenRequests(list, Number(policy.data?.guest_request_overdue_minutes ?? REQUEST_OVERDUE_MINUTES), Date.now());
-  const review = tally(rows.filter(row => row.approval_status === "pending"));
-  const own = tally(rows.filter(row => row.approval_status === "approved" && row.department === "front_desk"));
-  return { toReview: review.requests, reviewLate: review.overdue, own: own.requests, ownLate: own.overdue };
+  const oldest = [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const waiting = oldest.filter(row => row.approval_status === "pending"), mine = oldest.filter(row => row.approval_status === "approved" && row.department === "front_desk");
+  const room = ({ reservations }: Row) => (Array.isArray(reservations) ? reservations[0] : reservations)?.room_number ?? null;
+  // One decision covers everything the guest sent together, so the lines show all of it.
+  const batches = [...new Set(waiting.flatMap(row => row.batch_id ?? []))].map(id => {
+    const together = waiting.filter(row => row.batch_id === id);
+    return { id, room: room(together[0]), text: together.map(row => row.request ?? "Request").join(", ") };
+  });
+  const review = tally(waiting), own = tally(mine);
+  return { toReview: review.requests, reviewLate: review.overdue, own: own.requests, ownLate: own.overdue, batches, ownList: mine.map(row => ({ id: row.id, room: room(row), text: row.request ?? "Request", started: row.status === "in_progress" })) };
 }
 
 /** The hotel has one cash drawer, so one open shift at most. */

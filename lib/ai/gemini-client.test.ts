@@ -123,11 +123,18 @@ describe("generateJson", () => {
   it("maps an abort/timeout error to timeout and anything else to unavailable", async () => {
     const timeout = new Error("timed out");
     timeout.name = "TimeoutError";
-    genai.generateContent.mockRejectedValueOnce(timeout);
+    genai.generateContent.mockRejectedValueOnce(timeout).mockRejectedValueOnce(timeout);
     expect(await generateJson({ contents: "x", schema: BriefSchema })).toMatchObject({ ok: false, reason: "timeout" });
 
-    genai.generateContent.mockRejectedValueOnce(new Error("connection reset"));
+    genai.generateContent.mockRejectedValue(new Error("connection reset"));
     expect(await generateJson({ contents: "x", schema: BriefSchema })).toMatchObject({ ok: false, reason: "unavailable" });
+  });
+
+  it("gives the quick model one try when the main model is overloaded", async () => {
+    genai.generateContent.mockReset();
+    genai.generateContent.mockRejectedValueOnce(new Error("overloaded")).mockResolvedValueOnce({ text: "Ready." });
+    expect(await generateText({ contents: "x" })).toMatchObject({ ok: true, data: "Ready.", model: "gemini-3.5-flash-lite" });
+    expect(genai.generateContent.mock.calls.map(([call]) => call.model)).toEqual(["gemini-3.6-flash", "gemini-3.5-flash-lite"]);
   });
 });
 
