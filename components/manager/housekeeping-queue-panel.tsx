@@ -8,6 +8,7 @@ import { HavenSelect } from "@/components/ui/haven-select";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { groupQueueTask as classifyTask, inspectionHint, inspectionWaitsForGuest, type QueueGroup } from "@/lib/housekeeping-queue";
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
+import { canHandOverHousekeeping } from "@/lib/permissions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
 import "./housekeeping-queue.css";
@@ -61,6 +62,8 @@ type QueueProps = {
   setSearch: (value: string) => void;
   housekeepingAction: (item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance", choice?: "passed" | "failed" | CleaningDraft) => void;
   coordinate: (item: RecordItem) => void;
+  /** Moves a task to another worker: Housekeeping for its own tasks, the Manager and Owner for anyone's. */
+  onHandOver?: (item: RecordItem) => void;
   /** Applies an advisory assignment suggestion through the audited assign route. Housekeeping self-assigns; Owner assigns the suggested teammate. */
   applySuggestion?: (suggestion: AssignmentSuggestion) => void;
   /** Advisory plan from /api/housekeeping/assignment-suggestions — the parent owns data fetching, this panel stays presentational. */
@@ -236,13 +239,15 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
   draft: CleaningDraft;
   onCheck: (key: keyof CleaningDraft, checked: boolean) => void;
 }) {
-  const { role, userId, housekeepingAction, coordinate, onViewRoom, onViewMaintenance, onServiceOutcome, onSetDnd } = controls;
+  const { role, userId, housekeepingAction, coordinate, onHandOver, onViewRoom, onViewMaintenance, onServiceOutcome, onSetDnd } = controls;
   const canHousekeep = role === "housekeeping";
   const canCoordinate = role === "manager";
   const status = String(item.status);
   const type = String(item.task_type);
   const assignedElsewhere = Boolean(item.assigned_user_id) && item.assigned_user_id !== userId;
   const canWork = canHousekeep && !assignedElsewhere;
+  const canMove = onHandOver && canHandOverHousekeeping(role) && Boolean(item.assigned_user_id) && !(canHousekeep && assignedElsewhere)
+    && item.task_type !== "inspection" && ["assigned", "deferred", "in_progress"].includes(String(item.status));
   const stayServiceTask = ["stayover_cleaning", "guest_request"].includes(type);
   const inspection = String(item.inspection_status ?? "none").replace("not_required", "none");
   const maintenanceHold = item.maintenance_blocked === true;
@@ -292,7 +297,8 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
         </>}
         {canWork && status === "in_progress" && <button className="si-button primary" onClick={() => housekeepingAction(item, "complete", checklist ? draft : undefined)}>{type === "guest_request" ? "Complete request" : "Complete cleaning"}</button>}
         {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !(dndHold && type === "stayover_cleaning") && <button className="si-button primary" onClick={() => housekeepingAction(item, "start")}>{type === "guest_request" ? "Start request" : "Start cleaning"}</button>}
-        {canWork && openTaskStatuses.includes(status) && type !== "inspection" && <button className="si-button" onClick={() => housekeepingAction(item, "assign")}>{item.assigned_user_id ? "Reassign" : "Claim"}</button>}
+        {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !item.assigned_user_id && <button className="si-button" onClick={() => housekeepingAction(item, "assign")}>Claim</button>}
+        {canMove && <button className="si-button" onClick={() => onHandOver(item)}>{canHousekeep ? "Hand over" : "Reassign"}</button>}
         {canWork && stayServiceTask && openTaskStatuses.includes(status) && !dndHold && item.active_reservation_id && onSetDnd && <button className="si-button" onClick={() => onSetDnd(item)}>Set DND</button>}
         {canWork && stayServiceTask && openTaskStatuses.includes(status) && !item.service_outcome && onServiceOutcome && <button className="si-button" onClick={() => onServiceOutcome(item, "service_declined")}>Guest declined</button>}
         {canWork && stayServiceTask && openTaskStatuses.includes(status) && !item.service_outcome && onServiceOutcome && <button className="si-button" onClick={() => onServiceOutcome(item, "late_service")}>Mark late</button>}
@@ -302,7 +308,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
         {canCoordinate && status !== "completed" && inspection !== "pending" && <button className="si-button" onClick={() => coordinate(item)}>Prioritize</button>}
         <button className="si-button" onClick={() => onViewRoom(item)}>Room Details</button>
         {canHousekeep && assignedElsewhere && ["pending", "assigned", "deferred", "in_progress"].includes(status) && <span>Assigned to another Housekeeping worker</span>}
-        {!canHousekeep && !canCoordinate && <span>View only</span>}
+        {!canHousekeep && !canCoordinate && !canMove && <span>View only</span>}
       </div>
     </section>
     {checklist && <fieldset className="room-checklist">

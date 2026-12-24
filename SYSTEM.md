@@ -1934,6 +1934,15 @@ day's completions. Earlier completed work remains in the room dossier. A
 blocked room opens the dossier's read-only Maintenance tab. The inspection
 form requires an explicit result and only the Manager sees it.
 
+**Hand over and Reassign.** A task that somebody has can change hands through `POST /api/housekeeping/tasks/[id]/hand-over`
+(`housekeeping_hand_over_task`): Housekeeping hands over its own tasks from Home or Tasks, and the Manager uses Reassign on
+anyone's (the Owner is allowed by the server too). It goes to a named active Housekeeping account or to anyone on the team, needs a
+reason, and refuses a task that changed since it was opened. Started work goes back to not started, so the next worker starts it and
+passes the same checks; its room returns to the state it had before. The reason is added to the task notes, the assignment history and
+the audit log. **Do later** (`housekeeping_defer_task`) also returns the room to its earlier state (`housekeeping_tasks.room_state_before`,
+or dirty when unknown), never to clean, and a guest request that is put off or handed over is open again.
+A finish that fails after the worker left Home shows a "Not saved" message with Try again on whatever page is open (also in Maintenance).
+
 **Suggested assignments** (roadmap Phase 6 — advisory only). `GET /api/housekeeping/
 assignment-suggestions` (housekeeping/manager/owner/admin) returns a suggested plan for the queue's
 unassigned open tasks (inspections excluded): tasks ordered by stored priority → next arrival →
@@ -1945,7 +1954,7 @@ being open unassigned work. Applying one still routes through the audited
 `housekeeping_assign_task` RPC via `POST /api/housekeeping/tasks/[id]/assign`: Housekeeping
 self-assigns ("Assign to me" — the RPC's `SELF_ASSIGNMENT_ONLY` rule unchanged), the Owner assigns
 the suggested teammate, and the Manager — who has no assign authority — sees the plan read-only and
-acts through Prioritize. The staff dashboard reads it only while Housekeeping's queue is open.
+acts through Prioritize, or Reassign once somebody has the task. The staff dashboard reads it only while Housekeeping's queue is open.
 This suggestion endpoint remains advisory. The separate,
 explicitly enabled Workforce checkout-assignment path below can assign checkout
 cleaning automatically.
@@ -3837,7 +3846,7 @@ availability/room-state counts, and write `audit_logs` rows. Grouped by workflow
 | Booking & availability | `room_nightly_rates` (**the one pricing resolver** — per-night winning rate for a type/window, §6), `create_booking_hold` (price + hold; validates request options + transportation preferences; `ROOM_TYPE_UNAVAILABLE`), `submit_reservation_deposit` (pending res + invoice + pending deposit + proof metadata; `PROOF_REQUIRED` for manual methods; idempotent by token; per-night `RATE_CHANGED` re-check), `verify_reservation_deposit` (historical manual workflow), `expire_booking_holds`, `front_desk_create_reservation`, `file_booking_guest_requests` (+ batch trigger), `file_booking_transportation_request` (+ confirmation trigger) |
 | Front desk | `front_desk_room_is_eligible`, `front_desk_eligible_room_inventory`, `front_desk_assign_room`, `front_desk_check_in`, `front_desk_change_room`, `front_desk_extend_stay` (the one extension implementation — also performed by approved `stay_extension` execution), `front_desk_extend_stay_preview` (read-only dialog preview; nights/rate/totals/conflict), `front_desk_checkout`, `front_desk_update_guest` (stay phone, arrival note and guest notes; null keeps a value, empty text clears it), `verify_guest_identity`, `record_staff_payment`, `post_folio_charge`, `customer_submit_stay_payment` / `verify_customer_stay_payment` (historical manual workflow) |
 | Guest requests | `customer_submit_guest_requests` (batch), `front_desk_review_guest_request_batch` (approve/reject whole batch; note required on reject), `guest_request_route` (single department-routing table), request/task-creation triggers, `link_housekeeping_tasks_to_assigned_room` |
-| Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `manager_send_room_back`, `housekeeping_defer_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
+| Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `manager_send_room_back`, `housekeeping_defer_task`, `housekeeping_hand_over_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
 | Maintenance | `maintenance_create_work_order`, `maintenance_assign_work_order`, `maintenance_start_work_order`, `maintenance_record_diagnosis`, `maintenance_defer_work_order`, `maintenance_add_progress`, `maintenance_resolve_work_order`, `maintenance_close_work_order`, `maintenance_cancel_work_order`, `maintenance_room_is_blocked`, `maintenance_restore_room_state` |
 | Transportation | `customer_submit_transportation_request` (idempotent; hotel-side route from policy), `customer_cancel_transportation_request` (reason + version), `staff_transition_transportation_request` (one version-guarded RPC for review/schedule/assign/start/complete/cancel/reject; fare posting at assign), `enforce_transportation_stay_window` (trigger fn) |
 | Cancellation/refunds | `cancel_reservation` (snapshot-timezone refund basis points; opens `refund_requests`), `process_refund` (idempotent `purpose='refund'` payment; refund attempts; `REFUND_EXCEEDS_RECEIVED`), `accounting_fail_refund`, `reverse_reservation_transport` (+ cancel trigger) |
@@ -3900,7 +3909,7 @@ for the dialog), `PATCH …/guest`, `POST …/identity`, `POST …/payment`,
 acknowledge/return).
 
 **Housekeeping** (`/api/housekeeping/tasks/[id]/`): `POST assign, start, complete, inspect, defer,
-maintenance`; **`GET /api/housekeeping/assignment-suggestions`** (housekeeping/manager/owner/admin —
+hand-over, maintenance`; **`GET /api/housekeeping/assignment-suggestions`** (housekeeping/manager/owner/admin —
 advisory assignment plan, §7.5; applying still goes through the audited assign route);
 `GET /api/housekeeping/arrivals` (Housekeeping only: rooms with a guest arriving today and the expected time).
 

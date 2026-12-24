@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { priorityReasons, withRequestProgress } from "@/lib/housekeeping-home";
 import type { ArrivalsToday } from "@/lib/housekeeping-arrivals";
 import type { RecordItem } from "@/lib/types";
+import type { LostStep } from "@/components/shift/shift-kit";
 import HousekeepingHome from "./housekeeping-home";
 
 const NOW = new Date("2026-12-12T02:00:00Z"); // 10:00 AM in Manila
@@ -24,6 +25,8 @@ const requestTask = (overrides: Record<string, unknown> = {}) => task({ id: "rt1
 type Feeds = { tasks?: RecordItem[]; requests?: RecordItem[] | null; inventory?: RecordItem[] | null; rooms?: RecordItem[]; arrivals?: ArrivalsToday; progress?: { status: number; body: unknown } };
 const onOpenTasks = vi.fn();
 const onReport = vi.fn();
+const onHandOver = vi.fn<(task: RecordItem) => Promise<string | undefined>>();
+const onLostStep = vi.fn<(step: LostStep) => void>();
 const room = (number: string, overrides: Record<string, unknown> = {}) => ({ id: `r-${number}`, number, floor: 1, type: "Deluxe", status: "available", housekeeping: "dirty", administratively_active: true, board_state: "dirty", ...overrides }) as unknown as RecordItem;
 async function show({ tasks = [task()], requests = [], inventory = [], rooms = [room("101")], arrivals = { arrivals: [], withoutRoom: 0 }, progress = { status: 200, body: { data: {} } } }: Feeds) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -33,7 +36,7 @@ async function show({ tasks = [task()], requests = [], inventory = [], rooms = [
     return rows ? Response.json({ data: rows }) : Response.json({ error: "Unavailable" }, { status: 500 });
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<HousekeepingHome userId="me" staffName="Ana Cruz" onOpenTasks={onOpenTasks} onScan={vi.fn()} onReport={onReport} />);
+  render(<HousekeepingHome userId="me" staffName="Ana Cruz" onOpenTasks={onOpenTasks} onScan={vi.fn()} onReport={onReport} onHandOver={onHandOver} onLostStep={onLostStep} />);
   await screen.findByRole("region", { name: "Do this now" });
   await waitFor(() => expect(screen.queryByText("Loading rooms…")).toBeNull());
   return fetchMock;
@@ -42,7 +45,7 @@ const section = (name: string) => screen.findByRole("region", { name });
 const posts = (mock: Awaited<ReturnType<typeof show>>) => mock.mock.calls.filter(([, init]) => init?.method === "POST").map(([url, init]) => [String(url), JSON.parse(String(init!.body))]);
 const click = (name: string | RegExp, inside: ReturnType<typeof within> | typeof screen = screen) => fireEvent.click(inside.getByRole("button", { name }));
 
-beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); onOpenTasks.mockClear(); });
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(NOW); onOpenTasks.mockClear(); onHandOver.mockReset(); onLostStep.mockReset(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 const DONE = (damage_found: boolean) => ({ bed_and_linen: true, bathroom: true, trash: true, amenities: true, damage_found });
@@ -82,6 +85,42 @@ describe("Housekeeping home", () => {
     await screen.findByRole("button", { name: "Undo" });
     cleanup();
     await waitFor(() => expect(posts(mock)).toEqual([["/api/housekeeping/tasks/t1/complete", { checklist: DONE(false) }]]));
+  });
+
+  it("tells the worker when a finished room was not saved after they left the page", async () => {
+    const mock = await show({ tasks: [task({ status: "in_progress" })] });
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    click("Finish room 101");
+    click("No damage, finish");
+    await screen.findByRole("button", { name: "Undo" });
+    const answers = [500, 500, 200];
+    mock.mockImplementation(async (_input, init) => Response.json({ data: [] }, { status: init?.method === "POST" ? answers.shift() : 200 }));
+    cleanup();
+    await waitFor(() => expect(onLostStep).toHaveBeenCalledTimes(1));
+    const step = onLostStep.mock.calls[0][0];
+    expect(step.text).toBe("Room 101 finished");
+    expect(step.message).toBeTruthy();
+    // Trying again reports again while it still fails, then says it is saved.
+    expect(await step.retry()).toBe(false);
+    expect(onLostStep).toHaveBeenCalledTimes(2);
+    expect(await onLostStep.mock.calls[1][0].retry()).toBe(true);
+    expect(posts(mock).map(([, body]) => body)).toEqual(Array(3).fill({ checklist: DONE(false) }));
+  });
+
+  it("hands over my room and clears its ticks, but never a room nobody has", async () => {
+    await show({ tasks: [task({ status: "in_progress" })] });
+    onHandOver.mockResolvedValueOnce(undefined).mockResolvedValueOnce("Room 101 is now with Ben.");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bathroom clean" }));
+    click("Hand over");
+    await waitFor(() => expect(onHandOver).toHaveBeenCalledTimes(1));
+    expect((screen.getByRole("checkbox", { name: "Bathroom clean" }) as HTMLInputElement).checked).toBe(true);
+    click("Hand over");
+    expect(await screen.findByText("Room 101 is now with Ben.")).toBeTruthy();
+    expect((screen.getByRole("checkbox", { name: "Bathroom clean" }) as HTMLInputElement).checked).toBe(false);
+    cleanup();
+    await show({ tasks: [task({ status: "pending", assigned_user_id: null })] });
+    expect(screen.getByRole("button", { name: "Take room 101" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Hand over" })).toBeNull();
   });
 
   it("cannot finish a room until every item is ticked", async () => {

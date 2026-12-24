@@ -1,5 +1,14 @@
 # Current Status
 
+## Housekeeping: hand over, Do later and lost saves (2026-12-24)
+
+Branch `housekeeping-qa-fixes`, NOT merged, NOT deployed. The three urgent fixes from the Housekeeping QA
+(https://claude.ai/artifact/Q9XXsYMGGukUkMWrYyej4n). A worker can hand over their own task and the Manager can reassign anyone's, with a reason.
+"Do later" puts the room back to its earlier state instead of clean, and a guest request that is put off is open again. A finish that fails after
+leaving Home now shows "Not saved" with Try again, also in Maintenance. Full tests (4,460), database tests, types and build passed. Checked on phone and desktop with sample data. Hand over and Reassign are Claude's proposal, the Owner has not reviewed them yet.
+Migration `20261224040000_housekeeping_hand_over` adds one column and two functions, changes two functions, changes no rows and is NOT applied.
+Apply it before the app is deployed. Test: `node scripts/housekeeping-hand-over-db-test.mjs`. Next: the Owner's review, then the rest of the QA list.
+
 ## Front Desk page addresses and hidden-tab refresh (2026-12-24)
 
 Branch `front-desk-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed, no migration of its own. Each Front Desk page has its own address

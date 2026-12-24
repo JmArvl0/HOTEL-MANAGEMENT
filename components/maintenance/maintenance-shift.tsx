@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowRight, Check, List, QrCode, Wrench } from "lucide-react";
 import { RepairDialog, type SaveRepair } from "@/components/maintenance/repair-dialog";
 import { sendRepairStep } from "@/components/maintenance/save-repair";
-import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps } from "@/components/shift/shift-kit";
+import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
@@ -28,14 +28,16 @@ const repairs = (count: number) => `${count} ${count === 1 ? "repair" : "repairs
 const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
 
 /** The technician's home: one repair to do now, then the rest of the route floor by floor. */
-export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, onScan, onChanged }: {
+export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, onScan, onChanged, onLostStep }: {
   actorId: string; staffName?: string | null; onOpenRepairs: () => void; onScan: () => void;
   /** Lets the dashboard refresh its own counts after a step is saved. */
   onChanged?: () => void;
+  /** Tells the person about a step that failed after they left this page. */
+  onLostStep?: (step: LostStep) => void;
 }) {
   const orders = useLiveRecords<Repair[]>("/api/resources/maintenance_orders");
   const check = useLiveRecords<MaintenanceHome>("/api/maintenance/home");
-  const steps = useShiftSteps(orders.data ?? NONE);
+  const steps = useShiftSteps(orders.data ?? NONE, onLostStep);
   const [pin, setPin] = useState("");
   const [openId, setOpenId] = useState("");
   const now = useNow(), home = check.data;

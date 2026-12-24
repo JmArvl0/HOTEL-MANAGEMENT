@@ -9,20 +9,25 @@ import "./shift-kit.css";
 export const UNDO_MS = 8000;
 const SAVE_ERROR = "That step was not saved. Check the current status, then try again.";
 type Note = { key: number; text: string; bad?: boolean };
-type Held<T> = { key: number; sent: boolean; apply: (rows: T) => T; run: () => Promise<void> };
+type Held<T> = { key: number; text: string; sent: boolean; apply: (rows: T) => T; run: () => Promise<void> };
+/** A step that failed after the person had already left the page. `retry` reports again when it still fails. */
+export type LostStep = { text: string; message: string; retry: () => Promise<boolean> };
 
 /**
  * Saves the steps of a shift. Most steps are saved at once with `save`. A step that finishes work uses
  * `hold`: it shows at once, but is sent only when the undo time ends, before the next step, or when the
  * person leaves the page. So "Undo" never has to reverse anything in the database.
+ * `onLost` hears about a step that failed when this page was no longer there to say so.
  */
-export function useShiftSteps<T>(source: T) {
+export function useShiftSteps<T>(source: T, onLost?: (step: LostStep) => void) {
   const [held, setHeld] = useState<Held<T>[]>([]);
   const [note, setNote] = useState<Note | null>(null);
   const [moment, setMoment] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
   const [paused, setPaused] = useState(false);
   const count = useRef(0), waiting = useRef<Held<T> | null>(null), working = useRef(false);
+  const shown = useRef(true), lost = useRef(onLost);
+  useEffect(() => { lost.current = onLost; }, [onLost]);
   const undoable = held.find(step => !step.sent)?.key;
 
   const say = useCallback((text: string, done?: string, bad?: boolean) => {
@@ -30,6 +35,14 @@ export function useShiftSteps<T>(source: T) {
     setPaused(false); setNote({ key, text, bad }); setMoment(done ? { key, text: done } : null);
     return key;
   }, []);
+  const failed = useCallback((text: string, run: () => Promise<void>, problem: unknown) => {
+    const message = userMessage(problem, SAVE_ERROR);
+    if (shown.current) { say(message, undefined, true); return; }
+    const report = (reason: string) => lost.current?.({ text, message: reason, retry: async () => {
+      try { await run(); return true; } catch (again) { report(userMessage(again, SAVE_ERROR)); return false; }
+    } });
+    report(message);
+  }, [say]);
   /** Sends the step that is still waiting. False means it failed and the screen is back to what the server has. */
   const flush = useCallback(async () => {
     const step = waiting.current;
@@ -37,9 +50,9 @@ export function useShiftSteps<T>(source: T) {
     waiting.current = null;
     setHeld(list => list.map(item => item.key === step.key ? { ...item, sent: true } : item));
     try { await step.run(); return true; }
-    catch (problem) { say(userMessage(problem, SAVE_ERROR), undefined, true); return false; }
+    catch (problem) { failed(step.text, step.run, problem); return false; }
     finally { setHeld(list => list.filter(item => item.key !== step.key)); }
-  }, [say]);
+  }, [failed]);
 
   useEffect(() => {
     if (undoable === undefined || paused) return;
@@ -47,29 +60,30 @@ export function useShiftSteps<T>(source: T) {
     return () => clearTimeout(timer);
   }, [undoable, paused, flush]);
   useEffect(() => {
+    shown.current = true;
     const leave = () => { if (document.visibilityState === "hidden") void flush(); };
     const close = () => void flush();
     document.addEventListener("visibilitychange", leave);
     window.addEventListener("pagehide", close);
-    return () => { document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", close); void flush(); };
+    return () => { document.removeEventListener("visibilitychange", leave); window.removeEventListener("pagehide", close); shown.current = false; void flush(); };
   }, [flush]);
   useEffect(() => { if (!note || note.bad || paused || undoable !== undefined) return; const timer = setTimeout(() => setNote(null), UNDO_MS); return () => clearTimeout(timer); }, [note, paused, undoable]);
   useEffect(() => { if (!moment) return; const timer = setTimeout(() => setMoment(null), 900); return () => clearTimeout(timer); }, [moment]);
 
   /** Runs one step at a time, so a second tap never sends it twice. */
-  async function alone(work: () => Promise<void>) {
+  async function alone(text: string, work: () => Promise<void>) {
     if (working.current) return;
     working.current = true; setBusy(true);
     try { if (await flush()) await work(); }
-    catch (problem) { say(userMessage(problem, SAVE_ERROR), undefined, true); }
+    catch (problem) { failed(text, work, problem); }
     finally { working.current = false; setBusy(false); }
   }
   return {
     rows: held.reduce((rows, step) => step.apply(rows), source), note, moment, busy, paused, setPaused, say, flush,
     undoable: undoable !== undefined && undoable === note?.key,
-    save: (text: string, run: () => Promise<void>, done?: string) => alone(async () => { await run(); say(text, done); }),
-    hold: (text: string, step: Pick<Held<T>, "apply" | "run">, done?: string) => alone(async () => {
-      const next = { ...step, key: say(text, done), sent: false };
+    save: (text: string, run: () => Promise<void>, done?: string) => alone(text, async () => { await run(); say(text, done); }),
+    hold: (text: string, step: Pick<Held<T>, "apply" | "run">, done?: string) => alone(text, async () => {
+      const next = { ...step, text, key: say(text, done), sent: false };
       waiting.current = next; setHeld(list => [...list, next]);
     }),
     undo() {

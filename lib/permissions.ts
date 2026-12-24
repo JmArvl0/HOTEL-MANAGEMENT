@@ -87,6 +87,8 @@ export const canExecuteManagerApproval = (role: Role) => role === "front_desk";
 export const canExecuteManagerFinancialApproval = (role: Role) => financialAuthority.includes(role);
 export const canCoordinateOperations = (role: Role) => role === "manager";
 export const canPerformHousekeeping = (role: Role) => role === "housekeeping";
+/** Housekeeping hands over its own work; the Manager and Owner can move anyone's. The database checks whose task it is. */
+export const canHandOverHousekeeping = (role: Role) => ["housekeeping", "manager", "owner"].includes(role);
 export const canDispatchReclean = (role: Role) => role === "front_desk" || role === "manager";
 export const canReportHousekeepingMaintenance = canPerformHousekeeping;
 // Transportation: Front Desk executes the operational path; Manager may only

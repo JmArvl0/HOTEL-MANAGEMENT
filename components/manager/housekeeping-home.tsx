@@ -1,9 +1,9 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, BedDouble, Check, DoorOpen, List, QrCode, Search, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, BedDouble, Check, DoorOpen, Handshake, List, QrCode, Search, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import { queueTaskOrder, roomChecklist, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
-import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps } from "@/components/shift/shift-kit";
+import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
 import { useLiveRecords } from "@/components/ui/use-live-records";
@@ -53,18 +53,22 @@ async function post(url: string, body: Record<string, unknown>) {
 }
 
 /** Housekeeping's home: the one room to do now, then which rooms must be ready before a guest arrives. */
-export default function HousekeepingHome({ userId, staffName, onOpenTasks, onScan, onReport, onChanged }: {
+export default function HousekeepingHome({ userId, staffName, onOpenTasks, onScan, onReport, onHandOver, onChanged, onLostStep }: {
   userId: string; staffName?: string | null; onOpenTasks: (room?: string) => void; onScan: () => void;
   /** Reports a problem that is not in one of my rooms, such as the lobby. */
   onReport?: () => void;
+  /** Asks who takes the task. Resolves with what to say once it is saved, or nothing when cancelled. */
+  onHandOver?: (task: RecordItem) => Promise<string | undefined>;
   /** Lets the dashboard refresh its own counts after a step is saved. */
   onChanged?: () => void;
+  /** Tells the worker about a step that failed after they left this page. */
+  onLostStep?: (step: LostStep) => void;
 }) {
   const tasks = useLiveRecords<RecordItem[]>("/api/resources/housekeeping_tasks"), rooms = useLiveRecords<RecordItem[]>("/api/resources/rooms");
   const requests = useLiveRecords<RecordItem[]>("/api/resources/guest_requests"), inventory = useLiveRecords<RecordItem[]>("/api/resources/inventory", 300_000);
   const arrivals = useLiveRecords<ArrivalsToday>("/api/housekeeping/arrivals");
   const feeds = { tasks, rooms, requests, inventory, arrivals };
-  const steps = useShiftSteps<Data>({ tasks: withRequestProgress(tasks.data ?? NONE, requests.data ?? NONE), rooms: rooms.data ?? NONE });
+  const steps = useShiftSteps<Data>({ tasks: withRequestProgress(tasks.data ?? NONE, requests.data ?? NONE), rooms: rooms.data ?? NONE }, onLostStep);
   const [checks, setChecks] = useState<Record<string, CleaningDraft>>({});
   const [view, setView] = useState<"time" | "floor">("time");
   const [sheet, setSheet] = useState<{ kind: SheetKind; id: string } | null>(null);
@@ -101,6 +105,17 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
     setSheet(null);
     // Only the server knows if the room is ready or the Manager checks it first, so the room itself waits for the saved answer.
     void steps.hold(`${place(task)} finished`, { apply: show(task, { status: "completed", completed_at: new Date().toISOString() }), run: () => send(task, "complete", checklistOf(false)) }, `${place(task)} is clean`);
+  }
+  const canHandOver = (task: RecordItem) => Boolean(onHandOver) && mine(task) && task.task_type !== "inspection" && (isOpen(task) || task.status === "in_progress");
+  async function handOver(task: RecordItem) {
+    setSheet(null);
+    if (!await steps.flush()) return;
+    const said = await onHandOver?.(task);
+    if (!said) return;
+    // The next person ticks the list again, so old ticks must not come back with the room.
+    setChecks(old => ({ ...old, [task.id]: {} }));
+    steps.say(said);
+    await reload();
   }
   const main = (task: RecordItem): { text: string; run: () => void } | null => {
     if (!workable(task) || isAwaitingInspection(task) || isRequest(task) && !myRequests.has(String(task.guest_request_id))) return null;
@@ -158,7 +173,8 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
         {cleaning && <Checks legend={ticked === roomChecklist.length ? "All four checked" : `Tick as you go, ${ticked} of ${roomChecklist.length}`} disabled={steps.busy} draft={draft} onCheck={(key, on) => check(current, key, on)} />}
         <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={action.run}>{steps.busy ? "Saving…" : action.text}{current.status === "in_progress" ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
           <button type="button" className="shift-more" onClick={() => setSheet({ kind: "report", id: current.id })}><Wrench size={17} aria-hidden />Report a problem</button>
-          {(isStay(current) || isRequest(current)) && current.status === "in_progress" && mine(current) && <button type="button" className="shift-more" onClick={() => setSheet({ kind: "defer", id: current.id })}>Do later</button>}</div>
+          {(isStay(current) || isRequest(current)) && current.status === "in_progress" && mine(current) && <button type="button" className="shift-more" onClick={() => setSheet({ kind: "defer", id: current.id })}>Do later</button>}
+          {canHandOver(current) && <button type="button" className="shift-more" onClick={() => void handOver(current)}><Handshake size={17} aria-hidden />Hand over</button>}</div>
         {next && <p className="hk-home-next shift-wide">Then <b>{place(next).toLowerCase()}</b>, {jobText(next, requestFor(next)).toLowerCase()}{next.next_arrival === today && timeOf(next.next_arrival_time) && `, guest at ${clockText(timeOf(next.next_arrival_time)!, now)}`}</p>}
       </div> : <div className="shift-now-body"><div className="shift-plate"><Check size={52} strokeWidth={2.6} aria-hidden /></div><div><h2 ref={heading} tabIndex={-1}>Nothing left for you right now</h2><p className="shift-sub">{later.length ? `${place(later[0])} still asks not to be disturbed. New rooms will show here first.` : "New rooms will show here first."}</p></div></div>}
       <DoneMoment moment={steps.moment} />
@@ -195,6 +211,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
         {reasonsOf(opened).map(reason => <div key={reason.text}><dt>Why</dt><dd>{reason.text}</dd></div>)}</dl>
         {onHold(opened) && <p className="hk-home-hold">{onHold(opened)}</p>}
         <div className="hk-home-links"><button type="button" className="hk-home-link" onClick={() => setSheet({ kind: "report", id: opened.id })}><Wrench size={16} aria-hidden />Report a problem in this room</button>
+          {canHandOver(opened) && <button type="button" className="hk-home-link" onClick={() => void handOver(opened)}><Handshake size={16} aria-hidden />Hand over to a teammate</button>}
           <button type="button" className="hk-home-link" onClick={() => onOpenTasks(roomOf(opened))}><List size={16} aria-hidden />Open in Tasks</button></div></div></Modal>}
     {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} title={`Finish ${place(opened).toLowerCase()}`} headerVariant="plain" className="staff-task-dialog hk-home-dialog"
       footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={!checked(opened)} onClick={() => setSheet({ kind: "damage", id: opened.id })}>Yes, report it</button><button type="button" className="btn btn-accent" disabled={!checked(opened)} onClick={() => finish(opened)}>No damage, finish</button></div>}>

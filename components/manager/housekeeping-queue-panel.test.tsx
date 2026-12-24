@@ -205,6 +205,24 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(screen.getByText("Assigned to another Housekeeping worker")).toBeTruthy();
   });
 
+  it("lets a worker hand over only their own task, and the Manager or Owner move anyone's", () => {
+    const names = (role: "housekeeping" | "manager" | "owner" | "front_desk", overrides: Record<string, unknown>) => {
+      const onHandOver = vi.fn();
+      render(<HousekeepingQueuePanel role={role} userId="u1" items={[task(overrides)]} search="" setSearch={noop} onHandOver={onHandOver}
+        housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
+      const button = screen.queryByRole("button", { name: /^(Hand over|Reassign)$/ });
+      if (button) { fireEvent.click(button); expect(onHandOver).toHaveBeenCalledWith(expect.objectContaining({ id: "t1" })); }
+      const name = button?.textContent ?? null;
+      cleanup();
+      return name;
+    };
+    const mine = { status: "in_progress", assigned_user_id: "u1" }, theirs = { status: "in_progress", assigned_user_id: "u2" };
+    expect([names("housekeeping", mine), names("housekeeping", theirs), names("manager", theirs), names("owner", theirs), names("front_desk", theirs)])
+      .toEqual(["Hand over", null, "Reassign", "Reassign", null]);
+    // Nobody has it yet, or it is already done.
+    expect([names("manager", {}), names("manager", { ...theirs, status: "completed" })]).toEqual([null, null]);
+  });
+
   it("does not offer completion for another worker's running task", () => {
     renderPanel([task({ status: "in_progress", assigned_user_id: "someone-else", assigned_to: "Another worker" })]);
     expect(screen.queryByRole("button", { name: "Complete cleaning" })).toBeNull();
