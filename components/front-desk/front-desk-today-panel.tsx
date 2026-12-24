@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, BedDouble, Car, CheckCircle2, Clock, LogOut, Star, Wallet } from "lucide-react";
 import type { FrontDeskToday, TodayArrival, TodayDeparture, TodayFlag } from "@/lib/front-desk-today";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import styles from "./front-desk-today-panel.module.css";
 
 type Item = { id: string; guest_name: string; confirmation_number: string; balance?: number | null };
@@ -150,6 +151,7 @@ export default function FrontDeskTodayPanel({ refreshKey = 0, actions }: { refre
   const [data, setData] = useState<FrontDeskToday | null>(null);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
+  const reload = useCallback(() => setRetry(value => value + 1), []);
   // Reload after an action (refreshKey), on retry, and every two minutes so late arrivals stay current.
   useEffect(() => {
     let live = true;
@@ -158,14 +160,14 @@ export default function FrontDeskTodayPanel({ refreshKey = 0, actions }: { refre
       if ("data" in result) { setData(result.data); setError(""); } else setError(result.error);
     };
     void fetchToday().then(apply);
-    const timer = window.setInterval(() => void fetchToday().then(apply), 120_000);
-    return () => { live = false; window.clearInterval(timer); };
+    return () => { live = false; };
   }, [refreshKey, retry]);
+  useVisibleRefresh(reload, 120_000);
   return <article className={`panel ${styles.panel}`} aria-labelledby="fdt-title" aria-busy={!data && !error}>
     <div className="panel-heading">
       <div><h3 id="fdt-title">Today</h3><p>{data ? `What still needs doing · updated ${data.now}` : "What still needs doing"}</p></div>
     </div>
-    {error && !data ? <div className={styles.error} role="alert"><span>{error}</span><button type="button" className={`btn btn-soft ${styles.action}`} onClick={() => setRetry(value => value + 1)}>Try again</button></div>
+    {error && !data ? <div className={styles.error} role="alert"><span>{error}</span><button type="button" className={`btn btn-soft ${styles.action}`} onClick={reload}>Try again</button></div>
       : !data ? <div className={styles.skeleton} aria-label="Loading today's list" />
         : <FrontDeskTodayView data={data} actions={actions} />}
   </article>;

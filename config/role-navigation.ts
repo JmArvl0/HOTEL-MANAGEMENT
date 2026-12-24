@@ -81,5 +81,15 @@ export const staffSections = (role: Role): Section[] => {
   return sections.filter(section => canOpenSection(sections, section));
 };
 
-export const housekeepingSection = (value: unknown): Section =>
-  staffSections("housekeeping").find(section => section === value) ?? "overview";
+/** Roles whose pages each have their own address, `/manager_dashboard?view=<section>`. */
+export const hasPageAddresses = (role: Role) => role === "housekeeping" || role === "front_desk";
+
+/** The page a `view` value opens for this role. Anything unknown, repeated or not allowed opens the Dashboard. */
+export const sectionFromView = (role: Role, view: unknown): Section =>
+  (hasPageAddresses(role) && staffSections(role).find(section => section === view)) || "overview";
+
+/** Same, from the browser's query. A repeated `view` is refused, as the server refuses the array it receives. */
+export const sectionFromQuery = (role: Role, query: URLSearchParams): Section => {
+  const views = query.getAll("view");
+  return sectionFromView(role, views.length === 1 ? views[0] : undefined);
+};

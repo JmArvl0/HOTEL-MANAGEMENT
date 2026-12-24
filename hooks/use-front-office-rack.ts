@@ -1,9 +1,10 @@
 "use client";
 
 import { useInitialLoad } from "@/hooks/use-initial-load";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { RackAssignment, RackReservation, RackRoom } from "@/lib/room-rack";
 
 export interface RackSnapshot {
@@ -62,12 +63,14 @@ export function useFrontOfficeRack(enabled = true, initialWindow?: { from: strin
   );
 
   useInitialLoad(useCallback((signal) => load(false, signal), [load]));
-  useEffect(() => {
-    if (!enabled) return;
-    const controller = new AbortController();
-    const timer = window.setInterval(() => void load(true, controller.signal), 30000);
-    return () => { controller.abort(); window.clearInterval(timer); };
-  }, [enabled, load]);
+  // A newer background refresh, another window or closing the page cancels the one still running.
+  const background = useRef<AbortController | null>(null);
+  useVisibleRefresh(useCallback(() => {
+    background.current?.abort();
+    background.current = new AbortController();
+    return load(true, background.current.signal);
+  }, [load]), 30_000, enabled);
+  useEffect(() => () => background.current?.abort(), [load]);
 
   const shift = useCallback(
     (delta: number) => {

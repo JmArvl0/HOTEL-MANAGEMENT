@@ -2508,7 +2508,12 @@ Refresh architecture: no Supabase Realtime exists anywhere (the browser never ta
 service-role-only, §13 — and realtime would require anon-key policies). Instead the operational
 client polls `/api/manager_dashboard` every 30 s even on non-Dashboard sections (a dedicated
    `refreshAlerts` interval) so badges, bell, and toasts stay live everywhere — the same cadence as the
-   section-data poll, never faster. Contract tests: `lib/staff-notification-badges.test.ts` (count
+   section-data poll, never faster.
+   Operational lists use `hooks/use-visible-refresh.ts`: they stop in a hidden tab and refresh once on return.
+   Alerts and the session check keep running while hidden, so the alert sound still plays.
+   Front Desk and Housekeeping pages have their own address, `/manager_dashboard?view=<section>`; `sectionFromView`
+   allows only sections the role can open and falls back to the Dashboard. Other roles keep one address.
+   Contract tests: `lib/staff-notification-badges.test.ts` (count
    definitions, role gating, silent seed, id dedup); history tests: `lib/notification-history.test.ts`
    (Manila day bucketing, day resolution, unread-first grouping, guest read scoping),
    `components/customer/notification-history-modal.test.tsx` (filtering, sorting, counts, empty
@@ -3822,7 +3827,7 @@ availability/room-state counts, and write `audit_logs` rows. Grouped by workflow
 | Workflow | Functions (purpose) |
 |---|---|
 | Booking & availability | `room_nightly_rates` (**the one pricing resolver** — per-night winning rate for a type/window, §6), `create_booking_hold` (price + hold; validates request options + transportation preferences; `ROOM_TYPE_UNAVAILABLE`), `submit_reservation_deposit` (pending res + invoice + pending deposit + proof metadata; `PROOF_REQUIRED` for manual methods; idempotent by token; per-night `RATE_CHANGED` re-check), `verify_reservation_deposit` (historical manual workflow), `expire_booking_holds`, `front_desk_create_reservation`, `file_booking_guest_requests` (+ batch trigger), `file_booking_transportation_request` (+ confirmation trigger) |
-| Front desk | `front_desk_room_is_eligible`, `front_desk_eligible_room_inventory`, `front_desk_assign_room`, `front_desk_check_in`, `front_desk_change_room`, `front_desk_extend_stay` (the one extension implementation — also performed by approved `stay_extension` execution), `front_desk_extend_stay_preview` (read-only dialog preview; nights/rate/totals/conflict), `front_desk_checkout`, `front_desk_update_guest`, `verify_guest_identity`, `record_staff_payment`, `post_folio_charge`, `customer_submit_stay_payment` / `verify_customer_stay_payment` (historical manual workflow) |
+| Front desk | `front_desk_room_is_eligible`, `front_desk_eligible_room_inventory`, `front_desk_assign_room`, `front_desk_check_in`, `front_desk_change_room`, `front_desk_extend_stay` (the one extension implementation — also performed by approved `stay_extension` execution), `front_desk_extend_stay_preview` (read-only dialog preview; nights/rate/totals/conflict), `front_desk_checkout`, `front_desk_update_guest` (stay phone, arrival note and guest notes; null keeps a value, empty text clears it), `verify_guest_identity`, `record_staff_payment`, `post_folio_charge`, `customer_submit_stay_payment` / `verify_customer_stay_payment` (historical manual workflow) |
 | Guest requests | `customer_submit_guest_requests` (batch), `front_desk_review_guest_request_batch` (approve/reject whole batch; note required on reject), `guest_request_route` (single department-routing table), request/task-creation triggers, `link_housekeeping_tasks_to_assigned_room` |
 | Housekeeping | `housekeeping_assign_task`, `housekeeping_start_task`, `housekeeping_complete_task`, `housekeeping_inspect_task`, `manager_send_room_back`, `housekeeping_defer_task`, `housekeeping_report_maintenance`, task-creation triggers, assignment backfill |
 | Maintenance | `maintenance_create_work_order`, `maintenance_assign_work_order`, `maintenance_start_work_order`, `maintenance_record_diagnosis`, `maintenance_defer_work_order`, `maintenance_add_progress`, `maintenance_resolve_work_order`, `maintenance_close_work_order`, `maintenance_cancel_work_order`, `maintenance_room_is_blocked`, `maintenance_restore_room_state` |

@@ -2306,7 +2306,7 @@ tr:last-child td{border-bottom: none}
 .danger-action{background: var(--danger) !important;border: 1px solid var(--danger) !important;color: var(--btn-primary-fg) !important}
 .btn-danger:hover:not(:disabled){background: var(--danger-fg) !important;border-color: var(--danger-fg) !important}
 .haven-button--danger:hover:not(:disabled){background: var(--danger-fg) !important;border-color: var(--danger-fg) !important}
-.danger-action:hover:not(:disabled){background: var(--danger-fg) !important;border-color: var(--danger-fg) !important}
+.danger-action:hover:not(:disabled){background: var(--danger-fg) !important;color: var(--btn-primary-fg) !important;border-color: var(--danger-fg) !important}
 .panel{background: var(--surface);border: 1px solid var(--line);border-radius: 12px;box-shadow: var(--card-shadow)}
 .data-panel{background: var(--surface);border: 1px solid var(--line);border-radius: 12px;box-shadow: var(--card-shadow)}
 .metric-card{background: var(--surface);border: 1px solid var(--line);border-radius: 12px;box-shadow: var(--card-shadow)}

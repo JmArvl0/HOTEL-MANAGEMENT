@@ -7,6 +7,22 @@ and a slider that shows what comes back on each cancel day. The Owner picked Opt
 The page now says a no-show loses the deposit, which is what `mark_reservation_no_show` and the guest's booking page already do.
 Next: the Owner deploys.
 
+## Front Desk page addresses and hidden-tab refresh (2026-12-24)
+
+Branch `front-desk-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed, no migration of its own. Each Front Desk page has its own address
+(`/manager_dashboard?view=<section>`), like Housekeeping, so Back, Forward and refresh keep the page. Permission comes from `staffSections`;
+anything unknown or not allowed opens the Dashboard. Manager and Maintenance keep one address. Lists use `hooks/use-visible-refresh.ts`:
+they stop in a hidden tab and refresh once on return. Alerts and the session check keep running, so the alert sound still plays.
+Front Desk "View work order" on a blocked room opens the room's Maintenance tab instead of the Dashboard. Next: a signed-in check after the deploy.
+
+## Front Desk bug fixes from the QA (2026-12-24)
+
+Branch `front-desk-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. Cancel on the assignment note no longer assigns the room. Post charge and Edit stay contact stay open
+until the save is confirmed, and a retried charge with the same details keeps its key, so it cannot post twice. Front Desk can clear a stay's phone,
+arrival note or guest notes. Red buttons keep readable text on hover. Migration `20261224030000_clear_stay_contact` replaces one function, changes no rows
+and is NOT applied. Apply it before the app is deployed, or clearing a field will not save. The Owner said Front Desk always works on desktop.
+QA report: https://claude.ai/artifact/8SbQkZo5diZN9H4ZhRwRLW. Next: apply the migration, deploy, then a signed-in check.
+
 ## Guest sees the price before a booking changes (2026-12-24)
 
 Branch `guest-change-price-and-404`, merged to main with the Owner's go-ahead, NOT deployed. "Change reservation" now shows the current total, new total and

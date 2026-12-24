@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CarFront, CircleAlert, ClipboardList, RefreshCw } from "lucide-react";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { userMessage } from "@/lib/errors";
 import { canOperateTransportation } from "@/lib/permissions";
 import { openFollowUp } from "@/lib/transportation-follow-up";
@@ -50,20 +51,17 @@ function useDispatchFeed() {
       if (!request.signal.aborted) setBusy(false);
     }
   }, []);
+  const refresh = useCallback(() => { if (!document.hidden) void load(true); }, [load]);
+  useVisibleRefresh(refresh);
   useEffect(() => {
-    const refresh = () => { if (!document.hidden) void load(true); };
     const initial = window.setTimeout(refresh, 0);
-    const timer = window.setInterval(refresh, 30000);
-    document.addEventListener("visibilitychange", refresh);
     window.addEventListener("haven-ride-details-updated", refresh);
     return () => {
       pending.current?.abort();
       window.clearTimeout(initial);
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("haven-ride-details-updated", refresh);
     };
-  }, [load]);
+  }, [refresh]);
   return { feed, error, busy, load };
 }
 

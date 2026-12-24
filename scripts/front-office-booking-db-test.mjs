@@ -54,6 +54,13 @@ try {
   await result(db, "front_desk_update_guest", { p_reservation_id: booking, p_phone: "+639171234560", p_expected_arrival: null, p_operational_notes: null, p_staff_user_id: actor });
   assert.equal((await q("select phone from guests where id=$1", [guest]))[0].phone, "+639171234569");
   assert.equal((await q("select guest_phone from reservations where id=$1", [booking]))[0].guest_phone, "+639171234560");
+  const contact = () => q("select guest_phone,expected_arrival,special_requests from reservations where id=$1", [booking]).then(rows => rows[0]);
+  const change = { p_reservation_id: booking, p_phone: null, p_expected_arrival: null, p_operational_notes: null, p_staff_user_id: actor };
+  await result(db, "front_desk_update_guest", { ...change, p_expected_arrival: "15:00", p_operational_notes: "High floor" });
+  await result(db, "front_desk_update_guest", { ...change, p_operational_notes: "" });
+  assert.deepEqual(await contact(), { guest_phone: "+639171234560", expected_arrival: "15:00", special_requests: null });
+  await result(db, "front_desk_update_guest", { ...change, p_phone: " ", p_expected_arrival: "" });
+  assert.deepEqual(await contact(), { guest_phone: null, expected_arrival: null, special_requests: null });
   console.log("PASS readiness and versioned profile edits stay separate from reservation contact");
 
   const closure = { p_actor: actor, p_reservation_id: booking, p_status: "cancelled", p_reason_code: "travel_disruption", p_reason: "Travel disruption" };

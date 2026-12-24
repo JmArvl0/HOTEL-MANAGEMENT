@@ -575,6 +575,37 @@ describe("FrontOfficeRack", () => {
     await waitFor(() => expect(count()).toBe("0"));
   });
 
+  it("asks for bookings once on return to the tab, keeps the list, and still refreshes on a later window focus", async () => {
+    let hidden = false;
+    const visibility = vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    const clock = vi.spyOn(Date, "now");
+    const fetchMock = vi.fn(async (url: string) => bookingResponse(url));
+    vi.stubGlobal("fetch", fetchMock);
+    const requests = () => fetchMock.mock.calls.filter(([url]) => url.startsWith("/api/staff/bookings?")).length;
+    const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
+    try {
+      render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+      const list = () => within(screen.getByRole("table", { name: "Booking list" }));
+      await waitFor(() => expect(list().getByText("Cruz")).toBeTruthy());
+      const before = requests();
+      hidden = true;
+      fireEvent(document, new Event("visibilitychange"));
+      hidden = false;
+      fireEvent(document, new Event("visibilitychange"));
+      expect(list().getByText("Cruz")).toBeTruthy();
+      // Let the first request leave before focus arrives, so a second one could not simply replace it.
+      await settle();
+      fireEvent(window, new Event("focus"));
+      expect(list().getByText("Cruz")).toBeTruthy();
+      await settle();
+      expect(requests()).toBe(before + 1);
+      const later = Date.now() + 5_000;
+      clock.mockReturnValue(later);
+      fireEvent(window, new Event("focus"));
+      await waitFor(() => expect(requests()).toBe(before + 2));
+    } finally { visibility.mockRestore(); clock.mockRestore(); }
+  });
+
   it("defaults Room Management to cards view with room summary cards", () => {
     render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} onNewReservation={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Room Management" })).toBeTruthy();

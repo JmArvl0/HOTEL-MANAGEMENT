@@ -3,6 +3,7 @@ import { ERROR_COPY, PublicError, errorCategory, statusMessage, userMessage, saf
 const uncertain = {
   reservation: "We couldn't confirm this reservation. Check Reservations before creating another booking for this guest.",
   payment: "We couldn't confirm the payment update. Check the reservation and payment status before paying or collecting payment again.",
+  charge: "We couldn't confirm the charge. Check the folio. If it isn't there, try again with the same details.",
   cancel: "We couldn't confirm the cancellation. Check the reservation status before trying again.",
   request: "We couldn't confirm your request. Check its current status before sending it again.",
   hold: "We couldn't confirm your room hold. Try again with the same details to check this booking attempt.",
@@ -27,6 +28,7 @@ function transportMessage(url: string, writing: boolean) {
   if (/\/account\/profile$/.test(url)) return uncertain.profile;
   if (/\/account\/password$/.test(url)) return uncertain.password;
   if (/\/receipts\/.*\/email$/.test(url)) return uncertain.email;
+  if (/\/reservations\/[^/]+\/charge$/.test(url)) return uncertain.charge;
   if (/payment|xendit|cash|refund|charge|reconcil/.test(url)) return uncertain.payment;
   if (/cancel/.test(url)) return uncertain.cancel;
   if (/front-desk\/reservations$/.test(url)) return uncertain.reservation;
