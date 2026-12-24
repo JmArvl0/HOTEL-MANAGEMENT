@@ -143,6 +143,20 @@ it("identifies an incorrect current password and leaves the account unchanged", 
   expect(state.calls.some(([, method]) => method === "update")).toBe(false);
 });
 
+it("stops repeated password guesses before checking the password", async () => {
+  signIn(1);
+  state.account = { ...guest, password_hash: await hash(passwords.newPassword, 4) };
+  const attempt = () => changePassword(new Request("https://hotel.example.invalid/api/account/password", {
+    method: "PATCH", body: JSON.stringify({ ...passwords, currentPassword: passwords.newPassword }),
+  }));
+  state.budget.mockResolvedValueOnce("limited");
+  expect((await attempt()).status).toBe(429);
+  state.budget.mockResolvedValueOnce("unavailable");
+  expect((await attempt()).status).toBe(503);
+  expect(state.budget).toHaveBeenCalledWith("login", expect.stringMatching(/^password-change:/), expect.anything());
+  expect(state.calls.some(([, method]) => method === "update")).toBe(false);
+});
+
 describe("creating the first password", () => {
   it("saves a hash for a recently signed-in guest who has none", async () => {
     signIn(14);

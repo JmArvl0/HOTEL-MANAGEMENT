@@ -3,6 +3,7 @@ const nextConfig = {
   // Allow isolated QA builds without replacing a running app's output.
   distDir: process.env.HAVEN_BUILD_DIR || ".next",
   reactStrictMode: true,
+  poweredByHeader: false,
   async headers() {
     // Match RideLocationField's reverse lookup without copying paths or queries into CSP.
     const geocoder = URL.parse(process.env.NEXT_PUBLIC_RIDE_GEOCODER_URL ?? "");

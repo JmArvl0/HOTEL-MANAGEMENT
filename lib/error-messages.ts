@@ -412,6 +412,7 @@ export const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   "Could not upload the room photo.": "Could not upload the room photo.",
   "Credits and write-offs must reduce the folio.": "Credits and write-offs must reduce the folio.",
   "Current password is incorrect.": "Current password is incorrect.",
+  "Too many password attempts. Try again in 15 minutes.": "Too many password attempts. Try again in 15 minutes.",
   "Custody history could not be loaded. Try again.": "Custody history could not be loaded. Try again.",
   "Custody staff details are unavailable. Try again.": "Custody staff details are unavailable. Try again.",
   "Customer access required.": "Please sign in with a guest account to continue.",

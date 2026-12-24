@@ -416,6 +416,8 @@ for an emailed code. A confirmed booking shows "Your guest account is ready!" to
 the profile's security dialog offers Create or Change password to match. `POST /api/account/password` creates
 the first password without a selfie when the sign-in is at most 15 minutes old (`session.signedInAt`);
 otherwise the form asks for a new emailed code. It never replaces an existing password.
+Changing a password (`PATCH`) spends the `login` budget under the account's own key: 10 attempts per
+15 minutes, then a 429 before the password is checked.
 
 **Guest-to-staff conversion.** A guest role is never changed to staff through the generic
 `admin_change_user_role` RPC. `admin_convert_guest_to_staff` is the only supported boundary:
@@ -3512,7 +3514,7 @@ maintenance cutover and verification are recorded in
 `nano_bots/05 Memory/Sessions/OpenCode/2026-11-03 - Coordinated Production Cutover.md`.
 Operating-day lookup failures are visible with retry and pause automatic polling.
 App fonts are bundled with SIL licenses via `next/font/local`; builds require
-no font download. See `docs/qa/qa-fixes-2026-11-03.md` for verified local outcomes.
+no font download. Browsers get Latin WOFF2 subsets (`app/fonts/README.md`); the PDFs read the full TTFs. See `docs/qa/qa-fixes-2026-11-03.md` for verified local outcomes.
 
 The migration drift recorded below was reconciled before the cutover: the
 remote sources at `20261103010000` and `20261103030000` were recovered into the
