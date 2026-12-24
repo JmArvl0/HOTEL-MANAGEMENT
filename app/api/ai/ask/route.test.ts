@@ -86,6 +86,17 @@ it("asks the other model once, from the start, when the quick one is overloaded"
   expect(mocks.generate).toHaveBeenCalledTimes(2);
 });
 
+it("asks again when the answer names a room that no record has, and never shows it", async () => {
+  mocks.run.mockResolvedValue({ context: "Room 401, due to leave before today" });
+  mocks.generate.mockResolvedValueOnce(calls("getGuestRequestSummary")).mockResolvedValueOnce(answer("See the guest in room 203 first.")).mockResolvedValueOnce(answer("See the guest in room 401 first."));
+  expect(await (await post({ question: "What first?" })).json()).toMatchObject({ data: { answer: "See the guest in room 401 first." } });
+  expect(JSON.stringify(mocks.generate.mock.calls[2][0].contents.at(-1))).toContain("Room 203 is not in the records");
+  mocks.generate.mockReset().mockResolvedValue(answer("See room 203."));
+  expect((await (await post({ question: "What first?" })).json()).data).toBeNull();
+  mocks.generate.mockReset().mockResolvedValue(answer("Room 203 has no report yet."));
+  expect((await (await post({ question: "Any report for 203?" })).json()).data.answer).toContain("203");
+});
+
 it("sends the offered buttons with the answer, and does not count them as records read", async () => {
   mocks.generate.mockResolvedValueOnce({ ok: true, latencyMs: 1, model: "m", data: { functionCalls: [{ name: "offerActions", args: { refs: ["open:guest_requests", "open:security"] } }] } }).mockResolvedValueOnce(answer("Open Guest Requests."));
   expect(await (await post({ question: "Where are the requests?" })).json()).toMatchObject({ toolCalls: [], failedToolCalls: [], offer: { actions: [], report: null, pages: ["guest_requests"] } });

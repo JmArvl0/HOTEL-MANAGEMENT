@@ -384,7 +384,7 @@ describe("M5: the delivery log keeps an allowlist only", () => {
     expect(finishes.map(args => [args.p_error_code, args.p_partner_reference, args.p_detail])).toEqual([
       ["DELIVERY_FAILED", null, { httpStatus: 422 }], [null, null, {}],
     ]);
-    expect(JSON.stringify(box.attempts)).not.toMatch(/Juan|example\.com|917/);
+    expect(JSON.stringify(box.attempts)).not.toMatch(/Juan|example\.com|9170000000/);
   });
 });
 

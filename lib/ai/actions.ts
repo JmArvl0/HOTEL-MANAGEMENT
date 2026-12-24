@@ -21,6 +21,8 @@ export interface HavenAction {
   id: string;
   /** The button, such as "Start cleaning room 203". It can reach the AI, so it never has a guest name or a written note. */
   label: string;
+  /** The button on screen when the label alone is not clear. It may hold what the guest asked for, so it never reaches the AI. */
+  shown?: string;
   /** What will change, shown before the person confirms. */
   effect: string;
 }
@@ -57,7 +59,8 @@ export interface ProblemReport {
   id: string;
   room: string;
   problem: string;
-  priority: ReportPriority;
+  /** The person always chooses this, because a serious problem blocks the room. */
+  priority: ReportPriority | null;
 }
 export const reportRequest = (report: ProblemReport, idempotencyKey: string) => {
   const shared = { description: report.problem.trim(), priority: report.priority, category: "general", idempotencyKey };

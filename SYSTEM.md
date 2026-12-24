@@ -3320,7 +3320,7 @@ search and Ctrl K stay.
   The model is given only that role's tools, and running a tool checks the role again. Business results and system
   connections are Owner tools (Admin also has connections), staff workload is a Manager tool. `getFrontDeskDay`,
   `getMyCleaningWork`, `getMyRepairs` and `getAccountSummary` each belong to one role. Tools send totals without guest or staff names.
-- Answers are in English, start with the main point, and name the records read, the time, and the page to open.
+- Answers are in English, start with the main point, and show the records read, the time, and the page to open.
 - **Steps to confirm (2026-12-24).** Under an item or an answer, HAVEN AI can show a button for a
   step this person may take (`lib/ai/actions.ts`). Housekeeping: take or start a room, start or finish an own request. Maintenance: claim, start
   or close a repair. Front Desk: approve or decline a guest request, start or finish an own one. Owner: approve or decline a room rate.
@@ -3329,7 +3329,14 @@ search and Ctrl K stay.
   the labels that `lib/ai/offers.ts` gives it, never a record id, and at most 3.
 - **Problem reports.** Front Desk, Housekeeping and Maintenance can describe a problem in a room. HAVEN AI drafts a report
   that the person edits and sends. One idempotency key per draft, so a second press makes no second report.
+  The person always chooses how soon, because a serious problem blocks the room.
 - Finishing a room, check-in, checkout, payments, refunds and Manager approvals stay on their own pages.
+- **It is a chat (merged 2026-12-24, not deployed).** HAVEN AI answers in a card on the left, the person has a bubble on the right, and the text box is under the
+  conversation. The header field moves there when it opens. Answers use `HAVEN_CHAT_PROMPT`: short sentences without headings or labels.
+  Answers from Gemini carry a small "AI" label. Replies to a list item are fixed text with live records, so they have none.
+  The first message (`FirstMessage`) is also the login pop-up: the count and the 3 most urgent items in one list, then "See more".
+- **No made-up rooms.** `unknownRooms` (`lib/ai/answer-format.ts`) finds a room number that is in no record and that nobody typed. The model
+  gets one more try, and such an answer is never shown.
 
 **HAVEN AI page (3P, 2026-12-23), Manager only.** On the branch above it leaves the menu and stays for saved links. `components/haven-ai/haven-ai.tsx` shows the item to
 act on first, then figures by day, AI suggestions, and Ask in a dialog.

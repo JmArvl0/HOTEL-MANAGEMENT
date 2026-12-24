@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## HAVEN AI as a chat (merged, not deployed)
+
+[[2026-12-24 - HAVEN AI Chat]]: branch `haven-ai-chat`, no migration. Fixes 5 problems from the live test. Next: deploy when the Owner says so (main also needs the waiting migrations first), then a signed-in check.
+
 ## HAVEN AI actions (main)
 
 [[2026-12-24 - HAVEN AI Actions]]: branch `haven-ai-actions`, no migration, merged to main, not deployed. Next: the Owner deploys, then a signed-in check of one step for each role.

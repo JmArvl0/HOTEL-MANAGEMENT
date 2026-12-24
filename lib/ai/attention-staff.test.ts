@@ -82,6 +82,16 @@ describe("Housekeeping", () => {
   });
 });
 
+describe("Guest requests without a room", () => {
+  it("tells them apart on screen, and keeps the words of the guest out of the label the AI reads", () => {
+    const requests = { toReview: 2, reviewLate: 0, own: 0, ownLate: 0, ownList: [], batches: [{ id: "b1", room: null, text: "Early check-in" }, { id: "b2", room: "205", text: "x" }, { id: "b3", room: null, text: "y".repeat(90) }] };
+    const nothing = { data: null, at: null } as never;
+    const actions = frontDeskItems({ today: nothing, requests: { data: requests, at: "2026-12-24T00:00:00.000Z" } as never, rides: nothing, cash: nothing }).items.flatMap(item => item.actions ?? []);
+    expect(actions.map(action => action.shown)).toEqual(["Approve: Early check-in", "Decline: Early check-in", undefined, undefined, `Approve: ${"y".repeat(59)}…`, `Decline: ${"y".repeat(59)}…`]);
+    expect(JSON.stringify(actions.map(action => action.label))).not.toMatch(/Early|yyy/);
+  });
+});
+
 describe("Maintenance", () => {
   const order = (id: string, change: Partial<HomeOrder> = {}): HomeOrder => ({ id, room: "201", issue: `Leak reported by ${GUEST}`, category: "Plumbing", priority: "normal", status: "open", ageDays: 1, arrivalToday: false, arrivalTime: null, occupied: false, blocksRoom: false, mine: false, unassigned: true, ...change });
   const home = (orders: HomeOrder[], change: Partial<MaintenanceHome> = {}) => read({ today: "2026-12-23", total: orders.length, orders, preventive: { overdue: [], dueSoon: [] }, repeats: [], ...change } as unknown as MaintenanceHome);

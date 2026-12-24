@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAiAnswer } from "./answer-format";
+import { normalizeAiAnswer, unknownRooms } from "./answer-format";
 
 describe("normalizeAiAnswer", () => {
   it("normalizes an escaped heading at line start", () => {
@@ -47,5 +47,14 @@ describe("normalizeAiAnswer", () => {
   it("handles the reported supply-risk shape end to end", () => {
     const raw = "\\### 1. Supply Risk Summary\n\\- \\*\\*FACT:\\*\\* 1 of 4&#x20;items\n1\\. Restock";
     expect(normalizeAiAnswer(raw)).toBe("### 1. Supply Risk Summary\n- **FACT:** 1 of 4 items\n1. Restock");
+  });
+});
+
+describe("room numbers", () => {
+  it("shows a heading written twice once", () => expect(normalizeAiAnswer("### ### Room 401 first")).toBe("### Room 401 first"));
+  it("finds only the rooms that were not given", () => {
+    const given = JSON.stringify({ rooms: ["401", "205"], revenue: 203500 });
+    expect(unknownRooms("Clean **room 401** and rooms 205, 203 and 310.", given)).toEqual(["203", "310"]);
+    expect(unknownRooms("All 120 rooms are sold for ₱4,800. Room rates stay.", given)).toEqual([]);
   });
 });
