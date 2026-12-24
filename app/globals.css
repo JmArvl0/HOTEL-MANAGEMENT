@@ -102,7 +102,7 @@ a {
 }
 .btn-accent:hover:not(:disabled) {
   background:var(--btn-primary-hover,#1f2937);
-  color:#fff
+  color: var(--btn-primary-fg, #fff);
 }
 .btn-accent:disabled {
   opacity:.55;

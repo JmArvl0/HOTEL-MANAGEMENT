@@ -1180,9 +1180,18 @@
 .change-stay-summary{margin:0;padding:10px 14px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-panel-2,#f3f3f3);font-size:12px;line-height:1.55;color:var(--cp-text,var(--ink))}
 .change-form-fields .prompt-label{display:flex;align-items:center;gap:6px}
 .change-form-fields .prompt-label svg{flex:none;color:var(--cp-green,var(--green))}
+/* These are not dropdowns, so they drop the arrow that .prompt-input draws. */
+.change-form-fields :is(.change-date-input,.change-reason-input){padding-right:14px;background-image:none}
 .change-date-input{color-scheme:light;font-variant-numeric:tabular-nums}
 .change-reason-input{resize:vertical;min-height:96px;line-height:1.55}
 .change-field-note{font-size:11px;line-height:1.5;color:var(--cp-muted,var(--muted))}
+.change-quote h3{margin:0 0 14px;font:600 17px/1.4 var(--font-sans);color:var(--cp-text,var(--ink));outline:none}
+.change-quote dl{margin:0;border-top:1px solid var(--cp-line,var(--line))}
+.change-quote dl>div{display:flex;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid var(--cp-line,var(--line));font-size:14px}
+.change-quote dt{color:var(--cp-muted,var(--muted))}
+.change-quote dd{display:grid;gap:2px;margin:0;text-align:right;color:var(--cp-text,var(--ink));font-variant-numeric:tabular-nums}
+.change-quote dd span{color:var(--cp-muted,var(--muted));text-decoration:line-through}
+.change-quote>p{margin:14px 0;font-size:14px;line-height:1.55;color:var(--cp-muted,var(--muted))}
 /* Under-review status panel on the reservation detail hero */
 .crd-change-status{margin-top:12px;padding:14px 16px;border:1px solid var(--cp-line);border-radius:12px;background:var(--cp-panel-2,#f3f3f3);max-width:52ch}
 .crd-change-eyebrow{margin:0;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--cp-muted,var(--muted))}

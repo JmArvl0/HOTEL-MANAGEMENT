@@ -147,6 +147,41 @@ try {
     assert.equal((await settle(f, f.session)).outcome, "already_paid");
   });
 
+  await test("a preview shows the price the change will have and writes nothing", async () => {
+    const f = await confirmed(), out = await day(33), key = randomUUID();
+    const stay = { p_user_id: f.users.guest, p_reservation_id: f.id, p_check_in: null, p_check_out: out, p_room_type: null };
+    const before = [await booking(f.id), await folio(f.id), await assignment(f.id)];
+    const preview = await call("customer_preview_reservation_change", stay);
+    assert.deepEqual(preview, { calculatedTotal: 300, paymentDifference: 100, requiresReview: false });
+    assert.deepEqual([await booking(f.id), await folio(f.id), await assignment(f.id)], before);
+    assert.equal(await count("select count(*) from reservation_change_requests where reservation_id=$1", [f.id]), 0);
+    await assert.rejects(call("customer_preview_reservation_change", { ...stay, p_user_id: (await hotelFixture(db)).users.guest }), /RESERVATION_NOT_FOUND/);
+
+    const confirm = (total, review) => call("customer_confirm_reservation_change", { ...stay, p_guests: null, p_special_requests: null,
+      p_reason: "One more night", p_idempotency_key: key, p_expected_total: total, p_expected_review: review });
+    await db.query("update room_types set base_rate=175 where name=$1", [f.type]);
+    await assert.rejects(confirm(300, false), /CHANGE_PREVIEW_MOVED/);
+    await assert.rejects(confirm(375, true), /CHANGE_PREVIEW_MOVED/);
+    assert.deepEqual([await booking(f.id), await folio(f.id), await assignment(f.id)], before, "a stale price changes nothing");
+    assert.equal(await count("select count(*) from reservation_change_requests where reservation_id=$1", [f.id]), 0);
+    const done = await confirm(375, false);
+    assert.equal(done.status, "executed");
+    assert.equal((await folio(f.id)).amount, 375);
+    assert.equal((await confirm(375, false)).id, done.id, "a retry returns the same change");
+  });
+
+  await test("a preview near arrival says the hotel must review", async () => {
+    const f = await confirmed(2), out = await day(5);
+    const stay = { p_user_id: f.users.guest, p_reservation_id: f.id, p_check_in: null, p_check_out: out, p_room_type: null };
+    const preview = await call("customer_preview_reservation_change", stay);
+    assert.equal(preview.requiresReview, true);
+    const sent = await call("customer_confirm_reservation_change", { ...stay, p_guests: null, p_special_requests: null, p_reason: "One more night",
+      p_idempotency_key: randomUUID(), p_expected_total: preview.calculatedTotal, p_expected_review: true });
+    assert.equal(sent.status, "pending");
+    assert.equal((await booking(f.id)).check_out, await day(4));
+    await assert.rejects(call("customer_preview_reservation_change", stay), /CHANGE_ALREADY_OPEN/);
+  });
+
   await test("a guest-count-only edit does not reprice or release the selected room", async () => {
     const f = await confirmed();
     const before = { booking: await booking(f.id), assignment: await assignment(f.id), folio: await folio(f.id) };

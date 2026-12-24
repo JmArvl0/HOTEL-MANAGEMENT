@@ -106,23 +106,23 @@ describe("ReservationActions change modal", () => {
         : {}
     );
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
-    expect(await screen.findByText("Choose the changes you'd like us to review.")).toBeTruthy();
-    expect(screen.getByLabelText(/Requested check-in/)).toBeTruthy();
-    expect(screen.getByLabelText(/Requested check-out/)).toBeTruthy();
-    expect(screen.getByLabelText("Requested room type")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    expect(await screen.findByText("Choose new dates or another room type. You'll see the new price before anything changes.")).toBeTruthy();
+    expect(screen.getByLabelText(/New check-in/)).toBeTruthy();
+    expect(screen.getByLabelText(/New check-out/)).toBeTruthy();
+    expect(screen.getByLabelText("Room type")).toBeTruthy();
     expect(screen.getByLabelText(/Reason for change/)).toBeTruthy();
     // No second modal: exactly one dialog title on screen.
-    expect(screen.getAllByText("Request a reservation change").length).toBe(1);
+    expect(screen.getAllByText("Change your reservation").length).toBe(1);
   });
 
   it("uses native date pickers with no dropdown chevron on the date fields", async () => {
     mockFetch(() => ({ data: [] }));
     const { container } = render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
-    const checkin = await screen.findByLabelText(/Requested check-in/);
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    const checkin = await screen.findByLabelText(/New check-in/);
     expect(checkin.getAttribute("type")).toBe("date");
-    expect(screen.getByLabelText(/Requested check-out/).getAttribute("type")).toBe("date");
+    expect(screen.getByLabelText(/New check-out/).getAttribute("type")).toBe("date");
     // No select/chevron affordance wraps the date inputs.
     expect(container.querySelector(".change-date-input + svg")).toBeNull();
   });
@@ -134,8 +134,8 @@ describe("ReservationActions change modal", () => {
         : {}
     );
     const { container } = render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
-    const trigger = await screen.findByLabelText("Requested room type");
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    const trigger = await screen.findByLabelText("Room type");
     expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
     expect(container.querySelector('input[id="change-roomtype"]')).toBeNull();
     // Options load asynchronously; the trigger stays disabled until then.
@@ -148,14 +148,14 @@ describe("ReservationActions change modal", () => {
   it("says why the current room type can't take the new dates", async () => {
     mockFetch((url) => url.includes("room-options") ? { notice: "Needs at least 3 nights for these dates.", data: [{ name: "Deluxe King", availableUnits: 1 }] } : {});
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     expect((await screen.findByText(/Needs at least 3 nights/)).textContent).toContain("Garden Twin: Needs at least 3 nights for these dates.");
   });
 
   it("shows the current stay summary at the top of the modal", async () => {
     mockFetch(() => ({ data: [] }));
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     const summary = await screen.findByText(/Current stay:/);
     expect(summary.textContent).toMatch(/Garden Twin/);
   });
@@ -167,71 +167,95 @@ describe("ReservationActions change modal", () => {
         : {}
     );
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     await screen.findByText("Only room types with availability for your dates are listed.");
-    fireEvent.click(await screen.findByLabelText("Requested room type"));
+    fireEvent.click(await screen.findByLabelText("Room type"));
     expect(await screen.findByRole("option", { name: "Keep current room type" })).toBeTruthy();
   });
 
   it("states explicitly when no alternative room types exist for the dates", async () => {
     mockFetch((url) => (url.includes("room-options") ? { data: [] } : {}));
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     expect(await screen.findByText("No alternative room types are available for these dates. You can still change your dates and keep your current room type.")).toBeTruthy();
   });
 
   it("keeps the current room type selectable so date-only changes stay possible", async () => {
     mockFetch((url) => (url.includes("room-options") ? { data: [{ name: "Ocean Suite", availableUnits: 3 }] } : {}));
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     await screen.findByText("Only room types with availability for your dates are listed.");
-    fireEvent.click(await screen.findByLabelText("Requested room type"));
+    fireEvent.click(await screen.findByLabelText("Room type"));
     expect(await screen.findByRole("option", { name: "Keep current room type" })).toBeTruthy();
   });
 
   it("requires a reason in the same modal — textarea, no chevron, no second step", async () => {
     mockFetch(() => ({ data: [] }));
     const { container } = render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     const reason = await screen.findByLabelText(/Reason for change/);
     expect(reason.tagName).toBe("TEXTAREA");
     expect(reason.getAttribute("aria-required")).toBe("true");
     expect(container.querySelector("#change-reason + svg")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Submit change request" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review change" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     // Still one modal — the reason prompt never leaves this dialog.
-    expect(screen.getAllByText("Request a reservation change").length).toBe(1);
+    expect(screen.getAllByText("Change your reservation").length).toBe(1);
   });
 
-  it("submits once on double-click with a single idempotency key", async () => {
-    let posts = 0;
-    const bodies: string[] = [];
-    const response = Promise.withResolvers<Response>();
-    const fetch = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
-      if (url.includes("room-options")) {
-        return Promise.resolve({ ok: true, json: () => Promise.resolve({ data: [{ name: "Garden Twin", availableUnits: 2 }] }) });
-      }
-      posts += 1;
-      bodies.push(String(init?.body ?? ""));
-      return response.promise;
-    });
-    vi.stubGlobal("fetch", fetch);
+  const instant = { currentTotal: 9800, total: 14700, difference: 4900, requiresReview: false };
+  async function reviewExtraNight() {
     render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Request a change/ }));
-    fireEvent.change(await screen.findByLabelText(/Requested check-out/), { target: { value: "2026-11-14" } });
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    fireEvent.change(await screen.findByLabelText(/New check-out/), { target: { value: "2026-11-13" } });
     fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Need an extra night" } });
-    const submit = screen.getByRole("button", { name: "Submit change request" });
-    await act(async () => {
-      fireEvent.click(submit);
-      fireEvent.click(submit);
-    });
-    await act(async () => {
-      response.resolve(Response.json({ data: { status: "pending", id: "c1" } }));
-    });
-    expect(screen.queryByRole("dialog", { name: "Request a reservation change" })).toBeNull();
-    expect(posts).toBe(1);
-    expect(bodies[0]).toContain("Need an extra night");
-    expect(bodies[0]).toContain("11111111-1111-1111-1111-111111111111");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Review change" })); });
+  }
+
+  it("shows the old and new price first, then sends once with what the guest saw", async () => {
+    const posts: string[] = [];
+    const response = Promise.withResolvers<Response>();
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") { posts.push(String(init.body)); return response.promise; }
+      return Response.json(url.includes("room-options") ? { data: [{ name: "Garden Twin", availableUnits: 2 }] } : { data: instant });
+    }));
+    await reviewExtraNight();
+    const dialog = await screen.findByRole("dialog", { name: "Check your change" });
+    for (const text of ["₱9,800", "₱14,700", "₱4,900 more", "This change happens as soon as you confirm"]) expect(within(dialog).getByText(text)).toBeTruthy();
+    expect(posts).toEqual([]);
+    const confirm = within(dialog).getByRole("button", { name: "Confirm change" });
+    await act(async () => { fireEvent.click(confirm); fireEvent.click(confirm); });
+    await act(async () => { response.resolve(Response.json({ data: { status: "executed", id: "c1", calculatedTotal: 14700 } })); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(posts).toHaveLength(1);
+    expect(JSON.parse(posts[0])).toEqual({ checkIn: "2026-11-10", checkOut: "2026-11-13", roomType: "Garden Twin", reason: "Need an extra night",
+      idempotencyKey: "11111111-1111-1111-1111-111111111111", expectedTotal: 14700, expectedReview: false });
+  });
+
+  it("says when the hotel must review, and keeps the choices when going back", async () => {
+    mockFetch((url) => url.includes("room-options") ? { data: [] } : { data: { ...instant, requiresReview: true } });
+    await reviewExtraNight();
+    expect(await screen.findByRole("button", { name: "Send request" })).toBeTruthy();
+    expect(screen.getByText(/stays the same until the hotel approves/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect((screen.getByLabelText(/New check-out/) as HTMLInputElement).value).toBe("2026-11-13");
+    expect(screen.getByDisplayValue("Need an extra night")).toBeTruthy();
+  });
+
+  it("shows the new price again when it moved before the guest confirmed", async () => {
+    let quote = instant;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        quote = { ...instant, total: 15000, difference: 5200 };
+        return Response.json({ error: "The price or approval for this change was just updated. Check the new details before you confirm.", code: "CHANGE_PREVIEW_MOVED" }, { status: 409 });
+      }
+      return Response.json(url.includes("room-options") ? { data: [] } : { data: quote });
+    }));
+    await reviewExtraNight();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm change" })); });
+    expect(await screen.findByText("₱15,000")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("was just updated");
+    expect(screen.getByRole("button", { name: "Confirm change" })).toBeTruthy();
   });
 
   it("leaves the open request notice to the reservation page and keeps cancellation available", () => {
@@ -247,7 +271,7 @@ describe("ReservationActions change modal", () => {
       />
     );
     expect(screen.getByRole("button", { name: /Cancel reservation/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Request a change$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Change reservation$/ })).toBeNull();
     expect(screen.queryByText(/Change request under review/)).toBeNull();
   });
 });

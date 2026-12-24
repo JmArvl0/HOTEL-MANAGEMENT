@@ -16,15 +16,15 @@ const notificationsLib = read("lib/notifications.ts");
 
 describe("single complete modal", () => {
   it("collects dates, room type, and required reason in one dialog", () => {
-    expect(actions).toContain('title="Request a reservation change"');
+    expect(actions).toContain("Change your reservation");
     expect(actions).toContain('type="date"');
     expect(actions).toContain("HavenSelect");
     expect(actions).toContain("<textarea");
-    expect(actions).toContain("Submit change request");
+    expect(actions).toContain("Review change");
   });
   it("keeps the change request in one modal independently of cancellation confirmation", () => {
     const changeFlow = actions.slice(actions.indexOf("{/* Change Request — one complete modal */}"));
-    expect(changeFlow).toContain('title="Request a reservation change"');
+    expect(changeFlow).toContain("Change your reservation");
     expect(actions).not.toContain("changeStep");
     expect(changeFlow.match(/<Modal\s/g)?.length).toBe(1);
     expect(changeFlow).not.toContain("PromptDialog");
@@ -37,8 +37,8 @@ describe("single complete modal", () => {
   });
   it("shows a current-stay summary and required markers on date fields", () => {
     expect(actions).toContain("Current stay:");
-    expect(actions).toContain("Requested check-in");
-    expect(actions).toContain("Requested check-out");
+    expect(actions).toContain("New check-in");
+    expect(actions).toContain("New check-out");
   });
   it("states explicitly when no alternative room types exist", () => {
     expect(actions).toContain("No alternative room types are available for these dates.");

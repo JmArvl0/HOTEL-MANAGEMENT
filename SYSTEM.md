@@ -1477,7 +1477,11 @@ Self-service actions and their constraints:
   Manager authorization applies only to policy exceptions (`refund_exception`).
 - **Change request** — one complete modal (new dates via date pickers, requested room type via
   HavenSelect over live inventory for the chosen dates through `GET
-  /api/account/reservations/[id]/room-options`, required reason ≤500 chars). Self-executes when
+  /api/account/reservations/[id]/room-options`, required reason ≤500 chars), then a price check in the
+  same modal. `GET .../change-request` (`customer_preview_reservation_change`) returns the current total, new
+  total, difference and whether the hotel must review, and writes nothing. The guest then confirms or sends
+  the request; `customer_confirm_reservation_change` undoes everything with `CHANGE_PREVIEW_MOVED` (409) if
+  the total or the reviewer is no longer what was shown. Self-executes when
   the change is far enough ahead (> `selfServiceModificationDays` by the hotel's local day),
   inventory permits, and the existing physical room can be kept. A change close to arrival
   or requiring a replacement room files a **manager approval** (`reservation_modification`).

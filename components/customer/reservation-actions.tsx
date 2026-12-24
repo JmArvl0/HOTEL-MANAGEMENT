@@ -11,6 +11,7 @@ import { CalendarClock, MessageSquareText } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { CancelReservation, type CancelGroup } from "@/components/customer/cancel-reservation";
+import { formatPeso, formatStayDate } from "@/lib/format";
 import { useCustomerToast } from "@/components/customer/customer-toast";
 
 export interface OpenChangeRequest {
@@ -20,10 +21,8 @@ export interface OpenChangeRequest {
   reason: string;
 }
 
-const formatStayDate = (value: string) =>
-  new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(
-    new Date(`${value}T00:00:00Z`)
-  );
+/** What the hotel worked out for the chosen dates and room type. Nothing has changed yet. */
+interface ChangeQuote { currentTotal: number; total: number; difference: number; requiresReview: boolean }
 
 export function ReservationActions({
   id,
@@ -59,6 +58,9 @@ export function ReservationActions({
   const [optionsNote, setOptionsNote] = useState("");
   // Why a stay rule refuses the new dates for the current room type.
   const [dateNote, setDateNote] = useState("");
+  // Set while the guest checks the new price; null while they choose dates and a room.
+  const [quote, setQuote] = useState<ChangeQuote | null>(null);
+  const quoteHeading = useRef<HTMLHeadingElement>(null);
   const submitting = useRef(false);
   const idempotencyKey = useRef("");
 
@@ -71,6 +73,7 @@ export function ReservationActions({
     setRoomOptions(null);
     setOptionsNote("");
     setDateNote("");
+    setQuote(null);
     idempotencyKey.current = crypto.randomUUID();
     setChangeOpen(true);
   }
@@ -112,11 +115,23 @@ export function ReservationActions({
     return () => window.clearTimeout(timer);
   }, [changeOpen, id, newCheckIn, newCheckOut, roomType, newRoomType]);
 
+  useEffect(() => { if (quote) quoteHeading.current?.focus(); }, [quote]);
+
   if (!["pending", "confirmed"].includes(status)) return null;
 
-  async function handleChangeSubmit() {
+  const changeUrl = `/api/account/reservations/${id}/change-request`;
+
+  async function loadQuote() {
+    const query = new URLSearchParams({ checkIn: newCheckIn, checkOut: newCheckOut, roomType: newRoomType });
+    const response = await fetchPublic(`${changeUrl}?${query}`, { cache: "no-store" });
+    const body = await readResponse(response);
+    if (response.ok) setQuote(body.data);
+    else { setQuote(null); setError(userMessage(body.error, "We couldn't work out the new price. Please try again.")); }
+  }
+
+  async function handleReview() {
     // Synchronous ref guard: React state hasn't flushed on a fast
-    // double-click, so `busy` alone cannot stop the second POST.
+    // double-click, so `busy` alone cannot stop the second request.
     if (submitting.current) return;
     const trimmedReason = reason.trim();
     if (newCheckOut <= newCheckIn) {
@@ -124,7 +139,7 @@ export function ReservationActions({
       return;
     }
     if (trimmedReason.length < 3) {
-      setError("Tell us why you'd like to make this change (at least 3 characters) — staff need the context to review it.");
+      setError("Tell us why you'd like to make this change (at least 3 characters).");
       return;
     }
     if (newCheckIn === checkIn && newCheckOut === checkOut && newRoomType === roomType) {
@@ -139,20 +154,38 @@ export function ReservationActions({
     setBusy(true);
     setError("");
     try {
-      const response = await fetchPublic(`/api/account/reservations/${id}/change-request`, {
+      await loadQuote();
+    } catch {
+      setError("We couldn't work out the new price. Please try again.");
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function handleConfirm() {
+    if (submitting.current || !quote) return;
+    submitting.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetchPublic(changeUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           checkIn: newCheckIn,
           checkOut: newCheckOut,
           roomType: newRoomType,
-          reason: trimmedReason,
+          reason: reason.trim(),
           idempotencyKey: idempotencyKey.current,
+          expectedTotal: quote.total,
+          expectedReview: quote.requiresReview,
         }),
       });
       const body = await readResponse(response);
       if (!response.ok) {
-        setError(userMessage(body.error, "Unable to request changes."));
+        if (body.code === "CHANGE_PREVIEW_MOVED") await loadQuote();
+        setError(userMessage(body.error, "Unable to change the reservation."));
         return;
       }
       setChangeOpen(false);
@@ -160,7 +193,7 @@ export function ReservationActions({
       if (body.data?.status === "executed") {
         notify({
           title: "Reservation updated",
-          detail: `New total: PHP ${Number(body.data.calculatedTotal).toLocaleString("en-PH")}.`,
+          detail: `New total: ${formatPeso(body.data.calculatedTotal)}.`,
           tone: "success",
         });
       } else {
@@ -172,7 +205,7 @@ export function ReservationActions({
       }
       router.refresh();
     } catch {
-      setError("We couldn't confirm your change request. Check your reservation and request status before trying again.");
+      setError("We couldn't confirm your change. Check your reservation before trying again.");
     } finally {
       submitting.current = false;
       setBusy(false);
@@ -197,7 +230,7 @@ export function ReservationActions({
           <Link className="btn btn-soft" href="/account/help">Contact Front Desk about changes</Link>
         ) : (
           <button className="btn btn-soft" disabled={busy} onClick={openChange}>
-            <CalendarClock size={16} aria-hidden="true" /> Request a change
+            <CalendarClock size={16} aria-hidden="true" /> Change reservation
           </button>
         ))}
         <CancelReservation id={id} status={status} group={group} />
@@ -209,27 +242,47 @@ export function ReservationActions({
         isOpen={changeOpen}
         onClose={() => setChangeOpen(false)}
         className="customer-change-dialog guest-task-panel"
-        title="Request a reservation change"
-        description="Choose the changes you'd like us to review."
+        title={quote ? "Check your change" : "Change your reservation"}
+        description={quote ? "Nothing has changed yet." : "Choose new dates or another room type. You'll see the new price before anything changes."}
         size="md"
         headerVariant="branded"
         footer={
           <div className="prompt-actions">
-            <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setChangeOpen(false)}>
-              Cancel
+            <button type="button" className="btn btn-soft" disabled={busy} onClick={() => { if (quote) { setQuote(null); setError(""); } else setChangeOpen(false); }}>
+              {quote ? "Back" : "Close"}
             </button>
-            <button type="button" className="btn btn-accent" disabled={busy} onClick={handleChangeSubmit}>
-              {busy ? "Submitting…" : "Submit change request"}
+            <button type="button" className="btn btn-accent" disabled={busy} onClick={quote ? handleConfirm : handleReview}>
+              {!quote ? (busy ? "Checking price…" : "Review change")
+                : busy ? "Sending…" : quote.requiresReview ? "Send request" : "Confirm change"}
             </button>
           </div>
         }
       >
-        <div className="change-form-fields">
+        {quote ? <section className="change-quote" aria-labelledby="change-quote-title">
+          <h3 id="change-quote-title" ref={quoteHeading} tabIndex={-1}>
+            {quote.requiresReview ? "The hotel will review this change" : "This change happens as soon as you confirm"}
+          </h3>
+          <dl>
+            {(newCheckIn !== checkIn || newCheckOut !== checkOut) && <div><dt>Dates</dt><dd>
+              <span>{formatStayDate(checkIn)} – {formatStayDate(checkOut)}</span>
+              <strong>{formatStayDate(newCheckIn)} – {formatStayDate(newCheckOut)}</strong>
+            </dd></div>}
+            {newRoomType !== roomType && <div><dt>Room type</dt><dd><span>{roomType}</span><strong>{newRoomType}</strong></dd></div>}
+            <div><dt>Current total</dt><dd>{formatPeso(quote.currentTotal)}</dd></div>
+            <div><dt>New total</dt><dd><strong>{formatPeso(quote.total)}</strong></dd></div>
+            <div><dt>Difference</dt><dd><strong>{quote.difference === 0 ? "No change"
+              : `${formatPeso(Math.abs(quote.difference))} ${quote.difference > 0 ? "more" : "less"}`}</strong></dd></div>
+          </dl>
+          <p>{quote.requiresReview
+            ? "Your booking stays the same until the hotel approves. We'll notify you of the answer."
+            : "Payments you already made stay on your booking, and your balance will follow the new total."}</p>
+          {error && <HavenErrorAlert title="Your change needs attention" body={error} variant="customer" />}
+        </section> : <div className="change-form-fields">
           <p className="change-stay-summary">
             Current stay: {formatStayDate(checkIn)} – {formatStayDate(checkOut)} · {roomType}
           </p>
           <div className="prompt-field">
-            <label htmlFor="change-checkin" className="prompt-label">Requested check-in <span aria-hidden="true">*</span></label>
+            <label htmlFor="change-checkin" className="prompt-label">New check-in <span aria-hidden="true">*</span></label>
             <input
               id="change-checkin"
               type="date"
@@ -239,7 +292,7 @@ export function ReservationActions({
             />
           </div>
           <div className="prompt-field">
-            <label htmlFor="change-checkout" className="prompt-label">Requested check-out <span aria-hidden="true">*</span></label>
+            <label htmlFor="change-checkout" className="prompt-label">New check-out <span aria-hidden="true">*</span></label>
             <input
               id="change-checkout"
               type="date"
@@ -253,10 +306,10 @@ export function ReservationActions({
             <strong>{roomType}:</strong> {dateNote} {hasAlternatives ? "Choose other dates or another room type." : "Choose other dates."}
           </p>}
           <div className="prompt-field">
-            <label htmlFor="change-roomtype" className="prompt-label">Requested room type</label>
+            <label htmlFor="change-roomtype" className="prompt-label">Room type</label>
             <HavenSelect
               id="change-roomtype"
-              ariaLabel="Requested room type"
+              ariaLabel="Room type"
               value={newRoomType}
               onChange={setNewRoomType}
               options={roomTypeOptions}
@@ -288,8 +341,8 @@ export function ReservationActions({
               onChange={(e) => setReason(e.target.value)}
             />
           </div>
-          {error && <HavenErrorAlert title="Change request needs attention" body={error} variant="customer" />}
-        </div>
+          {error && <HavenErrorAlert title="Your change needs attention" body={error} variant="customer" />}
+        </div>}
       </Modal>
     </div>
   );

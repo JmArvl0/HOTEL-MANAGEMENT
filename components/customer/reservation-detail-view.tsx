@@ -15,7 +15,7 @@ import {
   FileText, HelpCircle, Info, ReceiptText, RotateCcw,
 } from "lucide-react";
 import type { AppliedPromo } from "@/lib/promo-codes";
-import { formatPeso } from "@/lib/format";
+import { formatHotelDateTime, formatPeso } from "@/lib/format";
 import { CheckInQr, CheckInQrExpired } from "@/components/customer/check-in-qr";
 import type { CancelGroup } from "@/components/customer/cancel-reservation";
 import { ReservationActions } from "@/components/customer/reservation-actions";
@@ -100,8 +100,6 @@ const friendly = (value: string) =>
   value.replaceAll("_", " ").replace(/^./, (char) => char.toUpperCase());
 const formatStayDate = (value: string) =>
   new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
-const formatStamp = (value: string) =>
-  new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(value));
 
 // Presentation mapping only — database statuses are never renamed for display.
 const CHANGE_STATUS_LABEL: Record<string, string> = {
@@ -253,7 +251,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
               openRequestRow.requestedCheckIn && openRequestRow.requestedCheckOut ? `${formatStayDate(openRequestRow.requestedCheckIn)} – ${formatStayDate(openRequestRow.requestedCheckOut)}` : null,
               openRequestRow.requestedRoomType,
             ].filter(Boolean).join(" · ") || "See request details"}</dd></div>
-            <div><dt>Submitted</dt><dd>{formatStamp(openRequestRow.createdAt)}</dd></div>
+            <div><dt>Submitted</dt><dd>{formatHotelDateTime(openRequestRow.createdAt)}</dd></div>
             <div><dt>Reason</dt><dd>&ldquo;{openRequestRow.reason}&rdquo;</dd></div>
           </dl>
         </section>
@@ -423,7 +421,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {data.charges.map((charge) => (
               <div key={charge.id} className="crd-activity-row">
                 <TimelineDot tone="charge" />
-                <div><b>{charge.description}</b><small>{friendly(charge.category)} · {formatStamp(charge.createdAt)}{charge.status === "reversed" ? " · Reversed" : charge.status === "partially_reversed" ? " · Partially reversed" : ""}</small></div>
+                <div><b>{charge.description}</b><small>{friendly(charge.category)} · {formatHotelDateTime(charge.createdAt)}{charge.status === "reversed" ? " · Reversed" : charge.status === "partially_reversed" ? " · Partially reversed" : ""}</small></div>
                 <span>{formatPeso(charge.amount)}</span>
               </div>
             ))}
@@ -432,7 +430,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {(data.adjustments ?? []).map((adjustment) => (
               <div key={adjustment.id} className="crd-activity-row">
                 <TimelineDot tone="refund" />
-                <div><b>{adjustment.reason}</b><small>{formatStamp(adjustment.createdAt)}</small></div>
+                <div><b>{adjustment.reason}</b><small>{formatHotelDateTime(adjustment.createdAt)}</small></div>
                 <span>{adjustment.direction === "credit" ? "−" : "+"}{formatPeso(adjustment.amount)}</span>
               </div>
             ))}
@@ -441,7 +439,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {data.payments.map((payment) => (
               <div key={payment.id} className="crd-activity-row">
                 <TimelineDot tone="payment" />
-                <div><b>{friendly(payment.purpose)} · {payment.method === "gateway_xendit" ? "Xendit" : friendly(payment.method)}</b><small>{friendly(payment.status)} · {formatStamp(payment.createdAt)}</small></div>
+                <div><b>{friendly(payment.purpose)} · {payment.method === "gateway_xendit" ? "Xendit" : friendly(payment.method)}</b><small>{friendly(payment.status)} · {formatHotelDateTime(payment.createdAt)}</small></div>
                 <span>{formatPeso(payment.amount)}{payment.status === "paid" && payment.purpose !== "refund" && <> · <Link href={`/account/receipts/${payment.id}`}>Receipt</Link></>}</span>
               </div>
             ))}
@@ -450,7 +448,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {data.refunds.map((refund) => (
               <div key={refund.id} className="crd-activity-row">
                 <TimelineDot tone="refund" />
-                <div><b>{refund.reason}</b><small>{REFUND_STATUS_LABEL[refund.status] ?? friendly(refund.status)} · {formatStamp(refund.createdAt)}</small></div>
+                <div><b>{refund.reason}</b><small>{REFUND_STATUS_LABEL[refund.status] ?? friendly(refund.status)} · {formatHotelDateTime(refund.createdAt)}</small></div>
                 <span>{formatPeso(refund.eligibleAmount)}</span>
               </div>
             ))}
@@ -459,7 +457,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
             {changeHistory.map((request) => (
               <div key={request.id} className="crd-activity-row">
                 <TimelineDot tone="change" />
-                <div><b>{request.reason}</b><small>{CHANGE_STATUS_LABEL[request.status] ?? friendly(request.status)} · {formatStamp(request.createdAt)}</small></div>
+                <div><b>{request.reason}</b><small>{CHANGE_STATUS_LABEL[request.status] ?? friendly(request.status)} · {formatHotelDateTime(request.createdAt)}</small></div>
                 <span>—</span>
               </div>
             ))}
