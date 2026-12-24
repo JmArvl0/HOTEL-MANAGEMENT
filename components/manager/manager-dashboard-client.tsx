@@ -239,7 +239,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   // Advisory housekeeping assignment plan for the queue panel.
   const canSeeSuggestions = ["housekeeping", "manager", "owner"].includes(user.role); const [suggestions, setSuggestions] = useState<AssignmentSuggestion[]>([]); const refreshSuggestions = useCallback(async () => { try { const response = await fetchPublic("/api/housekeeping/assignment-suggestions", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body?.data) setSuggestions(body.data.suggestions ?? []); } catch { } }, []); const needsSuggestions = canSeeSuggestions && section === "housekeeping_tasks"; useEffect(() => { if (!needsSuggestions) return; const initial = window.setTimeout(() => refreshSuggestions(), 0); const timer = window.setInterval(refreshSuggestions, 30000); return () => { window.clearTimeout(initial); window.clearInterval(timer); }; }, [needsSuggestions, refreshSuggestions]); // Promise-based dialog bridge — renders the polished in-app dialogs once, then
   // every action below awaits a decision exactly like the old native prompt/confirm.
-  const dialogs = useActionDialogs(); const visibleNav = nav.filter(item => (!item.hidden || isHousekeeping && item.section === "rooms") && allowedSections.includes(item.section));
+  const dialogs = useActionDialogs(); const unconfirmedCharges = useRef(new Map<string, string>()); const visibleNav = nav.filter(item => (!item.hidden || isHousekeeping && item.section === "rooms") && allowedSections.includes(item.section));
   const router = useRouter();
   const [deskSnapshot, setDeskSnapshot] = useState<DeskSnapshot>({});
   const deskRead = useRef(0);
@@ -426,12 +426,13 @@ const required = (message = "This field is required.") => (v: string | number | 
   async function executeException(item: RecordItem): Promise<boolean> { const reservationId = String(item.reservation_id ?? ""); if (!reservationId) { notify("This approval has no linked reservation to check in.", "warning"); return false; } const action = (item.requested_action ?? {}) as Record<string, unknown>; const roomType = typeof action.roomType === "string" && action.roomType ? action.roomType : null; await openArrival({ id: reservationId, guest_name: item.guest_name ?? "Guest" }, roomType); return true; } async function assignRoom(item: RecordItem): Promise<string | undefined> {
     const room = await chooseEligibleRoom(item, "Choose a pre-arrival room assignment:");
     if (!room) return;
-    const reason = (await dialogs.askPrompt({
+    const reason = await dialogs.askPrompt({
       title: "Assign room",
       message: `Pre-assign room ${room} to ${label(item.guest_name)}?`,
       label: "Assignment note (optional)",
       placeholder: "Optional note recorded in the assignment history",
-    })) ?? "";
+    });
+    if (reason === null) return;
     const response = await fetchPublic(`/api/front-desk/reservations/${item.id}/assign`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -477,10 +478,42 @@ const required = (message = "This field is required.") => (v: string | number | 
   } // Extend stay opens the guided dialog: every figure is server-previewed, and a
   // refused normal extension (room conflict) hands off to the stay_extension
   // Manager exception instead of dead-ending.
-  function extendStay(item: RecordItem) { setExtendStayOpen({ reservation: item, transportation: detail?.transportation }); } async function updateGuest(item: RecordItem) { const data = await dialogs.askForm({ title: "Edit stay contact", description: "These details apply to this reservation.", fields: [{ key: "phone", label: "Phone for this stay", type: "tel", defaultValue: String(item.guest_phone ?? detail?.guest?.phone ?? "") }, { key: "expectedArrival", label: "Expected arrival / operational arrival note", type: "text", defaultValue: String(item.expected_arrival ?? "") }, { key: "notes", label: "Operational guest notes / requests", type: "textarea", rows: 4, defaultValue: String(item.special_requests ?? "") }], submitText: "Save details" }); if (!data) return; const phone = String(data.phone); const expectedArrival = String(data.expectedArrival); const notes = String(data.notes); if (!phone && !expectedArrival && !notes) return; const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/guest`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ phone: phone || undefined, expectedArrival: expectedArrival || undefined, notes: notes || undefined }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to update guest information.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Guest operational information updated and audited."); await viewReservation(item); } async function routeRequest(item: RecordItem) { const data = await dialogs.askForm({ title: "Route guest request", description: "Log and route a guest need to the responsible hotel team.", fields: [{ key: "department", label: "Route to", type: "select", required: true, defaultValue: "front_desk", options: options("front_desk", "housekeeping", "maintenance"), validation: required("Choose a department.") }, { key: "description", label: "Describe the guest request", type: "textarea", required: true, validation: required("Describe the guest request.") }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: options("normal", "high", "urgent"), validation: required("Choose a priority.") }], submitText: "Route request" }); if (!data) return; const department = String(data.department); const description = String(data.description); const priority = String(data.priority); const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/requests`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ department, description, priority }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to route request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Request routed to ${label(department)}.`); await viewReservation(item); } // Verify opens a preview modal (PaymentRecordDialog) so staff can
+  function extendStay(item: RecordItem) { setExtendStayOpen({ reservation: item, transportation: detail?.transportation }); } async function updateGuest(item: RecordItem) {
+    const saved = { phone: String(item.guest_phone ?? ""), expectedArrival: String(item.expected_arrival ?? ""), notes: String(item.special_requests ?? "") };
+    const data = await dialogs.askForm({ title: "Edit stay contact", description: "These details apply to this reservation. Leave a field empty to clear it.", fields: [{ key: "phone", label: "Phone for this stay", type: "tel", defaultValue: saved.phone, placeholder: String(detail?.guest?.phone ?? "") }, { key: "expectedArrival", label: "Expected arrival / operational arrival note", type: "text", defaultValue: saved.expectedArrival }, { key: "notes", label: "Operational guest notes / requests", type: "textarea", rows: 4, defaultValue: saved.notes }], submitText: "Save details",
+      submit: async values => {
+        // Only what changed is sent. An empty value clears the saved one.
+        const changes = Object.fromEntries((Object.keys(saved) as (keyof typeof saved)[]).filter(key => String(values[key]).trim() !== saved[key].trim()).map(key => [key, String(values[key]).trim()]));
+        if (!Object.keys(changes).length) return "Nothing has changed yet.";
+        const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/guest`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(changes) });
+        const body = await readResponse(res);
+        if (!res.ok) return body.error ?? "Unable to update guest information.";
+      } });
+    if (!data) return;
+    notify("Stay contact details updated.");
+    await viewReservation(item);
+  } async function routeRequest(item: RecordItem) { const data = await dialogs.askForm({ title: "Route guest request", description: "Log and route a guest need to the responsible hotel team.", fields: [{ key: "department", label: "Route to", type: "select", required: true, defaultValue: "front_desk", options: options("front_desk", "housekeeping", "maintenance"), validation: required("Choose a department.") }, { key: "description", label: "Describe the guest request", type: "textarea", required: true, validation: required("Describe the guest request.") }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: options("normal", "high", "urgent"), validation: required("Choose a priority.") }], submitText: "Route request" }); if (!data) return; const department = String(data.department); const description = String(data.description); const priority = String(data.priority); const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/requests`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ department, description, priority }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to route request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Request routed to ${label(department)}.`); await viewReservation(item); } // Verify opens a preview modal (PaymentRecordDialog) so staff can
   // cross-reference the submitted proof against the reservation before
   // deciding — it never approves straight from the table row.
-  async function collectPayment(item: RecordItem, group?: BookingGroup) { setPaymentGroup(group); setPaymentTarget(item); } async function postCharge(item: RecordItem) { const data = await dialogs.askForm({ title: "Post folio charge", description: "Add a charge to the guest folio. Folio corrections are Manager or Owner adjustments, not charges.", fields: [{ key: "description", label: "Charge description", type: "text", required: true, validation: required("Describe the charge.") }, { key: "category", label: "Category", type: "select", required: true, defaultValue: "incidental", options: options("incidental", "room_service", "laundry", "minibar", "extension"), validation: required("Choose a supported folio category.") }, { key: "amount", label: "Charge amount (PHP)", type: "number", required: true, min: 0.01, step: 0.01, validation: positive("Enter a charge amount greater than zero.") }], submitText: "Post charge" }); if (!data) return; const description = String(data.description); const category = String(data.category); const amount = Number(data.amount); const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/charge`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ description, category, amount, idempotencyKey: crypto.randomUUID() }) }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to post charge.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Charge posted to the folio."); await viewReservation(item); await load(true); }
+  async function collectPayment(item: RecordItem, group?: BookingGroup) { setPaymentGroup(group); setPaymentTarget(item); } async function postCharge(item: RecordItem) {
+    let key: string | undefined;
+    const data = await dialogs.askForm({ title: "Post folio charge", description: "Add a charge to the guest folio. Folio corrections are Manager or Owner adjustments, not charges.", fields: [{ key: "description", label: "Charge description", type: "text", required: true, validation: required("Describe the charge.") }, { key: "category", label: "Category", type: "select", required: true, defaultValue: "incidental", options: options("incidental", "room_service", "laundry", "minibar", "extension"), validation: required("Choose a supported folio category.") }, { key: "amount", label: "Charge amount (PHP)", type: "number", required: true, min: 0.01, step: 0.01, validation: positive("Enter a charge amount greater than zero.") }], submitText: "Post charge",
+      submit: async values => {
+        const charge = { description: String(values.description).trim(), category: String(values.category), amount: Number(values.amount) };
+        // One key for this dialog, kept for the same details after an unconfirmed result, so a retry cannot post twice.
+        const details = JSON.stringify([item.id, charge]);
+        key ??= unconfirmedCharges.current.get(details) ?? crypto.randomUUID();
+        const res = await fetchPublic(`/api/front-desk/reservations/${item.id}/charge`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...charge, idempotencyKey: key }) });
+        const body = await readResponse(res);
+        if (res.ok) { unconfirmedCharges.current.delete(details); return; }
+        if (body.outcome === "unknown") unconfirmedCharges.current.set(details, key);
+        return body.error ?? "Unable to post charge.";
+      } });
+    if (!data) return;
+    notify("Charge posted to the folio.");
+    await viewReservation(item);
+    await load(true);
+  }
   function notifyDeparture(outcome: RecordItem) {
     const room = outcome.roomNumber ? `Room ${outcome.roomNumber}` : "The room";
     const turnover = outcome.housekeepingTaskId ? `${room} turnover is recorded.` : "Check the Housekeeping queue for turnover.";

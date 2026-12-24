@@ -29,7 +29,8 @@ export interface FormField {
 
 export interface FormDialogProps extends Omit<ModalProps, "children" | "footer"> {
   fields: FormField[];
-  onSubmit: (data: Record<string, string | number | boolean>) => void | Promise<void>;
+  /** Return a message to keep the form open with everything typed still in it. */
+  onSubmit: (data: Record<string, string | number | boolean>) => void | string | Promise<void | string>;
   submitText?: string;
   cancelText?: string;
   loading?: boolean;
@@ -66,7 +67,7 @@ export function FormDialog({
   onSubmit,
   submitText = "Submit",
   cancelText = "Cancel",
-  loading = false,
+  loading: saving = false,
   initialData = EMPTY_VALUES,
   validateOnBlur = true,
   validateOnChange = false,
@@ -86,6 +87,10 @@ export function FormDialog({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState("");
+  const loading = saving || busy;
+  const close = () => { if (!busy) onClose(); };
   const firstErrorRef = useRef<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null>(null);
   const prevOpenRef = useRef(false);
 
@@ -95,6 +100,7 @@ export function FormDialog({
       setErrors({});
       setTouched({});
       setSubmitted(false);
+      setFailure("");
       setTimeout(() => {
         const firstField = formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
           "input, select, textarea"
@@ -159,10 +165,18 @@ export function FormDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (loading) return;
     setSubmitted(true);
     if (!validateAll()) return;
     setErrors({});
-    await onSubmit(values);
+    setFailure("");
+    setBusy(true);
+    try {
+      const message = await onSubmit(values);
+      if (message) { setFailure(message); return; }
+    } finally {
+      setBusy(false);
+    }
     onClose();
   };
 
@@ -173,7 +187,7 @@ export function FormDialog({
   return (
     <Modal
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={close}
       title={title}
       description={description}
       size={size}
@@ -186,7 +200,7 @@ export function FormDialog({
       initialFocusRef={formRef as unknown as React.RefObject<HTMLElement>}
       footer={
         <div className="form-actions">
-          <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>{cancelText}</button>
+          <button type="button" className="btn btn-soft" onClick={close} disabled={loading}>{cancelText}</button>
           <button type="submit" form={formId} className="btn btn-accent" disabled={loading}>
             {loading ? "Submitting…" : submitText}
           </button>
@@ -335,6 +349,7 @@ export function FormDialog({
             )}
           </div>
         ))}
+        {failure && <p className="form-error" role="alert">{failure}</p>}
       </form>
     </Modal>
   );
