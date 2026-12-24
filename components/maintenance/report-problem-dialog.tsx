@@ -15,8 +15,8 @@ const KINDS = [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air c
 const LEVELS = [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["urgent", "Urgent"], ["critical", "Critical"]] as const;
 
 /** Reports a problem in a room or in another place, such as the lobby. Only a room report can block a room. */
-export function ReportProblemDialog({ role, onClose, onSaved }: { role: Role; onClose: () => void; onSaved: (place: string) => void }) {
-  const [where, setWhere] = useState<"room" | "place">("room"), [room, setRoom] = useState(""), [place, setPlace] = useState("");
+export function ReportProblemDialog({ role, start = "room", onClose, onSaved }: { role: Role; start?: "room" | "place"; onClose: () => void; onSaved: (place: string) => void }) {
+  const [where, setWhere] = useState<"room" | "place">(start), [room, setRoom] = useState(""), [place, setPlace] = useState("");
   const [text, setText] = useState(""), [kind, setKind] = useState("General"), [level, setLevel] = useState("normal");
   const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const form = useRef<HTMLFormElement>(null);

@@ -1984,7 +1984,8 @@ Work orders: `open → assigned → in_progress → resolved → completed`, plu
 room number. A report for a room still needs one. "Report a problem" (`components/maintenance/report-problem-dialog.tsx`) asks
 "A room" or "Another place". A place needs a name, which is saved in `target_label` and shown in the Maintenance list and the
 work order. It never blocks a room. A room number typed as a place is refused, so a serious room problem cannot miss the block.
-Maintenance opens the form in Haven Repairs and Front Desk in Haven Today, both through `POST /api/maintenance/orders`.
+Maintenance opens the form in Haven Repairs, Front Desk in Haven Today, and Housekeeping with "Report another place" on its home,
+all through `POST /api/maintenance/orders`. Housekeeping needs no task for it (migration `20261224010000`).
 
 **Serious problems block at once** (migration `20261223040000`): a report on a
 room with priority `high`, `urgent` or `critical`, or an open report raised to one of them, sets

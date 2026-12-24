@@ -53,8 +53,10 @@ async function post(url: string, body: Record<string, unknown>) {
 }
 
 /** Housekeeping's home: the one room to do now, then which rooms must be ready before a guest arrives. */
-export default function HousekeepingHome({ userId, staffName, onOpenTasks, onScan, onChanged }: {
+export default function HousekeepingHome({ userId, staffName, onOpenTasks, onScan, onReport, onChanged }: {
   userId: string; staffName?: string | null; onOpenTasks: (room?: string) => void; onScan: () => void;
+  /** Reports a problem that is not in one of my rooms, such as the lobby. */
+  onReport?: () => void;
   /** Lets the dashboard refresh its own counts after a step is saved. */
   onChanged?: () => void;
 }) {
@@ -126,7 +128,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
   const heading = useFollow(!tasks.data ? "" : current?.id ?? "clear");
   const first = staffName?.trim().split(/\s+/)[0];
   const title = (count?: ReactNode) => <header className="shift-top"><div><h1>{race.length ? `${ready} of ${race.length} arriving rooms ready` : !tasks.data || current ? "Your rooms today" : `All done${first ? `, ${first}` : ""}`}</h1>{count}</div>
-    <div className="shift-links"><button type="button" className="shift-btn" onClick={onScan}><QrCode size={17} aria-hidden />Scan QR</button><button type="button" className="shift-btn" onClick={() => onOpenTasks("")}><List size={17} aria-hidden />All tasks</button></div></header>;
+    <div className="shift-links"><button type="button" className="shift-btn" onClick={onScan}><QrCode size={17} aria-hidden />Scan QR</button><button type="button" className="shift-btn" onClick={() => onOpenTasks("")}><List size={17} aria-hidden />All tasks</button>{onReport && <button type="button" className="shift-btn" onClick={onReport}><Wrench size={17} aria-hidden />Report another place</button>}</div></header>;
   if (!tasks.data) return <div className="shift-kit hk-home">{title()}{tasks.failed
     ? <Stale text="Your rooms could not be loaded." retry={() => void reload()} /> : <div role="status" aria-label="Loading your rooms"><HavenSkeletonCard hasHeader /></div>}</div>;
 

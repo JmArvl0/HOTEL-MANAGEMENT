@@ -1,4 +1,5 @@
-// Behaviour checks for 20261223060000_report_problem_without_room.sql.
+// Behaviour checks for 20261223060000_report_problem_without_room.sql and
+// 20261224010000_housekeeping_reports_any_place.sql.
 // Loopback-only: uses hotel-db-test-helpers (127.0.0.1:55432), never .env or a remote project.
 // First run scripts/backend-remediation-db-test.mjs so the template holds every migration.
 import assert from "node:assert/strict";
@@ -54,6 +55,28 @@ try {
     await assert.rejects(report({ p_target_type: "room", p_target_label: null }), /maintenance_orders_room_number_required/);
     await assert.rejects(report({ p_target_type: "room", p_room_id: "no-such-room" }), /ROOM_NOT_FOUND/);
     assert.equal((await order(await report({ p_target_type: "room", p_room_id: f.rooms[0].id }))).room_number, f.rooms[0].number);
+  });
+
+  await test("Housekeeping can report a place, and a serious place never blocks a room", async () => {
+    const p_staff_user_id = f.users.housekeeping, before = await db.query("select id,status from rooms order by id");
+    for (const p_priority of ["high", "urgent", "critical"]) {
+      const saved = await order(await report({ p_staff_user_id, p_priority }));
+      assert.deepEqual([saved.room_id, saved.target_label, saved.serviceability_impact, saved.reported_by], [null, "Lobby", "serviceable", p_staff_user_id]);
+    }
+    assert.deepEqual((await db.query("select id,status from rooms order by id")).rows, before.rows);
+  });
+
+  await test("a serious room report from Housekeeping still blocks the room at once", async () => {
+    const saved = await order(await report({ p_staff_user_id: f.users.housekeeping, p_target_type: "room", p_room_id: f.rooms[0].number, p_target_label: null, p_priority: "high" }));
+    assert.deepEqual([saved.room_id, saved.serviceability_impact], [f.rooms[0].id, "blocked"]);
+    assert.equal((await row("select status from rooms where id=$1", [f.rooms[0].id])).status, "maintenance");
+  });
+
+  await test("other roles still cannot report, and only the server can call it", async () => {
+    const others = (await db.query("select id,role from user_accounts where role not in ('front_desk','housekeeping','maintenance') and active")).rows;
+    assert.ok(others.some(user => user.role === "manager"));
+    for (const user of others) await assert.rejects(report({ p_staff_user_id: user.id }), /MAINTENANCE_REPORT_FORBIDDEN/);
+    assert.deepEqual(await row("select has_function_privilege('anon',oid,'execute') a, has_function_privilege('authenticated',oid,'execute') b, has_function_privilege('service_role',oid,'execute') c from pg_proc where proname='maintenance_create_work_order'"), { a: false, b: false, c: true });
   });
 } finally { await suite.close(); }
 console.log(`${passed} passed, ${failed} failed`);

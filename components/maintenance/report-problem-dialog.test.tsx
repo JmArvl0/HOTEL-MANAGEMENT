@@ -25,6 +25,11 @@ it("sends a named place without a room, and never says a room is blocked", async
   expect(posts[0]).toMatchObject({ targetType: "facility", roomId: null, targetLabel: "Lobby", priority: "urgent", description: "Water on the floor" });
 });
 
+it("can start on another place", () => {
+  render(<ReportProblemDialog role="housekeeping" start="place" onClose={vi.fn()} onSaved={onSaved} />);
+  expect(screen.getByLabelText("Name of the place", { exact: false })).toBeTruthy();
+});
+
 it("sends a room and says when it is blocked", async () => {
   show("maintenance");
   type("Room number", "Room 305"); type("What is wrong?", "No light");

@@ -7,7 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { namesRoom } from "@/lib/repairs";
 import { supabase } from "@/lib/supabase";
 
-const allowed = new Set(["front_desk", "maintenance"]);
+const allowed = new Set(["front_desk", "housekeeping", "maintenance"]);
 const schema = z.object({
   roomId: z.string().trim().max(40).optional().nullable(),
   targetType: z.enum(["room", "equipment", "facility"]).default("room"),

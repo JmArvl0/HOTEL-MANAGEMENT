@@ -25,7 +25,7 @@ it.each([
   expect(state.rpc).not.toHaveBeenCalled();
 });
 
-it.each([["front_desk", 201], ["maintenance", 201], ["manager", 403], ["accounting", 403], ["guest", 403]])("answers %s with %i", async (role, status) => {
+it.each([["front_desk", 201], ["housekeeping", 201], ["maintenance", 201], ["manager", 403], ["accounting", 403], ["guest", 403]])("answers %s with %i", async (role, status) => {
   state.role = role;
   expect((await send(lobby)).status).toBe(status);
 });
