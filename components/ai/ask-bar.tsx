@@ -1,24 +1,17 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowUp, Banknote, BedDouble, Bell, BellOff, Car, ClipboardCheck, Clock, KeyRound, LogOut, Package, Repeat, RotateCcw, Send, ShieldAlert, Sparkles, SprayCan, StickyNote, Tag, TrendingUp, UserCheck, Wrench, X } from "lucide-react";
+import { ArrowUp, Sparkles, X } from "lucide-react";
 import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
 import AiMarkdown from "@/components/manager/ai-markdown";
 import { ASK_ANSWER_MAX, ASK_QUESTION_MAX, ASK_RECORDS } from "@/lib/ai/ask";
-import type { AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
+import type { Attention, AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
 import { firstTimeThisLogin, useAttention } from "./use-attention";
 import { ActionButtons, ReportCard } from "./confirm-action";
 import "./ask-bar.css";
 
-const ICONS: Record<string, React.ElementType> = {
-  cash: Banknote, refunds: RotateCcw, rates: Tag, offers: Tag, approvals: ClipboardCheck, rooms: BedDouble, inspect: ClipboardCheck, requests: Bell, repairs: Wrench, cleaning: SprayCan, supplies: Package,
-  replace: Repeat, checkout: LogOut, alert: ShieldAlert, arrivals: BedDouble, rides: Car, "new-rides": Car, "own-requests": Bell, balances: Banknote, drawer: Banknote, late: Clock, handover: StickyNote,
-  "my-arrivals": SprayCan, "sent-back": RotateCcw, "my-requests": Bell, "free-arrivals": BedDouble, "my-rooms": SprayCan, "free-rooms": BedDouble, later: BellOff,
-  "repair-arrivals": Wrench, "repair-urgent": ShieldAlert, "repair-mine": Wrench, "repair-close": ClipboardCheck, "repair-waiting": Clock, "repair-free": Wrench, service: ClipboardCheck, repeats: Repeat,
-  messages: Send, recovery: UserCheck, forecast: TrendingUp, "sign-ins": KeyRound,
-};
 const SUGGESTIONS: Record<AttentionRole, string[]> = {
   owner: ["How is revenue this month?", "How busy is the next week?", "How accurate are the forecasts?"],
   manager: ["What should I do first?", "How much cleaning is there tomorrow?", "Which supplies will run short?"],
@@ -27,8 +20,10 @@ const SUGGESTIONS: Record<AttentionRole, string[]> = {
   maintenance: ["Which repair should I do next?", "Which repairs affect guests today?", "Which rooms keep having the same problem?"],
   admin: ["What should I check first?", "Are all connections working?", "How many accounts need attention?"],
 };
-/** The login summary stays short. The rest is in the conversation. */
-const SUMMARY_MAX = 5;
+/** The first message stays short. "See more" shows the rest. */
+const FIRST_ITEMS = 3;
+/** Suggested questions under the newest message. */
+const MAX_SUGGESTIONS = 2;
 /** Below this header width the bar becomes an icon and the conversation fills the screen. */
 const COMPACT_WIDTH = 700;
 
@@ -41,19 +36,26 @@ const hello = () => {
 const heading = (count: number) => count === 1 ? "1 thing needs you today" : `${count} things need you today`;
 const asTurn = ({ fact, context, next, at }: AttentionItem): Answer => ({ question: `Tell me about this: ${fact}`, text: `${fact}. ${context}. ${next}`.slice(0, ASK_ANSWER_MAX), read: [], failed: [], at });
 
-function Todo({ items, isOpened, onPick }: { items: AttentionItem[]; isOpened: (item: AttentionItem) => boolean; onPick: (item: AttentionItem) => void }) {
-  return <ul className="ab-todo">{items.map(item => {
-    const Icon = ICONS[item.id] ?? Bell, opened = isOpened(item);
-    return <li key={item.id}><button type="button" data-tone={item.tone} data-opened={opened || undefined} onClick={() => onPick(item)}>
-      <i aria-hidden="true"><Icon size={20} /></i><span><b>{item.fact}</b><span>{item.context}</span></span><em>{item.verb}</em>
-      {!opened && <span className="sr-only">New</span>}</button></li>;
-  })}</ul>;
-}
-
 /** What HAVEN AI says, on the left with its mark. Buttons go under the bubble, like quick replies. */
 function Says({ children, below, note, ai }: { children: ReactNode; below?: ReactNode; note?: string; ai?: boolean }) {
   return <div className="ab-says"><span className="ab-mark" aria-hidden="true"><Sparkles size={14} /></span>
     <div><div className="ab-bubble">{children}</div>{below}{(ai || note) && <small>{ai && <span className="ab-ai" title="Written by AI">AI</span>}{note}</small>}</div></div>;
+}
+
+/** The first message: what needs the person, with the items as quick replies. It is fixed text with live records, so it is instant and exact. */
+function FirstMessage({ data, items, all, isOpened, onPick, onMore, onRetry }: { data: Attention | null | undefined; items: AttentionItem[]; all: boolean; isOpened: (item: AttentionItem) => boolean; onPick: (item: AttentionItem) => void; onMore: () => void; onRetry: () => void }) {
+  const missed = data?.missed ?? [], shown = all ? items : items.slice(0, FIRST_ITEMS), rest = items.length - shown.length;
+  const retry = <button type="button" className="ab-text" onClick={onRetry}>Try again</button>;
+  const below = items.length > 0 && <ul className="ab-picks">{shown.map(item => {
+    const opened = isOpened(item);
+    return <li key={item.id}><button type="button" data-tone={item.tone} data-opened={opened || undefined} onClick={() => onPick(item)}>{item.fact}{!opened && <span className="sr-only"> (new)</span>}</button></li>;
+  })}{rest > 0 && <li><button type="button" className="ab-more" onClick={onMore}>See {rest} more</button></li>}</ul>;
+  return <Says below={below}><p>{hello()}</p>
+    <h2>{data === undefined ? "Checking what needs you" : data === null ? "Your list could not be checked" : items.length ? heading(items.length) : missed.length ? "Nothing found in the records that were read" : "Nothing needs you right now"}</h2>
+    {items.length > 1 && <p>Start with this: <b>{items[0].fact}</b>. {items[0].context}.</p>}
+    {items.length === 1 && <p>{items[0].context}.</p>}
+    {data === null && <p>HAVEN could not read the records. This does not mean all is clear. {retry}</p>}
+    {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. {retry}</p>}</Says>;
 }
 
 function AskForm({ field, value, busy, placeholder, onType, onSend, className }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; placeholder: string; onType: (value: string) => void; onSend: () => void; className: string }) {
@@ -69,7 +71,7 @@ function AskForm({ field, value, busy, placeholder, onType, onSend, className }:
  */
 export default function AskBar({ role, userId, login, page, pageName, onOpen, onSaved }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void; /** After a step was confirmed here. */ onSaved?: () => void }) {
   const attention = useAttention(userId, page);
-  const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false);
+  const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false), [all, setAll] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
   const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
   const { data, items, hasNew } = attention;
@@ -174,8 +176,8 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
 
   const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));
   // After an item, its own buttons are the next step.
-  const suggestions = pending || log.at(-1)?.kind === "item" ? [] : SUGGESTIONS[role].filter(question => !asked.has(question));
-  const missed = data?.missed ?? [];
+  const suggestions = pending || log.at(-1)?.kind === "item" ? [] : SUGGESTIONS[role].filter(question => !asked.has(question)).slice(0, MAX_SUGGESTIONS);
+  const first = (onMore: () => void) => <FirstMessage data={data} items={items} all={all} isOpened={attention.isOpened} onPick={pick} onMore={onMore} onRetry={attention.refresh} />;
   const mark = <span className="ab-mark" data-new={(hasNew && !open) || undefined}><Sparkles size={18} aria-hidden="true" /></span>;
   const label = open ? "Close HAVEN AI" : hasNew ? `Open HAVEN AI. ${heading(waiting)}` : "Open HAVEN AI";
 
@@ -189,16 +191,11 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
         {open ? <p className="ab-title">HAVEN AI<button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button></p>
           : <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="How can I help you?" onType={value => { setText(value); show(); }} onSend={() => void ask(text)} />}</div>}
     {greeting && !open && waiting > 0 && <section className="ab-panel ab-greeting" role="status" aria-label="HAVEN AI summary">
-      <header><h2>{heading(waiting)}</h2><button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></header>
-      <Todo items={items.slice(0, SUMMARY_MAX)} isOpened={attention.isOpened} onPick={pick} />
-      {waiting > SUMMARY_MAX && <button type="button" className="ab-text" onClick={show}>See {waiting - SUMMARY_MAX} more</button>}</section>}
+      {first(() => { setAll(true); show(); })}
+      <button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></section>}
     {open && <section className="ab-panel ab-talk" aria-label="HAVEN AI">
       <div ref={talk} className="ab-log" aria-live="polite" tabIndex={0} role="group" aria-label="Conversation">
-        <Says><p>{hello()}</p>
-          <h2>{data === undefined ? "Checking what needs you" : data === null ? "Your list could not be checked" : waiting ? heading(waiting) : missed.length ? "Nothing found in the records that were read" : "Nothing needs you right now"}</h2>
-          <Todo items={items} isOpened={attention.isOpened} onPick={pick} />
-          {data === null && <p>HAVEN could not read the records. This does not mean all is clear. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}
-          {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. <button type="button" className="ab-text" onClick={attention.refresh}>Try again</button></p>}</Says>
+        {first(() => setAll(true))}
         {log.map((entry, index) => <article key={entry.id} ref={!pending && index === log.length - 1 ? last : undefined}>
           <p className="ab-question">{entry.kind === "item" ? `Help me with this: ${entry.item.fact}` : entry.kind === "answer" ? entry.answer.question : entry.question}</p>
           {entry.kind === "item" ? itemEntry(entry) : entry.kind === "answer" ? answerEntry(entry)

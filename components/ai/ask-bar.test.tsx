@@ -38,6 +38,18 @@ it("shows the summary once for each sign-in", async () => {
   await summary();
 });
 
+it("starts with one short message, and shows the rest when asked", async () => {
+  list = { items: [cash, rate, item("a", "Third"), item("b", "Fourth"), item("c", "Fifth")], missed: [], at };
+  show();
+  const first = within(await summary());
+  expect(first.getByText(/Start with this/).textContent).toBe("Start with this: ₱500 short. Yesterday's cash shift.");
+  expect(first.queryByRole("button", { name: /Fourth/ })).toBeNull();
+  fireEvent.click(first.getByRole("button", { name: "See 2 more" }));
+  const talk = within(screen.getByRole("region", { name: "HAVEN AI" }));
+  for (const name of [/₱500 short/, /Fourth/, /Fifth/]) expect(talk.getByRole("button", { name })).toBeTruthy();
+  expect(talk.queryByRole("button", { name: /See/ })).toBeNull();
+});
+
 it("closes the summary and the conversation when another page opens, and keeps the red dot", async () => {
   const view = show();
   await summary();

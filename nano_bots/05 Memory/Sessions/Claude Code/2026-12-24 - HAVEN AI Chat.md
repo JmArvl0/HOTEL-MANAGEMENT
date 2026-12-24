@@ -12,6 +12,7 @@ The list, answers and report card worked with real records. Nothing was saved. F
 
 ## Work
 - `components/ai/ask-bar.tsx` and `.css`: chat bubbles, the text box under the conversation, a typing bubble, one note about AI mistakes.
+- Login pop-up: the user asked for the notifications as the first chat message, so the list card is now `FirstMessage`, shared with the chat. It is fixed text, not Gemini.
 - `lib/ai/prompts.ts`: `HAVEN_CHAT_PROMPT`, the same rules without FACT and RECOMMENDATION labels. Other AI features keep the labels.
 - `app/api/ai/ask/route.ts`: checks room numbers and asks again once. No room numbers in the prompt examples.
 - `lib/ai/actions.ts`: `shown`, a button text for the screen only, because it can hold what a guest asked for.

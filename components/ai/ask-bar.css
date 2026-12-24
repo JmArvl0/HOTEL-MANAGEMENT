@@ -38,21 +38,10 @@
 /* A narrow bar still gets a conversation that is wide enough to read. */
 .ab:not([data-compact]) .ab-panel{--ab-w:max(100%,460px);width:var(--ab-w);left:calc((100% - var(--ab-w))/2);top:calc(100% + 16px)}
 @keyframes ab-drop{from{transform:translateY(-8px) scale(.985);opacity:0}}
-.ab-greeting{padding:12px}
-.ab-greeting>header{display:flex;align-items:center;justify-content:space-between;padding-left:10px}
+.ab-greeting{padding:18px 56px 18px 18px}
+.ab-greeting>.ab-close{position:absolute;top:8px;right:8px}
 .app-shell .app-header .ab h2{font-size:18px;font-weight:600;line-height:1.35;color:var(--ab-ink)}
-.ab-greeting>.ab-text{margin:4px 0 4px 10px}
 
-.app-shell .app-header .ab ul.ab-todo{list-style:none;padding:0}
-.ab-todo button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;width:100%;text-align:left;border:0;background:none;padding:9px 10px;border-radius:16px}
-.ab-todo i{display:grid;place-items:center;width:44px;height:44px;border-radius:14px}
-.ab-todo b{display:block;font-size:16px;font-weight:600;line-height:1.35}
-.ab-todo span>span{display:block;font-size:14px;line-height:1.4;color:var(--ab-mute)}
-.ab-todo em{font-style:normal;font-size:13px;font-weight:600;padding:3px 10px;border-radius:20px;white-space:nowrap}
-.ab-todo [data-tone=bad] :is(i,em){color:var(--ab-bad);background:var(--ab-bad-bg)}
-.ab-todo [data-tone=warn] :is(i,em){color:var(--ab-warn);background:var(--ab-warn-bg)}
-.ab-todo [data-tone=watch] :is(i,em){color:var(--ab-watch);background:var(--ab-watch-bg)}
-.ab-todo [data-opened] b{font-weight:400;color:var(--ab-mute)}
 
 .ab-talk{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(100dvh - 96px)}
 .ab-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:18px;padding:18px 20px 20px}
@@ -77,23 +66,26 @@
 .ab-bubble{display:grid;gap:10px;max-width:100%;padding:11px 16px;border-radius:5px 20px 20px 20px;background:var(--ab-soft);overflow-wrap:anywhere}
 .app-shell .app-header .ab .ab-bubble :is(h2,h3,h4){font-size:15px;font-weight:600;line-height:1.5}
 .app-shell .app-header .ab .ab-bubble>p+h2{margin-top:-10px}
-.ab-bubble:has(>.ab-todo){width:100%}
-.app-shell .app-header .ab .ab-bubble>.ab-todo{margin:0 -8px -3px}
-.ab-bubble .ab-todo button{grid-template-columns:36px minmax(0,1fr) auto;gap:12px;padding:8px}
-.ab-bubble .ab-todo i{width:36px;height:36px;border-radius:12px}.ab-bubble .ab-todo b{font-size:15px}
 .ab-says>div>:is(.ab-confirm,.ab-done){width:100%}
 .ab-says>div>small{padding-left:4px}
 .ab-ai{margin-right:7px;padding:1px 6px;border:1px solid var(--ab-line);border-radius:6px;font-size:12px;font-weight:600}
 .ab-log article{display:grid;gap:14px;scroll-margin-top:24px}
 .app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:9px 16px;border-radius:20px 20px 5px 20px;overflow-wrap:anywhere}
-.app-shell .app-header .ab .ab-bubble :is(ul,ol):not(.ab-todo){padding-left:20px;display:grid;gap:4px}
-.app-shell .app-header .ab .ab-bubble ul:not(.ab-todo){list-style:disc}.app-shell .app-header .ab .ab-bubble ol{list-style:decimal}
+.app-shell .app-header .ab .ab-bubble :is(ul,ol){padding-left:20px;display:grid;gap:4px}
+.app-shell .app-header .ab .ab-bubble ul{list-style:disc}.app-shell .app-header .ab .ab-bubble ol{list-style:decimal}
 .ab-bubble:has(>dl){width:100%}
 .ab-bubble dl>div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-top:1px solid var(--ab-line)}
 .ab-bubble dl>div:last-child{border-bottom:1px solid var(--ab-line)}
 .ab-bubble dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
-.ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
-.ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-size:14px;font-weight:500}
+.ab-actions,.ab-suggest,.app-shell .app-header .ab .ab-picks{display:flex;flex-wrap:wrap;gap:8px}
+.app-shell .app-header .ab .ab-picks{list-style:none;padding:0}
+.ab :is(.ab-actions,.ab-suggest,.ab-picks) button{min-height:44px;padding:8px 16px;border:1px solid var(--ab-line);border-radius:22px;background:var(--ab-card);font-size:14px;font-weight:500}
+/* The dot shows how urgent an item is. Opened items turn quiet but stay. */
+.ab .ab-picks button{text-align:left}
+.ab-picks [data-tone]::before{content:"";display:inline-block;width:8px;height:8px;margin-right:9px;border-radius:50%;background:var(--ab-bad);vertical-align:1px}
+.ab-picks [data-tone=warn]::before{background:var(--ab-warn)}.ab-picks [data-tone=watch]::before{background:var(--ab-watch)}
+.ab-picks [data-opened]{color:var(--ab-mute)}.ab-picks [data-opened]::before{opacity:.4}
+.ab .ab-picks .ab-more{color:var(--ab-teal);font-weight:600}
 .ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
 /* What the person confirms, and the report they check before it is sent. */
 .ab-suggest{justify-content:flex-end}
@@ -110,7 +102,7 @@
 .ab .ab-actions button:disabled{opacity:.55;cursor:default}
 .app-shell .app-header .ab .ab-done{display:flex;gap:8px;font-weight:500}.ab-done svg{flex:none;margin-top:2px;color:var(--ab-teal)}
 .ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
-@media(hover:hover){.ab-todo button:hover{background:var(--st-bg-page)}.ab-suggest button:hover,.ab-actions button:hover{border-color:var(--ab-teal)}.ab-send:hover,.ab-close:hover{color:var(--ab-ink)}}
+@media(hover:hover){.ab :is(.ab-suggest,.ab-actions,.ab-picks) button:hover{border-color:var(--ab-teal)}.ab-send:hover,.ab-close:hover{color:var(--ab-ink)}}
 .app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;height:24px}
 .ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s}
 @keyframes ab-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
@@ -125,7 +117,5 @@
 @media(max-width:1240px){.front-desk-shell .app-header .profile-menu-btn>:is(span,svg){display:none}}
 @media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
 .ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-/* On a phone the colors and words are enough. The icons would squeeze the text. */
-@media(max-width:480px){.ab-todo button{gap:12px}.ab-bubble .ab-todo button{grid-template-columns:minmax(0,1fr) auto}.ab-bubble .ab-todo i{display:none}}
 @media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i{animation:none}}
 @media print{.ab{display:none}}
