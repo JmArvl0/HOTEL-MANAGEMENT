@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { namesRoom } from "@/lib/repairs";
 import { supabase } from "@/lib/supabase";
 
 const allowed = new Set(["front_desk", "maintenance"]);
@@ -19,6 +20,12 @@ const schema = z.object({
   sourceType: z.string().trim().max(40).default("manual"),
   sourceId: z.string().trim().max(120).optional().nullable(),
   idempotencyKey: z.string().uuid().default(() => crypto.randomUUID()),
+}).superRefine((value, context) => {
+  const refuse = (path: string, message: string) => context.addIssue({ code: "custom", path: [path], message });
+  if (value.targetType === "room") { if (!value.roomId) refuse("roomId", "Choose a room."); return; }
+  if (value.roomId) refuse("roomId", "Report a problem in a room as a room.");
+  if (!value.targetLabel) refuse("targetLabel", "Enter the name of the place.");
+  else if (namesRoom(value.targetLabel)) refuse("targetLabel", "This is a room. Report it as a room.");
 });
 
 export async function POST(request: Request) {
