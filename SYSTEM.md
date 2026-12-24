@@ -3317,7 +3317,7 @@ search and Ctrl K stay.
 - **It is a chat (branch `haven-ai-chat`, not merged).** HAVEN AI writes plain text on the left, the person has a bubble on the right, and the text box is under the
   conversation. The header field moves there when it opens. Answers use `HAVEN_CHAT_PROMPT`: short sentences without headings or labels.
   Answers from Gemini carry a small "AI" label. Replies to a list item are fixed text with live records, so they have none.
-  The first message (`FirstMessage`) is also the login pop-up: the count, one highlighted item to start with, the next 2 as quick replies, then "See more".
+  The first message (`FirstMessage`) is also the login pop-up: the count and the 3 most urgent items in one list, then "See more".
 - **No made-up rooms.** `unknownRooms` (`lib/ai/answer-format.ts`) finds a room number that is in no record and that nobody typed. The model
   gets one more try, and such an answer is never shown.
 
