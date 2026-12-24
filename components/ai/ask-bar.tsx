@@ -51,9 +51,9 @@ function Todo({ items, isOpened, onPick }: { items: AttentionItem[]; isOpened: (
 }
 
 /** What HAVEN AI says, on the left with its mark. Buttons go under the bubble, like quick replies. */
-function Says({ children, below, note }: { children: ReactNode; below?: ReactNode; note?: string }) {
+function Says({ children, below, note, ai }: { children: ReactNode; below?: ReactNode; note?: string; ai?: boolean }) {
   return <div className="ab-says"><span className="ab-mark" aria-hidden="true"><Sparkles size={14} /></span>
-    <div><div className="ab-bubble">{children}</div>{below}{note && <small>{note}</small>}</div></div>;
+    <div><div className="ab-bubble">{children}</div>{below}{(ai || note) && <small>{ai && <span className="ab-ai" title="Written by AI">AI</span>}{note}</small>}</div></div>;
 }
 
 function AskForm({ field, value, busy, placeholder, onType, onSend, className }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; placeholder: string; onType: (value: string) => void; onSend: () => void; className: string }) {
@@ -167,7 +167,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
     const below = <>{offer?.report && <ReportCard report={offer.report} />}
       {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}</>;
     const offered = offer?.report || offer?.actions.length || offer?.pages.length;
-    return <Says below={below} note={names.length ? `${names.join(", ")}, ${timeOf(answer.at)}` : offered ? undefined : "No hotel records were read for this answer."}>
+    return <Says ai below={below} note={names.length ? `${names.join(", ")}, ${timeOf(answer.at)}` : offered ? undefined : "No hotel records were read for this answer."}>
       <AiMarkdown text={answer.text} />
       {failed.length > 0 && <p role="note"><b>I could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}</Says>;
   }

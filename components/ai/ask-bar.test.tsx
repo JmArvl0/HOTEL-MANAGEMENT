@@ -114,6 +114,7 @@ it("answers with its sources and the right pages, and sends the earlier turns", 
   await screen.findByRole("heading", { name: "Revenue is ₱32,500 lower" });
   expect(screen.getByText(/Business results, Revenue forecast, /)).toBeTruthy();
   expect(screen.getByText(/AI can make mistakes/)).toBeTruthy();
+  expect(screen.getAllByTitle("Written by AI")).toHaveLength(1); // the item reply before it is not AI
   expect(screen.getByRole("button", { name: "Open Dashboard" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Open Predictive Analytics" })).toBeTruthy();
   expect(asked[0].history).toHaveLength(2);

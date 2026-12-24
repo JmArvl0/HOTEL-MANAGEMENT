@@ -83,6 +83,7 @@
 .ab-bubble .ab-todo i{width:36px;height:36px;border-radius:12px}.ab-bubble .ab-todo b{font-size:15px}
 .ab-says>div>:is(.ab-confirm,.ab-done){width:100%}
 .ab-says>div>small{padding-left:4px}
+.ab-ai{margin-right:7px;padding:1px 6px;border:1px solid var(--ab-line);border-radius:6px;font-size:12px;font-weight:600}
 .ab-log article{display:grid;gap:14px;scroll-margin-top:24px}
 .app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:9px 16px;border-radius:20px 20px 5px 20px;overflow-wrap:anywhere}
 .app-shell .app-header .ab .ab-bubble :is(ul,ol):not(.ab-todo){padding-left:20px;display:grid;gap:4px}
