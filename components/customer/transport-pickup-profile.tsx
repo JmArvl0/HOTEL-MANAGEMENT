@@ -8,6 +8,7 @@ import { Camera, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RIDE_PREFERENCES } from "@/lib/fleet-safety";
 import { formatPeso } from "@/lib/format";
+import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
 import "./transport-pickup-profile.css";
 
 type Profile = { travelerName: string; phone: string; email: string; sharingEnabled: boolean; hasPhoto: boolean; photoUrl: string | null; version: number; ridePreferences: string[]; luggageCount: number; luggageNotes: string; rideNotes: string };
@@ -91,7 +92,12 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
   }
 
   return <><button type="button" className={staff ? "table-action" : "btn btn-soft"} onClick={show}><UserRound size={14} aria-hidden="true" />{staff ? "Pickup & Fleet" : "Passenger details"}</button>
-    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" className={staff ? "pickup-profile-dialog staff-task-dialog" : "pickup-profile-dialog guest-task-panel"}>
+    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" aside={!loading && <>
+      <h3>What the driver gets</h3>
+      <SideTicket to={profile.travelerName.trim() || "No name yet"} level={profile.sharingEnabled ? "Shared" : "Not shared"} tone={profile.sharingEnabled ? "ok" : "warn"}
+        text={profile.rideNotes} empty="No ride notes" from={profile.phone.trim() || "No contact number"} />
+      <ModalRows rows={[["Bags", profile.luggageCount], ["Pickup photo", (profile.hasPhoto && !removePhoto) || file ? "Yes" : "None"]]} />
+    </>} className={staff ? "pickup-profile-dialog staff-task-dialog" : "pickup-profile-dialog guest-task-panel"}>
       <div className="pickup-profile">
         {loading ? <p role="status">Loading pickup details…</p> : <>
           {error && <p className="pickup-profile-error" role="alert">{error}</p>}

@@ -8,6 +8,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { normalizePhone } from "@/lib/input-validation";
 import type { RecordItem } from "@/lib/types";
 import styles from "./staff-booking-dialog.module.css";
+import { SideTicket } from "@/components/ui/modal-parts";
 
 function profileFields(guest: RecordItem) {
   return {
@@ -103,6 +104,9 @@ function EditDialog({ guest, onClose, onRefresh }: {
 
   return <DeskSheet confirmDiscard={false} title="Edit guest profile" description={`${guest.name || "Unnamed guest"} · ${guest.id}`}
     className={`${styles.dialog} ${styles.editor}`} busy={saving} onClose={requestClose}
+    aside={<><h3>The guest record after this</h3>
+      <SideTicket to={String(guest.name || "Unnamed guest")} text={preferences} empty="No preferences" from={address.trim() || "No address"} />
+      <p>Used for every stay of this guest.</p></>}
     footer={<div className={styles.footer}>
       {confirm && <span role="alert" className={styles.discardPrompt}>
         {confirm === "reload" ? "Discard edits and reload the latest profile?" : "Discard unsaved changes?"}

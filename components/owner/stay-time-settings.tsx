@@ -7,6 +7,7 @@ import { hotelRequest } from "@/components/manager/hotel-operations-client";
 import { userMessage } from "@/lib/errors";
 import { formatPeso } from "@/lib/format";
 import { clockLabel, limitClock, stayTimeLabel, type StayTimeCleaning, type StayTimeKind, type StayTimeRule, type StayTimeSettings } from "@/lib/stay-time";
+import { ModalRows } from "@/components/ui/modal-parts";
 
 const endpoint = "/api/owner/stay-time";
 const text = (value: number | null) => value === null ? "" : String(value);
@@ -26,6 +27,16 @@ export function StayTimeDialog({ settings, target, onSaved, onClose }: { setting
   if (!rule && !type) return null;
   return <Modal isOpen onClose={onClose} closeOnOverlayClick={false} className="staff-task-dialog ax-dialog hs-dialog" title={kind ? stayTimeLabel(kind) : `${type!.name} cleaning`}
     description={kind ? `Normal ${kind === "early_check_in" ? "check-in" : "checkout"} time: ${clockLabel(rule!.standardTime)}. Change it in Critical Policies.` : "How long this room type needs before the next guest"}
+    aside={rule ? <><h3>The rule in use</h3>
+      <p className="modal-aside-value modal-aside-name">{rule.freeMinutes === null ? "No free time set" : `${rule.freeMinutes} minutes free`}</p>
+      <ModalRows rows={[
+        ["Fee", rule.feeMode === null ? "Not set" : rule.feeMode === "none" ? "No fee" : rule.feeMode === "percent" ? `${rule.feePercent}%, then ${rule.feeLaterPercent}%`
+          : `${settings.fees.find(fee => fee.code === rule.feeCode)?.name ?? rule.feeCode}${rule.feeMode === "per_hour" ? ", per hour" : ""}`],
+        ["Front Desk approves", rule.frontDeskMinutes === null ? "None" : `Up to ${rule.frontDeskMinutes} minutes`],
+        ["Manager approves", rule.managerMinutes === null ? "Any time" : `Up to ${rule.managerMinutes} minutes`],
+        ["Manager can waive", rule.managerWaiver === null ? "None" : `Up to ${rule.managerWaiver}%`],
+      ]} /><p>This changes after you save.</p></>
+      : <><h3>Cleaning time in use</h3><p className="modal-aside-value">{type!.minutes ?? general ?? "Not set"}</p><p>{type!.minutes ?? general ? "minutes between guests" : "No time is set yet."}</p></>}
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></div>}>
     <div className="hs-form hm-form">
       {done && <p className="hs-note hf-saved" role="status"><CheckCircle2 size={19} aria-hidden />{done}</p>}

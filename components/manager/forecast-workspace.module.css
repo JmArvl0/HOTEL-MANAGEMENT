@@ -242,11 +242,11 @@
 
 .rateReview :global(.modal-body) { background: var(--st-bg-surface); color: var(--st-text-primary); }
 .rateReview :global(.modal-footer) { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.reviewCount { color: var(--st-text-secondary); margin-inline-end: auto; font-size: 14px; }
+.reviewCount { color: var(--st-text-secondary); margin-inline-end: auto; font-size: 15px; }
 .reviewRows { display: grid; }
 .reviewRow { display: grid; gap: 4px; padding: 16px 0; border-top: 1px solid var(--modal-line); font-size: 14px; }
 .reviewRow:first-child { border-top: 0; padding-top: 0; }
-.reviewRow small { display: block; color: var(--modal-muted); font-size: 13px; }
+.reviewRow small { display: block; color: var(--modal-muted); font-size: 15px; }
 .reviewHead { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .reviewSelect { display: flex; gap: 12px; align-items: center; min-height: 48px; cursor: pointer; }
 .reviewSelect b { font-size: 16px; }
@@ -256,7 +256,7 @@
 .reviewRate input:disabled { border-color: transparent; color: var(--modal-muted); }
 .reviewSlider { width: 100%; height: 44px; margin: 0; accent-color: var(--modal-ink); cursor: pointer; }
 .reviewSlider:disabled { opacity: .4; cursor: default; }
-.reviewLimits { display: flex; justify-content: space-between; margin: -10px 0 2px; color: var(--modal-muted); font-size: 13px; }
+.reviewLimits { display: flex; justify-content: space-between; margin: -10px 0 2px; color: var(--modal-muted); font-size: 15px; }
 
 @media (max-width: 610px) {
   .reviewCount { flex-basis: 100%; }
@@ -302,22 +302,23 @@
 .eventMonth i { display: block; width: 18px; height: 4px; border-radius: 2px; background: var(--modal-info); }
 .eventMonth i[data-unconfirmed] { background: none; border-bottom: 2px dotted var(--modal-warn); }
 .reasons { display: grid; gap: 8px; margin: 0; padding-left: 20px; color: var(--modal-ink); font-size: 15px; line-height: 1.5; list-style: disc; }
-.eventEmpty { margin: 0; color: var(--modal-muted); font-size: 14px; }
+.eventEmpty { margin: 0; color: var(--modal-muted); font-size: 16px; }
 .eventManager ul { display: grid; margin: 0; padding: 0; list-style: none; }
 .eventManager li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--modal-line); }
 .eventManager li:first-child { border-top: 0; }
 .eventDay { flex: none; display: grid; width: 52px; padding: 6px 0; border-radius: 11px; background: var(--modal-soft); text-align: center; line-height: 1.2; }
 .eventDay b { font-size: 20px; }
-.eventInfo { display: grid; flex: 1; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.eventInfo { display: grid; flex: 1; gap: 3px; min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
 .eventManager li :is(span, small) { font-size: 14px; line-height: 1.45; }
 .eventManager li .eventDay small { font-size: 13px; line-height: 1.2; }
 .eventManager li small, .eventInfo span:not(.eventTag), .eventCheck small { color: var(--modal-muted); }
+.eventManager .eventInfo span { font-size: 15px; }
 .eventButtons { display: flex; flex-shrink: 0; gap: 8px; }
 .eventButtons :global(.btn):global(.btn):global(.btn) { min-width: 44px; height: auto; min-height: 44px; justify-content: center; }
 .eventDates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 14px; }
-.eventCheck { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-size: 14px; cursor: pointer; }
+.eventCheck { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; font-size: 17px; cursor: pointer; }
 .eventCheck input { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--modal-info); }
-.eventCheck small { display: block; margin-top: 2px; font-size: 14px; }
+.eventCheck small { display: block; margin-top: 2px; font-size: 15px; }
 
 /* Fit the chart, summary, and tables to the desktop workspace after the sidebar. */
 @media (min-width: 1001px) {

@@ -17,6 +17,9 @@ Changing a room rate is now one form instead of two questions. Server rules did 
 The Owner then asked to check every dialog, so payments, checkout, folios, approvals, cancelling, extending, repairs, supplies, cash review, handover,
 guest requests, rides, account access, promo and stay rule decisions and the Owner's settings got the panel too.
 No panel on purpose: simple questions, menus, profiles, photo viewers, the QR scanner, and forms that already show their total (new reservation, check-in, breakfast).
+A second check listed every dialog from the code, role by role, and found ones the first pictures had missed. Added a panel to: folio and receipt view, request review, guest merge,
+cancel shift, handover done, cash note, service record, holiday entry, nightly rates, guest profile edit, room type, rate plan, room setup, stay-time rules, location content,
+housekeeping room and finish, failed refund, stay contact, passenger details, cancel ride and release hold. Reservation details stay one wide sheet with larger text.
 Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner approves the merge.
 
 ## Admin: removed access, old links, unsaved edits (2026-12-25)

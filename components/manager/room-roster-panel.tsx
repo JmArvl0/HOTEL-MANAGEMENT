@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { normalizeAmenities, resolveRoomAmenities, hasConflictingAmenities, type RoomAmenitySet } from "@/lib/room-amenities";
+import { ModalRows, SideRoom } from "@/components/ui/modal-parts";
 
 // Configuration-only roster for physical rooms. Occupancy, housekeeping, and
 // maintenance state belong to their own workflows and are shown read-only —
@@ -215,6 +216,12 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
 
       {draft && (
         <Modal isOpen onClose={() => { if (!busy) closeEditor(); }} size="lg"
+          aside={<>
+            <h3>The room after this</h3>
+            <SideRoom top="Room" room={draft.number.trim()} line={draft.type} status={draft.active ? "Can be sold" : "Not for sale"} tone={draft.active ? "ok" : "bad"} />
+            <ModalRows rows={[["Floor", draft.floor || "Not set"], draft.wing.trim() && ["Wing", draft.wing.trim()], draft.designation.trim() && ["Designation", draft.designation.trim()],
+              ["Amenities", amenityView?.effective.length ?? 0]]} />
+          </>}
           title={reviewing ? "Review room " + draft.number : editing ? `Edit Room ${editing.number}` : "Add physical room"}
           description={reviewing ? "Confirm the configuration before saving." : editing
             ? "Floor, wing, designation, room type, and the administrative switch. Room number is fixed."

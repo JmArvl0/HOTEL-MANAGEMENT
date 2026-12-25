@@ -3833,8 +3833,21 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 
 /* Easier to read inside a dialog: DESIGN.md section 6. */
 .haven-modal-portal .modal-content :is(
-  .multistep-step-number
+  .multistep-step-number, .form-label .muted, .photo-cover-tag, .hs-photos span, .hs-photos small, .hs-validation,
+  .room-roster-ops-note, .form-field > .muted, .photo-drop span, .rt-color-row .room-type, .rate-plan-main .muted, .rate-plan-main .muted strong,
+  .room-roster :is(small, .badge, .room-type), .room-roster .room-roster-floor, .prompt-field .prompt-label
 ) { font-size: 15px; }
 .haven-modal-portal .modal-content :is(
   .checklist-item span
 ) { font-size: 16px; }
+.haven-modal-portal .modal-content :is(.hs-review div span, .hs-impact, .modal-tiles > legend, .request-option span, .room-roster-id b, .room-roster .table-action) { font-size: 16px; }
+.haven-modal-portal .modal-content .modal-body :is(.room-roster-fixed) { font-size: 20px; }
+.haven-modal-portal .modal-content:has(.hs-impact) .modal-body :is(td, p, strong) { font-size: 16px; }
+.haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body :is(dt, dd, p, li, small, th, td, time, .rd-stay-strip span, .badge) { font-size: 15px; }
+.haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body :is(.rd-tabs button, .rd-card h3, .rd-card dd, .rd-stay-strip strong, .rd-readiness-body p) { font-size: 16px; }
+.haven-modal-portal .dialog[role="dialog"] .modal-content .modal-body :is(.prompt-label, .modal-tiles > legend, .pickup-profile label, .pickup-profile textarea, .pickup-profile label b) { font-size: 16px; }
+.haven-modal-portal .dialog[role="dialog"] .modal-content .modal-body :is(.pickup-profile-consent span, .rd-readiness-foot button, .room-roster .badge, .room-type-color .room-type, .muted .room-type) { font-size: 15px; }
+.location-edit-dialog .le-fields > label { min-width: 0; overflow-wrap: anywhere; }
+.location-edit-dialog .le-fields :is(input, select, textarea) { min-width: 0; max-width: 100%; }
+.haven-modal-portal .dialog[role="dialog"] .rate-plan-row .danger-action { min-height: 44px; border-color: transparent; background: var(--modal-bad-soft); color: var(--modal-bad); }
+.haven-modal-portal .dialog[role="dialog"] .modal-content .room-roster .badge { font-size: 14px !important; }

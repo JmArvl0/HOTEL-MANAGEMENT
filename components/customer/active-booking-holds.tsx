@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { MyStayCard, type MyStayCardData } from "./my-stay-card";
+import { SideSlip } from "@/components/ui/modal-parts";
 
 type Hold = {
   token: string;
@@ -42,6 +43,7 @@ export function ActiveBookingHolds({ holds, featured = false }: { holds: Hold[];
     const confirmed = await dialogs.askConfirm({
       title: Number(hold.rooms) > 1 ? `Release all ${hold.rooms} rooms?` : "Release this room hold?",
       message: Number(hold.rooms) > 1 ? "All rooms in this booking will become available for other guests to book." : "The room will become available for other guests to book.",
+      aside: <><h3>What you let go</h3><SideSlip title={hold.roomType} sub={hold.dates} lines={[{ label: Number(hold.rooms) > 1 ? `${hold.rooms} rooms` : "1 room", value: "Released", hot: true }]} /></>,
       confirmText: "Release hold",
       cancelText: "Keep hold",
       variant: "danger",

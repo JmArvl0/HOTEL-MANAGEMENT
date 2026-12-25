@@ -9,7 +9,7 @@ import { ArrowDownRight, RefreshCw, SlidersHorizontal, TrendingDown, TrendingUp 
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { Modal } from "@/components/ui/Modal";
-import { ModalNote } from "@/components/ui/modal-parts";
+import { ModalNote, SideSlip } from "@/components/ui/modal-parts";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { DYNAMIC_PRICING_MODEL_VERSION, MAX_RATE_PROPOSALS, type DynamicRateRecommendation } from "@/lib/analytics/dynamic-pricing";
 import type { PricingRecommendationResult, ReviewedRate } from "@/lib/analytics/pricing-service";
@@ -139,6 +139,7 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
   const visible = ordered.filter(entry => !room || entry.roomTypeId === room);
   const stayDates = [...new Set(visible.map(entry => entry.targetDate))];
   const activeDate = stayDates.includes(stayDate) ? stayDate : "";
+  const sending = reviewRows.filter(entry => selected.has(recommendationKey(entry)));
   const rateRows = activeDate ? visible.filter(entry => entry.targetDate === activeDate) : visible;
   const ratePage = useTablePagination(rateRows, 8);
 
@@ -287,7 +288,11 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
     </ForecastCard>}
     {feedback && !open && <p className="pricing-feedback" role="status">{feedback}</p>}
 
-    <Modal isOpen={open} onClose={() => setOpen(false)} title="Set the nightly rates" description="Drag within the hotel’s limits. The Owner or an Admin approves before any rate changes." size="lg" className={styles.rateReview} closeOnOverlayClick={!submitting} closeOnEscape={!submitting} showCloseButton={!submitting} footer={<>
+    <Modal isOpen={open} onClose={() => setOpen(false)} title="Set the nightly rates" description="Drag within the hotel’s limits. The Owner or an Admin approves before any rate changes." size="lg" className={styles.rateReview} aside={<>
+      <h3>What the Owner will see</h3>
+      <SideSlip title={`${selected.size} ${selected.size === 1 ? "rate" : "rates"} to approve`} lines={sending.slice(0, 5).map(entry => ({ label: entry.roomTypeName, note: `${dateLabel(entry.targetDate)}, now ${peso(entry.sellingRate ?? entry.baseRate)}`, value: peso(Number(rates[recommendationKey(entry)]) || 0), hot: true }))} />
+      {sending.length > 5 && <p>And {sending.length - 5} more.</p>}
+    </>} closeOnOverlayClick={!submitting} closeOnEscape={!submitting} showCloseButton={!submitting} footer={<>
       <span className={styles.reviewCount}>{selected.size} of {reviewRows.length} selected</span>
       <button type="button" className="btn btn-soft" onClick={() => setOpen(false)} disabled={submitting}>Cancel</button>
       <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={submitting || selected.size === 0}>{submitting ? "Sending…" : selected.size ? `Send ${selected.size} ${selected.size === 1 ? "rate" : "rates"} to Owner` : "Send to Owner"}</button>

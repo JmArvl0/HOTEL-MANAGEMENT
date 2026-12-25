@@ -13,6 +13,7 @@ import { HavenDataToolbar, HavenSearchInput } from "@/components/ui/haven-data-c
 import { PageHeader } from "@/components/ui/Navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { accountingViews, label, pesoExact, fmtStamp } from "./manager-dashboard-shared";
+import { SideSlip } from "@/components/ui/modal-parts";
  export function AccountingDetailTable({ title, subtitle, ariaLabel, headers, rows, renderRow }: { title: string; subtitle: string; ariaLabel: string; headers: string[]; rows: Record<string, unknown>[]; renderRow: (row: Record<string, unknown>) => React.ReactNode; }) {
   const page = useTablePagination(rows); return <article className="panel">
     <div className="panel-heading">
@@ -175,7 +176,12 @@ import { accountingViews, label, pesoExact, fmtStamp } from "./manager-dashboard
 // derived from the reservation's frozen rates at generation; documents issued before
 // tax configuration simply have no breakdown section.
 export function DocumentViewerModal({ item, close }: { item: RecordItem; close: () => void; }) {
-  const snap = (item.snapshot ?? {}) as Record<string, unknown>; const tax = snap.taxBreakdown as { vatRateBp: number; serviceChargeBp: number; netSubtotal: number; serviceCharge: number; vatAmount: number; grossTotal: number; } | null | undefined; const list = (key: string) => Array.isArray(snap[key]) ? snap[key] as Record<string, unknown>[] : []; const isReceipt = String(snap.documentType ?? "") === "receipt"; const money = (value: unknown) => pesoExact(Number(value ?? 0)); return <Modal isOpen onClose={close} title={`${isReceipt ? "Payment receipt" : "Folio statement"} ${label(item.document_number)}`} description={`Immutable snapshot · issued ${fmtStamp(String(snap.generatedAt ?? ""))} · never edited after issue`} size="lg" className="approval-review-modal" footer={<button className="btn btn-soft" onClick={close}>
+  const snap = (item.snapshot ?? {}) as Record<string, unknown>; const tax = snap.taxBreakdown as { vatRateBp: number; serviceChargeBp: number; netSubtotal: number; serviceCharge: number; vatAmount: number; grossTotal: number; } | null | undefined; const list = (key: string) => Array.isArray(snap[key]) ? snap[key] as Record<string, unknown>[] : []; const isReceipt = String(snap.documentType ?? "") === "receipt"; const money = (value: unknown) => pesoExact(Number(value ?? 0)); return <Modal isOpen onClose={close} title={`${isReceipt ? "Payment receipt" : "Folio statement"} ${label(item.document_number)}`} description={`Immutable snapshot · issued ${fmtStamp(String(snap.generatedAt ?? ""))} · never edited after issue`} size="lg" className="approval-review-modal" aside={<>
+      <h3>{isReceipt ? "On this receipt" : "On this folio"}</h3>
+      <SideSlip title={label(snap.guestName)} sub={label(item.document_number)} lines={[
+        { label: "Folio amount", value: money(snap.folioAmount) }, { label: "Paid", value: `-${money(snap.paid)}`, hot: true },
+      ]} total={["Balance", money(snap.balance)]} />
+    </>} footer={<button className="btn btn-soft" onClick={close}>
     Close
   </button>}>
     <div className="approval-review-grid">

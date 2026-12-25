@@ -4,6 +4,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { useCallback, useEffect, useState } from "react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
+import { SideTicket } from "@/components/ui/modal-parts";
 type Exception = { id: string; reservation_id: string; amount: number; reference: string; created_at: string; cash_exception_reviews: { note: string; version: number; reviewed_at: string } | null };
 export default function CashExceptionsPanel() {
   const [rows, setRows] = useState<Exception[]>([]), [page, setPage] = useState(1), [count, setCount] = useState(0);
@@ -12,7 +13,7 @@ export default function CashExceptionsPanel() {
   const load = useCallback(async () => { try { const r = await fetchPublic(`/api/accounting/cash-exceptions?page=${page}`, { cache: "no-store" }); const b = await readResponse(r); if (!r.ok) throw new Error(b.error); setRows(b.data); setCount(b.count); setError(""); } catch (e) { setError(userMessage(e, "Unable to load cash exceptions.")); } }, [page]);
   useEffect(() => { let active = true; queueMicrotask(() => { if (active) void load(); }); return () => { active = false; }; }, [load]);
   async function review(row: Exception) {
-    const note = await dialogs.askPrompt({ title: "What did you find out about this cash?", message: "This saves a note only. The payment and the drawer do not change.", submitText: "Save note", label: "Your note", multiline: true, required: true, defaultValue: row.cash_exception_reviews?.note ?? "" });
+    const note = await dialogs.askPrompt({ title: "What did you find out about this cash?", message: "This saves a note only. The payment and the drawer do not change.", aside: value => <><h3>What stays on record</h3><SideTicket to={Number(row.amount).toLocaleString("en-PH", { style: "currency", currency: "PHP" })} text={value} empty="Your note shows here" from={row.reference} /></>, submitText: "Save note", label: "Your note", multiline: true, required: true, defaultValue: row.cash_exception_reviews?.note ?? "" });
     if (!note) return; setBusy(true); setError("");
     try { const r = await fetchPublic("/api/accounting/cash-exceptions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paymentId: row.id, version: row.cash_exception_reviews?.version ?? 0, note }) }); const b = await readResponse(r); if (!r.ok) throw new Error(b.error); setMessage("Investigation recorded; payment history is preserved."); await load(); } catch (e) { setError(userMessage(e, "Unable to save the review.")); } finally { setBusy(false); }
   }

@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
 import { CompactCalendar } from "@/components/ui/compact-calendar";
-import { ModalNote } from "@/components/ui/modal-parts";
+import { ModalNote, SideTicket } from "@/components/ui/modal-parts";
 import { FormFieldError, focusFirstFormError, formFieldProps, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { EVENT_TYPE_LABELS, EVENT_TYPES, type EventType, type HotelEvent } from "@/lib/analytics/events";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -18,14 +18,13 @@ type Draft = Omit<HotelEvent, "id" | "note"> & { id: string | null; note: string
 const year = (date: string) => date.slice(0, 4);
 const shortMonth = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "UTC" });
 
-function EventForm({ id: formId, draft, onDone, onBusy }: { id: string; draft: Draft; onBusy: (busy: boolean) => void; onDone: (message: string) => void }) {
-  const [value, setValue] = useState(draft);
+function EventForm({ id: formId, value, onChange, onDone, onBusy }: { id: string; value: Draft; onChange: (next: Partial<Draft>) => void; onBusy: (busy: boolean) => void; onDone: (message: string) => void }) {
   const [errors, setErrors] = useState<FormFieldErrors>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set = (next: Partial<Draft>) => {
-    setValue(current => ({ ...current, ...next }));
+    onChange(next);
     setErrors(current => Object.fromEntries(Object.entries(current).filter(([field]) => !(field in next))));
   };
 
@@ -138,11 +137,17 @@ function EventsDialog({ list, today, onClose, onChanged }: { list: HotelEventLis
 
   return <Modal isOpen onClose={onClose} title={!draft ? "Holidays and events" : draft.id ? "Edit entry" : "Add a holiday or event"}
     description={draft ? undefined : "Tap a day to add or edit. These dates are marked on the occupancy forecast."}
+    aside={draft && <>
+      <h3>On the occupancy forecast</h3>
+      <SideTicket to={EVENT_TYPE_LABELS[draft.type]} level={draft.confirmed ? "Official" : "To confirm"} tone={draft.confirmed ? "ok" : "warn"} text={draft.name} empty="The name shows here"
+        from={draft.startDate && draft.endDate >= draft.startDate ? `${forecastPeriod(draft.startDate, draft.endDate)}, ${year(draft.startDate)}` : "Choose the days"} />
+      <p>{draft.confirmed ? "These days can change the forecast." : "Shown to staff, but it does not change the forecast."}</p>
+    </>}
     footer={draft ? <div className="btn-row">
       <button type="button" className="btn btn-soft" onClick={() => setDraft(null)} disabled={saving}>Cancel</button>
       <button type="submit" form={formId} className="btn btn-accent" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
     </div> : <button type="button" className="btn btn-accent" onClick={() => add()}><CalendarPlus size={16} aria-hidden="true" /> Add a date</button>}>
-    {draft ? <EventForm id={formId} draft={draft} onDone={changed} onBusy={setSaving} /> : <div className={styles.eventManager}>
+    {draft ? <EventForm id={formId} value={draft} onChange={next => setDraft(current => current && { ...current, ...next })} onDone={changed} onBusy={setSaving} /> : <div className={styles.eventManager}>
       {notice && <ModalNote tone={notice.error ? "bad" : "ok"} role={notice.error ? "alert" : "status"}>{notice.text}</ModalNote>}
       <div className={styles.eventMonth}>
         <CompactCalendar month={month} onMonth={value => { setMonth(value); setDay(""); }} onPick={pick} start={day} end="" today={today}

@@ -1352,15 +1352,15 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .approval-review-modal .approval-review-grid section{border:1px solid var(--line);padding:16px 18px;margin-top:14px}
 .approval-review-modal .approval-review-section{border:1px solid var(--line);padding:16px 18px;margin-top:14px}
 .approval-review-modal .approval-review-grid>section{margin-top:0}
-.approval-review-modal h3{font-size:12px;margin:0 0 10px}
-.approval-review-modal dl{margin:0}
-.approval-review-modal dl>div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line)}
-.approval-review-modal dl>div:first-child{border-top:0}
-.approval-review-modal dt{color:var(--muted);font-size:12px}
-.approval-review-modal dd{margin:0;text-align:right;font-size:12px}
-.approval-review-modal .approval-review-section p{margin:0;font-size:12px;line-height:1.6;color:var(--ink)}
+.approval-review-modal .modal-body h3{font-size:16px;margin:0 0 10px}
+.approval-review-modal .modal-body dl{margin:0}
+.approval-review-modal .modal-body dl>div{display:flex;justify-content:space-between;gap:16px;padding:6px 0;border-top:1px solid var(--line)}
+.approval-review-modal .modal-body dl>div:first-child{border-top:0}
+.approval-review-modal .modal-body dt{color:var(--muted);font-size:16px}
+.approval-review-modal .modal-body dd{margin:0;text-align:right;font-size:16px}
+.approval-review-modal .approval-review-section p{margin:0;font-size:16px;line-height:1.6;color:var(--ink)}
 .approval-review-modal .approval-review-section p.muted{color:var(--muted)}
-.approval-review-modal .approval-review-note{margin:16px 0 0;padding:10px 12px;background:#fff0dd;border:1px solid #f59e0b40;border-radius:6px;color:#fcd34d;font-size:12px;font-weight:600}
+.approval-review-modal .approval-review-note{margin:16px 0 0;padding:10px 12px;background:#fff0dd;border:1px solid #f59e0b40;border-radius:6px;color:#fcd34d;font-size:16px;font-weight:600}
 @media(max-width:680px){.approval-review-modal .approval-review-grid{grid-template-columns:1fr}}
 .theme-light .app-shell .approval-search input{background:#fff;border-color:#d1d5db;color:#111827}
 .theme-light .app-shell .approval-search svg{color:#5b6472}

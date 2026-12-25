@@ -10,7 +10,7 @@
 .rf-end button { display: grid; place-items: center; height: 48px; padding: 0; border: 0; border-radius: 11px; background: var(--modal-paper); color: var(--modal-ink); cursor: pointer; }
 .rf-end button:disabled { opacity: .4; cursor: default; }
 .rf-end button:focus-visible, .rf-shift button:focus-visible { outline: 2px solid var(--modal-info); outline-offset: 2px; }
-.rf-hint { margin: -6px 0 -4px; font-size: 14px; color: var(--modal-muted); }
+.rf-hint { margin: -6px 0 -4px; font-size: 15px; color: var(--modal-muted); }
 .rf-months { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; user-select: none; }
 .rf-months .hc-calendar { --hc-paper: var(--modal-paper); --hc-ink: var(--modal-ink); --hc-muted: var(--modal-muted); --hc-wash: var(--modal-soft); --hc-accent: var(--modal-ink); }
 .rf-months .hc-calendar .hc-head button { min-height: 44px; min-width: 44px; }

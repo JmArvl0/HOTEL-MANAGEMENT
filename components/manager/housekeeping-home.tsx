@@ -6,7 +6,7 @@ import { queueTaskOrder, roomChecklist, type CleaningDraft } from "@/components/
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
-import { SideTicket } from "@/components/ui/modal-parts";
+import { SideTicket, SideRoom } from "@/components/ui/modal-parts";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
@@ -205,7 +205,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
       </div>
     </div>
 
-    {opened && sheet.kind === "room" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={place(opened)} description={[opened.room_floor != null && `Floor ${opened.room_floor}`, opened.room_type].filter(Boolean).join(", ")} className="staff-task-dialog hk-home-dialog"
+    {opened && sheet.kind === "room" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={place(opened)} description={[opened.room_floor != null && `Floor ${opened.room_floor}`, opened.room_type].filter(Boolean).join(", ")} aside={opened.room_number ? <><h3>The room now</h3><SideRoom top="Room" room={roomOf(opened)} line={opened.room_type ? String(opened.room_type) : undefined} status={who(roomOf(opened))} /></> : undefined} className="staff-task-dialog hk-home-dialog"
       footer={<div className="staff-task-actions">{main(opened) ? <button type="button" className="btn btn-accent" disabled={steps.busy} onClick={main(opened)!.run}>{main(opened)!.text}</button> : <button type="button" className="btn btn-soft" onClick={() => setSheet(null)}>Close</button>}</div>}>
       <div className="shift-form"><dl className="hk-home-facts"><div><dt>Now</dt><dd>{isRequest(opened) ? opened.status === "in_progress" ? "Started" : "Not started" : who(roomOf(opened))}</dd></div><div><dt>Job</dt><dd>{jobText(opened, requestFor(opened))}</dd></div>
         {opened.assigned_user_id && <div><dt>{opened.status === "completed" ? "Cleaned by" : "Assigned to"}</dt><dd>{mine(opened) ? "You" : String(opened.assigned_to ?? "A teammate")}</dd></div>}
@@ -214,7 +214,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
         <div className="hk-home-links"><button type="button" className="hk-home-link" onClick={() => setSheet({ kind: "report", id: opened.id })}><Wrench size={16} aria-hidden />Report a problem in this room</button>
           {canHandOver(opened) && <button type="button" className="hk-home-link" onClick={() => void handOver(opened)}><Handshake size={16} aria-hidden />Hand over to a teammate</button>}
           <button type="button" className="hk-home-link" onClick={() => onOpenTasks(roomOf(opened))}><List size={16} aria-hidden />Open in Tasks</button></div></div></Modal>}
-    {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={`Finish ${place(opened).toLowerCase()}`} className="staff-task-dialog hk-home-dialog"
+    {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={`Finish ${place(opened).toLowerCase()}`} aside={opened.room_number ? <><h3>The room after this</h3><SideRoom top="Room" room={roomOf(opened)} line={opened.room_type ? String(opened.room_type) : undefined} status={checked(opened) ? "Cleaned" : "Not finished"} tone={checked(opened) ? "ok" : "warn"} /></> : undefined} className="staff-task-dialog hk-home-dialog"
       footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={!checked(opened)} onClick={() => setSheet({ kind: "damage", id: opened.id })}>Yes, report it</button><button type="button" className="btn btn-accent" disabled={!checked(opened)} onClick={() => finish(opened)}>No damage, finish</button></div>}>
       <div className="shift-form hk-home-finish"><Checks legend={checked(opened) ? "All four checked" : "Tick every item first"} draft={checks[opened.id] ?? {}} onCheck={(key, on) => check(opened, key, on)} />
         <p role="status">{checked(opened) ? "Did you find any damage in the room?" : "Then say if you found any damage."}</p></div></Modal>}
