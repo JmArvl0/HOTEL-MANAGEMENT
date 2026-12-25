@@ -22,12 +22,13 @@ describe("fleetops surfaces: landing + auth", () => {
     expect(css).not.toMatch(LEGACY);
   });
 
-  it("both surfaces anchor on FleetOps neutrals", () => {
-    for (const file of ["app/(landing-page)/landing.css", "components/auth/auth-vault.css"]) {
-      const css = readFileSync(join(process.cwd(), file), "utf8");
-      expect(css).toContain("#111827");
-      expect(css).toContain("#d1d5db");
-    }
+  it("landing anchors on FleetOps neutrals and the account screens on the guest palette", () => {
+    const landing = readFileSync(join(process.cwd(), "app/(landing-page)/landing.css"), "utf8");
+    expect(landing).toContain("#111827");
+    expect(landing).toContain("#d1d5db");
+    const auth = readFileSync(join(process.cwd(), "components/auth/auth-vault.css"), "utf8");
+    expect(auth).toContain("--ink: #172639");
+    expect(auth).toContain("--vault-brass: #8a632d");
   });
 });
 

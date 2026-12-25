@@ -22,6 +22,13 @@ cancel shift, handover done, cash note, service record, holiday entry, nightly r
 housekeeping room and finish, failed refund, stay contact, passenger details, cancel ride and release hold. Reservation details stay one wide sheet with larger text.
 Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner deploys main.
 
+## Key Card login and account screens (2026-12-26)
+
+Branch `claude/project-thread-a1sxvt`, from main `d4b0ce0e`, NOT merged, NOT deployed, no migration. The Owner picked option A "Key Card" from the
+login options (https://claude.ai/artifact/Ab5vVmbAWbqqN4iugChrBc). Log in, email code, create account, forgot password, verification and the
+reset link share one design. Password comes first, the email code is below it, and nothing mentions staff. Login rules and permissions did not change.
+Rules: `DESIGN.md` section 26. See [[2026-12-26 - Key Card Login]]. Next: the Owner reviews it, then merge and deploy with their go-ahead.
+
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 
 Branch `admin-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed. The three urgent fixes from the Admin QA (https://claude.ai/artifact/JDxipqSiqR1gryWHtc8C1Z), built as Claude's recommendation.

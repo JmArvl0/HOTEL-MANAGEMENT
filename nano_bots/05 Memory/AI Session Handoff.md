@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## Key Card login (pushed branch)
+
+[[2026-12-26 - Key Card Login]]: branch `claude/project-thread-a1sxvt`, no migration, not merged. Next: the Owner's review, then merge, deploy and a real login of one guest and one staff account.
+
 ## HAVEN AI as a chat (merged, not deployed)
 
 [[2026-12-24 - HAVEN AI Chat]]: branch `haven-ai-chat`, no migration. Fixes 5 problems from the live test. Next: deploy when the Owner says so (main also needs the waiting migrations first), then a signed-in check.

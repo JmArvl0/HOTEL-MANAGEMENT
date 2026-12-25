@@ -325,21 +325,23 @@ Key properties:
 
 ## 6. Auth, roles & RBAC
 
-**Account screen layout (2026-11-13, local).** Sign-in and registration use a
-height-aware flex panel with compact form spacing. At 900px and below the generic
-photo/story is omitted and the header carries the shared transparent landing-page
-logo. Registration pairs names and passwords; tabs preserve the callback and
-booking parameters. Short windows omit secondary description/security copy while
-keeping 44px controls. Errors, zoom, expanded stay details and keyboards can grow
-the document rather than clip fields. All shared logo callers, loader, app-header
-mark and browser icons use `haven-logo-small.png`. Registration screen-fit
-verification remains pending; the recovery follow-up is verified below.
+**Account screens (Key Card, 2026-12-26).** `/login`, `/register`, `/verify` and `/recover/[token]` share
+`AuthVaultShell`: the form on the left, a room door with a key card on the right (above the form at 900px and
+below). Forms report the name, email, code digits, a refusal and success with `useKeyCard`; the scene in
+`components/auth/key-card.tsx` is decorative, `aria-hidden`, and never delays a login. One login page serves
+guests and staff and does not mention staff. Create account has two steps in one form (details, then password)
+and still saves once; an error on a detail returns to the first step. With a booking, a short stay card sits
+above the form and the door opens to that room. `EmailCodeStep` is the one code screen for booking, email-code
+login, `/verify` and password reset. All shared logo callers, the loader, app-header mark and browser icons use
+`haven-logo-small.png`.
 
 **Forgot password within sign-in (live since 2026-12-13).**
 `/forgot-password` redirects to `/login?view=forgot-password`. Back to sign in keeps
 the safe callback and booking intent. After the emailed reset code is verified,
 active guests who do not require administrator assistance can set a first or
 replacement password in the same browser without a selfie or a second email link.
+`/api/password-reset/request` gives every address the same answer, with the code expiry and resend times from the
+security policy, so the screen can show a timer.
 The server issues a ten-minute HttpOnly cookie scoped to `/api/password-reset/complete`.
 It needs migration `20261213040000_guest_password_reset` (live since 2026-12-13).
 The service-only `complete_guest_password_reset` RPC checks the hashed proof against
@@ -412,9 +414,9 @@ unknown one (with no password, since D-041), rotates `auth_version` (ending all 
 `unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.
 
 **Guest sign-in by email code, optional password** (D-041, migration
-`20261213030000_guest_login_code`, live since 2026-12-13). `/login` opens on "Welcome back" with **Send login code**, then
-"or Sign in with password". Staff callbacks, a finished recovery and a password change open the
-password form directly. `POST /api/auth/email-code` issues a `guest_login` challenge for any address
+`20261213030000_guest_login_code`, live since 2026-12-13). `/login` always opens on email and password with **Log in**, then
+**Email me a code** below it (since 2026-12-26). A finished recovery and a password change show a short
+note there. `POST /api/auth/email-code` issues a `guest_login` challenge for any address
 (own budget: 5 an hour per email, 30 per network) and always gives the same answer; the account lookup
 and the email happen after the response, and only an active guest is emailed. `POST
 /api/auth/email-code/verify` calls `guest_login_code_verify`, which refuses staff, unknown, inactive and

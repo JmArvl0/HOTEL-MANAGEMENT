@@ -93,15 +93,6 @@ Desktop account and narrow hold/recovery renders were inspected. Final stay-guid
 dark-mode and full mobile-matrix visual QA remain pending after browser
 control became unavailable.
 
-**Booking sign-in and registration.** The booking account pages use the shared
-Haven logo and a warm ivory canvas. On desktop, the room photo and reservation
-summary sit beside the account panel. At 900px and below, the same summary
-stacks above the form. Dates and guests share a row, followed by the room
-details and highlighted estimated total. Changing the room or dates is a
-secondary action. When several room photos are available, inline arrows
-sync the photo and counter with the full-screen viewer. The auth routes carry
-the booking callback through sign-in, registration, and password recovery.
-
 **Reservation checkout (2026-12-15, local).** Review and payment show the hold
 timer by the heading. At desktop widths, the stay summary alongside the main
 panel shows the room photo, dates, guests, total, deposit and remaining balance.
@@ -135,24 +126,6 @@ mobile. Put eligible change, cancellation and PDF controls below the payment
 summary. Its shortcut moves keyboard focus to Charges & payments. Emphasize
 the deposit for pending bookings and the remaining balance for active stays.
 Keep motion subtle and respect reduced motion.
-
-**Forgot password in sign-in (2026-12-13).** The login page keeps its photo, brand,
-header and compact policy footer at `?view=forgot-password`. Guests enter their
-email, verify a six-digit code, choose and confirm a password, then return to
-sign-in with the original booking or callback intent. Keep the password length
-and ten-minute time limit visible. An expired reset returns to the email step.
-Staff see the emailed link instructions only after verifying their code.
-Existing `/forgot-password` links redirect here.
-
-**Account screen fit and logo (2026-11-13, local).** Login and registration
-use dynamic viewport spacing, paired name/password fields, a compact policy
-footer and one account-access tab row. The photo/story stays alongside the
-desktop form and is omitted at 900px and below; the narrow header carries the same
-transparent logo as the landing page. Short windows reduce optional supporting
-copy before reducing usable control sizes; targets remain at least 44px and
-inputs 16px. Errors, zoom and expanded booking context retain natural scrolling.
-The shared logo, loading mark, app header and browser icon use the cropped
-landing asset without a white tile. Rendered screen-fit QA remains pending.
 
 **Homepage scroll reveals (2026-11-13).** Below the hero, room cards, section
 headings and the amenities, location, FAQ and closing content enter once with
@@ -494,7 +467,7 @@ pending motion while preserving the latest theme.
 | 15 | `app/staff-theme.css` | **THE staff layer (2026-10-06 rewrite, last import)** — merged `manager-dashboard-theme` + `staff-ops` + `haven-tailadmin` + `fleetops` into one sheet, per-property newest-wins; all rules `.app-shell`-scoped |
 
 Page-scoped sheets import with their chunk: `(landing-page)/landing.css`,
-`(booking)/booking/search/search.css`, `components/auth/login.css`,
+`(booking)/booking/search/search.css`,
 `auth-vault.css`, `components/ui/haven-loader.css`.
 
 Rule of thumb: **palettes live in each surface's scoped rules** (`.customer-shell …`, `.app-shell …`,
@@ -723,8 +696,7 @@ provider settlement status. Legacy manual submissions show their recorded status
 Guest audit changes retain the Haven identity and use the existing booking
 motion, controls and type. Unavailable dates offer Edit stay dates first.
 Inventory and the booking channel have distinct messages. Correctable search
-errors stay in the editor beside the rejected values. Mobile booking sign-in
-puts the account controls ahead of the preserved stay summary. Inside a narrow
+errors stay in the editor beside the rejected values. Inside a narrow
 confirmation card, the Digital Express Pass stacks its code, instructions and
 actions. Mobile portal search remains available in the menu, and the floating
 concierge is hidden during phone checkout so amounts and actions stay clear.
@@ -733,8 +705,7 @@ concierge is hidden during phone checkout so amounts and actions stay clear.
 dedicated numbered-room page, preserving the neutral Inter/Playfair Haven identity.
 Three desktop room columns collapse to two at900 and one at480. Unavailable rooms
 remain gray, last and unbookable; details and full-photo access remain available.
-The account page carries the selected room beside sign-in/create account, stacking
-at900. Guest/review/payment/confirmation retain room identity. A shared searchable
+The account page carries the selected room above log in/create account (section 26). Guest/review/payment/confirmation retain room identity. A shared searchable
 flag/calling-code mobile input defaults toPH+63 and preserves the normalized number
 in form submission. A keyboard-focusable range calendar supplements the editable
 stay dates. These are real catalog/availability screens, not the static sample data.
@@ -1484,3 +1455,23 @@ Codex session record for verification details.
 - **Room cards:** the chip says "Date limit", an amber line gives the reason and the main button is Change dates.
 - **Staff:** Promo codes and Stay rules share one menu item with two tabs and one list and form
   (`approval-panel.tsx`, `approval-form.tsx`). Use these for the next thing a Manager proposes and the Owner approves.
+
+## 26. Account screens: the Key Card (2026-12-26)
+
+Log in, email code, create account, forgot password, verification and the one-time reset link share one frame
+(`components/auth/auth-vault-shell.tsx`, `auth-vault.css`, `key-card.tsx`).
+
+- **Layout:** the form sits on ivory at the left, at most 440px wide. The room door, reader and navy key card fill the
+  right. At 900px and below the scene is a 212px strip above the form, or 150px when the form is long or a stay is shown.
+- **Order:** email, password, **Log in**, then **Email me a code**. One page for everyone, with no wording about staff.
+  These screens say "Log in", not "Sign in".
+- **The card:** it prints the typed name and email. Code digits light the reader. The light is amber, red with a short
+  shake for a refusal, and green when the door opens on the room photo, or on the booked room.
+- **Decoration only:** the scene is hidden from screen readers and takes no clicks. Every state is also written in the
+  form. Navigation never waits for the door. Reduced motion shows each state without movement.
+- **Create account** asks for details, then a password, with Back and one save. An error on a detail returns to it.
+- **Booking:** a small stay card above the form keeps the room, dates, guests, estimated total, Change room or dates
+  and the note about when the hold begins.
+- **Codes** are one real input over six drawn boxes, so paste, autofill and screen readers keep working.
+- Colors are the guest palette, declared on `.haven-vault`: ivory `#f8f6f0`, navy `#172639`, brass `#8a632d`. Light only.
+  Fields and buttons use an 8px radius, at least 44px high.

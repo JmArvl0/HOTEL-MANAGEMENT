@@ -36,31 +36,32 @@ describe("login page", () => {
     replies = { "POST /api/auth/email-code": [sent], "POST /api/auth/email-code/verify": [
       { status: 401, body: { error: "The verification code is incorrect.", code: "CODE_INCORRECT" } }, { body: { ok: true } }] };
     render(<LoginForm callbackUrl="/account" />);
-    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeTruthy();
+    click(/Email me a code/);
+    expect(screen.getByRole("heading", { name: "Log in with a code" })).toBeTruthy();
     expect(screen.queryByLabelText("Password")).toBeNull();
     type(/Email address/, "Ava@example.invalid");
-    click(/Send login code/);
+    click(/Email me a code/);
     // Neutral: the page must not confirm that the address has an account.
-    expect((await screen.findByText(/has a guest account, we sent it/)).textContent).toContain("If ava@example.invalid");
-    type("6-digit code", "111111"); click(/^Sign in/);
+    expect((await screen.findByText(/can log in with a code/)).textContent).toContain("If ava@example.invalid");
+    type("6-digit code", "111111"); click(/^Log in/);
     await screen.findByText("The verification code is incorrect.");
-    type("6-digit code", "123456"); click(/^Sign in/);
+    type("6-digit code", "123456"); click(/^Log in/);
     await waitFor(() => expect(router.push).toHaveBeenCalledWith("/account"));
     expect(sentTo("/api/auth/email-code/verify")[1]).toEqual({ challengeId: "challenge-1", code: "123456" });
     expect(signIn).not.toHaveBeenCalled();
   });
 
-  it("keeps the email when switching to the password, and offers the code again", async () => {
+  it("keeps the email when switching to the code and back", async () => {
     render(<LoginForm callbackUrl="/account" />);
     type(/Email address/, "ava@example.invalid");
-    const opener = screen.getByRole("button", { name: /Sign in with password/ });
+    const opener = screen.getByRole("button", { name: /Email me a code/ });
     fireEvent.click(opener);
-    // Reusing this element as the password form's submit button made browsers submit it at once.
+    // Reusing this element as the other form's submit button made browsers submit it at once.
     expect(opener.isConnected).toBe(false);
     expect((screen.getByLabelText(/Email address/) as HTMLInputElement).value).toBe("ava@example.invalid");
-    expect(screen.getByLabelText("Password")).toBeTruthy();
-    click(/Email me a login code/);
     expect(screen.queryByLabelText("Password")).toBeNull();
+    click(/Use my password/);
+    expect(screen.getByLabelText("Password")).toBeTruthy();
     expect(signIn).not.toHaveBeenCalled();
     expect(sentTo("/api/auth/email-code")).toEqual([]);
     expect(screen.queryByRole("alert")).toBeNull();
@@ -69,16 +70,21 @@ describe("login page", () => {
   it("stops at a bad address and shows the request limit", async () => {
     replies = { "POST /api/auth/email-code": [{ status: 429, body: { error: "Too many codes requested. Try again in an hour, or sign in with your password." } }] };
     render(<LoginForm callbackUrl="/account" />);
-    type(/Email address/, "nope"); click(/Send login code/);
+    click(/Email me a code/);
+    type(/Email address/, "nope"); click(/Email me a code/);
     await screen.findByText("Please enter a valid email address.");
     expect(fetchMock.mock.calls.some(call => call[0] === "/api/auth/email-code")).toBe(false);
-    type(/Email address/, "ava@example.invalid"); click(/Send login code/);
+    type(/Email address/, "ava@example.invalid"); click(/Email me a code/);
     await screen.findByText(/Too many codes requested/);
   });
 
-  it("opens on the password form for staff pages", () => {
-    render(<LoginForm callbackUrl="/manager_dashboard" start="password" />);
+  it.each(["/manager_dashboard", "/account"])("opens on the password for %s and never mentions staff", (callbackUrl) => {
+    const { container } = render(<LoginForm callbackUrl={callbackUrl} />);
+    expect(screen.getByRole("heading", { name: "Welcome back" })).toBeTruthy();
     expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(container.textContent).not.toMatch(/staff/i);
+    click(/Email me a code/);
+    expect(container.textContent).not.toMatch(/staff/i);
   });
 });
 

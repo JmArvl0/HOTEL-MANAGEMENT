@@ -28,7 +28,14 @@ export async function POST(request: Request) {
       catch { console.error("Password reset delivery failed"); }
     });
   }
-  return publicJson({ ok: true, masked: maskEmail(email), challengeId });
+  // The same times for every address, from the policy alone. The code is issued just after this
+  // response, so the browser waits a few seconds longer than the server's own resend limit.
+  const { otpTtlSeconds, otpResendCooldownSeconds } = await getSecurityPolicy();
+  const inSeconds = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
+  return publicJson({
+    ok: true, masked: maskEmail(email), challengeId,
+    expiresAt: inSeconds(otpTtlSeconds), resendAvailableAt: inSeconds(otpResendCooldownSeconds + 5),
+  });
 }
 
 async function issueReset(client: NonNullable<typeof supabase>, email: string, challengeId: string, ip: string | null, userAgent: string | null) {

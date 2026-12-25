@@ -144,7 +144,7 @@ differences; surfaces differentiate by palette only, as intended.
 | Public landing | `/` | `(landing-page)/page.tsx` + `landing.css` (over `globals.css`) | cream `#f8f6f0`, forest `#13382c`, accent `#c9783c` | single (light) | ✅ |
 | Booking flow (anonymous→guest) | `/booking/search`, `/booking/details`, `/booking/payment/[token]`, `/booking/review/[token]`, `/booking/confirmation/[id]` | `components/booking/*`, `search.css`, base rules in `globals/guest-booking` | light cream/white | single (light) | ✅ |
 | Guest portal | `/account/*`, `/my-reservations/*` | `components/customer/customer-shell.tsx` + `--cp-*` (`guest-booking.css:11`) | dark `#0d120f` / light `#f4f5f1`, green `#66c99f` | ✅ both | ✅ (⚠️ F7 remnants) |
-| Auth | `/login`, `/register`, `/auth/continue`, `/recover/[token]` | `components/auth/auth-vault-shell.tsx` + `auth-vault.css` + `auth-motion.tsx` (`/recover` keeps `.auth-card`) | full-bleed sea scene under a deep-teal wash, one floating glass card, coastal tokens + gold em | single (by design) | ✅ |
+| Auth | `/login`, `/register`, `/auth/continue`, `/recover/[token]` | `components/auth/auth-vault-shell.tsx` + `auth-vault.css` + `key-card.tsx` | form on ivory beside a room door, reader and live key card | single (by design) | ✅ |
 | Staff dashboard — manager/front_desk/housekeeping/maintenance/accounting | `/manager_dashboard` | `components/manager/manager-dashboard-client.tsx` + `transportation-panel.tsx`, `.app-shell` theme | dark `#141815` family / light `#fff` family | ✅ both | ⚠️ F1, F4, F5 |
 | Staff dashboard — owner/admin | `/manager_dashboard` | `components/owner/owner-dashboard-client.tsx`, `components/admin/admin-dashboard-client.tsx` | same `.app-shell` theme | ✅ both | ⚠️ F1, F4, F5 |
 
