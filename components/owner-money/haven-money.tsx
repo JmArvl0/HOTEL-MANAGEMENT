@@ -33,7 +33,7 @@ function lead({ online, records }: OwnerMoney, live: boolean) {
   const more = [back.length && `${plural(back.length, "refund")} came back from Finance.`, out.length && `${plural(out.length, "refund")} ${out.length === 1 ? "is" : "are"} still with Finance.`].filter(Boolean).join(" ") || "No refund is waiting.";
   if (first) return { mark: first.late ? "Late" : "Check", title: lateText(first), more, action: live ? "Check payment" : "Open payment", open: { kind: "online", row: first } as Opened };
   if (slow) return { mark: slow.wait ? `${slow.wait}d` : "New", title: slow.wait ? `${slow.who}'s ${peso(slow.amount)} refund has waited the longest` : `${slow.who}'s ${peso(slow.amount)} refund went to Finance today`, more, action: live ? "Record Finance's answer" : "Open refund", open: { kind: "record", row: slow } as Opened };
-  if (returned) return { mark: "Back", title: `${returned.who}'s ${peso(returned.amount)} refund came back`, more, action: "See why", open: { kind: "record", row: returned } as Opened };
+  if (returned) return { mark: "Back", title: `${returned.who}'s ${peso(returned.amount)} refund came back`, more, action: live ? "Send it again" : "See why", open: { kind: "record", row: returned } as Opened };
 }
 
 /** How many of a day's records Finance has answered. */
@@ -76,9 +76,9 @@ function Now({ money, live, onOpen }: { money: OwnerMoney; live: boolean; onOpen
 }
 
 /** Haven Money: who has each open amount, what every record says and the Owner's money rules. */
-export default function HavenMoney() {
+export default function HavenMoney({ startAtRules = false }: { startAtRules?: boolean }) {
   const { data: money, error, loading, refresh } = useHotelResource<OwnerMoney>("/api/owner/money");
-  const [view, setView] = useState(0);
+  const [view, setView] = useState(startAtRules ? 2 : 0);
   // A dialog keeps the state it opened with, so a failed refresh never removes what is being typed.
   const [opened, setOpened] = useState<{ item: Opened; live: boolean }>();
   const live = Boolean(money) && !error, close = () => setOpened(undefined), open = (item: Opened) => setOpened({ item, live });

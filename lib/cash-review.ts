@@ -17,7 +17,7 @@ export type CashReviewSource = {
   payments: { id: string; cash_shift_id: string; purpose: string; amount: Money }[];
   loose: { id: string; reservation_id: string; purpose: string; amount: Money; reference: string | null; created_at: string; cash_exception_reviews: { note: string; version: number } | { note: string; version: number }[] | null }[];
   refunds: { id: string; reservation_id: string; reason: string | null; eligible_amount: Money; exception_approval_id: string | null; status: string; processed_at: string | null; reference: string | null; created_at: string }[];
-  handoffs: { source_id: string; status: string; finance_reference: string | null; decision_note: string | null; decided_at: string | null; created_at: string }[];
+  handoffs: { source_id: string; status: string; finance_reference: string | null; decision_note: string | null; decided_at: string | null; created_at: string; resent_at?: string | null }[];
   stays: Stay[]; staff: { id: string; name: string | null }[];
 };
 
@@ -62,7 +62,7 @@ export function buildCashReview(source: CashReviewSource, today: string, zone: s
   const sent = new Map(source.handoffs.map(handoff => [handoff.source_id, handoff]));
   const refunds = source.refunds.filter(request => request.status !== "cancelled" && cents(request.eligible_amount) > 0).map((request): RefundTrack => {
     const handoff = sent.get(request.id), stage = stageOf(request, handoff);
-    const at = stage === "paid" ? request.processed_at ?? handoff?.decided_at ?? request.created_at : stage === "back" || stage === "accepted" ? handoff?.decided_at ?? request.created_at : handoff?.created_at ?? request.created_at;
+    const at = stage === "paid" ? request.processed_at ?? handoff?.decided_at ?? request.created_at : stage === "back" || stage === "accepted" ? handoff?.decided_at ?? request.created_at : handoff?.resent_at ?? handoff?.created_at ?? request.created_at;
     return { id: request.id, ...guest(request.reservation_id), amount: pesos(cents(request.eligible_amount)), stage, at, reason: request.reason ?? "", exception: Boolean(request.exception_approval_id),
       reference: handoff?.finance_reference ?? request.reference ?? "", note: handoff?.decision_note ?? "", recent: ago(at) <= RECENT_DAYS };
   });

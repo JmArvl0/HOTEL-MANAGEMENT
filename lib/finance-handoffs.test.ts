@@ -21,6 +21,7 @@ vi.mock("@/lib/env", () => ({ env: { get financeHandoffToken() { return boundary
 vi.mock("@/lib/supabase", () => ({ supabase: { rpc: boundary.rpc } }));
 
 const ownerOutcome = await import("@/app/api/owner/finance-handoffs/[id]/outcome/route");
+const ownerResend = await import("@/app/api/owner/finance-handoffs/[id]/resend/route");
 const inbound = await import("@/app/api/integrations/finance/handoffs/[id]/outcome/route");
 const { refundHandoffLabel } = await import("@/lib/finance-handoff-labels");
 const { financeTokenMatches } = await import("@/lib/finance-handoffs");
@@ -38,6 +39,26 @@ beforeEach(() => {
   boundary.rpc.mockResolvedValue({ data: { id, status: "paid" }, error: null });
   boundary.owner = true;
   boundary.token = null;
+});
+
+describe("Owner sends a returned refund again", () => {
+  it("passes only the note and retry key, with the Owner from the session", async () => {
+    expect((await ownerResend.POST(post({ note: " Fixed the account name ", idempotencyKey: key }), params)).status).toBe(200);
+    expect(boundary.rpc).toHaveBeenCalledWith("finance_resend_refund", { p_handoff_id: id, p_note: "Fixed the account name", p_idempotency_key: key, p_actor: "owner-1" });
+  });
+
+  it("refuses other roles, an empty note and extra fields, and explains a refusal", async () => {
+    for (const body of [{ note: " ", idempotencyKey: key }, { note: "Fixed" }, { note: "Fixed", idempotencyKey: key, amount: 1 }])
+      expect((await ownerResend.POST(post(body), params)).status).toBe(400);
+    boundary.owner = false;
+    expect((await ownerResend.POST(post({ note: "Fixed", idempotencyKey: key }), params)).status).toBe(403);
+    expect(boundary.rpc).not.toHaveBeenCalled();
+    boundary.owner = true;
+    boundary.rpc.mockResolvedValueOnce({ data: null, error: { message: "FINANCE_RESEND_ALREADY_COVERED" } });
+    const response = await ownerResend.POST(post({ note: "Fixed", idempotencyKey: key }), params);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toContain("already covers this money");
+  });
 });
 
 describe("Owner stand-in records Finance outcomes", () => {

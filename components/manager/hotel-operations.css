@@ -62,9 +62,8 @@
   .finance-close-download { grid-column: auto; grid-row: auto; min-width: 0; max-width: none; }
 }
 
-.stay-time-settings,.stay-time-fee{display:grid;gap:14px;min-width:0;margin:0;padding:16px;border:1px solid var(--dl,var(--tail-border));border-radius:8px}
-.stay-time-settings legend,.stay-time-fee legend{padding-inline:6px;font-weight:600}
-.stay-time-settings .hotel-ops-fields{align-items:start}.stay-time-settings [type=checkbox]{flex:none;width:18px;height:18px}
+.stay-time-fee{display:grid;gap:14px;min-width:0;margin:0;padding:16px;border:1px solid var(--dl,var(--tail-border));border-radius:8px}
+.stay-time-fee legend{padding-inline:6px;font-weight:600}
 .stay-time-dialog .stay-time-fee{gap:4px;margin-block:12px}.stay-time-fee p{margin:0 0 6px;line-height:1.5}
 .stay-time-fee>label:not(.arrival-field){display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
 .stay-time-dialog h3{margin:16px 0 6px;font-size:14px}.stay-time-history{margin:0;padding-left:18px;font-size:13px;line-height:1.7}

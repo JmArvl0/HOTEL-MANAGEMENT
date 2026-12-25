@@ -8,6 +8,7 @@ export type FinanceAnswer = "accepted" | "paid" | "rejected";
 export type FinanceRecord = {
   id: string; kind: "refund" | "drawer" | "day"; sourceId: string; day: string; who: string; about: string; reservationId: string;
   amount: number; difference: number | null; state: FinanceState; sentAt: string; wait: number; reference: string; note: string;
+  /** What the Owner fixed before the last time this refund was sent again. */ resent?: { count: number; note: string };
 };
 export type OnlineCheck = { id: string; late: boolean; guest: string; booking: string; amount: number; at: string; needsSession: boolean };
 export type MoneyDay = { date: string; received: number | null; refunded: number | null; rooms: number | null };
@@ -22,7 +23,7 @@ export type OwnerMoney = {
 
 type Money = number | string | null;
 export type MoneySource = {
-  handoffs: { id: string; kind: string; source_id: string; business_date: string; amount_centavos: Money; payload: Record<string, unknown> | null; status: string; finance_reference: string | null; decision_note: string | null; created_at: string }[];
+  handoffs: { id: string; kind: string; source_id: string; business_date: string; amount_centavos: Money; payload: Record<string, unknown> | null; status: string; finance_reference: string | null; decision_note: string | null; created_at: string; resent_count?: number; resent_at?: string | null; resent_note?: string | null }[];
   audits: { business_date: string; snapshot: Record<string, unknown> | null }[];
   reviews: { payment_id: string; reason: string; opened_at: string }[];
   payments: { id: string; reservation_id: string | null; cash_shift_id: string | null; purpose: string; method: string | null; reference: string | null; amount: Money; status: string; verified_at: string | null; created_at: string; gateway_checkout_amount: Money; gateway_reference_id: string | null }[];
@@ -44,14 +45,14 @@ export function buildMoney(source: MoneySource, drawers: Drawer[], refunds: Refu
   const drawerOf = new Map(drawers.map(drawer => [drawer.id, drawer])), refundOf = new Map(refunds.map(refund => [refund.id, refund])), paymentOf = new Map(source.payments.map(payment => [payment.id, payment]));
   const guest = (id: string | null) => ({ guest: stays.get(id ?? "")?.guest_name || "Guest", booking: stays.get(id ?? "")?.confirmation_number || id || "" });
   const records = source.handoffs.map((row): FinanceRecord => {
-    const kind = KIND[row.kind], state = STATE[row.status], refund = refundOf.get(row.source_id), reservationId = text(row.payload?.reservationId);
+    const kind = KIND[row.kind], state = STATE[row.status], refund = refundOf.get(row.source_id), reservationId = text(row.payload?.reservationId), sentAt = row.resent_at ?? row.created_at;
     if (!kind || !state) throw new Error("UNKNOWN_FINANCE_RECORD");
     return {
       id: row.id, kind, sourceId: row.source_id, day: row.business_date, reservationId, amount: pesos(Number(row.amount_centavos)), difference: kind === "drawer" ? figure(row.payload?.variance) : null,
       who: kind === "refund" ? refund?.guest ?? guest(reservationId).guest : kind === "drawer" ? drawerOf.get(row.source_id)?.who ?? "Staff" : "", about: kind === "refund" ? refund?.exception ? "Approved exception" : refund?.reason || "Hotel refund policy" : "",
       // The hotel's own payout record wins: it is what reached the folio.
-      state: refund?.stage === "paid" ? "paid" : state, sentAt: row.created_at, wait: Math.max(Math.round((Date.parse(today) - Date.parse(hotelDay(row.created_at, zone))) / 86_400_000), 0),
-      reference: row.finance_reference ?? refund?.reference ?? "", note: row.decision_note ?? "",
+      state: refund?.stage === "paid" ? "paid" : state, sentAt, wait: Math.max(Math.round((Date.parse(today) - Date.parse(hotelDay(sentAt, zone))) / 86_400_000), 0),
+      reference: row.finance_reference ?? refund?.reference ?? "", note: row.decision_note ?? "", ...(row.resent_count && { resent: { count: row.resent_count, note: row.resent_note ?? "" } }),
     };
   });
   const known = new Set(records.map(record => record.sourceId));
@@ -82,6 +83,7 @@ export const FINANCE_STATE: Record<FinanceState, string> = { sent: "Sent to Fina
 /** Finance closes a record once: a returned refund stays visible and cannot be answered or sent again. */
 export const answersFor = ({ kind, state }: FinanceRecord): FinanceAnswer[] =>
   kind === "refund" ? state === "sent" ? ["accepted", "paid", "rejected"] : state === "accepted" ? ["paid", "rejected"] : [] : state === "sent" ? ["accepted", "rejected"] : [];
+export const canResend = (record: FinanceRecord) => record.kind === "refund" && record.state === "back";
 export const withFinance = (record: FinanceRecord) => record.kind === "refund" && (record.state === "sent" || record.state === "accepted");
 export const addUpMoney = (rows: { amount: number }[]) => pesos(rows.reduce((sum, row) => sum + cents(row.amount), 0));
 

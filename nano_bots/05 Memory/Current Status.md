@@ -1,5 +1,16 @@
 # Current Status
 
+## Owner: send a refund again, day-close alert, one Rules page (2026-12-25)
+
+Branch `owner-qa-fixes`, NOT merged and NOT deployed. The three urgent fixes from the Owner QA (https://claude.ai/artifact/RFdCCCm8iC6tRegdjxaMCC).
+The Owner can send a refund that Finance returned back to Finance, with a note. The same record reopens, so it is still paid once.
+The Owner dashboard warns when a day-close Manager was turned off or moved. Haven Money, Rules now holds every Owner setting that was in Day close,
+and the duplicate panels were deleted. These were Claude's recommendations; the Owner has not reviewed them yet.
+Migration `20261225010000_finance_resend_refund` adds three columns and one function, replaces one trigger function, changes no rows and is NOT applied.
+Apply it before the app is deployed: Haven Money and Haven Cash Review read the new columns. Test: `node scripts/finance-resend-refund-db-test.mjs`.
+Full tests, build, database tests and sample-data screens on desktop and phone passed (two slow tests time out only under load). Not checked signed in on the live site.
+Next: the Owner's answer on merging, then the QA of the Admin role.
+
 ## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
 
 Branch `manager-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Manager QA (https://claude.ai/artifact/PQ1Y2dA9Z7U8SufUBbe6GT).

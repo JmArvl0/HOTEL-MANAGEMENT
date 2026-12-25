@@ -845,6 +845,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       else { setTransportEntry({}); setSection("transportation"); }
       return;
     }
+    if (destination === "rules") return; // The hotel rules belong to the Owner.
     if (destination === "forecast") setForecastView("occupancy");
     if (destination === "finance") setCommandFinance(true);
     const destinations = { housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", requests: "guest_requests", finance: "hotel_operations", stock: "inventory", approvals: "approvals", forecast: "insights", reports: "reports" } as const;
