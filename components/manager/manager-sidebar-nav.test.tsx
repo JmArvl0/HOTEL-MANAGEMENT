@@ -78,7 +78,7 @@ describe("sidebar dropdown interaction", () => {
   it("lists only the forecast views this person may open", () => {
     renderNav("insights");
     expect(within(screen.getByRole("group", { name: "Predictive Analytics views" })).getAllByRole("button").map(button => button.textContent))
-      .toEqual(["Occupancy Forecast", "Inventory Consumption"]);
+      .toEqual(["Weekly Plan", "Occupancy Forecast", "Inventory Consumption"]);
   });
 
   it("toggles a category open on click and persists the choice", () => {

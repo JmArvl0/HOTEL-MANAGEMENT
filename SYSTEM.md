@@ -3132,6 +3132,11 @@ hotel operational data → lib/analytics (HAVEN's own forecasts — the ONLY pre
   → authorized human (every decision and operation stays with HAVEN's existing workflows)
 ```
 
+**Weekly Plan** (branch `haven-ai-planner`, 2026-12-26, not merged). The first view of Predictive Analytics joins the four forecasts into steps for the next seven days (`lib/analytics/week-plan.ts`):
+a night with too many bookings, the busiest and quietest night, the most cleaning, supplies to order and repeat repairs. Fixed rules, no AI. Each step opens the view it comes from. "What changed" compares each night with the newest
+forecast saved before today and counts the bookings made since then. A role gets steps only from forecasts it may read (`lib/analytics/role-insights.ts`, also used by `/api/analytics/insights`). Holidays, the
+quietest night and the advice to order or add people are for the Manager and Owner. The System Administrator has no plan.
+
 **Predictive analytics engine** (`lib/analytics/`, pure functions over plain arrays — dual-mode and
 unit-testable). Four operational forecasts plus one governed pricing recommendation model:
 **occupancy** (tonight and seven future dates; booked room counts from confirmed and checked-in
@@ -3374,6 +3379,11 @@ search and Ctrl K stay.
   like a made-up room below. A dollar sign before an amount becomes a peso sign.
 - **No made-up rooms.** `unknownRooms` (`lib/ai/answer-format.ts`) finds a room number that is in no record and that nobody typed. The model
   gets one more try, and such an answer is never shown.
+
+- **Plan, outlook and shift catch-up (branch `haven-ai-planner`, 2026-12-26, not merged).** New tools in `lib/ai/outlook-records.ts`: `getWeekPlan` (every role with a forecast), `getLongOutlook`
+  (90 nights with holidays) and `getLastYearComparison` (Owner and Manager), and `getRecentActivity` (last 12 hours, only the kinds of records the role may open, no written text). The question also carries the page on screen,
+  and a name that is not one of the person's pages is ignored. After an answer the suggested questions follow from what it read (`FOLLOW_UPS` in `lib/ai/ask.ts`, no extra AI call). Any page can open the chat with a question
+  through `askHavenAi`. `unknownFigures` treats a percentage or peso amount that is in no record like a made-up room.
 
 **HAVEN AI page (3P, 2026-12-23), Manager only.** On the branch above it leaves the menu and stays for saved links. `components/haven-ai/haven-ai.tsx` shows the item to
 act on first, then figures by day, AI suggestions, and Ask in a dialog.

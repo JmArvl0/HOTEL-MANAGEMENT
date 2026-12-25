@@ -6,6 +6,12 @@ Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HA
 The seven waiting migrations, `20261224020000` to `20261225020000`, were applied to live and checked: no row counts changed and the new functions are server-only.
 The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: this release is live, but the Key Card login merged after it was not seen there.
 
+## Weekly Plan and wider HAVEN AI (2026-12-26)
+
+Branch `haven-ai-planner`, NOT merged, NOT deployed, no migration. Predictive Analytics opens on a Weekly Plan with steps and what changed since the last saved forecast. HAVEN AI can read that plan, the 90-night outlook,
+holidays, last year and the last 12 hours, each by role, and suggests the next question. Percentages and amounts that are in no record are never shown. "What if" questions wait until the Owner has tried this.
+Details: [[2026-12-26 - HAVEN AI Planner]].
+
 ## Fixes from the live QA (2026-12-26)
 
 Branch `live-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-26), NOT deployed, no migration. The Owner had every role checked by hand on the live site. Confirmed and fixed:

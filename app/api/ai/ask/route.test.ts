@@ -6,7 +6,7 @@ vi.mock("@/lib/ai/guard", () => ({ guardAiSession: mocks.guard, aiGuardFailed: (
 vi.mock("@/lib/ai/audit", () => ({ aiRateLimited: mocks.limited, recordAiInteraction: mocks.record }));
 vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: { allow: () => true }, getOccupancyForecast: { allow: () => true }, getBusinessPerformance: { allow: (role: string) => role === "owner" } }, aiToolDeclarations: (role: string) => [{ name: `tools for ${role}` }], executeAiTool: mocks.run }));
 vi.mock("@/lib/ai/gemini-client", () => ({
-  aiConfigured: () => true, geminiModel: () => "test-model", askModels: () => ["fast-model", "test-model"], canTryOtherModel: ({ reason }: { reason: string }) => reason === "timeout" || reason === "unavailable", generateWithTools: mocks.generate,
+  aiConfigured: () => true, geminiModel: () => "test-model", askModels: () => ["fast-model", "test-model"], canTryOtherModel: ({ reason }: { reason: string }) => reason === "timeout" || reason === "rate_limited" || reason === "unavailable", generateWithTools: mocks.generate,
   extractText: (data: { text?: string }) => data.text ?? "", getModelContentForToolHistory: () => ({ role: "model", parts: [] }),
   buildFunctionResponseParts: (_: unknown, outputs: unknown[]) => outputs.map(result => ({ functionResponse: { response: { result } } })),
 }));
@@ -145,4 +145,11 @@ it("never shows a percentage that is in no record", async () => {
   mocks.generate.mockResolvedValueOnce(calls("getOccupancyForecast")).mockResolvedValueOnce(answer("Saturday will be 97% full.")).mockResolvedValueOnce(answer("Saturday will be 85% full."));
   expect((await (await post({ question: "How full is Saturday?" })).json()).data.answer).toBe("Saturday will be 85% full.");
   expect(JSON.stringify(mocks.generate.mock.calls[2][0].contents)).toContain("97% is not in the records");
+});
+
+it("says that it is busy when the minute limit of Gemini is the reason", async () => {
+  mocks.generate.mockResolvedValueOnce({ ok: false, reason: "rate_limited", message: "x" }).mockResolvedValueOnce({ ok: false, reason: "timeout", message: "x" });
+  expect(await (await post({ question: "How are we?" })).json()).toMatchObject({ data: null, busy: true });
+  mocks.generate.mockResolvedValue({ ok: false, reason: "timeout", message: "x" });
+  expect(await (await post({ question: "How are we?" })).json()).toMatchObject({ data: null, busy: false });
 });

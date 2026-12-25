@@ -27,9 +27,11 @@ const ASK_TASK = `Answer the question.
 - Every figure in your answer must come from tool results. If the tools cannot answer the question, say exactly what data is missing.
 - Hotel rules, times and prices also come only from tools. Never give the usual hotel times or policies from memory.
 - If the question needs two kinds of records, such as work and staff, read both.
-- For a plan, say what to do and on which day, the most urgent first. For what changed, say the change and its reason. Do not only list figures.
+- For a plan, say what to do and on which day, the most urgent first. For what changed, say the change and its reason. Do not only list figures. When someone asks what to prepare for a day, give the steps due before or on that day, such as supplies to order and repairs to finish.
 - Say "expected" for a prediction and "booked" for what is already booked. When the reliability of a figure is not normal, say that it is less certain or only a rough guide. Write figures the way people talk, such as "about 58% full", never with field names.
 - Copy percentages and amounts from the records. Do not work out new ones.
+- If the records do not reach the dates the person asked about, say first how far they reach.
+- When someone asks how something is going, compare it with the earlier period in the records.
 - Name the exact period of a figure, and compare only periods the records compare. Write amounts in pesos, such as ₱1,250.
 - If a tool returns an error, say which records could not be read. Never treat them as zero or as clear.
 - If a person is sick, hurt or in danger, first say to call 911 and tell the Manager now. Show no buttons and no report.
@@ -125,7 +127,7 @@ export async function POST(request: NextRequest) {
   const toolCalls: string[] = [];
   const failedCalls = new Set<string>();
   const models = askModels();
-  let latencyMs = 0, contents = [...asked], model = models[0], corrected = false;
+  let latencyMs = 0, contents = [...asked], model = models[0], corrected = false, busy = false;
   const seen: unknown[] = [parsed.data];
   for (let pass = 0; pass < MAX_TOOL_PASSES; pass++) {
     const result = await generateWithTools({
@@ -136,6 +138,8 @@ export async function POST(request: NextRequest) {
       timeoutMs: model === models.at(-1) ? undefined : FAST_TIMEOUT_MS,
       temperature: 0.3
     });
+    // The free Gemini plan allows 15 calls a minute for the whole hotel, and it clears within a minute.
+    if (!result.ok && result.reason === "rate_limited") busy = true;
     // The next model starts again from the question: tool history belongs to the model that wrote it.
     const next = models[models.indexOf(model) + 1];
     if (!result.ok && next && canTryOtherModel(result)) {
@@ -149,7 +153,7 @@ export async function POST(request: NextRequest) {
         userId: session.userId, role: session.role, feature: "ask", toolCalls,
         status: result.reason === "rate_limited" ? "rate_limited" : result.reason === "tool_context" ? "error" : "unavailable", model, latencyMs
       });
-      return publicJson({ data: null, message: AI_ASK_FAILURE_MESSAGE }, { status: 200 });
+      return publicJson({ data: null, busy, message: AI_ASK_FAILURE_MESSAGE }, { status: 200 });
     }
     latencyMs += result.latencyMs;
 

@@ -63,7 +63,8 @@ export async function askHaven(text: string, earlier: Answer[], page?: string): 
     const response = await fetchPublic("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: text, history, page }) });
     const body = await readResponse(response);
     if (response.ok && body.data?.answer) return { question: text, text: body.data.answer, read: body.toolCalls ?? [], failed: body.failedToolCalls ?? [], at: body.readAt ?? new Date().toISOString(), offer: body.offer, fixed: body.fixed === true };
-    return response.status === 429 && body.error ? body.error : "HAVEN AI could not answer.";
+    if (response.status === 429 && body.error) return body.error;
+    return body.busy ? "HAVEN AI is busy right now. Try again in about a minute." : "HAVEN AI could not answer.";
   } catch { return "HAVEN could not be reached."; }
 }
 
