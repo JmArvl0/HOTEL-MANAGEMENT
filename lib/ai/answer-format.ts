@@ -9,6 +9,8 @@
  * Applied to ASSISTANT answers only. User questions stay verbatim.
  */
 
+/** HAVEN keeps every amount in Philippine pesos. */
+const DOLLARS = /(?:US\s?)?\$\s?(?=\d)/g;
 const SPACE_ENTITIES = /&#x20;|&#32;|&nbsp;/gi;
 
 function normalizeLineStart(line: string): string {
@@ -40,11 +42,26 @@ function normalizeInline(line: string): string {
 export function normalizeAiAnswer(text: string): string {
   return text
     .replace(SPACE_ENTITIES, " ")
+    .replace(DOLLARS, "₱")
     .split("\n")
     .map((line) => normalizeInline(normalizeLineStart(line)))
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+const TIME = /(?<![\d:])(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([ap])\.?m\b|(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)/gi;
+/** Minutes after midnight for "3 PM", "3:00 PM" and "15:00". */
+const timesIn = (text: string) => [...text.matchAll(TIME)].map(([shown, hour, minute, half, hour24, minute24]) =>
+  ({ shown: shown.trim(), at: half ? (Number(hour) % 12 + (half.toLowerCase() === "p" ? 12 : 0)) * 60 + Number(minute ?? 0) : Number(hour24) * 60 + Number(minute24) }));
+/** Records keep some times in UTC, and the answer gives them in hotel time. */
+const HOTEL_OFFSET = 8 * 60;
+
+/** The clock times an answer gives that are not in what the AI was given. */
+export function unknownTimes(answer: string, given: string): string[] {
+  const known = new Set(timesIn(given).map(time => time.at));
+  for (const [, hour, minute] of given.matchAll(/T(\d{2}):(\d{2})/g)) { const at = Number(hour) * 60 + Number(minute); known.add(at).add((at + HOTEL_OFFSET) % 1440); }
+  return [...new Set(timesIn(answer).filter(time => !known.has(time.at)).map(time => time.shown))];
 }
 
 /** The rooms an answer names ("Room 203", "rooms 203 and 205") that are not in what the AI was given. */

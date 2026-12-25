@@ -1,5 +1,10 @@
 # Current Status
 
+## HAVEN AI: safer and more correct answers (2026-12-25)
+
+Branch `haven-ai-answers`, NOT merged, NOT deployed, no migration. Emergencies get a fixed reply, hotel rules and room prices come from records, and made-up times are never shown.
+See [[2026-12-25 - HAVEN AI Answers]]. Next: the Owner's go-ahead to merge.
+
 ## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
 
 Branch `manager-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Manager QA (https://claude.ai/artifact/PQ1Y2dA9Z7U8SufUBbe6GT).

@@ -20,6 +20,10 @@ import { canReconcileFinancials, canViewStaffDuty } from "@/lib/permissions";
 import { getStaffDutySnapshot } from "@/lib/staff-duty";
 import type { Role } from "@/lib/types";
 import { hotelToday } from "@/lib/booking";
+import { hotelBreakfastEnabled } from "@/lib/breakfast";
+import { operationalPolicyFromSnapshot } from "@/lib/hotel-policy";
+import { publicCancellationSummary, publicHotelTime, roomPriceTerms } from "@/lib/public-booking-information";
+import { nightlyRates, type RatePlan } from "@/lib/rate-plans";
 import { listForRole } from "@/lib/staff-data";
 import { canReadMaintenanceHome, loadMaintenanceHome } from "@/lib/maintenance-home";
 import { hasAttention } from "./attention";
@@ -180,13 +184,13 @@ async function cashReview({ userId }: AiActor) {
 async function businessPerformance() {
   const { today, rooms, tonight, monthToDate, onTheBooks, periods } = await loadBusinessPerformance(database());
   return { today, rooms, tonight, monthToDate, next30Nights: onTheBooks,
-    periods: periods.map(({ days, revenue, previousRevenue, sources, losses }) => ({ days, revenue, previousRevenue, sources, losses })), note: "Room revenue in Philippine pesos. ADR is the average rate per room sold. RevPAR is revenue per available room." };
+    periods: periods.map(({ days, revenue, previousRevenue, sources, losses }) => ({ days, revenue, previousRevenue, sources, losses })), note: "Room revenue in Philippine pesos, already recorded. This month is not finished: compare monthToDate only with its own 'Same days last month', and each period only with its own previousRevenue. ADR is the average rate per room sold. RevPAR is revenue per available room." };
 }
 
 async function revenueForecast() {
   const outlook = await loadRevenue();
   if (!outlook) throw new Error("The revenue forecast needs the hotel database.");
-  return { today: outlook.today, periods: outlook.periods, note: "Booked is a fact. Expected is a prediction, and is null when there is not enough history. The forecast accuracy tool holds how close past revenue forecasts were." };
+  return { today: outlook.today, periods: outlook.periods, note: "Philippine pesos. Booked is a fact. Expected is a prediction. When expected is null, HAVEN has too little history: give the booked amount and say that no forecast is available for that period. The forecast accuracy tool holds how close past revenue forecasts were." };
 }
 
 async function rateSuggestions() {
@@ -200,6 +204,40 @@ async function forecastAccuracy() {
   if (!saved) return { available: false, note: "No accuracy check has been saved yet." };
   const { from, through, nightsChecked, scores, revenue } = saved;
   return { available: true, from, through, nightsChecked, occupancy: scores, revenue, note: "The forecasts repeated for past nights and compared with what really happened. Occupancy misses are in occupancy points. Revenue misses are a percent of the real revenue." };
+}
+
+/** The rules guests can read too. A failed read is an error here, never the built-in defaults. */
+async function hotelRules() {
+  const db = database(), [saved, meals] = await Promise.all([
+    db.rpc("current_operational_policy_snapshot"),
+    hotelBreakfastEnabled() ? db.from("hotel_breakfast_offers").select("mode,price_minor,service_start,service_end,venue,room_types(name)").eq("status", "published").neq("mode", "off").gte("last_day", hotelToday()) : null,
+  ]);
+  if (saved.error || !saved.data) throw new Error("The hotel rules could not be read.");
+  const policy = operationalPolicyFromSnapshot(saved.data);
+  return {
+    checkIn: publicHotelTime(policy.checkInTime), checkOut: publicHotelTime(policy.checkOutTime), cancellation: publicCancellationSummary(policy),
+    guestsCanChangeABookingUntil: `${policy.selfServiceModificationDays} days before check-in`, minimumAgeToBook: policy.minimumBookingAge, validIdRequired: policy.validIdRequired,
+    pets: policy.petsAllowed ? "allowed" : "not allowed", smoking: policy.smokingAllowed ? "allowed" : "not allowed", extraChargesArePaid: policy.incidentalsDue,
+    breakfast: !meals ? "No breakfast offer is set up in HAVEN." : meals.error ? "could not be read" : meals.data.length ? meals.data.map(meal => ({
+      roomType: (meal.room_types as unknown as { name: string } | null)?.name ?? "not given", from: publicHotelTime(meal.service_start), until: publicHotelTime(meal.service_end), place: meal.venue, price: meal.mode === "included" ? "included" : meal.price_minor / 100,
+    })) : "No breakfast offer is published now.",
+    note: "A booking keeps the rules it was made with. Wi-Fi details and other house rules are not recorded here.",
+  };
+}
+
+/** What a new booking pays per night, by the rules the booking page uses. */
+async function roomPrices() {
+  const db = database(), today = hotelToday(), end = shiftDate(today, 7);
+  const [types, plans, saved] = await Promise.all([
+    db.from("room_types").select("id,name,base_rate").eq("active", true),
+    db.from("room_rate_plans").select("id,room_type_id,name,start_date,end_date,days_of_week,nightly_rate,status,decided_at").eq("status", "active").gte("end_date", today),
+    db.rpc("current_operational_policy_snapshot"),
+  ]);
+  if (types.error || plans.error || saved.error || !saved.data) throw new Error("Room prices could not be read.");
+  return {
+    tonight: today, roomTypes: types.data.map(type => ({ roomType: type.name, pricePerNight: nightlyRates(type.base_rate, (plans.data as RatePlan[]).filter(plan => plan.room_type_id === type.id), today, end) })),
+    note: `Philippine pesos per room for a new booking, before any promo code. ${roomPriceTerms(operationalPolicyFromSnapshot(saved.data), undefined, today).taxes ?? ""}`.trim(),
+  };
 }
 
 /** Counts per department. Staff names stay in Staff & Duty. */
@@ -306,7 +344,7 @@ export const AI_TOOLS: Record<string, AiTool> = {
     execute: requestsFor
   },
   getTransportationSummary: {
-    declaration: { name: "getTransportationSummary", description: "Pending transportation requests aggregated by service type.", parameters: noParams },
+    declaration: { name: "getTransportationSummary", description: "How many ride requests wait for an answer, by service type. It has no times and no drivers.", parameters: noParams },
     allow: canReadStays,
     execute: transportationSummary
   },
@@ -340,6 +378,16 @@ export const AI_TOOLS: Record<string, AiTool> = {
     allow: canViewBacktest,
     execute: forecastAccuracy
   },
+  getHotelRules: {
+    declaration: { name: "getHotelRules", description: "The hotel's rules: check-in and check-out times, cancellation and deposit refunds, booking changes, minimum age, ID, pets, smoking, and breakfast hours and prices.", parameters: noParams },
+    allow: hasAttention,
+    execute: hotelRules
+  },
+  getRoomPrices: {
+    declaration: { name: "getRoomPrices", description: "The price per night a new guest pays for each room type, tonight and the next 6 nights.", parameters: noParams },
+    allow: canReadStays,
+    execute: roomPrices
+  },
   getStaffWorkload: {
     declaration: { name: "getStaffWorkload", description: "Staff working, assigned or without active work per department, and work with nobody assigned. Counts only, no names.", parameters: noParams },
     allow: canViewStaffDuty,
@@ -356,7 +404,7 @@ export const AI_TOOLS: Record<string, AiTool> = {
     execute: accountSummary
   },
   getFrontDeskDay: {
-    declaration: { name: "getFrontDeskDay", description: "Front Desk's work for today by room number: arrivals with room readiness and lateness, departures with the amount owed, bookings that need another room, rides, guest requests and the cash shift. No guest names.", parameters: noParams },
+    declaration: { name: "getFrontDeskDay", description: "Front Desk's work for today by room number: arrivals with room readiness and lateness, departures with the amount owed, bookings that need another room, today's rides with time and whether a driver is assigned, guest requests and the cash shift. No guest names.", parameters: noParams },
     allow: only("front_desk"),
     execute: frontDeskDay
   },

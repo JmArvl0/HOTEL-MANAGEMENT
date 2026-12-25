@@ -22,7 +22,7 @@ const PICK: FunctionDeclaration = {
   parameters: { type: Type.OBJECT, properties: { refs: { type: Type.ARRAY, items: { type: Type.STRING } } }, required: ["refs"] },
 };
 const REPORT: FunctionDeclaration = {
-  name: "offerProblemReport", description: "Shows a repair report the person can check, change and send. Use it when they say something in a room is broken or unsafe. Ask for the room number first if they did not give one.",
+  name: "offerProblemReport", description: "Shows a repair report the person can check, change and send. Use it when they say something in a room is broken or unsafe. Never use it for a person who is sick, hurt or in danger. Ask for the room number first if they did not give one.",
   parameters: { type: Type.OBJECT, properties: { room: text("The room number the person gave"), problem: text("What is wrong, always in English. Translate Tagalog or Taglish into one simple English sentence, such as \"The air conditioning is broken.\" Use only what the person said. No guest names.") }, required: ["room", "problem"] },
 };
 const OFFER_MAX = 3;
