@@ -77,8 +77,8 @@ describe("the registry itself", () => {
   it("is a fixed list of named read-only summary tools", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
       "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
-      "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
-      "getRateSuggestions", "getRevenueForecast", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
+      "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
   });
 
@@ -98,10 +98,10 @@ describe("the registry itself", () => {
     expect(names("manager")).not.toContain("getBusinessPerformance");
     expect(names("manager")).not.toContain("getSystemConnections");
     // Exact lists, so a new tool never reaches a role by accident.
-    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getTransportationSummary"]);
-    expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday"]);
-    expect(names("maintenance").sort()).toEqual(["getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday"]);
-    expect(names("admin").sort()).toEqual(["getAccountSummary", "getNeedsYouToday", "getSystemConnections"]);
+    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getHotelRules", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getRoomPrices", "getTransportationSummary"]);
+    expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday"]);
+    expect(names("maintenance").sort()).toEqual(["getHotelRules", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday"]);
+    expect(names("admin").sort()).toEqual(["getAccountSummary", "getHotelRules", "getNeedsYouToday", "getSystemConnections"]);
     expect(names("accounting")).toEqual([]);
     expect(names("guest")).toEqual([]);
     // The model can ask for any name, so running a tool checks the role again.
@@ -109,7 +109,7 @@ describe("the registry itself", () => {
     await expect(executeAiTool("getCashReview", { userId: "h1", role: "housekeeping" })).rejects.toThrow(/Unknown AI tool/);
     const outside: [Role, string[]][] = [
       ["front_desk", ["getCashReview", "getRevenueForecast", "getRateSuggestions", "getBusinessPerformance", "getStaffWorkload", "getSystemConnections", "getAccountSummary", "getMyRepairs"]],
-      ["housekeeping", ["getFrontDeskDay", "getArrivalsSummary", "getCashReview", "getRevenueForecast", "getMyRepairs", "getSystemConnections"]],
+      ["housekeeping", ["getRoomPrices", "getFrontDeskDay", "getArrivalsSummary", "getCashReview", "getRevenueForecast", "getMyRepairs", "getSystemConnections"]],
       ["maintenance", ["getFrontDeskDay", "getGuestRequestSummary", "getOccupancyForecast", "getCashReview", "getMyCleaningWork", "getSystemConnections"]],
       ["admin", ["getFrontDeskDay", "getCashReview", "getRevenueForecast", "getOccupancyForecast", "getGuestRequestSummary"]],
     ];
@@ -189,5 +189,25 @@ describe("tool payloads — aggregated, PII-free", () => {
     expect(output.days[0].knownOccupied).toBe(2); // confirmed + checked_in cover tonight
     expect(output.method).toContain("average net pickup");
     expect(JSON.stringify(output)).not.toContain(PII_MARKER);
+  });
+});
+
+describe("hotel rules and prices", () => {
+  const desk1 = { userId: "f1", role: "front_desk" } as const;
+  const rules = async (result: unknown) => { const { supabase } = await import("@/lib/supabase"); Object.assign(supabase!, { rpc: async () => result }); };
+  it("reads the saved rules, and fails instead of giving the built-in ones", async () => {
+    await rules({ data: { checkInTime: "14:00", checkOutTime: "11:30", petsAllowed: true, cancellationFullRefundDays: 10 }, error: null });
+    const read = JSON.stringify(await executeAiTool("getHotelRules", desk1)).replace(/\u202f/g, " ").toLowerCase();
+    for (const fact of ["2:00 pm", "11:30 am", '"pets":"allowed"', "cancel 10 or more"]) expect(read).toContain(fact);
+    await rules({ data: null, error: { message: "down" } });
+    await expect(executeAiTool("getHotelRules", desk1)).rejects.toThrow(/could not be read/);
+    await expect(executeAiTool("getRoomPrices", desk1)).rejects.toThrow(/could not be read/);
+  });
+  it("prices tonight by the approved rate, not a pending one", async () => {
+    await rules({ data: {}, error: null });
+    const plan = { room_type_id: "d", start_date: TODAY, end_date: TODAY, days_of_week: 127, name: "x" };
+    Object.assign(fake.db, { room_types: [{ id: "d", name: "Deluxe", base_rate: 4800, active: true }], room_rate_plans: [{ ...plan, id: "p1", status: "active", nightly_rate: 5300 }, { ...plan, id: "p2", status: "pending", nightly_rate: 9000 }] });
+    const { roomTypes } = await executeAiTool("getRoomPrices", desk1) as { roomTypes: { pricePerNight: { rate: number }[] }[] };
+    expect(roomTypes[0].pricePerNight.map(night => night.rate)).toEqual([5300, 4800, 4800, 4800, 4800, 4800, 4800]);
   });
 });

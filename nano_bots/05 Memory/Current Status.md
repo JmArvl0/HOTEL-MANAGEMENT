@@ -8,6 +8,11 @@ Suspending or deactivating cancels unused setup and reset links. Admin and Owner
 Migration `20261225020000_removed_access_cancels_links` changes one function and no rows. NOT applied. Test: `node scripts/removed-access-db-test.mjs`.
 The Owner fixes are on another branch, `owner-qa-fixes`, which also waits for the user. Both touch this file and SYSTEM.md. Not checked signed in on the live site.
 
+## HAVEN AI: safer and more correct answers (2026-12-25)
+
+Branch `haven-ai-answers`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Emergencies get a fixed reply, hotel rules and room prices come from records, and made-up times are never shown.
+See [[2026-12-25 - HAVEN AI Answers]]. Next: deploy when the Owner says so, after the waiting migrations below.
+
 ## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
 
 Branch `manager-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Manager QA (https://claude.ai/artifact/PQ1Y2dA9Z7U8SufUBbe6GT).

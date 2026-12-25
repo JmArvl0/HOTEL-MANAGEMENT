@@ -168,7 +168,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
     const below = <>{offer?.report && <ReportCard report={offer.report} />}
       {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}</>;
     const offered = offer?.report || offer?.actions.length || offer?.pages.length;
-    return <Says ai below={below} note={names.length ? `${names.join(", ")}, ${timeOf(answer.at)}` : offered ? undefined : "No hotel records were read for this answer."}>
+    return <Says ai={!answer.fixed} below={below} note={answer.fixed ? undefined : names.length ? `${names.join(", ")}, ${timeOf(answer.at)}` : offered ? undefined : "No hotel records were read for this answer."}>
       <AiMarkdown text={answer.text} />
       {failed.length > 0 && <p role="note"><b>I could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}</Says>;
   }

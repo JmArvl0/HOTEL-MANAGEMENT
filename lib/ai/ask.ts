@@ -42,5 +42,7 @@ export const ASK_RECORDS: Record<string, { name: string; figure?: string } & Par
   getAccountSummary: { name: "Accounts and sign-ins", admin: "users" },
   getFrontDeskDay: { name: "Front Desk today", front_desk: "reservations" },
   getMyCleaningWork: { name: "Your cleaning tasks", housekeeping: "housekeeping_tasks" },
+  getHotelRules: { name: "Hotel rules" },
+  getRoomPrices: { name: "Room prices" },
   getMyRepairs: { name: "Your repairs", maintenance: "maintenance_orders" },
 };

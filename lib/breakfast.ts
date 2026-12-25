@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+export const hotelBreakfastEnabled = () => process.env.HAVEN_BREAKFAST_ENABLED === "true";
 export const breakfastDate = z.string().date();
 export const breakfastOfferId = z.string().uuid();
 const serviceTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);

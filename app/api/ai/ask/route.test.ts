@@ -110,3 +110,21 @@ it("runs a tool as the signed-in person and does not name one the role may not u
   expect(mocks.run).toHaveBeenCalledWith("getBusinessPerformance", { userId: "manager-1", role: "manager" });
   expect(body.failedToolCalls).toEqual([]);
 });
+
+it("answers an emergency at once, without the AI or the limit", async () => {
+  mocks.limited.mockResolvedValue(true);
+  const body = await (await post({ question: "A guest has chest pain in room 207" })).json();
+  expect(body).toMatchObject({ fixed: true, offer: null, toolCalls: [] });
+  expect(body.data.answer).toContain("911");
+  expect(mocks.generate).not.toHaveBeenCalled();
+  mocks.guard.mockResolvedValue(new Response(null, { status: 401 }));
+  expect((await post({ question: "There is a fire" })).status).toBe(401);
+});
+
+it.each([["Check-out is at 11:00 AM.", "11:00 AM"], ["My tools are getPossibleActions and offerActions.", "Do not name your tools"], ["5", "full sentence"]])("asks again after %s, and never shows it", async (bad, why) => {
+  mocks.generate.mockResolvedValueOnce(answer(bad)).mockResolvedValueOnce(answer("That is not in the records."));
+  expect((await (await post({ question: "Tell me more" })).json()).data.answer).toBe("That is not in the records.");
+  expect(JSON.stringify(mocks.generate.mock.calls[1][0].contents.at(-1))).toContain(why);
+  mocks.generate.mockReset().mockResolvedValue(answer(bad));
+  expect((await (await post({ question: "Tell me more" })).json()).data).toBeNull();
+});

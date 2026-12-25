@@ -2,9 +2,9 @@ import "server-only";
 import { cache } from "react";
 import { supabase } from "@/lib/supabase";
 import { calculateNights, calculateReservationDeposit, getDepositPolicy } from "@/lib/booking";
-import { parseBreakfast, type BreakfastChoice } from "@/lib/breakfast";
+import { hotelBreakfastEnabled, parseBreakfast, type BreakfastChoice } from "@/lib/breakfast";
 
-export const hotelBreakfastEnabled = () => process.env.HAVEN_BREAKFAST_ENABLED === "true";
+export { hotelBreakfastEnabled };
 
 export async function getBreakfastChoice(roomTypeId: string, checkIn: string, checkOut: string, guests: number, roomSubtotal: number, frozen?: unknown): Promise<BreakfastChoice | null> {
   if (!hotelBreakfastEnabled() || !supabase) return null;

@@ -3341,6 +3341,12 @@ search and Ctrl K stay.
   conversation. The header field moves there when it opens. Answers use `HAVEN_CHAT_PROMPT`: short sentences without headings or labels.
   Answers from Gemini carry a small "AI" label. Replies to a list item are fixed text with live records, so they have none.
   The first message (`FirstMessage`) is also the login pop-up: the count and the 3 most urgent items in one list, then "See more".
+- **Emergencies (2026-12-25).** `isEmergency` (`lib/ai/emergency.ts`) finds words about a person in danger, a fire or a weapon, in English and
+  Tagalog. The person gets a fixed reply at once: call 911 and tell the Manager. It needs no AI and has no limit, and it never drafts a repair report.
+- **Rules and prices (2026-12-25).** `getHotelRules` (every role) reads the saved hotel policy and the published breakfast offers. `getRoomPrices`
+  (Owner, Manager, Front Desk) gives the price per night for 7 nights by the booking page's rules. A failed read is an error, never a default rule.
+- **Answers that are never shown.** A clock time that is in no record (`unknownTimes`), the name of a tool, or an answer without words is treated
+  like a made-up room below. A dollar sign before an amount becomes a peso sign.
 - **No made-up rooms.** `unknownRooms` (`lib/ai/answer-format.ts`) finds a room number that is in no record and that nobody typed. The model
   gets one more try, and such an answer is never shown.
 
