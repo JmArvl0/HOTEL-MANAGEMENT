@@ -47,17 +47,27 @@
 .ab-talk{display:grid;grid-template-rows:minmax(0,1fr) auto;overflow:hidden;max-height:calc(100dvh - 96px)}
 .ab-log{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;display:flex;flex-direction:column;gap:24px;padding:22px 20px 16px}
 .ab-foot{display:grid;gap:6px;padding:4px 16px 12px}
-.ab-foot .ab-form input{height:54px;border-radius:27px;background:var(--ab-card);box-shadow:0 6px 22px #00000014;font-size:16px;padding:0 58px 0 20px}
-.app-shell .app-header .ab .ab-foot input:focus-visible{outline:2px solid var(--ab-teal);outline-offset:-1px;box-shadow:0 6px 22px #00000014}
+/* The box grows with its text, up to five lines. The text box lies on a copy of its text that sets the height. */
+.ab .ab-type{position:relative;margin:0;padding:3px 56px 3px 0;border:1px solid var(--ab-line);border-radius:27px;background:var(--ab-card);box-shadow:0 6px 22px #00000014}
+.ab .ab-type[data-mic]{padding-right:100px}
+.ab-type:has(textarea:focus-visible){outline:2px solid var(--ab-teal);outline-offset:-1px}
+.ab-grow{display:grid;max-height:144px;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;border-radius:24px}
+.ab-grow::-webkit-scrollbar{display:none}
+.ab .ab-grow>*{grid-area:1/1;width:100%;min-height:46px;margin:0;padding:11px 0 11px 20px;border:0;font:400 16px/24px var(--font-sans);letter-spacing:normal;white-space:pre-wrap;overflow-wrap:anywhere}
+.ab-grow>div{visibility:hidden}
+.ab .ab-grow>textarea{height:100%;background:none;color:var(--ab-ink);resize:none;overflow:hidden;outline:none;box-shadow:none;border-radius:0}
+.ab-grow>textarea::placeholder{color:var(--ab-mute);opacity:1}
+/* While listening the copy is shown, because a text box cannot have two colors. */
+.ab [data-listening] .ab-grow>div{visibility:visible;color:var(--ab-ink)}
+.ab [data-listening] .ab-grow>textarea{color:transparent;caret-color:transparent}
+.ab-grow>div>span{color:var(--ab-mute);opacity:.8}
 /* The circle fills once there is something to send. */
-.ab-foot .ab-form>.ab-send{top:5px;right:5px;border:3px solid transparent;background:var(--ab-soft) padding-box;opacity:1}
+.ab-type>.ab-send{position:absolute;bottom:4px;right:4px;border:3px solid transparent;background:var(--ab-soft) padding-box;opacity:1}
 .ab .ab-foot .ab-send:not(:disabled){color:var(--ab-btn-ink);background:var(--ab-btn) padding-box}
 .ab .ab-foot .ab-send:disabled{opacity:1;color:var(--ab-mute)}
 .app-shell .app-header .ab .ab-foot small{font-size:12px;text-align:center}
 /* The mic sits beside the send button. While it listens, it turns red and the row above shows the language. */
-.ab-type{position:relative}
-.ab-foot [data-mic] .ab-form input{padding-right:104px}
-.ab .ab-mic{position:absolute;top:5px;right:51px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ab-mute)}
+.ab .ab-mic{position:absolute;bottom:4px;right:50px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ab-mute)}
 .ab .ab-mic[aria-pressed=true]{background:var(--ab-bad-bg);color:var(--ab-bad)}
 .ab-listen{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:20px}
 .app-shell .app-header .ab .ab-listen p{display:flex;align-items:center;gap:10px;font-weight:600}

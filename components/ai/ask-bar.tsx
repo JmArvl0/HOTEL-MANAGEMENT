@@ -28,6 +28,8 @@ const MAX_SUGGESTIONS = 2;
 /** Below this header width the bar becomes an icon and the conversation fills the screen. */
 const COMPACT_WIDTH = 700;
 
+/** The header has a one-line field. The conversation has a box that grows. */
+type Field = HTMLInputElement | HTMLTextAreaElement;
 type Entry = { id: number } & ({ kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer } | { kind: "failed"; question: string; problem: string });
 
 const hello = () => {
@@ -58,29 +60,35 @@ function FirstMessage({ data, items, all, isOpened, onPick, onMore, onRetry }: {
     {missed.length > 0 && <p role="note"><b>Could not check: {missed.join(", ")}.</b> Open those pages yourself. {retry}</p>}</Says>;
 }
 
-function AskForm({ field, value, busy, placeholder, onType, onSend, className }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; placeholder: string; onType: (value: string) => void; onSend: () => void; className: string }) {
+function AskForm({ field, value, busy, placeholder, onType, onSend, className }: { field: RefObject<Field | null>; value: string; busy: boolean; placeholder: string; onType: (value: string) => void; onSend: () => void; className: string }) {
   function submit(event: FormEvent) { event.preventDefault(); onSend(); }
   return <form className={className} onSubmit={submit} noValidate>
-    <input ref={field} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder={placeholder} onChange={event => onType(event.target.value)} />
+    <input ref={field as RefObject<HTMLInputElement | null>} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder={placeholder} onChange={event => onType(event.target.value)} />
     <button type="submit" className="ab-send" aria-label="Send" disabled={busy || value.trim().length < 3}><ArrowUp size={18} aria-hidden="true" /></button></form>;
 }
 
 /** The text box under the conversation. The person can speak instead of typing, then checks the words and sends them. */
-function Composer({ field, value, busy, onType, onSend }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void }) {
-  const speech = useDictation(text => {
-    onType(text.slice(0, ASK_QUESTION_MAX));
-    // Keep the newest words in view when they do not fit.
-    requestAnimationFrame(() => { if (field.current) field.current.scrollLeft = field.current.scrollWidth; });
-  });
-  const Icon = speech.listening ? Square : Mic;
+function Composer({ field, value, busy, onType, onSend }: { field: RefObject<Field | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const speech = useDictation(onType, ASK_QUESTION_MAX);
+  const { listening, guess } = speech, Icon = listening ? Square : Mic;
+  const sure = guess && value.endsWith(guess) ? value.slice(0, -guess.length) : value;
+  // Keep the newest words in view when they do not fit.
+  useLayoutEffect(() => { if (listening && box.current) box.current.scrollTop = box.current.scrollHeight; }, [listening, value]);
+  const canSend = !busy && value.trim().length >= 3;
+  function send() { if (!canSend) return; speech.cancel(); onSend(); }
   return <div className="ab-foot">
-    {speech.listening && <div className="ab-listen"><p role="status"><i aria-hidden="true" />Listening</p>
+    {listening && <div className="ab-listen"><p role="status"><i aria-hidden="true" />Listening</p>
       <div role="group" aria-label="Language you speak">{SPEECH_LANGUAGES.map(([code, name]) => <button key={code} type="button" aria-pressed={speech.language === code} onClick={() => speech.choose(code, value)}>{name}</button>)}</div></div>}
     {speech.problem && <p role="alert">{speech.problem}</p>}
-    <div className="ab-type" data-mic={speech.supported || undefined}>
-      <AskForm className="ab-form" field={field} value={value} busy={busy} placeholder={speech.listening ? "Speak now" : "Type a message"} onType={text => { speech.cancel(); onType(text); }} onSend={() => { speech.cancel(); onSend(); }} />
-      {speech.supported && <button type="button" className="ab-mic" aria-label={speech.listening ? "Stop listening" : "Speak your message"} aria-pressed={speech.listening} onClick={() => speech.listening ? speech.stop() : speech.start(value)}><Icon size={18} aria-hidden="true" /></button>}</div>
-    <small>{speech.listening ? "Your browser turns your voice into text. Do not say guest names or card details." : "AI can make mistakes. Check important decisions in HAVEN."}</small></div>;
+    <form className="ab-type" data-mic={speech.supported || undefined} data-listening={listening || undefined} onSubmit={event => { event.preventDefault(); send(); }} noValidate>
+      {/* The copy under the text box makes it as tall as its text. While listening it also shows the unsure words in grey. */}
+      <div ref={box} className="ab-grow"><div aria-hidden="true">{sure}{sure !== value && <span>{guess}</span>}{"\u200b"}</div>
+        <textarea ref={field as RefObject<HTMLTextAreaElement | null>} rows={1} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder={listening ? "Speak now" : "Type a message"}
+          onChange={event => { speech.cancel(); onType(event.target.value); }} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} /></div>
+      {speech.supported && <button type="button" className="ab-mic" aria-label={listening ? "Stop listening" : "Speak your message"} aria-pressed={listening} onClick={() => listening ? speech.stop() : speech.start(value)}><Icon size={18} aria-hidden="true" /></button>}
+      <button type="submit" className="ab-send" aria-label="Send" disabled={!canSend}><ArrowUp size={18} aria-hidden="true" /></button></form>
+    <small>{listening ? "Tap the square when you are done. Your browser turns your voice into text, so do not say guest names or card details." : "AI can make mistakes. Check important decisions in HAVEN."}</small></div>;
 }
 
 /**
@@ -91,7 +99,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
   const attention = useAttention(userId, page);
   const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false), [all, setAll] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
-  const root = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
+  const root = useRef<HTMLDivElement>(null), field = useRef<Field>(null), opener = useRef<HTMLButtonElement>(null), last = useRef<HTMLElement>(null), talk = useRef<HTMLDivElement>(null), nextId = useRef(0);
   const { data, items, hasNew } = attention;
 
   // Opening another page closes everything, however it was opened: mouse, keyboard, search or the back button.
