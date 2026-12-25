@@ -4,7 +4,16 @@
 
 Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HAVEN AI answer fixes. All tests (4,525) and the build passed on it.
 The seven waiting migrations, `20261224020000` to `20261225020000`, were applied to live and checked: no row counts changed and the new functions are server-only.
-NOT deployed yet: the deploy needs the user signed in to Vercel. Next: deploy main, then check each role signed in.
+The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: this release is live, but the Key Card login merged after it was not seen there.
+
+## Fixes from the live QA (2026-12-26)
+
+Branch `live-qa-fixes`, from main, NOT merged, NOT deployed, no migration. The Owner had every role checked by hand on the live site. Confirmed and fixed:
+the Verify ID form squeezed into one column; a closed repair or finished room lost on sign-out or while the Undo note was pointed at; HAVEN AI calling a vacant room
+occupied, asking to approve an unfinished zero rate, and misreading the last forecast update; Next arrival showing a booking that already ended; the phone greeting over the first job;
+and for guests: the "I don't know my arrival time" choice, the reason lost on Escape or Close in Change your reservation, the hold text, the date sheet header, the homepage date error,
+the sort labels and the repeated king bed. Use `ModalCloseButton` for a footer Close that must ask first.
+Checked with tests, sample data and the public pages, not signed in. Not fixed: 10 confirmed bookings on live are past checkout and still open; staff must settle them.
 
 ## Large dialogs with a live result (2026-12-25)
 

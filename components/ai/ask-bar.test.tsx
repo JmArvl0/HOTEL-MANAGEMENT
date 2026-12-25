@@ -160,3 +160,17 @@ it("keeps the question when AI fails, and never calls a failed read clear", asyn
   await screen.findByText("Fine.");
   expect(screen.queryByText("Nothing needs you right now")).toBeNull();
 });
+
+it("shows one line on a phone instead of a list over the first job", async () => {
+  vi.stubGlobal("ResizeObserver", class { constructor(private run: (entries: unknown[]) => void) {} observe() { this.run([{ contentRect: { width: 390 } }]); } disconnect() {} });
+  try {
+    show();
+    const line = (await screen.findByRole("button", { name: /need.? you today.*See list/ }));
+    expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
+    expect(screen.queryByText("₱500 short")).toBeNull();
+    fireEvent.click(line);
+    expect(await screen.findByRole("region", { name: "HAVEN AI" })).toBeTruthy();
+    expect(screen.getByText("₱500 short")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /See list/ })).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});

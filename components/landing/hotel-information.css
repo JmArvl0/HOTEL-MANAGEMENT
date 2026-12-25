@@ -613,7 +613,7 @@
   border-radius: 6px;
 }
 .hotel-home .hero-booking-form .booking-party-help { max-width: none; margin: 12px 0 0; font-size: 13px; color: #4f463a; }
-.hotel-home .hero-booking-error { margin-top: 10px; color: #96271f; }
+.hotel-home .hero-booking-error { margin-top: 10px; scroll-margin-block: 96px 24px; color: #96271f; }
 .hotel-home .hotel-introduction { padding-top: 32px !important; }
 
 @media (min-width: 901px) {

@@ -11,6 +11,7 @@
 .hotel-ops .hotel-ops-check{display:flex;align-items:center;gap:10px}.hotel-ops [role=alert]{color:var(--danger,#ef797e)}
 .hotel-ops-age-form{flex:1 1 100%;min-width:0;padding:14px;border:1px solid var(--dl,var(--tail-border));border-radius:8px}
 .hotel-ops-age-form .btn{min-height:44px}
+.rd-party-row>.hotel-ops-age-form{grid-column:1/-1}
 .theme-light .hotel-ops [role=alert]{color:#a44843}
 .hotel-ops-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid var(--dl,var(--tail-border));padding-bottom:12px}.hotel-ops-banner{padding:12px 16px;border:1px solid var(--dl,var(--tail-border));border-radius:6px;margin-block:12px}
 @media(max-width:680px){.hotel-ops{padding:16px 0}.hotel-ops-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hotel-ops-fields>label{flex-basis:100%}.hotel-ops input:not([type=checkbox]),.hotel-ops select,.hotel-ops .btn{min-height:44px}}

@@ -1921,7 +1921,8 @@ time from the arrival date.
 the room to do now, why, and one main button (take, start or finish). The started room stays first,
 then the worker's own work and requests by guest time, then free rooms. To finish, every checklist
 item must be ticked and the damage question answered. "No damage" waits 8 seconds for Undo before it
-is sent. "Yes" sends the problem report first, then finishes the room. Rooms waiting for an
+is sent. Pointing at the note pauses that time, for 30 seconds at most, and signing out saves a waiting step first
+(`saveHeldSteps`). "Yes" sends the problem report first, then finishes the room. Rooms waiting for an
 inspection are never the worker's next job and say "Manager checks it". A finished room is shown as
 Ready only after the server says so.
 Below the card, "Ready before the guest" lists today's arrivals that have a room, by expected time,
@@ -3362,6 +3363,8 @@ search and Ctrl K stay.
   The first message (`FirstMessage`) is also the login pop-up: the count and the 3 most urgent items in one list, then "See more".
 - **Emergencies (2026-12-25).** `isEmergency` (`lib/ai/emergency.ts`) finds words about a person in danger, a fire or a weapon, in English and
   Tagalog. The person gets a fixed reply at once: call 911 and tell the Manager. It needs no AI and has no limit, and it never drafts a repair report.
+- **One room, and unfinished rates (2026-12-26).** `getRoomStatus` (Owner, Manager, Front Desk) lists each room with its guest, cleaning and repair state. A room counts as occupied
+  only when a stay is checked in. A waiting rate of zero, or for a room type that is not published, says "Review" and has no approve button there. On a phone the login message is one line that moves the page down.
 - **Rules and prices (2026-12-25).** `getHotelRules` (every role) reads the saved hotel policy and the published breakfast offers. `getRoomPrices`
   (Owner, Manager, Front Desk) gives the price per night for 7 nights by the booking page's rules. A failed read is an error, never a default rule.
 - **Answers that are never shown.** A clock time that is in no record (`unknownTimes`), the name of a tool, or an answer without words is treated

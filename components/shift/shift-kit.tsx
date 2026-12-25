@@ -7,7 +7,16 @@ import { userMessage } from "@/lib/errors";
 import "./shift-kit.css";
 
 export const UNDO_MS = 8000;
+/** Reading or pointing at the note gives more time, but a finished step never waits longer than this. */
+export const UNDO_LIMIT_MS = 30_000;
 const SAVE_ERROR = "That step was not saved. Check the current status, then try again.";
+/** Steps that still wait for the end of their undo time, and steps on their way to the server. */
+const heldSteps = new Set<() => Promise<boolean>>(), sending = new Set<Promise<boolean>>();
+/** Saves what is still waiting. Signing out calls this first, because the server refuses a step sent after it. False means a step was not saved. */
+export async function saveHeldSteps() {
+  const results = await Promise.all([...sending, ...[...heldSteps].map(send => send())]);
+  return results.every(Boolean);
+}
 type Note = { key: number; text: string; bad?: boolean };
 type Held<T> = { key: number; text: string; sent: boolean; apply: (rows: T) => T; run: () => Promise<void> };
 /** A step that failed after the person had already left the page. `retry` reports again when it still fails. */
@@ -49,16 +58,23 @@ export function useShiftSteps<T>(source: T, onLost?: (step: LostStep) => void) {
     if (!step) return true;
     waiting.current = null;
     setHeld(list => list.map(item => item.key === step.key ? { ...item, sent: true } : item));
-    try { await step.run(); return true; }
-    catch (problem) { failed(step.text, step.run, problem); return false; }
-    finally { setHeld(list => list.filter(item => item.key !== step.key)); }
+    const sent = step.run().then(() => true, problem => { failed(step.text, step.run, problem); return false; });
+    sending.add(sent);
+    try { return await sent; }
+    finally { sending.delete(sent); setHeld(list => list.filter(item => item.key !== step.key)); }
   }, [failed]);
+  useEffect(() => { heldSteps.add(flush); return () => { heldSteps.delete(flush); }; }, [flush]);
 
   useEffect(() => {
     if (undoable === undefined || paused) return;
     const timer = setTimeout(() => void flush(), UNDO_MS);
     return () => clearTimeout(timer);
   }, [undoable, paused, flush]);
+  useEffect(() => {
+    if (undoable === undefined) return;
+    const timer = setTimeout(() => void flush(), UNDO_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [undoable, flush]);
   useEffect(() => {
     shown.current = true;
     const leave = () => { if (document.visibilityState === "hidden") void flush(); };

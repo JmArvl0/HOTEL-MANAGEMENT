@@ -41,17 +41,17 @@ export async function loadDecisions(db: Client, today = hotelToday()): Promise<D
   const [plans, bases, types, promos, rules] = await Promise.all([
     readAllRows<Plan>(() => db.from("room_rate_plans").select("id,room_type_id,name,start_date,end_date,days_of_week,nightly_rate,status,reason,decided_at").in("status", ["pending", "active"]).gte("end_date", today).returns<Plan[]>()),
     readAllRows<{ id: string; room_type_id: string; proposed_rate: number | string; reason: string | null }>(() => db.from("room_rate_proposals").select("id,room_type_id,proposed_rate,reason").eq("status", "pending")),
-    readAllRows<{ id: string; name: string; base_rate: number | string }>(() => db.from("room_types").select("id,name,base_rate")),
+    readAllRows<{ id: string; name: string; base_rate: number | string; active: boolean | null }>(() => db.from("room_types").select("id,name,base_rate,active")),
     waiting("promo_codes"), waiting("stay_rules"),
   ]);
   const type = new Map(types.map(row => [row.id, row])), active = plans.filter(plan => plan.status === "active");
   const nightly = plans.filter(plan => plan.status === "pending").sort((a, b) => a.start_date.localeCompare(b.start_date) || a.id.localeCompare(b.id)).map((plan): PendingRate => {
     const room = type.get(plan.room_type_id), from = firstNight(plan, today);
-    return { id: plan.id, roomType: room?.name ?? "Room", rate: Number(plan.nightly_rate), now: room ? currentRate(room.base_rate, active.filter(row => row.room_type_id === plan.room_type_id), from) : null, from, to: plan.end_date, reason: plan.reason?.trim() ?? "" };
+    return { id: plan.id, roomType: room?.name ?? "Room", rate: Number(plan.nightly_rate), now: room ? currentRate(room.base_rate, active.filter(row => row.room_type_id === plan.room_type_id), from) : null, from, to: plan.end_date, reason: plan.reason?.trim() ?? "", published: room?.active === true };
   });
   const standard = bases.map((row): PendingRate => {
     const room = type.get(row.room_type_id);
-    return { id: row.id, roomType: room?.name ?? "Room", rate: Number(row.proposed_rate), now: room ? Number(room.base_rate) : null, from: null, to: null, reason: row.reason?.trim() ?? "" };
+    return { id: row.id, roomType: room?.name ?? "Room", rate: Number(row.proposed_rate), now: room ? Number(room.base_rate) : null, from: null, to: null, reason: row.reason?.trim() ?? "", published: room?.active === true };
   });
   return { rates: [...nightly, ...standard], promos, rules };
 }

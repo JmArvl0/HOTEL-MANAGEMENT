@@ -1057,7 +1057,7 @@ Each role chooses the composition and queues that support its work.
   summaries and booking links. Financial amounts stay private to Front Desk.
 - **Shift homes for Maintenance and Housekeeping (2026-12-24):** `components/shift/shift-kit.*`. One card says
   what to do now, why, and has one main button. A dark plate carries the room number. Finishing shows
-  a short "done" moment, then an Undo for 8 seconds. Everything else is quieter below or at the side,
+  a short "done" moment, then an Undo for 8 seconds (30 at most while the note is pointed at). Everything else is quieter below or at the side,
   and empty panels are hidden. Room color always comes with an icon and words. Taps are at least
   44px. Motion stops under reduced motion. Never say a room is Ready before the server does.
 - **Owner · Haven Decisions (2U)** opens on pending exceptions, critical first,

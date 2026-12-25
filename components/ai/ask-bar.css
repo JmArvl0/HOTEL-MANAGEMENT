@@ -132,7 +132,11 @@
 .app-shell.housekeeping-shell .app-header .ab .ab-form input{border:1px solid var(--ab-line);border-radius:24px}
 
 /* Phones: the panel fills the screen under the header and has its own field. */
-.ab[data-compact] .ab-greeting{left:12px;right:12px}
+/* On a phone the first message is one line that moves the page down, so it never covers the first job. */
+.app-header:has(.ab-strip){margin-bottom:64px}
+.ab-strip{position:absolute;top:calc(100% + 8px);left:12px;right:12px;display:flex;align-items:center;height:48px;border:1px solid var(--ab-line);border-radius:14px;background:var(--ab-card);color:var(--ab-ink)}
+.ab .ab-strip>button:first-child{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:100%;padding:0 4px 0 14px;border:0;background:none;color:inherit;font-size:15px;text-align:left}
+.ab-strip b{flex:1;font-weight:600}.ab-strip span{color:var(--ab-teal);font-size:14px;font-weight:600}
 .ab[data-compact] .ab-talk{top:100%;left:0;right:0;height:calc(100dvh - 100%);max-height:none;border:0;border-radius:0;box-shadow:none}
 /* Housekeeping's bottom menu would cover the field. */
 .app-shell:has(.ab[data-compact][data-open]) .hk-bottom-nav{display:none}

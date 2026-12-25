@@ -189,9 +189,12 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
         <button ref={opener} type="button" className="ab-icon" aria-label={label} aria-expanded={open} onClick={() => open ? close() : show()}>{mark}</button>
         {open ? <p className="ab-title">HAVEN AI<button type="button" className="ab-close" aria-label="Close" onClick={close}><X size={18} aria-hidden="true" /></button></p>
           : <AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="How can I help you?" onType={value => { setText(value); show(); }} onSend={() => void ask(text)} />}</div>}
-    {greeting && !open && waiting > 0 && <section className="ab-panel ab-greeting" role="status" aria-label="HAVEN AI summary">
+    {greeting && !open && waiting > 0 && (compact ? <div className="ab-strip" role="status">
+      <button type="button" onClick={show}><b>{heading(waiting)}</b><span>See list</span><ChevronRight size={18} aria-hidden="true" /></button>
+      <button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></div>
+    : <section className="ab-panel ab-greeting" role="status" aria-label="HAVEN AI summary">
       {first(() => { setAll(true); show(); })}
-      <button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></section>}
+      <button type="button" className="ab-close" aria-label="Dismiss" onClick={() => setGreeting(false)}><X size={18} aria-hidden="true" /></button></section>)}
     {open && <section className="ab-panel ab-talk" aria-label="HAVEN AI">
       <div ref={talk} className="ab-log" aria-live="polite" tabIndex={0} role="group" aria-label="Conversation">
         {first(() => setAll(true))}

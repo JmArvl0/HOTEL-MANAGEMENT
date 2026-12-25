@@ -40,6 +40,14 @@ const payloadOf = () => JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
 const arrival = () => screen.getByLabelText(/Expected arrival/) as HTMLInputElement;
 const pickup = () => screen.getByLabelText("Pickup time") as HTMLInputElement;
 
+it("remembers that the guest did not know the arrival time when a hold is edited", () => {
+  const unknown = () => (screen.getByRole("checkbox", { name: /arrival time yet/ }) as HTMLInputElement).checked;
+  const hold = { holdToken: "hold-token", holdExpiresAt: "2099-01-01T00:00:00Z" };
+  renderForm(); expect(unknown()).toBe(false); cleanup();
+  renderForm(hold); expect(unknown()).toBe(true); expect(arrival().disabled).toBe(true); cleanup();
+  renderForm({ ...hold, initialArrival: "15:00" }); expect(unknown()).toBe(false); expect(arrival().value).toBe("15:00");
+});
+
 describe("browser history draft", () => {
   afterEach(() => {
     window.dispatchEvent(new Event("pagehide"));

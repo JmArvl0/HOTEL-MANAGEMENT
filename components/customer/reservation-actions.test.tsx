@@ -97,6 +97,32 @@ describe("Cancelling rooms booked together", () => {
 });
 
 describe("ReservationActions change modal", () => {
+  it("asks before the reason is lost, from every way out and on both steps", async () => {
+    mockFetch((url) => url.includes("room-options") ? { data: [{ name: "Garden Twin", availableUnits: 2 }] }
+      : { data: { total: 9000, currentTotal: 6000, difference: 3000, requiresReview: true } });
+    render(<ReservationActions {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    fireEvent.change(await screen.findByLabelText(/New check-out/), { target: { value: "2026-11-13" } });
+    fireEvent.change(screen.getByLabelText(/Reason for change/), { target: { value: "Later flight" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.getByDisplayValue("Later flight")).toBeTruthy();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Review change" })); });
+    await screen.findByText("Later flight");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByText("Discard your changes?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes at once when nothing was changed", async () => {
+    mockFetch(() => ({ data: [] }));
+    render(<ReservationActions {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("opens one modal containing dates, room type, and reason", async () => {
     mockFetch((url) =>
       url.includes("room-options")

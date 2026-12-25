@@ -637,8 +637,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .theme-light .app-shell .room-card[role="button"]:hover{box-shadow:0 6px 18px rgba(30,52,41,.12),inset 0 0 0 1px #0000001f}
 .theme-light .app-shell .room-card[role="button"]:focus-visible{outline-color:#3b82f640}
 .room-detail{display:grid;gap:14px}
-.room-blocked-banner{flex:1;min-width:100%;padding:9px 12px;border:1px solid #ef444440;border-radius:6px;background:#ef44441f;color:#fca5a5;font-size:12px;font-weight:700;letter-spacing:.3px;line-height:1.5}
-.theme-light .room-blocked-banner{background:#ef444414;border-color:#ef444440;color:#b91c1c}
 .room-detail-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .room-detail-tabs button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid var(--cp-line);border-radius:999px;background:var(--cp-panel-2);color:var(--cp-muted);font:700 15px var(--font-sans);cursor:pointer}
 .room-detail-tabs button.active{background:#e8edf4;border-color:#e8edf4;color:#111827}

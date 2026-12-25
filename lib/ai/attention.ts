@@ -43,7 +43,7 @@ export interface AttentionItem {
 }
 export interface Attention { items: AttentionItem[]; missed: string[]; at: string }
 
-export interface PendingRate { id: string; roomType: string; rate: number; now: number | null; from: string | null; to: string | null; reason: string }
+export interface PendingRate { id: string; roomType: string; rate: number; now: number | null; from: string | null; to: string | null; reason: string; /** False while guests cannot book this room type. */ published: boolean }
 export interface Decisions { rates: PendingRate[]; promos: number; rules: number }
 export type Read<T> = { data: T | null; at: string | null };
 export interface AttentionSources { overview: Read<CommandCenterData>; cash: Read<CashReview>; decisions: Read<Decisions> | null }
@@ -61,7 +61,11 @@ export function currentRate(baseRate: number | string, active: RatePlan[], from:
 }
 
 /** Approve or decline one rate. A dated rate and a standard rate are different records. */
+/** A rate of zero, or one for a room type that is not published yet, is unfinished. It is opened and checked, never approved from here. */
+const isUnfinished = (rate: PendingRate) => !rate.published || !(rate.rate > 0);
+
 function rateActions(rate: PendingRate): HavenAction[] {
+  if (isUnfinished(rate)) return [];
   const kind = rate.from ? "nightly" : "rate", name = `${peso(rate.rate)} for ${rate.roomType}, ${span(rate)}`;
   return [
     { kind: `${kind}-approve`, id: rate.id, label: `Approve ${name}`, effect: `New bookings will pay ${peso(rate.rate)} a night${rate.now === null ? "" : ` instead of ${peso(rate.now)}`}. Bookings already made keep their rate.` },
@@ -94,15 +98,16 @@ function cashItems(cash: CashReview, role: LeaderRole, at: string): AttentionIte
 }
 
 function decisionItems({ rates, promos, rules }: Decisions, at: string): AttentionItem[] {
-  const items: AttentionItem[] = [], [first] = rates;
+  const items: AttentionItem[] = [], [first] = rates, ready = rates.some(rate => !isUnfinished(rate));
   if (first) items.push({
-    id: "rates", mark: rates.map(rate => `${rate.id}:${rate.rate}`).join(), tone: "warn", verb: "Approve", place: "room_types", at, source: "Room rate proposals",
+    id: "rates", mark: rates.map(rate => `${rate.id}:${rate.rate}`).join(), tone: "warn", verb: ready ? "Approve" : "Review", place: "room_types", at, source: "Room rate proposals",
     fact: rates.length === 1 ? `${peso(first.rate)} ${first.roomType} rate` : `${count(rates.length)} room rates to decide`,
     context: rates.length === 1 ? `${span(first)}${first.now === null ? "" : `, from ${peso(first.now)}`}` : `First: ${first.roomType}, ${peso(first.rate)}`,
     lines: rates.length === 1
-      ? [["Room type", first.roomType], ["Nights", span(first)], ["Rate now", first.now === null ? "Not found" : peso(first.now)], ["Proposed rate", peso(first.rate)], ...(first.reason ? [["Reason given", first.reason] as [string, string]] : [])]
+      ? [["Room type", first.roomType], ["Nights", span(first)], ["Rate now", first.now === null ? "Not found" : peso(first.now)], ["Proposed rate", peso(first.rate)], ...(first.published ? [] : [["Published", "No"] as [string, string]]), ...(first.reason ? [["Reason given", first.reason] as [string, string]] : [])]
       : rates.slice(0, 5).map((rate): [string, string] => [`${rate.roomType}, ${span(rate)}`, peso(rate.rate)]),
-    next: "Guests keep paying the old rate until you decide.", actions: rates.slice(0, 5).flatMap(rateActions),
+    next: ready ? "Guests keep paying the old rate until you decide."
+      : `${rates.every(rate => !rate.published) ? `Guests cannot book ${rates.length === 1 ? "this room type" : "these room types"} yet.` : "The proposed rate is not complete."} Check the room type and its rate before you decide.`, actions: rates.slice(0, 5).flatMap(rateActions),
   });
   const other = promos + rules;
   if (other) items.push({

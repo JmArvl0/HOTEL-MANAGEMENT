@@ -166,7 +166,7 @@ describe("read-only tool guarantee intact", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
       "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
       "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
-      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
+      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
     for (const declaration of aiToolDeclarations("manager")) {
       expect(declaration.parameters).toEqual({ type: "OBJECT", properties: {} });

@@ -15,7 +15,7 @@ const overview = (change: { board?: Partial<Board>; work?: Partial<Work>; approv
   approvals: change.approvals === null ? { data: null, at: null } : { data: change.approvals ?? 0, at },
   stock: { at, data: { low: change.low ?? 0, lowStock: Array.from({ length: change.low ?? 0 }, (_, n) => ({ id: `s${n}`, name: n ? `Item ${n}` : "Bath towels", quantity: 6, unit: "pieces", reorderPoint: 20 })) } },
 } as unknown as CommandCenterData });
-const rate = { id: "r1", roomType: "Deluxe", rate: 5300, now: 4800, from: "2026-12-26", to: "2026-12-26", reason: "Holiday demand" };
+const rate = { id: "r1", roomType: "Deluxe", rate: 5300, now: 4800, from: "2026-12-26", to: "2026-12-26", reason: "Holiday demand", published: true };
 const ids = (result: ReturnType<typeof buildAttention>) => result.items.map(item => item.id);
 
 describe("what needs the Owner", () => {
@@ -70,4 +70,20 @@ it("compares a proposal with the rate guests pay on that night", () => {
   const plan = { id: "p", room_type_id: "t", name: "Peak", start_date: "2026-12-20", end_date: "2026-12-31", days_of_week: 127, nightly_rate: 5000, status: "active" } as RatePlan;
   expect(currentRate("4800", [], "2026-12-26")).toBe(4800);
   expect(currentRate("4800", [plan], "2026-12-26")).toBe(5000);
+});
+
+describe("a rate that is not ready to approve", () => {
+  const waiting = (...rates: Decisions["rates"]) => buildAttention("owner", { overview: overview(), cash: cash([]), decisions: decisions({ rates }) }).items.find(item => item.id === "rates")!;
+  it("asks for a review, without claiming that guests pay an old rate", () => {
+    const draft = waiting({ ...rate, roomType: "Garden Twin Deluxe", rate: 0, now: 0, from: null, to: null, reason: "", published: false });
+    expect(draft).toMatchObject({ verb: "Review", actions: [] });
+    expect(draft.next).toBe("Guests cannot book this room type yet. Check the room type and its rate before you decide.");
+    expect(draft.lines).toContainEqual(["Published", "No"]);
+    expect(waiting({ ...rate, rate: 0 })).toMatchObject({ verb: "Review", actions: [] });
+  });
+  it("still lets the ready ones be approved", () => {
+    const item = waiting({ ...rate, id: "r0", published: false }, rate);
+    expect(item.verb).toBe("Approve");
+    expect(item.actions?.map(action => action.id)).toEqual(["r1", "r1"]);
+  });
 });
