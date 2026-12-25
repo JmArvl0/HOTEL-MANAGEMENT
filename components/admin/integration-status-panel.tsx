@@ -188,7 +188,7 @@ function ReviewDialog({ message, action, onClose, onDone, onChanged }: {
     initialFocusRef={input} closeOnEscape={!saving} closeOnOverlayClick={!saving} showCloseButton={!saving}
     footer={<>
       <button type="button" className="btn btn-soft" onClick={close} disabled={saving}>Cancel</button>
-      <button type="button" className={`btn ${skip ? "btn-danger" : "btn-accent"}`} onClick={() => void save()} disabled={saving}>
+      <button type="button" className={`btn ${skip ? "btn-accent danger-action" : "btn-accent"}`} onClick={() => void save()} disabled={saving}>
         {saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {saving ? "Saving" : !skip ? "Try again" : held ? `Skip and release ${held} message${held === 1 ? "" : "s"}` : "Skip message"}</button>
     </>}>
     <div className="modal-stack">

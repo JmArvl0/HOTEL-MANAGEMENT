@@ -293,7 +293,7 @@
 .eventManager p, .eventForm h3 { margin: 0; }
 .eventForm h3 { font-size: 16px; }
 .eventMonth { --hc-paper: var(--modal-paper); --hc-ink: var(--modal-ink); --hc-muted: var(--modal-muted); --hc-wash: var(--modal-soft); --hc-accent: var(--modal-ink); }
-.eventMonth :global(.hc-calendar) { --hc-paper: inherit; --hc-ink: inherit; }
+.eventMonth :global(.hc-calendar) { --hc-paper: inherit; --hc-ink: inherit; --hc-muted: inherit; --hc-wash: inherit; --hc-accent: inherit; }
 .eventMonth :global(.hc-calendar .hc-head button) { min-width: 44px; min-height: 44px; }
 .eventMonth :global(.hc-calendar .hc-head .hc-title) { font-size: 16px; }
 .eventMonth :global(.hc-calendar .hc-days > span) { font-size: 13px; }

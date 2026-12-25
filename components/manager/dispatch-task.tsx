@@ -101,7 +101,7 @@ export function DispatchTaskDialog({ task, vehicles, stale, close, saved }: {
     </>}
     footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{blocked || stale ? "Close" : "Back"}</button>
-      <button type="submit" form={form} className={"btn " + (destructive ? "btn-danger" : "btn-primary")} disabled={locked || invalid}>
+      <button type="submit" form={form} className={"btn " + (destructive ? "btn-accent danger-action" : "btn-accent")} disabled={locked || invalid}>
         {busy ? "Saving…" : action === "REVIEW" ? "Mark reviewed" : actionNames[action]}
       </button>
     </div>}>

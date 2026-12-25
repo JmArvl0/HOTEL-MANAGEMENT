@@ -487,7 +487,8 @@ the current device's `auth_session_activity.last_seen_at`. Staff see no
 permanent countdown. In the last five minutes a band says "You will be signed out in m:ss" with
 **Stay signed in**. The guest portal keeps the same session guard without the band.
 On expiry, the server neutralizes the session before the client
-shows a blocking Session Expired dialog whose only recovery is **Sign in again**.
+shows a blocking "Welcome back" dialog whose only recovery is **Sign in again**. Signing in returns
+the person to the page they were on.
 
 **Email login OTP** (D-022, migration `20261010010000`, Nodemailer SMTP,
 server-side only) is a single global toggle (`login_otp_enabled`, default off)
@@ -573,7 +574,8 @@ account ownership. Department room detail omits rate and administrative
 fields, and Accounting reservation detail omits non-financial service history.
 Room Rack dispatch uses `hotel_dispatch_reclean`, which checks eligibility,
 reuses existing open room-cleaning work and atomically audits newly created
-tasks. Staff navigation and section selection share `config/role-navigation.ts`.
+tasks. The app then saves the chosen reason (`lib/reclean.ts`) as the task text; if only that
+save fails, the task stays and staff are told. Staff navigation and section selection share `config/role-navigation.ts`.
 See [the RBAC audit and access matrix](docs/qa/rbac-audit-2026-11-23.md).
 
 **Room-type governance** (rate changes are propose→approve). Manager creates room types and owns
@@ -1735,7 +1737,8 @@ under Governance (`components/admin/integration-status-panel.tsx`). `GET /api/ad
 returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
 status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
 20 attempts and how many later messages of the same partner, mode and ordering key they hold back. It
-never selects a payload. `POST /api/admin/integration-outbox/[id]` calls
+never selects a payload. `GET /api/admin/integration-outbox/[id]` (Admin or Owner) names the next two messages
+that wait behind a parked one, also without a payload. `POST /api/admin/integration-outbox/[id]` calls
 `integration_outbox_review` with `retry` (active Admin or Owner) or `skip` (active Owner only, checked in
 the database). It replaces `integration_outbox_requeue`, which is dropped. Both need a parked message, a
 3-500 character reason, a request key (`hotel_request_result`: same key and content replays the saved

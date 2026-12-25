@@ -141,7 +141,7 @@ it("lists the room charges a close will post and reports how many were posted",a
   expect(screen.getByText("Room 508")).toBeTruthy();expect(screen.getByText("Ana Reyes · Deluxe King")).toBeTruthy();
   fireEvent.click(screen.getByRole("checkbox",{name:/I reviewed the assessment/}));
   fireEvent.click(screen.getByRole("button",{name:"Close operating day"}));
-  fireEvent.click(await screen.findByRole("button",{name:"Confirm day close"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Close Jan 5, 2027"}));
   await screen.findByText("Operating day 2027-01-05 closed. 2 room charges posted.");
  });
  it("uses the server capability to enable a designated Manager's close action",async()=>{
@@ -162,7 +162,7 @@ it("lists the room charges a close will post and reports how many were posted",a
   fireEvent.click(screen.getByRole("checkbox",{name:/I reviewed the assessment/}));
   fireEvent.click(close);
   expect(request).toHaveBeenCalledTimes(2);
-  fireEvent.click(await screen.findByRole("button",{name:"Confirm day close"}));
+  fireEvent.click(await screen.findByRole("button",{name:/^Close \w{3} \d/}));
   await screen.findByText(`Operating day ${assessment.businessDate} closed.`);
   expect(request.mock.calls[2][0]).toBe("/api/staff/night-audit/close");
   expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({businessDate:assessment.businessDate,expectedVersion:3});

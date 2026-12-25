@@ -1,5 +1,14 @@
 # Current Status
 
+## Remaining modals shaped by their job (2026-12-25)
+
+Same branch, `modal-redesign`: committed locally, NOT merged, NOT deployed, no migration. The Owner picked a layout for each remaining modal
+from the "Modal options" prototype (https://claude.ai/artifact/UnynXmLmMnLkUt2553rbBH); Report filters uses option C.
+Done: money, Manager, operations, admin and staff, guest and website dialogs. The HAVEN AI side panel was not in the picks and did not change.
+The hotel gallery already had its photo strip and did not change. New behavior: ride search by room number, a saved reason on an urgent reclean,
+the next two waiting messages before a skip, sign-in returns to the same page, and an in-app "Leave without saving?" with the hold time left.
+Checked with sample data on desktop, phone and dark, not signed in. Rules: `DESIGN.md` section 6. Next: the Owner approves push and merge.
+
 ## One look for every modal (2026-12-24)
 
 Branch `modal-redesign`, committed locally, NOT merged, NOT deployed, no migration. The Owner picked look A for all modals and look B for New promo code only.

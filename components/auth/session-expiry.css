@@ -23,7 +23,8 @@ html:not(.theme-light) .session-warning { top: 70px; border-color: #7a5a1e; back
 .session-expired-icon svg { width: 52px; height: 52px; stroke-width: 1.5; }
 .session-expired-dialog h2 { margin: 18px 0 0; font: 650 28px/1.15 var(--font-sans); letter-spacing: -.02em; color: inherit; }
 .session-expired-dialog > p { margin: 12px auto 28px; max-width: 32ch; color: #d1d5db; font-size: 15px; line-height: 1.55; }
-.session-expired-dialog .btn.btn-accent { width: 100%; min-height: 48px; justify-content: center; border-color: #fff; background: #fff; color: #111827; }
+/* The staff theme colors this button from these two values with !important. */
+.session-expired-dialog .btn.btn-accent { --btn-primary-bg: #fff; --btn-primary-fg: #111827; width: 100%; min-height: 48px; justify-content: center; }
 .session-expired-dialog .btn.btn-accent:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 @media (max-width: 720px) {

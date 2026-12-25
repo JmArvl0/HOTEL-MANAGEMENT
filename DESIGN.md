@@ -622,7 +622,21 @@ look B for New promo code only. This replaces the ink branded header.
   and a full-width bottom sheet on a phone.
 - **Red** is only for actions that end or remove something.
 - Final actions stay in the footer, joined to the form in the body with the native `form` attribute.
-  The photo lightbox and the session-expiry dialog keep their own look.
+
+**Dialogs shaped by their job (2026-12-25).** The Owner chose a layout per dialog for the ones look A did
+not fit. Reuse these parts from `components/ui/modal-parts.tsx` before making a new one.
+
+- **Ask the question in the title** ("Why is this shift short?", "Who goes in room 104?").
+- **Live result aside** (look B): drawer count by bill, refund receipt, pickup time, report dates.
+- **`ModalChange`** for confirmations: what it is now, then what it becomes.
+- **`ModalChips`** for a short list of reasons or people, instead of a select.
+- **`ModalAction`** for a list of things to do, with one primary action first.
+- **Sticky note** (`.modal-memo`) for handovers. **Queue** (`.modal-queue`) for skipping or retrying a message.
+- **Report dates**: two months, plus and minus one day, Earlier and Later, and shortcuts, up to 90 days.
+- **Own look on purpose**: the dark lock screen, the driver name sign (yellow on black, plate below),
+  the room photo viewer (photo strip, with facts, price and the booking button beside the photo) and the hotel gallery.
+- **Leaving unsaved guest details** uses `LeaveBookingDialog`, not the browser prompt. Navigation goes through
+  `leaveBooking(go)`. Closing the tab still shows the browser's own prompt.
 
 In Bookings review, the approved layout uses the shared ink header with a
 status chip, a compact stay strip, and Overview, Payments, Requests and History
