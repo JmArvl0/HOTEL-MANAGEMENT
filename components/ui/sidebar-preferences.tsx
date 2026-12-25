@@ -1,13 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Check } from "lucide-react";
 import { useHydrated } from "@/hooks/use-hydrated";
 
 const layouts = {
-  expanded: ["Expanded", "Keep the full menu visible."],
-  compact: ["Compact", "Use icons and open sections on click."],
-  auto: ["Auto-hide", "Hover over the rail or press the logo."],
+  expanded: ["Expanded", "Icons and names"],
+  compact: ["Compact", "Icons only"],
+  auto: ["Auto-hide", "Opens on hover"],
 } as const;
 export type SidebarLayout = keyof typeof layouts;
 
@@ -80,8 +79,7 @@ export function LayoutChoices({ value, onChoose, onRemember }: {
       {(Object.keys(layouts) as SidebarLayout[]).map(key => (
         <button type="button" key={key} data-layout={key} aria-pressed={value.layout === key} onClick={() => onChoose(key)}>
           <span className="sn-diagram" aria-hidden="true" />
-          <span><b>{layouts[key][0]}</b><small>{layouts[key][1]}</small></span>
-          <i aria-hidden="true">{value.layout === key && <Check size={13} />}</i>
+          <b>{layouts[key][0]}</b><small>{layouts[key][1]}</small>
         </button>
       ))}
     </div>

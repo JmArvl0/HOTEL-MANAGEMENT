@@ -5,6 +5,31 @@ import { logServerError, publicJson } from "@/lib/server-errors";
 
 export const runtime = "nodejs";
 
+/** The next two messages that wait behind a parked one, in the order they would leave. Never selects a payload. */
+export async function GET(_: Request, { params }: { params: Promise<{ id: string }> }) {
+  const c = await guardAdmin();
+  if (adminGuardFailed(c)) return c;
+  const id = z.string().uuid().safeParse((await params).id);
+  if (!id.success) return publicJson({ error: "Message not found." }, { status: 404 });
+  const failed = (error: unknown) => {
+    logServerError("integration_outbox_waiting", error);
+    return publicJson({ error: "The waiting messages could not be loaded." }, { status: 503 });
+  };
+  const parked = await c.client.from("integration_outbox").select("partner,delivery_mode,ordering_key,source_version,queue_no").eq("id", id.data).maybeSingle();
+  if (parked.error) return failed(parked.error);
+  const first = parked.data;
+  if (!first?.ordering_key) return publicJson({ data: [] }, { headers: { "Cache-Control": "no-store" } });
+  // The same rule as integration_outbox_held_back.
+  const waiting = await c.client.from("integration_outbox").select("id,event_type,source_id")
+    .eq("partner", first.partner).eq("delivery_mode", first.delivery_mode).eq("ordering_key", first.ordering_key)
+    .not("status", "in", "(delivered,superseded,skipped,withdrawn)")
+    .or(`source_version.gt.${first.source_version},and(source_version.eq.${first.source_version},queue_no.gt.${first.queue_no})`)
+    .order("source_version").order("queue_no").limit(2);
+  if (waiting.error) return failed(waiting.error);
+  return publicJson({ data: waiting.data.map(row => ({ id: row.id, eventType: row.event_type, sourceId: row.source_id })) },
+    { headers: { "Cache-Control": "no-store" } });
+}
+
 /**
  * Retry (Admin or Owner) or skip (Owner) one parked message. It never sends
  * anything. The database checks the role again, the state the person saw and the

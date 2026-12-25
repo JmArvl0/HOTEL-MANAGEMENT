@@ -72,15 +72,17 @@
 .ride-state[data-group=completed] { color: var(--cp-green); }
 .ride-state[data-group=closed] { color: var(--cp-muted); }
 .ride-board button:focus-visible, .ride-board a:focus-visible, .rt-sign button:focus-visible { outline: 2px solid var(--cp-gold); outline-offset: 2px; }
-.rt-sign { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #fff; color: #0b1220; }
+.rt-sign { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #000; color: #ffd400; }
 .rt-sign[open] { display: grid; grid-template-rows: auto 1fr auto; }
-.rt-sign header { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px; }
-.rt-sign img { object-fit: contain; }
-.rt-sign button { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #c5ccd6; border-radius: 50%; background: #fff; color: inherit; cursor: pointer; }
+.rt-sign header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; }
+.rt-sign header p { font-size: 17px; font-weight: 600; }
+.rt-sign button { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #ffd400; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .rt-sign > div { display: grid; place-content: center; padding: 20px; text-align: center; }
-.rt-sign p { color: #475467; font-size: 19px; }
-.rt-sign strong { font: 780 clamp(54px, 16vw, 200px)/.98 var(--font-sans); letter-spacing: -.05em; overflow-wrap: anywhere; }
-.rt-sign footer { padding: 22px; background: #0b1220; color: #fff; font-size: 16px; font-weight: 600; text-align: center; }
+.rt-sign small { font-size: 19px; }
+.rt-sign > div strong { font: 780 clamp(54px, 16vw, 200px)/.98 var(--font-sans); letter-spacing: -.05em; overflow-wrap: anywhere; }
+.rt-sign footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 24px; padding: 24px 22px max(24px, env(safe-area-inset-bottom)); background: #fff; color: #0b1220; }
+.rt-sign footer b { font-size: clamp(34px, 9vw, 64px); line-height: 1; }
+.rt-sign footer :is(strong, span) { display: block; font-size: 17px; }
 @media (hover: hover) { .ride-history li button:hover { background: color-mix(in srgb, var(--cp-text) 4%, transparent); } }
 @media (prefers-reduced-motion: no-preference) {
   .rt-view img { animation: rt-in .3s ease; }

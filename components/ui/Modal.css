@@ -2166,12 +2166,23 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 .modal-timeline p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 0; font-size: 15px; }
 .modal-timeline p span { font-weight: 600; font-variant-numeric: tabular-nums; }
 .modal-timeline small { display: block; font-size: 14px; line-height: 1.5; color: var(--modal-muted); overflow-wrap: anywhere; }
+.modal-queue { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--modal-ink); }
+.modal-queue li { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--modal-line); border-radius: 12px; font-size: 15px; }
+.modal-queue li > div { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.modal-queue small { display: block; font-size: 13px; font-weight: 450; color: var(--modal-muted); }
+.modal-queue li > span { flex: none; font-size: 14px; }
+.modal-queue [data-out] > div { text-decoration: line-through; color: var(--modal-muted); }
+.modal-queue [data-out] > span { color: var(--modal-bad); font-weight: 600; }
 .modal-memo { padding: 18px; border-radius: 14px; background: #fff3c4; color: #2b2410; }
 .haven-modal-portal .modal-memo textarea { display: block; width: 100%; min-height: 104px; margin: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: #2b2410; font: 500 18px/1.45 var(--font-sans, Inter, system-ui, sans-serif); resize: vertical; }
 .modal-memo textarea::placeholder { color: #6b5a1f; opacity: 1; }
 .haven-modal-portal .modal-memo textarea:focus-visible { outline: 2px solid #2b2410; outline-offset: 8px; }
 .modal-memo p { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; font-size: 13px; color: #5c4d1b; }
 .modal-note-line { display: block; }
+.modal-keep { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--modal-ink); }
+.modal-keep strong { display: block; font-size: 17px; }
+.modal-keep small { font-size: 14px; color: var(--modal-muted); }
+.modal-keep b { font-size: 34px; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .modal-room { display: flex; align-items: center; gap: 18px; color: var(--modal-ink); }
 .modal-room > b { flex: none; font-size: 52px; line-height: 1; letter-spacing: -.05em; }
 .modal-room strong { display: block; font-size: 17px; }

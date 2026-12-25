@@ -144,7 +144,8 @@ describe("Haven Today", () => {
     expect(screen.queryByText("Luis")).toBeNull();
     const input = screen.getByRole("textbox");
     fireEvent.change(input, { target: { value: "308" } });
-    expect(screen.getAllByText("Luis")).toHaveLength(1);
+    expect(screen.getAllByRole("option", { name: /Luis/ })).toHaveLength(1);
+    expect(screen.getByRole("complementary", { name: "Preview" }).textContent).toContain("Balance due");
     fireEvent.keyDown(input, { key: "Enter" });
     expect(open).toHaveBeenCalledWith("d");
   });

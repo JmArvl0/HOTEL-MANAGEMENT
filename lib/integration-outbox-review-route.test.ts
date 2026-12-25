@@ -4,14 +4,25 @@ const state = vi.hoisted(() => ({
   session: null as null | { user: { id: string; role: string; disabled?: boolean } },
   account: null as null | Record<string, unknown>,
   rpc: vi.fn(),
+  parked: null as null | Record<string, unknown>,
+  waiting: [] as Record<string, unknown>[],
+  or: vi.fn(),
 }));
 vi.mock("next-auth", () => ({ getServerSession: async () => state.session }));
 vi.mock("@/lib/auth", () => ({ authOptions: {} }));
 vi.mock("@/lib/supabase", () => ({
-  supabase: { rpc: state.rpc, from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.account }) }) }) }) },
+  supabase: { rpc: state.rpc, from: (table: string) => {
+    const query = {
+      select: () => query, eq: () => query, not: () => query, order: () => query,
+      or: (rule: string) => { state.or(rule); return query; },
+      maybeSingle: async () => ({ data: table === "integration_outbox" ? state.parked : state.account, error: null }),
+      limit: async (count: number) => ({ data: state.waiting.slice(0, count), error: null }),
+    };
+    return query;
+  } },
 }));
 
-const { POST } = await import("@/app/api/admin/integration-outbox/[id]/route");
+const { GET, POST } = await import("@/app/api/admin/integration-outbox/[id]/route");
 const ID = "e1e1e1e1-0000-4000-8000-000000000001", KEY = "e2e2e2e2-0000-4000-8000-000000000002", ACTOR = "e3e3e3e3-0000-4000-8000-000000000003";
 const signIn = (role: string, account: Record<string, unknown> = {}) => {
   state.session = { user: { id: ACTOR, role } };
@@ -25,6 +36,34 @@ beforeEach(() => {
   signIn("owner");
   state.rpc.mockReset().mockResolvedValue({ data: { id: ID, status: "pending", heldBack: 0 }, error: null });
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("GET /api/admin/integration-outbox/[id]", () => {
+  const read = (id = ID) => GET(new Request("http://haven.test/api"), { params: Promise.resolve({ id }) });
+  beforeEach(() => {
+    state.or.mockReset();
+    state.parked = { partner: "fleet", delivery_mode: "live", ordering_key: "ride-1", source_version: 3, queue_no: 7 };
+    state.waiting = [1, 2, 3].map(n => ({ id: `m${n}`, event_type: "ride.updated", source_id: `s${n}` }));
+  });
+
+  it("names the next two messages behind the parked one", async () => {
+    const response = await read();
+    expect((await response.json()).data).toEqual([
+      { id: "m1", eventType: "ride.updated", sourceId: "s1" }, { id: "m2", eventType: "ride.updated", sourceId: "s2" }]);
+    expect(state.or).toHaveBeenCalledWith("source_version.gt.3,and(source_version.eq.3,queue_no.gt.7)");
+  });
+
+  it("returns nothing for a message without an order", async () => {
+    state.parked = { ...state.parked, ordering_key: null };
+    expect((await (await read()).json()).data).toEqual([]);
+    expect(state.or).not.toHaveBeenCalled();
+  });
+
+  it("refuses other roles and an id that is not a message", async () => {
+    expect((await read("nope")).status).toBe(404);
+    signIn("manager");
+    expect((await read()).status).toBe(403);
+  });
 });
 
 describe("POST /api/admin/integration-outbox/[id]", () => {

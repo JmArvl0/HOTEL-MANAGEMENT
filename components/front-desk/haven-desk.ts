@@ -1,5 +1,7 @@
 import { BedDouble, Coffee, Footprints, Plus } from "lucide-react";
 import type { CommandItem } from "@/components/ui/command-palette";
+import { formatStayRange, friendlyStatus } from "@/lib/customer";
+import { formatPeso } from "@/lib/format";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import type { FrontDeskToday } from "@/lib/front-desk-today";
 import type { DashboardData } from "@/lib/types";
@@ -34,9 +36,17 @@ export function deskCommands(today: FrontDeskToday | undefined, recent: Dashboar
     { id: "desk-breakfast", category: "Actions", label: "Breakfast service", icon: Coffee, onSelect: breakfast },
   ];
   const seen = new Set<string>();
-  const stays = [...(today?.arrivals ?? []), ...(today?.departures ?? []), ...(today?.inHouse ?? []),
+  const owes = (balance: number | null): [string, string][] => balance == null ? [] : [["Balance due", formatPeso(Math.max(0, balance))]];
+  const room = (number: unknown): [string, string][] => number ? [["Room", String(number)]] : [];
+  const stays: { id: string; guestName: string; reference: string; roomNumber?: unknown; details: NonNullable<CommandItem["details"]> }[] = [
+    ...(today?.arrivals ?? []).map(stay => ({ ...stay, details: { status: "Arrives today", rows: [
+      ...room(stay.roomNumber ?? "Not assigned yet"), ["Room type", stay.roomType], ...owes(stay.balance)] as [string, string][] } })),
+    ...(today?.departures ?? []).map(stay => ({ ...stay, details: { status: stay.overdue ? "Checkout is overdue" : "Checks out today", rows: [...room(stay.roomNumber), ...owes(stay.balance)] } })),
+    ...(today?.inHouse ?? []).map(stay => ({ ...stay, details: { status: "In house", rows: room(stay.roomNumber) } })),
     ...recent.map(row => ({ id: row.id, guestName: String(row.guest_name || "Guest"),
-      reference: String(row.confirmation_number || row.id), roomNumber: row.room_number }))];
+      reference: String(row.confirmation_number || row.id), roomNumber: row.room_number,
+      details: { status: row.status ? friendlyStatus(String(row.status)) : undefined, rows: [
+        ...room(row.room_number), ...(row.check_in && row.check_out ? [["Stay", formatStayRange(String(row.check_in).slice(0, 10), String(row.check_out).slice(0, 10))]] : [])] as [string, string][] } }))];
   for (const stay of stays) {
     if (seen.has(stay.id)) continue;
     seen.add(stay.id);
@@ -44,6 +54,7 @@ export function deskCommands(today: FrontDeskToday | undefined, recent: Dashboar
       id: "stay-" + stay.id, category: "Reservations", label: stay.guestName,
       hint: [stay.reference, stay.roomNumber && "Room " + stay.roomNumber].filter(Boolean).join(" · "),
       icon: BedDouble, keywords: [stay.id], stayId: stay.id,
+      details: { ...stay.details, rows: [["Booking", stay.reference], ...stay.details.rows] },
     });
   }
   return items;

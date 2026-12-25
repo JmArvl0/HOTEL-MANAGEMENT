@@ -21,10 +21,10 @@ export function ModalRows({ rows }: { rows: (ModalRow | false | null | undefined
   return shown.length ? <dl className="modal-rows">{shown.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl> : null;
 }
 
-export function ModalNote({ title, tone, role, children }: {
-  title?: ReactNode; tone?: "ok" | "warn" | "bad"; role?: "status" | "alert"; children?: ReactNode;
+export function ModalNote({ id, title, tone, role, children }: {
+  id?: string; title?: ReactNode; tone?: "ok" | "warn" | "bad"; role?: "status" | "alert"; children?: ReactNode;
 }) {
-  return <p className="modal-note" data-tone={tone} role={role}>{title && <strong>{title}</strong>}{children}</p>;
+  return <p id={id} className="modal-note" data-tone={tone} role={role}>{title && <strong>{title}</strong>}{children}</p>;
 }
 
 /** One question answered by tapping a tile. Native radios keep the keyboard and screen reader behavior. */

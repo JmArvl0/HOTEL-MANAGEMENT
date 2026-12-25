@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
-import { canLeaveBooking } from "@/lib/booking-leave";
+import { leaveBooking } from "@/lib/booking-leave";
 
 /** "Go back" control: `to` navigates deterministically to a known step URL
  *  (booking flow pages); without it, returns to the previous page when the
@@ -15,8 +15,7 @@ export function BackButton({ to, fallback = "/", label = "Go back", className = 
     <button
       type="button"
       className={`booking-back ${className}`.trim()}
-      onClick={() => {
-        if (!canLeaveBooking()) return;
+      onClick={() => leaveBooking(() => {
         if (to) {
           router.push(to);
         } else if (window.history.length > 1 && document.referrer.startsWith(window.location.origin)) {
@@ -24,7 +23,7 @@ export function BackButton({ to, fallback = "/", label = "Go back", className = 
         } else {
           router.push(fallback);
         }
-      }}
+      })}
     >
       <span className="booking-back-icon" aria-hidden="true"><ArrowLeft size={14} /></span>
       <span>{label}</span>

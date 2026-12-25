@@ -24,7 +24,7 @@ import { CustomerToastProvider } from "@/components/customer/customer-toast";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
 import ConciergeFloat from "@/components/customer/concierge-float";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
-import { canLeaveBooking } from "@/lib/booking-leave";
+import { leaveBooking } from "@/lib/booking-leave";
 
 // Context-aware nav labels for guest portal
 const getGuestNavLabels = () => ({
@@ -77,7 +77,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   const initials = (user.name ?? user.email ?? "G").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(); const notificationsActive = isCustomerNavActive(pathname, "/account/notifications");
   function buildCommands(): CommandItem[] {
     const labels = getGuestNavLabels();
-    const navigate = (href: string) => { if (canLeaveBooking()) router.push(href); };
+    const navigate = (href: string) => leaveBooking(() => router.push(href));
     return [
       { id: "overview", label: "My Stay", category: "Navigation", hint: "Your reservations and next steps", icon: Home, onSelect: () => navigate("/account") },
       { id: "find-room", label: "Find a Room", category: "Navigation", hint: "Browse and book rooms", icon: Compass, onSelect: () => navigate("/account/find-room") },
@@ -90,7 +90,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
       { id: "help", label: "Help & Support", category: "Navigation", hint: "FAQs and concierge support", icon: CircleHelp, onSelect: () => navigate("/account/help") },
       { id: "security", label: "Account Security", category: "Navigation", hint: "Change password & sound", icon: Settings, onSelect: () => navigate("/account/settings") },
       { id: "notifications", label: "View Notifications", category: "Actions", hint: "Open notification inbox", icon: Bell, onSelect: openHistory },
-      { id: "signout", label: "Sign Out", category: "Actions", hint: "Sign out of your Haven account", icon: LogOut, onSelect: () => { if (canLeaveBooking()) void signOut({ callbackUrl: "/" }); } },
+      { id: "signout", label: "Sign Out", category: "Actions", hint: "Sign out of your Haven account", icon: LogOut, onSelect: () => leaveBooking(() => void signOut({ callbackUrl: "/" })) },
     ];
   }
   const commandItems = buildCommands();
@@ -134,7 +134,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
             <div className="haven-account-row-copy"><span className="haven-account-row-title">My account</span><small className="haven-account-row-hint" aria-hidden="true">Profile, security &amp; sound</small>
             </div>
             <ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" /></Link>
-            <button type="button" className="haven-account-row-item haven-account-row-danger" onClick={() => { if (canLeaveBooking()) void signOut({ callbackUrl: "/" }); }}><span className="haven-account-row-icon" aria-hidden="true">
+            <button type="button" className="haven-account-row-item haven-account-row-danger" onClick={() => leaveBooking(() => void signOut({ callbackUrl: "/" }))}><span className="haven-account-row-icon" aria-hidden="true">
             <LogOut size={16} /></span>
             <div className="haven-account-row-copy"><span className="haven-account-row-title">Sign Out</span><small className="haven-account-row-hint" aria-hidden="true">End your current session</small>
             </div>
