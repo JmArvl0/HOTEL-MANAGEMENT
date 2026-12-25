@@ -8,7 +8,7 @@ The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: th
 
 ## Fixes from the live QA (2026-12-26)
 
-Branch `live-qa-fixes`, from main, NOT merged, NOT deployed, no migration. The Owner had every role checked by hand on the live site. Confirmed and fixed:
+Branch `live-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-26), NOT deployed, no migration. The Owner had every role checked by hand on the live site. Confirmed and fixed:
 the Verify ID form squeezed into one column; a closed repair or finished room lost on sign-out or while the Undo note was pointed at; HAVEN AI calling a vacant room
 occupied, asking to approve an unfinished zero rate, and misreading the last forecast update; Next arrival showing a booking that already ended; the phone greeting over the first job;
 and for guests: the "I don't know my arrival time" choice, the reason lost on Escape or Close in Change your reservation, the hold text, the date sheet header, the homepage date error,
