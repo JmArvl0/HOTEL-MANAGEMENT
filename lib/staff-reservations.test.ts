@@ -83,7 +83,7 @@ describe("manager reservation oversight workspace", () => {
   it("renders the manager oversight panel for managers instead of the front-desk queue", () => {
     expect(dashboard).toContain('section==="reservations"&&user.role==="manager"');
     expect(dashboard).toContain("ManagerReservationsPanel");
-    expect(managerPanel).toContain("Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention.");
+    expect(managerPanel).toContain("needs attention");
   });
   it("never exposes Front Desk or Accounting actions in the manager panel or detail modal", () => {
     for (const forbidden of ["Assign & check in", "Collect payment", "Complete checkout", "Verify deposit", "Pre-assign room", "Reassign room", "Change room", "Extend stay", "Post charge", "Cancel reservation"]) {
@@ -94,8 +94,8 @@ describe("manager reservation oversight workspace", () => {
     expect(dashboard).toContain("canManage={operational}");
     expect(dashboard).toContain('oversight={user.role==="manager"||user.role==="owner"}');
   });
-  it("routes Review Exception through the existing approval workflow, never a direct mutation", () => {
-    expect(managerPanel).toContain("Review Exception");
+  it("routes Review request through the existing approval workflow, never a direct mutation", () => {
+    expect(managerPanel).toContain("Review request");
     expect(dashboard).toContain("function reviewReservationException(item:RecordItem){setDetail(null);setSearchForSection(\"approvals\",String(item.confirmation_number||item.id));setSection(\"approvals\")}");
     // Advisory only: the derivation module never writes reservation state.
     const derivation = readFileSync("lib/manager-attention.ts", "utf8");

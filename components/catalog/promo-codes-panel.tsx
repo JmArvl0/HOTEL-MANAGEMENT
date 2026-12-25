@@ -23,8 +23,14 @@ const config: ApprovalConfig<PromoCode> = {
   },
   describe: (promo, { roomTypes, today }) => ({
     heading: promo.code, text: promoSentence(promo, roomTypes), state: promoState(promo, today),
+    stub: [promoOffer(promo.discount_type, promo.discount_value).replace(/ off$/, ""), "off the room"],
+    meter: promo.max_uses ? { used: promo.uses, max: promo.max_uses } : undefined,
     facts: [["Uses", promo.max_uses ? `${promo.uses} of ${promo.max_uses}` : promo.uses], ["Discount given", formatPeso(promo.discount_given)]],
   }),
+  total: promos => {
+    const given = promos.reduce((sum, promo) => sum + Number(promo.discount_given || 0), 0);
+    return given > 0 ? `Guests have saved ${formatPeso(given)} with codes so far.` : undefined;
+  },
   review: (promo, { roomTypes }) => <>
     <ModalAnswer label="Guests get" value={promoOffer(promo.discount_type, promo.discount_value)}>{promoRooms(promo, roomTypes)}, room charge only</ModalAnswer>
     <ModalRows rows={promoRows(promo)} />

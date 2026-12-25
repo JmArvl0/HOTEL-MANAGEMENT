@@ -41,22 +41,38 @@ afterEach(cleanup);
 describe("Haven Today", () => {
   it("consolidates arrival blockers and trips, with details and the guided next action", () => {
     const { desk } = show();
-    const priorities = within(screen.getByRole("region", { name: /Desk priorities/ }));
-    expect(priorities.getAllByText("Ana")).toHaveLength(1);
-    expect(priorities.getByText("90 min late")).toBeTruthy();
-    expect(priorities.getByText("Pickup 3:55 PM")).toBeTruthy();
-    fireEvent.click(priorities.getByText(/Trip & stay details/));
-    fireEvent.click(priorities.getByText("View transport"));
+    const next = within(screen.getByRole("article", { name: "Do this next" }));
+    expect(next.getAllByText("Ana")).toHaveLength(1);
+    expect(next.getByText("90 min late")).toBeTruthy();
+    expect(next.getByText("Pickup 3:55 PM")).toBeTruthy();
+    fireEvent.click(next.getByText(/Trip & stay details/));
+    fireEvent.click(next.getByText("View transport"));
     expect(desk.actions.onOpenTransportation).toHaveBeenCalledWith("t");
     fireEvent.click(screen.getByRole("button", { name: /3:55 PM.*Ana.*Airport/ }));
     expect(desk.actions.onOpenTransportation).toHaveBeenNthCalledWith(2, "t");
-    fireEvent.click(priorities.getByRole("button", { name: /Review arrival/ }));
+    fireEvent.click(next.getByRole("button", { name: /Review arrival/ }));
     expect(desk.actions.onCheckIn).toHaveBeenCalledWith(expect.objectContaining({ id: "a", balance: 1200.5 }));
-    fireEvent.click(priorities.getByText("Transfers"));
-    expect(priorities.queryByText("Luis")).toBeNull();
-    fireEvent.click(priorities.getByText("Departures"));
-    fireEvent.click(priorities.getByRole("button", { name: /Check out/ }));
+    const then = within(screen.getByRole("region", { name: /^Then/ }));
+    expect(then.queryByText("Ana")).toBeNull();
+    fireEvent.click(then.getByRole("button", { name: "Transfers" }));
+    expect(then.queryByText("Luis")).toBeNull();
+    fireEvent.click(then.getByRole("button", { name: "Departures" }));
+    fireEvent.click(then.getByRole("button", { name: /Check out/ }));
     expect(desk.actions.onCheckOut).toHaveBeenCalledWith(expect.objectContaining({ id: "d" }));
+  });
+
+  it("moves a skipped task to the end of the line and keeps it there", () => {
+    show();
+    const next = () => screen.getByRole("article", { name: "Do this next" }).textContent;
+    expect(next()).toContain("Ana");
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(next()).toContain("Luis");
+    expect(within(screen.getByRole("region", { name: /^Then/ })).getByText("Ana")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+    expect(next()).toContain("Ana");
+    cleanup(); show({ today: { ...today, departures: [] } });
+    expect(screen.queryByRole("button", { name: "Skip for now" })).toBeNull();
+    expect(screen.queryByRole("region", { name: /^Then/ })).toBeNull();
   });
 
   it("lists the bookings whose assigned room Maintenance blocked, and opens them", () => {

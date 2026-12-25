@@ -146,7 +146,7 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
     page.setPage(1);
   }
 
-  return <div className="guest-management si-workspace" ref={workspace} data-profile-open={Boolean(selected)}>
+  return <div className="guest-management si-workspace si-large" ref={workspace} data-profile-open={Boolean(selected)}>
     <header className="si-title">
       <div><small>{role === "front_desk" ? "Front Desk" : "Hotel operations"}</small><h1>Guest Management</h1></div>
     </header>

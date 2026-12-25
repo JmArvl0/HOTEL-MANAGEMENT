@@ -210,7 +210,7 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
     }
   }
 
-  return <div className="rq-workspace">
+  return <div className="rq-workspace si-large">
     <header className="rq-head">
       <h1>Guest Requests</h1>
       {feed.data && <span className="rq-total">{rows.length} {rows.length === 1 ? "submission" : "submissions"}</span>}

@@ -1,62 +1,70 @@
 "use client";
-import { useMemo, useState } from "react";
-import { BedDouble, CalendarDays, Eye, LogIn, LogOut, QrCode, Search, ShieldAlert } from "lucide-react";
-import { byAttentionThenStay, deriveReservationAttention, needsAttention, type AttentionRow } from "@/lib/manager-attention";
-import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
-import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
-import { PageHeader } from "@/components/ui";
-import { HavenDataToolbar, HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui";
-import type { RecordItem } from "@/lib/types";
 
-const peso = (value: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 }).format(Number(value || 0));
-const label = (value: unknown) => String(value ?? " ").replaceAll("_", " ");
-const monthDay = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
-const fmtDate = (value: unknown) => { const raw = String(value ?? ""); if (!/^\d{4}-\d{2}-\d{2}/.test(raw)) return label(value); return monthDay.format(new Date(`${raw.slice(0, 10)}T00:00:00Z`)); };
-const nights = (checkIn: unknown, checkOut: unknown) => Math.max(0, Math.round((Date.parse(`${String(checkOut ?? "").slice(0, 10)}T00:00:00Z`) - Date.parse(`${String(checkIn ?? "").slice(0, 10)}T00:00:00Z`)) / 86400000) || 0);
+import { useMemo, useState } from "react";
+import { CalendarCheck, List, QrCode, Search } from "lucide-react";
+import { FocusHeading, FocusTabs, FocusTag, type FocusTone } from "@/components/ui/staff-focus";
+import { HavenSearchInput } from "@/components/ui/haven-data-controls";
+import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
+import { byAttentionThenStay, needsAttention, reservationProblems, type AttentionRow } from "@/lib/manager-attention";
+import type { RecordItem } from "@/lib/types";
+import "./manager-reservations.css";
 
 /**
- * MANAGER RESERVATION OVERSIGHT — read-only workspace.
+ * MANAGER RESERVATIONS: what is wrong, and who fixes it.
  *
- * Every issue shown is derived by lib/manager-attention from server-authorized
- * data; nothing here mutates a reservation. The only action beyond View is
- * "Review Exception", which routes the reservation into the existing Manager
- * approval workflow (no Front Desk / Accounting shortcuts). The Front Desk
- * reservations view in manager-dashboard-client is untouched.
+ * Problems are derived by lib/manager-attention from server-authorized data.
+ * Nothing here changes a reservation. Each action opens the workflow that
+ * already owns the fix: a Front Desk handover note, the room's cleaning task,
+ * or the Manager's own approval.
  */
 
-const QUEUES: [string, string][] = [
-  ["all", "All"],
-  ["attention", "Attention Required"],
-  ["arrivals", "Arrivals Today"],
-  ["departures", "Departures Today"],
-  ["in_house", "In-House"],
-  ["upcoming", "Upcoming"],
-  ["closed", "Closed"],
+const peso = (value: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 }).format(Number(value || 0));
+const plain = (value: unknown) => String(value ?? "").replaceAll("_", " ");
+const monthDay = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDay = new Intl.DateTimeFormat("en-PH", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+const asDate = (value: unknown) => new Date(`${String(value ?? "").slice(0, 10)}T00:00:00Z`);
+const day = (value: unknown) => Number.isFinite(asDate(value).getTime()) ? monthDay.format(asDate(value)) : "Date unavailable";
+const nights = (row: AttentionRow) => Math.max(0, Math.round((asDate(row.check_out).getTime() - asDate(row.check_in).getTime()) / 86400000) || 0);
+const stay = (row: AttentionRow) => `${day(row.check_in)} to ${day(row.check_out)}, ${nights(row)}\u00a0night${nights(row) === 1 ? "" : "s"}`;
+
+type Queue = "attention" | "arrivals" | "departures" | "in_house" | "upcoming" | "closed" | "all";
+const CLOSED = ["checked_out", "cancelled", "no_show"];
+// Hotel dates compare as ISO strings. Today is the hotel's day (Asia/Manila), never the browser's.
+const QUEUES: { value: Queue; label: string; has: (row: AttentionRow, today: string) => boolean }[] = [
+  { value: "attention", label: "Needs attention", has: needsAttention },
+  { value: "arrivals", label: "Arriving today", has: (row, today) => String(row.check_in) === today && ["confirmed", "checked_in"].includes(String(row.status)) },
+  { value: "departures", label: "Leaving today", has: (row, today) => String(row.check_out) === today && ["confirmed", "checked_in"].includes(String(row.status)) },
+  { value: "in_house", label: "In house", has: row => row.status === "checked_in" },
+  { value: "upcoming", label: "Upcoming", has: (row, today) => String(row.check_in) > today && ["pending", "confirmed"].includes(String(row.status)) },
+  { value: "closed", label: "Closed", has: row => CLOSED.includes(String(row.status)) },
+  { value: "all", label: "All", has: () => true },
 ];
-const CLOSED_STATUSES = ["checked_out", "cancelled", "no_show"];
+const STATUS: Record<string, string> = { pending: "Not confirmed yet", confirmed: "Confirmed", checked_in: "In house", checked_out: "Checked out", cancelled: "Cancelled", no_show: "No-show" };
 
-// Same ISO-string comparison style as the front-desk queueFilter; today is
-// hotel-local (Asia/Manila), never the browser's UTC day.
-function managerQueueFilter(item: AttentionRow, queue: string, today: string) {
-  const status = String(item.status);
-  if (queue === "attention") return needsAttention(item, today);
-  if (queue === "arrivals") return String(item.check_in) === today && ["confirmed", "checked_in"].includes(status);
-  if (queue === "departures") return String(item.check_out) === today && ["confirmed", "checked_in"].includes(status);
-  if (queue === "in_house") return status === "checked_in";
-  if (queue === "upcoming") return String(item.check_in) > today && ["pending", "confirmed"].includes(status);
-  if (queue === "closed") return CLOSED_STATUSES.includes(status);
-  return true;
-}
+type Owner = "front_desk" | "housekeeping" | "guest_requests" | "transportation" | null;
+/** The problem in one plain sentence, and the team that can fix it. */
+const PROBLEMS: Record<string, { owner: Owner; says: (row: AttentionRow) => string }> = {
+  overdue_checkout: { owner: "front_desk", says: row => `Was due to leave on ${day(row.check_out)} and has not checked out.` },
+  room_needs_replacing: { owner: "front_desk", says: row => `Maintenance blocked Room ${row.room_number}. The guest needs another room.` },
+  room_unavailable: { owner: "front_desk", says: row => `Room ${row.room_number} is switched off. The guest needs another room.` },
+  awaiting_inspection: { owner: "housekeeping", says: row => `Arrives today. Room ${row.room_number} is cleaned but not inspected.` },
+  room_not_ready: { owner: "housekeeping", says: row => `Arrives today. Room ${row.room_number} is not ready yet.` },
+  arrival_unresolved: { owner: "front_desk", says: row => `Was due on ${day(row.check_in)} and has not checked in. Possible no-show.` },
+  pending_arrival_overdue: { owner: "front_desk", says: row => `Was due on ${day(row.check_in)} but never paid.` },
+  manager_review: { owner: null, says: row => `Waiting for your decision: ${plain(row.pending_approval_type)}.` },
+  room_assignment_pending: { owner: "front_desk", says: () => "Arrives today and has no room yet." },
+  refund_pending: { owner: null, says: () => "A refund for this booking is not finished." },
+  transportation_pending: { owner: "transportation", says: () => "Asked for a ride that nobody has reviewed." },
+  escalated_request: { owner: "guest_requests", says: () => "A guest request was escalated." },
+};
+const OPENS = {
+  housekeeping: { section: "housekeeping_tasks", label: "Open cleaning task" },
+  guest_requests: { section: "guest_requests", label: "Open guest requests" },
+  transportation: { section: "transportation", label: "Open transportation" },
+} as const;
+type WorkSection = (typeof OPENS)[keyof typeof OPENS]["section"];
 
-function IssueBadge({ issues }: { issues: ReturnType<typeof deriveReservationAttention> }) {
-  const top = issues[0];
-  if (!top) return <span className="mr-issue-none">—</span>;
-  return <span className={`mr-issue ${top.severity}`} title={issues.map((issue) => `${issue.label}${issue.detail ? ` — ${issue.detail}` : ""}`).join("\n")}>
-    {top.label}{issues.length > 1 && <small>+{issues.length - 1}</small>}
-  </span>;
-}
-
-export function ManagerReservationsPanel({ items, search, setSearch, viewReservation, onReviewException, onScan, onOpenBookings }: {
+type Props = {
   items: RecordItem[];
   search: string;
   setSearch: (value: string) => void;
@@ -64,94 +72,83 @@ export function ManagerReservationsPanel({ items, search, setSearch, viewReserva
   onReviewException: (item: RecordItem) => void;
   onScan: (() => void) | null;
   onOpenBookings?: () => void;
-}) {
-  const [queue, setQueue] = useState("all");
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-  const rows = items as AttentionRow[];
-  const counts = useMemo(() => new Map(QUEUES.map(([value]) => [value, rows.filter((item) => managerQueueFilter(item, value, today)).length] as [string, number])), [rows, today]);
-  const visible = useMemo(() => (queue === "attention" ? rows.filter((item) => managerQueueFilter(item, queue, today)).sort(byAttentionThenStay(today)) : rows.filter((item) => managerQueueFilter(item, queue, today))), [rows, queue, today]);
-  const page = useTablePagination(visible);
+  /** Starts a Front Desk handover note about this booking. The Manager still picks the person and sends it. */
+  onTellFrontDesk?: (item: RecordItem, note: string) => void;
+  onOpenWork?: (section: WorkSection, search?: string) => void;
+  canOpen?: (section: WorkSection) => boolean;
+};
 
-  const openRow = (item: RecordItem) => viewReservation(item);
-
-  // Quick-overview snapshot before the queue chips. Counts call the SAME
-  // managerQueueFilter predicates as the chips/table, so the three can never
-  // disagree; attention uses the authoritative needsAttention derivation.
-  const summaryCards = [
-    { label: "Attention required", value: counts.get("attention") ?? 0, hint: "Derived operational issues", icon: ShieldAlert, tone: "attention" as const, queue: "attention" },
-    { label: "Arrivals today", value: counts.get("arrivals") ?? 0, hint: "Expected check-ins", icon: LogIn, tone: "active" as const, queue: "arrivals" },
-    { label: "Departures today", value: counts.get("departures") ?? 0, hint: "Due to check out", icon: LogOut, tone: "today" as const, queue: "departures" },
-    { label: "In-house", value: counts.get("in_house") ?? 0, hint: "Current stays", icon: BedDouble, tone: "done" as const, queue: "in_house" },
-  ];
-
-  return <>
-    <PageHeader variant="band" eyebrow="Hotel operations" title="Reservations" subtitle="Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention." actions={<>{onOpenBookings && <button className="btn btn-soft" onClick={onOpenBookings}>Bookings list & calendar</button>}{onScan && <button className="btn btn-soft" onClick={onScan}><QrCode size={17} /> <span>Scan QR</span></button>}</>} />
-    <ModuleSummaryCards cards={summaryCards} activeQueue={queue} onSelect={setQueue} ariaLabel="Reservations summary"/>
-    <HavenDataToolbar
-      variant="internal"
-      label="Reservation search and filters"
-      search={<HavenSearchInput value={search} onValueChange={setSearch} label="Search reservations" placeholder="Search reservations…" />}
-      quickFilters={
-        <div className="reservation-filters">
-          <HavenFilterBadges
-            value={queue}
-            onChange={setQueue}
-            label="Reservation queue"
-            options={QUEUES.map(([value, text]) => ({ value, label: text, count: counts.get(value) ?? 0 }))}
-          />
-        </div>
-      }
-      resultCount={visible.length}
-      resultNoun="reservations"
-      onClearFilters={() => { setSearch(""); setQueue("all"); }}
-      hasActiveFilters={Boolean(search || queue !== "all")}
-    />
-    <div className="data-panel">
-      <div className="table-scroll mr-table-wrap">
-        <table className="reservations-table mr-table" aria-label="Manager reservations oversight">
-          <thead><tr><th>Reference</th><th>Guest</th><th>Room</th><th>Stay</th><th>Financial</th><th>Status</th><th>Operational Issue</th><th>Action</th></tr></thead>
-          <tbody>{page.rows.map((item) => {
-            const status = String(item.status);
-            const issues = deriveReservationAttention(item, today);
-            const unassignedToday = !item.room_number && String(item.check_in) === today && status === "confirmed";
-            const balance = Number(item.folio_balance || 0);
-            const stay = <div className={`stay-cell${String(item.check_in) === today ? " today" : ""}`} title={`Check in ${label(item.check_in)} · Check out ${label(item.check_out)}`}><b>{fmtDate(item.check_in)} <i>→</i> {fmtDate(item.check_out)}</b><small>{nights(item.check_in, item.check_out)} night{nights(item.check_in, item.check_out) !== 1 ? "s" : ""}</small></div>;
-            return <tr key={item.id} tabIndex={0} onClick={() => openRow(item)} onKeyDown={(event) => { if (event.key === "Enter") openRow(item); }}>
-              <td><div className="cell-stack"><b>{label(item.confirmation_number || item.id)}</b><small className={`source-badge ${String(item.source || "direct").toLowerCase()}`}>{label(item.source || "Direct")}</small></div></td>
-              <td><div className="cell-stack"><b>{label(item.guest_name)}</b></div></td>
-              <td><div className="cell-stack">{item.room_number ? <><b>Room {label(item.room_number)}</b><small>{label(item.room_type)}</small></> : <b className={unassignedToday ? "mr-unassigned" : "unassigned-room"}>Not assigned</b>}{unassignedToday && <small className="mr-unassigned-note">Arrival today</small>}</div></td>
-              <td>{stay}</td>
-              <td><div className="cell-stack"><b>{peso(item.total)}</b>{balance > 0 ? <small className="balance-due">{peso(balance)} due</small> : <small className="balance-clear">Settled</small>}</div></td>
-              <td><span className={`badge ${status}`}>{label(status)}</span></td>
-              <td>{issues.length ? <IssueBadge issues={issues} /> : <span className="mr-issue-none">—</span>}</td>
-              <td><div className="reservation-actions">
-                <button className="table-action action-neutral" onClick={(event) => { event.stopPropagation(); openRow(item); }}><Eye size={13} /> View</button>
-                {item.pending_approval_type && <button className="table-action" onClick={(event) => { event.stopPropagation(); onReviewException(item); }}><ShieldAlert size={13} /> Review Exception</button>}
-              </div></td>
-            </tr>; })}</tbody>
-        </table>
+function Row({ row, today, open, onToggle, viewReservation, onReviewException, onTellFrontDesk, onOpenWork, canOpen }: {
+  row: AttentionRow; today: string; open: boolean; onToggle: () => void;
+} & Pick<Props, "viewReservation" | "onReviewException" | "onTellFrontDesk" | "onOpenWork" | "canOpen">) {
+  const problems = reservationProblems(row, today);
+  const says = problems.map(problem => PROBLEMS[problem.key]?.says(row) ?? problem.label);
+  const owner = problems.map(problem => PROBLEMS[problem.key]?.owner).find(Boolean) ?? null;
+  const work = owner && owner !== "front_desk" ? OPENS[owner] : null;
+  const balance = Number(row.folio_balance || 0);
+  const tone: FocusTone = problems[0]?.severity ?? (row.status === "checked_in" ? "ok" : "plain");
+  return <article className="rv-row">
+    <button type="button" className="rv-open" aria-expanded={open} aria-controls={`rv-${row.id}`} onClick={onToggle}>
+      <span className="rv-room">{String(row.room_number || "—")}<small>{row.room_number ? "Room" : "No room"}</small></span>
+      <span className="rv-lead"><strong>{String(row.guest_name || "Guest")}</strong><span>{says[0] ?? `${plain(row.room_type)}, ${stay(row)}`}</span></span>
+      <FocusTag tone={tone}>{problems[0]?.label ?? STATUS[String(row.status)] ?? plain(row.status)}</FocusTag>
+    </button>
+    {open && <div className="rv-more" id={`rv-${row.id}`}>
+      <dl className="sf-facts">
+        <div><dt>Booking</dt><dd>{String(row.confirmation_number || row.id)}</dd></div>
+        <div><dt>Stay</dt><dd>{stay(row)}</dd></div>
+        <div><dt>Room type</dt><dd>{plain(row.room_type) || "Not set"}</dd></div>
+        <div><dt>Total</dt><dd>{peso(row.total)}</dd></div>
+        <div><dt>Still to pay</dt><dd>{balance > 0 ? peso(balance) : "Nothing"}</dd></div>
+        <div><dt>Booked through</dt><dd>{plain(row.source || "Direct")}</dd></div>
+      </dl>
+      {says.length > 1 && <ul aria-label="Other problems">{says.slice(1).map(text => <li key={text}>Also: {text}</li>)}</ul>}
+      <div className="si-actions">
+        {row.pending_approval_type && <button type="button" className="si-button primary" onClick={() => onReviewException(row)}>Review request</button>}
+        {owner === "front_desk" && onTellFrontDesk && <button type="button" className={`si-button${row.pending_approval_type ? "" : " primary"}`}
+          onClick={() => onTellFrontDesk(row, `${row.guest_name || "Guest"}: ${says.join(" ")}`)}>Tell Front Desk</button>}
+        {work && onOpenWork && canOpen?.(work.section) && <button type="button" className={`si-button${row.pending_approval_type ? "" : " primary"}`}
+          onClick={() => onOpenWork(work.section, owner === "housekeeping" ? String(row.room_number) : undefined)}>{work.label}</button>}
+        <button type="button" className="si-button" onClick={() => viewReservation(row)}>Open reservation</button>
       </div>
-      <div className="mr-card-list" aria-label="Manager reservations oversight">{page.rows.map((item) => {
-        const issues = deriveReservationAttention(item, today);
-        const top = issues[0];
-        const balance = Number(item.folio_balance || 0);
-        return <article key={item.id} className="mr-card" role="button" tabIndex={0} onClick={() => openRow(item)} onKeyDown={(event) => { if (event.key === "Enter") openRow(item); }}>
-          <header><b>{label(item.confirmation_number || item.id)}</b><span className={`badge ${String(item.status)}`}>{label(item.status)}</span></header>
-          <div className="mr-card-lead"><b>{label(item.guest_name)}</b><small>{fmtDate(item.check_in)} → {fmtDate(item.check_out)} · {label(item.room_type)}</small></div>
-          <div className="mr-card-meta">
-            {item.room_number ? <span>Room {label(item.room_number)}</span> : <span className={String(item.check_in) === today && String(item.status) === "confirmed" ? "mr-unassigned" : ""}>Not assigned</span>}
-            <span>{peso(item.total)}{balance > 0 ? ` · ${peso(balance)} due` : " · Settled"}</span>
-          </div>
-          {top && <IssueBadge issues={issues} />}
-          <footer>
-            <button className="table-action action-neutral" onClick={(event) => { event.stopPropagation(); openRow(item); }}><Eye size={13} /> View</button>
-            {item.pending_approval_type && <button className="table-action" onClick={(event) => { event.stopPropagation(); onReviewException(item); }}><ShieldAlert size={13} /> Review Exception</button>}
-          </footer>
-        </article>; })}</div>
-      {visible.length === 0 && <HavenEmptyState icon={queue === "attention" ? <CalendarDays /> : <Search />} title={queue === "attention" ? "No reservations need attention" : "No reservations match your search"} body={queue === "attention" ? "Every active reservation is on track. Switch filters to browse the full list." : "Try clearing the search or selecting another queue."} />}
-      <TablePagination {...page} onPageChange={page.setPage} noun="reservations" note="Issues retain operational priority and are derived from live reservation, room, approval, and payment data." />
-    </div>
-  </>;
+    </div>}
+  </article>;
 }
 
-export default ManagerReservationsPanel;
+export function ManagerReservationsPanel({ items, search, setSearch, onScan, onOpenBookings, ...actions }: Props) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+  const [picked, setPicked] = useState<Queue | null>(null);
+  const [openId, setOpenId] = useState("");
+  // Worst first, then by date. Finished stays go last.
+  const rows = useMemo(() => {
+    const closed = (row: AttentionRow) => Number(CLOSED.includes(String(row.status)));
+    const worst = byAttentionThenStay(today);
+    return [...items as AttentionRow[]].sort((a, b) => closed(a) - closed(b) || worst(a, b));
+  }, [items, today]);
+  const counts = useMemo(() => Object.fromEntries(QUEUES.map(({ value, has }) => [value, rows.filter(row => has(row, today)).length])) as Record<Queue, number>, [rows, today]);
+  // Open on the problems. A search looks through every stay, and a quiet day shows them all.
+  const queue = picked ?? (counts.attention && !search ? "attention" : "all");
+  const visible = useMemo(() => rows.filter(row => QUEUES.find(item => item.value === queue)!.has(row, today)), [rows, queue, today]);
+  const page = useTablePagination(visible);
+  const calm = counts.all - counts.closed - counts.attention;
+  const choose = (value: Queue) => { setPicked(value); page.setPage(1); setOpenId(""); };
+
+  return <div className="si-workspace si-large rv-workspace">
+    <FocusHeading title={!counts.attention ? "Every stay is on track" : counts.attention === 1 ? "1 stay needs attention" : `${counts.attention} stays need attention`}
+      text={`${longDay.format(asDate(today))}.${counts.attention && calm > 0 ? ` The other ${calm} ${calm === 1 ? "is" : "are"} on track.` : ""}`}>
+      {onOpenBookings && <button type="button" className="si-button" onClick={onOpenBookings}><List size={18} aria-hidden="true" />List and calendar</button>}
+      {onScan && <button type="button" className="si-button" onClick={onScan}><QrCode size={18} aria-hidden="true" />Scan QR</button>}
+    </FocusHeading>
+    <div className="rv-tools"><HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} label="Search reservations" placeholder="Guest, room or booking" /></div>
+    <FocusTabs label="Which stays" value={queue} onChange={choose} options={QUEUES.map(({ value, label }) => ({ value, label, count: counts[value] }))} />
+    <section className="si-box rv-list" aria-label="Reservations">
+      {page.rows.map(row => <Row key={row.id} row={row} today={today} open={openId === row.id} onToggle={() => setOpenId(openId === row.id ? "" : row.id)} {...actions} />)}
+      {visible.length === 0 && <div className="si-empty">
+        <h3>{queue === "attention" ? <CalendarCheck size={20} aria-hidden="true" /> : <Search size={20} aria-hidden="true" />}{queue === "attention" ? "No stay needs attention" : "No stays here"}</h3>
+        <p>{search ? "Clear the search or choose All." : "Choose another tab to see the other stays."}</p>
+        {(search || queue !== "all") && <button type="button" className="si-button" onClick={() => { setSearch(""); choose("all"); }}>Show all stays</button>}
+      </div>}
+      {page.pageCount > 1 && <TablePagination {...page} onPageChange={value => { page.setPage(value); setOpenId(""); }} noun="reservations" />}
+    </section>
+  </div>;
+}

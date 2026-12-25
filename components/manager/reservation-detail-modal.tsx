@@ -508,7 +508,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
         <div className="rd-row-foot">
           <StatusBadge status={String(request.status)} label={label(request.status)} />
           {request.status === "pending" && onReviewException && <button className="btn btn-soft rd-mini" onClick={() => onReviewException(reservation)}>
-            <Eye size={13} /> Review Exception
+            <Eye size={13} /> Review request
           </button>}
         </div>
       </div>)}

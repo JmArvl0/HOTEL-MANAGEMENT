@@ -127,14 +127,20 @@ export function deriveReservationAttention(row: AttentionRow, today: string): At
 
 const SEVERITY_RANK: Record<AttentionSeverity, number> = { high: 0, warning: 1, info: 2 };
 
-/** True when the reservation carries any derived issue (drives the Attention Required filter). */
-export const needsAttention = (row: AttentionRow, today: string) =>
-  deriveReservationAttention(row, today).length > 0;
+/**
+ * Issues somebody has to act on. A normal booking still owes the rest of its
+ * price until check-in, so a balance alone is an amount to show, not a problem.
+ */
+export const reservationProblems = (row: AttentionRow, today: string) =>
+  deriveReservationAttention(row, today).filter(issue => issue.key !== "outstanding_balance");
+
+/** True when somebody has to act on the stay (drives the Needs attention filter). */
+export const needsAttention = (row: AttentionRow, today: string) => reservationProblems(row, today).length > 0;
 
 /** Attention rows sorted worst-first, then by stay date — the display order of the attention queue. */
 export function byAttentionThenStay(today: string) {
   const rank = (row: AttentionRow) => {
-    const top = deriveReservationAttention(row, today)[0];
+    const top = reservationProblems(row, today)[0];
     return top ? SEVERITY_RANK[top.severity] : 3;
   };
   return (a: AttentionRow, b: AttentionRow) => {

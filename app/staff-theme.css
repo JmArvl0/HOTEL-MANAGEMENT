@@ -1376,15 +1376,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 /* .sd-kpis/.sd-kpi absorbed into the shared .mod-kpis card family in
    app/ui-primitives.css 2026-10-19 (Stage 2 C2) — staff-duty-panel now
    renders ModuleSummaryCards. */
-.app-shell .mr-issue{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;border:1px solid var(--dl);font-size:12px;font-weight:700;white-space:nowrap;cursor:help}
-.app-shell .mr-issue small{font-size:12px;opacity:.75}
-.app-shell .mr-issue.high{background:#ef44441f;border-color:#ef444440;color:#fca5a5}
-.app-shell .mr-issue.warning{background:#f59e0b1f;border-color:#f59e0b40;color:#fcd34d}
-.app-shell .mr-issue.info{background:#3b82f61f;border-color:#3b82f640;color:#93c5fd}
-.app-shell .mr-issue-none{color:#2a3442}
-.app-shell .mr-unassigned{color:#fcd34d;font-weight:700}
-.app-shell .mr-unassigned-note{color:#fcd34d;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
-.app-shell .mr-table td:last-child .table-action{cursor:pointer}
 .app-shell .mr-lifecycle{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .app-shell .mr-lifecycle-step{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--dl);border-radius:999px;color:var(--dm);font-size:12px}
 .app-shell .mr-lifecycle-step i{width:7px;height:7px;border-radius:50%;background:var(--dl);flex:none}
@@ -1392,30 +1383,8 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell .mr-lifecycle-step.done i{background:#10b9811f}
 .app-shell .mr-lifecycle-step b{font-weight:700}
 .app-shell .mr-lifecycle-step small{color:var(--dm);font-size:12px}
-.app-shell .mr-card-list{display:none}
-.app-shell .mr-card{display:grid;gap:7px;padding:13px;border:1px solid var(--dl);border-radius:8px;background:var(--ds)}
-.app-shell .mr-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.app-shell .mr-card header b{color:var(--dt);font-size:12px}
-.app-shell .mr-card-lead{display:grid;gap:2px}
-.app-shell .mr-card-lead b{color:var(--dt);font-size:12px}
-.app-shell .mr-card-lead small{color:var(--dm);font-size:12px}
-.app-shell .mr-card-meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--dm);font-size:12px;font-weight:700}
-.app-shell .mr-card footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-@media(max-width:720px){.app-shell .mr-card-list{display:grid;gap:9px}}
-@media(max-width:720px){.app-shell .mr-table-wrap{display:none}}
-.theme-light .app-shell .mr-issue.high{background:#ef444414;border-color:#ef444440;color:#b91c1c}
-.theme-light .app-shell .mr-issue.warning{background:#f59e0b14;border-color:#f59e0b40;color:#b45309}
-.theme-light .app-shell .mr-issue.info{background:#3b82f614;border-color:#3b82f640;color:#1d4ed8}
-.theme-light .app-shell .mr-issue-none{color:#d1d5db}
-.theme-light .app-shell .mr-unassigned{color:#b45309}
-.theme-light .app-shell .mr-unassigned-note{color:#b45309}
 .theme-light .app-shell .mr-lifecycle-step.done{border-color:#10b98140;color:#047857}
 .theme-light .app-shell .mr-lifecycle-step.done i{background:#10b98114}
-.theme-light .app-shell .mr-card{background:#fff}
-.theme-light .app-shell .mr-card header b{color:#111827}
-.theme-light .app-shell .mr-card-lead b{color:#111827}
-.theme-light .app-shell .mr-card-lead small{color:#5b6472}
-.theme-light .app-shell .mr-card-meta{color:#5b6472}
 .app-shell .admin-overview{display:grid;gap:20px}
 .app-shell .admin-overview-title{align-items:center;margin-bottom:16px;position:relative;isolation:isolate;justify-content:space-between;gap:16px;overflow:hidden;padding:12px 20px;border:1px solid #2a3442;border-radius:12px;background: linear-gradient(135deg, #161d27 0%, #111827 100%);color:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,.2);min-height:0;border-color: #2a3442}
 .app-shell .admin-overview-title h1{font-size:clamp(17px,1.8vw,21px);color:#ffffff;font-weight:700;letter-spacing:-.02em;line-height:1.25;margin:0}

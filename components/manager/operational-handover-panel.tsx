@@ -65,7 +65,7 @@ function Workspace({ role, actorId, focusId, initialSource, onOpenSource }: Prop
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [task, setTask] = useState<HandoverTask | null>(() =>
-    initialSource && role === "front_desk" && !focusId ? { kind: "create", source: initialSource } : null);
+    initialSource && (role === "front_desk" || initialSource.type === "reservation") && !focusId ? { kind: "create", source: initialSource } : null);
   const [target, setTarget] = useState(focusId);
   const [queue, setQueue] = useState<HandoverQueue>(focusId ? "all" : "open");
   const [search, setSearch] = useState("");
@@ -149,7 +149,7 @@ function Workspace({ role, actorId, focusId, initialSource, onOpenSource }: Prop
     };
   }
   const changeQueue = updateFilter(value => setQueue(value as HandoverQueue));
-  return <section className="si-workspace oh-workspace">
+  return <section className="si-workspace si-large oh-workspace">
     <header className="si-title">
       <div><small>{manager ? "All departments" : departmentLabel(role)}</small><h1>Operational handover</h1></div>
       <div className="oh-actions">

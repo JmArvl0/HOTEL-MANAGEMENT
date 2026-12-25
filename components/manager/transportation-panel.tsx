@@ -123,7 +123,7 @@ export default function TransportationPanel({ role, initialQueue = "all", initia
     setNotice({ message });
   };
 
-  return <div className="si-workspace dp-workspace">
+  return <div className="si-workspace si-large dp-workspace">
     <header className="si-title">
       <div>
         <small>{role === "front_desk" ? "Front Desk" : "Operations"} {board && " · " + formatStayDate(board.today)}</small>

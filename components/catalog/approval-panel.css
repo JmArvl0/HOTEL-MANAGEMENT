@@ -8,6 +8,38 @@
 .approval-row-usage dt { font-size: 12px; opacity: .72; }
 .approval-row-usage dd { margin: 3px 0 0; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .approval-row-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.ticket-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; }
+.ticket-tools .haven-search-input { width: min(100%, 290px); margin: 0; }
+.ticket-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ticket { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; overflow: hidden; border: 1px solid var(--si-line); border-radius: 18px; background: var(--si-paper); }
+.ticket-stub { display: grid; align-content: center; gap: 4px; padding: 22px; border-right: 2px dashed var(--si-line); background: var(--si-soft); }
+.ticket-stub b { color: var(--si-fg); font-size: 36px; font-weight: 700; line-height: 1.05; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.ticket-stub span, .ticket-main p { color: var(--si-muted); }
+.ticket[data-group=closed] .ticket-stub b { color: var(--si-muted); }
+.ticket-main { display: grid; align-content: center; gap: 9px; min-width: 0; padding: 20px 24px; }
+.ticket-main h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; color: var(--si-fg); font-size: 21px; font-weight: 660; letter-spacing: .01em; overflow-wrap: anywhere; }
+.ticket-main p { max-width: 68ch; margin: 0; overflow-wrap: anywhere; }
+.ticket-main dl { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; }
+.ticket-main dl div { display: flex; gap: 7px; }
+.ticket-main dt { color: var(--si-muted); }
+.ticket-main dd { margin: 0; color: var(--si-fg); font-weight: 640; }
+.ticket-meter { max-width: 360px; height: 10px; overflow: hidden; border-radius: 9px; background: var(--si-line); }
+.ticket-meter i { display: block; height: 100%; background: var(--si-green); }
+.ticket-meter i[data-low] { background: var(--si-amber); }
+.ticket-actions { display: flex; align-items: center; gap: 10px; padding: 20px 22px 20px 0; }
+.ticket-actions:empty { display: none; }
+@container staff-inbox (max-width: 860px) {
+  .ticket { grid-template-columns: 150px minmax(0, 1fr); }
+  .ticket-actions { grid-column: 2; padding: 0 22px 20px 24px; }
+}
+@container staff-inbox (max-width: 560px) {
+  .ticket-tools .haven-search-input { width: 100%; }
+  .ticket { grid-template-columns: minmax(0, 1fr); }
+  .ticket-stub { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 16px 18px; border-right: 0; border-bottom: 2px dashed var(--si-line); }
+  .ticket-main { padding: 18px; }
+  .ticket-actions { grid-column: 1; padding: 0 18px 18px; }
+  .ticket-actions .si-button { flex: 1; }
+}
 .approval-form { display: grid; gap: 18px; }
 .approval-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .approval-form-grid--offer { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -43,7 +75,7 @@
 .promo-ticket b { margin-top: 14px; padding-top: 14px; border-top: 1px dashed #a8a89c; font-size: 17px; letter-spacing: .04em; overflow-wrap: anywhere; }
 @media (max-width: 700px) { .haven-modal-portal .approval-form-actions { flex-wrap: wrap; } .approval-form-brief { display: block; order: 1; flex: none; width: 100%; text-align: center; } }
 .approval-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--st-border-color, var(--line)); }
-.approval-tabs button { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: inherit; font: inherit; font-size: 14px; font-weight: 600; opacity: .72; cursor: pointer; }
+.approval-tabs button { min-height: 44px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: inherit; font: inherit; font-size: 17px; font-weight: 600; opacity: .8; cursor: pointer; }
 .approval-tabs button:hover { opacity: 1; }
 .approval-tabs button[aria-pressed="true"] { border-bottom-color: currentColor; opacity: 1; }
 .approval-tabs button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

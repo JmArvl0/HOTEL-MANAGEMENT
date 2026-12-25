@@ -3,17 +3,16 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
-  BedDouble, CalendarDays, ClipboardCheck, Coffee, ConciergeBell, DoorOpen,
-  Handshake, LogIn, LogOut, Plus, QrCode, RefreshCw, Search, Moon, Sun, Sunrise, Users, Wallet, Wrench,
+  CalendarDays, CircleCheck, ClipboardCheck, Coffee, ConciergeBell, DoorOpen,
+  Handshake, Plus, QrCode, RefreshCw, Search, Moon, Sun, Sunrise, Wallet, Wrench,
 } from "lucide-react";
-import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { cashMoney } from "@/lib/cash-shift-display";
 import { deskPlan, deskTime, tripNames, type ScheduleEntry } from "@/lib/haven-today";
 import type { DashboardData } from "@/lib/types";
 import type { ReservationQueue } from "@/lib/reservation-workspace";
 import type { FrontDeskToday } from "@/lib/front-desk-today";
 import type { DeskControls } from "./haven-desk";
-import { HavenPriorities } from "./haven-priorities";
+import { HavenPriorities, NextTask, useDeskOrder } from "./haven-priorities";
 import "@/components/manager/staff-inbox.css";
 import "./haven-today.css";
 
@@ -133,6 +132,7 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
   const m = data.metrics;
   const today = desk?.today;
   const plan = useMemo(() => today ? deskPlan(today) : null, [today]);
+  const { next, rest, skip } = useDeskOrder(plan);
   const hour = Number(today?.now.slice(0, 2));
   const Daylight = hour >= 18 || hour < 5 ? Moon : hour < 10 ? Sunrise : Sun;
   const name = desk?.name.trim().split(/\s+/)[0];
@@ -150,7 +150,17 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
     : plan.urgent ? `${plan.urgent} ${plan.urgent === 1 ? "stay needs" : "stays need"} attention now.`
     : plan.next.length ? `${plan.next.length} scheduled in the next hour.` : "No urgent stays right now.";
   const readyRooms = desk?.actions.onAssignRoom ?? rack;
-  return <div className="si-workspace ht-workspace overview-role-front_desk">
+  const counts = [
+    { label: "Arrivals today", value: today?.arrivals.length ?? m.arrivals, open: () => queue("arrivals"),
+      hint: unassigned + " unassigned" + (late == null ? "" : " · " + late + " late") },
+    { label: "Departures today", value: due?.length ?? m.departures, open: () => queue("departures"),
+      hint: overdue ? `${balanceHint} · +${overdue} overdue` : balanceHint },
+    { label: "In-house stays", value: today?.inHouse?.length ?? m.inHouse, open: () => queue("in_house"),
+      hint: m.openRequests + (m.openRequests === 1 ? " open request" : " open requests") },
+    { label: "Rooms ready", value: m.availableRooms, open: readyRooms,
+      hint: today?.preparing != null ? today.preparing + " preparing" : m.dirtyRooms + " awaiting cleaning" },
+  ];
+  return <div className="si-workspace si-large ht-workspace overview-role-front_desk">
     <header className="ht-header">
       <div className="ht-heading">
         <div className="ht-stamp"><Daylight size={16} aria-hidden="true" />{today ? dateFormat.format(new Date(today.today)) : "Front Desk"}
@@ -162,10 +172,10 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
       </div>
       <div className="ht-actions">
         {desk && <button type="button" className="si-button ht-search" title="Find a guest, room, booking or action (Ctrl or Cmd + K)" aria-label="Search guest, room, booking or action" onClick={desk.search}><Search size={16} /><span>Find</span><kbd>⌘ / Ctrl K</kbd></button>}
-        <button type="button" className="si-button" onClick={scan}><QrCode size={16} />Scan QR</button>
-        {report && <button type="button" className="si-button" onClick={report}><Wrench size={16} />Report a problem</button>}
-        <Link href="/breakfast-service" className="si-button"><Coffee size={16} />Breakfast</Link>
-        {allowed.includes("reservations") && <button type="button" className="si-button primary" onClick={create}><Plus size={16} />New booking</button>}
+        <button type="button" className="si-button" onClick={scan}><QrCode size={18} />Scan QR</button>
+        {report && <button type="button" className="si-button" onClick={report}><Wrench size={18} />Report a problem</button>}
+        <Link href="/breakfast-service" className="si-button"><Coffee size={18} />Breakfast</Link>
+        {allowed.includes("reservations") && <button type="button" className="si-button primary" onClick={create}><Plus size={18} />New booking</button>}
       </div>
     </header>
     {desk?.stale && <div role="alert" className="si-box ht-alert">
@@ -173,23 +183,18 @@ export function HavenToday({ data, desk, allowed, navigate, report, scan, create
         "Today’s stay details are unavailable. Open a booking queue or try again."}</span>
       <button type="button" className="si-link" disabled={refreshing} onClick={refresh}>Try again</button>
     </div>}
-    <ModuleSummaryCards layout="workload" ariaLabel="Front Desk queues" onSelect={value => {
-      if (value === "ready") readyRooms();
-      else if (value === "arrivals" || value === "departures" || value === "in_house") queue(value);
-    }} cards={[
-      { label: "Arrivals today", value: today?.arrivals.length ?? m.arrivals, queue: "arrivals", icon: LogIn, tone: "today",
-        hint: unassigned + " unassigned" + (late == null ? "" : " · " + late + " late") },
-      { label: "Departures today", value: due?.length ?? m.departures, queue: "departures", icon: LogOut, tone: "attention",
-        hint: overdue ? `${balanceHint} · +${overdue} overdue` : balanceHint },
-      { label: "In-house stays", value: today?.inHouse?.length ?? m.inHouse, queue: "in_house", icon: Users, tone: "active",
-        hint: m.openRequests + (m.openRequests === 1 ? " open request" : " open requests") },
-      { label: "Rooms ready", value: m.availableRooms, queue: "ready", icon: BedDouble, tone: "done",
-        hint: today?.preparing != null ? today.preparing + " preparing" : m.dirtyRooms + " awaiting cleaning" },
-    ]} />
+    {desk && plan && (next ? <NextTask key={next.id} row={next} desk={desk} approvals={() => navigate("approvals")} onSkip={skip} />
+      : <div className="ht-next ht-empty" role="status">{desk.stale ? "Refresh to check for new activity."
+        : <><CircleCheck size={24} aria-hidden="true" />No arrivals, departures or transfers to review.</>}</div>)}
+    <div className="ht-counts" role="group" aria-label="Front Desk queues">
+      {counts.map(({ label, value, hint, open }) => <button key={label} type="button" onClick={open} aria-label={label + ": " + (value ?? "unavailable") + ". " + hint}>
+        <span><b>{value ?? "—"}</b> {label}</span><small>{hint}</small>
+      </button>)}
+    </div>
     <div className="ht-grid">
       <div className="ht-column">
         {desk && today && <RoomsToReplace today={today} desk={desk} />}
-        {desk && plan && <HavenPriorities plan={plan} desk={desk} approvals={() => navigate("approvals")} />}
+        {desk && rest.length > 0 && <HavenPriorities tasks={rest} desk={desk} approvals={() => navigate("approvals")} />}
         <ShiftLinks data={data} desk={desk} allowed={allowed} navigate={navigate} />
         <section className="si-box ht-recent">
           <div className="si-heading">

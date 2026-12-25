@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { Check, Loader2, Plus, Search, X, type LucideIcon } from "lucide-react";
-import { PageHeader } from "@/components/ui";
+import { Loader2, Plus, Search, type LucideIcon } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
-import { HavenDataToolbar, HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
-import { StatusBadge } from "@/components/ui/StatusBadge";
+import { HavenEmptyState, HavenSearchInput } from "@/components/ui/haven-data-controls";
+import { FocusHeading, FocusTabs, FocusTag, type FocusTone } from "@/components/ui/staff-focus";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { useInitialLoad } from "@/hooks/use-initial-load";
@@ -29,13 +28,21 @@ export type ApprovalConfig<T extends Item> = {
     heading: string; text: string; state: { label: string; tone: string };
     /** Tells two items apart in buttons and messages. Defaults to the heading. */
     name?: string; facts: [label: string, value: ReactNode][];
+    /** The torn-off end of the ticket: what it gives or does, and a few words under it. */
+    stub: [value: string, label: string];
+    /** How much of a limit is used up. */
+    meter?: { used: number; max: number };
   };
+  /** One line under the title once the list has loaded. Falls back to the subtitle. */
+  total?: (items: T[]) => string | undefined;
   /** What the decision is about, shown in the approve, reject and stop dialogs. */
   review?: (item: T, loaded: ApprovalList<T>) => ReactNode;
   Form: ComponentType<ApprovalFormProps>;
 };
 
 const FILTERS = [["all", "All"], ["pending", "Waiting"], ["active", "Active"], ["closed", "Ended"]] as const;
+type Filter = (typeof FILTERS)[number][0];
+const TONES: Record<Exclude<Filter, "all">, FocusTone> = { pending: "warning", active: "ok", closed: "plain" };
 const DECIDED = { pending: "Reason", active: "Approved", rejected: "Rejected", retired: "Stopped" };
 const ACTIONS = { approve: ["Approve", "approved"], reject: ["Reject", "rejected"], stop: ["Stop", "stopped"] } as const;
 const reasonCheck = (value: string) => value.trim().length < 3 ? "Enter a reason (at least 3 characters)." : null;
@@ -48,7 +55,7 @@ export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: 
   const [loaded, setLoaded] = useState<ApprovalList<T> | null>(null);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<Filter>("all");
   const [creating, setCreating] = useState(false);
   const [busyId, setBusyId] = useState("");
 
@@ -66,7 +73,7 @@ export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: 
 
   const rows = useMemo(() => (loaded?.data ?? []).map(item => {
     const shown = describe(item, loaded!);
-    const group = item.status === "pending" ? "pending" : shown.state.tone === "active" ? "active" : "closed";
+    const group: Exclude<Filter, "all"> = item.status === "pending" ? "pending" : shown.state.tone === "active" ? "active" : "closed";
     return { item, group, ...shown, name: shown.name ?? shown.heading };
     // Items that need a decision come first. Array.sort keeps the newest-first order within each group.
   }).sort((a, b) => Number(b.group === "pending") - Number(a.group === "pending")), [describe, loaded]);
@@ -102,43 +109,49 @@ export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: 
     finally { setBusyId(""); }
   }
 
-  return <>
-    <PageHeader variant="band" eyebrow="Pricing" title={config.title} subtitle={canReview ? config.subtitle.review : config.subtitle.create}
-      actions={canCreate && loaded ? <button type="button" className="btn btn-accent" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" /><span>New {one}</span></button> : undefined} />
-    <HavenDataToolbar label={`Search and filter ${many}`}
-      search={<HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} label={`Search ${many}`} placeholder={`Search ${many}...`} />}
-      quickFilters={<HavenFilterBadges label="Status" value={filter} onChange={value => { setFilter(value); page.setPage(1); }}
-        options={FILTERS.map(([value, label]) => ({ value, label, count: !loaded ? undefined : value === "all" ? rows.length : rows.filter(row => row.group === value).length }))} />}
-      resultCount={loaded ? visible.length : undefined} resultNoun={many} hasActiveFilters={search.trim() !== "" || filter !== "all"}
-      onClearFilters={() => { setSearch(""); setFilter("all"); }} />
+  const waiting = rows.filter(row => row.group === "pending").length;
+  const title = !loaded ? config.title : !waiting ? `No ${one} is waiting` : `${waiting} ${waiting === 1 ? `${one} waits` : `${many} wait`} for approval`;
+  const total = loaded && config.total?.(loaded.data);
+
+  return <div className="si-workspace si-large">
+    <FocusHeading title={title} text={total || (canReview ? config.subtitle.review : config.subtitle.create)}>
+      {canCreate && loaded && <button type="button" className="si-button primary" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" />New {one}</button>}
+    </FocusHeading>
+    <div className="ticket-tools">
+      <HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} label={`Search ${many}`} placeholder={`Search ${many}`} />
+      <FocusTabs label="Status" value={filter} onChange={value => { setFilter(value); page.setPage(1); }}
+        options={FILTERS.map(([value, label]) => ({ value, label, count: !loaded ? undefined : value === "all" ? rows.length : rows.filter(row => row.group === value).length }))} />
+    </div>
     {error && !loaded ? <HavenEmptyState icon={<Icon />} title={`${config.title} unavailable`} body={error}
       action={<button type="button" className="btn btn-soft" onClick={() => void load()}>Try again</button>} />
     : !loaded ? <div className="empty" role="status"><Loader2 className="spin" aria-hidden="true" /><h3>Loading {many}…</h3></div>
     : !visible.length ? <HavenEmptyState icon={rows.length ? <Search /> : <Icon />} title={rows.length ? `No ${many} match` : `No ${many} yet`}
       body={rows.length ? "Try another search or filter." : canCreate ? config.empty.create : config.empty.review} />
-    : <div className="data-panel">
-      <ul className="approval-list">
-        {page.rows.map(({ item, heading, name, state, text, facts }) => <li key={item.id} className="approval-row" aria-busy={busyId === item.id || undefined}>
-          <div className="approval-row-main">
-            <h3>{heading} <StatusBadge status={state.tone} label={state.label} size="sm" /></h3>
+    : <>
+      <ul className="ticket-list">
+        {page.rows.map(({ item, group, heading, name, state, text, facts, stub, meter }) => <li key={item.id} className="ticket" data-group={group} aria-busy={busyId === item.id || undefined}>
+          <div className="ticket-stub"><b>{stub[0]}</b><span>{stub[1]}</span></div>
+          <div className="ticket-main">
+            <h3>{heading} <FocusTag tone={TONES[group]}>{state.label}</FocusTag></h3>
             <p>{text}</p>
-            <p className="muted">{item.decision_reason ? `${DECIDED[item.status]}: ${item.decision_reason}` : `Reason: ${item.reason}`}</p>
+            {meter && <div className="ticket-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, meter.used / meter.max * 100)}%` }} data-low={meter.used / meter.max >= .8 || undefined} /></div>}
+            <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+            <p>{item.decision_reason ? `${DECIDED[item.status]}: ${item.decision_reason}` : `Reason: ${item.reason}`}</p>
           </div>
-          <dl className="approval-row-usage">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-          <div className="approval-row-actions">
+          <div className="ticket-actions">
             {item.status === "pending" && canReview && <>
-              <button type="button" className="table-action view-action" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "approve")}><Check size={14} aria-hidden="true" /> Approve{" "}<span className="sr-only">{name}</span></button>
-              <button type="button" className="table-action danger-action" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "reject")}><X size={14} aria-hidden="true" /> Reject{" "}<span className="sr-only">{name}</span></button>
+              <button type="button" className="si-button primary" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "approve")}>Approve{" "}<span className="sr-only">{name}</span></button>
+              <button type="button" className="si-button danger" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "reject")}>Reject{" "}<span className="sr-only">{name}</span></button>
             </>}
-            {(item.status === "active" || item.status === "pending" && canCreate) && <button type="button" className="table-action danger-action" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "stop")}>Stop{" "}<span className="sr-only">{name}</span></button>}
+            {(item.status === "active" || item.status === "pending" && canCreate) && <button type="button" className="si-button danger" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "stop")}>Stop{" "}<span className="sr-only">{name}</span></button>}
           </div>
         </li>)}
       </ul>
-      <TablePagination {...page} onPageChange={page.setPage} noun={many} allTotal={rows.length} />
-    </div>}
+      {page.pageCount > 1 && <TablePagination {...page} onPageChange={page.setPage} noun={many} allTotal={rows.length} />}
+    </>}
     {creating && loaded && <Form roomTypes={loaded.roomTypes} today={loaded.today} onClose={() => setCreating(false)}
       onCreated={name => { setCreating(false); toasts.push({ title: `${name} sent for approval.`, tone: "success" }); void load(); }} />}
     {dialogs.view}
     <ToastStack controller={toasts} />
-  </>;
+  </div>;
 }

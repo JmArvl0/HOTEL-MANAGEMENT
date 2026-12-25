@@ -71,7 +71,7 @@ function Workspace({ role, view, onView }: Props) {
         .map(value => ({ value, label: key === "action" ? eventTitle(value) : activityLabel(value) }))]} />;
   }
 
-  return <section className="si-workspace ha-workspace" aria-label="Haven Activity">
+  return <section className="si-workspace si-large ha-workspace" aria-label="Haven Activity">
     <header className="si-title">
       <div><small>{role === "owner" ? "Owner" : "System Administrator"} · Read only</small>
         <h1>Haven Activity</h1>

@@ -98,9 +98,10 @@ describe("fleetops surfaces: staff portals", () => {
     // at equal specificity before the merge, so the merge keeps them).
     expect(css).toContain("--db: #0d1320");
     expect(css).toContain("--dg: #7ea4e8");
-    expect(css).toMatch(/\.mr-issue\.high\{[^}]*#ef44441f/);
-    expect(css).toMatch(/\.mr-issue\.warning\{[^}]*#f59e0b1f/);
-    expect(css).toMatch(/\.mr-issue\.info\{[^}]*#3b82f61f/);
+    const tags = readFileSync(join(process.cwd(), "components/ui/staff-focus.css"), "utf8");
+    expect(tags).toMatch(/\[data-tone=high\] \{[^}]*--si-red/);
+    expect(tags).toMatch(/\[data-tone=warning\] \{[^}]*--si-amber/);
+    expect(tags).toMatch(/\[data-tone=info\] \{[^}]*--si-blue/);
   });
 });
 

@@ -21,6 +21,9 @@ describe("promo codes screen", () => {
     render(<PromoCodesPanel role="owner" />);
     const live = within(await row("LIVE20"));
     expect(live.getByText("3 of 50")).toBeTruthy();
+    expect(live.getByText("20%")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("1 promo code waits for approval");
+    expect(screen.getByText("Guests have saved ₱4,600.5 with codes so far.")).toBeTruthy();
     expect(live.getByText("₱4,500.5")).toBeTruthy();
     expect(screen.getAllByRole("listitem")[0].textContent).toContain("WAIT10");
     fireEvent.click(screen.getByRole("button", { name: /^Ended/ }));

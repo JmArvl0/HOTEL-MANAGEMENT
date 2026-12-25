@@ -12,7 +12,8 @@ import { canReceiveSource, departmentLabel, sourceLabel, type SourceOption, type
 import type { OperationalStaff, ShiftHandover } from "@/lib/operations";
 import type { Role } from "@/lib/types";
 
-export type HandoverSource = { type: "cash_shift"; id: string; summary: string };
+/** `label` is the reference people read, for a record whose id is internal. */
+export type HandoverSource = { type: "cash_shift" | "reservation"; id: string; summary: string; label?: string };
 export type HandoverTask = { kind: "create"; source?: HandoverSource } | { kind: "resolve"; row: ShiftHandover };
 export type SaveAction =
   | { action: "acknowledge" | "resolve"; id: string; version: number; note?: string }
@@ -158,7 +159,7 @@ export function HandoverDialog({ task, staff, role, busy, onClose, onSave }: {
     description={row ? sourceLabel(row.source_type) + " · " + row.source_id : "For the next shift"}
     aside={<>
       <h3>{row ? "What stays on record" : "What the next shift will see"}</h3>
-      <SideTicket to={row ? "Resolved" : receiver?.label ?? "Nobody chosen yet"} level={sourceLabel(row?.source_type ?? type)} tone="ok" text={note.trim()} empty={row ? "How it was resolved" : "Your note shows here"} from={row?.source_id ?? (id.trim() || "No record yet")} />
+      <SideTicket to={row ? "Resolved" : receiver?.label ?? "Nobody chosen yet"} level={sourceLabel(row?.source_type ?? type)} tone="ok" text={note.trim()} empty={row ? "How it was resolved" : "Your note shows here"} from={row?.source_id ?? source?.label ?? (id.trim() || "No record yet")} />
     </>}
     onClose={onClose} showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={false}
     footer={<div className="staff-task-actions">
@@ -177,7 +178,7 @@ export function HandoverDialog({ task, staff, role, busy, onClose, onSave }: {
           ? "Enter at least 3 characters." : "Leave out sensitive guest and payment details."}</span><span>{note.length}/{max}</span></p>
       </div>
       {!row && <>
-        {source ? <ModalNote title="About this cash shift">{source.id}</ModalNote> : <>
+        {source ? <ModalNote title={`About this ${sourceLabel(source.type).toLowerCase()}`}>{source.label ?? source.id}</ModalNote> : <>
           <ModalChips label="What is it about?" value={type} disabled={busy} options={types.map(key => ({ value: key, label: sourceLabel(key) }))} onChange={next => {
             if (next === type) return;
             setType(next as SourceType); setId(""); setDepartment(undefined); setOwner(""); setError("");

@@ -1,0 +1,25 @@
+/* Manager Reservations: one list, the problem written out, details and actions on demand. */
+.rv-tools .haven-search-input { width: min(100%, 310px); margin: 0; }
+.rv-row + .rv-row { border-top: 1px solid var(--si-line); }
+.si-workspace .rv-open {
+  display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: 6px 20px; align-items: center;
+  width: 100%; padding: 18px 22px; border: 0; border-radius: 14px; background: none; color: var(--si-fg); text-align: start;
+}
+.si-workspace .rv-open:focus-visible { outline-offset: -3px; }
+.rv-room { font-size: 29px; font-weight: 700; line-height: 1.1; letter-spacing: -.04em; }
+.rv-room small { display: block; color: var(--si-muted); font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.rv-lead strong { display: block; font-size: 19px; font-weight: 640; line-height: 1.3; letter-spacing: -.01em; }
+.rv-lead span { color: var(--si-muted); }
+.rv-more { display: grid; gap: 18px; padding: 0 22px 22px 126px; }
+.rv-more .sf-facts { padding-top: 16px; border-top: 1px dashed var(--si-line); }
+.rv-more ul { margin: 0; padding: 0; list-style: none; color: var(--si-muted); display: grid; gap: 4px; }
+.rv-more .si-actions { margin: 0; }
+.rv-list > .table-pagination { margin: 0; padding: 14px 22px; border-top: 1px solid var(--si-line); }
+@media (hover: hover) { .rv-open:hover { background: var(--si-soft); } }
+@container staff-inbox (max-width: 640px) {
+  .rv-tools .haven-search-input { width: 100%; }
+  .si-workspace .rv-open { grid-template-columns: 62px minmax(0, 1fr); gap: 8px 14px; padding: 16px; }
+  .rv-room { font-size: 24px; }
+  .rv-open .sf-tag { grid-column: 2; justify-self: start; }
+  .rv-more { padding: 0 16px 18px; }
+}

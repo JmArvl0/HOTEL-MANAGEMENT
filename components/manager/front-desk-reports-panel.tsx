@@ -207,7 +207,7 @@ export function DailyReportsWorkspace({ role, initialDate, reports, historyDate 
       <ReportSnapshotView snapshot={document.snapshot} />
     </article>);
 
-  return <section className="si-workspace dr-workspace" data-print={document ? (inHistory ? "history" : "day") : undefined}>
+  return <section className="si-workspace si-large dr-workspace" data-print={document ? (inHistory ? "history" : "day") : undefined}>
     <header className="si-title">
       <div><small>{canGenerate ? "Front Desk" : canReview ? "Manager review" : "Saved snapshots · Read only"}</small>
         <h1>{canGenerate ? "Daily operations report" : "Front Desk reports"}</h1>

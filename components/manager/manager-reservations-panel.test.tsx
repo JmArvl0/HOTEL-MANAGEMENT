@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
-// Render-layer tests for the Manager reservations oversight panel: the derived
-// Attention Required count, the issue badges, the Review Exception routing, and
-// the filter chips. All handlers are stubbed — no server calls, no mutation.
+// Render-layer tests for the Manager reservations page: what needs attention, who
+// fixes it, and where each action leads. All handlers are stubbed; nothing is changed.
 import { afterEach, afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { ManagerReservationsPanel } from "./manager-reservations-panel";
 import type { RecordItem } from "@/lib/types";
 
@@ -18,24 +15,6 @@ beforeAll(() => {
 });
 afterAll(() => vi.useRealTimers());
 afterEach(cleanup);
-
-// The dashboard file pulls in recharts via its panel imports; jsdom has no
-// ResizeObserver or layout. (Same stubs as approvals-view.test.tsx.)
-class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
-globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
-Element.prototype.getBoundingClientRect = function () {
-  return { width: 800, height: 300, top: 0, left: 0, bottom: 300, right: 800, x: 0, y: 0 } as DOMRect;
-};
-if (!window.matchMedia) {
-  Object.assign(window, {
-    matchMedia: (query: string) => ({
-      matches: false, media: query, onchange: null,
-      addListener: () => {}, removeListener: () => {},
-      addEventListener: () => {}, removeEventListener: () => {},
-      dispatchEvent: () => false,
-    }),
-  });
-}
 
 // Arrival today with no room → "Room assignment pending"; overdue checkout → high.
 const arrivalToday = {
@@ -68,101 +47,100 @@ const items = [quiet, closed, approvalPending, overdue, arrivalToday];
 
 function renderPanel(overrides: Partial<Parameters<typeof ManagerReservationsPanel>[0]> = {}) {
   const props = {
-    items,
-    search: "",
-    setSearch: vi.fn(),
-    viewReservation: vi.fn(),
-    onReviewException: vi.fn(),
-    onScan: null,
+    items, search: "", setSearch: vi.fn(), viewReservation: vi.fn(), onReviewException: vi.fn(), onScan: null,
+    onTellFrontDesk: vi.fn(), onOpenWork: vi.fn(), canOpen: () => true,
     ...overrides,
   };
   render(<ManagerReservationsPanel {...props} />);
   return props;
 }
-
-const chips = () => Array.from(document.querySelectorAll<HTMLButtonElement>(".reservation-filters button"));
-const rows = () => Array.from(document.querySelectorAll<HTMLTableRowElement>("table tbody tr"));
-const cards = () => Array.from(document.querySelectorAll<HTMLElement>(".mr-card"));
+const names = () => Array.from(document.querySelectorAll(".rv-lead strong")).map(node => node.textContent);
+const row = (name: string) => screen.getByText(name).closest("article")!;
+const open = (name: string) => { fireEvent.click(within(row(name)).getAllByRole("button")[0]); return within(row(name)); };
+const tab = (name: RegExp) => screen.getByRole("button", { name });
 
 describe("ManagerReservationsPanel", () => {
-  it("defaults to All and keeps the Attention Required count available", () => {
+  it("opens on the stays that need attention, worst first, and says how many are fine", () => {
     renderPanel();
-    const active = chips().find((chip) => chip.className.includes("active"))!;
-    expect(active.textContent).toContain("All");
-    expect(active.textContent).toContain("5");
-    expect(rows()).toHaveLength(5);
-    const attention = chips().find((chip) => chip.textContent?.includes("Attention Required"))!;
-    expect(attention.textContent).toContain("3");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("3 stays need attention");
+    expect(screen.getByText(/The other 1 is on track/)).toBeTruthy();
+    expect(tab(/^Needs attention/).getAttribute("aria-pressed")).toBe("true");
+    expect(names()[0]).toBe("Cruz");
+    expect(names()).toHaveLength(3);
   });
 
-  it("shows the manager oversight subtitle, not the Front Desk queue copy", () => {
+  it("writes the problem as a sentence with its tag", () => {
     renderPanel();
-    expect(screen.getByText("Monitor reservation activity, operational risks, room readiness, and exceptions requiring management attention.")).toBeTruthy();
-    expect(screen.queryByText("Website and staff bookings share this live queue.")).toBeNull();
+    expect(within(row("Cruz")).getByText("Was due to leave on Sep 6 and has not checked out.")).toBeTruthy();
+    expect(within(row("Cruz")).getByText("Overdue checkout")).toBeTruthy();
+    expect(within(row("Reyes")).getByText("Arrives today and has no room yet.")).toBeTruthy();
   });
 
-  it("badges the top derived issue per row and lists all issues on the badge title", () => {
-    renderPanel();
-    const overdueRow = rows().find((row) => within(row).queryByText("HV-2002"))!;
-    expect(within(overdueRow).getByText("Overdue checkout")).toBeTruthy();
-    const badge = overdueRow.querySelector(".mr-issue")!;
-    expect(badge.getAttribute("title")).toContain("Outstanding balance"); // secondary issues in the tooltip
-    const arrivalRow = rows().find((row) => within(row).queryByText("HV-2001"))!;
-    expect(within(arrivalRow).getByText("Room assignment pending")).toBeTruthy();
-    expect(within(arrivalRow).getAllByText("Not assigned").length).toBeGreaterThan(0);
-    expect(within(arrivalRow).getByText("Arrival today")).toBeTruthy();
+  it("does not call a normal unpaid balance a problem, but shows the amount", () => {
+    renderPanel({ items: [{ ...quiet, folio_balance: 6230 } as RecordItem] });
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Every stay is on track");
+    expect(open("Tan").getByText("₱6,230")).toBeTruthy();
   });
 
-  it("View opens the read-only detail; rows are keyboard reachable", () => {
+  it("shows one stay's details at a time, and opens the full reservation", () => {
     const props = renderPanel();
-    fireEvent.click(within(rows()[0]).getByText("View"));
-    expect(props.viewReservation).toHaveBeenCalledWith(quiet);
-    fireEvent.keyDown(rows()[0], { key: "Enter" });
-    expect(props.viewReservation).toHaveBeenCalledTimes(2);
+    expect(open("Cruz").getByText("HV-2002")).toBeTruthy();
+    open("Reyes");
+    expect(screen.queryByText("HV-2002")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open reservation" }));
+    expect(props.viewReservation).toHaveBeenCalledWith(arrivalToday);
   });
 
-  it("Review Exception fires only on rows with a pending approval, and never mutates the reservation", () => {
+  it("starts a Front Desk note with the problem written in it", () => {
     const props = renderPanel();
-    const approvalRow = rows().find((row) => within(row).queryByText("HV-2003"))!;
-    fireEvent.click(within(approvalRow).getByText("Review Exception"));
+    fireEvent.click(open("Cruz").getByRole("button", { name: "Tell Front Desk" }));
+    expect(props.onTellFrontDesk).toHaveBeenCalledWith(overdue, "Cruz: Was due to leave on Sep 6 and has not checked out.");
+  });
+
+  it("sends a room that is not ready to its cleaning task, not to Front Desk", () => {
+    const props = renderPanel({ items: [{ ...arrivalToday, room_number: "305", room_housekeeping: "dirty" } as RecordItem] });
+    const card = open("Reyes");
+    expect(card.queryByRole("button", { name: "Tell Front Desk" })).toBeNull();
+    fireEvent.click(card.getByRole("button", { name: "Open cleaning task" }));
+    expect(props.onOpenWork).toHaveBeenCalledWith("housekeeping_tasks", "305");
+  });
+
+  it("hides an action the Manager cannot open", () => {
+    renderPanel({ canOpen: () => false, onTellFrontDesk: undefined, items: [overdue, { ...arrivalToday, room_number: "305", room_housekeeping: "dirty" } as RecordItem] });
+    expect(open("Cruz").queryByRole("button", { name: "Tell Front Desk" })).toBeNull();
+    expect(open("Reyes").queryByRole("button", { name: "Open cleaning task" })).toBeNull();
+  });
+
+  it("offers Review request only when an approval is waiting", () => {
+    const props = renderPanel();
+    expect(open("Cruz").queryByRole("button", { name: "Review request" })).toBeNull();
+    fireEvent.click(open("Lim").getByRole("button", { name: "Review request" }));
     expect(props.onReviewException).toHaveBeenCalledWith(approvalPending);
     expect(props.viewReservation).not.toHaveBeenCalled();
-    const overdueRow = rows().find((row) => within(row).queryByText("HV-2002"))!;
-    expect(within(overdueRow).queryByText("Review Exception")).toBeNull();
-    expect(approvalPending.status).toBe("confirmed"); // routing only — status untouched
   });
 
-  it("filter chips switch queues with derived counts, Closed covers checked_out/cancelled/no_show", () => {
+  it("switches between groups of stays, with finished ones last in All", () => {
     renderPanel();
-    fireEvent.click(screen.getByText("Closed"));
-    expect(rows().map((row) => within(row).getAllByText(/HV-200\d/)[0].textContent)).toEqual(["HV-2005"]);
-    fireEvent.click(screen.getByText("All"));
-    expect(rows()).toHaveLength(5);
-    fireEvent.click(screen.getByText("Upcoming"));
-    expect(rows().map((row) => within(row).getAllByText(/HV-200\d/)[0].textContent)).toEqual(["HV-2004"]);
+    fireEvent.click(tab(/^Closed/));
+    expect(names()).toEqual(["Sy"]);
+    fireEvent.click(tab(/^Upcoming/));
+    expect(names()).toEqual(["Tan"]);
+    fireEvent.click(tab(/^All/));
+    expect(names()).toHaveLength(5);
+    expect(names().at(-1)).toBe("Sy");
   });
 
-  it("renders the mobile card twin alongside the desktop table", () => {
-    renderPanel();
-    expect(cards()).toHaveLength(5);
-    const overdueCard = cards().find((card) => within(card).queryByText("HV-2002"))!;
-    fireEvent.click(overdueCard, {} as unknown as MouseEvent);
-    expect(screen.getAllByText("Overdue checkout").length).toBe(2); // badge on the table row and the card twin
-    expect(overdueCard.querySelector(".mr-issue")).not.toBeNull();
+  it("a search looks through every stay", () => {
+    renderPanel({ search: "Tan", items: [quiet, overdue] });
+    expect(names()).toContain("Tan");
   });
 
-  it("shows the caught-up empty state when no reservation needs attention", () => {
+  it("shows every stay on a quiet day, and an empty group offers the way back", () => {
     renderPanel({ items: [quiet, closed] });
-    fireEvent.click(screen.getByText("Attention Required"));
-    expect(screen.getByText("No reservations need attention")).toBeTruthy();
-  });
-
-  it("paints mr-issue severities from the canonical code in both themes", () => {
-    const theme = readFileSync(join(process.cwd(), "app/staff-theme.css"), "utf8");
-    // high = danger red, warning = amber, info = informing blue (DESIGN.md §21).
-    expect(theme).toMatch(/\.mr-issue\.high\{[^}]*#ef44441f/);
-    expect(theme).toMatch(/\.mr-issue\.warning\{[^}]*#f59e0b1f/);
-    expect(theme).toMatch(/\.mr-issue\.info\{[^}]*#3b82f61f/);
-    expect(theme).toMatch(/\.theme-light \.app-shell \.mr-issue\.info\{[^}]*#3b82f614/);
+    expect(names()).toEqual(["Tan", "Sy"]);
+    fireEvent.click(tab(/^Needs attention/));
+    expect(screen.getByText("No stay needs attention")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Show all stays" }));
+    expect(names()).toHaveLength(2);
   });
 });

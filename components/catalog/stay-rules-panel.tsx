@@ -22,6 +22,7 @@ const config: ApprovalConfig<StayRule> = {
   },
   describe: (rule, { roomTypes, today }) => ({
     heading: stayRuleTitle(rule), name: stayRuleName(rule), text: stayRuleSentence(rule, roomTypes), state: stayRuleState(rule, today),
+    stub: rule.kind === "min_stay" ? [String(rule.min_nights), "nights or more"] : ["Closed", "to new arrivals"],
     facts: [["First arrival", formatStayDate(rule.start_date)], ["Last arrival", formatStayDate(rule.end_date)]],
   }),
   Form: StayRuleForm,

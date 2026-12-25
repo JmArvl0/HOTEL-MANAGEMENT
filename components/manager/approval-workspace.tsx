@@ -98,7 +98,7 @@ export function ManagerApprovalView({ items, role, actorId, search, setSearch, o
   const changed = decision && (!selected || selected.item.version !== decision.row.item.version ||
     selected.step !== decision.row.step || selected.command !== decision.row.command);
   const hint = visible.length + " of " + all.length;
-  return <section className="si-workspace ap-workspace">
+  return <section className="si-workspace si-large ap-workspace">
     <header className="si-title">
       <div><small>{approvalLabel(role)}</small><h1>Approvals &amp; escalations</h1></div>
       <button className="si-button" aria-label="Refresh approvals" disabled={refreshing} onClick={() => void reload()}>

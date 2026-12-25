@@ -4,8 +4,8 @@
 .oh-workspace .oh-actions .si-button { min-width: 40px; }
 .oh-workspace .si-tools .haven-search-input { flex: 1 1 225px; max-width: 430px; }
 .oh-workspace .si-tools .haven-select { max-width: 230px; }
-.oh-scope, .oh-workspace .si-status time, .oh-workspace .oh-reference { font-size: 12px; color: var(--si-muted); }
-.oh-workspace .si-status > span { font-size: 12px; font-weight: 610; }
+.oh-scope, .oh-workspace .si-status time, .oh-workspace .oh-reference { font-size: 15px; color: var(--si-muted); }
+.oh-workspace .si-status > span { font-size: 15px; font-weight: 610; }
 .oh-workspace [data-stage=waiting] { color: #ffcc87; }
 .theme-light .oh-workspace [data-stage=waiting] { color: #935006; }
 .oh-workspace [data-stage=progress] { color: var(--si-blue); }
@@ -28,7 +28,7 @@
 .oh-timeline li > span { margin-top: 1px; display: grid; place-items: center; border-radius: 50%; width: 18px; height: 18px; border: 1px solid var(--si-muted); flex: none; }
 .oh-timeline li[data-done=true] > span { background: var(--si-green); color: var(--si-paper); border-color: var(--si-green); }
 .oh-timeline li > div { flex: 1; display: flex; flex-wrap: wrap; gap: 3px 12px; align-items: center; justify-content: space-between; }
-.oh-timeline time { font-size: 12px; }
+.oh-timeline time { font-size: 15px; }
 .oh-timeline strong { font-weight: 520; }
 .oh-timeline [data-done=true] strong { color: var(--si-fg); font-weight: 600; }
 .oh-detail .si-prompt { margin-top: 16px; }
@@ -46,7 +46,7 @@
   .oh-workspace .si-tools .haven-select-trigger { padding-inline: 10px; }
   .oh-workspace .si-title .oh-actions { flex: 1 1 100%; }
   .oh-workspace .si-title .primary { flex: 1; }
-  .oh-workspace .si-record .haven-status { font-size: 12px; }
+  .oh-workspace .si-record .haven-status { font-size: 15px; }
   .oh-workspace .si-record > div:first-child { flex-basis: 120px; }
   .oh-timeline li > div { display: grid; }
 }
@@ -60,7 +60,7 @@
 .oh-dialog .oh-form small { color: var(--task-muted); font-size: 15px; display: block; margin-top: 5px; overflow-wrap: anywhere; }
 .oh-dialog .oh-form :is(input, select) {
   border-radius: 9px; border: 1px solid var(--task-line); width: 100%; min-width: 0; min-height: 44px;
-  background: var(--task-paper); color: var(--task-fg); padding: 11px 12px; font-size: 14px; font-weight: 450; line-height: 1.45;
+  background: var(--task-paper); color: var(--task-fg); padding: 11px 12px; font-size: 17px; font-weight: 450; line-height: 1.45;
 }
 .oh-dialog .oh-form select { appearance: auto; cursor: pointer; }
 .oh-lookup > small { min-height: 1.35em; }
