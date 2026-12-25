@@ -1,8 +1,8 @@
 # AI Session Handoff
 
-## Key Card login (pushed branch)
+## Key Card login (merged, not deployed)
 
-[[2026-12-26 - Key Card Login]]: branch `claude/project-thread-a1sxvt`, no migration, not merged. Next: the Owner's review, then merge, deploy and a real login of one guest and one staff account.
+[[2026-12-26 - Key Card Login]]: branch `claude/project-thread-a1sxvt`, no migration, merged to main. Next: deploy with the Owner's go-ahead, then a real login of one guest and one staff account.
 
 ## HAVEN AI as a chat (merged, not deployed)
 

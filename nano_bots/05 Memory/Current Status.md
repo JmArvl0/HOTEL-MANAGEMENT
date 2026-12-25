@@ -24,10 +24,10 @@ Tests, types, lint and build passed. Checked with sample data on desktop, phone 
 
 ## Key Card login and account screens (2026-12-26)
 
-Branch `claude/project-thread-a1sxvt`, from main `d4b0ce0e`, NOT merged, NOT deployed, no migration. The Owner picked option A "Key Card" from the
+Branch `claude/project-thread-a1sxvt`, from main `d4b0ce0e`, merged to main with the Owner's go-ahead, NOT deployed, no migration. The Owner picked option A "Key Card" from the
 login options (https://claude.ai/artifact/Ab5vVmbAWbqqN4iugChrBc). Log in, email code, create account, forgot password, verification and the
 reset link share one design. Password comes first, the email code is below it, and nothing mentions staff. Login rules and permissions did not change.
-Rules: `DESIGN.md` section 26. See [[2026-12-26 - Key Card Login]]. Next: the Owner reviews it, then merge and deploy with their go-ahead.
+Rules: `DESIGN.md` section 26. See [[2026-12-26 - Key Card Login]]. Next: deploy with the Owner's go-ahead, then a real login of one guest and one staff account.
 
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 

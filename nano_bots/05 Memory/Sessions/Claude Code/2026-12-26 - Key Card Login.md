@@ -4,7 +4,7 @@ date: 2026-12-26
 ---
 # Key Card Login
 
-Branch `claude/project-thread-a1sxvt`, cut from main `d4b0ce0e`. Not merged, not deployed, no migration.
+Branch `claude/project-thread-a1sxvt`, cut from main `d4b0ce0e`. Merged to main with the Owner's go-ahead, not deployed, no migration.
 
 The Owner asked for a modern login, saw two rounds of five options, and picked "Key Card"
 (https://claude.ai/artifact/Ab5vVmbAWbqqN4iugChrBc). They asked for email and password first, the email code below it,
@@ -27,4 +27,4 @@ Login rules, roles, redirects, code limits and the database.
 
 ## Open
 - Not checked with a real login or a real emailed code.
-- Next: the Owner's review, then merge and deploy with their go-ahead.
+- Next: deploy with the Owner's go-ahead, then a real login of one guest and one staff account.
