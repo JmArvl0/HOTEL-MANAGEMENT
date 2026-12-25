@@ -3335,6 +3335,9 @@ search and Ctrl K stay.
   conversation. The header field moves there when it opens. Answers use `HAVEN_CHAT_PROMPT`: short sentences without headings or labels.
   Answers from Gemini carry a small "AI" label. Replies to a list item are fixed text with live records, so they have none.
   The first message (`FirstMessage`) is also the login pop-up: the count and the 3 most urgent items in one list, then "See more".
+- **Speaking (2026-12-25).** The mic beside the send button uses the browser's own speech recognition (`components/ai/use-dictation.ts`), in Tagalog or
+  English. It needs no key and makes no Gemini call. The words go in the text box, and the person always sends them. HAVEN never gets or keeps the sound,
+  but the browser may send it to Google or Apple. Browsers without it, such as Firefox, show no mic. `Permissions-Policy` allows the microphone for HAVEN's own pages only.
 - **Emergencies (2026-12-25).** `isEmergency` (`lib/ai/emergency.ts`) finds words about a person in danger, a fire or a weapon, in English and
   Tagalog. The person gets a fixed reply at once: call 911 and tell the Manager. It needs no AI and has no limit, and it never drafts a repair report.
 - **Rules and prices (2026-12-25).** `getHotelRules` (every role) reads the saved hotel policy and the published breakfast offers. `getRoomPrices`

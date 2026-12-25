@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowUp, ChevronRight, Sparkles, X } from "lucide-react";
+import { ArrowUp, ChevronRight, Mic, Sparkles, Square, X } from "lucide-react";
 import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
@@ -9,6 +9,7 @@ import AiMarkdown from "@/components/manager/ai-markdown";
 import { ASK_ANSWER_MAX, ASK_QUESTION_MAX, ASK_RECORDS } from "@/lib/ai/ask";
 import type { Attention, AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
 import { firstTimeThisLogin, useAttention } from "./use-attention";
+import { SPEECH_LANGUAGES, useDictation } from "./use-dictation";
 import { ActionButtons, ReportCard } from "./confirm-action";
 import "./ask-bar.css";
 
@@ -62,6 +63,20 @@ function AskForm({ field, value, busy, placeholder, onType, onSend, className }:
   return <form className={className} onSubmit={submit} noValidate>
     <input ref={field} value={value} maxLength={ASK_QUESTION_MAX} autoComplete="off" enterKeyHint="send" aria-label="Ask HAVEN AI" placeholder={placeholder} onChange={event => onType(event.target.value)} />
     <button type="submit" className="ab-send" aria-label="Send" disabled={busy || value.trim().length < 3}><ArrowUp size={18} aria-hidden="true" /></button></form>;
+}
+
+/** The text box under the conversation. The person can speak instead of typing, then checks the words and sends them. */
+function Composer({ field, value, busy, onType, onSend }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void }) {
+  const speech = useDictation(text => onType(text.slice(0, ASK_QUESTION_MAX)));
+  const Icon = speech.listening ? Square : Mic;
+  return <div className="ab-foot">
+    {speech.listening && <div className="ab-listen"><p role="status"><i aria-hidden="true" />Listening</p>
+      <div role="group" aria-label="Language you speak">{SPEECH_LANGUAGES.map(([code, name]) => <button key={code} type="button" aria-pressed={speech.language === code} onClick={() => speech.choose(code, value)}>{name}</button>)}</div></div>}
+    {speech.problem && <p role="alert">{speech.problem}</p>}
+    <div className="ab-type" data-mic={speech.supported || undefined}>
+      <AskForm className="ab-form" field={field} value={value} busy={busy} placeholder={speech.listening ? "Speak now" : "Type a message"} onType={text => { speech.cancel(); onType(text); }} onSend={() => { speech.cancel(); onSend(); }} />
+      {speech.supported && <button type="button" className="ab-mic" aria-label={speech.listening ? "Stop listening" : "Speak your message"} aria-pressed={speech.listening} onClick={() => speech.listening ? speech.stop() : speech.start(value)}><Icon size={18} aria-hidden="true" /></button>}</div>
+    <small>{speech.listening ? "Your browser turns your voice into text. Do not say guest names or card details." : "AI can make mistakes. Check important decisions in HAVEN."}</small></div>;
 }
 
 /**
@@ -201,8 +216,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
             : <Says below={<div className="ab-actions"><button type="button" disabled={Boolean(pending)} onClick={() => void ask(entry.question)}>Ask again</button></div>}><p role="alert">{entry.problem} Your list and all hotel pages still work.</p></Says>}</article>)}
         {pending && <article ref={last}><p className="ab-question">{pending}</p><Says><p className="ab-wait"><i /><i /><i /><span className="sr-only">Checking HAVEN&apos;s records</span></p></Says></article>}
         {suggestions.length > 0 && <div className="ab-suggest">{suggestions.map(question => <button key={question} type="button" onClick={() => void ask(question)}>{question}</button>)}</div>}</div>
-      <div className="ab-foot"><AskForm className="ab-form" field={field} value={text} busy={Boolean(pending)} placeholder="Type a message" onType={setText} onSend={() => void ask(text)} />
-        <small>AI can make mistakes. Check important decisions in HAVEN.</small></div></section>}
+      <Composer field={field} value={text} busy={Boolean(pending)} onType={setText} onSend={() => void ask(text)} /></section>}
     </div>
   </div>;
 }

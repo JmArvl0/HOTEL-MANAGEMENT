@@ -54,6 +54,18 @@
 .ab .ab-foot .ab-send:not(:disabled){color:var(--ab-btn-ink);background:var(--ab-btn) padding-box}
 .ab .ab-foot .ab-send:disabled{opacity:1;color:var(--ab-mute)}
 .app-shell .app-header .ab .ab-foot small{font-size:12px;text-align:center}
+/* The mic sits beside the send button. While it listens, it turns red and the row above shows the language. */
+.ab-type{position:relative}
+.ab-foot [data-mic] .ab-form input{padding-right:104px}
+.ab .ab-mic{position:absolute;top:5px;right:51px;display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:none;color:var(--ab-mute)}
+.ab .ab-mic[aria-pressed=true]{background:var(--ab-bad-bg);color:var(--ab-bad)}
+.ab-listen{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-left:20px}
+.app-shell .app-header .ab .ab-listen p{display:flex;align-items:center;gap:10px;font-weight:600}
+.ab-listen i{width:10px;height:10px;border-radius:50%;background:var(--ab-bad);animation:ab-dot 1.2s infinite ease-in-out}
+.ab-listen>div{display:flex;gap:4px}
+.ab .ab-listen button{min-height:44px;padding:0 14px;border:0;border-radius:22px;background:none;color:var(--ab-mute);font-size:14px;font-weight:500}
+.ab .ab-listen button[aria-pressed=true]{background:var(--ab-soft);color:var(--ab-ink);font-weight:600}
+.app-shell .app-header .ab .ab-foot>[role=alert]{padding:0 20px;color:var(--ab-bad);font-size:14px}
 .ab-log::-webkit-scrollbar{display:none}
 .ab-log>*{flex:none}
 /* No scrollbar, so a fade shows that there is more above or below. */
@@ -124,7 +136,7 @@
 .ab .ab-actions button:disabled{opacity:.55;cursor:default}
 .app-shell .app-header .ab .ab-done{display:flex;gap:8px;font-weight:500}.ab-done svg{flex:none;margin-top:2px;color:var(--ab-teal)}
 .ab .ab-text{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;border:0;background:none;color:var(--ab-teal);font-weight:600}
-@media(hover:hover){.ab :is(.ab-suggest,.ab-actions) button:hover{border-color:var(--ab-teal)}.ab-close:hover,.ab-bar>.ab-form>.ab-send:hover{color:var(--ab-ink)}.ab .ab-list button:hover{background:var(--st-bg-page)}}
+@media(hover:hover){.ab :is(.ab-suggest,.ab-actions) button:hover{border-color:var(--ab-teal)}.ab-close:hover,.ab .ab-mic:not([aria-pressed=true]):hover,.ab-bar>.ab-form>.ab-send:hover{color:var(--ab-ink)}.ab .ab-list button:hover{background:var(--st-bg-page)}}
 .app-shell .app-header .ab .ab-wait{display:flex;align-items:center;gap:5px;height:24px}
 .ab-wait i{width:6px;height:6px;border-radius:50%;background:var(--ab-teal);animation:ab-dot 1s infinite ease-in-out}.ab-wait i:nth-child(2){animation-delay:.15s}.ab-wait i:nth-child(3){animation-delay:.3s}
 @keyframes ab-dot{0%,60%,100%{opacity:.3}30%{opacity:1}}
@@ -141,5 +153,5 @@
 .ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 /* On a phone the arrow is enough, so the text keeps its room. */
 @media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
-@media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i,.ab-log article>*{animation:none}}
+@media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i,.ab-listen i,.ab-log article>*{animation:none}}
 @media print{.ab{display:none}}

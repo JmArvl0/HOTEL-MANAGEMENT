@@ -160,3 +160,60 @@ it("keeps the question when AI fails, and never calls a failed read clear", asyn
   await screen.findByText("Fine.");
   expect(screen.queryByText("Nothing needs you right now")).toBeNull();
 });
+
+type Session = { lang: string; onresult: (event: unknown) => void; onerror: (event: unknown) => void; onend: () => void; start: () => void; stop: () => void; abort: () => void };
+function speech() {
+  const sessions: Session[] = [];
+  vi.stubGlobal("webkitSpeechRecognition", class { lang = ""; onresult = vi.fn(); onerror = vi.fn(); onend = vi.fn(); start = vi.fn(); stop = vi.fn(); abort = vi.fn(); constructor() { sessions.push(this as unknown as Session); } });
+  return { sessions, hear: (index: number, ...words: string[]) => act(() => sessions[index].onresult({ results: words.map(transcript => [{ transcript }]) })) };
+}
+async function openChat() { show(); fireEvent.click(await screen.findByRole("button", { name: /^Open HAVEN AI/ })); }
+const mic = () => screen.getByRole("button", { name: "Speak your message" });
+
+it("has no mic when the browser cannot listen", async () => {
+  await openChat();
+  expect(screen.queryByRole("button", { name: "Speak your message" })).toBeNull();
+});
+
+it("puts spoken words in the box after what was typed, and never sends them itself", async () => {
+  const { sessions, hear } = speech();
+  await openChat();
+  fireEvent.change(field(), { target: { value: "Room 203:" } });
+  fireEvent.click(mic());
+  expect(sessions[0].lang).toBe("fil-PH");
+  hear(0, "sira"); hear(0, "sira yung aircon");
+  expect((field() as HTMLInputElement).value).toBe("Room 203: sira yung aircon");
+  act(() => sessions[0].onend());
+  expect(mic()).toBeTruthy();
+  expect(asked).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(asked[0].question).toBe("Room 203: sira yung aircon"));
+});
+
+it("ignores words that arrive after sending, and remembers the language", async () => {
+  const { sessions, hear } = speech();
+  await openChat();
+  fireEvent.click(mic());
+  fireEvent.click(screen.getByRole("button", { name: "English" }));
+  expect(sessions.map(session => session.lang)).toEqual(["fil-PH", "en-PH"]);
+  expect(sessions[0].abort).toHaveBeenCalled();
+  hear(0, "luma"); hear(1, "How is revenue");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  hear(1, "How is revenue this month");
+  await waitFor(() => expect(asked.map(entry => entry.question)).toEqual(["How is revenue"]));
+  expect((field() as HTMLInputElement).value).toBe("");
+  fireEvent.click(mic());
+  expect(sessions[2].lang).toBe("en-PH");
+});
+
+it("says what to do when the microphone is blocked, and stops listening when the chat closes", async () => {
+  const { sessions } = speech();
+  await openChat();
+  fireEvent.click(mic());
+  act(() => { sessions[0].onerror({ error: "not-allowed" }); sessions[0].onend(); });
+  expect(screen.getByRole("alert").textContent).toContain("The microphone is blocked");
+  fireEvent.click(mic());
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(sessions[1].abort).toHaveBeenCalled();
+});
