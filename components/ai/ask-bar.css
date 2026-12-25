@@ -122,10 +122,11 @@
 .app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:10px 17px;border-radius:22px 22px 6px 22px;overflow-wrap:anywhere}
 .app-shell .app-header .ab .ab-bubble :is(ul,ol){padding-left:20px;display:grid;gap:4px}
 .app-shell .app-header .ab .ab-bubble ul{list-style:disc}.app-shell .app-header .ab .ab-bubble ol{list-style:decimal}
+.ab-confirm dl{margin:0;border-top:1px solid var(--ab-line);border-bottom:1px solid var(--ab-line)}
 .app-shell .app-header .ab .ab-bubble dl{padding:4px 16px;border-radius:18px;background:var(--ab-soft)}
-.ab-bubble dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0}
-.ab-bubble dl>div+div{border-top:1px solid var(--ab-line)}
-.ab-bubble dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
+.ab-bubble dl>div,.ab-confirm dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0}
+.ab-bubble dl>div+div,.ab-confirm dl>div+div{border-top:1px solid var(--ab-line)}
+.ab-bubble dt,.ab-confirm dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd,.ab-confirm dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
 .ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid transparent;border-radius:22px;background:var(--ab-soft);font-size:14px;font-weight:500}
 .ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
@@ -139,6 +140,12 @@
 .ab-confirm>label{display:grid;gap:6px;font-size:14px;font-weight:500}
 .ab .ab-confirm :is(input:not([type=radio]),textarea){width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--ab-line);border-radius:12px;background:var(--ab-card);font-size:16px;font-weight:400;line-height:1.45;resize:vertical}
 .ab-confirm fieldset{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0;border:0}
+/* A booking from the chat. */
+.ab-confirm small{display:block;color:var(--ab-mute);font-size:14px;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+.ab-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ab-fields label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:500}.ab-fields [data-wide]{grid-column:1/-1}
+.ab .ab-confirm .ab-fields input{min-width:0;padding-inline:12px}
+.ab-confirm .ab-guests{display:grid;gap:4px}.ab-confirm .ab-guests label{align-items:flex-start;padding:10px 0}.ab-confirm .ab-guests span{min-width:0}
+.app-shell .app-header .ab .ab-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.ab-total strong{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .ab-confirm legend{padding:0;font-size:14px;font-weight:500}
 .ab-confirm fieldset label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
 .ab-confirm input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--ab-teal)}

@@ -9,6 +9,7 @@ import { BookingReview, ContactInput, GuestIdentity, PartySize, RoomChoices, Sev
 import { plannedRooms, useSeveralDeskRooms } from "./use-several-desk-rooms";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
+import { createStaffBooking, findStaffBooking } from "@/lib/staff-booking-client";
 import { BOOKING_QUOTE_CHANGED_MESSAGE } from "@/lib/error-messages";
 import { formatPeso } from "@/lib/format";
 import { nightCount, roomCount, sumPesos } from "@/lib/group-booking";
@@ -204,9 +205,7 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
   }
 
   function complete(row: Record<string, unknown>) {
-    if (typeof row.reservation_id !== "string" || typeof row.confirmation_number !== "string") return false;
-    onCreated({ id: row.reservation_id, confirmation_number: row.confirmation_number, guest_name: typeof row.guest_name === "string" ? row.guest_name : guestName, total: Number(row.total), source, rooms: planned.length });
-    return true;
+    onCreated({ id: String(row.reservation_id), confirmation_number: String(row.confirmation_number), guest_name: typeof row.guest_name === "string" ? row.guest_name : guestName, total: Number(row.total), source, rooms: planned.length });
   }
 
   async function submit() {
@@ -228,51 +227,33 @@ export default function WalkInDialog({ hotelToday, initialSource = "Walk-In", in
     setError("");
     try {
       if (uncertain) {
-        const lookup = await fetchPublic(endpoint + "?requestId=" + encodeURIComponent(idempotencyKey), { cache: "no-store" });
-        const found = await readResponse(lookup);
-        if (!lookup.ok) {
-          showError(userMessage(found.error, "We couldn't check the earlier booking. Try checking again."));
-          return;
-        }
-        if (found.data && complete(found.data)) return;
-        if (found.data === null) {
-          setUncertain(false);
-          showError("No saved booking was found. Review the stay before trying again.");
-        } else showError("The previous request could not be verified. Check the status again.");
-        return;
+        const found = await findStaffBooking(endpoint, idempotencyKey);
+        if (found.state === "saved") return complete(found.row);
+        if (found.state === "none") setUncertain(false);
+        return showError(found.problem);
       }
-      const response = await fetchPublic(endpoint, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...payload, idempotencyKey }),
-      });
-      const body = await readResponse(response);
-      if (response.ok && body.data && complete(body.data)) return;
-      if (response.ok || body.outcome === "unknown" || response.status >= 500) {
-        setUncertain(true);
-        showError("The booking may have been saved. Check this request before continuing.");
-        return;
-      }
-      setUncertain(false);
-      if (body.code === "ROOM_TYPE_UNAVAILABLE" || body.code === "BOOKING_QUOTE_CHANGED") {
+      const result = await createStaffBooking(endpoint, payload, idempotencyKey);
+      if (result.state === "saved") return complete(result.row);
+      setUncertain(result.state === "unknown");
+      if (result.state === "unknown") return showError(result.problem);
+      const { code } = result;
+      if (code === "ROOM_TYPE_UNAVAILABLE" || code === "BOOKING_QUOTE_CHANGED") {
         setRoom("");
         setQuoteVersion(value => value + 1);
         moveTo(1);
-        if (body.code === "BOOKING_QUOTE_CHANGED" && planned.length === 1) {
+        if (code === "BOOKING_QUOTE_CHANGED" && planned.length === 1) {
           showError({ stayKey, roomId: first.type.id, oldTotal: first.type.subtotal });
           return;
         }
       }
-      if (body.code === "GUEST_PROFILE_CHANGED" || body.code === "GUEST_SELECTION_REQUIRED") {
+      if (code === "GUEST_PROFILE_CHANGED" || code === "GUEST_SELECTION_REQUIRED") {
         clearProfile();
         setNewGuest(false);
         setLookup(null);
         setQuery(guestEmail || guestName);
         moveTo(0);
       }
-      showError(userMessage(body.error, "The booking could not be saved. Review the details and try again."));
-    } catch {
-      setUncertain(true);
-      showError("The booking may have been saved. Check this request before continuing.");
+      showError(result.problem);
     } finally {
       submitting.current = false;
       setSaving(false);

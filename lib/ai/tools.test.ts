@@ -1,6 +1,6 @@
 // The Ask HAVEN tool registry: a fixed list of named read-only tools returning
 // aggregated, PII-free payloads. No generic SQL tool exists or can be smuggled in.
-import { FOLLOW_UPS, followUps } from "@/lib/ai/ask";
+import { ASK_RECORDS, FOLLOW_UPS, followUps } from "@/lib/ai/ask";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeDb } from "@/lib/fake-supabase";
 import { hotelToday } from "@/lib/booking";
@@ -77,9 +77,9 @@ beforeEach(() => {
 describe("the registry itself", () => {
   it("is a fixed list of named read-only summary tools", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
-      "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
+      "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getForecastUpdate", "getFrontDeskDay", "getGuestRequestSummary",
       "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getLastYearComparison", "getLongOutlook", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
-      "getRateSuggestions", "getRecentActivity", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary", "getWeekPlan"
+      "getRateSuggestions", "getRecentActivity", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getRoomTypes", "getStaffWorkload", "getSystemConnections", "getTransportationSummary", "getWeekPlan"
     ]);
   });
 
@@ -102,14 +102,14 @@ describe("the registry itself", () => {
     expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getHotelRules", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getRecentActivity", "getRoomPrices", "getRoomStatus", "getTransportationSummary", "getWeekPlan"]);
     expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday", "getRecentActivity", "getWeekPlan"]);
     expect(names("maintenance").sort()).toEqual(["getHotelRules", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday", "getRecentActivity", "getWeekPlan"]);
-    expect(names("admin").sort()).toEqual(["getAccountSummary", "getHotelRules", "getNeedsYouToday", "getSystemConnections"]);
+    expect(names("admin").sort()).toEqual(["getAccountSummary", "getForecastUpdate", "getHotelRules", "getNeedsYouToday", "getSystemConnections"]);
     expect(names("accounting")).toEqual([]);
     expect(names("guest")).toEqual([]);
     // The model can ask for any name, so running a tool checks the role again.
     await expect(executeAiTool("getBusinessPerformance", manager)).rejects.toThrow(/Unknown AI tool/);
     await expect(executeAiTool("getCashReview", { userId: "h1", role: "housekeeping" })).rejects.toThrow(/Unknown AI tool/);
     const outside: [Role, string[]][] = [
-      ["front_desk", ["getCashReview", "getRevenueForecast", "getRateSuggestions", "getBusinessPerformance", "getStaffWorkload", "getSystemConnections", "getAccountSummary", "getMyRepairs", "getLongOutlook", "getLastYearComparison"]],
+      ["front_desk", ["getCashReview", "getRevenueForecast", "getRateSuggestions", "getBusinessPerformance", "getStaffWorkload", "getSystemConnections", "getAccountSummary", "getMyRepairs", "getLongOutlook", "getLastYearComparison", "getRoomTypes"]],
       ["housekeeping", ["getRoomPrices", "getFrontDeskDay", "getArrivalsSummary", "getCashReview", "getRevenueForecast", "getMyRepairs", "getSystemConnections"]],
       ["maintenance", ["getFrontDeskDay", "getGuestRequestSummary", "getOccupancyForecast", "getCashReview", "getMyCleaningWork", "getSystemConnections"]],
       ["admin", ["getFrontDeskDay", "getCashReview", "getRevenueForecast", "getOccupancyForecast", "getGuestRequestSummary", "getWeekPlan", "getRecentActivity"]],
@@ -217,12 +217,34 @@ describe("hotel rules and prices", () => {
     await rules({ data: {}, error: null });
     const plan = { room_type_id: "d", start_date: TODAY, end_date: TODAY, days_of_week: 127, name: "x" };
     Object.assign(fake.db, { room_types: [{ id: "d", name: "Deluxe", base_rate: 4800, active: true }], room_rate_plans: [{ ...plan, id: "p1", status: "active", nightly_rate: 5300 }, { ...plan, id: "p2", status: "pending", nightly_rate: 9000 }] });
-    const { roomTypes } = await executeAiTool("getRoomPrices", desk1) as { roomTypes: { pricePerNight: { rate: number }[] }[] };
-    expect(roomTypes[0].pricePerNight.map(night => night.rate)).toEqual([5300, 4800, 4800, 4800, 4800, 4800, 4800]);
+    const { publishedRoomTypes } = await executeAiTool("getRoomPrices", desk1) as { publishedRoomTypes: { pricePerNight: { rate: number }[] }[] };
+    expect(publishedRoomTypes[0].pricePerNight.map(night => night.rate)).toEqual([5300, 4800, 4800, 4800, 4800, 4800, 4800]);
   });
 });
 
 describe("one room and the last forecast update", () => {
+  it("says a room waiting for inspection, blocked or kept for a booking cannot be given to a guest", async () => {
+    const room = (id: string, change = {}) => ({ id, number: id, type: "Twin", status: "available", housekeeping: "clean", administratively_active: true, ...change });
+    Object.assign(fake.db, {
+      rooms: [room("101", { housekeeping: "inspection" }), room("102"), room("103"), room("104")], reservations: [],
+      maintenance_orders: [{ id: "o1", room_id: "103", status: "open", serviceability_impact: "blocked" }, { id: "o2", room_id: "102", status: "open", serviceability_impact: "none" }],
+      reservation_room_assignments: [{ id: "a1", room_id: "104", status: "active", check_in: TODAY, check_out: shiftDate(TODAY, 1) }, { id: "a2", room_id: "102", status: "active", check_in: shiftDate(TODAY, 1), check_out: shiftDate(TODAY, 2) }],
+    });
+    const { rooms } = await executeAiTool("getRoomStatus", manager) as { rooms: { canGiveToAGuestNow: string }[] };
+    expect(rooms.map(row => row.canGiveToAGuestNow)).toEqual(["No, it is waiting for inspection", "Yes", "No, it is blocked by a repair", "No, it is kept for another booking tonight"]);
+  });
+  it("keeps two room types with a similar name apart", async () => {
+    vi.spyOn(desk, "loadDecisions").mockResolvedValue({ promos: 0, rules: 0, rates: [{ id: "p", roomType: "Garden Twin Deluxe", rate: 0, now: 0, from: null, to: null, reason: "private words", published: false }] });
+    Object.assign(fake.db, { room_types: [{ id: "a", name: "Garden Twin", base_rate: "5800", active: true }, { id: "b", name: "Garden Twin Deluxe", base_rate: 0, active: false }], rooms: [{ id: "1", type: "Garden Twin", administratively_active: true }, { id: "2", type: "Garden Twin", administratively_active: false }] });
+    const result = await executeAiTool("getRoomTypes", { userId: "o", role: "owner" }) as { roomTypes: unknown[] };
+    expect(result.roomTypes).toEqual([
+      { exactName: "Garden Twin", published: true, standardRate: 5800, activeRooms: 1, ratesWaitingForApproval: [] },
+      { exactName: "Garden Twin Deluxe", published: false, standardRate: 0, activeRooms: 0, ratesWaitingForApproval: [{ proposedRate: 0, rateNow: 0, nights: "standard rate, every night" }] },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("private words");
+    vi.restoreAllMocks();
+  });
+  it("opens System Health for the forecast update", () => { expect(ASK_RECORDS.getForecastUpdate.admin).toBe("system"); });
   it("calls a room occupied only when a guest is checked in", async () => {
     Object.assign(fake.db, {
       rooms: [{ id: "room-1", number: "101", type: "Twin", status: "occupied", housekeeping: "clean", administratively_active: true }, { id: "room-2", number: "102", type: "Twin", status: "available", housekeeping: "dirty", administratively_active: true }, { id: "room-3", number: "103", status: "available", administratively_active: false }],
@@ -231,15 +253,13 @@ describe("one room and the last forecast update", () => {
     });
     const result = await executeAiTool("getRoomStatus", manager) as { rooms: unknown[] };
     expect(result.rooms).toEqual([
-      { room: "101", type: "Twin", guestInRoom: true, guestLeavesOn: TODAY, cleaning: "clean", roomStatus: "occupied", openRepairs: 0 },
-      { room: "102", type: "Twin", guestInRoom: false, guestLeavesOn: null, cleaning: "dirty", roomStatus: "available", openRepairs: 1 },
+      { room: "101", type: "Twin", canGiveToAGuestNow: "No, it has a guest in it now", guestInRoom: true, guestLeavesOn: TODAY, cleaning: "clean", roomStatus: "occupied", openRepairs: 0 },
+      { room: "102", type: "Twin", canGiveToAGuestNow: "No, it is not clean yet", guestInRoom: false, guestLeavesOn: null, cleaning: "dirty", roomStatus: "available", openRepairs: 1 },
     ]);
     expect(JSON.stringify(result)).not.toContain(PII_MARKER);
   });
   it("says in one word whether the forecast update worked", async () => {
-    vi.spyOn(desk, "loadAccounts").mockResolvedValue({} as never);
-    vi.spyOn(desk, "loadFailedSignIns").mockResolvedValue(0);
-    const run = vi.spyOn(desk, "loadForecastRun"), read = async () => (await executeAiTool("getAccountSummary", { userId: "a", role: "admin" }) as { lastForecastUpdate: unknown }).lastForecastUpdate;
+    const run = vi.spyOn(desk, "loadForecastRun"), read = async () => (await executeAiTool("getForecastUpdate", { userId: "a", role: "admin" }) as { lastForecastUpdate: unknown }).lastForecastUpdate;
     run.mockResolvedValue({ failed: false, at: "2026-12-25T10:00:00Z" });
     expect(await read()).toMatchObject({ result: "worked", at: expect.stringContaining("Dec 25, 2026") });
     run.mockResolvedValue({ failed: true, at: "2026-12-25T10:00:00Z" });

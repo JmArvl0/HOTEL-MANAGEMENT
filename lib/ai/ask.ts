@@ -45,6 +45,8 @@ export const ASK_RECORDS: Record<string, { name: string; figure?: string } & Par
   getStaffWorkload: { name: "Staff workload", manager: "staff_duty" },
   getSystemConnections: { name: "Connections and security", owner: "integration_status", admin: "integration_status" },
   getAccountSummary: { name: "Accounts and sign-ins", admin: "users" },
+  getForecastUpdate: { name: "Forecast updates", admin: "system" },
+  getRoomTypes: { name: "Room types and rates", owner: "room_types", manager: "room_types" },
   getFrontDeskDay: { name: "Front Desk today", front_desk: "reservations" },
   getMyCleaningWork: { name: "Your cleaning tasks", housekeeping: "housekeeping_tasks" },
   getHotelRules: { name: "Hotel rules" },
