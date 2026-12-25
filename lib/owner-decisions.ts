@@ -17,8 +17,9 @@ function timestamp(value: unknown) {
 
 export function decisionIndex({ items, timeZone }: DecisionData, actorId: string) {
   const day = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" });
-  const rows = items.filter(item => item.authority_level === "owner").map(item => {
-    const row = approvalRow(item, "owner", actorId);
+  // Approved credits that wait are here whoever approved them: only the Owner can apply one above the Manager limit.
+  const rows = items.map(item => ({ item, row: approvalRow(item, "owner", actorId) }))
+    .filter(({ item, row }) => item.authority_level === "owner" || row.command === "financial-execute").map(({ item, row }) => {
     const escalated = timestamp(item.owner_escalated_at);
     const reviewed = timestamp(item.owner_reviewed_at ?? item.reviewed_at);
     const date = row.pending ? escalated : reviewed;
@@ -28,8 +29,8 @@ export function decisionIndex({ items, timeZone }: DecisionData, actorId: string
     const search = [row.title, row.reference, item.guest_name, approvalLabel(item.department), item.reason,
       item.owner_escalation_reason, item.decision_reason, item.requester_name, item.escalator_name, item.reviewer_name,
       item.current_room, item.current_room_type, formatDetail(item.requested_action), stage].join(" ").toLowerCase();
-    // This surface can authorize, never execute, even for a role with separate ledger access.
-    return { ...row, command: undefined, step: stage, escalated, reviewed, day: date === null ? "" : day.format(date), awaiting, search,
+    // The only thing carried out here is an approved credit. Rooms, stays and refunds stay with their own screens.
+    return { ...row, canApplyCredit: row.command === "financial-execute", command: undefined, step: stage, escalated, reviewed, day: date === null ? "" : day.format(date), awaiting, search,
       critical: row.pending && item.severity === "critical",
       canDecide: row.owner && item.requested_by !== actorId && Number(item.version) > 0 };
   });
@@ -55,7 +56,7 @@ export function filterDecisions(rows: DecisionRow[], filters: typeof blankFilter
 export function afterAuthorization(row: ApprovalRow) {
   if (row.escalation) return "This records coordination of the guest issue. Service fulfillment remains separate.";
   if (row.type === "refund_exception") return "This creates a pending refund request. Payment is separate.";
-  if (row.type === "guest_compensation") return "The folio credit must still be applied separately.";
+  if (row.type === "guest_compensation") return "This does not change the bill yet. You apply the credit after this, under Awaiting execution.";
   if (row.roomChange && row.financials?.responsibility === "guest" && Number(row.financials.difference) > 0)
     return "Front Desk must record guest acceptance before applying the paid change.";
   return "Front Desk must apply the approved change separately.";
@@ -67,5 +68,6 @@ export function decisionReceipt(row: ApprovalRow, status: string, execution: str
   if (execution === "not_required") return "Authorized. No further action required.";
   if (execution !== "awaiting_execution") return "Authorized. Check history for the latest status.";
   if (row.type === "refund_exception") return "Authorized. Refund pending, no payment issued here.";
+  if (row.type === "guest_compensation") return "Authorized. Now apply the credit under Awaiting execution.";
   return "Authorized. " + afterAuthorization(row);
 }

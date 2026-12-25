@@ -8,6 +8,17 @@ Guest Cancel reservation is now one dialog: the refund and the reason, with no s
 Rules are in `DESIGN.md` section 6. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner approves push and merge.
 The pickup reminder schedule (branch `pickup-reminder-schedule`) is still on hold.
 
+## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
+
+Branch `manager-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Manager QA (https://claude.ai/artifact/PQ1Y2dA9Z7U8SufUBbe6GT).
+Compensation above the Manager limit can no longer be approved by a Manager. It goes to the Owner whatever its severity, and the Owner approves it and
+applies the credit in Haven Decisions, which now also lists credits a Manager approved that still wait. The limit amount did not change and is still checked per request.
+Rejecting a guest escalation closes it, shows the reason to staff, and lets them escalate again. A refund exception counts approved refund exceptions that are not paid yet.
+The Owner applies these credits from Haven Decisions, which had no money actions before. This was Claude's proposal; the Owner approved the merge.
+Migration `20261224060000_manager_approval_gaps` changes two functions and closes guest requests left "escalated" after a rejection. NOT applied. Apply it before the app is deployed.
+Test: `node scripts/manager-approval-gaps-db-test.mjs`. Known and not fixed: after a cancellation, paying the policy refund first makes a larger approved
+refund exception fail (`REFUND_EXCEEDS_FOLIO_CREDIT`), because both wait in the refund list. Next: the QA of the Owner role, then Admin, and the rest of the Manager QA list if picked.
+
 ## HAVEN AI as a chat (2026-12-24)
 
 Branch `haven-ai-chat`, merged to main with the Owner's go-ahead, NOT deployed, no migration. HAVEN AI is now a chat: each reply in a card, the summary as the first message, the text box at the bottom.

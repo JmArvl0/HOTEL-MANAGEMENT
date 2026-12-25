@@ -23,13 +23,13 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
   const form = useId();
   const reason = command === "approve" || command === "reject" || command === "escalate-owner";
   const action = command === "approve" ? "Approve request" : command === "reject" ? "Reject request"
-    : command === "escalate-owner" ? "Escalate to Owner" : row.action;
+    : command === "escalate-owner" ? row.overLimit ? "Send to Owner" : "Escalate to Owner" : row.action;
   const blocked = stale || uncertain;
   const valid = !blocked && !busy && (reason ? value.trim().length >= 3 && value.length <= 1000 : !room || Boolean(value.trim()));
   const message = {
     approve: "This records approval. Any required change to the stay or folio is a separate step.",
     reject: "This closes the request. The requester will see your reason.",
-    "escalate-owner": "Only the Owner will be able to decide this high-risk request.",
+    "escalate-owner": "After this, only the Owner can decide this request.",
     "record-acceptance": "Confirm the guest accepted this additional charge. It will be posted to their folio.",
     execute: room ? "Confirm the replacement with the guest. Availability will be verified before the change."
       : row.type === "checkout_exception" ? "Confirm departure under the approved checkout arrangement. This releases the room."

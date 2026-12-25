@@ -38,6 +38,8 @@ describe("Owner decision route", () => {
         { ...base, id: "z", requester: { name: "Desk" }, escalator: { name: "Manager" },
           stay: { confirmation_number: "HV-32", guest_name: "Sample", room_type: "Twin" } },
         { ...base, id: "other", authority_level: "manager" },
+        { ...base, id: "credit", authority_level: "manager", request_type: "guest_compensation", status: "approved", execution_status: "awaiting_execution" },
+        { ...base, id: "upgrade", authority_level: "manager", request_type: "room_upgrade", status: "approved", execution_status: "awaiting_execution" },
       ],
     });
     const response = await get();
@@ -45,6 +47,7 @@ describe("Owner decision route", () => {
     const index = decisionIndex((await response.json()).data, "owner");
     expect(index.pending).toHaveLength(1);
     expect(index.pending[0].item).toMatchObject({ id: "z", reservation_reference: "HV-32", requester_name: "Desk", escalator_name: "Manager" });
-    expect(index.history).toHaveLength(510);
+    expect(index.history).toHaveLength(511);
+    expect(index.execution.map(row => [row.id, row.canApplyCredit])).toEqual([["credit", true]]);
   });
 });
