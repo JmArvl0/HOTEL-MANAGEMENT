@@ -8,7 +8,7 @@ NOT deployed yet: the deploy needs the user signed in to Vercel. Next: deploy ma
 
 ## Large dialogs with a live result (2026-12-25)
 
-Branch `modal-option-b`, NOT merged, NOT deployed, no migration. The Owner said many modals were still small and hard to read, and picked option B
+Branch `modal-option-b`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed, no migration. The Owner said many modals were still small and hard to read, and picked option B
 from the prototype (https://claude.ai/artifact/LdrJdedXJeKXo4VZXhwDb4) for every modal and confirmation.
 All dialogs share the larger sizes. Front Desk, cash, Manager, Housekeeping and Maintenance questions show the result beside the form.
 Room details (guest, staff, catalog preview), Change your reservation and the refund policy dialog have the panel too. The change form now asks for the
@@ -20,7 +20,7 @@ No panel on purpose: simple questions, menus, profiles, photo viewers, the QR sc
 A second check listed every dialog from the code, role by role, and found ones the first pictures had missed. Added a panel to: folio and receipt view, request review, guest merge,
 cancel shift, handover done, cash note, service record, holiday entry, nightly rates, guest profile edit, room type, rate plan, room setup, stay-time rules, location content,
 housekeeping room and finish, failed refund, stay contact, passenger details, cancel ride and release hold. Reservation details stay one wide sheet with larger text.
-Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner approves the merge.
+Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner deploys main.
 
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 
