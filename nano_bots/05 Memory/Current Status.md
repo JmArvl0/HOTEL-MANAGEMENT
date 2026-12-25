@@ -31,7 +31,7 @@ Checked with tests, sample data and the public pages, not signed in. Not fixed: 
 ## Large dialogs with a live result (2026-12-25)
 
 Branch `modal-option-b`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed, no migration. The Owner said many modals were still small and hard to read, and picked option B
-from the prototype (https://claude.ai/artifact/LdrJdedXJeKXo4VZXhwDb4) for every modal and confirmation.
+from the prototype (deleted 2026-12-26 at the Owner's request) for every modal and confirmation.
 All dialogs share the larger sizes. Front Desk, cash, Manager, Housekeeping and Maintenance questions show the result beside the form.
 Room details (guest, staff, catalog preview), Change your reservation and the refund policy dialog have the panel too. The change form now asks for the
 new price while the guest chooses, using the existing price check; Review still asks again before sending.
@@ -64,7 +64,7 @@ Not checked signed in on the live site.
 ## Remaining modals shaped by their job (2026-12-25)
 
 Branch `modal-redesign`, merged to main with the Owner's go-ahead, NOT deployed, no migration. The Owner picked a layout for each remaining modal
-from the "Modal options" prototype (https://claude.ai/artifact/UnynXmLmMnLkUt2553rbBH); Report filters uses option C.
+from the "Modal options" prototype (deleted 2026-12-26 at the Owner's request); Report filters uses option C.
 Done: money, Manager, operations, admin and staff, guest and website dialogs. The unused HAVEN AI side panel was removed (components, styles, tests). Its `/api/ai/placement` routes and worker code stay.
 The hotel gallery already had its photo strip and did not change. New behavior: ride search by room number, a saved reason on an urgent reclean,
 the next two waiting messages before a skip, sign-in returns to the same page, and an in-app "Leave without saving?" with the hold time left.
