@@ -15,6 +15,7 @@ import type { Point } from "@/lib/ride-map";
 import { hotelInstant, isRideOver, RIDE_STEPS, rideLegKeys, rideStage, type RideLegKey, type RideProgress } from "@/lib/ride-progress";
 import { stayLabel } from "./service-stay";
 import { isCustomerCancellable, SERVICE_TYPE_LABELS, type CustomerTransportationRequest } from "@/lib/transportation-display";
+import { SideRoute } from "@/components/ui/modal-parts";
 
 const formatTime = (value: string) => new Date(`2000-01-01T${value.slice(0, 5)}:00`).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" });
 
@@ -138,10 +139,14 @@ export function TransportationRequestList({ requests, progress = {}, hotel = nul
         isOpen={!!confirming}
         onClose={() => setConfirming(null)}
         onConfirm={() => confirming ? cancel(confirming) : undefined}
-        title="Cancel Transportation Request"
-        message="Cancel this ride request? Your hotel reservation stays confirmed."
-        confirmText="Yes, cancel"
-        cancelText="Keep request"
+        title="Cancel this ride?"
+        message="Your hotel reservation stays confirmed."
+        aside={confirming && <>
+          <h3>The ride you are cancelling</h3>
+          <SideRoute stops={[{ place: confirming.pickup_location, note: `${formatStayDate(confirming.pickup_date)}, ${formatTime(confirming.pickup_time)}` }, { place: confirming.dropoff_location, note: "Drop-off" }]} />
+        </>}
+        confirmText="Cancel ride"
+        cancelText="Keep ride"
         variant="danger"
         loading={busy === confirming?.id}
       />

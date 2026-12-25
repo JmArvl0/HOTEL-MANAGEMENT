@@ -32,6 +32,8 @@ describe("promo codes screen", () => {
     expect(screen.queryByRole("button", { name: "New promo code" })).toBeNull();
     fireEvent.click(waiting.getByRole("button", { name: "Approve WAIT10" }));
     const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("20% off")).toBeTruthy();
+    expect(dialog.getByText("Low season")).toBeTruthy();
     fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Good offer" } });
     fireEvent.submit(dialog.getByRole("textbox").closest("form") ?? dialog.getByRole("textbox"));
     if (!posts().length) fireEvent.click(dialog.getAllByRole("button").at(-1)!);
@@ -45,12 +47,15 @@ describe("promo codes screen", () => {
     expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "New promo code" }));
     const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
     expect(posts()).toHaveLength(0);
     expect(screen.getByLabelText(/^Code/).getAttribute("aria-invalid")).toBe("true");
     type(/^Code/, "summer20"); type(/^Percent off/, "20"); type(/^Last day/, "2026-12-31"); type(/^Last night/, "2027-01-31"); type(/^Reason/, "Low season");
     expect(screen.getByText(/20% off the room charge for all room types/, { selector: ".approval-form-summary" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Send for approval" }));
+    const result = within(screen.getByRole("region", { name: "What guests will get" }));
+    expect(result.getByText("SUMMER20")).toBeTruthy();
+    expect(result.getByText("₱10,000 room becomes ₱8,000")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Send to the Owner" }));
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(JSON.parse(posts()[0][1].body)).toMatchObject({ code: "SUMMER20", discountType: "percent", roomTypeIds: [] });
   });

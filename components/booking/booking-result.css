@@ -209,3 +209,8 @@
   .result-dates { grid-template-columns: 1fr; gap: 14px; }
   .result-dates > div:last-child { justify-self: start; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .booking-reference > span, .booking-reference small
+) { font-size: 15px; }

@@ -97,7 +97,7 @@ html:not(.theme-light) .hp-now { background: #1b2a47; }
 .hs-form.hp-form .hp-reasons label { grid-template-columns: 17px minmax(0, 1fr); justify-items: start; gap: 9px; min-height: 48px; padding: 8px 13px; }
 #hp-amount:empty { display: none; }
 .hs-form .hp-moved { color: var(--task-fg); }
-.hp-moved { padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, #f59e0b 13%, transparent); font-size: 14px; line-height: 1.5; }
+.hp-moved { padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, #f59e0b 13%, transparent); font-size: 16px; line-height: 1.5; }
 .hp .hp-moved { margin: 20px 0 10px; }
 .hp-moved p { margin: 2px 0 11px; }
 .hs-form .hp-error { color: var(--task-red); }
@@ -171,3 +171,11 @@ html:not(.theme-light) .hp-now { background: #1b2a47; }
   .hp-foot p { flex: 1 0 100%; }
   .staff-task-dialog .hp-foot .btn { flex: 1; min-height: 48px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hp-foot p
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hp-history h3
+) { font-size: 16px; }

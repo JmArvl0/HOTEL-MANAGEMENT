@@ -97,6 +97,24 @@ export function promoSentence(terms: PromoTerms, roomTypes: readonly { id: strin
     + (minimum ? `Needs ${minimum}. ` : "") + `${limits}.`;
 }
 
+const span = (from: string, to: string) => !from || !to ? "Add dates" : from === to ? formatStayDate(from) : `${formatStayDate(from)} to ${formatStayDate(to)}`;
+export const promoRooms = (terms: Pick<PromoTerms, "room_type_ids">, roomTypes: readonly { id: string; name: string }[]) =>
+  terms.room_type_ids === null ? "All room types"
+    : terms.room_type_ids.map(id => roomTypes.find(type => type.id === id)?.name ?? "A removed room type").join(", ") || "Choose room types";
+/** The same terms as short rows, for the live preview and the approval dialog. */
+export function promoRows(terms: PromoTerms): [label: string, value: string][] {
+  const needs = [
+    terms.min_nights && terms.min_nights > 1 ? `${terms.min_nights} nights or more` : "",
+    terms.min_room_amount ? `${formatPeso(terms.min_room_amount)} room charge or more` : "",
+  ].filter(Boolean).join(", ");
+  return [
+    ["Book", span(terms.book_from, terms.book_to)],
+    ["Stay", span(terms.stay_from, terms.stay_to)],
+    ...(needs ? [["Needs", needs] as [string, string]] : []),
+    ["Uses", `${terms.max_uses ? `${terms.max_uses} in total` : "No total limit"}, ${terms.max_uses_per_guest ? `${terms.max_uses_per_guest} per guest` : "no limit per guest"}`],
+  ];
+}
+
 /** The status people see, including states that follow from dates and uses. */
 export function promoState(promo: Pick<PromoCode, "status" | "book_from" | "book_to" | "stay_to" | "max_uses" | "uses">, today: string) {
   if (promo.status === "pending") return { label: "Waiting for approval", tone: "pending" };

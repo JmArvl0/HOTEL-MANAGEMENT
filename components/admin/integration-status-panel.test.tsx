@@ -21,11 +21,13 @@ let canSkip = true, live = overview([parked(), finance]), mock = EMPTY;
 let review: (body: Record<string, unknown>) => Response | Promise<Response>;
 const sent: Record<string, unknown>[] = [];
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+  if (init?.method !== "POST" && url !== "/api/admin/integration-outbox") return Response.json({ data: [
+    { id: "w1", eventType: "trip.changed", sourceId: "trip-7" }, { id: "w2", eventType: "trip.cancelled", sourceId: "trip-7" }] });
   if (init?.method !== "POST") return Response.json({ data: { canSkip, worker: "off", live, mock } });
   const body = JSON.parse(String(init.body)); sent.push({ url, ...body });
   return review(body);
 });
-const reads = () => fetchMock.mock.calls.filter(([, init]) => init?.method !== "POST").length;
+const reads = () => fetchMock.mock.calls.filter(([url, init]) => init?.method !== "POST" && url === "/api/admin/integration-outbox").length;
 
 beforeEach(() => {
   canSkip = true; live = overview([parked(), finance]); mock = EMPTY; sent.length = 0;
@@ -38,7 +40,7 @@ const rowOf = async (name: string) => (await screen.findByRole("heading", { name
 async function openDialog(name: string, button: string, reason?: string) {
   fireEvent.click(within(await rowOf(name)).getByRole("button", { name: new RegExp(`^${button}`) }));
   const dialog = screen.getByRole("dialog");
-  if (reason) fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: reason } });
+  if (reason) fireEvent.change(within(dialog).getByLabelText(/Reason|Why skip/), { target: { value: reason } });
   return dialog;
 }
 
@@ -108,13 +110,16 @@ it("does not offer another try after 100", async () => {
 it("warns how many messages a skip releases, needs a reason, and sends what the Owner saw", async () => {
   render(<IntegrationStatusPanel />);
   const dialog = await openDialog("Fleet: Trip booked", "Skip");
-  expect(dialog.textContent).toContain("Skipping releases 3 later messages.");
-  expect(dialog.textContent).toContain("can't undo");
-  const confirm = within(dialog).getByRole("button", { name: "Skip message" });
+  const queue = within(dialog).getByRole("list", { name: "Messages in line" });
+  await waitFor(() => expect(within(queue).getAllByRole("listitem")).toHaveLength(3));
+  expect(queue.textContent).toMatch(/Never sent.*Trip changed.*Goes next.*Trip cancelled.*Then this/);
+  expect(dialog.textContent).toContain("1 more waits behind these.");
+  expect(dialog.textContent).toContain("You can’t undo this");
+  const confirm = within(dialog).getByRole("button", { name: "Skip and release 3 messages" });
   fireEvent.click(confirm);
   expect(within(dialog).getByRole("alert").textContent).toContain("Enter a reason");
   expect(sent).toEqual([]);
-  fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: " Trip cancelled " } });
+  fireEvent.change(within(dialog).getByLabelText(/Reason|Why skip/), { target: { value: " Trip cancelled " } });
   fireEvent.click(confirm); fireEvent.click(confirm);
   await screen.findByText("Message skipped.");
   expect(sent).toEqual([{ url: `/api/admin/integration-outbox/${parked().id}`, action: "skip", reason: "Trip cancelled", expectedAttempts: 8, idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
@@ -132,7 +137,7 @@ it("repeats an unconfirmed change with the same request, and a new one when the 
   fireEvent.click(confirm);
   await waitFor(() => expect(sent).toHaveLength(2));
   await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(false));
-  fireEvent.change(within(dialog).getByLabelText(/Reason/), { target: { value: "Partner is back online" } });
+  fireEvent.change(within(dialog).getByLabelText(/Reason|Why skip/), { target: { value: "Partner is back online" } });
   fireEvent.click(confirm);
   await waitFor(() => expect(sent).toHaveLength(3));
   expect(sent[1].idempotencyKey).toBe(sent[0].idempotencyKey);
@@ -145,7 +150,7 @@ it("loads the latest list when an unconfirmed change is closed, but not after a 
   expect(reads()).toBe(1);
   review = () => Promise.reject(new TypeError("network"));
   const dialog = await openDialog("Fleet: Trip booked", "Skip", "Not needed");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Skip message" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Skip and release 3 messages" }));
   await within(dialog).findByRole("alert");
   live = overview([finance]);
   await waitFor(() => expect((within(dialog).getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(false));
@@ -167,7 +172,7 @@ it("closes an old screen, asks for another look and loads the latest list", asyn
   review = () => Response.json({ error: "This message changed since you opened it. Review it again.", code: "INTEGRATION_OUTBOX_STALE", outcome: "rejected" }, { status: 409 });
   render(<IntegrationStatusPanel />);
   const dialog = await openDialog("Fleet: Trip booked", "Skip", "Not needed");
-  fireEvent.click(within(dialog).getByRole("button", { name: "Skip message" }));
+  fireEvent.click(within(dialog).getByRole("button", { name: "Skip and release 3 messages" }));
   const alert = await screen.findByRole("alert");
   expect(alert.textContent).toContain("This message needs another look");
   expect(alert.textContent).toContain("This message changed since you opened it.");

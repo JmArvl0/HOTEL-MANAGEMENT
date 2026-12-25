@@ -4,7 +4,8 @@ import { LandingImage } from "./landing-image";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { ArrowRight, Expand } from "lucide-react";
 import { BookingSearchForm } from "@/components/booking/booking-search-form";
-import { RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
+import { formatPeso } from "@/lib/format";
+import { RoomPhotoDetails, RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
 import { roomPhotosFor, roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { isFeaturedRoomList, type FeaturedRoom } from "@/lib/featured-rooms";
 import { usePublicRecovery } from "./use-public-recovery";
@@ -111,6 +112,7 @@ function FeaturedStayCard({ room, href }: { room: FeaturedRoom; href: string }) 
       </div>
     </div>
     <RoomPhotoLightbox photos={photos} roomName={room.name} index={lightbox} onClose={() => setLightbox(null)}
-      onIndexChange={(next) => { setSelected(photos[next]); setLightbox(next); }} />
+      onIndexChange={(next) => { setSelected(photos[next]); setLightbox(next); }}
+      details={<RoomPhotoDetails room={{ name: room.name, maxGuests: room.max_guests, beds: room.beds }} price={formatPeso(Number(room.base_rate))} note="a night, before your dates are chosen" href={href} action="Choose this type" />} />
   </article>;
 }

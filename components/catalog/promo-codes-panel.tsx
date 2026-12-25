@@ -3,9 +3,10 @@
 import { BadgePercent } from "lucide-react";
 import { ApprovalPanel, type ApprovalConfig } from "@/components/catalog/approval-panel";
 import { PromoCodeForm } from "@/components/catalog/promo-code-form";
+import { ModalAnswer, ModalRows } from "@/components/ui/modal-parts";
 import { formatPeso } from "@/lib/format";
 import { canProposePromoCode, canReviewPromoCode } from "@/lib/permissions";
-import { promoSentence, promoState, type PromoCode } from "@/lib/promo-codes";
+import { promoOffer, promoRooms, promoRows, promoSentence, promoState, type PromoCode } from "@/lib/promo-codes";
 import type { Role } from "@/lib/types";
 
 const config: ApprovalConfig<PromoCode> = {
@@ -24,6 +25,10 @@ const config: ApprovalConfig<PromoCode> = {
     heading: promo.code, text: promoSentence(promo, roomTypes), state: promoState(promo, today),
     facts: [["Uses", promo.max_uses ? `${promo.uses} of ${promo.max_uses}` : promo.uses], ["Discount given", formatPeso(promo.discount_given)]],
   }),
+  review: (promo, { roomTypes }) => <>
+    <ModalAnswer label="Guests get" value={promoOffer(promo.discount_type, promo.discount_value)}>{promoRooms(promo, roomTypes)}, room charge only</ModalAnswer>
+    <ModalRows rows={promoRows(promo)} />
+  </>,
   Form: PromoCodeForm,
 };
 

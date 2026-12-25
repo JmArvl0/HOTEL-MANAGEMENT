@@ -57,33 +57,35 @@ const serve = (list: Route[]) => {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-const pickDate = async (value: string) => {
-  fireEvent.change(screen.getByLabelText(/requested new checkout/i), { target: { value } });
+const pickNights = async (value: number) => {
+  fireEvent.change(screen.getByLabelText(/how many more nights/i), { target: { value: String(value) } });
 };
 
 const fillReason = () => {
-  fireEvent.change(screen.getByLabelText(/reason for the extension/i), { target: { value: "Guest asked to stay three more nights" } });
+  fireEvent.change(screen.getByLabelText("Reason"), { target: { value: "Guest asked to stay three more nights" } });
 };
 
 describe("ExtendStayDialog", () => {
   it("renders the current stay from the reservation and previews server-calculated figures", async () => {
     const fetchMock = serve([routes.preview()]);
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
-    expect(screen.getByDisplayValue("2026-09-12")).toBeTruthy();
+    expect(screen.getByText(/Checkout is Sep 12, 2026 now/)).toBeTruthy();
     expect(screen.getByText(/Ana Cruz/)).toBeTruthy();
-    await pickDate("2026-09-15");
-    await waitFor(() => expect(screen.getByText("Room available")).toBeTruthy());
-    expect(screen.getByText("3")).toBeTruthy(); // added nights from the server
+    await pickNights(3);
+    await waitFor(() => expect(screen.getByText(/Room 302 is free until/)).toBeTruthy());
+    expect(screen.getByText("3 more nights")).toBeTruthy();
+    expect(screen.getByText("₱11,600 each")).toBeTruthy(); // from the server
     expect(fetchMock.mock.calls[0][0]).toContain("/extend-preview?checkOut=2026-09-15");
     // Nights, rate, and totals are the server's numbers repeated back.
-    expect(screen.getByText(/Additional lodging/)).toBeTruthy();
+    expect(screen.getByText("₱34,800")).toBeTruthy();
+    expect(screen.getByText("₱58,000")).toBeTruthy();
   });
 
   it("keeps submit disabled until the server preview and a reason exist", async () => {
     serve([routes.preview()]);
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
-    const submit = () => screen.getByRole("button", { name: /extend stay/i });
-    await pickDate("2026-09-15");
+    const submit = () => screen.getByRole("button", { name: /^Extend to/ });
+    await pickNights(3);
     expect((submit() as HTMLButtonElement).disabled).toBe(true); // no reason yet
     fillReason();
     await waitFor(() => expect((submit() as HTMLButtonElement).disabled).toBe(false));
@@ -96,9 +98,9 @@ describe("ExtendStayDialog", () => {
     ]);
     const onDone = vi.fn();
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={onDone} />);
-    await pickDate("2026-09-15"); fillReason();
-    await waitFor(() => expect((screen.getByRole("button", { name: /extend stay/i }) as HTMLButtonElement).disabled ?? true).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: /extend stay/i }));
+    await pickNights(3); fillReason();
+    await waitFor(() => expect((screen.getByRole("button", { name: /^Extend to/ }) as HTMLButtonElement).disabled ?? true).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /^Extend to/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const extendCall = fetchMock.mock.calls.find(([url]) => String(url).includes("/extend") && !String(url).includes("preview"));
     const payload = JSON.parse(String(extendCall?.[1]?.body));
@@ -120,9 +122,9 @@ describe("ExtendStayDialog", () => {
     ]);
     const onDone = vi.fn();
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={onDone} />);
-    await pickDate("2026-09-15");
+    await pickNights(3);
     fillReason();
-    const submit = () => screen.getByRole("button", { name: "Extend stay" });
+    const submit = () => screen.getByRole("button", { name: "Extend to Sep 15, 2026" });
     await waitFor(() => expect((submit() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(submit());
     expect((await screen.findByRole("alert")).textContent).toMatch(/retry with the same details/i);
@@ -139,17 +141,16 @@ describe("ExtendStayDialog", () => {
       respond: () => ({ ok: true, body: { data: { ...previewBody.data, roomHeld } } }),
     }]);
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
-    await pickDate("2026-09-15");
+    await pickNights(3);
     fillReason();
     expect((await screen.findByRole("alert")).textContent).toBe(STAY_EXTENSION_HOLD_MESSAGE);
-    expect(screen.getByText("Guest hold")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Extend stay" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Extend to Sep 15, 2026" })).toBeNull();
 
     roomHeld = false;
-    fireEvent.click(screen.getByRole("button", { name: "Refresh availability" }));
-    await screen.findByText("Room available");
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await screen.findByText(/Room 302 is free until/);
     expect(screen.queryByRole("alert")).toBeNull();
-    expect((screen.getByRole("button", { name: "Extend stay" }) as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByRole("button", { name: "Extend to Sep 15, 2026" }) as HTMLButtonElement).disabled).toBe(false);
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       "/api/front-desk/reservations/RSV-1045/extend-preview?checkOut=2026-09-15",
       "/api/front-desk/reservations/RSV-1045/extend-preview?checkOut=2026-09-15",
@@ -173,25 +174,25 @@ describe("ExtendStayDialog", () => {
     ]);
     const onDone = vi.fn();
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={onDone} />);
-    await pickDate("2026-09-15");
+    await pickNights(3);
     fillReason();
-    await screen.findByText("Room available");
-    fireEvent.click(screen.getByRole("button", { name: "Extend stay" }));
+    await screen.findByText(/Room 302 is free until/);
+    fireEvent.click(screen.getByRole("button", { name: "Extend to Sep 15, 2026" }));
     expect((await screen.findByRole("alert")).textContent).toBe(STAY_EXTENSION_HOLD_MESSAGE);
-    expect(screen.queryByText("Room available")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Request Manager exception" })).toBeNull();
-    expect(screen.getByDisplayValue("2026-09-15")).toBeTruthy();
+    expect(screen.queryByText(/Room 302 is free until/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask the Manager" })).toBeNull();
+    expect(screen.getByDisplayValue("3")).toBeTruthy();
     expect(screen.getByDisplayValue("Guest asked to stay three more nights")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button", { name: "Refresh availability" }));
-    await screen.findByText("Room available");
-    fireEvent.click(screen.getByRole("button", { name: "Extend stay" }));
+    fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+    await screen.findByText(/Room 302 is free until/);
+    fireEvent.click(screen.getByRole("button", { name: "Extend to Sep 15, 2026" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1));
     const [first, retry] = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST");
     expect(retry[1]?.body).toBe(first[1]?.body);
   });
 
-  it("offers the Manager exception handoff when the normal path reports a room conflict", async () => {
+  it("offers the Manager exception handoff when the room is booked on the added nights", async () => {
     const fetchMock = serve([
       routes.preview({ ...previewBody, data: { ...previewBody.data, roomConflict: true } }),
       routes.extend({ code: "EXTENSION_REQUIRES_ROOM_CHANGE", error: "The assigned room conflicts with a future stay. Coordinate a room change or choose another date." }, false),
@@ -199,30 +200,39 @@ describe("ExtendStayDialog", () => {
     ]);
     const onDone = vi.fn();
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={onDone} />);
-    await pickDate("2026-09-15"); fillReason();
-    await waitFor(() => expect((screen.getByRole("button", { name: /extend stay/i }) as HTMLButtonElement).disabled).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: /extend stay/i }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /request manager exception/i })).toBeTruthy());
-    fireEvent.click(screen.getByRole("button", { name: /request manager exception/i }));
+    await pickNights(3); fillReason();
+    expect(await screen.findByText("Room 302 is booked on these nights")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Extend to/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ask the Manager" }));
     await waitFor(() => expect(screen.getByText(/MA-9001/)).toBeTruthy());
     const approvalCall = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/manager/approvals"));
     const payload = JSON.parse(String(approvalCall?.[1]?.body));
     expect(payload).toMatchObject({ type: "stay_extension", reservationId: "RSV-1045", requestedAction: { requestedCheckOut: "2026-09-15" } });
   });
 
+  it("offers the handoff when the server finds a conflict the preview missed", async () => {
+    serve([routes.preview(), routes.extend({ code: "EXTENSION_REQUIRES_ROOM_CHANGE", error: "The assigned room conflicts with a future stay." }, false), routes.approvals()]);
+    render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
+    await pickNights(3); fillReason();
+    await screen.findByText(/Room 302 is free until/);
+    fireEvent.click(screen.getByRole("button", { name: /^Extend to/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ask the Manager" }));
+    expect(await screen.findByText(/MA-9001/)).toBeTruthy();
+  });
+
   it("shows a preview error instead of derived figures when the server refuses", async () => {
     serve([routes.preview({ error: "The new checkout must be later than the current checkout." }, false)]);
     render(<ExtendStayDialog reservation={reservation} onClose={() => {}} onDone={() => {}} />);
-    await pickDate("2026-09-13");
+    await pickNights(1);
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
-    expect(screen.queryByText(/Additional lodging/)).toBeNull();
+    expect(screen.queryByText(/Added to the bill/)).toBeNull();
   });
 
   it("flags departure transportation on the old checkout date without touching it", async () => {
     serve([routes.preview()]);
     const transportation = [{ id: "TR-1", service_type: "hotel_transfer", pickup_date: "2026-09-12", pickup_location: "Hotel", dropoff_location: "Airport" }];
     render(<ExtendStayDialog reservation={reservation} transportation={transportation} onClose={() => {}} onDone={() => {}} />);
-    expect(screen.getByText(/not rescheduled automatically/i)).toBeTruthy();
+    expect(screen.getByText(/won't move on its own/i)).toBeTruthy();
     expect(screen.getByText(/Hotel.*Airport/)).toBeTruthy();
   });
 });

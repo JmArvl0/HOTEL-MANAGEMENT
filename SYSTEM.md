@@ -28,8 +28,8 @@ belongs to the separate Finance subsystem, which the hotel feeds through `financ
 Inside the hotel, Front Desk keeps cashiering (payments, receipts, folios, its own drawer). The
 designated day-close Manager (`hotel_operational_policies.day_close_primary_id` /
 `day_close_backup_id`) takes folio corrections, reversals and adjustments up to the Owner's
-per-correction limit (`manager_correction_limit`, default PHP 5,000, Owner-editable in Night
-Audit), overpayment acceptance, cash drawer variance review and reconciliation (any drawer),
+per-correction limit (`manager_correction_limit`, default PHP 5,000, Owner-editable in Haven
+Money, Rules), overpayment acceptance, cash drawer variance review and reconciliation (any drawer),
 and operating-day activation and close. Over-limit Manager attempts fail with
 `MANAGER_CORRECTION_LIMIT_EXCEEDED` ("The Owner must make it"); an undesignated Manager gets
 `FINANCIAL_MANAGER_NOT_DESIGNATED`. The Owner can do all of it with no limit, and alone sets
@@ -317,24 +317,31 @@ Key properties:
   (`/api/owner/data`) is computed by the same helper, never a second copy.
 - **Promise-based dialog bridge.** All three dashboards run their confirm/prompt/form dialogs
   through `components/ui/action-dialogs.tsx` (`useActionDialogs`) — no ad-hoc dialog state.
+- **Unsaved changes in a dialog.** `Modal` watches typed changes. A click outside, X or Esc then asks
+  "Discard your changes?" (Keep editing / Discard). Cancel buttons close directly. Dialogs whose fields
+  only filter or save at once pass `confirmDiscard={false}`. Dialog bodies use `components/ui/modal-parts.tsx`
+  (`ModalAnswer`, `ModalRows`, `ModalNote`); see `DESIGN.md` §6. The guest details step keeps the browser's
+  own leave-page prompt, because it must answer at once.
 
 ## 6. Auth, roles & RBAC
 
-**Account screen layout (2026-11-13, local).** Sign-in and registration use a
-height-aware flex panel with compact form spacing. At 900px and below the generic
-photo/story is omitted and the header carries the shared transparent landing-page
-logo. Registration pairs names and passwords; tabs preserve the callback and
-booking parameters. Short windows omit secondary description/security copy while
-keeping 44px controls. Errors, zoom, expanded stay details and keyboards can grow
-the document rather than clip fields. All shared logo callers, loader, app-header
-mark and browser icons use `haven-logo-small.png`. Registration screen-fit
-verification remains pending; the recovery follow-up is verified below.
+**Account screens (Key Card, 2026-12-26).** `/login`, `/register`, `/verify` and `/recover/[token]` share
+`AuthVaultShell`: the form on the left, a room door with a key card on the right (above the form at 900px and
+below). Forms report the name, email, code digits, a refusal and success with `useKeyCard`; the scene in
+`components/auth/key-card.tsx` is decorative, `aria-hidden`, and never delays a login. One login page serves
+guests and staff and does not mention staff. Create account has two steps in one form (details, then password)
+and still saves once; an error on a detail returns to the first step. With a booking, a short stay card sits
+above the form and the door opens to that room. `EmailCodeStep` is the one code screen for booking, email-code
+login, `/verify` and password reset. All shared logo callers, the loader, app-header mark and browser icons use
+`haven-logo-small.png`.
 
 **Forgot password within sign-in (live since 2026-12-13).**
 `/forgot-password` redirects to `/login?view=forgot-password`. Back to sign in keeps
 the safe callback and booking intent. After the emailed reset code is verified,
 active guests who do not require administrator assistance can set a first or
 replacement password in the same browser without a selfie or a second email link.
+`/api/password-reset/request` gives every address the same answer, with the code expiry and resend times from the
+security policy, so the screen can show a timer.
 The server issues a ten-minute HttpOnly cookie scoped to `/api/password-reset/complete`.
 It needs migration `20261213040000_guest_password_reset` (live since 2026-12-13).
 The service-only `complete_guest_password_reset` RPC checks the hashed proof against
@@ -355,7 +362,13 @@ mints a one-time hashed token (public `/recover/[token]` → `complete_account_r
 unauthenticated by design — the token is the credential). An account must be `active` **and**
 `recovery_required = false` to sign in. Self-service password recovery preserves account
 governance: suspended/inactive accounts need administrator assistance. An administrator-created
-onboarding token may activate an inactive recovery-required account. No recovery needs a
+onboarding token may activate an inactive recovery-required account. Suspending or deactivating an account
+cancels its unused links (migration `20261225020000_removed_access_cancels_links`, applied to live).
+Before a status change, role change or one-time link, Haven Access reads `GET /api/admin/users/[id]/open-work`
+(Admin/Owner) and names an open cash drawer, unfinished cleaning or repair tasks, and a day-close duty. It never
+blocks the change and moves no work: tasks and drawers stay under the person until a Manager handles them.
+Admin and Owner dashboards ask before a page change drops unsaved edits in Website Content, Location & Places or
+Hotel Policies (`components/ui/unsaved-changes.ts`). No recovery needs a
 selfie (D-042, migration `20261213050000_recovery_without_selfie`, live since 2026-12-13). `complete_account_recovery` takes the token and password
 hashes plus the caller's IP address and user agent, and in one transaction consumes the link, saves the
 password, ends all sessions, writes the `account_recovery_completed` audit row and completes the
@@ -401,9 +414,9 @@ unknown one (with no password, since D-041), rotates `auth_version` (ending all 
 `unverified_account_claimed` audit row, and the route emails the owner. Staff accounts are not affected.
 
 **Guest sign-in by email code, optional password** (D-041, migration
-`20261213030000_guest_login_code`, live since 2026-12-13). `/login` opens on "Welcome back" with **Send login code**, then
-"or Sign in with password". Staff callbacks, a finished recovery and a password change open the
-password form directly. `POST /api/auth/email-code` issues a `guest_login` challenge for any address
+`20261213030000_guest_login_code`, live since 2026-12-13). `/login` always opens on email and password with **Log in**, then
+**Email me a code** below it (since 2026-12-26). A finished recovery and a password change show a short
+note there. `POST /api/auth/email-code` issues a `guest_login` challenge for any address
 (own budget: 5 an hour per email, 30 per network) and always gives the same answer; the account lookup
 and the email happen after the response, and only an active guest is emailed. `POST
 /api/auth/email-code/verify` calls `guest_login_code_verify`, which refuses staff, unknown, inactive and
@@ -482,7 +495,8 @@ the current device's `auth_session_activity.last_seen_at`. Staff see no
 permanent countdown. In the last five minutes a band says "You will be signed out in m:ss" with
 **Stay signed in**. The guest portal keeps the same session guard without the band.
 On expiry, the server neutralizes the session before the client
-shows a blocking Session Expired dialog whose only recovery is **Sign in again**.
+shows a blocking "Welcome back" dialog whose only recovery is **Sign in again**. Signing in returns
+the person to the page they were on.
 
 **Email login OTP** (D-022, migration `20261010010000`, Nodemailer SMTP,
 server-side only) is a single global toggle (`login_otp_enabled`, default off)
@@ -568,7 +582,8 @@ account ownership. Department room detail omits rate and administrative
 fields, and Accounting reservation detail omits non-financial service history.
 Room Rack dispatch uses `hotel_dispatch_reclean`, which checks eligibility,
 reuses existing open room-cleaning work and atomically audits newly created
-tasks. Staff navigation and section selection share `config/role-navigation.ts`.
+tasks. The app then saves the chosen reason (`lib/reclean.ts`) as the task text; if only that
+save fails, the task stays and staff are told. Staff navigation and section selection share `config/role-navigation.ts`.
 See [the RBAC audit and access matrix](docs/qa/rbac-audit-2026-11-23.md).
 
 **Room-type governance** (rate changes are propose→approve). Manager creates room types and owns
@@ -1453,7 +1468,9 @@ Self-service actions and their constraints:
 - **Cancel** — one modal (`ReservationActions`): a server-authoritative read-only preview
   (`GET /api/account/reservations/[id]/cancel/preview`, snapshot-derived eligibility/amount/summary
   via `lib/cancellation-preview`, never trusted for settlement) plus a required free-text reason
-  (textarea, min 3 / max 500, client and server). `POST .../cancel` sends only `{reason}`;
+  (textarea with three one-tap common reasons, min 3 / max 500, client and server). The refund or fee
+  shows first, and the named "Cancel reservation" button stays off until there is a reason. There is
+  no second confirmation dialog. `POST .../cancel` sends only `{reason}`;
   `cancel_reservation` re-verifies ownership/status, recomputes entitlement from the *booking's
   frozen policy snapshot* (Asia/Manila day count) against settled `reservation_deposit` payments,
   cancels atomically, releases the assignment via trigger, and inserts exactly one
@@ -1467,10 +1484,10 @@ Self-service actions and their constraints:
   (eligible amount, processing status, `View refund status` → `/account/payments?stay=cancelled&pay=refund`);
   there is no manual Request Refund step — Accounting processes the auto-created request, and
   Manager authorization applies only to policy exceptions (`refund_exception`).
-- **Change request** — one complete modal (new dates via date pickers, requested room type via
-  HavenSelect over live inventory for the chosen dates through `GET
-  /api/account/reservations/[id]/room-options`, required reason ≤500 chars), then a price check in the
-  same modal. `GET .../change-request` (`customer_preview_reservation_change`) returns the current total, new
+- **Change request** — one complete modal (new dates via date pickers, requested room type as
+  choices over live inventory for the chosen dates through `GET
+  /api/account/reservations/[id]/room-options`, required reason ≤500 chars), with the new price shown beside
+  the form while the guest chooses, then checked again on Review in the same modal. `GET .../change-request` (`customer_preview_reservation_change`) returns the current total, new
   total, difference and whether the hotel must review, and writes nothing. The guest then confirms or sends
   the request; `customer_confirm_reservation_change` undoes everything with `CHANGE_PREVIEW_MOVED` (409) if
   the total or the reviewer is no longer what was shown. Self-executes when
@@ -1728,7 +1745,8 @@ under Governance (`components/admin/integration-status-panel.tsx`). `GET /api/ad
 returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
 status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
 20 attempts and how many later messages of the same partner, mode and ordering key they hold back. It
-never selects a payload. `POST /api/admin/integration-outbox/[id]` calls
+never selects a payload. `GET /api/admin/integration-outbox/[id]` (Admin or Owner) names the next two messages
+that wait behind a parked one, also without a payload. `POST /api/admin/integration-outbox/[id]` calls
 `integration_outbox_review` with `retry` (active Admin or Owner) or `skip` (active Owner only, checked in
 the database). It replaces `integration_outbox_requeue`, which is dropped. Both need a parked message, a
 3-500 character reason, a request key (`hotel_request_result`: same key and content replays the saved
@@ -2068,9 +2086,16 @@ and `loadCashReview`.
   Guests who have not arrived are not counted as owing. Short and over are never netted.
 - A closed-day figure that was not saved reads "Not available", never zero.
 - The Owner records Finance's answer. HAVEN sends no money; Paid posts the refund to the folio. A
-  returned refund stays visible and cannot be answered or sent again.
-- Records covers guest bills, payments, drawers, statement checks and receipts. Rules covers the
-  correction limit and hotel fees. Saves use the existing finance, accounting and owner routes.
+  returned refund cannot be answered, but the Owner can send it to Finance again with a note on what was
+  fixed (`POST /api/owner/finance-handoffs/[id]/resend`, function `finance_resend_refund`, migration
+  `20261225010000_finance_resend_refund`, applied to live). The same handoff reopens, so the refund is
+  still paid at most once, and a new version of its message is queued. It is refused when another refund
+  with Finance already covers the money. The note stays in HAVEN. Earlier answers stay in `audit_logs`.
+- Records covers guest bills, payments, drawers, statement checks and receipts. Rules is the one place for
+  the day-close Managers, correction limit, hotel fees, and early check-in, late checkout and cleaning
+  times. Day close links to it, and the fee catalog in Hotel Operations is read only.
+- The Owner dashboard warns when fewer than two assigned day-close Managers can still act, for example
+  after an account is turned off or changes role. Turning off the account itself is not blocked.
 - If a refresh fails, the last records stay readable and changes are off.
 
 **Haven Cash Review (3N, 2026-12-23).** For the Manager the Drawer & Refund Review section renders
@@ -2199,7 +2224,7 @@ conflict, compensation ≤ folio, refund exception ≤ settled deposit. **Execut
 approval**: the front desk (`front_desk_execute_manager_approval`) executes the approved operational
 exception, accounting executes the financial one (`accounting_execute_manager_financial_approval`,
 guest compensation as a credit). **Compensation above the Manager limit** (`manager_correction_limit`,
-migration `20261224060000_manager_approval_gaps`, not applied yet) cannot be approved by a Manager
+migration `20261224060000_manager_approval_gaps`, applied to live) cannot be approved by a Manager
 (`MANAGER_CORRECTION_LIMIT_EXCEEDED`). The Manager sends it to the Owner whatever its severity, and the
 Owner approves it and applies the credit in Haven Decisions. The limit is checked per request.
 Rejecting a guest escalation sets it to `resolved` and keeps the reason in `manager_resolution`, which staff
@@ -3368,24 +3393,8 @@ example defines the AI's overall scope. Each module needs a named purpose,
 source-linked facts, and a next step that leaves decisions and operations with
 authorized staff. The seven-staff-account analysis is
 `docs/ai-placement-by-account.md`. Its 94 mapped staff account/module examples
-inform one right-edge drawer in authorized live modules. On desktop, opening it
-collapses the left navigation and gives the drawer its own layout column, so
-the module reflows into the remaining workspace. Expanding the navigation closes
-the drawer; closing either panel leaves the other in its current state. At
-1000px and below, both panels use the existing overlay pattern, with only one
-open at a time. The toggle and dismissible summary card stay below the app
-header when the drawer is closed. The card has a deep-teal header and action
-bar with a matching small tail pointing toward the unchanged toggle; its
-light or theme-aware body carries the status and detail. It identifies the
-current role and module, displays
-the real guidance state, scoped fact count, and analysis time when supplied,
-and opens the existing drawer without calling Gemini. When the placement GET
-has no stored recommendation, the card states that absence rather than using
-illustrative next-step text. Opening the drawer does not call Gemini.
-The edge toggle can be dragged only vertically (or moved with arrow, Home, and
-End keys); its per-device position is saved and clamped between the visible app
-header and the viewport bottom or a visible shell footer. A drag does not open
-or close the drawer.
+informed a right-edge drawer. Staff use the header bar instead, and the drawer's code was removed on 2026-12-25.
+Its routes and the background worker remain; no page calls the routes.
 `GET /api/ai/placement` validates the
 signed-in role and module, then returns the module purpose, supported
 role-scoped aggregate HAVEN facts, and any saved recommendation. It compares a
@@ -3397,19 +3406,8 @@ and audit path, and server validation of cited fact IDs and numbers. It cannot
 change a hotel record. Some placements have no aggregate fact source yet and
 show unavailability explicitly. `/prototypes/haven-ai-system-preview.html`
 offers the live workspace and the original fictional sample for comparison.
-The live staff drawer keeps the existing shell width, palette, and responsive
-behavior. Its top tabs are Recommendation (default), Why this?, and Ask AI.
-Recommendation leads with the stored guidance state, any actual stored action,
-and a compact path from available HAVEN facts through staff review. Why this?
-shows the scoped facts and their sources; Ask sends a Gemini request only on
-explicit submission. The small disclosure stays at the bottom. The local
-placement code reads only saved results and shows an honest absent, stale, or
-unavailable state; no priority scale or next step is invented when there is no
-result. It refreshes the read-only GET on window focus, and every 60 seconds only
-while the drawer is open. The summary card opens by itself only when there is
-a saved recommendation; otherwise only the AI tab shows.
 The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
-keeps its dedicated workspace without a nested drawer. The existing general
+keeps its dedicated workspace. The existing general
 Ask route permits every staff role with its own tools; the placement route has its
 own seven-role allowlist. A local background recommendation worker and
 service-role-only result/queue SQL draft are staged, but not active in the
@@ -3608,7 +3606,7 @@ staff walkthrough that preceded it.
   transport flows make that formula ambiguous. The duplicate `/api/accounting/night-audit/close`
   route was removed; the UI uses `/api/staff/night-audit/close`. Closing a day, closing a drawer
   and creating a refund request each write a `finance_handoffs` row (§7.4). The Owner can assign
-  two active Managers as primary and backup in **Operations → Day close**.
+  two active Managers as primary and backup in **Haven Money → Rules**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
   executing `/api/staff/night-audit/close` must still be the Owner or an assigned Manager
@@ -3966,7 +3964,7 @@ Accounting role): `GET ledger`;
 **Admin** (`/api/admin`): `POST users`, `POST users/[id]/action`, `PATCH policy`,
 `PATCH rooms/[id]`, `GET data`.
 
-**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT stay-time` (Manager read-only; rule, limits and cleaning times saved apart); `GET|POST /api/stay-time` (past checkout list; Front Desk delays, Manager and Owner decisions and waivers); `GET|PUT correction-limit`
+**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `POST finance-handoffs/[id]/resend`; `GET|PUT stay-time` (Manager read-only; rule, limits and cleaning times saved apart); `GET|POST /api/stay-time` (past checkout list; Front Desk delays, Manager and Owner decisions and waivers); `GET|PUT correction-limit`
 (GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
 `manager_correction_limit_update`).
 
@@ -4021,9 +4019,9 @@ answer with tool provenance); `POST /explain` (type ∈ occupancy/housekeeping/i
 — server rebuilds the forecast context); `POST /report-summary` (AI-assisted summary of a hotel
 day's report). These endpoints return tool-specific fallback responses when Gemini is down.
 
-**Staff module assistance** uses separate authorization. No page opens this drawer since 2026-12-24; its code and routes
-remain. The drawer calls
-`GET /api/ai/placement?module=...` for the signed-in role's purpose and available
+**Staff module assistance** uses separate authorization. No page calls these routes since the side
+drawer was removed (2026-12-25).
+`GET /api/ai/placement?module=...` returns the signed-in role's purpose and available
 aggregate facts. This read makes no Gemini request. Each account can make 20 reads
 per hour across modules, counted separately from questions. `POST /api/ai/placement`
 runs only after staff choose Ask, validates the hotel question, and grounds

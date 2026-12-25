@@ -6,6 +6,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
 import "./qr-placard.css";
 
@@ -21,8 +22,10 @@ export function QrPlacard({
   const [rotating, setRotating] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
+  const dialogs = useActionDialogs();
+
   const rotate = async () => {
-    if (rotating || !confirm("Rotate this room's QR? The current printed placard will stop working immediately.")) return;
+    if (rotating || !(await dialogs.askConfirm({ title: `Make a new QR for Room ${room.number}?`, message: "The printed placard stops working right away. Print the new one after this.", confirmText: "Make new QR", variant: "danger" }))) return;
     setRotating(true);
     setNote(null);
     try {
@@ -43,6 +46,7 @@ export function QrPlacard({
 
   return (
     <main className="qr-placard-page">
+      {dialogs.view}
       <div className="qr-placard-sheet" id="qr-placard-sheet">
         <header>
           <p className="qr-placard-brand">HAVEN HOTEL</p>

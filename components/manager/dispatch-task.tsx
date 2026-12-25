@@ -2,6 +2,8 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalRows, ModalTimeline, SideRoute, SideTicket } from "@/components/ui/modal-parts";
+import { formatStayDate } from "@/lib/format";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { cashMoney } from "@/lib/cash-shift-display";
 import { actionNames, bookingRef, guestName, type StaffTrip, type VehicleType } from "@/lib/dispatch";
@@ -9,9 +11,9 @@ import type { TransportationAction } from "@/lib/transportation-display";
 import "./staff-task-dialog.css";
 
 export type DispatchTask = { trip: StaffTrip; action: TransportationAction };
+const clock = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 const guidance = {
   REVIEW: "Check the route and passenger requirements before scheduling.",
-  SCHEDULE: "Confirm the pickup date and Manila time the guest will see.",
   ASSIGN: "Assignment adds the displayed fare to the guest’s folio.",
   START: "Confirm the guest has started this trip with the assigned driver.",
   COMPLETE: "Confirm the guest has reached the destination.",
@@ -87,22 +89,47 @@ export function DispatchTaskDialog({ task, vehicles, stale, close, saved }: {
       setBusy(false);
     }
   }
-  return <Modal isOpen className="staff-task-dialog dispatch-dialog" title={actionNames[action]}
+  const stops = [
+    { title: trip.pickup_location, text: "Pickup" },
+    { title: trip.dropoff_location, text: `Drop-off · ${trip.passenger_count} ${trip.passenger_count === 1 ? "passenger" : "passengers"}` },
+    legs === 2 && { title: trip.return_location, text: "Return" },
+  ].filter(stop => stop !== false);
+  return <Modal isOpen className="staff-task-dialog dispatch-dialog" title={scheduling ? "When is the pickup?" : actionNames[action]}
     description={guestName(trip) + " · " + bookingRef(trip)} onClose={close}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+    aside={assignment ? <>
+      <h3>The trip after this</h3>
+      <SideRoute stops={stops.map(stop => ({ place: stop.title, note: stop.text }))} />
+      <ModalRows rows={[["Driver", driver.trim() || "No name yet"], ["Vehicle", vehicle && !fareChanged ? vehicle.name : "Not chosen"],
+        vehicle && !fareChanged && ["Trip", legs === 2 ? "Round trip · 2 legs" : "One way"]]} />
+      <p role="status">{!available.length ? "No available vehicle has enough seats for this group."
+        : vehicle && !fareChanged ? fareMinor(vehicle) === 0 ? "Nothing goes on the guest's folio." : `${cashMoney(fareMinor(vehicle) / 100)} goes on the guest's folio.` : "Select a vehicle to preview the folio charge."}</p>
+    </> : !scheduling ? <>
+      <h3>What {guestName(trip)} will see</h3>
+      <SideTicket to="Your ride" level={destructive ? "Not going ahead" : action === "COMPLETE" ? "Completed" : "Under review"} tone={destructive ? "bad" : "ok"}
+        text={destructive ? reason : note} empty={destructive ? "Your reason shows here" : "No note for the guest"} from={bookingRef(trip)} />
+    </> : <>
+      <p>What {guestName(trip)} will see</p>
+      <p className="modal-aside-value">{time ? clock.format(Date.parse(`2000-01-01T${time}Z`)) : "No time yet"}</p>
+      <p>{date ? formatStayDate(date) : "No date yet"}</p>
+      {note.trim() && <p className="modal-aside-quote">{note.trim()}</p>}
+      <p>The time is in Manila time.</p>
+    </>}
     footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{blocked || stale ? "Close" : "Back"}</button>
-      <button type="submit" form={form} className={"btn " + (destructive ? "btn-danger" : "btn-primary")} disabled={locked || invalid}>
+      <button type="submit" form={form} className={"btn " + (destructive ? "btn-accent danger-action" : "btn-accent")} disabled={locked || invalid}>
         {busy ? "Saving…" : action === "REVIEW" ? "Mark reviewed" : actionNames[action]}
       </button>
     </div>}>
     <form id={form} className="staff-task-form" onSubmit={submit}>
-      <strong>{trip.pickup_location} → {trip.dropoff_location}{legs === 2 && " → " + trip.return_location}</strong>
-      <p>{guidance[action]}</p>
+      {!assignment && <ModalTimeline steps={stops} />}
+      {action !== "SCHEDULE" && <p>{guidance[action]}</p>}
       {scheduling && <>
+        <div className="dispatch-when">
         <label>Pickup date<input type="date" required disabled={locked} value={date} min={trip.reservations?.check_in}
           max={trip.reservations?.check_out} onChange={e => setDate(e.target.value)} /></label>
         <label>Pickup time · PHT<input type="time" required disabled={locked} value={time} onChange={e => setTime(e.target.value)} /></label>
+        </div>
         {dateError && <p role="alert">{dateError}</p>}
       </>}
       {assignment && <>
@@ -114,10 +141,6 @@ export function DispatchTaskDialog({ task, vehicles, stale, close, saved }: {
           {available.map(type => <option key={type.id} value={type.id}>{type.name} · {type.seats} seats · {cashMoney(fareMinor(type) / 100)}</option>)}
         </select></label>
         {fareChanged && <p role="alert">The rate or vehicle availability changed. Select a vehicle again to confirm the current fare.</p>}
-        <div className="dispatch-price" role="status">{!available.length ? "No available vehicle has enough seats for this group."
-          : vehicle && !fareChanged ? <><span>{legs === 2 ? "Round trip · 2 legs" : "One way"} · {trip.passenger_count} pax</span>
-            <strong>{fareMinor(vehicle) === 0 ? "No charge" : cashMoney(fareMinor(vehicle) / 100)}</strong></>
-          : "Select a vehicle to preview the folio charge."}</div>
       </>}
       {action === "REVIEW" && <label>Internal notes · Staff only<textarea disabled={locked} rows={2} maxLength={500} value={internal} onChange={e => setInternal(e.target.value)} /></label>}
       {destructive && <label>Reason visible to guest<textarea required disabled={locked} rows={3} maxLength={300} value={reason} onChange={e => setReason(e.target.value)} /></label>}

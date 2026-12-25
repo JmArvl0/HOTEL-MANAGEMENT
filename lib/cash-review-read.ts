@@ -23,7 +23,7 @@ export async function loadCashReview(db: NonNullable<typeof supabase>, actorId: 
     readAllRows<Rows<"shifts">[number]>(() => db.from("cash_shifts").select(SHIFT).eq("status", "reconciled").gte("closed_at", reviewedSince.toISOString()).returns<Rows<"shifts">>()),
     readAllRows<Rows<"loose">[number]>(() => db.from("payments").select("id,reservation_id,purpose,amount,reference,created_at,cash_exception_reviews(note,version)").eq("method", "cash").eq("status", "paid").is("cash_shift_id", null).returns<Rows<"loose">>()),
     readAllRows<Rows<"refunds">[number]>(() => db.from("refund_requests").select("id,reservation_id,reason,eligible_amount,exception_approval_id,status,processed_at,reference,created_at").returns<Rows<"refunds">>()),
-    readAllRows<Rows<"handoffs">[number]>(() => db.from("finance_handoffs").select("source_id,status,finance_reference,decision_note,decided_at,created_at").eq("kind", "refund_request").returns<Rows<"handoffs">>()),
+    readAllRows<Rows<"handoffs">[number]>(() => db.from("finance_handoffs").select("source_id,status,finance_reference,decision_note,decided_at,created_at,resent_at").eq("kind", "refund_request").returns<Rows<"handoffs">>()),
   ]);
   if (policy.error) throw policy.error;
   const shifts = [...waiting, ...reviewed];

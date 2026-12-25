@@ -121,7 +121,7 @@ select.form-input,
 .approval-filters select,
 .table-tools select,
 .filter-input,
-.prompt-input,
+select.prompt-input,
 .booking-form-grid select,
 .booking-search.compact select,
 .customer-request-form select,
@@ -144,7 +144,7 @@ select.form-input,
 .app-shell .approval-filters select,
 .app-shell .table-tools select,
 .app-shell .filter-input,
-.app-shell .prompt-input,
+.app-shell select.prompt-input,
 .app-shell .arrival-field select,
 .app-shell .modal-content select,
 .dark select.form-input,
@@ -205,3 +205,8 @@ select.form-input option, .prompt-input option { background: var(--select-bg); c
   .haven-select-menu { animation: none; }
   .haven-select-trigger, .haven-select-chevron { transition: none; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .haven-select-item
+) { font-size: 15px; }

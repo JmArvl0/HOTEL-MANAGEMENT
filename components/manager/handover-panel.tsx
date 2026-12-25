@@ -6,6 +6,8 @@ import { CalendarClock, ChevronDown, ClipboardList, Link2, Plus } from "lucide-r
 import { HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { Modal } from "@/components/ui/Modal";
+import { ModalChips, SideTicket } from "@/components/ui/modal-parts";
+import { shiftDate } from "@/lib/analytics/types";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { formatHotelDateTime, HOTEL_TIME_ZONE } from "@/lib/format";
 import { canViewGuestContact } from "@/lib/permissions";
@@ -55,6 +57,8 @@ function HandoverHistory({id}: {id:string}) {
   </li>)}</ol>;
 }
 
+const dueText = (value: string) => new Date(value+":00+08:00").toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+
 function HandoverEditor({item,role,assignees,references,referenceError,busy,error,onClose,onSave}: {
   item: Handover | null;
   role: Role;
@@ -70,7 +74,15 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   const formId = useId();
   const [invalid,setInvalid] = useState("");
   const firstField = useRef<HTMLTextAreaElement>(null);
-  const due = item && Number.isFinite(dueTime(item)) ? inputDateTime.format(dueTime(item)).replace(" ","T") : "";
+  const [dueAt,setDueAt] = useState(() => item && Number.isFinite(dueTime(item)) ? inputDateTime.format(dueTime(item)).replace(" ","T") : "");
+  const [draft,setDraft] = useState(item?.text ?? "");
+  const [picking,setPicking] = useState(!!dueAt);
+  const [dueChoices] = useState(() => {
+    const now=inputDateTime.format(Date.now()).replace(" ","T"),today=now.slice(0,10);
+    return [
+      {value:today+"T18:00",label:"Today, 6 PM"},{value:today+"T22:00",label:"Tonight, 10 PM"},{value:shiftDate(today,1)+"T09:00",label:"Tomorrow, 9 AM"},
+    ].filter(choice=>choice.value>now);
+  });
   const staff = assignees.filter(person=>person.role===department);
   const refFields = [
     {name:"reservationId",label:"Reservation",options:references?.reservations.map(record=>[record.id,record.confirmation_number||record.id])},
@@ -90,30 +102,33 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
       return;
     }
     setInvalid("");
-    const localTime = field("dueAt");
-    onSave({text,assignedRole:department,assignedUser:field("assignedUser"),dueAt:localTime ? localTime+":00+08:00" : undefined,
+    onSave({text,assignedRole:department,assignedUser:field("assignedUser"),dueAt:dueAt ? dueAt+":00+08:00" : undefined,
       ...(!item && Object.fromEntries(refFields.map(({name})=>[name,field(name)])))});
   }
 
-  return <Modal isOpen className="staff-task-dialog" title={item?"Edit follow-up":"New follow-up"} description="Record the follow-up and assign it to the responsible department."
+  return <Modal isOpen className="staff-task-dialog" title={item?"Edit the note":"Leave a note"} description={item?undefined:"For the next shift"}
+    aside={<>
+      <h3>What the next shift will see</h3>
+      <SideTicket to={departments[department] ?? "The team"} level={dueAt ? "Due" : "No due time"} tone={dueAt ? "warn" : "ok"} text={draft.trim()} empty="Your note shows here"
+        from={dueAt ? dueChoices.find(choice=>choice.value===dueAt)?.label ?? dueText(dueAt) : "Any time"} />
+    </>}
     onClose={onClose} initialFocusRef={firstField} closeOnOverlayClick={!busy} closeOnEscape={!busy} showCloseButton={!busy}
-    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save follow-up":"Add follow-up"}</button></div>}>
-    <form id={formId} className="hotel-ops hotel-handover-editor" onSubmit={submit}>
-      <label>Handover note<textarea ref={firstField} name="text" defaultValue={item?.text} required minLength={3} maxLength={2000} rows={4}
-        placeholder="Start with the follow-up, then add any details." /></label>
-      <div className="hotel-ops-fields">
-        <label>Responsible department<select value={department} onChange={event=>setDepartment(event.target.value)}>
-          {Object.entries(departments).filter(([value])=>!item?.guest_id||contactDepartment(value)).map(([value,label])=><option key={value} value={value}>{label}</option>)}
-        </select></label>
-        <label>Responsible person<select name="assignedUser" key={department} defaultValue={department===item?.assigned_role ? item.assigned_user??"" : ""}>
-          <option value="">Department queue</option>
-          {department===item?.assigned_role && item.assigned_user && !staff.some(person=>person.id===item.assigned_user) && <option value={item.assigned_user}>Current assignee</option>}
-          {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
-        </select></label>
-        <label>Due time (PHT)<input type="datetime-local" name="dueAt" defaultValue={due}/></label>
-      </div>
-      {!item && refFields.length>0 && <details><summary>Link a hotel record</summary><div className="hotel-ops-fields">
-        {refFields.map(field=><label key={field.name}>{field.label}<select name={field.name}><option value="">None</option>
+    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save the note":"Leave it for "+departments[department]}</button></div>}>
+    <form id={formId} className="modal-stack" onSubmit={submit}>
+      <div className="modal-memo"><textarea ref={firstField} name="text" aria-label="Note" defaultValue={item?.text} onChange={event=>setDraft(event.target.value)} required minLength={3} maxLength={2000} rows={4}
+        placeholder="Start with what needs to be done, then add any details." /></div>
+      <ModalChips label="Who should do it?" value={department} disabled={busy} onChange={setDepartment}
+        options={Object.entries(departments).filter(([value])=>!item?.guest_id||contactDepartment(value)).map(([value,label])=>({value,label}))}/>
+      <label className="modal-field">Person<select name="assignedUser" key={department} defaultValue={department===item?.assigned_role ? item.assigned_user??"" : ""}>
+        <option value="">Anyone in {departments[department]??"the department"}</option>
+        {department===item?.assigned_role && item.assigned_user && !staff.some(person=>person.id===item.assigned_user) && <option value={item.assigned_user}>Current assignee</option>}
+        {staff.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}
+      </select></label>
+      <ModalChips label="By when?" value={picking?"pick":dueAt} disabled={busy} options={[...dueChoices,{value:"pick",label:"Pick a time"},{value:"",label:"No due time"}]}
+        onChange={value=>{setPicking(value==="pick");if(value!=="pick")setDueAt(value);}}/>
+      {picking&&<label className="modal-field">Due time (Manila)<input type="datetime-local" value={dueAt} onChange={event=>setDueAt(event.target.value)}/></label>}
+      {!item && refFields.length>0 && <details><summary>Link a booking, room or guest</summary><div className="modal-stack">
+        {refFields.map(field=><label className="modal-field" key={field.name}>{field.label}<select name={field.name}><option value="">None</option>
           {field.options?.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>)}
       </div></details>}
       {!item && referenceError && <p role="alert">{referenceError}</p>}

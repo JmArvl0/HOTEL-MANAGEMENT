@@ -17,7 +17,6 @@ export function SettingsDialog({ isOpen, onClose }: { isOpen: boolean; onClose: 
       title="Settings"
       description="Manage appearance, notification sound and security."
       size="sm"
-      headerVariant="branded"
     >
       <div className="settings-body">
         <div className="settings-theme-row">

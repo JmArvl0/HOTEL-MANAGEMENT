@@ -93,15 +93,6 @@ Desktop account and narrow hold/recovery renders were inspected. Final stay-guid
 dark-mode and full mobile-matrix visual QA remain pending after browser
 control became unavailable.
 
-**Booking sign-in and registration.** The booking account pages use the shared
-Haven logo and a warm ivory canvas. On desktop, the room photo and reservation
-summary sit beside the account panel. At 900px and below, the same summary
-stacks above the form. Dates and guests share a row, followed by the room
-details and highlighted estimated total. Changing the room or dates is a
-secondary action. When several room photos are available, inline arrows
-sync the photo and counter with the full-screen viewer. The auth routes carry
-the booking callback through sign-in, registration, and password recovery.
-
 **Reservation checkout (2026-12-15, local).** Review and payment show the hold
 timer by the heading. At desktop widths, the stay summary alongside the main
 panel shows the room photo, dates, guests, total, deposit and remaining balance.
@@ -135,24 +126,6 @@ mobile. Put eligible change, cancellation and PDF controls below the payment
 summary. Its shortcut moves keyboard focus to Charges & payments. Emphasize
 the deposit for pending bookings and the remaining balance for active stays.
 Keep motion subtle and respect reduced motion.
-
-**Forgot password in sign-in (2026-12-13).** The login page keeps its photo, brand,
-header and compact policy footer at `?view=forgot-password`. Guests enter their
-email, verify a six-digit code, choose and confirm a password, then return to
-sign-in with the original booking or callback intent. Keep the password length
-and ten-minute time limit visible. An expired reset returns to the email step.
-Staff see the emailed link instructions only after verifying their code.
-Existing `/forgot-password` links redirect here.
-
-**Account screen fit and logo (2026-11-13, local).** Login and registration
-use dynamic viewport spacing, paired name/password fields, a compact policy
-footer and one account-access tab row. The photo/story stays alongside the
-desktop form and is omitted at 900px and below; the narrow header carries the same
-transparent logo as the landing page. Short windows reduce optional supporting
-copy before reducing usable control sizes; targets remain at least 44px and
-inputs 16px. Errors, zoom and expanded booking context retain natural scrolling.
-The shared logo, loading mark, app header and browser icon use the cropped
-landing asset without a white tile. Rendered screen-fit QA remains pending.
 
 **Homepage scroll reveals (2026-11-13).** Below the hero, room cards, section
 headings and the amenities, location, FAQ and closing content enter once with
@@ -494,7 +467,7 @@ pending motion while preserving the latest theme.
 | 15 | `app/staff-theme.css` | **THE staff layer (2026-10-06 rewrite, last import)** — merged `manager-dashboard-theme` + `staff-ops` + `haven-tailadmin` + `fleetops` into one sheet, per-property newest-wins; all rules `.app-shell`-scoped |
 
 Page-scoped sheets import with their chunk: `(landing-page)/landing.css`,
-`(booking)/booking/search/search.css`, `components/auth/login.css`,
+`(booking)/booking/search/search.css`,
 `auth-vault.css`, `components/ui/haven-loader.css`.
 
 Rule of thumb: **palettes live in each surface's scoped rules** (`.customer-shell …`, `.app-shell …`,
@@ -607,32 +580,53 @@ Canonical base (in `ui-primitives.css`, overrides the three legacy `.btn` blocks
 
 ## 6. Forms & modals
 
-**Shared modal refinement (2026-11-29, local).** The shared `Modal` portal keeps
-a light white panel, ink branded header, cool-paper footer and 16px radius in
-both staff themes and guest flows. Staff modal titles use Inter; the guest
-display and the payment receipt's documented green/paper treatment remain
-scoped exceptions. Paired form controls start at the same top edge and use
-matching 44px field heights. Grouped reservation, room, arrival, change and
-settings facts use neutral cool-paper insets with a visible structural shadow;
-status colors remain on labels and decision states. The account modal keeps
-its own dark/light identity. The standalone 22-pattern, all-account preview is at
-`public/prototypes/haven-modal-system.html` and remains sample-only.
+**Large dialogs with a live result (2026-12-25, option B).** The Owner found the plain dialogs small, compact and
+hard to read, and picked option B for every modal and confirmation. These sizes replace the smaller ones below.
 
-The branded header is now the default for the shared `Modal`, `ConfirmDialog`,
-`PromptDialog` and `SelectDialog`; callers can still request a plain header.
-All shared dialog helpers place their actions in the non-scrolling footer,
-including form submit buttons associated with forms in the body. The light
-panel scopes ink primary and white secondary buttons in both staff themes.
+- **Size.** Title 29px (26px on phones), subtitle 17px, labels 16px, body 17 to 18px. Nothing in a dialog is under 15px,
+  except key hints and calendar cells. Footer buttons 56px, inputs 54 to 58px, choice chips 52px, close 48px, corners 24px.
+- **Width.** Small 600, medium 640, large 820, extra large 1100, and 1000 with a result panel.
+- **Live result.** A question that changes money, a room, a task or a drawer shows the outcome in the dark right panel
+  while the person fills it in (`aside` on `askForm`, `askPrompt`, `askConfirm`, `askRoom`). It goes under the fields on a phone.
+  Build it from `SideSlip`, `SideRoom`, `SideTicket`, `SideDrawer` or `SideRoute` in `components/ui/modal-parts.tsx`;
+  the staff dashboard's versions are in `components/manager/action-asides.tsx`.
+- **Detail dialogs** use the panel too. View details shows the stay price, staff Room N shows whether the room is in use, clean and
+  who is next, and Change your reservation shows the stay and price after the change. On phones, `modal-brief` repeats the main number in the footer.
+- **Simple questions** ("Leave without saving?") stay one large card with no panel.
+- **Fields.** A required choice of up to six becomes chips, not a select. Peso amounts use the `money` field.
+- **Footer.** The main action fills the footer with the way out beside it. On phones they stack, main action first.
+- Styles live in `components/ui/Modal.css`. A dialog's own file must not go below these sizes.
 
-The live all-account rollout also places final actions from guest requests,
-transportation, account profile, admin location editing, catalog editors,
-room roster, cash reconciliation, refund payout, payment collection, handover,
-and QR results in the shared footer. Native form association keeps validation
-and submission working while the body scrolls. Local light-panel tokens protect
-role-specific forms from dark shell colors; neutral inset shadows now cover
-guest, owner, staff duty, cash, rate-plan, QR, and room-choice facts. Receipt,
-account, photo-lightbox, and session-expiry surfaces keep their purpose-specific
-skins and interaction patterns.
+**One look for every modal (2026-12-24).** The Owner picked look A for all modals and
+look B for New promo code only. This replaces the ink branded header.
+
+- **Look A.** Plain header in the panel color with a round close.
+  The answer comes first (`ModalAnswer`, 34px value on a soft panel), then label and value rows
+  (`ModalRows`), then a note only when something needs attention (`ModalNote`: ok, warn, bad, info).
+  The footer names the action ("Extend to Sep 15, 2026", not "Confirm") and never scrolls away.
+- **Look B.** `Modal` takes an `aside`: the form on the left, a dark live result on the right.
+  On a phone the result goes under the form and the footer repeats the main number.
+- **Tokens.** Colors come from `--modal-*` in `components/ui/Modal.css`, set once for staff light,
+  staff dark and the guest portal. The public website stays light. Do not write fixed colors in a dialog.
+- **Place.** A dialog is centered on desktop
+  and a full-width bottom sheet on a phone.
+- **Red** is only for actions that end or remove something.
+- Final actions stay in the footer, joined to the form in the body with the native `form` attribute.
+
+**Dialogs shaped by their job (2026-12-25).** The Owner chose a layout per dialog for the ones look A did
+not fit. Reuse these parts from `components/ui/modal-parts.tsx` before making a new one.
+
+- **Ask the question in the title** ("Why is this shift short?", "Who goes in room 104?").
+- **Live result aside** (look B): drawer count by bill, refund receipt, pickup time, report dates.
+- **`ModalChange`** for confirmations: what it is now, then what it becomes.
+- **`ModalChips`** for a short list of reasons or people, instead of a select.
+- **`ModalAction`** for a list of things to do, with one primary action first.
+- **Sticky note** (`.modal-memo`) for handovers. **Queue** (`.modal-queue`) for skipping or retrying a message.
+- **Report dates**: two months, plus and minus one day, Earlier and Later, and shortcuts, up to 90 days.
+- **Own look on purpose**: the dark lock screen, the driver name sign (yellow on black, plate below),
+  the room photo viewer (photo strip, with facts, price and the booking button beside the photo) and the hotel gallery.
+- **Leaving unsaved guest details** uses `LeaveBookingDialog`, not the browser prompt. Navigation goes through
+  `leaveBooking(go)`. Closing the tab still shows the browser's own prompt.
 
 In Bookings review, the approved layout uses the shared ink header with a
 status chip, a compact stay strip, and Overview, Payments, Requests and History
@@ -652,8 +646,7 @@ the recorded financial, request and room history in
 their respective tabs. The fixed footer keeps Close, cancel and the main
 check-in or checkout decision visible; Reservation tools opens the other
 role-permitted actions above it. Tabs support arrow-key navigation and stack
-the cards on narrow screens. The HAVEN AI peek and toggle hide while a shared
-modal owns focus, so they cannot cover the review.
+the cards on narrow screens.
 
 The Deposit Verification section uses a two-pane review workspace: queue on
 the left, selected payment and proof on the right. Compact metric cards and
@@ -703,8 +696,7 @@ provider settlement status. Legacy manual submissions show their recorded status
 Guest audit changes retain the Haven identity and use the existing booking
 motion, controls and type. Unavailable dates offer Edit stay dates first.
 Inventory and the booking channel have distinct messages. Correctable search
-errors stay in the editor beside the rejected values. Mobile booking sign-in
-puts the account controls ahead of the preserved stay summary. Inside a narrow
+errors stay in the editor beside the rejected values. Inside a narrow
 confirmation card, the Digital Express Pass stacks its code, instructions and
 actions. Mobile portal search remains available in the menu, and the floating
 concierge is hidden during phone checkout so amounts and actions stay clear.
@@ -713,8 +705,7 @@ concierge is hidden during phone checkout so amounts and actions stay clear.
 dedicated numbered-room page, preserving the neutral Inter/Playfair Haven identity.
 Three desktop room columns collapse to two at900 and one at480. Unavailable rooms
 remain gray, last and unbookable; details and full-photo access remain available.
-The account page carries the selected room beside sign-in/create account, stacking
-at900. Guest/review/payment/confirmation retain room identity. A shared searchable
+The account page carries the selected room above log in/create account (section 26). Guest/review/payment/confirmation retain room identity. A shared searchable
 flag/calling-code mobile input defaults toPH+63 and preserves the normalized number
 in form submission. A keyboard-focusable range calendar supplements the editable
 stay dates. These are real catalog/availability screens, not the static sample data.
@@ -1304,35 +1295,10 @@ mini strip becomes the standard card at 20px gap; report cards go vertical.
 Manual browser checks required: staff dark + light, guest payments + loyalty,
 HAVEN AI skeleton, report print.
 
-## 22. Staff AI drawer and movable toggle
-UPDATE 2026-11-25 - HAVEN AI staff panel behavior. A right-edge toggle sits
-beside a dismissible summary label below the app header and the module's top
-action row when closed. Above 1000px, opening AI collapses the left navigation
-and adds a right layout column, letting module content reflow. Expanding the
-left navigation closes AI. Closing either one leaves the other as it is; an
-already collapsed navigation does not move when AI opens. At 1000px and below,
-both panels use the existing fixed overlay pattern and opening one closes the
-other. The AI panel fills the viewport height on desktop and scrolls its own
-content. The edge toggle moves only vertically by drag or keyboard arrows;
-Home and End reach the allowed limits. It stays below the visible app header
-and above the viewport bottom or visible shell footer, and its per-device
-position returns when space permits after a resize. A toggle nobody has moved
-follows the stylesheet position at every screen size. A drag does not activate
-the button. A deliberate Ask button opens the Gemini question form. The Guest
-concierge and dedicated Manager HAVEN AI page retain their separate
-presentations. Component styles live in
-`components/ai/placement-preview-drawer.css` and are shared by the sample and
-live drawer.
+## 22. Staff AI drawer (removed 2026-12-25)
 
-**HAVEN AI peek (2026-12-01).** The live `haven-ai-placement-peek` uses the
-approved deep-teal header and full-width action bar, a light or theme-aware
-message area, an amber unavailable badge, and a matching integrated tail aimed
-at the existing AI toggle. Role and module sit under the HAVEN AI title;
-guidance status, the actual recommendation, scoped fact count, and analysis time remain visible. Long guidance scrolls inside the
-card while the action stays reachable. The tab itself is unchanged. The live
-card uses only placement GET data; the earlier white-card prototype's sample
-next step is never shown as live guidance. Since 2026-12-23 the card appears
-only when there is a saved recommendation; with none, only the AI tab shows.
+The right-edge drawer, its toggle and its peek card are gone. Staff ask HAVEN AI from the header bar
+(`components/ai/ask-bar.tsx`). The Guest concierge is the only AI side panel.
 
 ## 23. Local recovery of pre-reconciliation staff designs
 
@@ -1489,3 +1455,23 @@ Codex session record for verification details.
 - **Room cards:** the chip says "Date limit", an amber line gives the reason and the main button is Change dates.
 - **Staff:** Promo codes and Stay rules share one menu item with two tabs and one list and form
   (`approval-panel.tsx`, `approval-form.tsx`). Use these for the next thing a Manager proposes and the Owner approves.
+
+## 26. Account screens: the Key Card (2026-12-26)
+
+Log in, email code, create account, forgot password, verification and the one-time reset link share one frame
+(`components/auth/auth-vault-shell.tsx`, `auth-vault.css`, `key-card.tsx`).
+
+- **Layout:** the form sits on ivory at the left, at most 440px wide. The room door, reader and navy key card fill the
+  right. At 900px and below the scene is a 212px strip above the form, or 150px when the form is long or a stay is shown.
+- **Order:** email, password, **Log in**, then **Email me a code**. One page for everyone, with no wording about staff.
+  These screens say "Log in", not "Sign in".
+- **The card:** it prints the typed name and email. Code digits light the reader. The light is amber, red with a short
+  shake for a refusal, and green when the door opens on the room photo, or on the booked room.
+- **Decoration only:** the scene is hidden from screen readers and takes no clicks. Every state is also written in the
+  form. Navigation never waits for the door. Reduced motion shows each state without movement.
+- **Create account** asks for details, then a password, with Back and one save. An error on a detail returns to it.
+- **Booking:** a small stay card above the form keeps the room, dates, guests, estimated total, Change room or dates
+  and the note about when the hold begins.
+- **Codes** are one real input over six drawn boxes, so paste, autofill and screen readers keep working.
+- Colors are the guest palette, declared on `.haven-vault`: ivory `#f8f6f0`, navy `#172639`, brass `#8a632d`. Light only.
+  Fields and buttons use an 8px radius, at least 44px high.

@@ -5,6 +5,7 @@ import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import { Bed, CalendarPlus, Clock, ConciergeBell, DoorOpen, Droplets, Layers, Send, Sparkles, Wrench, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { SideTicket } from "@/components/ui/modal-parts";
 import { RequestQuantity } from "./request-quantity";
 import { initialServiceStay, ServiceStayField, ServiceSubmitted, type ServiceStay } from "./service-stay";
 import { useServiceSheet } from "./use-service-sheet";
@@ -38,6 +39,8 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     .map(({ label, value }) => label + " × " + (counts[value] ?? 1))
     .join(", ");
   const noteLimit = maxDescriptionLength - (quantityNote ? quantityNote.length + 1 : 0);
+  const [note, setNote] = useState("");
+  const asked = options.filter(({ value }) => selected.includes(value));
   const [submitted, setSubmitted] = useState<ServiceStay | null>(null);
 
   function toggle(value: string) {
@@ -66,6 +69,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     setSubmitted(stay);
     setSelected([]);
     setCounts({});
+    setNote("");
     router.refresh();
   }
 
@@ -75,6 +79,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     setOpen(false);
     setSelected([]);
     setCounts({});
+    setNote("");
     setSubmitted(null);
     if (openInitially && stay) {
       router.replace(`/account/requests?reservation=${encodeURIComponent(stay.id)}`, { scroll: false });
@@ -101,8 +106,13 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     </section>
     <Modal isOpen={open} onClose={close} title={submitted ? "Request submitted" : "Make a request"}
       description={submitted ? undefined : "Select one or more services. Front Desk will review them together."}
-      size="xl" headerVariant="branded" className="customer-guest-request-dialog guest-task-panel"
+      size="xl" className="customer-guest-request-dialog guest-task-panel"
       closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
+      aside={!submitted && <div className="modal-stack" aria-live="polite">
+        <h3>What Front Desk will see</h3>
+        <SideTicket to="Front Desk" level={asked.length ? `${asked.length} ${asked.length === 1 ? "service" : "services"}` : undefined} tone="ok" empty="Choose what you need"
+          text={asked.map(({ label, value }) => countedItems.has(value) ? `${label} × ${counts[value] ?? 1}` : label).join(", ")} from={note.trim() || undefined} />
+      </div>}
       footer={<div className="cgr-modal-actions">{submitted ? <>
         <button type="button" className="btn btn-soft" onClick={() => setSubmitted(null)}>Submit another request</button>
         <button type="button" className="btn btn-accent" onClick={viewHistory}>View request history</button>
@@ -137,7 +147,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
           })}</div>
         </fieldset>
         {selected.includes("stay_extension") && <label>Requested new check-out<input name="requestedCheckOut" type="date" required {...formFieldProps(fields, "requestedCheckOut", "request")} /><FormFieldError errors={fields} field="requestedCheckOut" prefix="request" /></label>}
-        <label>Details <small className="customer-data-note">Optional · Applies to all selected services.</small><textarea name="description" rows={4} maxLength={noteLimit} placeholder="Add delivery instructions or a preferred time." {...formFieldProps(fields, "description", "request")} /><FormFieldError errors={fields} field="description" prefix="request" /></label>
+        <label>Details <small className="customer-data-note">Optional · Applies to all selected services.</small><textarea name="description" rows={4} value={note} onChange={event => setNote(event.target.value)} maxLength={noteLimit} placeholder="Add delivery instructions or a preferred time." {...formFieldProps(fields, "description", "request")} /><FormFieldError errors={fields} field="description" prefix="request" /></label>
         {error && <HavenErrorAlert title="Request needs attention" body={error} variant="customer" />}
       </form>}
     </Modal>

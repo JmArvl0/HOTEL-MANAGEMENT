@@ -25,6 +25,7 @@ import { daysLabel, type RatePlan } from "@/lib/rate-plans";
 import { canApprovePredictiveRates } from "@/lib/analytics/access";
 import { ROOM_TYPE_COLORS } from "@/lib/room-type-badge";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
+import { ModalRows, SideSlip, SideTicket } from "@/components/ui/modal-parts";
 import type { Role } from "@/lib/types";
 import type { AvailableRoomType } from "@/lib/booking";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
@@ -224,10 +225,13 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const reviewPlan = async (plan: RatePlan, decision: "approve" | "reject") => {
     if (!planType) return;
     const reason = await dialogs.askPrompt({
-      title: decision === "approve" ? "Approve rate plan" : "Reject rate plan",
-      message: `${planType.name}: ${plan.name} — ${peso(plan.nightly_rate)}/night, ${plan.start_date} to ${plan.end_date}, ${daysLabel(plan.days_of_week)}. Proposed: “${plan.reason ?? ""}”`,
-      label: "Decision reason",
-      inputType: "text",
+      title: decision === "approve" ? `Approve ${plan.name}?` : `Reject ${plan.name}?`,
+      message: plan.reason ? `Why it was proposed: “${plan.reason}”` : undefined,
+      label: "Your reason",
+      multiline: true, rows: 3,
+      submitText: decision === "approve" ? "Approve plan" : "Reject plan",
+      variant: decision === "approve" ? "default" : "danger",
+      aside: () => <><h3>The rate plan</h3><SideSlip title={planType.name} sub={`${plan.start_date} to ${plan.end_date}`} lines={[{ label: daysLabel(plan.days_of_week), value: peso(plan.nightly_rate), hot: true }]} /><p>{decision === "approve" ? "New bookings use this price." : "This price will not be used."}</p></>,
       required: true,
       validation: reasonCheck,
     });
@@ -245,10 +249,13 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const retirePlan = async (plan: RatePlan) => {
     if (!planType) return;
     const reason = await dialogs.askPrompt({
-      title: "Retire rate plan",
-      message: `${plan.name} stops pricing future nights once retired. Bookings already made keep their agreed rates.`,
+      title: `Stop using ${plan.name}?`,
+      message: "New bookings will not use this price. Bookings already made keep theirs.",
       label: "Reason",
-      inputType: "text",
+      multiline: true, rows: 3,
+      submitText: "Stop using it",
+      variant: "danger",
+      aside: () => <><h3>The rate plan</h3><SideSlip title={planType.name} sub={`${plan.start_date} to ${plan.end_date}`} lines={[{ label: plan.name, note: "Will be stopped", value: peso(plan.nightly_rate), hot: true }]} /></>,
       required: true,
       validation: reasonCheck,
     });
@@ -271,8 +278,8 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
     if (photoDraft == null) return;
     if (photoDraft.length >= 24) { notify("A room type can hold up to 24 photos.", "warning"); return; }
     const url = await dialogs.askPrompt({
-      title: "Add photo URL",
-      message: "Paste an image URL to add it to the photo gallery.",
+      title: "Add a photo from a link",
+      submitText: "Add photo",
       label: "Image URL",
       placeholder: "https://example.com/room-photo.jpg",
       inputType: "text",
@@ -334,10 +341,10 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   const savePhotos = async () => {
     if (!photoType || photoDraft == null) return;
     const reason = await dialogs.askPrompt({
-      title: "Save photo changes",
-      message: `Audited with the update to ${photoType.name}'s photo gallery.`,
-      label: "Reason",
-      inputType: "text",
+      title: `Save the photos of ${photoType.name}?`,
+      label: "What did you change?",
+      submitText: "Save photos",
+      multiline: true, rows: 3,
       required: true,
       validation: reasonCheck,
     });
@@ -407,25 +414,20 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   };
 
   const proposeRate = async (item: RoomType) => {
-    const rate = await dialogs.askPrompt({
-      title: "Propose new rate",
-      message: `Current rate for ${item.name} is ${peso(item.base_rate)} per night. The new rate applies only after Owner or Admin approval.`,
-      label: "Proposed rate per night (₱)",
-      inputType: "number",
-      required: true,
-      validation: (value) => { const n = Number(value); if (!Number.isFinite(n) || n < 0) return "Enter a valid rate."; return null; },
+    const data = await dialogs.askForm({
+      title: `What should ${item.name} cost?`,
+      description: "The price changes only after the Owner or Admin approves it.",
+      fields: [
+        { key: "rate", label: "New price per night", type: "money", required: true, min: 0, step: 0.01, validation: value => String(value).trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0 ? null : "Enter a valid rate." },
+        { key: "reason", label: "Why change it?", type: "textarea", required: true, validation: value => reasonCheck(String(value)) },
+      ],
+      submitText: "Send for approval",
+      aside: values => <><h3>What the approver sees</h3><SideSlip title={item.name} sub="Price per night" lines={[
+        { label: "Now", value: peso(item.base_rate) }, { label: "Proposed", note: String(values.reason).trim() || undefined, value: values.rate === "" ? "No price yet" : peso(Number(values.rate)), hot: true },
+      ]} /></>,
     });
-    const amount = Number(rate);
-    if (rate == null || rate.trim() === "") return;
-    const reason = await dialogs.askPrompt({
-      title: "Reason for the rate change",
-      message: "Audited with the proposal and shown to whoever reviews it.",
-      label: "Reason",
-      inputType: "text",
-      required: true,
-      validation: reasonCheck,
-    });
-    if (reason == null || reason.trim() === "") return;
+    if (!data) return;
+    const amount = Number(data.rate), reason = String(data.reason);
     const response = await fetchPublic(`/api/catalog/room-types/${item.id}/rate-proposal`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -438,7 +440,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
   };
 
   const archiveType = async (item: RoomType) => {
-    const reason = await dialogs.askPrompt({ title: `Archive ${item.name}`, message: "This removes the type from future booking choices while preserving its history. Reassign or retire active physical rooms and resolve upcoming commitments first.", label: "Reason for archiving", required: true, inputType: "text", validation: reasonCheck });
+    const reason = await dialogs.askPrompt({ title: `Archive ${item.name}?`, message: "Guests can no longer book it. Its history stays. Move its rooms and its coming bookings first.", aside: value => <><h3>The room type after this</h3><SideTicket to={item.name} level="Archived" tone="bad" text={value} empty="Your reason shows here" /></>, label: "Reason", submitText: "Archive room type", variant: "danger", required: true, multiline: true, rows: 3, validation: reasonCheck });
     if (!reason?.trim()) return;
     try {
       const response = await fetchPublic(`/api/catalog/room-types/${item.id}/archive`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version: item.version, reason: reason.trim() }) });
@@ -450,12 +452,14 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
 
   const reviewProposal = async (item: RoomType, proposal: Proposal, decision: "approve" | "reject") => {
     const reason = await dialogs.askPrompt({
-      title: decision === "approve" ? "Approve rate proposal" : "Reject rate proposal",
-      message: `${item.name}: ${peso(item.base_rate)} → ${peso(proposal.proposed_rate)} per night. Badge color: ${colorName(item.badge_color_key)}`
-        + (decision === "approve" && !item.active ? `. Approving sets the rate and publishes the room type with its ${colorName(item.badge_color_key)} badge in one step.` : "")
-        + ` Proposed: “${proposal.reason}”`,
-      label: "Decision reason",
-      inputType: "text",
+      title: decision === "approve" ? "Approve this price?" : "Reject this price?",
+      message: `Why it was proposed: “${proposal.reason}”`
+        + (decision === "approve" && !item.active ? ` Approving sets the rate and publishes the room type with its ${colorName(item.badge_color_key)} badge.` : ""),
+      label: "Your reason",
+      multiline: true, rows: 3,
+      submitText: decision === "approve" ? "Approve price" : "Reject price",
+      variant: decision === "approve" ? "default" : "danger",
+      aside: () => <><h3>Price per night</h3><SideSlip title={item.name} sub={`Badge color: ${colorName(item.badge_color_key)}`} lines={[{ label: "Now", value: peso(item.base_rate) }, { label: decision === "approve" ? "New price" : "Rejected", value: peso(proposal.proposed_rate), hot: true }]} /></>,
       required: true,
       validation: reasonCheck,
     });
@@ -566,12 +570,21 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {preview && (
         <Modal isOpen onClose={() => setPreview(null)} title={preview.name}
           description={`Rooms & suites · up to ${preview.max_guests} guest${preview.max_guests !== 1 ? "s" : ""}`}
-          size="full" headerVariant="branded" className="room-details-modal"
-          footer={<span className="rd-foot-rate"><small>Nightly base rate</small><strong>{peso(preview.base_rate)}</strong></span>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          size="full" className="room-details-modal"
+          aside={<>
+            <h3>Nightly base rate</h3>
+            <p className="modal-aside-value">{peso(preview.base_rate)}</p>
+            <p data-tone={preview.active ? "ok" : "warn"}>{preview.active ? "Guests can see this room type" : "Draft, not visible to guests"}</p>
+            <ModalRows rows={[
+              ["Rooms of this type", preview.physicalRooms ?? 0],
+              ["In service", preview.activeRooms ?? 0],
+              pendingOf(preview) && ["New rate", "Waiting for approval"],
+            ]} />
+          </>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           {!preview.active && <strong className="rd-draft-banner">DRAFT — not visible to guests{pendingOf(preview) ? " (rate approval pending)" : ""}</strong>}
           <RoomTypeDetailsBody
             room={previewRoom(preview)}
-            note={<p className="rd-note">{preview.physicalRooms ?? 0} physical room{(preview.physicalRooms ?? 0) !== 1 ? "s" : ""} back this type · {preview.activeRooms ?? 0} in service</p>}
+            note={null}
             rateLine={null}
           />
         </Modal>
@@ -580,7 +593,15 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {planType && (
         <Modal isOpen onClose={() => { setPlanType(null); setPlans(null); setPlanDraft(null); }} title={`Rate plans — ${planType.name}`}
           description={`Dated overlays on the ${peso(planType.base_rate)} base rate: weekends, seasons, holidays. A live plan prices future bookings only — confirmed bookings keep their agreed rates. When plans overlap, the narrowest date range wins.`}
-          size="lg" headerVariant="branded" footer={plans && <div className="form-actions">{planDraft ? <><button type="button" className="btn btn-soft" onClick={() => setPlanDraft(null)}>Cancel</button><button type="button" className="btn btn-accent" onClick={proposePlan} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Send for approval</button></> : canPropose ? <button type="button" className="btn btn-soft" onClick={() => setPlanDraft(emptyPlanDraft())}><Plus size={15}/> Propose rate plan</button> : <button type="button" className="btn btn-soft" onClick={() => { setPlanType(null); setPlans(null); }}>Close</button>}</div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          aside={planDraft && <>
+            <h3>What the approver sees</h3>
+            <SideSlip title={planDraft.name.trim() || "New rate plan"} sub={`${planDraft.startDate} to ${planDraft.endDate}`} lines={[
+              { label: "Base rate", value: peso(planType.base_rate) },
+              { label: "Plan rate", note: planDraft.days.length === 7 ? "Every night" : planDraft.days.join(", ") || "Choose the days", value: planDraft.nightlyRate ? peso(planDraft.nightlyRate) : "Not set", hot: true },
+            ]} />
+            <p>Bookings already confirmed keep their price.</p>
+          </>}
+          size="lg" footer={plans && <div className="form-actions">{planDraft ? <><button type="button" className="btn btn-soft" onClick={() => setPlanDraft(null)}>Cancel</button><button type="button" className="btn btn-accent" onClick={proposePlan} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Send for approval</button></> : canPropose ? <button type="button" className="btn btn-soft" onClick={() => setPlanDraft(emptyPlanDraft())}><Plus size={15}/> Propose rate plan</button> : <button type="button" className="btn btn-soft" onClick={() => { setPlanType(null); setPlans(null); }}>Close</button>}</div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           {plans == null ? (
             <div className="empty"><Loader2 className="spin"/><h3>Loading rate plans…</h3></div>
           ) : (
@@ -662,7 +683,7 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
       {photoType && photoDraft != null && (
         <Modal isOpen onClose={closePhotos} title={`Manage photos — ${photoType.name}`}
           description="The first photo is the cover guests see. Reorder, set a new cover, add by URL or upload."
-          size="lg" headerVariant="branded" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={closePhotos}>Cancel</button><button type="button" className="btn btn-accent" onClick={savePhotos} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Save photos</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          size="lg" footer={<div className="form-actions"><button type="button" className="btn btn-soft" onClick={closePhotos}>Cancel</button><button type="button" className="btn btn-accent" onClick={savePhotos} disabled={busy}>{busy ? <Loader2 className="spin" size={15}/> : null} Save photos</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           <div className="form-dialog">
             <div className="form-field">
               <div className="form-field-wrapper">
@@ -690,7 +711,13 @@ export default function RoomCatalogPanel({ role }: { role: Role }) {
             : canPropose
               ? "New room types start inactive. As Manager, your rate goes to Owner/Admin for approval before the type can go live."
               : "Create a guest-facing room type. It appears on Find a Room once active."}
-          size="lg" headerVariant="branded" footer={<div className="form-actions">{editing && canPropose && <button type="button" className="btn btn-soft" onClick={() => void proposeRate(editing)}>Propose new rate…</button>}<button type="button" className="btn btn-soft" onClick={closeEditor}>Cancel</button><button type="button" className="btn btn-accent" onClick={save} disabled={busy || (!editing && uploading)}>{busy ? <Loader2 className="spin" size={15}/> : null} {editing ? "Save changes" : "Create room type"}</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
+          aside={<>
+            <h3>What guests see</h3>
+            <p className="modal-aside-value modal-aside-name">{draft.name.trim() || "New room type"}</p>
+            <ModalRows rows={[["A night", draft.baseRate ? peso(draft.baseRate) : "Not set"], ["Guests", `Up to ${draft.maxGuests || "?"}`], draft.beds.trim() && ["Beds", draft.beds.trim()], draft.sizeSqm && ["Size", `${draft.sizeSqm} sqm`]]} />
+            <p>{draft.active ? "Guests can book this type." : "Hidden from guests until it is published."}</p>
+          </>}
+          size="lg" footer={<div className="form-actions">{editing && canPropose && <button type="button" className="btn btn-soft" onClick={() => void proposeRate(editing)}>Propose new rate…</button>}<button type="button" className="btn btn-soft" onClick={closeEditor}>Cancel</button><button type="button" className="btn btn-accent" onClick={save} disabled={busy || (!editing && uploading)}>{busy ? <Loader2 className="spin" size={15}/> : null} {editing ? "Save changes" : "Create room type"}</button></div>}>{dialogError && <p className="booking-error" role="alert">{dialogError}</p>}
           <div className="form-dialog">
             {!editing && (
               <div className="form-field">

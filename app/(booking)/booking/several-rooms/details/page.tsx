@@ -61,7 +61,7 @@ export default async function SeveralRoomsDetailsPage({ searchParams }: { search
     breadcrumb={[{ label: "Your rooms", href: choosePath }, { label: "Guest details", current: true }]}>
     <section id="guest-details" className="booking-stage customer-booking-stage-inner">
       <GuestDetailsForm key={draftScope} draftScope={draftScope} draftExpiresAt={session?.sessionExpiresAt} verifyEmail={!session}
-        holdToken={held?.[0].token} roomType={summary} checkIn={stay.checkIn} checkOut={stay.checkOut}
+        holdToken={held?.[0].token} holdExpiresAt={held?.[0].expires_at} roomType={summary} checkIn={stay.checkIn} checkOut={stay.checkOut}
         guests={rooms.reduce((sum, room) => sum + room.guests, 0)} checkInFrom={displayTime(policy.checkInTime)} {...form}
         preArrival={preArrival} depositPolicy={depositPolicy}
         initialPromo={sameRooms ? promo : null} recheckPromo={sameRooms ? undefined : promo?.code}

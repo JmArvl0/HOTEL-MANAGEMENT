@@ -22,6 +22,7 @@ import { ReservationActions } from "@/components/customer/reservation-actions";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import LoyaltyRedemptionSelector from "@/components/booking/loyalty-redemption-selector";
 import { Modal } from "@/components/ui/Modal";
+import { SideSlip } from "@/components/ui/modal-parts";
 import {
   FLEET_RIDE_STATUS_LABELS, SERVICE_TYPE_LABELS, TRANSPORTATION_STATUS_LABELS, isAssignmentVisible, isTerminalStatus, reservationTransportationHref,
   type CustomerTransportationRequest,
@@ -526,7 +527,14 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
         title="Refund Policy & Eligibility"
         description={`Reservation ${data.confirmationNumber} · ${data.roomType}`}
         size="md"
-        headerVariant="branded"
+        aside={<>
+          <h3>Reservation financial breakdown</h3>
+          <SideSlip title={data.confirmationNumber} sub={data.roomType} lines={[
+            { label: "Original stay total", value: formatPeso(money.stayTotal) },
+            { label: "Original payments", value: collected == null ? "Unavailable" : formatPeso(collected) },
+            { label: "Balance outstanding", value: balanceText },
+          ]} total={["Eligible refund due", formatPeso(0)]} />
+        </>}
         portal={true}
         footer={
           <div className="prompt-actions">
@@ -587,28 +595,6 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
               </div>
             </div>
           )}
-
-          <div className="crd-refund-summary-box">
-            <div className="crd-refund-summary-head">Reservation financial breakdown</div>
-            <div className="crd-refund-summary-grid">
-              <div className="crd-refund-summary-item">
-                <span>Original stay total</span>
-                <strong>{formatPeso(money.stayTotal)}</strong>
-              </div>
-              <div className="crd-refund-summary-item">
-                <span>Original payments</span>
-                <strong>{collected == null ? "Unavailable" : formatPeso(collected)}</strong>
-              </div>
-              <div className="crd-refund-summary-item">
-                <span>Balance outstanding</span>
-                <strong>{balanceText}</strong>
-              </div>
-              <div className="crd-refund-summary-item">
-                <span>Eligible refund due</span>
-                <strong className="highlight-zero">{formatPeso(0)}</strong>
-              </div>
-            </div>
-          </div>
 
           <div className="crd-refund-policy-section">
             <h4>Booking cancellation policy rules</h4>

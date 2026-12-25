@@ -191,3 +191,9 @@
   .app-shell .guest-profile-content .btn.guest-edit { min-height: 44px; }
   .guest-stay-action .guest-open-booking { flex: 1 1 100%; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .guest-loyalty,
+  .guest-stay-room span
+) { font-size: 15px; }

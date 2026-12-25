@@ -53,3 +53,11 @@
   .hd-review { animation: hd-reveal 140ms ease-out; }
   @keyframes hd-reveal { from { opacity: .78; transform: translateY(2px); } }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hd-summary .ap-values dt, .hd-summary .ap-compare dt
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hd-summary .ap-values dd
+) { font-size: 16px; }

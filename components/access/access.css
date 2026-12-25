@@ -95,6 +95,8 @@
 .ax-form [role=alert] { color: var(--task-red,var(--task-fg)); font-weight: 600; }
 .ax-impact { align-items: flex-start; background: var(--task-soft); }
 .ax-impact svg { margin-top: 2px; }
+.ax-left { background: color-mix(in srgb, #d97706 14%, transparent); }
+.ax-left ul { margin: 4px 0 0; padding-left: 18px; }
 @container staff-inbox (max-width: 1060px) {
   .ax .si-tools .ax-toggle { display: inline-flex; }
   #ax-filters { order: 4; flex-basis: 100%; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); }
@@ -154,11 +156,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .ax .ax-views button { transition: color .14s ease, box-shadow .14s ease; }
 }
-.app-shell.haven-modal-portal .dialog.ax-dialog .modal-header {
-  background: var(--task-paper); color: var(--task-fg); border-color: var(--task-line);
-}
-.app-shell.haven-modal-portal .ax-dialog .modal-header .modal-title { color: var(--task-fg); }
-.app-shell.haven-modal-portal .ax-dialog .modal-header .modal-description { color: var(--task-muted); overflow-wrap: anywhere; }
-.app-shell.haven-modal-portal .ax-dialog .modal-header .modal-close { color: var(--task-fg); background: var(--task-soft); border-color: var(--task-line); }
-.ax-dialog { color-scheme: dark; }
-.theme-light .ax-dialog { color-scheme: light; }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .ax-form, .ax-form fieldset, .ax-form label
+) { font-size: 16px; }

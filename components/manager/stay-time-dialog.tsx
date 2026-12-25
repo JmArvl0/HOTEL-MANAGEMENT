@@ -3,8 +3,8 @@
 // The server quote decides the normal time, the fee, who may approve and whether the room is free.
 // This form only shows it, records the guest's answer, and sends the choice back to be checked again.
 import { useEffect, useRef, useState } from "react";
-import { Check, Send } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
 import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import {
@@ -107,57 +107,62 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
   }
 
   const fee = quote?.fee;
+  const usable = quote && !blocker ? quote : null;
+  const feeText = !usable ? "" : due
+    ? `${fee?.mode === "percent" ? `${fee.percent}% of the ${early ? "first" : "last"} night's rate of ${pesoExact(fee.nightlyRate)}, after any promotion. VAT and service charge are already included.`
+      : fee?.mode === "per_hour" ? `${pesoExact(fee.unitAmount)} for each hour or part of an hour, ${fee.quantity} ${fee.quantity === 1 ? "hour" : "hours"}.` : "One flat fee."} ${
+      usable.postToBill ? early ? "It goes on the bill when the guest checks in early." : "It goes on the bill when approved." : "It is recorded only. It is not added to the bill."}`
+    : usable.feeState === "not_set" ? "The hotel has not set a fee rule for this. Nothing will be charged."
+    : usable.feeState === "no_rate" ? "The fee could not be calculated because this booking has no saved nightly rate. Nothing will be charged, and a Manager must review it."
+    : "Nothing will be charged for this time.";
   return <Modal isOpen onClose={busy ? () => {} : onClose} title={title}
-    description={early ? "Let the guest into the room before the normal check-in time." : "Let the guest keep the room after the normal checkout time. For extra nights, use Extend stay."}
-    size="lg" headerVariant="branded" className="stay-extension-dialog stay-time-dialog" footer={<div className="arrival-footer">
-      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>
-        {direct ? <Check size={15} aria-hidden="true" /> : <Send size={15} aria-hidden="true" />} {busy ? "Saving…" : action}
-      </button>
-    </div>}>
-    {error && <p className="arrival-error" role="alert">{error}</p>}
-    {!base && !error && <p role="status">Checking the hotel times…</p>}
-    {base && <>
-      <dl className="arrival-facts">
-        <div><dt>Normal {early ? "check-in" : "checkout"}</dt><dd>{clockLabel(base.standardTime)}, {formatStayDate(base.date)}</dd></div>
-        <div><dt>Room</dt><dd>{base.roomNumber ?? "Not assigned"}</dd></div>
-        <div><dt>Front Desk can approve</dt><dd>{base.frontDeskMinutes === null ? "Not set, so it goes to a Manager"
-          : base.frontDeskMinutes === 0 ? "None, so it goes to a Manager"
-          : `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`}</dd></div>
-      </dl>
-      <label className="arrival-field">{early ? "Arrival time" : "New checkout time"}
-        <input type="time" value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
-      </label>
-      {time && !quote && !error && <p role="status">Checking the room and fee…</p>}
-      {blocker && <p className="arrival-error" role="alert">{STAY_TIME_ERRORS[blocker] ?? "This time cannot be used. Choose another time."}</p>}
-      {quote && !blocker && <>
-        <p className="arrival-summary" role="status">
-          <span>{stayTimeLength(quote.minutes ?? 0)} {early ? "early" : "late"}. The room is available.</span>
-          <span className={`arrival-chip${direct ? " ok" : " warn"}`}>{approver === "front_desk" ? "Within your limit" : `Needs ${stayTimeRole(approver)} approval`}</span>
-        </p>
-        {quote.feeState === "not_set" && <p className="arrival-notice warn">The hotel has not set a fee rule for this. Nothing will be charged.</p>}
-        {quote.feeState === "no_rate" && <p className="arrival-notice warn">The fee could not be calculated because this booking has no saved nightly rate. Nothing will be charged, and a Manager must review it.</p>}
-        {quote.feeState === "not_due" && <p className="arrival-notice">No fee for this time.</p>}
-        {due && <fieldset className="stay-time-fee" disabled={busy}>
-          <legend>Tell the guest: {fee?.name ?? title} is {pesoExact(quote.feeAmount)}</legend>
-          <p>{fee?.mode === "percent" ? `${fee.percent}% of the ${early ? "first" : "last"} night's rate of ${pesoExact(fee.nightlyRate)}, after any promotion. VAT and service charge are already included.`
-            : fee?.mode === "per_hour" ? `${pesoExact(fee.unitAmount)} for each hour or part of an hour, ${fee.quantity} ${fee.quantity === 1 ? "hour" : "hours"}.` : "One flat fee."}
-            {" "}{quote.postToBill ? early ? "It goes on the bill when the guest checks in early." : "It goes on the bill when approved." : "It is recorded only. It is not added to the bill."}</p>
-          {([["agreed", "Guest agreed to the fee"], ["waiver", "Ask to waive the fee"], ["declined", "Guest declined the fee"]] as [Answer, string][]).map(([value, text]) =>
-            <label key={value}><input type="radio" name="stay-time-answer" checked={answer === value} onChange={() => setAnswer(value)} />{text}</label>)}
-          {waiving && <>
-            <label className="arrival-field">How much to waive (%)<input inputMode="decimal" value={waivePercent} onChange={event => { setWaivePercent(event.target.value); setRestAgreed(false); }} aria-invalid={!shareValid} required /></label>
-            {shareValid && rest > 0 && <label><input type="checkbox" checked={restAgreed} onChange={event => setRestAgreed(event.target.checked)} />Guest agreed to pay the remaining {pesoExact(rest)}</label>}
-            <label className="arrival-field">Why waive the fee?<input value={waiverReason} onChange={event => setWaiverReason(event.target.value)} maxLength={500} required /></label>
-          </>}
-        </fieldset>}
-        <label className="arrival-field">Reason<textarea rows={2} value={reason} onChange={event => setReason(event.target.value)} minLength={3} maxLength={500} disabled={busy} required /></label>
+    description={early ? "Let the guest into the room before the normal check-in time." : "Let the guest keep the room longer on the same day. For extra nights, use Extend stay."}
+    className="stay-time-dialog" aside={<div className="modal-stack">
+      {!base ? <p role="status">{error ? "The hotel times could not be checked." : "Checking the hotel times…"}</p> : <>
+        <h3>{usable ? `${stayTimeLength(usable.minutes ?? 0)} ${early ? "early" : "late"}, ${early ? "from" : "until"} ${clockLabel(time)}` : `Normal ${early ? "check-in" : "checkout"}`}</h3>
+        <p className="modal-aside-value">{usable ? due ? pesoExact(usable.feeAmount) : "No fee" : clockLabel(base.standardTime)}</p>
+        <p>{usable ? feeText : <>{formatStayDate(base.date)}, {base.roomNumber ? `Room ${base.roomNumber}` : "no room yet"}</>}</p>
+        <ModalRows rows={[
+          usable && [`Normal ${early ? "check-in" : "checkout"}`, `${clockLabel(base.standardTime)}, ${formatStayDate(base.date)}`],
+          usable && ["Room", base.roomNumber ?? "Not assigned"],
+          ["You can approve", base.frontDeskMinutes === null ? "Not set, so it goes to a Manager"
+            : base.frontDeskMinutes === 0 ? "None, so it goes to a Manager"
+            : `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`],
+        ]} />
       </>}
-      {base.history.length > 0 && <section aria-label="Earlier requests"><h3>Earlier requests</h3>
-        <ul className="stay-time-history">{base.history.map(item => <li key={item.id}>
-          <b>{formatHotelDateTime(item.requestedFor)}</b> · {statusLabel[item.status]}{item.decidedRole ? ` by ${stayTimeRole(item.decidedRole)}` : ""}
-          {item.status !== "declined" && ` · ${feeOutcomeLabel[item.feeOutcome]}`}{item.feeAmount > 0 && ` (${pesoExact(item.feeAmount)}${Number(item.waivedAmount) > 0 ? `, ${pesoExact(item.waivedAmount)} waived` : ""}${item.feeHeld ? ", waiting for a Manager" : item.charged ? ", on the bill" : ""})`}
-        </li>)}</ul></section>}
-    </>}
-    {!base && error && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}
+    </div>} footer={<div className="prompt-actions">
+      <button type="button" className="btn btn-soft" onClick={onClose} disabled={busy}>Cancel</button>
+      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>{busy ? "Saving…" : action}</button>
+    </div>}>
+    <div className="modal-stack">
+      {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
+      {base && <>
+        <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
+          <input type="time" value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
+        </label>
+        {time && !quote && !error && <p role="status">Checking the room and fee…</p>}
+        {blocker && <ModalNote tone="bad" role="alert">{STAY_TIME_ERRORS[blocker] ?? "This time cannot be used. Choose another time."}</ModalNote>}
+        {usable && <ModalNote title={direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`} tone={direct ? "ok" : "warn"} role="status">The room is available.</ModalNote>}
+        {usable && <>
+          {due && <fieldset className="stay-time-fee" disabled={busy}>
+            <legend>What did the guest say about the {pesoExact(usable.feeAmount)} fee?</legend>
+            {([["agreed", "Guest agreed to the fee"], ["waiver", "Ask to waive the fee"], ["declined", "Guest declined the fee"]] as [Answer, string][]).map(([value, text]) =>
+              <label key={value}><input type="radio" name="stay-time-answer" checked={answer === value} onChange={() => setAnswer(value)} />{text}</label>)}
+            {waiving && <>
+              <label className="modal-field">How much to waive (%)<input type="text" inputMode="decimal" value={waivePercent} onChange={event => { setWaivePercent(event.target.value); setRestAgreed(false); }} aria-invalid={!shareValid} required /></label>
+              {shareValid && rest > 0 && <label><input type="checkbox" checked={restAgreed} onChange={event => setRestAgreed(event.target.checked)} />Guest agreed to pay the remaining {pesoExact(rest)}</label>}
+              <label className="modal-field">Why waive the fee?<input type="text" value={waiverReason} onChange={event => setWaiverReason(event.target.value)} maxLength={500} required /></label>
+            </>}
+          </fieldset>}
+          <label className="modal-field">Reason<textarea rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="Example: Late flight" minLength={3} maxLength={500} disabled={busy} required /></label>
+        </>}
+        {base.history.length > 0 && <details className="modal-more"><summary>Earlier requests ({base.history.length})</summary>
+          <ul className="stay-time-history">{base.history.map(item => <li key={item.id}>
+            <b>{formatHotelDateTime(item.requestedFor)}</b> · {statusLabel[item.status]}{item.decidedRole ? ` by ${stayTimeRole(item.decidedRole)}` : ""}
+            {item.status !== "declined" && ` · ${feeOutcomeLabel[item.feeOutcome]}`}{item.feeAmount > 0 && ` (${pesoExact(item.feeAmount)}${Number(item.waivedAmount) > 0 ? `, ${pesoExact(item.waivedAmount)} waived` : ""}${item.feeHeld ? ", waiting for a Manager" : item.charged ? ", on the bill" : ""})`}
+          </li>)}</ul></details>}
+      </>}
+      {!base && error && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}
+    </div>
   </Modal>;
 }

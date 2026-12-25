@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRight, BedDouble, Check, ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RoomPhotoFigure, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
+import { ModalRows } from "@/components/ui/modal-parts";
 import { formatPeso } from "@/lib/format";
 import { roomPhotosFor } from "@/lib/room-images";
 import type { RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
@@ -14,7 +15,7 @@ import { stayBlockMessage } from "@/lib/stay-rules";
 /** Shared room-type presentation: photo carousel, facts, description, amenities.
  *  Used by the guest "View details" overlay and the staff catalog preview.
  *  Summary rooms (no `availableUnits`) show catalog copy instead of date-dependent notes. */
-export function RoomTypeDetailsBody({ room, note, rateLine }: { room: AvailableRoomType | RoomTypeSummary; note?: ReactNode; rateLine?: ReactNode }) {
+export function RoomTypeDetailsBody({ room, note, rateLine, facts = true }: { room: AvailableRoomType | RoomTypeSummary; note?: ReactNode; rateLine?: ReactNode; /** False when the facts already show beside the photos. */ facts?: boolean }) {
   const [pos, setPos] = useState(0);
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [errored, setErrored] = useState<ReadonlySet<string>>(new Set());
@@ -78,11 +79,11 @@ export function RoomTypeDetailsBody({ room, note, rateLine }: { room: AvailableR
           ))}
         </div>
       )}
-      <ul className="rd-facts">
+      {facts && <ul className="rd-facts">
         <li><Users size={14} aria-hidden="true" /> Up to {room.maxGuests} guest{room.maxGuests !== 1 ? "s" : ""}</li>
         <li><BedDouble size={14} aria-hidden="true" /> {room.beds}</li>
         {room.sizeSqm ? <li>{room.sizeSqm} m²</li> : null}
-      </ul>
+      </ul>}
       {note !== undefined ? note : <p className="rd-note">{"stayBlock" in room && room.stayBlock ? stayBlockMessage(room.stayBlock) : "availableUnits" in room ? `${room.availableUnits} room${room.availableUnits !== 1 ? "s" : ""} available for your dates` : "Choose your dates to see live availability"}</p>}
       <p className="rd-description">{room.description}</p>
       <h3 className="rd-heading">What this room includes</h3>
@@ -118,13 +119,25 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
       <span className="rd-foot-rate">
         <small>{priced ? "Estimated stay total" : "Nightly base rate"}</small>
         <strong>{formatPeso(priced ? room.subtotal : room.nightlyRate)}</strong>
-        <RoomPriceTerms terms={priceTerms} />
       </span>
       {priced && room.stayBlock ? <p className="room-stay-rule">{stayBlockMessage(room.stayBlock)}</p> : <Link href={bookHref} className="btn btn-accent" onClick={() => setOpen(false)}>
         {priced ? "Book this room" : "Choose your dates"} <ArrowRight size={16} aria-hidden="true" />
       </Link>}
     </>
   );
+
+  const aside = <>
+    <h3>{priced ? "Your stay" : "Nightly base rate"}</h3>
+    <p className="modal-aside-value">{formatPeso(priced ? room.subtotal : room.nightlyRate)}</p>
+    <p>{priced ? `${room.nights} night${room.nights !== 1 ? "s" : ""}, ${formatPeso(room.nightlyRate)} a night` : "Choose dates for your total"}</p>
+    <ModalRows rows={[
+      ["Guests", `Up to ${room.maxGuests}`],
+      ["Beds", room.beds],
+      room.sizeSqm ? ["Size", `${room.sizeSqm} m²`] : null,
+      priced && ["Rooms left", room.availableUnits],
+    ]} />
+    {priceTerms && <div className="rd-aside-terms"><RoomPriceTerms terms={priceTerms} /></div>}
+  </>;
 
   return (
     <>
@@ -137,12 +150,12 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
         title={room.name}
         description={`Rooms & suites · ${priced ? `${room.nights} night${room.nights !== 1 ? "s" : ""} · ` : ""}up to ${room.maxGuests} guest${room.maxGuests !== 1 ? "s" : ""}`}
         size="full"
-        headerVariant="branded"
         className="room-details-modal"
+        aside={aside}
         footer={footer}
         portal
       >
-        <RoomTypeDetailsBody room={room} />
+        <RoomTypeDetailsBody room={room} facts={false} rateLine={null} />
       </Modal>
     </>
   );

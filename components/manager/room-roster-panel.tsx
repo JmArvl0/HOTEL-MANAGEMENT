@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { normalizeAmenities, resolveRoomAmenities, hasConflictingAmenities, type RoomAmenitySet } from "@/lib/room-amenities";
+import { ModalRows, SideRoom } from "@/components/ui/modal-parts";
 
 // Configuration-only roster for physical rooms. Occupancy, housekeeping, and
 // maintenance state belong to their own workflows and are shown read-only —
@@ -169,7 +170,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
         loading && !rooms.length ? <div role="status" aria-label="Loading rooms"><HavenSkeletonCard hasHeader/></div> :
         <RoomsView rows={rooms} configure={openEditor} add={selectable.length && !loading ? openCreate : undefined}
           refresh={loading ? undefined : load} openTypes={onOpenTypes}/>
-      ) : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl" headerVariant="branded"
+      ) : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl"
         description="Configuration only — occupancy, housekeeping, and maintenance state are owned by their workflows and shown here read-only."
         footer={<div className="room-roster-foot">
           <button type="button" className="btn btn-accent" onClick={openCreate} disabled={loading || selectable.length === 0}><Plus size={15}/> Add physical room</button>
@@ -214,7 +215,13 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
       <ToastStack controller={feedback} />
 
       {draft && (
-        <Modal isOpen onClose={() => { if (!busy) closeEditor(); }} size="lg" headerVariant="branded"
+        <Modal isOpen onClose={() => { if (!busy) closeEditor(); }} size="lg"
+          aside={<>
+            <h3>The room after this</h3>
+            <SideRoom top="Room" room={draft.number.trim()} line={draft.type} status={draft.active ? "Can be sold" : "Not for sale"} tone={draft.active ? "ok" : "bad"} />
+            <ModalRows rows={[["Floor", draft.floor || "Not set"], draft.wing.trim() && ["Wing", draft.wing.trim()], draft.designation.trim() && ["Designation", draft.designation.trim()],
+              ["Amenities", amenityView?.effective.length ?? 0]]} />
+          </>}
           title={reviewing ? "Review room " + draft.number : editing ? `Edit Room ${editing.number}` : "Add physical room"}
           description={reviewing ? "Confirm the configuration before saving." : editing
             ? "Floor, wing, designation, room type, and the administrative switch. Room number is fixed."

@@ -11,11 +11,15 @@ const folio = { id: "I-1", reservationId: "R-9", guest: "Ivy Chua", room: "412",
 const empty: OwnerMoney = { at: "2026-12-23T01:15:00Z", today: "2026-12-23", folios: [], drawers: [], openDrawers: [], records: [], unsent: [], online: [], days: [], payments: [], totals: { received: 0, refunded: 0, net: 0 }, checks: [], documents: [], fees: [], limit: { amount: 5000, version: 4 } };
 const full: OwnerMoney = { ...empty, records: [refund, back], folios: [folio, { ...folio, id: "I-2", guest: "Kai Ocampo", when: "upcoming", due: 12000 } as Folio], days: [{ date: "2026-12-20", received: 58400, refunded: 0, rooms: null }], fees: [{ code: "LATE", name: "Late checkout", unit_amount: 800, active: true, version: 2 }] };
 
+const cover = { primaryId: "M-1", backupId: "M-2", version: 5, candidates: [{ id: "M-1", name: "Mia Reyes" }, { id: "M-3", name: "Leo Cruz" }] };
+
 let money: OwnerMoney, readFails: boolean, saveFails: boolean, sent: { url: string; method: string; body: Record<string, unknown> }[];
 beforeEach(() => {
   money = full; readFails = false; saveFails = false; sent = [];
   vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (init?.body) { sent.push({ url: String(input), method: init.method ?? "", body: JSON.parse(String(init.body)) }); return saveFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: { ok: true } }); }
+    if (init?.body) { sent.push({ url: String(input), method: init.method ?? "", body: JSON.parse(String(init.body)) }); if (String(input).includes("coverage")) return Response.json({ data: { ...cover, backupId: "M-3" } }); return saveFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: { ok: true } }); }
+    if (String(input).includes("coverage")) return Response.json({ data: cover });
+    if (String(input).includes("stay-time")) return Response.json({ error: "down" }, { status: 503 });
     return readFails ? Response.json({ error: "down" }, { status: 503 }) : Response.json({ data: money });
   }));
 });
@@ -49,11 +53,15 @@ it("keeps the entries and the same key when a save fails, even if the refresh fa
   saveFails = readFails = false; press("Save as returned"); await screen.findByText("Finance's answer is saved.");
   expect(sent[1].body).toEqual(sent[0].body);
 });
-it("shows a returned refund with no way to answer or send it again", async () => {
+it("sends a returned refund to Finance again with what was fixed", async () => {
   await open(); press(/^Paolo Rivera/);
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText("The account name does not match.")).toBeTruthy();
-  expect(dialog.queryByRole("radio")).toBeNull(); expect(dialog.queryByRole("button", { name: /Save|Send/ })).toBeNull();
+  expect(dialog.queryByRole("radio")).toBeNull();
+  press("Send to Finance again"); expect(dialog.getByRole("alert").textContent).toBe("Write what was fixed."); expect(sent).toHaveLength(0);
+  type("What was fixed?", " Corrected the account name "); money = { ...full, records: [refund, { ...back, state: "sent" }] };
+  press("Send to Finance again"); expect(await screen.findByText("The refund is with Finance again.")).toBeTruthy();
+  expect(sent).toEqual([{ url: "/api/owner/finance-handoffs/H-2/resend", method: "POST", body: { note: "Corrected the account name", idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } }]);
 });
 it("shows a figure that was not saved differently from zero and offers no file for it", async () => {
   await open(); press("Open Sunday, Dec 20");
@@ -65,6 +73,13 @@ it("changes the correction limit with the loaded version and a reason", async ()
   type("New limit", "0"); press("Save limit"); expect(screen.getByRole("alert").textContent).toBe("Write a short reason.");
   type("Why are you changing it?", "Pause corrections"); press("Save limit"); await screen.findByText("Limit saved.");
   expect(sent[0]).toEqual({ url: "/api/owner/correction-limit", method: "PUT", body: { limit: 0, reason: "Pause corrections", expectedVersion: 4 } });
+});
+it("replaces a day-close Manager whose account can no longer close the day", async () => {
+  render(<HavenMoney startAtRules />); press(await screen.findByRole("button", { name: "Change" }).then(() => "Change"));
+  expect(screen.getByText("Needs a new Manager")).toBeTruthy();
+  press("Save Managers"); expect(within(screen.getByRole("dialog")).getByRole("alert").textContent).toBe("Choose a backup Manager.");
+  type("Backup Manager", "M-3"); type("Why are you changing it?", "Ben left"); press("Save Managers"); await screen.findByText("Day-close Managers saved.");
+  expect(sent[0]).toEqual({ url: "/api/owner/operating-day-coverage", method: "PUT", body: { primaryId: "M-1", backupId: "M-3", reason: "Ben left", expectedVersion: 5 } });
 });
 it("saves a hotel fee against the version that was read", async () => {
   await open(); fireEvent.click(screen.getByRole("tab", { name: "Rules" })); press("Edit Late checkout"); type("Price", "900.50"); press("Save fee"); await screen.findByText("Fee saved.");

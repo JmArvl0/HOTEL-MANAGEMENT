@@ -206,7 +206,7 @@ export function HavenGovernance({ actorId, openDirectory }: { actorId: string; o
       <section className="si-box gv-detail" ref={detail} aria-labelledby="gv-subject">{panel(false)}</section>
     </div>
     <PrintTable summary={summary} />
-    {sheet && !task && <Modal isOpen onClose={() => setSheet(false)} title={heading} headerVariant="plain" className="staff-task-dialog ax-dialog gv-sheet">
+    {sheet && !task && <Modal isOpen onClose={() => setSheet(false)} title={heading} className="staff-task-dialog ax-dialog gv-sheet">
       <div className="si-workspace gv">{panel(true)}</div></Modal>}
     {task && <AccessDialog task={task} scope="admin" close={() => setTask(undefined)} saved={note => { setChosen(selection); refresh(note); }} />}
   </section>;

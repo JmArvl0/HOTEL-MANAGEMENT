@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, type ReactNode } from "react";
-import { Ban, Check, CreditCard, FlaskConical, LockKeyhole, Power, TriangleAlert } from "lucide-react";
+import { Ban, Check, CreditCard, FlaskConical, Power, TriangleAlert } from "lucide-react";
 import { XenditCheckout, XenditPaymentChoice } from "@/components/booking/xendit-checkout";
 import { Modal } from "@/components/ui/Modal";
 import { PastChanges, changeTime } from "@/components/ui/past-changes";
@@ -105,11 +105,11 @@ function Confirm({ on, close, save }: { on: boolean; close: () => void; save: (r
     setBusy(true); setError("");
     try { await save(reason.trim()); } catch (cause) { setError(userMessage(cause, "The change could not be confirmed. Close this and check the current state.")); setBusy(false); }
   }
-  return <Modal isOpen onClose={() => { if (!busy) close(); }} title={on ? "Turn off online payment?" : "Turn on online payment?"} description={on ? "It takes effect at once" : "Guests can book and pay online at once"} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) close(); }} title={on ? "Turn off online payment?" : "Turn on online payment?"} description={on ? "It takes effect at once" : "Guests can book and pay online at once"} className="staff-task-dialog ax-dialog hs-dialog"
+    aside={on ? <><h3>What this does</h3><Effects /></> : <><h3>After this</h3><p className="modal-aside-value">On</p><p data-tone="warn">Still in test mode. Guests can confirm a booking with a practice payment, and no real money arrives.</p></>}
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={close}>{on ? "Keep it on" : "Keep it off"}</button><button type="submit" form="payment-form" className="btn btn-accent" data-danger={on || undefined} disabled={busy}>{busy ? "Saving…" : on ? "Turn off" : "Turn on"}</button></div>}>
     <form id="payment-form" className="hs-form payment-form" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
       {error && <p className="payment-error" role="alert">{error}</p>}
-      {on ? <Effects /> : <p className="hs-note"><LockKeyhole size={16} aria-hidden /> Still in test mode. Guests can confirm a booking with a practice payment, and no real money arrives.</p>}
       <div className="hs-field"><label htmlFor="payment-reason">{on ? "Why are you turning it off?" : "Why are you turning it on?"}</label><textarea id="payment-reason" rows={3} maxLength={500} placeholder={on ? "Example: GCash test page is not opening" : "Example: test page is working again"} value={reason} aria-invalid={tried && bad || undefined} aria-describedby={tried && bad ? "payment-reason-error" : undefined} onChange={event => setReason(event.target.value)} />{tried && bad && <span id="payment-reason-error" role="alert">Write a short reason. It appears in past changes.</span>}</div>
     </form></Modal>;
 }

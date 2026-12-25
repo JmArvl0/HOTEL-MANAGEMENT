@@ -11,6 +11,7 @@ import { Activity, BedDouble, CalendarDays, Clock, ClipboardCheck, RefreshCw, Sp
 import { usePrefersReducedMotion } from "@/lib/motion/reduced-motion";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { Modal } from "@/components/ui";
+import { ModalAnswer, ModalNote } from "@/components/ui/modal-parts";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import PredictivePricingPanel from "@/components/manager/predictive-pricing-panel";
 import ForecastEvaluationPanel, { ForecastAccuracyPreview } from "@/components/manager/forecast-evaluation-panel";
@@ -122,16 +123,17 @@ const nightBasis = (day: OutlookDay) => day.confidence !== "standard" ? `Learned
       : `Learned from ${day.basisObservations} past nights. There are too few nights of the same kind to separate weekends yet.`;
 
 function ExplanationCard({ explanation, onClose }: { explanation: Explanation; onClose: () => void }) {
-  return (
-    <Modal isOpen onClose={onClose} className={styles.drawer} title="Gemini explanation" description="Read-only interpretation of HAVEN’s model output.">
-      <div className="ai-explanation">
-        <p>{explanation.explanation}</p>
-        <ul>{explanation.key_factors.map((factor) => <li key={factor}>{factor}</li>)}</ul>
-        <small>{explanation.data_quality_note}</small>
-        <footer>{AI_DISCLOSURE}</footer>
-      </div>
-    </Modal>
-  );
+  // The first sentence is the answer. A new sentence starts with a capital letter, so amounts and dates stay whole.
+  const [answer, ...details] = explanation.explanation.split(/(?<=[.!?])\s+(?=[A-Z])/);
+  return <Modal isOpen onClose={onClose} title="Why this forecast?" description="AI explanation. It cannot change records."
+    footer={<button type="button" className="btn btn-primary" onClick={onClose}>Close</button>}>
+    <div className="modal-stack">
+      <ModalAnswer label="In short" text value={answer}>{details.join(" ")}</ModalAnswer>
+      <ul className={styles.reasons}>{explanation.key_factors.map((factor) => <li key={factor}>{factor}</li>)}</ul>
+      <ModalNote>{explanation.data_quality_note}</ModalNote>
+      <p className={styles.eventEmpty}>{AI_DISCLOSURE}</p>
+    </div>
+  </Modal>;
 }
 
 export default function PredictiveInsightsPanel({ role, view, onViewChange, onOpenWork, onOpenCalendar }: {

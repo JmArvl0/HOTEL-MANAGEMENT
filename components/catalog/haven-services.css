@@ -99,7 +99,6 @@ html:not(.theme-light) .hs .hs-phone { border-color: #33435f; }
 .hs-diff strong { grid-column: 1 / -1; font-weight: 630; }
 .hs-diff :is(span, svg) { color: var(--task-muted); }
 .hs-diff b { font-weight: 600; }
-.app-shell.haven-modal-portal .staff-task-dialog.hs-dialog .modal-close { width: 44px; height: 44px; }
 
 .hs .toast-stack .toast-card .toast-action { min-height: 32px; margin: 2px 0 -6px; padding: 0 12px 0 0; font-size: 13px; color: var(--si-blue); }
 
@@ -159,3 +158,12 @@ html:not(.theme-light) .hs .hs-phone { border-color: #33435f; }
   .hs .toast-stack .toast-card :is(.toast-action, .toast-dismiss) { min-width: 44px; min-height: 44px; }
   .hs-form .hs-field > :is(input, select) { font-size: 16px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hs-form .hs-field,
+  .hs-form small
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hs-form
+) { font-size: 16px; }

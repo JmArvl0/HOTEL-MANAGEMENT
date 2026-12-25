@@ -6,14 +6,12 @@ import {useRef,useState} from "react";
 import type {NightAudit} from "@/lib/hotel-operations";
 import {hotelRequest,useHotelResource} from "./hotel-operations-client";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
-import {formatHotelDateTime} from "@/lib/format";
+import {formatHotelDateTime,formatStayDate} from "@/lib/format";
 import {cashMoney as formatPeso} from "@/lib/cash-shift-display";
 import {OperationsConfirm} from "./operations-confirm";
+import {ModalChange,ModalNote,ModalRows} from "@/components/ui/modal-parts";
+import {shiftDate} from "@/lib/analytics/types";
 import FinanceCloseHistory from "./finance-close-history";
-import OperatingDayCoverage from "@/components/owner/operating-day-coverage";
-import ManagerCorrectionLimit from "@/components/owner/manager-correction-limit";
-import StayTimeSettingsPanel from "@/components/owner/stay-time-settings";
-import FinanceHandoffsPanel from "@/components/owner/finance-handoffs-panel";
 
 // Plain-language close checks: what is wrong and who fixes it. Unknown codes fall back
 // to the code itself so a new server check is never hidden.
@@ -33,7 +31,7 @@ const CLOSE_CHECKS: Record<string, string> = {
 };
 const closeCheck = (code: string) => CLOSE_CHECKS[code] ?? code.replaceAll("_", " ").toLowerCase();
 // Role is imported separately to keep this panel free of server/database imports.
-export default function NightAuditPanel({role,onReservation,onCash,onFolios,readOnly=false}:{role:import("@/lib/types").Role;onReservation?:(id:string)=>void;onCash?:()=>void;onFolios?:()=>void;readOnly?:boolean}){
+export default function NightAuditPanel({role,onReservation,onCash,onFolios,onRules,readOnly=false}:{role:import("@/lib/types").Role;onReservation?:(id:string)=>void;onCash?:()=>void;onFolios?:()=>void;onRules?:()=>void;readOnly?:boolean}){
  const{data,error:loadError,loading,refresh}=useHotelResource<NightAudit>("/api/staff/night-audit");
  const[error,setError]=useState(""),[busy,setBusy]=useState(false),[reviewed,setReviewed]=useState(false),[activation,setActivation]=useState(false),[done,setDone]=useState("");
  const [confirm,setConfirm]=useState(false);
@@ -44,11 +42,10 @@ export default function NightAuditPanel({role,onReservation,onCash,onFolios,read
  async function activate(){if(!canManage||busy||data?.active)return;setBusy(true);setError("");try{await hotelRequest("/api/staff/operational-date",{});setActivation(false);await refresh();}catch(e){setError(userMessage((e as Error), "We couldn't confirm the update. Check the record before trying again."));}finally{setBusy(false);}}
  return <section className={`hotel-ops ops-audit${readOnly?" si-workspace":""}`}><header className="si-title"><h2>Operating day and night audit</h2>
  <button className="si-button" disabled={loading||busy} onClick={()=>{setReviewed(false);setConfirm(false);setActivation(false);void refresh();}}><RefreshCw size={15} aria-hidden="true"/>Refresh night audit</button></header>
- {confirm&&canManage&&data?.active&&<OperationsConfirm title={"Close "+data.businessDate+"?"} action="Confirm day close" cancel={()=>setConfirm(false)} confirm={()=>void close()}>
- <p>The closed record is permanent. The server will check for blockers again.</p>
- {data.metrics&&<p>Net receipts <strong>{formatPeso(data.metrics.netReceipts)}</strong> · Outstanding <strong>{formatPeso(data.metrics.outstanding)}</strong></p>}
- <strong>{data.warnings.length} carry-forward {data.warnings.length===1?"check":"checks"}</strong>
- {data.warnings.map((w,i)=><p key={i}>{closeCheck(w.code)}</p>)}
+ {confirm&&canManage&&data?.active&&<OperationsConfirm aside={<><h3>The hotel day after this</h3><ModalChange before={{label:"Now",value:formatStayDate(data.businessDate),text:"Open"}} after={{label:"After you close",value:formatStayDate(shiftDate(data.businessDate,1)),text:"Open"}}/></>} title="Close the hotel day?" action={"Close "+formatStayDate(data.businessDate)} cancel={()=>setConfirm(false)} confirm={()=>void close()}>
+ {data.metrics&&<ModalRows rows={[["Net receipts",formatPeso(data.metrics.netReceipts)],["Outstanding",formatPeso(data.metrics.outstanding)]]}/>}
+ {data.warnings.length>0&&<ModalNote tone="warn" title={data.warnings.length+" carry-forward "+(data.warnings.length===1?"check":"checks")}>{data.warnings.map((w,i)=><span className="modal-note-line" key={i}>{closeCheck(w.code)}</span>)}</ModalNote>}
+ <ModalNote title="You can’t undo this">The closed record is permanent. HAVEN checks for blockers again before it closes.</ModalNote>
  </OperationsConfirm>}{(error||loadError)&&<p role="alert">{error||loadError}</p>}{done&&<div className="ops-receipt" role="status"><strong><CircleCheck size={17} aria-hidden="true"/>{done}</strong>{!loading&&!loadError&&data?.active&&<p>Current operating day · {data.businessDate}</p>}</div>}{loadError?<p>Assessment unavailable. Refresh before taking action.</p>:loading?<p>Loading operating-day assessment…</p>:data?.active?<>
  <div className="ops-audit-summary">
    <div>
@@ -67,6 +64,6 @@ export default function NightAuditPanel({role,onReservation,onCash,onFolios,read
  {!readOnly&&role==="manager"&&data.canManage===false&&<p>Only the Owner or the assigned main and backup day-close Managers can close the day. Ask the Owner to assign you.</p>}{canManage&&<div className="ops-signoff"><label className="hotel-ops-check"><input type="checkbox" disabled={busy||!!data.blockers.length} checked={reviewed} onChange={e=>setReviewed(e.target.checked)} />I reviewed the assessment, ledger and carry-forward work.</label><button className="si-button primary" disabled={busy||!reviewed||data.blockers.length>0} onClick={()=>setConfirm(true)}>Close operating day</button></div>}
  {role==="owner"&&!readOnly ? <FinanceCloseHistory closes={data.recentCloses??[]} /> : role!=="front_desk"&&data.recentCloses?.length>0&&<><h3>Immutable close history</h3><ul className="hotel-ops-list">{data.recentCloses.map(c=><li key={c.business_date}><strong>{c.business_date} · Closed</strong><span>Booked accrual {c.snapshot.roomAccrual===null?"Unresolved":formatPeso(c.snapshot.roomAccrual)} · Receipts {formatPeso(c.snapshot.received)} · Refunds {formatPeso(c.snapshot.refunds)}</span><small>{formatHotelDateTime(c.closed_at)} PHT</small></li>)}</ul></>}
  </>:data?<><p>Operating-day tracking is not active. Existing real-time booking and security clocks continue normally.</p>{!readOnly&&role==="manager"&&data.canManage===false&&<p>Ask the Owner to assign you as a main or backup day-close Manager to start tracking.</p>}{canManage&&(activation?<><p>Start with the current hotel-local date. Historical records retain their original dates.</p><button className="btn btn-accent" disabled={busy} onClick={()=>void activate()}>Confirm tracking activation</button></>:<button className="btn btn-soft" onClick={()=>setActivation(true)}>Start operating-day tracking</button>)}</>:null}
- {role==="owner"&&!readOnly&&<><OperatingDayCoverage/><ManagerCorrectionLimit/><StayTimeSettingsPanel/><FinanceHandoffsPanel/></>}
+ {role==="owner"&&!readOnly&&onRules&&<div className="ops-signoff"><p>Day-close Managers, the correction limit, fees and early or late stay times are in Haven Money, under Rules.</p><button type="button" className="si-button" onClick={onRules}>Open Rules</button></div>}
  <div className="btn-row">{!loading&&!loadError&&data?.active&&<DownloadMenu label="Download operating-day report" actions={[printDownload]} alignStart />}</div></section>;
 }

@@ -89,14 +89,8 @@
 .dr-browse .si-link { margin-right: auto; display: inline-flex; align-items: center; gap: 5px; }
 .dr-browse span { font-size: 12px; color: var(--si-muted); }
 .dr-history .table-pagination { padding: 13px 16px; border-top: var(--dr-border); }
-.dr-dialog .staff-task-form { display: grid; gap: 16px; color: var(--task-fg); font-size: 14px; line-height: 1.5; }
-.dr-dialog .staff-task-form label { display: grid; gap: 7px; font-weight: 600; }
-.dr-dialog .staff-task-form textarea { padding: 10px; background: var(--task-paper); color: var(--task-fg); border: 1px solid var(--task-line); border-radius: 9px; font: inherit; font-weight: 430; resize: vertical; }
-.dr-dialog .staff-task-form textarea:focus { outline: 2px solid var(--task-blue); }
-.dr-dialog .staff-task-form small { font-size: 12px; color: var(--task-muted); }
-.dr-confirm-total { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 14px; border-radius: 9px; background: var(--task-soft); }
-.dr-dialog .staff-task-form p { margin: 0; }
-.dr-dialog [role=alert] { color: var(--task-red); }
+.dr-lines { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.dr-lines legend { padding: 0 0 8px; font-size: 14px; font-weight: 600; }
 @media (hover:hover) {
   .dr-quick button:hover,.dr-breakdown button:hover { color: var(--si-blue); }
 }
@@ -184,3 +178,8 @@
   .dr-workspace[data-print] :is(.dr-highlights,.dr-cash) { border: 1px solid #aaa; }
   .dr-workspace[data-print] * { color: #141414 !important; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .dr-lines legend
+) { font-size: 16px; }

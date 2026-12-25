@@ -125,22 +125,21 @@ html:not(.theme-light) .haven-logo-mark img{filter:brightness(0) invert(1)}
 .sn-popup[open] { display:flex; flex-direction:column }
 .sn-popup::backdrop { background:rgb(11 26 39 / .26) }
 .sn-popup.sn-preferences,.sn-popup.sn-group { width:314px; margin:16px auto auto calc(var(--sn-width) + 8px) }
+.sn-popup.sn-preferences { width:min(430px,94vw) }
 .account-sidebar[data-open] .sn-preferences { margin-left:240px }
 .sn-popup.sn-preferences::backdrop,.sn-popup.sn-group::backdrop { background:transparent }
 .sn-popup-title { padding:10px 10px 6px 18px; justify-content:space-between; gap:12px; font-size:15px; letter-spacing:-.025em }
-.sn-options { display:grid; gap:3px; padding:0 10px 10px }
-.account-sidebar .sn-options button { display:grid; grid-template-columns:44px 1fr 17px; gap:12px; padding:13px 10px; border-radius:10px }
-.account-sidebar .sn-options button[aria-pressed=true] { background:var(--sn-tint); color:var(--sn-accent) }
-.sn-options small { display:block; color:var(--sn-quiet); font-size:12px; line-height:1.4; margin-top:2px }
-.sn-options [aria-pressed=true] small { color:inherit }
-.sn-options i { height:17px; width:17px; display:grid; place-items:center; border-radius:50%; border:1px solid var(--sn-quiet) }
-.sn-options [aria-pressed=true] i { background:var(--sn-accent); color:var(--sn-paper); border-color:var(--sn-accent) }
-.sn-diagram { height:32px; width:44px; border:1px solid var(--sn-quiet); border-radius:5px; background:var(--sn-paper); position:relative; overflow:hidden }
-.sn-diagram:before { position:absolute; content:""; inset:5px 4px auto; height:3px; background:var(--sn-line); border-radius:1px; box-shadow:0 7px var(--sn-line),0 14px var(--sn-line) }
-.sn-diagram:after { position:absolute; content:""; inset:0 auto 0 0; width:6px; background:var(--sn-accent) }
-[data-layout=expanded] > .sn-diagram:after { width:15px }
-[data-layout=auto] > .sn-diagram:after { width:19px; background:linear-gradient(90deg,var(--sn-accent) 6px,var(--sn-tint) 6px); border-right:1px dashed var(--sn-accent) }
-.sn-remember { border-top:1px solid var(--sn-line); justify-content:space-between; gap:12px; padding:15px 19px; font-size:12px; cursor:pointer }
+.sn-options { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:4px 14px 16px }
+.account-sidebar .sn-options button { display:grid; justify-items:start; gap:2px; padding:10px; border:1px solid var(--sn-line); border-radius:12px; text-align:left }
+.account-sidebar .sn-options button[aria-pressed=true] { border-color:var(--sn-accent); box-shadow:inset 0 0 0 1px var(--sn-accent) }
+.sn-options b { margin-top:8px; font-size:14px }
+.sn-options small { color:var(--sn-quiet); font-size:13px; line-height:1.35 }
+.sn-diagram { width:100%; height:72px; border:1px solid var(--sn-line); border-radius:8px; background:var(--sn-soft); position:relative; overflow:hidden }
+.sn-diagram:before { position:absolute; content:""; inset:12px 10px auto 46%; height:5px; background:var(--sn-line); border-radius:3px; box-shadow:0 14px var(--sn-line),0 28px var(--sn-line) }
+.sn-diagram:after { position:absolute; content:""; inset:0 auto 0 0; width:12%; background:var(--sn-accent) }
+[data-layout=expanded] > .sn-diagram:after { width:34% }
+[data-layout=auto] > .sn-diagram:after { width:34%; background:linear-gradient(90deg,var(--sn-accent) 36%,var(--sn-tint) 36%); border-right:1px dashed var(--sn-accent) }
+.sn-remember { border-top:1px solid var(--sn-line); justify-content:space-between; gap:12px; padding:15px 19px; font-size:14px; cursor:pointer }
 .account-sidebar .sn-remember input { appearance:none; position:relative; background:var(--sn-quiet); width:34px; min-width:34px; height:20px; min-height:20px; border-radius:20px; padding:0; border:none; margin:0; cursor:pointer }
 .account-sidebar .sn-remember input:checked { background:var(--sn-accent) }
 .sn-remember input:before { content:""; position:absolute; top:3px; left:3px; height:14px; width:14px; background:var(--sn-paper); border-radius:50% }
@@ -157,7 +156,6 @@ html:not(.theme-light) .haven-logo-mark img{filter:brightness(0) invert(1)}
 @media(max-width:1000px) {
   .app-shell:has(> .account-sidebar) { display:block; --haven-toast-offset:0px }
   .app-shell .account-sidebar:not([data-mobile]) { display:none }
-  .app-shell:has(> .account-sidebar[data-mobile]) .haven-ai-placement-preview { display:none }
 }
 @media(max-width:900px) {
   .customer-shell:has(> .account-sidebar) { display:block }

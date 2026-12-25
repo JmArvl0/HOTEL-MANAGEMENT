@@ -6,7 +6,9 @@ import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permi
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List, LayoutGrid, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
-import { Modal, ConfirmDialog } from "@/components/ui/Modal";
+import { Modal } from "@/components/ui/Modal";
+import { ModalAction, ModalChips, ModalNote, ModalTiles, SideRoom, SideTicket } from "@/components/ui/modal-parts";
+import { recleanReasons, type RecleanReason } from "@/lib/reclean";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { HavenDataToolbar, HavenSearchInput, PageHeader } from "@/components/ui";
 import { inReservationQueue, reservationQueues } from "@/lib/reservation-workspace";
@@ -214,8 +216,10 @@ export default function FrontOfficeRack({
   const [requestedPage, setRequestedPage] = useState<{ filter: string; page: number } | null>(null);
   const [activeRoom, setActiveRoom] = useState<RackRoom | null>(null);
   const [arrivalPick, setArrivalPick] = useState<RackRoom | null>(null);
-  const [confirm, setConfirm] = useState<{ reservation: RackReservation; room: RackRoom } | null>(null);
+  const [arrivalId, setArrivalId] = useState("");
+  const [assignError, setAssignError] = useState("");
   const [dispatchRoom, setDispatchRoom] = useState<RackRoom | null>(null);
+  const [recleanReason, setRecleanReason] = useState<RecleanReason>("Whole room");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   // Toast-first feedback: parent wires the shared stack; the inline line is
@@ -385,6 +389,7 @@ export default function FrontOfficeRack({
   }
   const selectedRoom = arrivalPick && rooms.find(r => r.id === arrivalPick.id);
   const arrivals = selectedRoom ? compatible(selectedRoom) : [];
+  const arrival = arrivals.find(r => r.id === arrivalId);
   const list = history && !history.boardOnly && !historyError ? history : null;
   const updating = !!list && list.key !== historyKey;
   const refined = !!query.trim() || Object.keys(filters).length > 0;
@@ -431,25 +436,23 @@ export default function FrontOfficeRack({
 
   async function assign(reservation: RackReservation, room: RackRoom) {
     if (blockedIds.has(room.id)) {
-      say("Room is maintenance-blocked — resolve the work order before assigning.", "warning");
-      setConfirm(null);
+      setAssignError("Room is maintenance-blocked — resolve the work order before assigning.");
       return;
     }
     const latestRoom = rooms.find(r => r.id === room.id);
     const latestArrival = latestRoom && compatible(latestRoom).find(r => r.id === reservation.id);
     if (!latestRoom || !latestArrival || latestArrival.check_in !== reservation.check_in || latestArrival.check_out !== reservation.check_out) {
-      say("This assignment has changed. Review the room and arrival again.", "warning");
-      setConfirm(null);
+      setAssignError("This assignment has changed. Review the room and arrival again.");
       return;
     }
     const bars = allocations?.get(room.id) ?? [];
     const check = assignableCell(latestRoom, latestArrival, bars);
     if (!check.ok) {
-      say((check as { reason: string }).reason, "warning");
-      setConfirm(null);
+      setAssignError((check as { reason: string }).reason);
       return;
     }
     setBusy(true);
+    setAssignError("");
     setNotice("");
     try {
       const res = await fetchPublic(`/api/front-desk/reservations/${reservation.id}/assign`, {
@@ -459,15 +462,13 @@ export default function FrontOfficeRack({
       });
       const body = (await readResponse(res)) as { error?: string };
       if (!res.ok) throw new Error(body.error ?? "Unable to assign room.");
-      setConfirm(null);
       setArrivalPick(null);
       setActiveRoom(null);
       await reload();
       setHistoryVersion(v => v + 1);
       onCheckIn(reservation.id);
     } catch (cause) {
-      say(userMessage(cause, "Unable to assign room."), "error");
-      setConfirm(null);
+      setAssignError(userMessage(cause, "Unable to assign room."));
     } finally {
       setBusy(false);
     }
@@ -477,12 +478,15 @@ export default function FrontOfficeRack({
     setBusy(true);
     setNotice("");
     try {
-      const res = await fetchPublic(`/api/front-desk/rooms/${encodeURIComponent(room.id)}/reclean`, { method: "POST" });
-      const body = (await readResponse(res)) as { error?: string; data?: { created: boolean } };
+      const res = await fetchPublic(`/api/front-desk/rooms/${encodeURIComponent(room.id)}/reclean`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reason: recleanReason }),
+      });
+      const body = (await readResponse(res)) as { error?: string; data?: { created: boolean; reasonSaved?: boolean } };
       if (!res.ok) throw new Error(body.error ?? "Unable to dispatch housekeeping.");
       setDispatchRoom(null);
       setActiveRoom(null);
-      say(body.data?.created === false ? `Room ${room.number} already has a cleaning task.` : `Reclean dispatched for room ${room.number}.`, "success");
+      say(body.data?.created === false ? `Room ${room.number} already has a cleaning task.` : body.data?.reasonSaved === false ? `Reclean dispatched for room ${room.number}. The reason was not saved, so tell Housekeeping.`
+        : `Reclean dispatched for room ${room.number}.`, body.data?.reasonSaved === false ? "warning" : "success");
       await reload();
     } catch (cause) {
       say(userMessage(cause, "Unable to dispatch housekeeping."), "error");
@@ -509,14 +513,14 @@ export default function FrontOfficeRack({
     if (matches.length) actions.push({
       label: "Assign arrival…", primary: true,
       hint: `${matches.length} compatible arrival${matches.length === 1 ? "" : "s"}`,
-      onSelect: () => { setActiveRoom(null); setArrivalPick(room); },
+      onSelect: () => { setActiveRoom(null); setAssignError(""); setArrivalId(matches.length === 1 ? matches[0].id : ""); setArrivalPick(room); },
     });
     if (canStart && stay)
       actions.push({ kind: "check-in", label: "Check in guest", primary: true, hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckIn(stay.id); } });
     if (canAssign && stay?.status === "checked_in" && onCheckOut)
       actions.push({ kind: "check-out", label: "Check out guest", primary: departure, hint: stay.guest_name ?? undefined, onSelect: () => { setActiveRoom(null); onCheckOut(asRecord(stay)); } });
     if (board.state === "dirty" && (room.status === "dirty" || room.housekeeping === "dirty") && !blockedIds.has(room.id) && canDispatch)
-      actions.push({ label: "Dispatch reclean", hint: "Creates an urgent housekeeping task", onSelect: () => { setActiveRoom(null); setDispatchRoom(room); } });
+      actions.push({ label: "Dispatch reclean", hint: "Creates an urgent housekeeping task", onSelect: () => { setActiveRoom(null); setRecleanReason("Whole room"); setDispatchRoom(room); } });
     if (!canAssign && board.state === "available")
       actions.push({ label: "Assignment is Front Desk only", hint: "This view is read-only for your role",         onSelect: () => { setActiveRoom(null); say("Room assignment and check-in are Front Desk operations — this view is read-only for your role."); } });
     return actions;
@@ -700,71 +704,44 @@ export default function FrontOfficeRack({
         </div>
         {view === "board" && workspace === "combined" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
       </div>
-      {activeRoom && <Modal isOpen className="desk-sheet" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}>
-        <p>{activeRoom.type} · Floor {activeRoom.floor ?? "—"} · {roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping}</p>
-        <div className="board-actions">{roomActions(activeRoom).map(action =>
-          <button type="button" className="board-action" key={action.label} onClick={action.onSelect}>{action.label}</button>)}</div>
+      {activeRoom && <Modal isOpen size="sm" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}
+        aside={<><h3>The room now</h3><SideRoom top={`Floor ${activeRoom.floor ?? "—"}`} room={activeRoom.number} line={activeRoom.type} status={roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping} /></>}>
+        <div className="modal-stack">
+          <div className="modal-actions">{roomActions(activeRoom).sort((a, b) => Number(!!b.primary) - Number(!!a.primary)).map((action, index) =>
+            <ModalAction key={action.label} title={action.label} hint={action.hint} primary={index === 0 && action.primary} onClick={action.onSelect} />)}</div>
+        </div>
       </Modal>}
 
-      {arrivalPick && (
-        <Modal
-          className="desk-sheet"
-          isOpen
-          onClose={() => setArrivalPick(null)}
-          title={`Assign arrival to room ${arrivalPick.number}?`}
-          description={`Only ${arrivalPick.type} arrivals fit this room. Assignment re-validates on the server.`}
-          size="md"
-          portal
-          footer={<button type="button" className="btn btn-soft" onClick={() => setArrivalPick(null)}>Close</button>}
-        >
-          <div className="board-actions" role="listbox" aria-label="Compatible arrivals">
-            {arrivals.map((r) => (
-              <button key={r.id} type="button" role="option" aria-selected="false" className="board-action" onClick={() => setConfirm({ reservation: r, room: arrivalPick })}>
-                <span><b>{r.guest_name ?? r.confirmation_number ?? r.id}</b><small>{r.check_in.slice(0, 10)} → {r.check_out.slice(0, 10)}</small></span>
-                <span aria-hidden="true">›</span>
-              </button>
-            ))}
-            {arrivals.length === 0 && <p>No compatible arrivals waiting.</p>}
-          </div>
-        </Modal>
-      )}
+      {arrivalPick && <Modal isOpen portal title={`Who goes in room ${arrivalPick.number}?`}
+        description={`${arrivalPick.type} · Floor ${arrivalPick.floor ?? "—"}. Only arrivals that fit this room are listed.`}
+        onClose={() => setArrivalPick(null)}
+        aside={<><h3>The guest&apos;s room</h3><SideRoom card top={arrival?.guest_name ?? "Choose a guest"} room={arrivalPick.number} line={arrivalPick.type} />{arrival && <p>{roomCardStayDates(arrival)}</p>}</>}
+        closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
+        footer={<>
+          <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setArrivalPick(null)}>Cancel</button>
+          <button type="button" className="btn btn-accent" disabled={busy || !arrival} onClick={() => { if (arrival) void assign(arrival, arrivalPick); }}>
+            {busy ? "Assigning…" : arrival ? `Check in ${arrival.guest_name ?? "guest"} to ${arrivalPick.number}` : "Choose a guest"}</button>
+        </>}>
+        <div className="modal-stack">
+          {arrivals.length ? <ModalTiles legend="Arrivals that fit" hideLegend columns={1} value={arrivalId} disabled={busy}
+            onChange={id => { setArrivalId(id); setAssignError(""); }}
+            options={arrivals.map(r => ({ value: r.id, label: r.guest_name ?? r.confirmation_number ?? r.id, hint: roomCardStayDates(r) }))} />
+            : <ModalNote title="No one is waiting">No arrival fits this room right now.</ModalNote>}
+          {assignError && <ModalNote tone="bad" role="alert">{assignError}</ModalNote>}
+        </div>
+      </Modal>}
 
-      {confirm && (
-        <ConfirmDialog
-          isOpen
-          onClose={() => setConfirm(null)}
-          onConfirm={() => void assign(confirm.reservation, confirm.room)}
-          title={`Assign room ${confirm.room.number}?`}
-          message={`${confirm.reservation.guest_name} · ${confirm.reservation.room_type} · ${confirm.reservation.check_in.slice(0, 10)} → ${confirm.reservation.check_out.slice(0, 10)}`}
-          confirmText="Assign & check in"
-          loading={busy}
-          portal
-        />
-      )}
-
-      {dispatchRoom && (
-        <Modal
-          className="desk-sheet"
-          isOpen
-          onClose={() => setDispatchRoom(null)}
-          title={`Dispatch reclean for room ${dispatchRoom.number}?`}
-          description="Creates an urgent housekeeping task. The turnover queue owns completion."
-          size="sm"
-          portal
-          footer={
-            <>
-              <button type="button" className="btn btn-soft" onClick={() => setDispatchRoom(null)} disabled={busy}>
-                Cancel
-              </button>
-              <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void dispatch(dispatchRoom)}>
-                {busy ? "Dispatching..." : "Dispatch reclean"}
-              </button>
-            </>
-          }
-        >
-          <p className="modal-note">The turnover queue owns completion.</p>
-        </Modal>
-      )}
+      {dispatchRoom && <Modal isOpen portal size="sm" title={`What needs cleaning in ${dispatchRoom.number}?`}
+        description="Creates an urgent task. Housekeeping marks it done." onClose={() => setDispatchRoom(null)}
+        aside={<><h3>What Housekeeping will see</h3><SideTicket to="Housekeeping" level="Urgent" tone="bad" text={recleanReason} empty="Choose a reason" from={`Room ${dispatchRoom.number}`} /></>}
+        closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
+        footer={<>
+          <button type="button" className="btn btn-soft" onClick={() => setDispatchRoom(null)} disabled={busy}>Cancel</button>
+          <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void dispatch(dispatchRoom)}>{busy ? "Sending…" : "Send to Housekeeping"}</button>
+        </>}>
+        <ModalChips label="Reason" value={recleanReason} disabled={busy} onChange={value => setRecleanReason(value as RecleanReason)}
+          options={recleanReasons.map(value => ({ value, label: value }))} />
+      </Modal>}
     </section>
     </div>
   );

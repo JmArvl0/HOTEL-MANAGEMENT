@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Copy, KeyRound, ShieldCheck } from "lucide-react";
+import { CircleAlert, Copy, KeyRound, ShieldCheck } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ADMIN_ASSIGNABLE_ROLES, ROLE_CAPABILITIES } from "@/lib/admin";
-import { roleName, type AccessScope, type Account } from "@/lib/access";
+import { roleName, type AccessScope, type Account, type OpenWork } from "@/lib/access";
 import { copyText } from "@/lib/copy-text";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { formatHotelDateTime } from "@/lib/format";
+import { useRecords } from "@/components/ui/use-records";
 import "@/components/manager/staff-task-dialog.css";
 
 export type AccessTask = { action: "create" } | {
@@ -30,6 +31,22 @@ function OneTimeLink({ link }: { link: Link }) {
     <div role="status">{copied ? "Link copied." : manual ? "Clipboard unavailable. Select the link and copy it manually." : ""}</div>
     {manual && <label>One-time link<input readOnly value={link.recoveryUrl} onFocus={event => event.target.select()} /></label>}
   </div>;
+}
+
+/** Says what the person leaves behind, before their access changes. */
+function LeftBehind({ id }: { id: string }) {
+  const { data, failed, retry } = useRecords<OpenWork>("/api/admin/users/" + id + "/open-work", 0);
+  if (failed) return <div className="ax-impact" role="alert"><CircleAlert size={18} />
+    <span>Open work could not be checked. <button type="button" className="si-button" onClick={retry}>Try again</button></span></div>;
+  if (!data) return <div className="ax-impact" role="status"><ShieldCheck size={18} /><span>Checking for open work…</span></div>;
+  const { drawerOpenedAt, dayClose, tasks } = data;
+  if (!drawerOpenedAt && !dayClose && !tasks) return null;
+  return <div className="ax-impact ax-left" role="status"><CircleAlert size={18} /><div><strong>Settle this first</strong>
+    <ul>
+      {drawerOpenedAt && <li>Their cash drawer is still open since {formatHotelDateTime(drawerOpenedAt)}. Have a Manager count and close it, or it stays open under their name.</li>}
+      {tasks > 0 && <li>{tasks === 1 ? "1 unfinished task stays" : tasks + " unfinished tasks stay"} assigned to them. Have a Manager reassign {tasks === 1 ? "it" : "them"}.</li>}
+      {dayClose && <li>They are the {dayClose === "main" ? "main" : "backup"} Manager for closing the day. Ask the Owner to choose another.</li>}
+    </ul></div></div>;
 }
 
 export function AccessDialog({ task, scope, close, saved }: {
@@ -94,15 +111,20 @@ export function AccessDialog({ task, scope, close, saved }: {
   }
 
   return <Modal isOpen onClose={() => { if (!busy) close(); }} showCloseButton={!busy} closeOnOverlayClick={false}
-    className="staff-task-dialog ax-dialog" headerVariant="plain" title={link ? "One-time link ready" : title}
+    className="staff-task-dialog ax-dialog" title={link ? "One-time link ready" : title}
     description={item ? item.name + " · " + item.email : owner ? "System Administrator" : "Staff access"}
+    aside={!link && <>
+      <h3>{role ? `${roleName(role)} can` : "After this"}</h3>
+      {role ? <ul className="ax-can" role="status" aria-label={`${roleName(role)} permissions`}>{ROLE_CAPABILITIES[role as keyof typeof ROLE_CAPABILITIES].map(text => <li key={text}>{text}</li>)}</ul>
+        : action === "status" && status ? <p className="modal-aside-value modal-aside-name">{roleName(status)}</p> : null}
+      <p>{impact}</p>
+    </>}
     footer={<div className="staff-task-actions">
       {!link && <button className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>}
       {link ? <button className="btn btn-primary" onClick={close}>Done</button>
         : <button className="btn btn-primary" type="submit" form="ax-task" disabled={busy}>{busy ? "Saving…" : title}</button>}
     </div>}>
     {link ? <OneTimeLink link={link} /> : <form className="ax-form" id="ax-task" onSubmit={submit}>
-      <div className="ax-impact"><ShieldCheck size={18} /><span>{impact}</span></div>
       <fieldset disabled={busy} className={creating || action === "metadata" ? "ax-fields" : undefined}>
         {(creating || action === "metadata") && <>
           <label className={owner && creating ? "ax-wide" : undefined}>Full name<input name="name" required minLength={2} maxLength={120} defaultValue={item?.name} /></label>
@@ -115,15 +137,12 @@ export function AccessDialog({ task, scope, close, saved }: {
             {ADMIN_ASSIGNABLE_ROLES.filter(value => value !== item?.role).map(value =>
               <option value={value} key={value}>{roleName(value)}</option>)}
           </select></label>}
-        {role && <div className="ax-impact ax-wide" role="status">
-          <ShieldCheck size={17} /><div><strong>{roleName(role)} permissions</strong>
-            {ROLE_CAPABILITIES[role as keyof typeof ROLE_CAPABILITIES].join(" · ")}</div>
-        </div>}
         {action === "status" && <label>New status<select name="status" required value={status} onChange={event => setStatus(event.target.value)}>
           <option value="" disabled>Choose a status</option>
           {["active", "inactive", "suspended"].filter(value => value !== item?.account_status && !(value === "active" && item?.recovery_required))
             .map(value => <option key={value} value={value}>{roleName(value)}</option>)}
         </select></label>}
+        {item && item.role !== "guest" && (action === "role" || action === "recovery" || (action === "status" && status && status !== "active")) && <LeftBehind id={item.id} />}
         {(creating || converting || action === "metadata") && <>
           <label>Department (optional)<input name="department" maxLength={80} defaultValue={item?.department ?? (owner ? "Administration" : "")} /></label>
           <label>Employee reference (optional)<input name="employeeReference" maxLength={80} defaultValue={item?.employee_reference ?? ""} /></label>

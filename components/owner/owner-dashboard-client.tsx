@@ -46,6 +46,7 @@ import TransportationPanel from "@/components/manager/transportation-panel";
 import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel";
 import type { ForecastTab } from "@/components/manager/forecast-workspace";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
+import { hasUnsavedChanges, leaveQuestion } from "@/components/ui/unsaved-changes";
 
 type Section = "overview" | "insights" | "operations" | "financial" | "departments" | "admins" | "roles" | "policy" | "payments" | "exceptions" | "audit" | "security" | "integration_status" | "reports" | "website_content" | "website_location" | "room_types" | "promo_codes" | "transportation";
 type User = { id: string; name?: string | null; email?: string | null; role: "owner" };
@@ -68,10 +69,14 @@ export const NAV_GROUPS: { id: string; label: string; sections: Section[] }[] = 
 export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInAt }: { user: User; sessionExpiresAt?: string | null; signedInAt?: number }) {
   const [section, selectSection] = useState<Section>("overview");
   const [start, setStart] = useState<OversightStart>({});
-  function setSection(next: Section) {
-    setStart({});
-    selectSection(next);
+  const [moneyRules, setMoneyRules] = useState(false);
+  const dialogs = useActionDialogs();
+  function setSection(next: Section, then?: () => void) {
+    const show = () => { setStart({}); setMoneyRules(false); selectSection(next); then?.(); };
+    if (next === section || !hasUnsavedChanges()) show();
+    else void dialogs.askConfirm(leaveQuestion).then(leave => { if (leave) show(); });
   }
+  const openRules = () => setSection("financial", () => setMoneyRules(true));
   function openPlace(place: Place) {
     const target = nav.find(([key]) => key === place)?.[0];
     if (target) setSection(target);
@@ -84,6 +89,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
       setSection("insights");
       return;
     }
+    if (destination === "rules") { openRules(); return; }
     if (destination === "transport") { setCommandTransport(true); setSection("transportation"); return; }
     if (destination === "rooms" || destination === "arrivals" || destination === "departures" || (destination === "maintenance" && detail === "critical")) {
       const scope = destination === "rooms" ? (detail === "ready" ? "ready" : "occupied")
@@ -109,7 +115,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
 
   const [menu, setMenu] = useState(false);
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
-  const dialogs = useActionDialogs();
 
   const [creating, setCreating] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -142,7 +147,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
       category: "Actions",
       hint: "Create a new inactive admin account",
       icon: Users,
-      onSelect: () => { setSection("admins"); setCreating(true); }
+      onSelect: () => { setSection("admins", () => setCreating(true)); }
     },
     {
       id: "action-exceptions",
@@ -213,10 +218,10 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
     {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
 
     <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => setMenu(true)} aria-label="Open navigation" aria-controls="owner-navigation" aria-expanded={menu}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><HotelDate /></div><AskBar role="owner" page={section} onSaved={() => void load(true)} userId={user.id} login={String(signedInAt ?? "")} pageName={place => nav.find(([key]) => key === place)?.[1]} onOpen={openPlace} /><div className="header-actions"><ThemeToggle /><div className="profile-menu-wrap"><AccountButton ref={profileBtn} name={user.name} email={user.email} open={profileOpen} onToggle={() => setProfileOpen(value => !value)} /><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><SessionExpiryGuard expiresAt={sessionExpiresAt} /><OperatingDateBanner /><ToastStack controller={toastController} />
-      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{(section === "overview" || section === "exceptions") && <PastCheckoutPanel role="owner" />}{section === "admins" ? <><HavenAccess scope="owner" actorId={user.id} creating={creating} setCreating={setCreating} /></> : section === "audit" || section === "security" ? <HavenActivity role="owner" view={section} onView={setSection} /> : section === "integration_status" ? <IntegrationStatusPanel /> : section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "promo_codes" ? <BookingRulesPanel role="owner" /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "financial" ? <HavenMoney /> : section === "policy" ? <HotelPolicies role="owner" notify={notify} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
+      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{(section === "overview" || section === "exceptions") && <PastCheckoutPanel role="owner" />}{section === "admins" ? <><HavenAccess scope="owner" actorId={user.id} creating={creating} setCreating={setCreating} /></> : section === "audit" || section === "security" ? <HavenActivity role="owner" view={section} onView={setSection} /> : section === "integration_status" ? <IntegrationStatusPanel /> : section === "insights" ? <PredictiveInsightsPanel role="owner" view={forecastTab} onViewChange={setForecastTab} /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "promo_codes" ? <BookingRulesPanel role="owner" /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "financial" ? <HavenMoney startAtRules={moneyRules} /> : section === "policy" ? <HotelPolicies role="owner" notify={notify} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" onMaintenance={() => commandNavigate("maintenance")} /> : hasOversight ? <>
         <OwnerOversight key={section} mode={section} start={start} data={data as OversightData}
           busy={loading} error={loadError} refresh={() => void load(true)} open={setSection} />
-        {section === "operations" && <HotelOperationsPanel role="owner" actorId={user.id} />}
+        {section === "operations" && <HotelOperationsPanel role="owner" actorId={user.id} onRules={openRules} />}
       </> : hasDecisions ? <OwnerDecisions data={data as DecisionData} actorId={user.id} busy={loading} error={loadError}
         refresh={() => load(true)} /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "roles" ? <RolesView data={(data as Row)?.catalogue} principles={(data as Row)?.ownerPrinciples as string[]} /> : null}</div>
     </main>{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />

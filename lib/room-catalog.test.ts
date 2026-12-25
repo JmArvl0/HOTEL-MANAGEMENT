@@ -102,7 +102,7 @@ describe("room-type catalog card hybrid", () => {
     expect(panel).toContain("catalog-card-media");
     expect(panel).toContain("roomPrimary(item.photo_urls, item.name)");
     expect(panel).toContain("{peso(item.base_rate)}");
-    expect(panel).toContain("in service");
+    expect(panel).toContain('["In service", preview.activeRooms ?? 0]');
     expect(panel).toContain('item.active ? "Published" : "Unpublished"');
     expect(panel).not.toContain("<table");
   });

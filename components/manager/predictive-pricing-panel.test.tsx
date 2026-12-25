@@ -61,7 +61,7 @@ describe("PredictivePricingPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: /Review rate proposals/ }));
     const rate = screen.getByLabelText(/Nightly rate for Garden Twin/);
     fireEvent.change(rate, { target: { value: "7100.25" } });
-    fireEvent.click(screen.getByRole("button", { name: "Submit Proposal to Owner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send 1 rate to Owner" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/analytics/pricing-recommendations/propose", expect.objectContaining({ method: "POST" })));
     const post = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/propose"));
     expect(JSON.parse(String(post?.[1]?.body)).recommendations).toEqual([

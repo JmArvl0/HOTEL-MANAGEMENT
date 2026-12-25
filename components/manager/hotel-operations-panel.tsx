@@ -23,9 +23,9 @@ export function OperatingDateBanner(){
  if(!data&&loading)return <p className="hotel-ops-banner" role="status">Checking operating day…</p>;
  return data?.active&&data.lagging?<p className="hotel-ops-banner" role="status">Operating day {data.businessDate} remains open · Calendar day {data.calendarDate} ({data.timezone})</p>:null;
 }
-export default function HotelOperationsPanel({role,actorId,onReservation,onTasks,onRoom,onGuest,initialTab,onCash,onFolios}:{
+export default function HotelOperationsPanel({role,actorId,onReservation,onTasks,onRoom,onGuest,initialTab,onCash,onFolios,onRules}:{
  role:Role; actorId?:string; onReservation?:(id:string)=>void; onTasks?:()=>void; onRoom?:(id:string)=>void;
- onGuest?:(id:string)=>void; initialTab?:"handover"|"audit"; onCash?:()=>void; onFolios?:()=>void;
+ onGuest?:(id:string)=>void; initialTab?:"handover"|"audit"; onCash?:()=>void; onFolios?:()=>void; onRules?:()=>void;
 }){
  const full=["front_desk","manager","owner"].includes(role);
  const identity=role==="manager"||role==="owner";
@@ -52,8 +52,8 @@ export default function HotelOperationsPanel({role,actorId,onReservation,onTasks
    {full&&tab==="overview"&&<OperationsBrief go={go}/>}
    {full&&tab==="occupants"&&<EmergencyOccupancyPanel focusId={id} onReservation={onReservation}/>}
    {full&&tab==="discrepancies"&&<RoomDiscrepancyPanel role={role} focusId={id}/>}
-   {full&&tab==="audit"&&<NightAuditPanel role={role} onReservation={onReservation} onCash={onCash} onFolios={onFolios}/>}
-   {full&&tab==="fees"&&<HotelFeeCatalog editable={role==="owner"}/>}
+   {full&&tab==="audit"&&<NightAuditPanel role={role} onReservation={onReservation} onCash={onCash} onFolios={onFolios} onRules={onRules}/>}
+   {full&&tab==="fees"&&<HotelFeeCatalog onEdit={onRules}/>}
    {identity&&tab==="duplicates"&&<GuestDuplicatesPanel/>}
  </div>;
 }

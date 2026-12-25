@@ -32,3 +32,8 @@
   .hc .hr-row { grid-template-columns: minmax(0, 1fr); padding-inline: 16px; }
   .hc .hr-row > :is(.hr-what, .hr-why, .hr-status, .si-button) { grid-area: auto / 1; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hc-form .hc-said span
+) { font-size: 15px; }

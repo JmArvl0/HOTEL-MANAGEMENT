@@ -245,9 +245,9 @@ export default function StaffDutyPanel({ onOpenWork }: { onOpenWork: (queue: Dut
       </section>
       <section className="si-box gv-detail" id="ht-detail" aria-label={person?.name ?? job?.place ?? "Details"}>{detail(false)}</section>
     </div>
-    {sheet && <Modal isOpen onClose={() => setSheet(false)} title={person?.name ?? job?.place ?? "Details"} headerVariant="plain" className="staff-task-dialog ax-dialog gv-sheet">
+    {sheet && <Modal isOpen onClose={() => setSheet(false)} title={person?.name ?? job?.place ?? "Details"} className="staff-task-dialog ax-dialog gv-sheet">
       <div className="si-workspace gv ht">{detail(true)}</div></Modal>}
-    {shifts && <Modal isOpen size="lg" onClose={() => { setShifts(false); refresh(); }} title="Shift updates" description="Attendance from Workforce Management, kept apart from recorded work" headerVariant="plain" className="staff-task-dialog ax-dialog ht-shifts">
+    {shifts && <Modal isOpen size="lg" onClose={() => { setShifts(false); refresh(); }} title="Shift updates" description="Attendance from Workforce Management, kept apart from recorded work" className="staff-task-dialog ax-dialog ht-shifts">
       <WorkforcePanel /></Modal>}
   </section>;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useMemo } from "react";
+import { Fragment, useEffect, useRef, useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Search, ArrowRight, CornerDownLeft } from "lucide-react";
 import "./command-palette.css";
@@ -12,8 +12,13 @@ export type CommandItem = {
   hint?: string;
   keywords?: string[];
   icon?: React.ElementType;
+  /** Shown beside the results, so a quick answer needs no click. */
+  details?: { status?: string; rows: [string, string][] };
   onSelect: () => void;
 };
+const ORDER: CommandItem["category"][] = ["Reservations", "Navigation", "Actions", "Insights & AI", "Security & System"];
+const HEADINGS: Partial<Record<CommandItem["category"], string>> = { Reservations: "Bookings", Navigation: "Pages" };
+const grouped = (items: CommandItem[]) => ORDER.flatMap(category => items.filter(item => item.category === category));
 
 export interface CommandPaletteProps {
   isOpen: boolean;
@@ -30,7 +35,7 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
   // Filter items based on query
   const filteredItems = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items.filter(item => item.category !== "Reservations");
+    if (!q) return grouped(items.filter(item => item.category !== "Reservations"));
     const results = items.filter((item) => {
       const matchLabel = item.label.toLowerCase().includes(q);
       const matchCategory = item.category !== "Reservations" && item.category.toLowerCase().includes(q);
@@ -38,10 +43,12 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
       const matchKeywords = item.keywords?.some((k) => k.toLowerCase().includes(q));
       return matchLabel || matchCategory || matchHint || matchKeywords;
     });
-    return items.some(item => item.category === "Reservations") ? results.slice(0, 60) : results;
+    return grouped(items.some(item => item.category === "Reservations") ? results.slice(0, 60) : results);
   }, [items, query]);
 
   const activeIndex = filteredItems.length > 0 ? Math.min(selectedIndex, filteredItems.length - 1) : 0;
+
+  const active = filteredItems[activeIndex];
 
   // Focus input when opened
   useEffect(() => {
@@ -137,7 +144,8 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
           </button>
         </div>
 
-        <div className="saas-cmd-list" ref={listRef} role="listbox">
+        <div className="saas-cmd-split">
+        <div className="saas-cmd-list" ref={listRef} role="listbox" aria-label="Results">
           {filteredItems.length === 0 ? (
             <div className="saas-cmd-empty">
               <p>No results found for &ldquo;{query}&rdquo;</p>
@@ -148,8 +156,9 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
               const isSelected = idx === activeIndex;
               const Icon = item.icon || ArrowRight;
               return (
+                <Fragment key={item.id}>
+                {item.category !== filteredItems[idx - 1]?.category && <p className="saas-cmd-heading" role="presentation">{HEADINGS[item.category] ?? item.category}</p>}
                 <div
-                  key={item.id}
                   className={`saas-cmd-item${isSelected ? " active" : ""}`}
                   role="option"
                   aria-selected={isSelected}
@@ -166,12 +175,19 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
                     <span className="saas-cmd-item-label">{item.label}</span>
                     {item.hint && <small className="saas-cmd-item-hint">{item.hint}</small>}
                   </div>
-                  <span className="saas-cmd-item-badge">{item.category}</span>
                   {isSelected && <CornerDownLeft size={14} className="saas-cmd-enter-icon" aria-hidden="true" />}
                 </div>
+                </Fragment>
               );
             })
           )}
+        </div>
+        {active && <aside className="saas-cmd-preview" aria-label="Preview" aria-live="polite">
+          <strong>{active.label}</strong>
+          <p>{active.details?.status ?? active.hint}</p>
+          {active.details && <dl>{active.details.rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+          <button type="button" onClick={() => { active.onSelect(); onClose(); }}>Open</button>
+        </aside>}
         </div>
 
         <div className="saas-cmd-footer">
@@ -180,7 +196,6 @@ export function CommandPalette({ isOpen, onClose, items }: CommandPaletteProps) 
             <span><kbd>↵</kbd> to select</span>
             <span><kbd>esc</kbd> to close</span>
           </div>
-          <span className="saas-cmd-brand">HAVEN SaaS Operations</span>
         </div>
       </div>
     </div>

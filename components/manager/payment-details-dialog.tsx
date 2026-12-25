@@ -1,9 +1,9 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { CalendarDays, CircleCheck, CircleDollarSign, Coins, FileText, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { HavenLogo } from "@/components/ui/haven-logo";
+import { ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { formatStayDate } from "@/lib/format";
 import { formatPaymentSubmittedAt, isLegacyGuestPayment, pendingPaymentLabel } from "@/lib/payment-display";
 import type { RecordItem } from "@/lib/types";
 import "./payment-details-dialog.css";
@@ -16,29 +16,6 @@ const sentence = (value: unknown) => {
 const money = (value: unknown) => new Intl.NumberFormat("en-PH", {
   style: "currency", currency: "PHP",
 }).format(Number(value ?? 0));
-
-function ReceiptBrand() {
-  return <div className="spr-brand" aria-label="HAVEN Hotel & Residences">
-    <span className="spr-logo"><HavenLogo size={44} small /></span>
-    <span className="spr-wordmark">HAVEN<small>HOTEL &amp; RESIDENCES</small></span>
-    <svg className="spr-botanical" viewBox="0 0 116 56" fill="none" aria-hidden="true">
-      <g stroke="currentColor" strokeWidth=".7">
-        <path d="M109 57C88 40 67 27 19 5M83 40 57 12M73 34 35 39M96 49 81 20" />
-        <g fill="currentColor" fillOpacity=".65">
-          <path d="M29 10Q18 1 10 5q5 9 19 5ZM46 19Q29 12 25 17q7 8 21 2ZM58 25Q42 25 36 30q12 5 22-5ZM70 32Q54 32 45 40q15 4 25-8ZM81 39Q68 40 63 48q14 2 18-9ZM58 13Q49 3 43 2q0 12 15 11ZM70 27Q68 13 59 9q-1 12 11 18ZM83 38Q85 23 77 17q-4 12 6 21ZM96 49Q99 33 90 28q-4 11 6 21Z" />
-        </g>
-      </g>
-    </svg>
-  </div>;
-}
-
-function PaymentDetailRow({ label, value, icon: Icon, className = "" }: {
-  label: string; value: ReactNode; icon?: LucideIcon; className?: string;
-}) {
-  return <div className={`spr-row ${className}`}>
-    {Icon && <Icon aria-hidden="true" />}<dt>{label}</dt><dd>{value}</dd>
-  </div>;
-}
 
 /** Read-only detail for staff payment records. */
 export default function PaymentDetailsDialog({ item, proofMeta, proof, onClose }: {
@@ -55,37 +32,31 @@ export default function PaymentDetailsDialog({ item, proofMeta, proof, onClose }
   const gateway = ["gateway_paymongo", "gateway_xendit"].includes(String(item.method));
   const expected = Number(reservation?.deposit_required ?? 0);
   const difference = expected ? Number(item.amount ?? 0) - expected : 0;
-  const statusClass = status === "paid" ? " spr-paid" : pending ? " spr-pending" : ["rejected", "failed"].includes(status) ? " spr-rejected" : "";
-  const stayStatus = String(reservation?.status ?? "");
-  const rows: [string, ReactNode][] = [
-    ["Guest", text(reservation?.guest_name)],
-    ["Reservation", `${text(reservation?.confirmation_number ?? item.reservation_id)}${reservation?.room_type ? ` – ${text(reservation.room_type)}` : ""}`],
-    ["Stay", <span key="stay" className="spr-stay">{text(reservation?.check_in)} → {text(reservation?.check_out)}<span aria-hidden="true"> · </span><span className={`spr-stay-status${stayStatus === "cancelled" ? " spr-cancelled" : ""}`}>{sentence(reservation?.status)}</span></span>],
-    ["Purpose", item.purpose === "reservation_deposit" || !item.purpose ? "Reservation deposit" : sentence(item.purpose)],
-    ["Method", ["gcash", "manual_gcash"].includes(String(item.method).toLowerCase()) ? "GCash" : gateway ? (item.method === "gateway_xendit" ? "Xendit sandbox" : "Online payment (PayMongo)") : sentence(item.method)],
-    ["Reference", text(item.reference)],
-    ["Status", <span key="status" className={`spr-status${statusClass}`}>{status === "paid" && <CircleCheck size={10} aria-hidden="true" />}{pendingPaymentLabel(item.status, item.method) ?? sentence(item.status)}</span>],
-  ];
+  const tone = status === "paid" ? "ok" as const : pending ? "warn" as const : ["rejected", "failed"].includes(status) ? "bad" as const : undefined;
+  const method = ["gcash", "manual_gcash"].includes(String(item.method).toLowerCase()) ? "GCash" : gateway ? (item.method === "gateway_xendit" ? "Xendit sandbox" : "Online payment (PayMongo)") : sentence(item.method);
+  const checkIn = reservation?.check_in, checkOut = reservation?.check_out;
 
-  return <Modal isOpen onClose={onClose} title="Payment Details"
-    description="Payment and reservation details"
-    size="md" className="payment-receipt" headerBrand={<ReceiptBrand />}>
-    <div className="spr-record" role="region" aria-label="Payment record" tabIndex={0}>
-    <dl className="spr-details">
-      {rows.map(([term, value]) => <PaymentDetailRow key={term} label={term} value={value} />)}
-    </dl>
-    <dl className="spr-verification">
-      <PaymentDetailRow icon={FileText} className="spr-proof-row" label="Proof of payment" value={proofMeta || "No proof image submitted"} />
-      <PaymentDetailRow icon={CalendarDays} label="Submitted" value={formatPaymentSubmittedAt(item.submitted_at)} />
-      <PaymentDetailRow icon={Coins} label="Amount submitted" value={<strong>{amount}</strong>} />
-      {!stayPayment && <PaymentDetailRow icon={CircleDollarSign} label="Expected deposit" value={<>
-        {money(expected)}{difference !== 0 && <small className="spr-variance">{difference > 0 ? "Over" : "Under"} by {money(Math.abs(difference))}</small>}
-      </>} />}
-    </dl>
-    {proof && <div className="spr-proof-preview">{proof}</div>}
-    {pending && isLegacyGuestPayment(item.method) && <p className="spr-review-note">Manual payment review has closed. This submission is retained in the payment record.</p>}
-    {pending && item.method === "gateway_xendit" && <p className="spr-review-note">Xendit confirms payments automatically after settlement.</p>}
-    <div className="spr-total"><span>Total</span><strong>{amount}</strong></div>
+  return <Modal isOpen onClose={onClose} title="Payment details"
+    description={[reservation?.guest_name, reservation?.confirmation_number ?? item.reservation_id].filter(Boolean).map(text).join(", ")}
+    aside={<>
+      <h3>{pendingPaymentLabel(item.status, item.method) ?? sentence(item.status)}</h3>
+      <p className="modal-aside-value">{amount}</p>
+      <p data-tone={tone === "bad" ? undefined : tone}>{method}, {formatPaymentSubmittedAt(item.submitted_at)}</p>
+    </>}
+    footer={<button type="button" className="btn btn-accent" onClick={onClose}>Done</button>}>
+    <div className="modal-stack">
+      {!stayPayment && difference !== 0 && <ModalNote title={`${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than the deposit`} tone="warn">The deposit for this stay is {money(expected)}.</ModalNote>}
+      {pending && isLegacyGuestPayment(item.method) && <ModalNote>Manual payment review has closed. This submission is kept in the payment record.</ModalNote>}
+      {pending && item.method === "gateway_xendit" && <ModalNote>Xendit confirms payments automatically after settlement.</ModalNote>}
+      <ModalRows rows={[
+        ["For", item.purpose === "reservation_deposit" || !item.purpose ? "Reservation deposit" : sentence(item.purpose)],
+        reservation?.room_type && ["Room", text(reservation.room_type)],
+        checkIn && checkOut && ["Stay", `${formatStayDate(String(checkIn))} to ${formatStayDate(String(checkOut))}`],
+        reservation?.status && ["Reservation", <span key="status" className="modal-tag" data-tone={reservation.status === "cancelled" ? "bad" : undefined}>{sentence(reservation.status)}</span>],
+        ["Reference", text(item.reference)],
+        ["Proof of payment", proofMeta || "None sent"],
+      ]} />
+      {proof && <div className="payment-proof">{proof}</div>}
     </div>
   </Modal>;
 }

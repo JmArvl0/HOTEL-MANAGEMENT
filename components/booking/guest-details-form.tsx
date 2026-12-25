@@ -25,10 +25,11 @@ import { publicDepositEstimate } from "@/lib/public-booking-information";
 import type { DepositPolicy } from "@/lib/booking";
 import { BookingProgress } from "@/components/booking/booking-progress";
 import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
-import { BOOKING_LEAVE_EVENT, canLeaveBooking } from "@/lib/booking-leave";
+import { LeaveBookingDialog } from "./leave-booking-dialog";
+import { BOOKING_LEAVE_EVENT, leaveBooking } from "@/lib/booking-leave";
 import { discardGuestDetailsDraft, guestDetailsEntry, readGuestDetailsDraft, saveGuestDetailsDraft, type GuestDetailsDraft } from "@/lib/guest-details-draft";
 
-type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; initialPromo?: AppliedPromo | null; depositPolicy?: DepositPolicy; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary>;
+type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; holdExpiresAt?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; initialPromo?: AppliedPromo | null; depositPolicy?: DepositPolicy; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary>;
   /** A code from a booking whose rooms changed. It is checked again. */
   recheckPromo?: string;
   /** Several rooms booked together, instead of the one room above. */
@@ -60,7 +61,7 @@ export function GuestDetailsForm(props: Props) {
   return <GuestDetailsFields key={draft ? "restored" : "initial"} {...props} draft={draft} onEdit={() => { edited.current = true; }} />;
 }
 
-function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, roomId, holdToken, roomType, checkIn, checkOut, guests, checkInFrom, defaults, initialRequests = [], initialArrival = "", initialTransport = null, preArrival, breakfast, initialBreakfast, initialPromo = null, depositPolicy, intro, summary, recheckPromo, group }: Props & { draft?: GuestDetailsDraft; onEdit: () => void }) {
+function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, roomId, holdToken, holdExpiresAt, roomType, checkIn, checkOut, guests, checkInFrom, defaults, initialRequests = [], initialArrival = "", initialTransport = null, preArrival, breakfast, initialBreakfast, initialPromo = null, depositPolicy, intro, summary, recheckPromo, group }: Props & { draft?: GuestDetailsDraft; onEdit: () => void }) {
   const router = useRouter(); const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
   const [fields, setFields] = useState<FormFieldErrors>({});
   const values = draft?.values;
@@ -96,15 +97,14 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
   const breakfastPrice = breakfast && (withBreakfast ? price(breakfast.total, breakfast.deposit, breakfast.balance) : price(breakfast.roomTotal, breakfast.roomDeposit, breakfast.roomBalance));
   const setPromoError = (message: string) => setFields(current => message ? { ...current, promoCode: message }
     : Object.fromEntries(Object.entries(current).filter(([key]) => key !== "promoCode")));
+  const [leaving, setLeaving] = useState<{ go: () => void } | null>(null);
+  const agreed = useRef(false);
   useEffect(() => {
     if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
+    const warn = (event: BeforeUnloadEvent) => { if (agreed.current) return; event.preventDefault(); event.returnValue = true; };
     const confirmLeave = (event: Event) => {
-      if (window.confirm("Leave guest details? Changes since your last room hold will be lost.")) {
-        discardGuestDetailsDraft(guestDetailsEntry());
-      } else {
-        event.preventDefault();
-      }
+      event.preventDefault();
+      setLeaving({ go: (event as CustomEvent<() => void>).detail });
     };
     const beforeLink = (event: MouseEvent) => {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -114,10 +114,9 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       const destination = new URL(link.href);
       if (destination.origin !== window.location.origin ||
           destination.pathname + destination.search === window.location.pathname + window.location.search) return;
-      if (!canLeaveBooking()) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
+      event.preventDefault();
+      event.stopPropagation();
+      leaveBooking(() => router.push(destination.pathname + destination.search + destination.hash));
     };
     window.addEventListener("beforeunload", warn);
     window.addEventListener(BOOKING_LEAVE_EVENT, confirmLeave);
@@ -127,7 +126,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       window.removeEventListener(BOOKING_LEAVE_EVENT, confirmLeave);
       document.removeEventListener("click", beforeLink, true);
     };
-  }, [dirty]);
+  }, [dirty, router]);
   // Amenities come from live Manager-linked inventory (server-supplied); services stay
   // structured constants. No hardcoded amenity fallback ever renders here.
   const amenities = preArrival?.amenities ?? [];
@@ -390,6 +389,8 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
   </form>;
   const steps = <>
     {form}
+    {leaving && <LeaveBookingDialog roomType={roomType} checkIn={checkIn} checkOut={checkOut} holdExpiresAt={holdExpiresAt} onStay={() => setLeaving(null)}
+      onLeave={() => { agreed.current = true; discardGuestDetailsDraft(guestDetailsEntry()); setLeaving(null); leaving.go(); }} />}
     {codeStep && emailCode && <EmailCodeStep code={emailCode} onConfirm={confirmCode} onResend={async () => (await sendCode()).error} onBack={() => setCodeStep(false)} />}
   </>;
   if (!summary && !group) return steps;

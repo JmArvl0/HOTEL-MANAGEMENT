@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { CalendarPlus, Pencil, Trash2 } from "lucide-react";
 import { Modal } from "@/components/ui";
+import { CompactCalendar } from "@/components/ui/compact-calendar";
+import { ModalNote, SideTicket } from "@/components/ui/modal-parts";
 import { FormFieldError, focusFirstFormError, formFieldProps, type FormFieldErrors } from "@/components/ui/form-field-errors";
 import { EVENT_TYPE_LABELS, EVENT_TYPES, type EventType, type HotelEvent } from "@/lib/analytics/events";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -14,15 +16,15 @@ import styles from "./forecast-workspace.module.css";
 const UPCOMING = 5;
 type Draft = Omit<HotelEvent, "id" | "note"> & { id: string | null; note: string };
 const year = (date: string) => date.slice(0, 4);
+const shortMonth = new Intl.DateTimeFormat("en-PH", { month: "short", timeZone: "UTC" });
 
-function EventForm({ draft, onDone, onCancel }: { draft: Draft; onDone: (message: string) => void; onCancel: () => void }) {
-  const [value, setValue] = useState(draft);
+function EventForm({ id: formId, value, onChange, onDone, onBusy }: { id: string; value: Draft; onChange: (next: Partial<Draft>) => void; onBusy: (busy: boolean) => void; onDone: (message: string) => void }) {
   const [errors, setErrors] = useState<FormFieldErrors>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const set = (next: Partial<Draft>) => {
-    setValue(current => ({ ...current, ...next }));
+    onChange(next);
     setErrors(current => Object.fromEntries(Object.entries(current).filter(([field]) => !(field in next))));
   };
 
@@ -41,23 +43,24 @@ function EventForm({ draft, onDone, onCancel }: { draft: Draft; onDone: (message
       return;
     }
     setSaving(true);
+    onBusy(true);
     try {
       const { id, ...body } = value;
       const response = await fetchPublic(id ? `/api/analytics/events/${id}` : "/api/analytics/events", {
         method: id ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
       });
       const result = await readResponse(response);
-      if (response.ok) { onDone(`${value.name.trim()} was saved.`); return; }
+      if (response.ok) { onBusy(false); onDone(`${value.name.trim()} was saved.`); return; }
       setErrors(result?.fieldErrors ?? result?.fields ?? {});
       setMessage(userMessage(result?.message ?? result?.error, "Unable to save this entry."));
     } catch (caught) {
       setMessage(userMessage(caught, "Unable to save this entry."));
     }
     setSaving(false);
+    onBusy(false);
   }
 
-  return <form ref={formRef} className={styles.eventForm} onSubmit={save} noValidate>
-    <h3>{draft.id ? "Edit entry" : "Add a holiday or event"}</h3>
+  return <form id={formId} ref={formRef} className={styles.eventForm} onSubmit={save} noValidate>
     <label className="form-field"><span className="form-label">Name</span>
       <input className="form-input" name="name" maxLength={80} value={value.name} onChange={event => set({ name: event.target.value })} {...formFieldProps(errors, "name", "hotel-event")} autoFocus />
       <FormFieldError errors={errors} field="name" prefix="hotel-event" />
@@ -87,10 +90,6 @@ function EventForm({ draft, onDone, onCancel }: { draft: Draft; onDone: (message
       <input className="form-input" name="note" maxLength={200} value={value.note} onChange={event => set({ note: event.target.value })} />
     </label>
     {message && <p className="form-error" role="alert">{message}</p>}
-    <div className={styles.eventActions}>
-      <button type="button" className="btn btn-soft" onClick={onCancel} disabled={saving}>Cancel</button>
-      <button type="submit" className="btn btn-accent" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
-    </div>
   </form>;
 }
 
@@ -99,8 +98,22 @@ function EventsDialog({ list, today, onClose, onChanged }: { list: HotelEventLis
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error: boolean } | null>(null);
-  const [past, setPast] = useState(false);
-  const shown = list.events.filter(event => past ? event.endDate < today : event.endDate >= today);
+  const [saving, setSaving] = useState(false);
+  const formId = useId();
+  const next = list.events.filter(event => event.endDate >= today).sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
+  const [month, setMonth] = useState((next && next.startDate > today ? next.startDate : today).slice(0, 7));
+  /** A day with more than one entry. The list shows only that day until the month changes. */
+  const [day, setDay] = useState("");
+  const on = (date: string) => list.events.filter(event => event.startDate <= date && event.endDate >= date);
+  const shown = (day ? on(day) : list.events.filter(event => event.startDate.slice(0, 7) <= month && event.endDate.slice(0, 7) >= month))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate));
+
+  const edit = (event: HotelEvent) => { setNotice(null); setDraft({ ...event, note: event.note ?? "" }); };
+  const add = (date = "") => { setNotice(null); setDraft({ id: null, name: "", type: "local_event", startDate: date, endDate: date, confirmed: true, note: "" }); };
+  function pick(date: string) {
+    const found = on(date);
+    if (found.length > 1) setDay(date); else if (found.length) edit(found[0]); else add(date);
+  }
 
   function changed(text: string) {
     setDraft(null);
@@ -122,24 +135,36 @@ function EventsDialog({ list, today, onClose, onChanged }: { list: HotelEventLis
     setBusy(false);
   }
 
-  return <Modal isOpen onClose={onClose} title="Holidays and events" description="These dates are marked on the occupancy forecast." size="md">
-    {draft ? <EventForm draft={draft} onDone={changed} onCancel={() => setDraft(null)} /> : <div className={styles.eventManager}>
-      {notice && <p className={notice.error ? "form-error" : styles.eventNotice} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
-      <div className={styles.eventToolbar}>
-        <div role="group" aria-label="Which dates to show">
-          <button type="button" className="btn btn-soft" aria-pressed={!past} onClick={() => setPast(false)}>Upcoming</button>
-          <button type="button" className="btn btn-soft" aria-pressed={past} onClick={() => setPast(true)}>Past</button>
-        </div>
-        <button type="button" className="btn btn-accent" onClick={() => {
-          setNotice(null);
-          setDraft({ id: null, name: "", type: "local_event", startDate: "", endDate: "", confirmed: true, note: "" });
-        }}><CalendarPlus size={16} aria-hidden="true" /> Add</button>
+  return <Modal isOpen onClose={onClose} title={!draft ? "Holidays and events" : draft.id ? "Edit entry" : "Add a holiday or event"}
+    description={draft ? undefined : "Tap a day to add or edit. These dates are marked on the occupancy forecast."}
+    aside={draft && <>
+      <h3>On the occupancy forecast</h3>
+      <SideTicket to={EVENT_TYPE_LABELS[draft.type]} level={draft.confirmed ? "Official" : "To confirm"} tone={draft.confirmed ? "ok" : "warn"} text={draft.name} empty="The name shows here"
+        from={draft.startDate && draft.endDate >= draft.startDate ? `${forecastPeriod(draft.startDate, draft.endDate)}, ${year(draft.startDate)}` : "Choose the days"} />
+      <p>{draft.confirmed ? "These days can change the forecast." : "Shown to staff, but it does not change the forecast."}</p>
+    </>}
+    footer={draft ? <div className="btn-row">
+      <button type="button" className="btn btn-soft" onClick={() => setDraft(null)} disabled={saving}>Cancel</button>
+      <button type="submit" form={formId} className="btn btn-accent" disabled={saving}>{saving ? "Saving…" : "Save"}</button>
+    </div> : <button type="button" className="btn btn-accent" onClick={() => add()}><CalendarPlus size={16} aria-hidden="true" /> Add a date</button>}>
+    {draft ? <EventForm id={formId} value={draft} onChange={next => setDraft(current => current && { ...current, ...next })} onDone={changed} onBusy={setSaving} /> : <div className={styles.eventManager}>
+      {notice && <ModalNote tone={notice.error ? "bad" : "ok"} role={notice.error ? "alert" : "status"}>{notice.text}</ModalNote>}
+      <div className={styles.eventMonth}>
+        <CompactCalendar month={month} onMonth={value => { setMonth(value); setDay(""); }} onPick={pick} start={day} end="" today={today}
+          nightInfo={date => {
+            const found = on(date);
+            return { full: false, label: found.map(event => `, ${event.name}`).join(""),
+              text: found.length > 0 && <i data-unconfirmed={found.every(event => !event.confirmed) || undefined} /> };
+          }} />
       </div>
-      {shown.length === 0 && <p>{past ? "No past dates on the list." : "No upcoming dates on the list."}</p>}
+      {day && <button type="button" className={styles.textButton} onClick={() => setDay("")}>Show the whole month</button>}
+      {shown.length === 0 && <p className={styles.eventEmpty}>No dates this month. {next && next.startDate.slice(0, 7) !== month
+        && <button type="button" className={styles.textButton} onClick={() => setMonth(next.startDate.slice(0, 7))}>Next: {next.name}, {forecastPeriod(next.startDate, next.endDate)}</button>}</p>}
       <ul>{shown.map(event => {
         const period = forecastPeriod(event.startDate, event.endDate);
         return <li key={event.id}>
-          <div>
+          <div className={styles.eventDay} aria-hidden="true"><small>{shortMonth.format(Date.parse(event.startDate))}</small><b>{Number(event.startDate.slice(8))}</b></div>
+          <div className={styles.eventInfo}>
             <strong>{event.name}</strong>
             <span>{period}, {year(event.startDate)} · {EVENT_TYPE_LABELS[event.type]}</span>
             {!event.confirmed && <span className={styles.eventTag}>To confirm</span>}
@@ -149,7 +174,7 @@ function EventsDialog({ list, today, onClose, onChanged }: { list: HotelEventLis
             <button type="button" className="btn btn-soft" onClick={() => setRemoving(null)} disabled={busy}>Keep</button>
             <button type="button" className="btn btn-accent danger-action" onClick={() => void remove(event)} disabled={busy}>{busy ? "Removing…" : "Remove"}</button>
           </div> : <div className={styles.eventButtons}>
-            <button type="button" className="btn btn-soft" aria-label={`Edit ${event.name}, ${period}`} onClick={() => { setNotice(null); setDraft({ ...event, note: event.note ?? "" }); }}><Pencil size={16} aria-hidden="true" /></button>
+            <button type="button" className="btn btn-soft" aria-label={`Edit ${event.name}, ${period}`} onClick={() => edit(event)}><Pencil size={16} aria-hidden="true" /></button>
             <button type="button" className="btn btn-soft" aria-label={`Remove ${event.name}, ${period}`} onClick={() => setRemoving(event.id)}><Trash2 size={16} aria-hidden="true" /></button>
           </div>}
         </li>;

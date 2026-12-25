@@ -12,7 +12,8 @@ import { HavenSelect } from "@/components/ui/haven-select";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { PageHeader } from "@/components/ui/Navigation";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { label, fmtStamp, pesoExact } from "./manager-dashboard-shared";
+import { label, fmtDate, fmtStamp, pesoExact } from "./manager-dashboard-shared";
+import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
  // Real request_type categories from the backend — the only groups the type filter offers.
 export const approvalTypeGroups: [string, string[]][] = [["Operational", ["room_upgrade", "room_type_exception", "reservation_modification", "early_check_in", "late_checkout", "stay_extension"]], ["Financial", ["guest_compensation", "refund_exception", "checkout_exception"]], ["Escalation", ["guest_escalation"]]]; // Exported for the jsdom render test (approvals-view.test.tsx); the dashboard
 // itself uses it internally.
@@ -201,7 +202,17 @@ export function ApprovalReviewModal({ item, close, review, execute, recordAccept
     if (result === true) close();
     else if (typeof result === "string") setActionError(result);
   };
-  return <Modal isOpen onClose={() => { if (!recordingAcceptance) close(); }} title={kind === "escalation" ? "Review escalation" : "Review request"} description={`${label(item.request_type)} · ${label(item.severity)} priority · ${label(item.status)}`} size="lg" headerVariant="branded" className="approval-review-modal" footer={<div className="room-action-footer">
+  return <Modal isOpen onClose={() => { if (!recordingAcceptance) close(); }} title={kind === "escalation" ? "Review escalation" : "Review request"} description={`${label(item.request_type)} · ${label(item.severity)} priority · ${label(item.status)}`} size="lg" className="approval-review-modal" aside={<>
+      <h3>The request now</h3>
+      <SideTicket to={label(item.request_type).replace(/^./, first => first.toUpperCase())} level={label(item.status).replace(/^./, first => first.toUpperCase())}
+        tone={item.status === "rejected" ? "bad" : item.status === "pending" ? "warn" : "ok"} text={String(item.reason ?? "")} empty="No reason was given" from={item.guest_name ? label(item.guest_name) : undefined} />
+      <ModalRows rows={[
+        ["Priority", label(item.severity)],
+        stayExt && ["New checkout", fmtDate(stayExt.requestedCheckOut)],
+        stayExt && ["Added to the folio", pesoExact(stayExt.additionalAmount)],
+        fin && [fin.responsibility === "hotel" ? "Hotel pays" : "Guest pays", pesoExact(finDiff)],
+      ]} />
+    </>} footer={<div className="room-action-footer">
     {actionError && <HavenErrorAlert title={actionError} />}
     <div className="reservation-detail-actions">
       {actionable ? <>

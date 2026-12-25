@@ -8,8 +8,9 @@ import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalRows, SideRoom } from "@/components/ui/modal-parts";
 import { HavenSkeleton } from "@/components/ui/haven-skeleton";
-import { formatPeso } from "@/lib/format";
+import { formatPeso, formatStayDate } from "@/lib/format";
 import { hotelToday } from "@/lib/booking";
 import { roomPhotoNeedsDirectUrl, roomPrimary } from "@/lib/room-images";
 import type { RecordItem, Role } from "@/lib/types";
@@ -28,6 +29,8 @@ export type RoomDetail = {
 };
 
 const label = (value: unknown) => String(value ?? " ").replaceAll("_", " ");
+const day = (value: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? formatStayDate(String(value)) : label(value);
+const sentence = (value: unknown) => label(value).replace(/^./, first => first.toUpperCase());
 const when = (value: unknown) => {
   if (!value) return null;
   const date = new Date(String(value));
@@ -99,20 +102,36 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
   const current = detail?.room;
   const canSendBack = Boolean(onSendBack && current && !detail.blocked && !detail.currentStay && current.housekeeping === "clean" && ["available", "reserved"].includes(String(current.status)));
 
+  const info = current ?? room;
+  const stay = detail?.bookingVisible ? detail.currentStay : null;
+  const next = detail?.bookingVisible ? detail.nextReservation : null;
+  const outOfUse = Boolean(detail?.blocked) || ["maintenance", "out_of_service"].includes(String(info.status));
+  const aside = <>
+    <h3>The room now</h3>
+    <SideRoom room={label(info.number)} top="Room" line={label(info.type)}
+      status={outOfUse ? "Not in use" : detail?.currentStay || info.status === "occupied" ? "Occupied" : info.status === "reserved" ? "Reserved" : "Vacant"}
+      tone={outOfUse ? "bad" : info.housekeeping === "clean" ? "ok" : "warn"} />
+    <ModalRows rows={[
+      info.housekeeping ? ["Cleaning", info.housekeeping === "inspection" ? "Waiting for inspection" : sentence(info.housekeeping)] : null,
+      ["Repairs", detail?.blocked ? "Open repair" : outOfUse ? "Out of service" : "None blocking"],
+      stay && ["Guest", label(stay.guest_name)],
+      stay && ["Leaves", day(stay.check_out)],
+      next && ["Next arrival", `${label(next.guest_name)}, ${day(next.check_in)}`],
+      info.wing ? ["Wing", label(info.wing)] : null,
+      role !== "housekeeping" && info.rate != null && ["Nightly rate", formatPeso(Number(info.rate))],
+      info.administratively_active === false && ["Inventory", "Inactive"],
+    ]} />
+    {detail?.blocked && <p data-tone="warn">Maintenance must close the repair before this room can be assigned.</p>}
+  </>;
+
   return (
-    <Modal isOpen className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" headerVariant="branded" footer={
+    <Modal isOpen aside={aside} className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" footer={
       actions.length > 0 || canSendBack ? <div className="reservation-detail-actions">
         {canSendBack && <button type="button" className="btn btn-soft" onClick={() => onSendBack?.(current!)}>Send back for cleaning</button>}
         {actions.map((action) => <button key={action.label} type="button" className={action.primary ? "btn btn-accent" : "btn btn-soft"} title={action.hint} onClick={action.onSelect}>{action.label}</button>)}
       </div> : undefined
     }>
       <div className="room-detail">
-        <div className="room-detail-status">
-          <StatusBadge status={String(room.status)} label={label(room.status)} />
-          <StatusBadge status={String(room.housekeeping)} label={label(room.housekeeping)} />
-          {detail?.blocked && <strong className="room-blocked-banner">ROOM BLOCKED — Active maintenance work order prevents this room from being assigned until resolved.</strong>}
-        </div>
-
         {error && <div className="empty"><h3>Room details unavailable</h3><p>{error}</p></div>}
         {!error && !detail && (
           <div className="room-skeleton" aria-label="Loading room details" role="status">
@@ -149,12 +168,6 @@ function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { 
   const amenities = (roomType?.amenities ?? room.amenities) as unknown as string[] | null;
   return (
     <div id="room-panel-overview" role="tabpanel" aria-labelledby="room-tab-overview">
-      <dl className="room-operational-facts" aria-label="Room status by responsibility">
-        <div><dt>Occupancy</dt><dd>{currentStay || room.status === "occupied" ? "Occupied" : room.status === "reserved" ? "Reserved" : "Vacant"}</dd></div>
-        <div><dt>Housekeeping</dt><dd>{room.housekeeping === "inspection" ? "Inspection pending" : label(room.housekeeping).replace(/^./, first => first.toUpperCase())}</dd></div>
-        <div><dt>Serviceability</dt><dd>{blocked ? "Maintenance blocked" : ["maintenance", "out_of_service"].includes(String(room.status)) ? "Out of service" : "Serviceable"}</dd></div>
-        <div><dt>Inventory</dt><dd>{room.administratively_active === false ? "Inactive" : "Active"}</dd></div>
-      </dl>
       <div className="room-operational-actions">
         {(blocked || ["maintenance", "out_of_service"].includes(String(room.status))) && <button type="button" className="btn btn-soft" onClick={() => onReview("maintenance")}>Review maintenance</button>}
         {Boolean(room.housekeeping && room.housekeeping !== "clean") && <button type="button" className="btn btn-soft" onClick={() => onReview("housekeeping")}>Review turnover</button>}
@@ -166,7 +179,7 @@ function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { 
             <dl>
               <div><dt>Guest</dt><dd>{label(currentStay.guest_name)}</dd></div>
               <div><dt>Reference</dt><dd>{label(currentStay.confirmation_number || currentStay.id)}</dd></div>
-              <div><dt>Dates</dt><dd>{label(currentStay.check_in)} to {label(currentStay.check_out)}</dd></div>
+              <div><dt>Dates</dt><dd>{day(currentStay.check_in)} to {day(currentStay.check_out)}</dd></div>
               {currentStay.checked_in_at ? <div><dt>Checked in</dt><dd>{when(currentStay.checked_in_at)}</dd></div> : null}
             </dl>
             <button className="btn btn-soft" onClick={() => onViewReservation(String(currentStay.id))}><DoorOpen size={14} /> View reservation</button>
@@ -178,9 +191,9 @@ function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { 
             <dl>
               <div><dt>Next reservation</dt><dd>{label(nextReservation.guest_name)}</dd></div>
               <div><dt>Reference</dt><dd>{label(nextReservation.confirmation_number || nextReservation.id)}</dd></div>
-              <div><dt>Arrival</dt><dd>{label(nextReservation.check_in)}</dd></div>
+              <div><dt>Arrival</dt><dd>{day(nextReservation.check_in)}</dd></div>
               {Boolean(nextReservation.expected_arrival) && <div><dt>Expected time</dt><dd>{label(nextReservation.expected_arrival)}</dd></div>}
-              <div><dt>Departure</dt><dd>{label(nextReservation.check_out)}</dd></div>
+              <div><dt>Departure</dt><dd>{day(nextReservation.check_out)}</dd></div>
               <div><dt>Status</dt><dd><StatusBadge status={String(nextReservation.status)} label={label(nextReservation.status)} /></dd></div>
             </dl>
             <button className="btn btn-soft" onClick={() => onViewReservation(String(nextReservation.id))}><DoorOpen size={14} /> View next reservation</button>
@@ -193,14 +206,6 @@ function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { 
             width={900} height={450} sizes="(max-width: 640px) 90vw, 780px" style={{ height: "auto" }}
             unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={housekeeping ? () => setFailedPhoto(photo) : undefined} />
           : housekeeping && <div className="room-photo-fallback" aria-hidden="true"><BedDouble size={25} /></div>}
-        <section>
-          <h3>Room facts</h3>
-          <dl>
-            <div><dt>Floor</dt><dd>{label(room.floor)}</dd></div>
-            {!housekeeping && <div><dt>Nightly rate</dt><dd>{room.rate == null ? "—" : formatPeso(Number(room.rate))}</dd></div>}
-            {room.wing ? <div><dt>Wing</dt><dd>{label(room.wing)}</dd></div> : null}
-          </dl>
-        </section>
         <section>
           <h3>{label(room.type)}</h3>
           {roomType ? <dl>
@@ -242,7 +247,7 @@ function BookingPanel({ detail, onViewReservation, shown, onShowMore }: { detail
           return <div className="room-detail-row" key={String(item.id)}>
             <div>
               <b>{label(reservation.guest_name)}</b>
-              <small>{label(reservation.confirmation_number || reservation.id)} · {label(reservation.check_in)} to {label(reservation.check_out)}</small>
+              <small>{label(reservation.confirmation_number || reservation.id)} · {day(reservation.check_in)} to {day(reservation.check_out)}</small>
               {reservation.checked_in_at ? <small>Checked in {when(reservation.checked_in_at)}</small> : null}
               {reservation.checked_out_at ? <small>Checked out {when(reservation.checked_out_at)}</small> : null}
               {item.reason ? <small>{label(item.reason)}{item.is_upgrade ? " · upgrade" : ""}</small> : null}

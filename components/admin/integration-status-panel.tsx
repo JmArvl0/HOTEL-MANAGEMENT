@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2, RefreshCw, SendHorizontal } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { HavenEmptyState, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
+import { ModalNote } from "@/components/ui/modal-parts";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
@@ -144,6 +145,14 @@ function ReviewDialog({ message, action, onClose, onDone, onChanged }: {
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [waiting, setWaiting] = useState<{ id: string; eventType: string; sourceId: string }[]>([]);
+  // Without the names, the count from the list still says how many wait.
+  useInitialLoad(useCallback(async (signal?: AbortSignal) => {
+    if (!message.heldBack) return;
+    const response = await fetchPublic(`/api/admin/integration-outbox/${message.id}`, { cache: "no-store", signal }).catch(() => null);
+    const body = response?.ok ? await readResponse(response).catch(() => null) : null;
+    if (!signal?.aborted && Array.isArray(body?.data)) setWaiting(body.data);
+  }, [message]));
   const input = useRef<HTMLTextAreaElement>(null);
   const busy = useRef(false);
   // The same reason repeats the same request, so an unconfirmed change is never made twice.
@@ -174,24 +183,27 @@ function ReviewDialog({ message, action, onClose, onDone, onChanged }: {
     finally { busy.current = false; setSaving(false); }
   }
 
-  return <Modal isOpen onClose={close} title={skip ? "Skip this message?" : "Try this message again?"} description={nameOf(message)} size="sm" className="integration-status-dialog"
-    initialFocusRef={input}
-    footer={<div className="form-actions approval-form-actions">
+  return <Modal isOpen onClose={close} title={skip ? "Skip this message?" : "Try this message again?"} className="integration-status-dialog"
+    description={skip ? "You can’t undo this. HAVEN keeps the record." : "It goes back in line. Nothing is sent right now."}
+    initialFocusRef={input} closeOnEscape={!saving} closeOnOverlayClick={!saving} showCloseButton={!saving}
+    footer={<>
       <button type="button" className="btn btn-soft" onClick={close} disabled={saving}>Cancel</button>
-      <button type="button" className={`btn ${skip ? "btn-danger" : "btn-accent"}`} onClick={() => void save()} disabled={saving}>
-        {saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {saving ? "Saving" : skip ? "Skip message" : "Try again"}</button>
-    </div>}>
-    <div className="form-dialog approval-form">
-      {skip ? <>
-        <p>The partner will never get this message. You can&apos;t undo this. Haven keeps the record.</p>
-        <p>{held ? <><strong>Skipping releases {later(held)}.</strong> {held === 1 ? "It can go out next." : "They can go out one at a time, in order."}</> : "No other message waits for this one."}</p>
-      </> : <p>The message goes back in line. Nothing is sent right now.{held ? ` ${later(held)} still ${held === 1 ? "waits" : "wait"} until this one is delivered.` : ""}</p>}
-      <div className="form-field-wrapper">
-        <label htmlFor="integration-status-reason" className="form-label">Reason <span className="required">*</span></label>
-        <textarea ref={input} id="integration-status-reason" className="form-input" rows={3} maxLength={500} required value={reason} disabled={saving}
+      <button type="button" className={`btn ${skip ? "btn-accent danger-action" : "btn-accent"}`} onClick={() => void save()} disabled={saving}>
+        {saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {saving ? "Saving" : !skip ? "Try again" : held ? `Skip and release ${held} message${held === 1 ? "" : "s"}` : "Skip message"}</button>
+    </>}>
+    <div className="modal-stack">
+      <ol className="modal-queue" aria-label="Messages in line">
+        <li data-out={skip || undefined}><b>1</b><div>{nameOf(message)}<small>{message.source.id}</small></div><span>{skip ? "Never sent" : "Tries again"}</span></li>
+        {waiting.map((next, index) => <li key={next.id}><b>{index + 2}</b><div>{readableName(next.eventType)}<small>{next.sourceId}</small></div>
+          <span>{!skip ? "Waits" : index ? "Then this" : "Goes next"}</span></li>)}
+      </ol>
+      {held > waiting.length && <p>{waiting.length ? `${held - waiting.length} more` : later(held)} {held - waiting.length === 1 ? "waits" : "wait"} behind {waiting.length ? "these" : "this one"}.</p>}
+      {!held && <p>No other message waits for this one.</p>}
+      <label className="modal-field">{skip ? "Why skip it?" : "Reason"} (required)
+        <textarea ref={input} rows={3} maxLength={500} required value={reason} disabled={saving}
           onChange={event => { setReason(event.target.value); setError(""); }} aria-invalid={Boolean(error)} aria-describedby={error ? "integration-status-error" : undefined} />
-      </div>
-      {error && <p id="integration-status-error" className="booking-error" role="alert">{error}</p>}
+      </label>
+      {error && <ModalNote id="integration-status-error" tone="bad" role="alert">{error}</ModalNote>}
     </div>
   </Modal>;
 }

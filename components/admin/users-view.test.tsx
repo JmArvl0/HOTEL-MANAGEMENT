@@ -279,4 +279,35 @@ describe("Haven Access", () => {
     expect(document.querySelector("textarea[aria-hidden]")).toBeNull();
     Reflect.deleteProperty(document, "execCommand");
   });
+
+  it("names the open drawer, unfinished tasks and day-close duty before access is removed", async () => {
+    await renderView();
+    const get = globalThis.fetch;
+    let answer = () => Response.json({ data: { drawerOpenedAt: "2026-12-21T01:30:00Z", dayClose: "backup", tasks: 2 } });
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      if (!url.includes("/open-work")) return get(url, init);
+      asked.push(url);
+      return Promise.resolve(answer());
+    });
+    fireEvent.click(screen.getByText("Change status"));
+    expect(asked).toEqual([]);
+    const choose = (value: string) => fireEvent.change(screen.getByLabelText("New status"), { target: { value } });
+    choose("suspended");
+    const note = await screen.findByText("Settle this first");
+    expect(note.parentElement!.textContent).toMatch(/cash drawer is still open since .*backup Manager for closing the day/);
+    expect(note.parentElement!.textContent).toContain("2 unfinished tasks stay assigned to them");
+    expect(asked[0]).toMatch(/^\/api\/admin\/users\/[^/]+\/open-work$/);
+    // It informs; it never blocks a removal that cannot wait.
+    expect((screen.getByRole("button", { name: "Suspend account" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByText("Cancel"));
+
+    answer = () => Response.json({ error: "x" }, { status: 503 });
+    fireEvent.click(screen.getByText("Change role"));
+    expect(await screen.findByText(/Open work could not be checked/)).toBeTruthy();
+    answer = () => Response.json({ data: { drawerOpenedAt: null, dayClose: null, tasks: 1 } });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/1 unfinished task stays assigned to them/)).toBeTruthy();
+    expect(screen.queryByText(/cash drawer|closing the day/)).toBeNull();
+  });
 });

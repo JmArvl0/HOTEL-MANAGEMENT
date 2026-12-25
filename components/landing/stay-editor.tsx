@@ -1,5 +1,6 @@
 "use client";
 
+import { sumPesos } from "@/lib/group-booking";
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ArrowRight, Check, Clock3, Minus, Plus, ShieldCheck, X } from "lucide-react";
@@ -40,6 +41,8 @@ export function StayEditor({ stay, action, onRooms, maxGuests, policy, onSave, o
   const { nights: priced } = useNightCalendar(month, guests, today), minNights = useMinimumStay(checkIn, guests, today);
   const draft = checkIn && checkOut ? { checkIn, checkOut, guests } : null, earliest = departure ? offsetDate(checkIn, 1) : today;
   const nightly = draft && priced ? Object.values(priced).filter(night => night.date >= checkIn && night.date < checkOut && night.from != null).map(night => night.from!) : [];
+  // Only a stay whose every night is loaded gets a running total.
+  const estimate = draft && nightly.length === nightsOf(draft) ? sumPesos(nightly) : null;
   const terms = roomPriceTerms(policy, draft?.checkIn, today);
   const showMinimum = minNights > 1 && (departure || (draft && nightsOf(draft) < minNights));
   function pick(date: string) {
@@ -47,7 +50,7 @@ export function StayEditor({ stay, action, onRooms, maxGuests, policy, onSave, o
     else { setCheckIn(date); setCheckOut(""); setDeparture(true); setMonth(offsetDate(date, 1).slice(0, 7)); }
   }
   return <Sheet className="public-editor" label="Your stay" onClose={onClose}><form method="get" action={action} onSubmit={() => { if (draft) onSave(draft); }}>
-    <div className="public-sheet-head"><h2>Your stay</h2><button type="button" className="public-icon" aria-label="Close" onClick={closeSheet}><X size={20} aria-hidden="true" /></button></div>
+    <div className="public-sheet-head"><div><h2>When are you coming?</h2><p>Tap check-in, then check-out</p></div><button type="button" className="public-icon" aria-label="Close" onClick={closeSheet}><X size={20} aria-hidden="true" /></button></div>
     <div className="public-editor-body">
       <div className="public-when">
         <div className="public-dates">{[checkIn, checkOut].map((date, i) => <button type="button" key={i} aria-pressed={departure === (i === 1)} disabled={i === 1 && !checkIn}
@@ -64,8 +67,9 @@ export function StayEditor({ stay, action, onRooms, maxGuests, policy, onSave, o
         <div className="public-summary" role="status">
           <strong>{draft ? `${plural(nightsOf(draft), "night")}, ${rangeLabel(draft)}` : departure ? "Now choose your check-out day" : "Choose your check-in day"}</strong>
           {showMinimum && <span>{minimumStayText(minNights)}</span>}
+          {estimate && <p className="public-from"><small>From</small>{formatPeso(estimate)}<small>Lowest rate each night. Totals for each room are on the next page.</small></p>}
           {draft && <ul>
-            {nightly.length > 0 && <li><Check size={16} aria-hidden="true" />Rooms from {formatPeso(Math.min(...nightly))} a night{terms.taxes && `. ${terms.taxes}`}</li>}
+            {nightly.length > 0 && <li><Check size={16} aria-hidden="true" />{estimate ? terms.taxes || "Room rates only" : <>Rooms from {formatPeso(Math.min(...nightly))} a night{terms.taxes && `. ${terms.taxes}`}</>}</li>}
             <li><Clock3 size={16} aria-hidden="true" />Check-in from {publicHotelTime(policy.checkInTime)}, check-out by {publicHotelTime(policy.checkOutTime)}</li>
             {terms.cancellation && <li><ShieldCheck size={16} aria-hidden="true" />{terms.cancellation}</li>}</ul>}
         </div>

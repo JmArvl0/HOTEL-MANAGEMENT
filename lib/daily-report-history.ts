@@ -58,3 +58,5 @@ export function filterReports(rows: ReportEntry[], index: ReportIndex, status: R
     (!from || row.report_date >= from) && (!to || row.report_date <= to) &&
     (!term || row.submitted_by_name?.toLowerCase().includes(term)));
 }
+
+export const reportLabel = (key: string) => key.replaceAll("_", " ").replace(/\bgcash\b/i, "GCash").replace(/^./, first => first.toUpperCase());

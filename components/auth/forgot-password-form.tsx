@@ -1,84 +1,73 @@
 "use client";
-import { usePasswordChecks } from "@/components/auth/password-checks";
+import { useKeyCard } from "@/components/auth/key-card";
+import { NewPasswordFields, type NewPasswordError } from "@/components/auth/new-password-fields";
+import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, KeyRound, Mail } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Mail } from "lucide-react";
 
-const titles = {
-  email: "Forgot password?",
-  code: "Enter your verification code",
-  password: "Choose a new password",
-  done: "Password saved",
-  sent: "Check your email",
-};
+const post = (step: "request" | "verify" | "complete", body: object) =>
+  fetchPublic(`/api/password-reset/${step}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
-  const [confirmationError, setConfirmationError] = useState("");
-  const checks = usePasswordChecks(confirmationError);
-  const [step, setStep] = useState<keyof typeof titles>("email");
-  const [show, setShow] = useState(false);
+  const [passwordError, setPasswordError] = useState<NewPasswordError>(null);
+  const [step, setStep] = useState<"email" | "code" | "password" | "done" | "sent">("email");
   const [email, setEmail] = useState("");
-  const [masked, setMasked] = useState("");
-  const [challengeId, setChallengeId] = useState("");
-  const [code, setCode] = useState("");
+  /** `email` in here is the masked address the server sent back. */
+  const [code, setCode] = useState<EmailCode | null>(null);
+  const [digits, setDigits] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  useKeyCard({
+    email, digits: step === "code" ? digits : undefined,
+    status: step === "done" ? "open" : error || passwordError ? "error" : undefined,
+  });
+
+  /** Resolves to a problem, or to nothing once the code step can open. */
+  async function sendCode() {
+    try {
+      const response = await post("request", { email });
+      const body = await readResponse(response).catch(() => null);
+      if (!response.ok) return userMessage(body?.error, "Unable to start the reset. Please try again.");
+      if (!body?.challengeId) return "Could not start the reset. Please try again.";
+      setCode({ email: body.masked, challengeId: body.challengeId, expiresAt: body.expiresAt, resendAvailableAt: body.resendAvailableAt });
+      setStep("code");
+    } catch { return "Could not confirm the request. Check your connection and try again."; }
+  }
 
   async function requestCode(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
     setError("");
-    try {
-      const response = await fetchPublic("/api/password-reset/request", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }),
-      });
-      const body = await readResponse(response).catch(() => null);
-      if (!response.ok) {
-        setError(userMessage(body?.error, "Unable to start the reset. Please try again."));
-        return;
-      }
-      setMasked(typeof body?.masked === "string" ? body.masked : "");
-      if (!body?.challengeId) {
-        setError("Could not start the reset. Please try again.");
-        return;
-      }
-      setChallengeId(body.challengeId);
-      setStep("code");
-    } catch { setError("Could not confirm the request. Check your connection and try again."); }
-    finally { setBusy(false); }
+    setError(await sendCode() ?? "");
+    setBusy(false);
   }
 
-  async function verifyCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError("");
+  async function checkCode(value: string) {
     try {
-      const response = await fetchPublic("/api/password-reset/verify", {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ challengeId, code }),
-      });
+      const response = await post("verify", { challengeId: code!.challengeId, code: value });
       const body = await readResponse(response).catch(() => null);
-      if (!response.ok) {
-        setError(userMessage(body?.error, "Verification failed. Please try again."));
-        return;
-      }
-      setCode("");
+      if (!response.ok) return userMessage(body?.error, "Verification failed. Please try again.");
       setStep(body?.next === "password" ? "password" : "sent");
-    } catch { setError("Could not verify the code. Please request another code."); }
-    finally { setBusy(false); }
+    } catch { return "Could not verify the code. Please request another code."; }
+  }
+
+  async function verifyCode(value: string) {
+    setError("");
+    const problem = await checkCode(value);
+    setError(problem ?? "");
+    return problem;
   }
 
   function restart() {
-    checks.reset();
-    setConfirmationError("");
+    setPasswordError(null);
     setStep("email");
-    setCode("");
-    setChallengeId("");
-    setShow(false);
+    setCode(null);
+    setDigits(0);
     setError("");
   }
 
@@ -89,16 +78,13 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
     const password = String(fields.get("password") ?? "");
     const confirmPassword = String(fields.get("confirmPassword") ?? "");
     if (password !== confirmPassword) {
-      setConfirmationError("Please enter the same password in both fields.");
+      setPasswordError({ field: "confirmPassword", message: "Please enter the same password in both fields." });
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const response = await fetchPublic("/api/password-reset/complete", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ challengeId, password, confirmPassword }),
-      });
+      const response = await post("complete", { challengeId: code!.challengeId, password, confirmPassword });
       const body = await readResponse(response).catch(() => null);
       if (response.status === 409) {
         restart();
@@ -111,78 +97,70 @@ export function ForgotPasswordForm({ loginHref }: { loginHref: string }) {
       }
       setStep("done");
     } catch {
-      setError("Could not confirm the password change. Try signing in before requesting another code.");
+      setError("Could not confirm the password change. Try logging in before requesting another code.");
     } finally {
       setBusy(false);
     }
   }
 
+  if (step === "code" && code) {
+    return (
+      <EmailCodeStep code={code} card={false} title="Enter your code" focusCode
+        intro={<>If your account matches, a 6-digit code is on its way to <strong>{code.email}</strong>.</>}
+        confirmLabel="Verify code" confirmingLabel="Verifying…" backLabel="Use another email"
+        onValueChange={(value) => { setDigits(value.length); setError(""); }}
+        onConfirm={verifyCode} onResend={sendCode} onBack={restart} />
+    );
+  }
+
+  const alert = error && <p className="haven-vault__error" role="alert">{error}</p>;
+  if (step === "password") {
+    return (
+      <>
+        <div className="haven-vault__head">
+          <h1>Choose a new password</h1>
+          <p>Your email is verified. You have 10 minutes to finish.</p>
+        </div>
+        <form onSubmit={savePassword}>
+          <NewPasswordFields error={passwordError} onEdit={() => { setPasswordError(null); setError(""); }} />
+          {alert}
+          <button className="haven-vault__submit" disabled={busy} aria-busy={busy}>{busy ? "Saving…" : "Save password"} <ArrowRight size={18} aria-hidden="true" /></button>
+        </form>
+        <button type="button" className="haven-vault__link" onClick={restart} disabled={busy}>Start again</button>
+      </>
+    );
+  }
+
+  if (step === "done" || step === "sent") {
+    const saved = step === "done";
+    return (
+      <>
+        <div className="haven-vault__head" role="status">
+          <span className="haven-vault__done" aria-hidden="true">{saved ? <Check size={26} /> : <Mail size={24} />}</span>
+          <h1>{saved ? "Password saved" : "Check your email"}</h1>
+          <p>{saved ? "Log in with your new password to continue."
+            : <>If <strong>{code?.email}</strong> matches an account, a one-time reset link is on its way. It works once and expires after 1 hour.</>}</p>
+        </div>
+        <Link href={loginHref} scroll={false} className="haven-vault__submit">{saved ? "Log in" : "Back to log in"} <ArrowRight size={18} aria-hidden="true" /></Link>
+      </>
+    );
+  }
+
   return (
     <>
-        <div className="haven-vault__head">
-          <h1 aria-live="polite">{titles[step]}</h1>
+      <Link href={loginHref} scroll={false} className="haven-vault__back"><ArrowLeft size={18} aria-hidden="true" /> Back</Link>
+      <div className="haven-vault__head">
+        <h1>Forgot your password?</h1>
+        <p>Enter the email on your account and we’ll send a 6-digit code.</p>
+      </div>
+      <form onSubmit={requestCode}>
+        <div className="haven-vault__field">
+          <label htmlFor="reset-email">Account email</label>
+          <input id="reset-email" name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required maxLength={200} autoComplete="email" placeholder="name@example.com" />
         </div>
-        {step === "email" && (
-          <>
-            <p className="haven-vault__recovery-copy">Enter the email you used to book or sign up. We’ll send a six-digit code if it matches an account.</p>
-            <form onSubmit={requestCode}>
-              <label className="haven-vault__field"><span><Mail size={12} aria-hidden="true" /> Account email</span><input name="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" placeholder="you@haven.com" /></label>
-              {error && <p className="haven-vault__error" role="alert">{error}</p>}
-              <button className="haven-vault__submit" disabled={busy} aria-busy={busy}>{busy ? "Sending code…" : "Send verification code"} <ArrowRight size={15} aria-hidden="true" /></button>
-            </form>
-          </>
-        )}
-        {step === "code" && (
-          <>
-            <p className="haven-vault__recovery-copy">If your account matches, a 6-digit code is on its way to {masked || "your email"}.</p>
-            <form onSubmit={verifyCode}>
-              <label className="haven-vault__field">Verification code<input className="haven-vault__otp" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required /></label>
-              {error && <p className="haven-vault__error" role="alert">{error}</p>}
-              <button className="haven-vault__submit" disabled={busy || code.length !== 6} aria-busy={busy}>{busy ? "Verifying…" : "Verify code"} <ArrowRight size={15} aria-hidden="true" /></button>
-            </form>
-            <p className="haven-vault__recovery-copy">Didn&apos;t get a code? <button type="button" className="haven-vault__link" onClick={restart} disabled={busy}>Request a new code or change email</button></p>
-          </>
-        )}
-        {step === "password" && (
-          <>
-            <p className="haven-vault__recovery-copy">Email verified. You have 10 minutes to finish.</p>
-            <form onSubmit={savePassword} onChange={() => { setConfirmationError(""); setError(""); }}>
-              <div className="haven-vault__field">
-                <label htmlFor="reset-password">
-                  <span><KeyRound size={12} aria-hidden="true" /> New password</span>
-                  <input id="reset-password" name="password" type={show ? "text" : "password"} autoComplete="new-password" {...checks.input} required />
-                </label>
-                <button type="button" className="haven-vault__eye" aria-label={show ? "Hide passwords" : "Show passwords"}
-                  aria-pressed={show} onClick={() => setShow(!show)}>
-                  {show ? <EyeOff size={15} /> : <Eye size={15} />}
-                </button>
-              </div>
-              <div className="password-confirmation">
-                <label className="haven-vault__field">
-                  <span>Confirm new password</span>
-                  <input name="confirmPassword" type={show ? "text" : "password"} autoComplete="new-password" {...checks.confirmInput} required />
-                </label>
-                {checks.matchFeedback}
-              </div>
-              {checks.requirements}
-              {error && <p className="haven-vault__error" role="alert">{error}</p>}
-              <button className="haven-vault__submit" disabled={busy} aria-busy={busy}>{busy ? "Saving…" : "Save password"} <ArrowRight size={15} aria-hidden="true" /></button>
-            </form>
-            <button type="button" className="haven-vault__link" onClick={restart} disabled={busy}>Request a new code</button>
-          </>
-        )}
-        {step === "done" && (
-          <>
-            <p role="status" className="haven-vault__recovery-copy">Your password has been saved. Sign in with your new password to continue.</p>
-            <Link href={loginHref} scroll={false} className="haven-vault__submit">Sign in <ArrowRight size={15} aria-hidden="true" /></Link>
-          </>
-        )}
-        {step === "sent" && (
-          <>
-            <p className="haven-vault__recovery-copy" role="status"><KeyRound size={15} aria-hidden="true" /> If {masked || "that email"} holds a HAVEN account, a one-time reset link is on its way. The link expires after one hour and works once.</p>
-            <Link href={loginHref} scroll={false} className="haven-vault__submit">Back to sign in <ArrowRight size={15} aria-hidden="true" /></Link>
-          </>
-        )}
+        {alert}
+        <button className="haven-vault__submit" disabled={busy} aria-busy={busy}>{busy ? "Sending code…" : "Send code"} <ArrowRight size={18} aria-hidden="true" /></button>
+      </form>
     </>
   );
 }

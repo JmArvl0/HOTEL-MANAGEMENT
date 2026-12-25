@@ -43,6 +43,7 @@
 /* A list with nothing to open uses the button column for its amounts. */
 @container staff-inbox (min-width: 931px) {
   .hm ul:not(:has(.si-button)) > .hr-row > .hr-status { grid-column: 3 / -1; }
+  .hm .hr-row > .hr-why:not(:has(+ .hr-status)) { grid-column: span 2; }
 }
 @container staff-inbox (max-width: 930px) {
   .hm .hr-row.hm-day { column-gap: 12px; }
@@ -64,3 +65,26 @@
   .hm-form .hm-ask { grid-template-columns: minmax(0, 1fr); }
   .hm-form .hm-files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Early and late stays: two saved parts in one dialog. */
+.hm-form .stay-time-settings { display: grid; gap: 14px; min-width: 0; margin: 0 0 16px; padding: 16px; border: 1px solid var(--task-line); border-radius: 14px; }
+.hm-form .stay-time-settings h3 { margin: 0; }
+.stay-time-settings p { margin: 0; font-size: 13px; color: var(--task-muted); }
+.stay-time-settings .hs-field small { font-size: 12.5px; font-weight: 450; color: var(--task-muted); }
+.stay-time-settings .hm-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 13.5px; cursor: pointer; }
+.stay-time-settings .hm-check input { flex: none; width: 18px; height: 18px; }
+.stay-time-settings .btn { min-height: 44px; margin: 0; }
+.hm .hm-line { margin: 0; padding: 0 24px 18px; }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hm-figures dt,
+  .stay-time-settings .hm-check,
+  .stay-time-settings .hs-field small,
+  .stay-time-settings p
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hm-form h3,
+  .hm-none,
+  .hm-sent strong
+) { font-size: 16px; }

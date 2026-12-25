@@ -90,7 +90,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
       <span>{stayRange} · {label(reservation.guests)} {Number(reservation.guests) === 1 ? "guest" : "guests"}</span>
       {(arrivalToday || departureToday) && <span className="desk-today">{arrivalToday ? "Arrival today" : "Departure today"}</span>}
     </div>}
-    size="xl" headerVariant="branded" className={`reservation-detail-modal${canManage ? " desk-reservation" : ""}${sheet ? " room-dossier-sheet" : ""}`} footer={<div className="room-action-footer">
+    size="xl" className={`reservation-detail-modal${canManage ? " desk-reservation" : ""}${sheet ? " room-dossier-sheet" : ""}`} footer={<div className="room-action-footer">
     {roomConflict && <HavenErrorAlert title={roomConflict} />}
     <div className="reservation-detail-actions">
     {hasTools && <div className="rd-footer-tools" onBlur={event => {

@@ -18,30 +18,18 @@
   --ink: var(--fg);
   --surface: var(--paper);
   --line: var(--rule);
-  width: min(100%, 724px);
-  height: min(94dvh, 684px);
   max-height: 94dvh;
   border: 1px solid var(--rule);
   background: var(--paper);
   color: var(--fg);
   color-scheme: inherit;
+}
+/* The booking steps keep one height. A decision with a side panel uses the shared layout. */
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content.modal-md:not(.modal-has-aside)) {
+  width: min(100%, 724px);
+  height: min(94dvh, 684px);
   display: flex;
   flex-direction: column;
-}
-:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content) :global(.modal-header) {
-  padding: 20px var(--gutter) 16px;
-  align-items: center;
-  background: var(--quiet);
-  border-color: var(--rule);
-}
-:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-title) {
-  color: var(--fg); font-size: 23px; font-weight: 660;
-}
-:global(.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-description) {
-  color: var(--secondary); font-size: 13px; margin: 4px 0 0; line-height: 1.4; overflow-wrap: anywhere;
-}
-:global(.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-close) {
-  width: 40px; height: 40px; flex: none; background: var(--paper); border: 1px solid var(--rule); color: var(--fg);
 }
 :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-body) {
   flex: 1 1 0; display: flex; flex-direction: column; overflow: hidden;
@@ -54,10 +42,10 @@
 
 .steps, .matches { margin: 0; padding: 0; list-style: none; }
 .steps { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--rule); padding: 6px var(--gutter); }
-.steps li, .steps button { display: flex; align-items: center; gap: 8px; font: 580 13px/1.3 var(--font-sans,sans-serif); color: var(--secondary); min-height: 44px; }
+.steps li, .steps button { display: flex; align-items: center; gap: 8px; font: 580 15px/1.3 var(--font-sans,sans-serif); color: var(--secondary); min-height: 44px; }
 .steps li:not(:last-child) { flex: 1; }
 .steps li:not(:last-child)::after { content: ""; height: 1px; flex: 1; background: var(--rule); margin-inline-start: 5px; }
-.steps span { display: grid; place-items: center; width: 23px; height: 23px; font-size: 12px; border-radius: 50%; border: 1px solid var(--rule); }
+.steps span { display: grid; place-items: center; width: 23px; height: 23px; font-size: 15px; border-radius: 50%; border: 1px solid var(--rule); }
 .steps li[aria-current] { color: var(--fg); font-weight: 680; }
 .steps li[aria-current] span { background: var(--fg); color: var(--paper); border-color: transparent; }
 .dialog .steps button, .dialog .form button {
@@ -72,14 +60,14 @@
 }
 .dialog .form > * { flex: none; min-width: 0; }
 .dialog .form h3 { color: var(--fg); font-size: 19px; font-weight: 650; line-height: 1.35; letter-spacing: -.03em; margin: 0; outline: none; }
-.dialog .form p { margin: 0; font-size: 13px; color: var(--secondary); line-height: 1.45; }
+.dialog .form p { margin: 0; font-size: 15px; color: var(--secondary); line-height: 1.45; }
 .dialog .form .error, .dialog .form [role=alert]:not(small) {
   border-radius: 9px; background: color-mix(in srgb,var(--danger) 7%,var(--paper));
-  color: var(--danger); font-size: 14px; padding: 12px 14px;
+  color: var(--danger); font-size: 16px; padding: 12px 14px;
 }
 .dialog .form .link, .dialog .form .reviewItem button, .dialog .form .select {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--focus);
-  font-size: 13px; font-weight: 620; align-self: flex-start;
+  font-size: 15px; font-weight: 620; align-self: flex-start;
 }
 .dialog .form .newGuest {
   display: flex; gap: 12px; align-items: center; padding: 16px; text-align: left;
@@ -88,7 +76,7 @@
 .dialog .form .newGuest .initials { background: var(--paper); color: var(--focus); }
 .dialog .form .newGuest:hover { border-color: var(--focus); }
 .dialog .form .field, .dialog .form .phone {
-  display: grid; align-content: start; min-width: 0; gap: 6px; font-size: 13px; font-weight: 570; color: var(--fg);
+  display: grid; align-content: start; min-width: 0; gap: 6px; font-size: 15px; font-weight: 570; color: var(--fg);
 }
 .dialog .form .field > label, .dialog .form .phone > label { font: inherit; color: inherit; margin: 0; }
 .dialog .form .fields { display: grid; gap: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -99,7 +87,7 @@
 .dialog .form .dates:has(select) { grid-template-columns: 1fr 1fr .82fr .92fr; }
 .dialog .form .field :is(input,textarea,select), .dialog .form .phone input[type=search] {
   box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin: 0; padding: 8px 11px;
-  font: 500 14px/1.4 var(--font-sans,sans-serif); border-radius: 9px; box-shadow: none;
+  font: 500 16px/1.4 var(--font-sans,sans-serif); border-radius: 9px; box-shadow: none;
   background: var(--paper); color: var(--fg); border: 1px solid var(--rule); color-scheme: inherit;
 }
 :global(html:not(.theme-light)) .dialog .form .field :is(input,select,textarea) { color-scheme: dark; }
@@ -114,7 +102,7 @@
   color: var(--fg); background: transparent; font-size: 15px; min-height: 44px; width: 0;
   box-shadow: none; outline: 0; border: 0; padding: 0 11px; border-left: 1px solid var(--rule); border-radius: 0;
 }
-.dialog .form .phone > small { font-size: 12px; color: var(--secondary); font-weight: 450; line-height: 1.35; }
+.dialog .form .phone > small { font-size: 15px; color: var(--secondary); font-weight: 450; line-height: 1.35; }
 .dialog .phone :global(.mobile-country-picker) { background: var(--paper); border: 1px solid var(--rule); }
 .dialog .phone :global(.mobile-country-options) { max-height: min(28dvh,196px); }
 .dialog .phone :global(.mobile-country-options) button { padding: 8px; }
@@ -128,17 +116,17 @@
 .lookup { margin-top: -6px; min-height: 66px; }
 .dialog .form .matches button, .profile {
   width: 100%; display: flex; gap: 12px; align-items: center; text-align: start;
-  min-height: 64px; border-bottom: 1px solid var(--rule); padding: 12px 8px; font-size: 14px;
+  min-height: 64px; border-bottom: 1px solid var(--rule); padding: 12px 8px; font-size: 16px;
 }
 .profile { border: 1px solid var(--rule); border-radius: 12px; padding: 14px; background: var(--quiet); }
 .initials {
   display: grid; place-items: center; height: 40px; width: 40px; flex: none; border-radius: 50%;
-  background: color-mix(in srgb,var(--fg) 7%,var(--paper)); color: var(--fg); font-weight: 640; font-size: 13px;
+  background: color-mix(in srgb,var(--fg) 7%,var(--paper)); color: var(--fg); font-weight: 640; font-size: 15px;
 }
 .details, .price { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; flex: 1; }
 .dialog .form .details strong, .dialog .form .price strong { font-size: 15px; color: var(--fg); font-weight: 640; }
 .dialog .form .details :is(small,span), .dialog .form .price small {
-  color: var(--secondary); font-size: 13px; font-weight: 450; line-height: 1.4;
+  color: var(--secondary); font-size: 15px; font-weight: 450; line-height: 1.4;
 }
 
 .stepper { display: grid; grid-template-columns: 40px minmax(0,1fr) 40px; border: 1px solid var(--rule); border-radius: 9px; }
@@ -160,17 +148,17 @@
 .room:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .thumb { display: grid; width: 66px; height: 54px; overflow: hidden; place-items: center; border-radius: 8px; color: var(--secondary); background: var(--quiet); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
-.dialog .form .details .stock { color: var(--accent); font-size: 12px; font-weight: 580; }
+.dialog .form .details .stock { color: var(--accent); font-size: 15px; font-weight: 580; }
 .price { text-align: end; font-variant-numeric: tabular-nums; }
 .marker { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--secondary); }
 .dialog .form .room[data-selected=true] { border-color: var(--accent); background: var(--soft); }
 .room[data-selected=true] .marker { background: var(--accent); color: var(--paper); border-color: var(--accent); }
-.empty, .checking { display: flex; gap: 10px; justify-content: center; align-items: center; color: var(--secondary); font-size: 14px; min-height: 160px; }
+.empty, .checking { display: flex; gap: 10px; justify-content: center; align-items: center; color: var(--secondary); font-size: 16px; min-height: 160px; }
 .checking { display: grid; justify-content: stretch; }
 .checking::before, .checking::after { content: ""; background: var(--quiet); border-radius: 12px; height: 70px; }
 .options { border-top: 1px solid var(--rule); }
-.dialog .form .options summary { padding-block: 14px; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--fg); }
-.options summary span { margin-inline-start: 6px; color: var(--secondary); font-size: 12px; font-weight: 450; }
+.dialog .form .options summary { padding-block: 14px; cursor: pointer; font-size: 16px; font-weight: 600; color: var(--fg); }
+.options summary span { margin-inline-start: 6px; color: var(--secondary); font-size: 15px; font-weight: 450; }
 .review { display: grid; }
 .reviewItem { display: flex; gap: 14px; align-items: start; padding: 16px 0; border-bottom: 1px solid var(--rule); }
 .reviewItem:first-child { padding-top: 0; }
@@ -180,7 +168,7 @@
 .footerActions { display: flex; gap: 10px; margin-inline-start: auto; }
 .dialog .footer .footerActions > button {
   min-height: 46px; width: auto; border-radius: 10px; min-width: 90px; padding-inline: 18px;
-  font-size: 14px; font-weight: 620; letter-spacing: -.01em;
+  font-size: 16px; font-weight: 620; letter-spacing: -.01em;
 }
 .dialog .footer .footerActions .back {
   background: transparent; color: var(--fg); border: 1px solid var(--rule); cursor: pointer;
@@ -188,7 +176,7 @@
 .dialog .footer .footerActions .back:hover { background: var(--quiet); }
 .dialog .footer .footerActions > :global(button.btn.desk-primary) { background: var(--fg); color: var(--paper); border-color: transparent; }
 .dialog .footer .footerActions > :global(button.btn.desk-primary):hover:not(:disabled) { background: color-mix(in srgb,var(--fg) 90%,var(--paper)); }
-.quote { display: grid; gap: 2px; font-size: 12px; font-weight: 500; color: var(--secondary); }
+.quote { display: grid; gap: 2px; font-size: 15px; font-weight: 500; color: var(--secondary); }
 .dialog .quote strong { color: var(--fg); font-size: 17px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 @media (hover:hover) {
   .dialog .form :is(.matches button,.stepper button:not(:disabled),.link):hover,
@@ -202,33 +190,33 @@
 }
 @media (max-width: 680px) {
   .dialog { --gutter: 16px; }
-  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content.modal-md) { height: 94dvh; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content.modal-md:not(.modal-has-aside)) { height: 94dvh; }
   :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-header) { padding-block: 14px 12px; }
-  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-title) { font-size: 20px; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-title) { font-size: 26px; }
   :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-footer) { padding-block: 10px max(12px,env(safe-area-inset-bottom)); }
   .steps { padding-block: 3px; gap: 6px; }
-  .steps li, .dialog .steps button { gap: 5px; font-size: 12px; }
+  .steps li, .dialog .steps button { gap: 5px; font-size: 15px; }
   .steps li:not(:last-child)::after { margin: 0; }
   .steps span { width: 21px; height: 21px; }
   .dialog .form { padding-block: 14px 18px; gap: 14px; }
   .dialog .form .dates, .dialog .form .dates:has(select) { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .dialog .form .fields { grid-template-columns: minmax(0,1fr); gap: 12px; }
   .dialog .form .field :is(input, select, textarea), .dialog .form .phone input[type=tel] { font-size: 16px; padding-inline: 8px; }
-  .dialog .form .field input[type=date] { font-size: 14px; }
+  .dialog .form .field input[type=date] { font-size: 16px; }
   .dialog .form h3 { font-size: 17px; }
   .profile { flex-wrap: wrap; gap: 4px 10px; }
   .profile .details { flex-basis: calc(100% - 56px); }
   .profile .link { margin-inline-start: 50px; }
   .dialog .form .room { padding: 10px; gap: 9px; }
-  .dialog .form .room .details strong, .dialog .form .price strong { font-size: 14px; }
-  .dialog .form .room small { font-size: 12px; }
+  .dialog .form .room .details strong, .dialog .form .price strong { font-size: 16px; }
+  .dialog .form .room small { font-size: 15px; }
   .thumb { width: 44px; height: 46px; }
   .price { max-width: 100px; }
   .reviewItem { gap: 10px; }
   .footer { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
   .footerActions { display: grid; grid-template-columns: auto minmax(0,1fr); margin: 0; gap: 8px; }
   .footerActions > :only-child { grid-column: 1/-1; }
-  .dialog .footer .footerActions > button { min-width: 65px; padding: 8px; font-size: 13px; white-space: normal; line-height: 1.25; overflow-wrap: normal; }
+  .dialog .footer .footerActions > button { min-width: 65px; padding: 8px; font-size: 15px; white-space: normal; line-height: 1.25; overflow-wrap: normal; }
   .quote { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
   .dialog .quote strong { font-size: 15px; }
 }
@@ -237,12 +225,12 @@
   .thumb { display: none; }
   .dialog { --gutter: 12px; }
   .steps span { width: 18px; height: 18px; }
-  .dialog .form .field input[type=date] { padding-inline: 4px; font-size: 13px; }
+  .dialog .form .field input[type=date] { padding-inline: 4px; font-size: 15px; }
 }
 
 /* Same staff form and task shell, sized for a short profile update. */
-:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md) {
-  width: min(100%, 540px);
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md:not(.modal-has-aside)) {
+  width: min(100%, 640px);
   height: auto;
 }
 :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content .modal-body) {
@@ -252,27 +240,31 @@
 .editFields { display: grid; gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .dialog .form .editFields .field { margin: 0; }
 .dialog .form .editFields textarea { min-height: 68px; }
-.discardPrompt { color: var(--fg); font-size: 13px; font-weight: 580; }
+.discardPrompt { color: var(--fg); font-size: 15px; font-weight: 580; }
 .dialog.editor .discard { background: var(--danger); border: 0; color: var(--paper); cursor: pointer; }
-.dialog.editor .footerActions { flex: none; }
+.dialog.editor .footerActions { flex: 1; }
+.dialog.editor .footerActions > :last-child { flex: 1; }
+@media (max-width: 700px) {
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-has-aside > .modal-body) { flex: none; display: block; overflow: visible; }
+}
 .dialog.editor .footerActions button:disabled { opacity: .55; cursor: default; }
 @media (max-width: 700px) {
-  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md) { width: 100%; }
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.editor :global(.modal-content.modal-md:not(.modal-has-aside)) { width: 100%; }
 }
-.dialog .form .details .rule { color: var(--fg); font-size: 12px; font-weight: 600; }
-.dialog .form .ruleNote { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, #b7791f 45%, var(--rule)); border-radius: 10px; background: color-mix(in srgb, #b7791f 10%, var(--paper)); color: var(--fg); font-size: 13px; }
+.dialog .form .details .rule { color: var(--fg); font-size: 15px; font-weight: 600; }
+.dialog .form .ruleNote { margin: 0; padding: 10px 12px; border: 1px solid color-mix(in srgb, #b7791f 45%, var(--rule)); border-radius: 10px; background: color-mix(in srgb, #b7791f 10%, var(--paper)); color: var(--fg); font-size: 15px; }
 
 /* Several rooms in one booking: a count for each type, then the guests in each room. */
 .dialog .form .countedRoom { cursor: default; grid-template-columns: auto minmax(0,1fr) auto; }
 .count { grid-column: 1/-1; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
-.dialog .form .count button { flex: 1; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--fg); font: 600 14px/1 var(--font-sans,sans-serif); font-variant-numeric: tabular-nums; cursor: pointer; }
+.dialog .form .count button { flex: 1; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--fg); font: 600 16px/1 var(--font-sans,sans-serif); font-variant-numeric: tabular-nums; cursor: pointer; }
 .dialog .form .count button:disabled { color: var(--secondary); opacity: .55; cursor: default; }
 .dialog .form .count button[aria-pressed=true] { background: var(--fg); color: var(--paper); opacity: 1; }
 .allocation, .reviewRooms { margin: 0; padding: 0; list-style: none; }
 .allocation { --seat-color: var(--accent); --seat-empty: var(--secondary); display: grid; grid-template-columns: repeat(auto-fill,minmax(210px,1fr)); gap: 10px; margin-top: 14px; }
 .allocation li { display: grid; min-width: 0; padding: 12px 14px 4px; border: 1px solid var(--rule); border-radius: 12px; }
 .allocation strong { font-size: 15px; font-weight: 640; }
-.allocation small { color: var(--secondary); font-size: 13px; }
+.allocation small { color: var(--secondary); font-size: 15px; }
 .dialog .form .allocation button { min-height: 44px; }
 .reviewRooms { display: grid; gap: 8px; margin-bottom: 4px; }
 .reviewRooms li { display: grid; gap: 2px; }

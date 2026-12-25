@@ -282,7 +282,7 @@ function SidebarBody<K extends string>({
   function directory() {
     return groups.map(group => <div key={group.id}><h3>{group.label}</h3>{group.items.map(item => row(item, true))}</div>);
   }
-  const title = panel === "preferences" ? "Sidebar preferences" : panel === "group" ? menuGroup?.label
+  const title = panel === "preferences" ? "How wide should the menu be?" : panel === "group" ? menuGroup?.label
     : panel === "shortcuts" ? "Shortcuts" : "Manage shortcuts";
   return <aside id={id} ref={aside} className="account-sidebar" data-layout={layout}
     data-mobile={mobile || undefined} aria-label={roleLabel + " navigation"} role={mobile ? "dialog" : undefined}

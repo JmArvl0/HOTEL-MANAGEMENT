@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlarmClock } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { SideRoom, SideSlip } from "@/components/ui/modal-parts";
 import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import { userMessage } from "@/lib/errors";
 import {
@@ -74,9 +75,9 @@ export function PastCheckoutPanel({ role, onOpen, refreshKey }: { role: string; 
   </section>;
 }
 
-function DecisionForm({ title, description, body, ready, action, success, onClose, onDone, children }: {
+function DecisionForm({ title, description, body, ready, action, success, onClose, onDone, aside, children }: {
   title: string; description: string; body: Record<string, unknown>; ready: boolean; action: string; success: string;
-  onClose: () => void; onDone: (message: string) => void; children: ReactNode;
+  onClose: () => void; onDone: (message: string) => void; aside: ReactNode; children: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -96,7 +97,7 @@ function DecisionForm({ title, description, body, ready, action, success, onClos
       setBusy(false);
     }
   }
-  return <Modal isOpen onClose={busy ? () => {} : onClose} title={title} description={description} size="md" headerVariant="branded" className="stay-extension-dialog stay-time-dialog"
+  return <Modal isOpen onClose={busy ? () => {} : onClose} title={title} description={description} size="md" className="stay-extension-dialog stay-time-dialog" aside={aside}
     footer={<div className="arrival-footer"><button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={!ready || busy}>{busy ? "Saving…" : action}</button></div>}>
     {error && <p className="arrival-error" role="alert">{error}</p>}
     <fieldset className="past-checkout-form" disabled={busy}>{children}</fieldset>
@@ -111,6 +112,12 @@ function DecideDialog({ item, onClose, onDone }: { item: Overstay; onClose: () =
   const later = (minutes: number) => new Date(opened + minutes * 60_000).toISOString();
   return <DecisionForm title="Past checkout" description={`${item.guestName ?? "Guest"}${item.roomNumber ? `, Room ${item.roomNumber}` : ""}. Due out ${fmtStamp(item.dueAt)}.`}
     body={{ type: "overstay", reservationId: item.reservationId, dueAt: item.dueAt, action, checkAgainAt: action === "check_again" ? later(wait) : null, note: note.trim() }}
+    aside={<>
+      <h3>The room after this</h3>
+      <SideRoom top="Room" room={item.roomNumber} line={item.guestName ?? "Guest"} status={action ? overstayActions[action].label : "Nothing chosen yet"} tone={action ? "warn" : undefined} />
+      {action === "check_again" && <p>Comes back {fmtStamp(later(wait))}.</p>}
+      {action && <p role="status">{overstayActions[action].next}</p>}
+    </>}
     ready={action !== null && note.trim().length >= 3} action="Save decision" success="Decision saved. The guest stays on the list until they check out or get a new time." onClose={onClose} onDone={onDone}>
     <fieldset className="stay-time-fee">
       <legend>What should happen?</legend>
@@ -118,7 +125,6 @@ function DecideDialog({ item, onClose, onDone }: { item: Overstay; onClose: () =
       {action === "check_again" && <label className="arrival-field">When?<select value={wait} onChange={event => setWait(Number(event.target.value))}>
         {[15, 30, 45, 60, 120].map(minutes => <option key={minutes} value={minutes}>In {stayTimeLength(minutes)}, {fmtStamp(later(minutes))}</option>)}
       </select></label>}
-      {action && <p>{overstayActions[action].next}</p>}
     </fieldset>
     <label className="arrival-field">Note<textarea rows={2} value={note} onChange={event => setNote(event.target.value)} maxLength={500} required /></label>
   </DecisionForm>;
@@ -134,6 +140,13 @@ function FeeDialog({ item, action, onClose, onDone }: { item: StayTimeFee; actio
   const kind = stayTimeLabel(item.kind).toLowerCase();
   return <DecisionForm title={waiving ? "Waive fee" : "Keep the fee"} description={`${item.guestName ?? "Guest"}, ${kind}. The fee is ${pesoExact(item.amount)}.`}
     body={{ type: "fee", decisionId: item.decisionId, action, amount: waiving ? value : null, cause: waiving ? cause : null, reason: reason.trim() }}
+    aside={<>
+      <h3>The fee after this</h3>
+      <SideSlip title={item.guestName ?? "Guest"} sub={stayTimeLabel(item.kind)} lines={[
+        { label: "Fee", value: pesoExact(item.amount) },
+        ...(waiving ? [{ label: "Waived", note: cause === "goodwill" ? "Goodwill" : cause === "hotel" ? "Caused by the hotel" : undefined, value: valid ? `-${pesoExact(value)}` : "–", hot: true }] : []),
+      ]} total={waiving && !valid ? undefined : ["Guest pays", pesoExact(waiving ? item.amount - value : item.amount)]} />
+    </>}
     ready={reason.trim().length >= 3 && (!waiving || (valid && cause !== null))} action={waiving ? `Waive ${valid ? pesoExact(value) : "fee"}` : "Keep the fee"}
     success={waiving ? `${pesoExact(value)} waived for ${item.guestName ?? "the guest"}.` : `The fee for ${item.guestName ?? "the guest"} is kept.`} onClose={onClose} onDone={onDone}>
     {waiving && <>

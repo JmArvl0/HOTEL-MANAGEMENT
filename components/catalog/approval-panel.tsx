@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState, type ComponentType, type ReactNode } fr
 import { Check, Loader2, Plus, Search, X, type LucideIcon } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
+import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
 import { HavenDataToolbar, HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
@@ -29,6 +30,8 @@ export type ApprovalConfig<T extends Item> = {
     /** Tells two items apart in buttons and messages. Defaults to the heading. */
     name?: string; facts: [label: string, value: ReactNode][];
   };
+  /** What the decision is about, shown in the approve, reject and stop dialogs. */
+  review?: (item: T, loaded: ApprovalList<T>) => ReactNode;
   Form: ComponentType<ApprovalFormProps>;
 };
 
@@ -75,7 +78,15 @@ export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: 
 
   async function decide(item: T, name: string, action: Action) {
     const [verb, done] = ACTIONS[action];
-    const reason = await dialogs.askPrompt({ title: `${verb} ${name}`, message: config.messages[action], label: "Reason", inputType: "text", required: true, validation: reasonCheck });
+    const reason = await dialogs.askPrompt({
+      title: `${verb} ${name}?`, message: config.messages[action], label: "Your reason", required: true, validation: reasonCheck,
+      submitText: verb, variant: action === "approve" ? "default" : "danger",
+      aside: value => <><h3>What the Manager will see</h3><SideTicket to={name} level={done[0].toUpperCase() + done.slice(1)} tone={action === "approve" ? "ok" : "bad"} text={value} empty="Your reason shows here" /></>,
+      summary: <>
+        {config.review ? config.review(item, loaded!) : <p>{describe(item, loaded!).text}</p>}
+        <ModalRows rows={[["Manager's reason", item.reason]]} />
+      </>,
+    });
     if (!reason?.trim()) return;
     setBusyId(item.id);
     try {

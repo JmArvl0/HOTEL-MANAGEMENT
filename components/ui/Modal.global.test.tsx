@@ -30,7 +30,7 @@ describe("Global Root Modal Architecture", () => {
   it("uses the system header by default and keeps confirm actions outside the scrolling body", () => {
     render(<ConfirmDialog isOpen onClose={() => {}} onConfirm={() => {}} title="Cancel reservation" message="Review the outcome." />);
     const dialog = screen.getByRole("dialog", { name: "Cancel reservation" });
-    expect(dialog.querySelector(".modal-branded")).toBeTruthy();
+    expect(dialog.querySelector(".modal-header h2")?.textContent).toBe("Cancel reservation");
     expect(dialog.querySelector(".modal-body .confirm-actions")).toBeNull();
     expect(dialog.querySelector(".modal-footer .confirm-actions")).toBeTruthy();
   });
@@ -85,7 +85,6 @@ describe("Global Root Modal Architecture", () => {
     expect(document.body.querySelector(".dialog-backdrop")).toBeTruthy();
     expect(document.body.querySelector(".dialog")).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Root Test Modal" })).toBeTruthy();
-    expect(portal?.querySelector(".modal-branded")).toBeTruthy();
   });
 
   it("locks both body and html scrolling on open and restores on close", async () => {
@@ -219,6 +218,47 @@ describe("Global Root Modal Architecture", () => {
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  describe("unsaved changes", () => {
+    const open = (props = {}) => {
+      const onClose = vi.fn();
+      render(<Modal isOpen onClose={onClose} title="Edit" footer={<button type="button" onClick={onClose}>Cancel</button>} {...props}>
+        <input aria-label="Name" defaultValue="Ana" /><input type="search" aria-label="Find" />
+      </Modal>);
+      return onClose;
+    };
+    const edit = (label: string, value: string) => {
+      const input = screen.getByLabelText(label);
+      input.focus();
+      fireEvent.input(input, { target: { value } });
+    };
+
+    it("asks before losing typed changes, and keeps them", () => {
+      const onClose = open();
+      edit("Name", "Ben");
+      fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+      expect(onClose).not.toHaveBeenCalled();
+      expect(screen.getByText("Discard your changes?")).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+      expect(screen.queryByText("Discard your changes?")).toBeNull();
+      expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Ben");
+      fireEvent.keyDown(document, { key: "Escape" });
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["nothing was typed", () => {}, {}],
+      ["the text was put back", () => { edit("Name", "Ben"); edit("Name", "Ana"); }, {}],
+      ["only a search changed", () => edit("Find", "room"), {}],
+      ["the dialog opts out", () => edit("Name", "Ben"), { confirmDiscard: false }],
+    ])("closes right away when %s", (_name, act, props) => {
+      const onClose = open(props);
+      act();
+      fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("detects and cascades customer-shell or app-shell classes to portal wrapper", async () => {

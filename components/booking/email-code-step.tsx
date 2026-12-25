@@ -10,9 +10,11 @@ const remaining = (until: string, now: number) => {
 };
 
 /** Both callbacks resolve to a guest-facing problem, or to nothing when they worked. */
-export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, intro, confirmLabel = "Confirm and hold room", confirmingLabel = "Holding your room…", backLabel = "Change my details" }: {
-  card?: boolean; intro?: ReactNode; confirmLabel?: string; confirmingLabel?: string; backLabel?: string;
-  code: EmailCode; onConfirm: (value: string) => Promise<string | undefined>; onResend: () => Promise<string | undefined>; onBack: () => void;
+export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, intro, confirmLabel = "Confirm and hold room", confirmingLabel = "Holding your room…", backLabel = "Change my details", title = "Check your email.", focusCode = false, onValueChange }: {
+  card?: boolean; intro?: ReactNode; confirmLabel?: string; confirmingLabel?: string; backLabel?: string; title?: string;
+  /** Start in the code box instead of on the heading. */
+  focusCode?: boolean; onValueChange?: (value: string) => void;
+  code: Omit<EmailCode, "challengeId">; onConfirm: (value: string) => Promise<string | undefined>; onResend: () => Promise<string | undefined>; onBack: () => void;
 }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -22,10 +24,12 @@ export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, 
   const heading = useRef<HTMLHeadingElement>(null);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    heading.current?.focus();
+    (focusCode ? input : heading).current?.focus();
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, []);
+  }, [focusCode]);
+
+  function change(next: string) { setValue(next); onValueChange?.(next); }
 
   async function run(kind: "confirm" | "resend", action: () => Promise<string | undefined>) {
     if (busy) return;
@@ -33,7 +37,7 @@ export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, 
     const problem = await action();
     setBusy(undefined); setNow(Date.now());
     if (problem) setError(problem);
-    else if (kind === "resend") { setValue(""); setNotice("New code sent. Use the latest email."); }
+    else if (kind === "resend") { change(""); setNotice("New code sent. Use the latest email."); }
     if (problem || kind === "resend") input.current?.focus();
   }
   function submit(event: FormEvent) {
@@ -45,11 +49,11 @@ export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, 
   const expired = Date.parse(code.expiresAt) <= now;
   const canResend = Date.parse(code.resendAvailableAt) <= now;
   return <form className={`${card ? "booking-form-card " : ""}booking-email-code`} onSubmit={submit} noValidate>
-    <h1 ref={heading} tabIndex={-1}>Check your email.</h1>
+    <h1 ref={heading} tabIndex={-1}>{title}</h1>
     <p>{intro ?? <>We sent a 6-digit code to <strong>{code.email}</strong>. Your room isn’t held until you enter it.</>}</p>
     <label htmlFor="booking-email-code">6-digit code</label>
     <input ref={input} id="booking-email-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required
-      value={value} onChange={event => setValue(event.target.value.replace(/\D/g, "").slice(0, 6))}
+      value={value} onChange={event => change(event.target.value.replace(/\D/g, "").slice(0, 6))}
       aria-invalid={Boolean(error) || undefined} aria-describedby={`${error ? "booking-email-code-error " : ""}booking-email-code-expiry`} />
     {error && <small className="form-field-error" role="alert" id="booking-email-code-error">{error}</small>}
     <p className="booking-email-code-note" id="booking-email-code-expiry">{expired ? "This code can’t be used anymore. Send a new one." : `Code expires in ${remaining(code.expiresAt, now)}. Not there? Check your spam folder.`}</p>

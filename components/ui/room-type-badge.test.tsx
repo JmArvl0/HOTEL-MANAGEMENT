@@ -59,7 +59,7 @@ describe("RoomSelectDialog room-type badge", () => {
   it("selecting a room passes its number through", () => {
     render(<RoomSelectDialog isOpen onClose={onClose} onSelect={onSelect} title="Select Room" message="Choose a room" rooms={rooms} />);
     fireEvent.click(screen.getByRole("radio", { name: /205/i }));
-    fireEvent.click(screen.getByRole("button", { name: "Select Room" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Assign room/ }));
     expect(onSelect).toHaveBeenCalledWith("205");
     cleanup();
   });

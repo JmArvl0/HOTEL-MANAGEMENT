@@ -57,7 +57,7 @@ describe("StayTimeDialog", () => {
     const posts = serve(priced);
     await open();
     await reason();
-    expect(screen.getByText(/Late checkout is ₱1,000.00/)).toBeTruthy();
+    expect(screen.getByText("₱1,000.00")).toBeTruthy();
     expect(screen.getByText(/not added to the bill/)).toBeTruthy();
     expect(button("Approve late checkout").disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("Guest agreed to the fee"));

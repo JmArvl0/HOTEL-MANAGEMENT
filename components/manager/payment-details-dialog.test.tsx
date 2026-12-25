@@ -17,77 +17,53 @@ describe("payment details receipt", () => {
   it("renders the selected audited record, property time and matching totals", () => {
     render(<PaymentDetailsDialog item={payment} proofMeta="" onClose={vi.fn()} />);
     expect(screen.getByRole("dialog").getAttribute("aria-modal")).toBe("true");
-    expect(screen.getByRole("heading", { name: "Payment Details" })).toBeTruthy();
-    const brand = document.querySelector('.spr-brand');
-    expect(brand?.getAttribute("aria-label")).toBe("HAVEN Hotel & Residences");
-    expect(brand?.textContent).toContain("HAVEN");
-    expect(brand?.textContent).not.toContain("Garden Twin");
-    expect(brand?.querySelector("img")?.getAttribute("src")).toContain("haven-logo-small.png");
-    for (const value of ["QA Dispose", "HVN-261018-7C66CF – Garden Twin", "Cancelled", "Stay payment", "GCash", "QATEST-STAGE3-2", "Paid", "No proof image submitted", "Oct 18, 11:04 AM"]) {
+    expect(screen.getByRole("heading", { name: "Payment details" })).toBeTruthy();
+    for (const value of ["QA Dispose, HVN-261018-7C66CF", "Garden Twin", "Oct 18, 2026 to Oct 19, 2026", "Cancelled", "Stay payment", "QATEST-STAGE3-2", "Paid", "None sent", /GCash, Oct 18, 11:04 AM/]) {
       expect(screen.getByText(value)).toBeTruthy();
     }
-    expect(screen.getAllByText("₱4,060.00")).toHaveLength(2);
+    expect(screen.getByText("₱4,060.00")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /verify|reject/i })).toBeNull();
-    expect(screen.queryByText("Expected deposit")).toBeNull();
+    expect(screen.queryByText(/than the deposit/)).toBeNull();
   });
 
   it("uses new record values and preserves proof metadata and preview", () => {
     const differentPayment = { ...payment, amount: 987.5, reference: "BANK-987", method: "bank_transfer", status: "rejected", reservation: undefined };
     render(<PaymentDetailsDialog item={differentPayment} proofMeta="transfer.png · 24 KB" proof={<a href="/proof-test">Open proof</a>} onClose={vi.fn()} />);
-    expect(screen.getAllByText("₱987.50")).toHaveLength(2);
+    expect(screen.getByText("₱987.50")).toBeTruthy();
     expect(screen.getByText("Rejected")).toBeTruthy();
     expect(screen.queryByText("Paid")).toBeNull();
-    expect(screen.getByText("Bank transfer")).toBeTruthy();
+    expect(screen.getByText(/^\s*Bank transfer,/)).toBeTruthy();
     expect(screen.getByText("transfer.png · 24 KB")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open proof" }).getAttribute("href")).toBe("/proof-test");
-    expect(screen.queryByText("No proof image submitted")).toBeNull();
-    expect(screen.queryByText("QA Dispose")).toBeNull();
+    expect(screen.queryByText("None sent")).toBeNull();
+    expect(screen.queryByText(/QA Dispose/)).toBeNull();
   });
 
   it("names the manual GCash submission method consistently", () => {
     render(<PaymentDetailsDialog item={{ ...payment, method: "manual_gcash" }} proofMeta="" onClose={vi.fn()} />);
-    expect(screen.getByText("GCash")).toBeTruthy();
+    expect(screen.getByText(/GCash,/)).toBeTruthy();
   });
 
-  it("uses the header X and Escape to close, with keyboard focus contained", () => {
+  it("closes from Done, the header X and Escape", () => {
     const close = vi.fn();
     render(<PaymentDetailsDialog item={payment} proofMeta="" onClose={close} />);
-    const top = screen.getByRole("button", { name: "Close dialog" });
-    const record = screen.getByRole("region", { name: "Payment record" });
-    expect(screen.queryByRole("button", { name: /^Close$/ })).toBeNull();
-    record.focus();
-    fireEvent.keyDown(document, { key: "Tab" });
-    expect(document.activeElement).toBe(top);
-    fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
-    expect(document.activeElement).toBe(record);
-    fireEvent.click(top);
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(close).toHaveBeenCalledTimes(2);
-  });
-
-  it("makes the record keyboard accessible independently of the header", () => {
-    render(<PaymentDetailsDialog item={payment} proofMeta="" onClose={vi.fn()} />);
-    const record = screen.getByRole("region", { name: "Payment record" });
-    expect(record.tabIndex).toBe(0);
-    expect(record.contains(screen.getByText("QA Dispose"))).toBe(true);
-    expect(record.contains(screen.getByRole("heading", { name: "Payment Details" }))).toBe(false);
-    expect(record.contains(screen.getByRole("button", { name: "Close dialog" }))).toBe(false);
-    record.focus();
-    expect(document.activeElement).toBe(record);
+    expect(close).toHaveBeenCalledTimes(3);
   });
 
   it.each([
-    { amount: 900, variance: "Under by ₱100.00" },
-    { amount: 1100, variance: "Over by ₱100.00" },
+    { amount: 900, variance: "₱100.00 less than the deposit" },
+    { amount: 1100, variance: "₱100.00 more than the deposit" },
     { amount: 1000, variance: null },
   ])("shows deposit-only comparison for a $amount deposit in the same modal", ({ amount, variance }) => {
     const deposit = { ...payment, purpose: "reservation_deposit", amount, reservation: { ...(payment.reservation as unknown as RecordItem), deposit_required: 1000 } } as unknown as RecordItem;
     render(<PaymentDetailsDialog item={deposit} proofMeta="" onClose={vi.fn()} />);
-    expect(screen.getByRole("heading", { name: "Payment Details" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Payment details" })).toBeTruthy();
     expect(screen.getByText("Reservation deposit")).toBeTruthy();
-    expect(screen.getByText("Expected deposit")).toBeTruthy();
     if (variance) expect(screen.getByText(variance)).toBeTruthy();
-    else expect(screen.queryByText(/by ₱/)).toBeNull();
+    else expect(screen.queryByText(/than the deposit/)).toBeNull();
     expect(screen.queryByRole("button", { name: /verify|reject/i })).toBeNull();
   });
 

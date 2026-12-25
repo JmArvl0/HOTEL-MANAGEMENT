@@ -9,7 +9,7 @@ import type { ManagerOutlook } from "@/lib/manager-outlook";
 import ManagerCommandCenter from "./manager-command-center";
 import OwnerCommandCenter from "@/components/owner/owner-command-center";
 
-export type CommandDestination = "rooms" | "arrivals" | "departures" | "housekeeping" | "maintenance" | "requests" | "transport" | "finance" | "stock" | "approvals" | "forecast" | "reports";
+export type CommandDestination = "rooms" | "arrivals" | "departures" | "housekeeping" | "maintenance" | "requests" | "transport" | "finance" | "stock" | "approvals" | "forecast" | "reports" | "rules";
 
 type Props = {
   role: "manager" | "owner";

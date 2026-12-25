@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { CalendarCheck, CarFront, Check, CircleAlert, ExternalLink, MapPinCheck, Send, Share2, UserRoundCheck, X, type LucideIcon } from "lucide-react";
 import { RideMap } from "@/components/customer/ride-map";
@@ -101,9 +100,12 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
     </dl>
 
     <dialog ref={sign} className="rt-sign" aria-label="Name sign for your driver" onClick={event => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
-      <header><Image src="/haven-logo.png" alt="Haven" width={46} height={46} /><button type="button" aria-label="Close name sign" onClick={() => sign.current?.close()}><X size={22} aria-hidden="true" /></button></header>
-      <div><p>Haven guest</p><strong>{name}</strong></div>
-      {(driver || car?.plateNumber) && <footer>{[driver && `Driver ${driver}`, car?.plateNumber && `plate ${car.plateNumber}`].filter(Boolean).join(", ")}</footer>}
+      <header><p>Show this to your driver</p><button type="button" aria-label="Close name sign" onClick={() => sign.current?.close()}><X size={22} aria-hidden="true" /></button></header>
+      <div><small>Haven guest</small><strong>{name}</strong></div>
+      {(driver || vehicle || car?.plateNumber) && <footer>
+        {car?.plateNumber && <b>{car.plateNumber}</b>}
+        <p>{car?.plateNumber && <strong>Look for this plate</strong>}<span>{[driver, vehicle].filter(Boolean).join(", ")}</span></p>
+      </footer>}
     </dialog>
   </section>;
 }

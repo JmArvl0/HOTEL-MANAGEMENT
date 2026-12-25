@@ -23,7 +23,7 @@ function readReply(url: string) {
   return emptyHandovers;
 }
 function stubReads() { const fetch = vi.fn(async (url: string, init?: RequestInit) => reply(init?.method ? {} : readReply(url))); vi.stubGlobal("fetch", fetch); return fetch; }
-function review() { fireEvent.click(screen.getByRole("button", { name: /^(Start count|Resume count|Recount cash)$/ })); return screen.getByRole("dialog", { name: "Review count & close" }); }
+function review() { fireEvent.click(screen.getByRole("button", { name: /^(Start count|Resume count|Recount cash)$/ })); return screen.getByRole("dialog", { name: "Count the drawer" }); }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Cash & Shifts workspace", () => {
@@ -147,7 +147,7 @@ describe("Cash & Shifts workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" })); expect(writes).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
-    fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);
+    fireEvent.submit((screen.getByRole("button", { name: "Reconcile shift" }) as HTMLButtonElement).form!);
     await waitFor(() => expect(writes).toHaveLength(1));
     expect(writes[0]).toEqual({ url: "/api/accounting/cash-shifts/previous-drawer", body: { action: "reconcile" } });
   });
@@ -157,10 +157,10 @@ describe("Cash & Shifts workspace", () => {
     render(<CashShiftsWorkspace {...props()} role="manager" />); await screen.findByText(/No unresolved cash follow-up appears/);
     fireEvent.click(screen.getByRole("button", { name: "View shift previous-drawer details" }));
     fireEvent.click(screen.getByRole("button", { name: "Reconcile shift previous-drawer" }));
-    fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);
+    fireEvent.submit((screen.getByRole("button", { name: "Reconcile with short ₱70.00" }) as HTMLButtonElement).form!);
     expect(screen.getByText(/Explain the recorded variance/)).toBeTruthy(); expect(writes).toHaveLength(0);
     fireEvent.change(screen.getByLabelText("Reconciliation notes (required)"), { target: { value: "Review confirms shortage" } });
-    fireEvent.submit((screen.getByRole("button", { name: "Record reconciliation" }) as HTMLButtonElement).form!);
+    fireEvent.submit((screen.getByRole("button", { name: "Reconcile with short ₱70.00" }) as HTMLButtonElement).form!);
     await screen.findByText(/Its recorded variance remains -₱70.00/);
     expect(writes).toEqual(["/api/accounting/cash-shifts/previous-drawer"]);
   });

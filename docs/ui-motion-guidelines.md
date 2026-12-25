@@ -29,7 +29,7 @@ already compliant at their target intensities — no code changes were made ther
 
 | Tool | Where it may run | Notes |
 |---|---|---|
-| **GSAP** (timeline; ScrollTrigger landing-only) | Landing page + auth pages | Imported dynamically inside `useEffect` by `components/landing/landing-motion.tsx` and `components/auth/auth-motion.tsx` — the only two importers in the repo. Never appears in operational bundles. |
+| **GSAP** (timeline; ScrollTrigger landing-only) | Landing page | Imported dynamically inside `useEffect` by `components/landing/landing-motion.tsx`, the only importer in the repo. The account screens use CSS transitions (`auth-vault.css`). Never appears in operational bundles. |
 | **Aceternity patterns** | Public/marketing surfaces only | No Aceternity package installed. Patterns are hand-adapted into the coastal design system when a specific effect is needed. Do not install the package. |
 | **Recharts** | Wherever data viz exists | Single chart system (with the `AccessibleChart` a11y wrapper). No Tremor (user decision 2026-09-09 — Recharts covers Manager/Accounting/Predictive). |
 | **HAVEN CSS** | Everywhere | Identity layer. `havenPopIn` keyframes (`app/responsive.css:148`), coastal tokens, hover micro-interactions. The default answer. |
@@ -46,7 +46,7 @@ Single source: `lib/motion/motion-config.ts` (also exported as CSS vars).
 | `FAST` | 120–180ms | Operational feedback: toasts, badges, rows, AI turn fade-in. |
 | `STANDARD` | 180–260ms | Shared UI: modals, accordions, booking step fades. |
 | `RELAXED` | 300–450ms | Guest-facing reveals, drawer content. |
-| `CINEMATIC` | 600–1200ms | **Landing hero + auth entrance only** — load sequences, storytelling sections. |
+| `CINEMATIC` | 600–1200ms | **Landing hero and the account key card door only** — load sequences, storytelling sections. |
 
 Easing set (three, no per-component inventions):
 
@@ -74,10 +74,9 @@ component that animates.
 
 ## 5. Bundle rules
 
-- GSAP is a landing/auth-chunk-only dependency. The two import sites are
-  `components/landing/landing-motion.tsx` and `components/auth/auth-motion.tsx`, both using
-  `await import("gsap")` inside `useEffect` — code-split, never server-rendered, never in
-  operational routes.
+- GSAP is a landing-chunk-only dependency. The one import site is
+  `components/landing/landing-motion.tsx`, using `await import("gsap")` inside `useEffect` — code-split,
+  never server-rendered, never in operational routes.
 - No motion library may be added to `components/ui`, `components/manager`,
   `components/front-desk`, or staff areas. Shared motion code is CSS or the tiny
   `Reveal` component (`components/motion/Reveal.tsx`, IntersectionObserver, no library).

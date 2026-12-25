@@ -25,7 +25,7 @@ export async function loadOwnerMoney(db: NonNullable<typeof supabase>, actorId: 
     loadFolioDesk(db, actorId),
     // The Owner keeps every reviewed drawer, not only the recent ones.
     loadCashReview(db, actorId, new Date(0)),
-    all<Row<"handoffs">>("finance_handoffs", "id,kind,source_id,business_date,amount_centavos,payload,status,finance_reference,decision_note,created_at"),
+    all<Row<"handoffs">>("finance_handoffs", "id,kind,source_id,business_date,amount_centavos,payload,status,finance_reference,decision_note,created_at,resent_count,resent_at,resent_note"),
     all<Row<"audits">>("hotel_night_audits", "business_date,snapshot", "business_date"),
     readAllRows<Row<"reviews">>(() => db.from("xendit_payment_reviews").select("payment_id,reason,opened_at").eq("state", "open").returns<Row<"reviews">[]>(), "payment_id"),
     all<Row<"payments">>("payments", "id,reservation_id,cash_shift_id,purpose,method,reference,amount,status,verified_at,created_at,gateway_checkout_amount,gateway_reference_id"),

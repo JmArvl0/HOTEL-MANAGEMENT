@@ -60,7 +60,6 @@ function OpenHavenAccountModal({
       title="Account"
       description="Manage your account profile, preferences, and session."
       size="sm"
-      headerVariant="branded"
       returnFocusRef={returnFocusRef as RefObject<HTMLElement>}
       className={`haven-account-dialog ${className}`.trim()}
     >

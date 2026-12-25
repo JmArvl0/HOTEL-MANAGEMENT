@@ -8,6 +8,7 @@ import { Banknote, Calculator, CheckCircle2, ChevronDown, ClipboardCheck, Clock3
 import CashCountPanel, { type CashCountPresentation } from "./cash-count-panel";
 import CashCloseNextSteps from "./cash-close-next-steps";
 import { Modal } from "@/components/ui/Modal";
+import { ModalChips, ModalNote, ModalRows, ModalTimeline } from "@/components/ui/modal-parts";
 import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { canOperateCashShift, canReconcileFinancials } from "@/lib/permissions";
@@ -19,6 +20,21 @@ import { ModuleSummaryCards } from "./module-summary-cards";
 import type { Role } from "@/lib/types";
 import "./cash-shifts-workspace.css";
 
+
+/** One shift from open to reconciled, in the order it happened. */
+function shiftStory(shift: CashRecord) {
+  const open = shift.status === "open", reconciled = shift.status === "reconciled";
+  const difference = cashDifference(shift.variance);
+  return [
+    { title: "Opened", value: cashMoney(shift.opening_amount), text: `${cashDate(shift.opened_at)} · Opening float` },
+    { title: "Net collected", value: cashMoney(shift.collected), text: "Payments in, less cash refunds" },
+    open ? { title: "Count and close", text: "The drawer is still open", open: true }
+      : { title: "Counted", value: cashMoney(shift.actual_cash), text: <>{cashDate(shift.closed_at)}<br /><span>{text(shift.close_notes, "No close note supplied")}</span></> },
+    !open && { title: reconciled ? "Reconciled" : "Reconcile", open: !reconciled,
+      value: difference.amount ? `${difference.label} ${cashMoney(difference.amount)}` : difference.label,
+      text: reconciled ? <>{cashDate(shift.reconciled_at)}<br /><span>{text(shift.reconciliation_notes, "No reconciliation note supplied")}</span></> : "Waiting for a Manager" },
+  ].filter(step => step !== false);
+}
 
 type Props = {
   ledger: CashDrawerLedger | null; actorId: string; role: Role;
@@ -66,6 +82,8 @@ function CashMovements({ shift, ledger, onCurrent }: { shift: CashRecord; ledger
   </section>;
 }
 
+const FINDINGS = ["Wrong change.", "Missing receipt.", "Counting error.", "Still checking."].map(value => ({ value, label: value.slice(0, -1) }));
+
 function ReconciliationDialog({ shift, onClose, onRefresh, onSaved }: { shift: CashRecord; onClose: () => void; onRefresh: () => void; onSaved: (message: string) => void }) {
   const formId = useId();
   const [notes, setNotes] = useState("");
@@ -87,13 +105,30 @@ function ReconciliationDialog({ shift, onClose, onRefresh, onSaved }: { shift: C
     } catch (cause) { setError(userMessage(cause, "Unable to reconcile. Retry.")); }
     finally { setBusy(false); }
   }
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Reconcile cash shift" description={`Shift #${shortId(shift)} · Manager review`} initialFocusRef={input} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{busy ? "Recording reconciliation…" : "Record reconciliation"}</button></div>}>
-    <dl className="cash-review">
-      <div><dt>Expected cash</dt><dd>{cashMoney(shift.expected_cash)}</dd></div>
-      <div><dt>Counted cash</dt><dd>{cashMoney(shift.actual_cash)}</dd></div>
-      <div data-tone={hasVariance ? "warn" : "good"}><dt>{difference.label}</dt><dd>{cashMoney(difference.amount)}</dd></div>
-    </dl>
-    <form id={formId} className="hms-cash-count" onSubmit={submit}><p>Review records the difference without changing guest payments or the original count.</p><label>Reconciliation notes{hasVariance ? " (required)" : " (optional)"}<textarea ref={input} rows={3} maxLength={400} required={hasVariance} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} /></label>{error && <p role="alert">{error}</p>}</form>
+  const missing = hasVariance && difference.amount !== null;
+  const expected = cashNumber(shift.expected_cash) ?? 0, counted = cashNumber(shift.actual_cash) ?? 0;
+  const label = missing ? `${difference.label.replace(" by", "")} ${cashMoney(difference.amount)}` : difference.label;
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={counted < expected ? "Why is this shift short?" : counted > expected ? "Why is this shift over?" : "Reconcile cash shift"} description={`Shift #${shortId(shift)} · ${text(shift.staff_name)}`} initialFocusRef={input} aside={<>
+    <h3>What stays on record</h3>
+    <p className="modal-aside-value">{label}</p>
+    <p data-tone={hasVariance ? "warn" : "ok"}>Reconciling records the difference. Guest payments and the original count do not change.</p>
+    <p className="modal-aside-quote"><strong>{text(shift.staff_name)} wrote</strong><br />{text(shift.close_notes, "No close note")}</p>
+    {notes.trim() && <p className="modal-aside-quote"><strong>Your note</strong><br />{notes.trim()}</p>}
+  </>} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{busy ? "Recording…" : missing ? `Reconcile with ${label.toLowerCase()}` : "Reconcile shift"}</button></div>}>
+    <form id={formId} className="modal-stack" onSubmit={submit}>
+      <dl className="cash-compare">
+        {([["Expected", shift.expected_cash, counted > expected], ["Counted", shift.actual_cash, counted < expected]] as const).map(([name, value, gap]) =>
+          <div key={name}><dt>{name}</dt><dd>{cashMoney(value)}</dd><i aria-hidden="true" data-gap={gap || undefined} /></div>)}
+      </dl>
+      {missing && <p className="cash-count-help">The gap is drawn larger than it is so you can see it.</p>}
+      {hasVariance && <ModalChips label="Your finding" disabled={busy} options={FINDINGS} value={FINDINGS.find(item => notes.startsWith(item.value))?.value ?? null}
+        onChange={value => { setError(""); setNotes(current => {
+          const old = FINDINGS.find(item => current.startsWith(item.value));
+          return value + (old ? current.slice(old.value.length) : current && ` ${current}`);
+        }); }} />}
+      <label className="modal-field">Reconciliation notes{hasVariance ? " (required)" : " (optional)"}<textarea ref={input} rows={3} maxLength={400} required={hasVariance} value={notes} disabled={busy} onChange={e => setNotes(e.target.value)} /></label>
+      {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
+    </form>
   </Modal>;
 }
 
@@ -230,31 +265,22 @@ export default function CashShiftsWorkspace({ ledger, actorId, role, search, set
           onReconcile={mayReconcile ? openReconcile : undefined} />
       </div>
     </div>
-    <Modal isOpen={Boolean(detail)} onClose={() => setDetailId(null)} title={detail ? `Cash shift #${shortId(detail)}` : "Cash shift"} className="cash-count-dialog" size="lg">
-      {detail && typeof detail.closed_at === "string" && detail.closed_at && (detail.status === "closed" || detail.status === "reconciled") && <div className="btn-row">
-        <HotelPdfDownload kind="cash-shift-close" id={String(detail.id)} label="Download shift summary PDF" className="cash-button" />
-      </div>}
-      {detail && <>
-        <p>{text(detail.staff_name)} · {text(detail.location)} · {stateLabel(detail)}</p>
-        <dl className="cash-detail-list">{[
-          ["Full shift ID", detail.id],
-          ["Opened", cashDate(detail.opened_at)],
-          ["Closed", detail.closed_at ? cashDate(detail.closed_at) : "Not closed"],
-          ["Reconciled", detail.reconciled_at ? cashDate(detail.reconciled_at) : "Not reconciled"],
-          ["Opening float", cashMoney(detail.opening_amount)],
-          ["Net collected", cashMoney(detail.collected)],
-          ["Expected cash", cashMoney(detail.status === "open" ? cashExpected(detail.opening_amount, detail.collected) : detail.expected_cash)],
-          ["Counted cash", detail.status === "open" ? "Not recorded" : cashMoney(detail.actual_cash)],
-          ["Recorded variance", detail.status === "open" ? "Not recorded" : cashMoney(detail.variance)],
-          ["Close notes", text(detail.close_notes, "No close note supplied")],
-          ["Reconciliation notes", text(detail.reconciliation_notes, "No reconciliation note supplied")],
-        ].map(([label, value]) => <div key={String(label)}><dt>{String(label)}</dt><dd>{String(value)}</dd></div>)}</dl>
-        {detail.status !== "open" && <CashCloseNextSteps shift={detail} role={role} onCreateHandover={onCreateHandover} onOpenHandovers={onOpenHandovers} onOpenReport={onOpenReport} />}
-        <div className="btn-row">
-          <button className="cash-button" onClick={() => { setDetailId(null); showActivity(String(detail.id)); }}>View cash movements</button>
-          {detail.status === "closed" && mayReconcile && <button className="cash-button cash-primary" onClick={() => openReconcile(detail)}>Reconcile shift</button>}
-        </div>
+    <Modal isOpen={Boolean(detail)} onClose={() => setDetailId(null)} title={detail ? `${text(detail.staff_name)}’s shift` : "Cash shift"} description={detail ? `${text(detail.location)} · Shift #${shortId(detail)} · ${stateLabel(detail)}` : undefined} className="cash-count-dialog" size="lg"
+      aside={detail && <>
+        <h3>Expected cash</h3>
+        <p className="modal-aside-value">{cashMoney(detail.status === "open" ? cashExpected(detail.opening_amount, detail.collected) : detail.expected_cash)}</p>
+        <ModalRows rows={[["Opening float", cashMoney(detail.opening_amount)], detail.status !== "open" && ["Counted", cashMoney(detail.actual_cash)],
+          detail.status !== "open" && ["Difference", cashMoney(detail.variance)], ["Full shift ID", String(detail.id)]]} />
       </>}
+      footer={detail && <div className="btn-row">
+        {typeof detail.closed_at === "string" && detail.closed_at && (detail.status === "closed" || detail.status === "reconciled") && <HotelPdfDownload kind="cash-shift-close" id={String(detail.id)} label="Shift summary PDF" />}
+        <button className="btn btn-secondary" onClick={() => { setDetailId(null); showActivity(String(detail.id)); }}>View cash movements</button>
+        {detail.status === "closed" && mayReconcile && <button className="btn btn-primary" onClick={() => openReconcile(detail)}>Reconcile shift</button>}
+      </div>}>
+      {detail && <div className="modal-stack">
+        <ModalTimeline steps={shiftStory(detail)} />
+        {detail.status !== "open" && <CashCloseNextSteps shift={detail} role={role} onCreateHandover={onCreateHandover} onOpenHandovers={onOpenHandovers} onOpenReport={onOpenReport} />}
+      </div>}
     </Modal>
 
     {reconcile && mayReconcile && <ReconciliationDialog key={`reconcile:${String(reconcile.id)}`} shift={reconcile} onClose={() => setReconcileId(null)} onRefresh={onRefresh} onSaved={setMessage} />}

@@ -8,15 +8,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const params = await searchParams;
   const callbackUrl = safeInternalPath(params.callbackUrl, "/auth/continue");
   const booking = params.booking === "1";
-  const expired = params.expired === "1";
-  // Staff pages, and guests who just set a password, go straight to the password form.
-  const guestPage = callbackUrl === "/" || /^\/(account|booking|checkin|auth\/continue)([/?#]|$)/.test(callbackUrl);
-  const start = guestPage && params.recovered !== "1" && params.reason !== "password-changed" ? "code" : "password";
-  const recovering = params.view === "forgot-password";
+  const notice = params.expired === "1" ? "Your session has expired. Please log in again."
+    : params.recovered === "1" || params.reason === "password-changed" ? "Your password is saved. Log in with your new password." : undefined;
   const loginHref = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}${booking ? "&booking=1" : ""}`;
   return (
-    <AuthVaultShell bookingContext={booking ? await bookingAccountContext(callbackUrl) : null} mode={recovering ? "forgot-password" : "login"} callbackUrl={callbackUrl} booking={booking}>
-      {recovering ? <ForgotPasswordForm loginHref={`${loginHref}&recovered=1`} /> : <LoginForm callbackUrl={callbackUrl} booking={booking} expired={expired} start={start} />}
+    <AuthVaultShell stay={booking ? await bookingAccountContext(callbackUrl) : null}>
+      {params.view === "forgot-password" ? <ForgotPasswordForm loginHref={loginHref} /> : <LoginForm callbackUrl={callbackUrl} booking={booking} notice={notice} />}
     </AuthVaultShell>
   );
 }

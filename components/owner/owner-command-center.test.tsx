@@ -55,6 +55,17 @@ describe("OwnerCommandCenter", () => {
     expect(props.onNavigate).toHaveBeenCalledWith("maintenance", "critical");
   });
 
+  it("warns when a day-close Manager was lost and opens the rule", () => {
+    const withCover = (cover: object | null) => ({ ...data, dayClose: cover && { data: cover, at: now } }) as unknown as CommandCenterData;
+    const props = renderCenter({ data: withCover({ active: 1, assigned: true }) });
+    expect(screen.getByRole("heading", { name: "Only one day-close Manager is left" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Assign Managers" }));
+    expect(props.onNavigate).toHaveBeenCalledWith("rules");
+    cleanup(); renderCenter({ data: withCover({ active: 0, assigned: false }) });
+    expect(screen.getByRole("heading", { name: "No day-close Manager is assigned" })).toBeTruthy();
+    for (const cover of [{ active: 2, assigned: true }, null]) { cleanup(); renderCenter({ data: withCover(cover) }); expect(screen.queryByRole("button", { name: "Assign Managers" })).toBeNull(); }
+  });
+
   it("filters watch items independently of owner authorizations", () => {
     renderCenter();
     expect(screen.getByText("High occupancy forecast")).toBeTruthy();

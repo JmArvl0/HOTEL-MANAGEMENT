@@ -34,7 +34,7 @@ export function AskDialog({ ask, openFigure, opener, onClose }: { ask: Ask; open
   const { answers, pending } = ask;
   // Show the start of the newest answer, because a long answer is taller than the dialog.
   useEffect(() => { last.current?.scrollIntoView?.({ block: "start" }); }, [answers.length, pending]);
-  return <Modal isOpen onClose={onClose} initialFocusRef={field} returnFocusRef={opener} title="Ask HAVEN" description="Written by AI, which cannot change anything. Verify important decisions using HAVEN records." headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={onClose} initialFocusRef={field} returnFocusRef={opener} title="Ask HAVEN" description="Written by AI, which cannot change anything. Verify important decisions using HAVEN records." className="staff-task-dialog ax-dialog hs-dialog"
     footer={<AskForm id="ai-question-more" ask={ask} send={ask.ask} field={field} />}>
     <div className="hs-form hf-form ha-form ha-thread" aria-live="polite">
       {answers.map((answer, index) => <article key={index} ref={!pending && index === answers.length - 1 ? last : undefined}><h3>{answer.question}</h3><div className="ha-text"><AiMarkdown text={answer.text} /></div><Records answer={answer} openFigure={openFigure} /></article>)}

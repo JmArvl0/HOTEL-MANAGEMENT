@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { hotelRequest, useHotelResource } from "@/components/manager/hotel-operations-client";
+import { CheckCircle2 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { hotelRequest } from "@/components/manager/hotel-operations-client";
 import { userMessage } from "@/lib/errors";
 import { formatPeso } from "@/lib/format";
-import { clockLabel, limitClock, stayTimeLabel, STAY_TIME_KINDS, type StayTimeCleaning, type StayTimeKind, type StayTimeRule, type StayTimeSettings } from "@/lib/stay-time";
+import { clockLabel, limitClock, stayTimeLabel, type StayTimeCleaning, type StayTimeKind, type StayTimeRule, type StayTimeSettings } from "@/lib/stay-time";
+import { ModalRows } from "@/components/ui/modal-parts";
 
 const endpoint = "/api/owner/stay-time";
 const text = (value: number | null) => value === null ? "" : String(value);
@@ -14,32 +17,36 @@ const percent = (value: string) => value.trim() === "" || (/^\d{1,3}(\.\d{1,2})?
 
 type Saved = (settings: StayTimeSettings) => void;
 
-// Owner settings for early check-in and late checkout. Normal times stay in Critical Policies, prices stay in
-// the fee catalog, and the fee rule and approval limits are saved apart. A blank field means "not set".
-export default function StayTimeSettingsPanel() {
-  const { data, error, loading, refresh, setData } = useHotelResource<StayTimeSettings>(endpoint);
-  return <section className="hotel-ops" aria-label="Early check-in and late checkout">
-    <h3>Early check-in and late checkout</h3>
-    <p>Set the free time, the fee, and how much time each role can approve. Leave a field blank if the hotel has not decided. A blank limit gives no approval to Front Desk, and a blank fee charges nothing.</p>
-    {error && <p role="alert">{error}</p>}
-    {loading && !data && <p role="status">Loading rules…</p>}
-    {data && STAY_TIME_KINDS.map(kind => {
-      const rule = data.rules[kind];
-      return <section className="hotel-ops" key={kind} aria-label={stayTimeLabel(kind)}>
-        <h3>{stayTimeLabel(kind)}</h3>
-        <p>Normal {kind === "early_check_in" ? "check-in" : "checkout"} time: {clockLabel(rule.standardTime)}. Change it in Critical Policies.</p>
-        <RuleForm key={`rule-${rule.ruleVersion}`} kind={kind} rule={rule} fees={data.fees} onSaved={setData} />
-        <LimitForm key={`limit-${rule.limitVersion}`} kind={kind} rule={rule} onSaved={setData} />
-      </section>;
-    })}
-    {data && <section className="hotel-ops" aria-label="Cleaning time by room type">
-      <h3>Cleaning time by room type</h3>
-      <p>{data.rules.late_checkout.turnoverMinutes === null ? "Set the general cleaning time in the Late checkout fee rule first."
-        : `Every room uses ${data.rules.late_checkout.turnoverMinutes} minutes unless its room type needs longer. A time stays provisional until Housekeeping confirms it.`}</p>
-      {data.roomTypes.map(type => <CleaningForm key={`${type.id}-${type.version}`} type={type} general={data.rules.late_checkout.turnoverMinutes} onSaved={setData} />)}
-    </section>}
-    <div className="btn-row"><button type="button" className="btn btn-soft" disabled={loading} onClick={() => void refresh()}>{data ? "Refresh rules" : "Try again"}</button></div>
-  </section>;
+/** One early, late or cleaning-time rule. Normal times stay in Critical Policies, prices stay in Hotel fees, and the
+ *  fee rule and approval limits are saved apart. A blank field means "not set". */
+export function StayTimeDialog({ settings, target, onSaved, onClose }: { settings: StayTimeSettings; target: StayTimeKind | { room: string }; onSaved: Saved; onClose: () => void }) {
+  const [done, setDone] = useState("");
+  const saved = (label: string): Saved => next => { onSaved(next); setDone(`${label} saved.`); };
+  const kind = typeof target === "string" ? target : undefined, type = typeof target === "string" ? undefined : settings.roomTypes.find(item => item.id === target.room);
+  const rule = kind && settings.rules[kind], general = settings.rules.late_checkout.turnoverMinutes;
+  if (!rule && !type) return null;
+  return <Modal isOpen onClose={onClose} closeOnOverlayClick={false} className="staff-task-dialog ax-dialog hs-dialog" title={kind ? stayTimeLabel(kind) : `${type!.name} cleaning`}
+    description={kind ? `Normal ${kind === "early_check_in" ? "check-in" : "checkout"} time: ${clockLabel(rule!.standardTime)}. Change it in Critical Policies.` : "How long this room type needs before the next guest"}
+    aside={rule ? <><h3>The rule in use</h3>
+      <p className="modal-aside-value modal-aside-name">{rule.freeMinutes === null ? "No free time set" : `${rule.freeMinutes} minutes free`}</p>
+      <ModalRows rows={[
+        ["Fee", rule.feeMode === null ? "Not set" : rule.feeMode === "none" ? "No fee" : rule.feeMode === "percent" ? `${rule.feePercent}%, then ${rule.feeLaterPercent}%`
+          : `${settings.fees.find(fee => fee.code === rule.feeCode)?.name ?? rule.feeCode}${rule.feeMode === "per_hour" ? ", per hour" : ""}`],
+        ["Front Desk approves", rule.frontDeskMinutes === null ? "None" : `Up to ${rule.frontDeskMinutes} minutes`],
+        ["Manager approves", rule.managerMinutes === null ? "Any time" : `Up to ${rule.managerMinutes} minutes`],
+        ["Manager can waive", rule.managerWaiver === null ? "None" : `Up to ${rule.managerWaiver}%`],
+      ]} /><p>This changes after you save.</p></>
+      : <><h3>Cleaning time in use</h3><p className="modal-aside-value">{type!.minutes ?? general ?? "Not set"}</p><p>{type!.minutes ?? general ? "minutes between guests" : "No time is set yet."}</p></>}
+    footer={<div className="staff-task-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></div>}>
+    <div className="hs-form hm-form">
+      {done && <p className="hs-note hf-saved" role="status"><CheckCircle2 size={19} aria-hidden />{done}</p>}
+      {kind && rule && <>
+        <RuleForm key={`rule-${rule.ruleVersion}`} kind={kind} rule={rule} fees={settings.fees} onSaved={saved("Fee rule")} />
+        <LimitForm key={`limit-${rule.limitVersion}`} kind={kind} rule={rule} onSaved={saved("Approval limits")} />
+      </>}
+      {type && <CleaningForm key={type.version} type={type} general={general} onSaved={saved("Cleaning time")} />}
+    </div>
+  </Modal>;
 }
 
 function SettingsForm({ label, valid, body, onSaved, children }: { label: string; valid: boolean; body: Record<string, unknown>; onSaved: Saved; children: ReactNode }) {
@@ -59,18 +66,18 @@ function SettingsForm({ label, valid, body, onSaved, children }: { label: string
     }
   }
   return <form onSubmit={save} aria-label={label}>
-    {failure && <p role="alert">{failure}</p>}
-    <fieldset className="stay-time-settings" disabled={saving}>
-      <legend>{label}</legend>
+    {failure && <p className="hs-note hr-error" role="alert">{failure}</p>}
+    <div className="stay-time-settings" inert={saving}>
+      <h3>{label}</h3>
       {children}
-      <label>Reason for change<input value={reason} onChange={event => setReason(event.target.value)} maxLength={500} required /></label>
-      <div className="btn-row"><button type="submit" className="btn btn-accent" disabled={!valid || reason.trim().length < 3}>{saving ? "Saving…" : `Save ${label.toLowerCase()}`}</button></div>
-    </fieldset>
+      <label className="hs-field">Reason for change<input value={reason} onChange={event => setReason(event.target.value)} maxLength={500} required /></label>
+      <div className="btn-row"><button type="submit" className="btn btn-accent" disabled={saving || !valid || reason.trim().length < 3}>{saving ? "Saving…" : `Save ${label.toLowerCase()}`}</button></div>
+    </div>
   </form>;
 }
 
 function Field({ label, value, onChange, valid, hint }: { label: string; value: string; onChange: (value: string) => void; valid: boolean; hint?: string }) {
-  return <label>{label}<input inputMode="decimal" placeholder="Not set" value={value} onChange={event => onChange(event.target.value)} aria-invalid={!valid} />{hint && <small>{hint}</small>}</label>;
+  return <label className="hs-field">{label}<input inputMode="decimal" placeholder="Not set" value={value} onChange={event => onChange(event.target.value)} aria-invalid={(!valid && value.trim() !== "") || undefined} />{hint && <small>{hint}</small>}</label>;
 }
 
 function RuleForm({ kind, rule, fees, onSaved }: { kind: StayTimeKind; rule: StayTimeRule; fees: StayTimeSettings["fees"]; onSaved: Saved }) {
@@ -99,9 +106,9 @@ function RuleForm({ kind, rule, fees, onSaved }: { kind: StayTimeKind; rule: Sta
     escalateMinutes: early ? null : number(escalate), managerActionMinutes: early ? null : number(managerAt),
     postToBill: priced && post, turnoverMinutes: early ? null : number(turnover), approvalAlwaysRequired: early && always,
   }}>
-    <div className="hotel-ops-fields">
+    <div className="hm-pair">
       <Field label="Free time (minutes)" value={free} onChange={setFree} valid={wholeMinutes(free)} />
-      <label>Fee<select value={mode} onChange={event => setMode(event.target.value)}>
+      <label className="hs-field">Fee<select value={mode} onChange={event => setMode(event.target.value)}>
         <option value="">Not set</option><option value="none">No fee</option><option value="flat">One flat fee</option><option value="per_hour">Per hour</option><option value="percent">Percent of the night&apos;s rate</option>
       </select></label>
       {share && <>
@@ -109,7 +116,7 @@ function RuleForm({ kind, rule, fees, onSaved }: { kind: StayTimeKind; rule: Sta
         <Field label="First fee covers up to (minutes)" value={bandEnd} onChange={setBandEnd} valid={wholeMinutes(bandEnd) && Number(bandEnd) > Number(free)} hint={clock(bandEnd) ? `${early ? "From" : "Until"} ${clock(bandEnd)}` : "Counted from the normal time."} />
         <Field label="Fee beyond that (%)" value={later} onChange={setLater} valid={percent(later) && Number(later) > 0} hint="This replaces the first fee. It is not added to it." />
       </>}
-      {catalog && <label>Fee from the catalog<select value={code} onChange={event => setCode(event.target.value)} required>
+      {catalog && <label className="hs-field">Fee from the list<select value={code} onChange={event => setCode(event.target.value)} required>
         <option value="">Choose a fee</option>
         {fees.map(fee => <option key={fee.code} value={fee.code}>{fee.name} · {formatPeso(Number(fee.unitAmount))}</option>)}
         {code && !fees.some(fee => fee.code === code) && <option value={code}>{code} (turned off)</option>}
@@ -121,8 +128,8 @@ function RuleForm({ kind, rule, fees, onSaved }: { kind: StayTimeKind; rule: Sta
       </>}
     </div>
     {!early && escalate.trim() !== "" && <p>Once alerts are on, a room whose guest is past checkout also comes off sale for that night when it can no longer be cleaned before check-in.</p>}
-    {priced && <label className="hotel-ops-check"><input type="checkbox" checked={post} onChange={event => setPost(event.target.checked)} />Add the fee to the guest bill</label>}
-    {early && <label className="hotel-ops-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)} />Always need approval, even when the booking states an early arrival time</label>}
+    {priced && <label className="hm-check"><input type="checkbox" checked={post} onChange={event => setPost(event.target.checked)} />Add the fee to the guest bill</label>}
+    {early && <label className="hm-check"><input type="checkbox" checked={always} onChange={event => setAlways(event.target.checked)} />Always need approval, even when the booking states an early arrival time</label>}
   </SettingsForm>;
 }
 
@@ -136,7 +143,7 @@ function LimitForm({ kind, rule, onSaved }: { kind: StayTimeKind; rule: StayTime
     section: "limits", kind, expectedVersion: rule.limitVersion, frontDeskMinutes: number(desk), managerMinutes: number(manager),
     managerWaiver: number(managerWaiver),
   }}>
-    <div className="hotel-ops-fields">
+    <div className="hm-pair">
       <Field label="Front Desk can approve up to (minutes)" value={desk} onChange={setDesk} valid={wholeMinutes(desk)} hint={until(desk) ?? "If blank, every request goes to a Manager."} />
       <Field label="Manager can approve up to (minutes)" value={manager} onChange={setManager} valid={wholeMinutes(manager)} hint={until(manager) ?? "If blank, a Manager can approve any time."} />
       <Field label="Manager can waive up to (% of the fee)" value={managerWaiver} onChange={setManagerWaiver} valid={percent(managerWaiver)} hint="If blank, only you can waive. Front Desk never waives." />
@@ -152,10 +159,10 @@ function CleaningForm({ type, general, onSaved }: { type: StayTimeCleaning; gene
   return <SettingsForm label={`Cleaning time for ${type.name}`} valid={valid} onSaved={onSaved} body={{
     section: "cleaning", roomTypeId: type.id, minutes: number(minutes), confirmed: !blank && confirmed, expectedVersion: type.version,
   }}>
-    <div className="hotel-ops-fields">
+    <div className="hm-pair">
       <Field label="Cleaning time (minutes)" value={minutes} onChange={setMinutes} valid={blank || valid} hint={general === null ? "Set the general cleaning time first." : `If blank, ${general} minutes. It cannot be less than that.`} />
     </div>
     {type.minutes !== null && <p>{type.confirmedAt ? `Confirmed by Housekeeping, recorded by ${type.confirmedBy ?? "the Owner"}.` : "Provisional. Housekeeping has not confirmed this time."}</p>}
-    <label className="hotel-ops-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={blank} />Housekeeping confirmed this time</label>
+    <label className="hm-check"><input type="checkbox" checked={confirmed} onChange={event => setConfirmed(event.target.checked)} disabled={blank} />Housekeeping confirmed this time</label>
   </SettingsForm>;
 }

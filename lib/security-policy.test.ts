@@ -296,15 +296,15 @@ describe("enforcement surface contracts", () => {
 
   it("the OTP modal has one explicit enable/disable control and preserves dependent values", () => {
     const client = read("components/admin/admin-dashboard-client.tsx");
-    expect(client).toMatch(/label:\s*"Login OTP security"/);
-    expect(client).toMatch(/Enabled [-—] Require Email OTP at Login \(On\)/);
-    expect(client).toMatch(/Disabled [-—] First guest verification still applies/);
+    expect(client).toMatch(/label:\s*"Code at every sign-in"/);
+    expect(client).toMatch(/value: "on", label: "On"/);
+    expect(client).toMatch(/new guests still confirm their email once/);
     // No second OTP boolean: exactly one loginOtpEnabled reference in the form.
     expect(client.match(/loginOtpEnabled/g)?.length).toBeGreaterThan(0);
     expect(client).not.toMatch(/\b(otp_enabled|require_email_otp|login_otp_required)\b/i);
     // Dependent values are always submitted (never destroyed when disabled).
     expect(client).toMatch(/otpTtlSeconds:\s*ttl,\s*otpResendCooldownSeconds:\s*cooldown,\s*otpMaxAttempts:\s*attempts/);
-    expect(client).toMatch(/Preserved when login OTP is disabled/);
+    expect(client).toMatch(/Password resets use this too, even when the code is off/);
   });
 
   it("the public OTP surface exposes no secrets and SMTP stays server-only", () => {
@@ -364,7 +364,7 @@ describe("enforcement surface contracts", () => {
 
   it("the session form has one switch — the cookie policy — with Remember Me always on", () => {
     const client = read("components/admin/admin-dashboard-client.tsx");
-    expect(client).toMatch(/label:\s*"Cookie policy"/);
+    expect(client).toMatch(/label:\s*"Sign-in time limits"/);
     expect(client).toMatch(/cookieEnabled:\s*cookie/);
     expect(client).not.toMatch(/label:"Persistent login \/ Remember Me"/);
     expect(client).toMatch(/persistentSessionEnabled:\s*true/);

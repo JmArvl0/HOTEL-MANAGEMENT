@@ -139,3 +139,8 @@
   .si-workspace .si-tools .haven-select { max-width: none; }
   .si-workspace .mod-kpis[data-layout=workload] > .mod-kpi { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .si-workspace
+) { font-size: 15px; }

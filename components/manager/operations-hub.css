@@ -147,14 +147,10 @@
 .ops-directory { display: grid; grid-template-columns: minmax(0,1fr) minmax(300px,32%); align-items: start; gap: 24px; }
 .ops-directory > :only-child { grid-column: 1/-1; }
 .ops-hub .ops-fees li { display: grid; grid-template-columns: minmax(0,1fr) minmax(100px,auto) 80px; border-color: var(--si-line); }
-.ops-hub .ops-fees[data-editable=true] li { grid-template-columns: minmax(0,1fr) minmax(100px,auto) 80px auto; }
 .ops-fees strong { font-size: 14px; }
 .ops-fees b { text-align: right; font-size: 16px; letter-spacing: -.02em; }
 .ops-fees .ops-state[data-active=true] { color: var(--si-green); }
-.ops-fee-form,.ops-merge,.ops-review { padding: 18px; border-radius: 12px; background: var(--si-soft); }
-.ops-fee-form .hotel-ops-fields { display: grid; }
-.ops-hub .ops-fee-form .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
-.ops-hub .ops-fee-form .si-button { flex: auto; }
+.ops-merge,.ops-review { padding: 18px; border-radius: 12px; background: var(--si-soft); }
 .ops-hub .ops-candidates > li { display: grid; grid-template-columns: 1fr 1fr auto; border-color: var(--si-line); gap: 16px; }
 .ops-matches { display: grid; gap: 10px; }
 .ops-matches strong { font-size: 14px; display: block; }
@@ -203,8 +199,7 @@
   .ops-row { gap: 10px; padding-inline: 0; }
   .ops-row .ops-symbol { width: 17px; }
   .ops-hub .hotel-ops :is(input,textarea,select) { font-size: 16px; }
-  .ops-hub .ops-fees li,.ops-hub .ops-fees[data-editable=true] li { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
-  .ops-fees .si-button { justify-self: end; }
+  .ops-hub .ops-fees li { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
   .ops-stay > div { flex-wrap: wrap; }
   .ops-pair { grid-template-columns: minmax(0,1fr); }
   .ops-task .si-button { min-width: 112px; padding-inline: 8px; }

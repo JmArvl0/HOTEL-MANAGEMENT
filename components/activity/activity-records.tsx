@@ -4,9 +4,9 @@ import { InboxEntry, InboxHeader } from "@/components/manager/staff-inbox";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { TablePagination } from "@/components/ui/table-pagination";
 import { Modal } from "@/components/ui/Modal";
+import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { activityLabel, eventTitle, type ActivityData, type ActivityItem } from "@/lib/activity";
-import { formatHotelDateTime, formatStayDate } from "@/lib/format";
-import "@/components/manager/staff-task-dialog.css";
+import { formatHotelDateTime, formatStayDate, HOTEL_TIME_ZONE } from "@/lib/format";
 
 const icons = { Authentication: Fingerprint, Recovery: KeyRound, Access: UserRoundCog, Configuration: Settings2, Operations: Activity };
 const eventName = (row: ActivityItem) => eventTitle(row.action);
@@ -40,14 +40,24 @@ function EventReader({ row, zone }: { row: ActivityItem; zone: string }) {
     <footer className="ha-row"><small>Read only · {zone}</small>
       <button className="si-button" onClick={() => setOpen(true)}>View event details</button>
     </footer>
-    {open && <Modal isOpen className="staff-task-dialog ha-dialog" title="Event details" description={eventName(row)}
-      onClose={() => setOpen(false)} footer={<div className="staff-task-actions">
-        <button className="btn btn-primary" onClick={() => setOpen(false)}>Done</button></div>}>
-      <dl>{[["Audit ID", row.id], ["Time", stamp + " · " + zone], ["Recorded timestamp", row.time],
-        ["Actor", row.actor], ["Action", row.action], ["Entity", row.entity], ["Record ID", row.record || "Not displayed"],
-        ...(row.address ? [["IP address", row.address]] : [])].map(([key, value]) =>
-        <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
-      <p>Read-only history. Only displayable fields are included. Actor names reflect the current directory.</p>
+    {open && <Modal isOpen title={eventName(row)} description="Activity record"
+      onClose={() => setOpen(false)} footer={<button type="button" className="btn btn-accent" onClick={() => setOpen(false)}>Done</button>}>
+      <div className="modal-stack">
+        <ModalAnswer text value={stamp}>{zone === HOTEL_TIME_ZONE ? "Manila time" : zone}</ModalAnswer>
+        <ModalRows rows={[
+          ["Account of", row.actor],
+          ["About", activityLabel(row.entity)],
+          row.failure && ["Result", "Did not go through"],
+        ]} />
+        {row.failure && <ModalNote title="This doesn't show who tried" tone="warn">The attempt was made with this account. It may not be the account owner.</ModalNote>}
+        <details className="modal-more"><summary>Technical details</summary>
+          <ModalRows rows={[
+            ["Record", row.id], ["Action", row.action], ["Type", row.entity], ["Record ID", row.record || "Not displayed"],
+            ["Saved at", row.time], row.address && ["IP address", row.address],
+          ]} />
+          <p>Names follow the current staff directory. This history can&apos;t be edited.</p>
+        </details>
+      </div>
     </Modal>}
   </article>;
 }

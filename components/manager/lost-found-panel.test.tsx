@@ -134,7 +134,7 @@ describe("LostFoundPanel", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Release item" }));
     const dialog = within(screen.getByRole("dialog", { name: "Release to verified claimant" }));
-    fireEvent.change(dialog.getByRole("textbox", { name: /Required note/ }), { target: { value: "Claimant verified at the desk." } });
+    fireEvent.change(dialog.getByRole("textbox", { name: /Your note/ }), { target: { value: "Claimant verified at the desk." } });
     const submit = dialog.getByRole("button", { name: "Confirm release" });
     fireEvent.submit((submit as HTMLButtonElement).form!);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);

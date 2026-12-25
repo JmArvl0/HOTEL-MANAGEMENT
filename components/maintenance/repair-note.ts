@@ -5,7 +5,7 @@ export const REPAIR_NOTE_MAX = 1000;
 /** Asks Maintenance what was repaired before a guest request is completed. Null means cancelled. */
 export async function askRepairNote(dialogs: { askPrompt: (options: AskPromptOptions) => Promise<string | null> }, request: string) {
   const note = await dialogs.askPrompt({
-    title: "Complete request",
+    title: "Is the repair done?", submitText: "Mark as done",
     message: `${request ? `"${request}". ` : ""}Your note closes the linked work order and stays in its history.`,
     label: "What did you repair?",
     placeholder: "For example: Replaced the shower mixer cartridge; tested hot and cold water.",

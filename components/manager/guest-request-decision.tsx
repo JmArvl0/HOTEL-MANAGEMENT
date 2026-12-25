@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { DeskSheet } from "@/components/front-desk/desk-finance";
+import { SideTicket } from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
 import { display, type RequestLine, type Submission } from "@/lib/request-workspace";
 import styles from "./staff-booking-dialog.module.css";
@@ -71,8 +72,16 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
     }
   }
 
-  return <DeskSheet busy={busy} className={styles.dialog + " " + styles.editor} title={title}
+  return <DeskSheet confirmDiscard={false} busy={busy} className={styles.dialog + " " + styles.editor} title={title}
     description={[batch.room, batch.guest, batch.code].filter(Boolean).join(" · ")} onClose={close}
+    aside={<>
+      <h3>{escalating ? "What the Manager will see" : "What the guest will see"}</h3>
+      <SideTicket to={escalating ? "Manager" : batch.guest || "Guest"} level={escalating ? severity[0].toUpperCase() + severity.slice(1) : approving ? "Approved" : "Declined"}
+        tone={approving ? "ok" : escalating && severity === "normal" ? "warn" : "bad"} text={approving ? lines.map(({ title, quantity }) => title + (quantity ? " ×" + quantity : "")).join(", ") : reason.trim()}
+        empty="Your reason shows here" from={[batch.room, batch.code].filter(Boolean).join(" · ")} />
+      <p className="rq-effect">{approving ? "Each item goes to its assigned department for service. Approval leaves the work open."
+        : escalating ? "The assigned team keeps the request." : "The listed items are cancelled."}</p>
+    </>}
     footer={<div className={styles.footer}>
       {discard && <span className={styles.discardPrompt} role="alert">Discard your changes?</span>}
       <div className={styles.footerActions}>
@@ -92,9 +101,6 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
           <strong>{title}{quantity && " ×" + quantity}</strong><span>{display(item.department)}</span>
         </div>)}
       </div>
-      <p className="rq-effect">{approving ? "Each item goes to its assigned department for service. Approval leaves the work open."
-        : escalating ? "Send this issue to the Manager for coordination. The assigned team keeps the request."
-        : "This cancels the listed items. The guest will see your reason."}</p>
       {approving && current?.blocked && <p role="alert">An item is out of stock. It needs replenishment before completion.</p>}
       {!approving && <fieldset className={styles.editFields} disabled={busy || discard}>
         {escalating && <label className={styles.field}>Severity

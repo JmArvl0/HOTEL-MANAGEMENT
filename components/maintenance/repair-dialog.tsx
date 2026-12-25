@@ -31,6 +31,7 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
   const [busy, setBusy] = useState(false);
   const step = `${order.id}-${order.status}-${next}`;
   const action = other?.step === step ? other.action : next;
+  const hasNotes = Boolean(order.diagnosis || order.waiting_reason || order.external_service_required || order.notes?.trim() || order.resolution);
   const done = stepsDone(order), why = whyNow(order, impact);
   // After a step is saved the dialog stays open on the next one, so move the keyboard there too.
   const form = useRef<HTMLFormElement>(null), last = useRef(`${step}-${action}`);
@@ -41,24 +42,29 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
     (form.current?.querySelector<HTMLElement>("select, textarea") ?? document.getElementById("hr-save"))?.focus();
   }, [step, action]);
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} className="staff-task-dialog ax-dialog hs-dialog"
+    aside={<>
+      <h3>Where it stands</h3>
+      <dl className="hr-facts">
+        <div data-wide><dt>Guest</dt><dd data-tone={why.tone}>{why.text}</dd></div>
+        <div><dt>Priority</dt><dd>{cap(priorityOf(order))}</dd></div>
+        <div><dt>Technician</dt><dd>{order.assigned_user_id === actorId ? "You" : order.assignee || "Nobody yet"}</dd></div>
+        {blocksRoom(order) && <div data-wide><dt>{isRoom(order) ? "Room cannot be sold because" : "Cannot be used because"}</dt><dd>{order.serviceability_reason || "No reason recorded"}</dd></div>}
+        {PARTS_TEXT[order.parts_status ?? ""] && <div data-wide><dt>Parts</dt><dd>{PARTS_TEXT[order.parts_status!]}</dd></div>}
+      </dl>
+    </>}
     footer={action ? <div className="staff-task-actions hr-foot">{action !== next && <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setOther(undefined)}>Back</button>}
       <button id="hr-save" type="submit" form="hr-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : action === "start" && order.status !== "assigned" ? "Resume repair" : action === "handover" && role === "manager" ? "Reassign" : SAVE[action]}</button></div> : undefined}>
     <div className="hs-form hr-form">
       {order.status !== "cancelled" && <ol className="hr-steps" aria-label="Repair progress">{STEPS.map(([label, Icon], index) => { const state = index < done ? "done" : index === done ? "now" : undefined, Mark = state === "done" ? Check : Icon;
         return <li key={label} data-state={state} aria-current={state === "now" ? "step" : undefined}><span><Mark size={19} aria-hidden /></span><b>{label}</b>{state === "done" && <i className="sr-only">, done</i>}</li>; })}</ol>}
-      <dl className="hr-facts">
-        <div><dt>Guest</dt><dd data-tone={why.tone}>{why.text}</dd></div>
-        <div><dt>Priority</dt><dd>{cap(priorityOf(order))}</dd></div>
-        <div><dt>Technician</dt><dd>{order.assigned_user_id === actorId ? "You" : order.assignee || "Nobody yet"}</dd></div>
-        {blocksRoom(order) && <div data-wide><dt>{isRoom(order) ? "Room cannot be sold because" : "Cannot be used because"}</dt><dd>{order.serviceability_reason || "No reason recorded"}</dd></div>}
+      {hasNotes && <dl className="hr-facts">
         {order.diagnosis && <div data-wide><dt>Cause</dt><dd>{order.diagnosis}</dd></div>}
         {order.waiting_reason && <div data-wide><dt>Waiting for</dt><dd>{order.waiting_reason}</dd></div>}
-        {PARTS_TEXT[order.parts_status ?? ""] && <div><dt>Parts</dt><dd>{PARTS_TEXT[order.parts_status!]}</dd></div>}
         {order.external_service_required && <div data-wide><dt>Outside help</dt><dd>An outside company is needed</dd></div>}
         {order.notes?.trim() && <div data-wide><dt>Notes</dt><dd className="hr-notes">{order.notes.trim()}</dd></div>}
         {order.resolution && <div data-wide><dt>What was done</dt><dd>{order.resolution}</dd></div>}
-      </dl>
+      </dl>}
       {action ? <StepForm key={`${step}-${action}`} {...shared} action={action} formRef={form} busy={busy} setBusy={setBusy} />
         : <p className="hs-note">{idle(order, role)}</p>}
       {action === next && otherActions(order, role, actorId).length > 0 && <div className="hr-other" role="group" aria-label="Other steps">{otherActions(order, role, actorId).map(name => <button key={name} type="button" disabled={busy} data-danger={name === "cancel" || undefined} onClick={() => setOther({ step, action: name })}>{name === "handover" && role === "manager" ? "Reassign" : OTHER[name]}</button>)}</div>}
