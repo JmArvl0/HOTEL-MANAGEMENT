@@ -1,0 +1,107 @@
+/* Menus, pickers, previews and messages that open over a page, on the same readable scale as Modal.css.
+   The doubled :root keeps these sizes above the older role and theme rules. */
+:root:root .room-popover { width: min(330px, calc(100vw - 24px)); max-height: min(560px, 76dvh); padding: 12px; border-radius: 18px; font-size: 16px; }
+:root:root .room-popover > strong { font-size: 18px; line-height: 1.3; }
+:root:root .room-popover :is(small, span, p, li) { font-size: 15px; line-height: 1.4; }
+:root:root .room-popover button { min-height: 50px; padding: 10px 12px; border-radius: 12px; font-size: 16px; }
+:root:root .room-popover button span { font-size: inherit; }
+:root:root .room-popover .rq-icon { width: 44px; min-height: 44px; padding: 0; }
+
+:root:root .hc-popover[role=dialog] { width: min(372px, calc(100vw - 16px)); padding: 16px; border-radius: 20px; font-size: 16px; }
+:root:root .hc-popover.stay-calendar-panel[role=dialog] { width: min(430px, calc(100vw - 16px)); }
+:root:root .hc-popover.ha-period[role=dialog] { width: min(400px, calc(100vw - 16px)); }
+:root:root .hc-popover[role=dialog] button { min-height: 44px; border-radius: 12px; font-size: 16px; }
+:root:root .hc-popover .hc-head button:not(.hc-title) { width: 44px; }
+:root:root .hc-popover .hc-head .hc-title { font-size: 18px; }
+:root:root .hc-popover .hc-days > span { font-size: 15px; }
+:root:root .hc-popover .hc-days button { min-height: 44px; }
+:root:root .hc-popover .stay-calendar-grid button:has(small) { min-height: 58px; }
+:root:root .hc-popover .stay-calendar-grid small { font-size: 12.5px; letter-spacing: -.02em; }
+:root:root .hc-popover .hc-choices button { min-height: 52px; }
+:root:root .hc-popover .hc-foot button { min-height: 48px; padding: 0 14px; font-size: 16px; }
+:root:root .hc-popover .hc-time input { min-height: 48px; padding: 8px 12px; font-size: 16px; }
+:root:root .hc-popover :is(.hc-time small, p, [role=status], .ha-selection strong) { font-size: 15px; line-height: 1.45; }
+:root:root .hc-popover .ha-selection .ha-summary { font-size: 17px; }
+:root:root .hc-popover .ha-entry label { font-size: 15px; padding: 8px 10px; }
+:root:root .hc-popover .ha-entry input[type=date] { height: 30px; font-size: 16px; }
+:root:root .hc-popover .ha-range-actions button { min-height: 48px; }
+
+:root:root .haven-select-menu { min-width: max(100%, 210px); max-height: min(400px, 60dvh); padding: 8px; border-radius: 16px; }
+:root:root .haven-select-item { min-height: 46px; padding: 10px 12px; border-radius: 11px; font-size: 16px; }
+:root:root .haven-select-group-label { padding: 10px 12px 5px; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; }
+:root:root .haven-select-empty { font-size: 15px; }
+
+:root:root .board-range-pop { min-width: min(300px, calc(100vw - 24px)); gap: 14px; padding: 18px; border-radius: 18px; }
+:root:root .board-range-pop label { gap: 7px; font-size: 16px; }
+:root:root .board-range-pop :is(.board-date-input, .btn) { min-height: 52px; font-size: 16px; }
+
+:root:root .new-reservation-popover { width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 400px); border-radius: 18px; }
+:root:root .new-reservation-popover button { gap: 16px; min-height: 76px; padding: 14px 18px; }
+:root:root .new-reservation-popover b { font-size: 17px; }
+:root:root .new-reservation-popover small { font-size: 15px; }
+:root:root .new-reservation-popover svg { flex: none; width: 22px; height: 22px; }
+
+:root:root .profile-popover { width: 330px; border-radius: 20px; }
+:root:root .profile-popover-avatar { width: 48px; height: 48px; font-size: 16px; }
+:root:root .profile-popover-avatar .profile-avatar-mark { font-size: 16px; }
+:root:root .profile-popover-name { font-size: 18px; }
+:root:root :is(.profile-popover-email, .profile-popover-role) { font-size: 15px; }
+:root:root .profile-popover-item { min-height: 50px; font-size: 16px; }
+:root:root .profile-popover-item-label { font-size: 16px; }
+@media (max-width: 480px) { :root:root .profile-popover { width: 100%; border-radius: 22px 22px 0 0; } }
+
+:root:root .customer-identity .customer-account-popover { width: min(330px, calc(100vw - 24px)); border-radius: 20px; }
+:root:root .customer-identity .customer-account-popover > p strong { font-size: 18px !important; }
+:root:root .customer-identity .customer-account-popover > p small { font-size: 15px !important; }
+:root:root .customer-identity .customer-account-popover > :is(a, button) { min-height: 62px; }
+:root:root .customer-identity .customer-account-popover .haven-account-row-title { font-size: 16px; }
+:root:root .customer-identity .customer-account-popover .haven-account-row-hint { font-size: 15px; }
+
+:root:root .haven-notification-popover { width: min(440px, calc(100vw - 24px)); max-width: calc(100vw - 24px); border-radius: 20px; }
+:root:root .haven-notification-popover-head strong { font-size: 20px; letter-spacing: -.02em; }
+:root:root .haven-notification-popover-head small { font-size: 15px; }
+:root:root .haven-notification-mark-all { min-height: 44px; font-size: 15px; }
+:root:root .haven-notification-popover .cnr { padding: 14px 12px; border-radius: 14px; }
+:root:root .haven-notification-popover .cnr .cnr-title { font-size: 16px; line-height: 1.35; }
+:root:root .haven-notification-popover .cnr :is(.cnr-detail, .cnr-meta, .cnr-meta *, .cnr-reference) { font-size: 15px; line-height: 1.4; }
+:root:root .haven-notification-popover .customer-notif-group-label { font-size: 15px; letter-spacing: 0; text-transform: none; }
+:root:root .haven-notification-popover .customer-notif-group-label span { min-width: 24px; height: 24px; font-size: 15px; }
+:root:root .haven-notification-popover .customer-notifications-empty :is(p, small, button) { font-size: 16px; }
+:root:root .haven-notification-popover .haven-notification-view-all { min-height: 56px; font-size: 16px; }
+
+:root:root .account-sidebar .sn-popup { font-size: 16px; border-radius: 20px; }
+:root:root .account-sidebar .sn-popup.sn-preferences { width: min(540px, 94vw); }
+:root:root .account-sidebar .sn-popup.sn-group { width: 340px; }
+:root:root .sn-popup .sn-popup-title { padding: 16px 14px 10px 20px; font-size: 20px; }
+:root:root .sn-popup .sn-options b { font-size: 16px; }
+:root:root .sn-popup .sn-options small { font-size: 15px; }
+:root:root .sn-popup .sn-remember { min-height: 60px; font-size: 16px; }
+:root:root .sn-popup .sn-row { min-height: 48px; font-size: 16px; }
+:root:root .sn-popup .sn-row small { font-size: 15px; }
+
+:root:root :is(.toast-stack, .toast-layer) .toast-card { gap: 14px; padding: 16px; border-radius: 18px; }
+:root:root :is(.toast-stack, .toast-layer) .toast-card strong { font-size: 17px; line-height: 1.35; }
+:root:root :is(.toast-stack, .toast-layer) .toast-card small { font-size: 15px; line-height: 1.45; }
+:root:root :is(.toast-stack, .toast-layer) .toast-card .toast-icon { width: 34px; height: 34px; border-radius: 50%; }
+:root:root :is(.toast-stack, .toast-layer) .toast-card .toast-action { min-height: 44px; margin: 2px 0 -8px; font-size: 16px; }
+:root:root :is(.toast-stack, .toast-layer) .toast-card .toast-dismiss { width: 44px; height: 44px; margin: -6px -6px -6px 0; border-radius: 50%; }
+
+:root:root .saas-cmd-footer, :root:root .saas-cmd-keys :is(span, kbd), :root:root .saas-cmd-empty small, :root:root .saas-cmd-esc-badge { font-size: 15px; }
+:root:root .public-sheet :is(.public-sheet-head p, .public-drawer nav span, .public-drawer-stay small, .public-drawer-foot small) { font-size: 15px; }
+:root:root .public-sheet .public-solid { font-size: 16px; }
+:root:root .haven-gallery-dialog :is(.haven-gallery-dialog-bar button, figcaption) { font-size: 16px; }
+
+/* Account and team details open as a dialog when the page has no room beside the list. */
+:root:root .gv-sheet .modal-content :is(p, small, h3, strong, b, li, span:not(.ax-avatar), .table-pagination-summary) { font-size: 15px; line-height: 1.45; }
+:root:root .gv-sheet .modal-content .modal-title { font-size: 26px; line-height: 1.2; }
+:root:root .gv-sheet .modal-content :is(h3, .gv-name strong) { font-size: 17px; }
+:root:root .gv-sheet .modal-content .si-button { min-height: 48px; padding-inline: 18px; border-radius: 13px; font-size: 16px; }
+:root:root .gv-sheet .modal-content .ax-avatar { width: 44px; height: 44px; font-size: 15px; }
+:root:root .ha-records > div > * { min-height: 46px; }
+:root:root .sn-popup .sn-popup-title .sn-icon { width: 46px; height: 46px; }
+
+/* Staff dark mode: the panel used to follow the computer's theme, so it could turn white inside the dark app. */
+html:not(.theme-light) .app-shell .haven-notification-popover {
+  --cp-panel: var(--st-bg-surface, #161d27); --cp-panel-2: var(--st-bg-surface-hover, #1b2431);
+  --cp-line: var(--st-border-color, #2a3442); --cp-text: var(--st-text-primary, #e8edf4); --cp-muted: var(--st-text-secondary, #93a0b4);
+}

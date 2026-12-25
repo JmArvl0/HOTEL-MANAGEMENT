@@ -5,6 +5,7 @@ import "./globals.css";
 import "./guest-booking.css";
 import "./responsive.css";
 import "@/components/ui/Modal.css";
+import "@/components/ui/popups.css";
 import "@/components/ui/haven-select.css";
 import "@/components/ui/haven-data-controls.css";
 import "@/components/booking/room-details.css";

@@ -623,6 +623,8 @@ hard to read, and picked option B for every modal and confirmation. These sizes 
 - **Fields.** A required choice of up to six becomes chips, not a select. Peso amounts use the `money` field.
 - **Footer.** The main action fills the footer with the way out beside it. On phones they stack, main action first.
 - Styles live in `components/ui/Modal.css`. A dialog's own file must not go below these sizes.
+- **Menus and pop-ups** (dropdowns, calendars, room actions, notifications, account menus, New reservation, messages, menu width) use the same scale:
+  main text 16px, small text 15px, rows and buttons at least 44px. Sizes live in `components/ui/popups.css`; add a new pop-up there.
 
 **One look for every modal (2026-12-24).** The Owner picked look A for all modals and
 look B for New promo code only. This replaces the ink branded header.
