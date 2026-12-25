@@ -9,6 +9,7 @@ import { ArrowDownRight, RefreshCw, SlidersHorizontal, TrendingDown, TrendingUp 
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { Modal } from "@/components/ui/Modal";
+import { ModalNote } from "@/components/ui/modal-parts";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { DYNAMIC_PRICING_MODEL_VERSION, MAX_RATE_PROPOSALS, type DynamicRateRecommendation } from "@/lib/analytics/dynamic-pricing";
 import type { PricingRecommendationResult, ReviewedRate } from "@/lib/analytics/pricing-service";
@@ -286,24 +287,30 @@ export default function PredictivePricingPanel({ onAccuracy, snapshotAt = null, 
     </ForecastCard>}
     {feedback && !open && <p className="pricing-feedback" role="status">{feedback}</p>}
 
-    <Modal isOpen={open} onClose={() => setOpen(false)} title="Review predictive rate overlays" description="Fine-tune selected nightly rates. Submission creates pending proposals for Owner or Admin review." size="lg" className={styles.rateReview} showCloseButton={!submitting} closeOnEscape={!submitting} closeOnOverlayClick={!submitting} footer={<>
+    <Modal isOpen={open} onClose={() => setOpen(false)} title="Set the nightly rates" description="Drag within the hotel’s limits. The Owner or an Admin approves before any rate changes." size="lg" className={styles.rateReview} closeOnOverlayClick={!submitting} closeOnEscape={!submitting} showCloseButton={!submitting} footer={<>
       <span className={styles.reviewCount}>{selected.size} of {reviewRows.length} selected</span>
       <button type="button" className="btn btn-soft" onClick={() => setOpen(false)} disabled={submitting}>Cancel</button>
-      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={submitting || selected.size === 0}>{submitting ? "Submitting…" : "Submit Proposal to Owner"}</button>
+      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={submitting || selected.size === 0}>{submitting ? "Sending…" : selected.size ? `Send ${selected.size} ${selected.size === 1 ? "rate" : "rates"} to Owner` : "Send to Owner"}</button>
     </>}>
-      <p className={styles.reviewScope}>Model {data.modelVersion}</p>
       <div className={styles.reviewRows}>
         {reviewRows.map((entry) => {
           const key = recommendationKey(entry);
           const checked = selected.has(key);
-          return <article className={styles.reviewRow} key={key}>
-            <label className={styles.reviewSelect}><input type="checkbox" checked={checked} disabled={submitting} onChange={() => toggle(key)} /><span><b>{entry.roomTypeName}</b><small>{dateLabel(entry.targetDate)}</small></span></label>
-            <div>{peso(entry.baseRate)} base rate<small>{scopeName(entry)} {occupancyText(entry)}</small></div>
-            <div className={styles.reviewRate}><label htmlFor={`rate-${key}`}>Nightly rate for {entry.roomTypeName} on {dateLabel(entry.targetDate)} (₱)</label><input id={`rate-${key}`} type="number" min={entry.floorRate} max={entry.ceilingRate} step="0.01" value={rates[key] ?? ""} onChange={(event) => setRates((current) => ({ ...current, [key]: event.target.value }))} disabled={!checked || submitting} /><small>Allowed {peso(entry.floorRate)}–{peso(entry.ceilingRate)}</small></div>
+          const name = `${entry.roomTypeName} on ${dateLabel(entry.targetDate)}`;
+          const setRate = (value: string) => setRates((current) => ({ ...current, [key]: value }));
+          const rate = Number(rates[key]);
+          return <article className={styles.reviewRow} data-selected={checked} key={key}>
+            <div className={styles.reviewHead}>
+              <label className={styles.reviewSelect}><input type="checkbox" checked={checked} disabled={submitting} onChange={() => toggle(key)} /><span><b>{entry.roomTypeName}</b><small>{dateLabel(entry.targetDate)} · Base {peso(entry.baseRate)}</small></span></label>
+              <span className={styles.reviewRate}><span aria-hidden="true">₱</span><input type="number" inputMode="decimal" aria-label={`Nightly rate for ${name} (₱)`} min={entry.floorRate} max={entry.ceilingRate} step="0.01" value={rates[key] ?? ""} onChange={(event) => setRate(event.target.value)} disabled={!checked || submitting} /></span>
+            </div>
+            <input className={styles.reviewSlider} type="range" aria-label={`Slide the rate for ${name}`} aria-valuetext={peso(rate || 0)} min={entry.floorRate} max={entry.ceilingRate} step="1" value={rate || entry.floorRate} onChange={(event) => setRate(event.target.value)} disabled={!checked || submitting} />
+            <p className={styles.reviewLimits}><span>Lowest {peso(entry.floorRate)}</span><span>Highest {peso(entry.ceilingRate)}</span></p>
+            <small>{scopeName(entry)} {occupancyText(entry)}</small>
           </article>;
         })}
       </div>
-      {feedback && <p className={styles.reviewError} role="alert">{feedback}</p>}
+      {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
     </Modal>
   </>;
 }

@@ -151,6 +151,18 @@ describe("Daily operations report", () => {
     expect(writes).toEqual([{ decision, note: decision === "return" ? "Review the count." : "", version: 3 }]);
   });
 
+  it("returns a report with the lines the Manager marked", async () => {
+    const { writes } = setup([entry(0)]);
+    show("manager");
+    await click("View report Apr 19, 2026");
+    await click("Return for revision");
+    const modal = within(await screen.findByRole("dialog"));
+    fireEvent.click(modal.getAllByRole("checkbox")[0]);
+    await confirm("Return report");
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0]).toMatchObject({ decision: "return", note: expect.stringMatching(/^Check: .+\.$/) });
+  });
+
   it("keeps the Owner read-only and lets them browse saved reports", async () => {
     setup([entry(0), entry(1)]);
     show("owner");

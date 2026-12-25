@@ -2,6 +2,8 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalTimeline } from "@/components/ui/modal-parts";
+import { formatStayDate } from "@/lib/format";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { cashMoney } from "@/lib/cash-shift-display";
 import { actionNames, bookingRef, guestName, type StaffTrip, type VehicleType } from "@/lib/dispatch";
@@ -9,9 +11,9 @@ import type { TransportationAction } from "@/lib/transportation-display";
 import "./staff-task-dialog.css";
 
 export type DispatchTask = { trip: StaffTrip; action: TransportationAction };
+const clock = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
 const guidance = {
   REVIEW: "Check the route and passenger requirements before scheduling.",
-  SCHEDULE: "Confirm the pickup date and Manila time the guest will see.",
   ASSIGN: "Assignment adds the displayed fare to the guest’s folio.",
   START: "Confirm the guest has started this trip with the assigned driver.",
   COMPLETE: "Confirm the guest has reached the destination.",
@@ -87,9 +89,16 @@ export function DispatchTaskDialog({ task, vehicles, stale, close, saved }: {
       setBusy(false);
     }
   }
-  return <Modal isOpen className="staff-task-dialog dispatch-dialog" title={actionNames[action]}
+  return <Modal isOpen className="staff-task-dialog dispatch-dialog" title={scheduling ? "When is the pickup?" : actionNames[action]}
     description={guestName(trip) + " · " + bookingRef(trip)} onClose={close}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+    aside={scheduling && <>
+      <p>What {guestName(trip)} will see</p>
+      <p className="modal-aside-value">{time ? clock.format(Date.parse(`2000-01-01T${time}Z`)) : "No time yet"}</p>
+      <p>{date ? formatStayDate(date) : "No date yet"}</p>
+      {note.trim() && <p className="modal-aside-quote">{note.trim()}</p>}
+      <p>The time is in Manila time.</p>
+    </>}
     footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={close}>{blocked || stale ? "Close" : "Back"}</button>
       <button type="submit" form={form} className={"btn " + (destructive ? "btn-danger" : "btn-primary")} disabled={locked || invalid}>
@@ -97,12 +106,18 @@ export function DispatchTaskDialog({ task, vehicles, stale, close, saved }: {
       </button>
     </div>}>
     <form id={form} className="staff-task-form" onSubmit={submit}>
-      <strong>{trip.pickup_location} → {trip.dropoff_location}{legs === 2 && " → " + trip.return_location}</strong>
-      <p>{guidance[action]}</p>
+      <ModalTimeline steps={[
+        { title: trip.pickup_location, text: "Pickup" },
+        { title: trip.dropoff_location, text: `Drop-off · ${trip.passenger_count} ${trip.passenger_count === 1 ? "passenger" : "passengers"}` },
+        legs === 2 && { title: trip.return_location, text: "Return" },
+      ].filter(stop => stop !== false)} />
+      {action !== "SCHEDULE" && <p>{guidance[action]}</p>}
       {scheduling && <>
+        <div className="dispatch-when">
         <label>Pickup date<input type="date" required disabled={locked} value={date} min={trip.reservations?.check_in}
           max={trip.reservations?.check_out} onChange={e => setDate(e.target.value)} /></label>
         <label>Pickup time · PHT<input type="time" required disabled={locked} value={time} onChange={e => setTime(e.target.value)} /></label>
+        </div>
         {dateError && <p role="alert">{dateError}</p>}
       </>}
       {assignment && <>

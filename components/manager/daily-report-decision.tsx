@@ -2,11 +2,14 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { cashMoney } from "@/lib/cash-shift-display";
 import { formatStayDate } from "@/lib/format";
 import { userMessage } from "@/lib/errors";
-import type { ReportDecision, ReportDocument } from "@/lib/daily-report-history";
+import { reportLabel, type ReportDecision, type ReportDocument } from "@/lib/daily-report-history";
 import "./staff-task-dialog.css";
+
+const NOTE_LIMIT = 1000;
 
 export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
   decision: ReportDecision; report: ReportDocument; onClose: () => void; onSave: (note: string) => Promise<void>;
@@ -18,39 +21,53 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
   const formId = useId();
   const returning = decision === "return";
   const { snapshot, row } = report;
-  const title = returning ? "Return report to Front Desk" : row ? "Acknowledge report"
+  const lines = Object.entries(snapshot.collections.byMethod ?? {});
+  const [marked, setMarked] = useState<string[]>([]);
+  // The marked lines travel in the note, so Front Desk sees where to look first.
+  const fullNote = [marked.length ? `Check: ${marked.join(", ")}.` : "", note.trim()].filter(Boolean).join(" ");
+  const ready = !returning || (Boolean(fullNote) && fullNote.length <= NOTE_LIMIT);
+  const title = returning ? "What needs fixing in this report?" : row ? "Acknowledge report"
     : report.supersedes ? "Resubmit report to Manager" : "Submit report to Manager";
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (lock.current || (returning && !note.trim())) return;
+    if (lock.current || !ready) return;
     lock.current = true;
     setBusy(true);
     setError("");
-    try { await onSave(note.trim()); }
+    try { await onSave(fullNote); }
     catch (cause) {
       setError(userMessage(cause, "Could not save this decision. Check the report and try again."));
       lock.current = false;
       setBusy(false);
     }
   }
-  return <Modal isOpen className="staff-task-dialog dr-dialog" title={title}
+  return <Modal isOpen className="staff-task-dialog" title={title}
     description={formatStayDate(snapshot.reportDate) + " · " + (row?.submitted_by_name || "Front Desk")}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy} onClose={onClose}
     footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button>
-      <button form={formId} type="submit" className="btn btn-primary" disabled={busy || (returning && !note.trim())}>
+      <button form={formId} type="submit" className="btn btn-primary" disabled={busy || !ready}>
         {busy ? "Saving…" : returning ? "Return report" : row ? "Acknowledge" : report.supersedes ? "Resubmit to Manager" : "Submit to Manager"}
       </button>
     </div>}>
-    <form id={formId} className="staff-task-form" onSubmit={submit}>
-      <div className="dr-confirm-total"><span>Settled collections</span><strong>{cashMoney(snapshot.collections.total)}</strong></div>
-      {returning ? <label>What needs to be corrected before resubmission?
-        <textarea rows={4} maxLength={1000} required disabled={busy} value={note}
+    <form id={formId} className="modal-stack" onSubmit={submit}>
+      {returning && lines.length > 0 ? <fieldset className="dr-lines" disabled={busy}>
+        <legend>Mark the lines Front Desk should check</legend>
+        {lines.map(([method, amount]) => {
+          const name = reportLabel(method);
+          return <label key={method} className="modal-check"><input type="checkbox" checked={marked.includes(name)}
+            onChange={event => setMarked(current => event.target.checked ? [...current, name] : current.filter(item => item !== name))} />
+            <span>{name}</span><span>{cashMoney(amount)}</span></label>;
+        })}
+        <ModalRows rows={[["Settled collections", cashMoney(snapshot.collections.total)]]} />
+      </fieldset> : <ModalAnswer label="Settled collections" value={cashMoney(snapshot.collections.total)} />}
+      {returning ? <label className="modal-field">Note to Front Desk
+        <textarea rows={3} maxLength={NOTE_LIMIT} disabled={busy} value={note}
           placeholder="Describe what Front Desk should check" onChange={event => setNote(event.target.value)} />
-        <small>Required · {note.length}/1000</small>
-      </label> : <p>{row ? "This closes the review and keeps the submitted report on record."
-        : "This saves a permanent copy of the report and sends it to the Manager for review."}</p>}
-      {error && <p role="alert">{error}</p>}
+        <small>{fullNote.length > NOTE_LIMIT ? "Shorten the note." : marked.length ? `${marked.length} ${marked.length === 1 ? "line" : "lines"} marked. A note is optional.` : "Mark a line or write a note."} {fullNote.length}/{NOTE_LIMIT}</small>
+      </label> : <ModalNote>{row ? "This closes the review and keeps the submitted report on record."
+        : "This saves a permanent copy of the report and sends it to the Manager for review."}</ModalNote>}
+      {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
     </form>
   </Modal>;
 }

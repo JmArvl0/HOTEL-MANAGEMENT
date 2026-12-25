@@ -17,7 +17,7 @@
 .oh-detail .si-record .haven-status { white-space: normal; }
 .oh-detail .oh-reference { overflow-wrap: anywhere; margin: 5px 0 0; letter-spacing: .01em; }
 .oh-detail .oh-concern { font-size: clamp(15px,1.4cqi,17px); line-height: 1.55; margin: 17px 0; }
-.oh-concern, .oh-detail .si-prompt p, .oh-form blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.oh-concern, .oh-detail .si-prompt p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .oh-workspace .oh-detail .si-facts { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
 .oh-workspace .si-actions:empty { display: none; }
 .oh-workspace .si-actions .si-button { min-height: 42px; }
@@ -55,21 +55,16 @@
   .oh-workspace .mod-kpis[data-layout=workload] .mod-kpi b { font-size: 20px; }
 }
 
-.oh-dialog .oh-form { display: grid; gap: 15px; margin: 0; grid-template-columns: minmax(0,1fr); font-size: 13px; }
+.oh-dialog .oh-form { display: grid; gap: 15px; margin: 0; grid-template-columns: minmax(0,1fr); font-size: 14px; }
 .oh-dialog .oh-form label { display: grid; gap: 6px; font-weight: 600; color: var(--task-fg); }
-.oh-dialog .oh-form small { color: var(--task-muted); font-size: 12px; display: block; margin-top: 5px; overflow-wrap: anywhere; }
-.oh-dialog .oh-form :is(input, select, textarea) {
+.oh-dialog .oh-form small { color: var(--task-muted); font-size: 13px; display: block; margin-top: 5px; overflow-wrap: anywhere; }
+.oh-dialog .oh-form :is(input, select) {
   border-radius: 9px; border: 1px solid var(--task-line); width: 100%; min-width: 0; min-height: 44px;
   background: var(--task-paper); color: var(--task-fg); padding: 11px 12px; font-size: 14px; font-weight: 450; line-height: 1.45;
 }
 .oh-dialog .oh-form select { appearance: auto; cursor: pointer; }
-.oh-form textarea { resize: vertical; }
 .oh-lookup > small { min-height: 1.35em; }
-.oh-dialog .oh-form :is(input, select, textarea):focus { outline: 2px solid var(--task-blue); outline-offset: 1px; }
-.oh-form .oh-help { display: flex; gap: 12px; justify-content: space-between; }
-.oh-help small:last-child { flex: none; font-variant-numeric: tabular-nums; }
-.oh-form .oh-fixed, .oh-form blockquote { overflow-wrap: anywhere; margin: 0; padding: 12px 14px; background: var(--task-soft); border-radius: 10px; }
-.oh-form .oh-fixed small { margin: 0 0 4px; }
+.oh-dialog .oh-form :is(input, select):focus { outline: 2px solid var(--task-blue); outline-offset: 1px; }
 .oh-form [role=alert] { color: var(--task-red); margin: 0; }
 .oh-input { position: relative; margin-top: 6px; }
 .oh-input > svg, .oh-input > button { position: absolute; top: 50%; transform: translateY(-50%); color: var(--task-muted); }

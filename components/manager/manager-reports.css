@@ -142,7 +142,6 @@
   .hr-panel .si-actions select { flex-basis: 100%; }
   .hr-workspace .hr-summary strong { font-size: 15px; }
 }
-@media (max-width:440px) { .hr-dialog .hr-pair { grid-template-columns: minmax(0,1fr); } }
 @media print {
   .app-shell:has(.hr-report:not([hidden])) :is(.sidebar,.app-header,.workspace-header,header.topbar),
   .hr-workspace :is(.hr-screen,.hr-mobile) { display: none !important; }

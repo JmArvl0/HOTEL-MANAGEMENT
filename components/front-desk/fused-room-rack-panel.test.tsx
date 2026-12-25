@@ -275,11 +275,12 @@ describe("FrontOfficeRack", () => {
     fireEvent.click(screen.getByRole("button", { name: /Room 102, floor 1, Turnover due/ }));
     const actions = props.onViewRoom.mock.calls[0][1] as { label: string; onSelect: () => void }[];
     act(() => { actions.find((a) => a.label === "Dispatch reclean")!.onSelect(); });
-    expect(screen.getByText("Dispatch reclean for room 102?")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Dispatch reclean" }));
+    expect(screen.getByText("What needs cleaning in 102?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Bathroom" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Housekeeping" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       "/api/front-desk/rooms/RM-102/reclean",
-      expect.objectContaining({ method: "POST" })
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ reason: "Bathroom" }) })
     ));
     vi.unstubAllGlobals();
   });
@@ -310,10 +311,10 @@ describe("FrontOfficeRack", () => {
     fireEvent.click(screen.getByRole("button", { name: /Room 104, floor 1, Available, housekeeping Clean/ }));
     const actions = props.onViewRoom.mock.calls[0][1] as { label: string; onSelect: () => void }[];
     act(() => { actions.find((a) => a.label === "Assign arrival…")!.onSelect(); });
-    fireEvent.click(screen.getByRole("option", { name: /Reyes/ }));
-    const dialog = screen.getByRole("dialog", { name: "Assign room 104?" });
+    const dialog = screen.getByRole("dialog", { name: "Who goes in room 104?" });
+    expect((within(dialog).getByRole("radio", { name: /Reyes/ }) as HTMLInputElement).checked).toBe(true);
     const cancel = within(dialog).getByRole("button", { name: "Cancel" });
-    const confirm = within(dialog).getByRole("button", { name: "Assign & check in" });
+    const confirm = within(dialog).getByRole("button", { name: /^Check in .*Reyes.* to 104$/ });
     expect(cancel.className).toContain("btn-soft");
     expect(confirm.className).toContain("btn-accent");
     fireEvent.click(confirm);
@@ -332,10 +333,10 @@ describe("FrontOfficeRack", () => {
     fireEvent.click(screen.getByRole("button", { name: /Room 102, floor 1, Turnover due/ }));
     const actions = props.onViewRoom.mock.calls[0][1] as { label: string; onSelect: () => void }[];
     act(() => { actions.find((a) => a.label === "Dispatch reclean")!.onSelect(); });
-    const dialog = screen.getByRole("dialog", { name: "Dispatch reclean for room 102?" });
-    expect(within(dialog).getByText("Creates an urgent housekeeping task. The turnover queue owns completion.")).toBeTruthy();
+    const dialog = screen.getByRole("dialog", { name: "What needs cleaning in 102?" });
+    expect(within(dialog).getByText("Creates an urgent task. Housekeeping marks it done.")).toBeTruthy();
     const cancel = within(dialog).getByRole("button", { name: "Cancel" });
-    const confirm = within(dialog).getByRole("button", { name: "Dispatch reclean" });
+    const confirm = within(dialog).getByRole("button", { name: "Send to Housekeeping" });
     expect(cancel.className).toContain("btn-soft");
     expect(confirm.className).toContain("btn-accent");
     fireEvent.click(confirm);

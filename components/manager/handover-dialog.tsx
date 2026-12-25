@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, Search, X } from "lucide-react";
 import "./staff-task-dialog.css";
 import { Modal } from "@/components/ui/Modal";
+import { ModalChips, ModalNote } from "@/components/ui/modal-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { canAccess } from "@/lib/permissions";
@@ -107,7 +108,7 @@ function SourceField({ type, role, value, onChange, busy }: {
     return () => controller.abort();
   }, [type, browse]);
   return <div>
-    <Lookup label="Source record reference" manual value={value} disabled={busy} onChange={id => onChange(id, options?.find(item => item.id === id)?.department)}
+    <Lookup label="Which record?" manual value={value} disabled={busy} onChange={id => onChange(id, options?.find(item => item.id === id)?.department)}
       choices={(options ?? []).map(row => ({ ...row, detail: row.id }))}
       placeholder={browse ? type === "reservation" ? "Find a booking or type its HVN number" : "Find a recent record or paste its ID" : "Enter the exact record ID"} />
     {!options?.some(item => item.id === value) && <small>{value ? "The exact reference will be verified when you save." : failed ? "Suggestions unavailable. You can still enter the exact ID." :
@@ -136,8 +137,9 @@ export function HandoverDialog({ task, staff, role, busy, onClose, onSave }: {
   const people = staff.filter(person => canReceiveSource(type, person.role, department)).map(person => ({
     id: person.id, label: person.name, detail: departmentLabel(person.role),
   }));
+  const receiver = people.find(person => person.id === owner);
   const max = row ? 500 : 1000;
-  const ready = note.trim().length >= 3 && (row || (id.trim() && people.some(person => person.id === owner)));
+  const ready = note.trim().length >= 3 && (row || (id.trim() && receiver));
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy || !ready) return;
@@ -152,39 +154,39 @@ export function HandoverDialog({ task, staff, role, busy, onClose, onSave }: {
       }
     } catch (cause) { setError(userMessage(cause, "Unable to save. Your entries are preserved.")); }
   }
-  return <Modal isOpen title={row ? "Record resolution" : "New handover"} className="oh-dialog staff-task-dialog"
-    description={row ? sourceLabel(row.source_type) + " · " + row.source_id : "Link a record and assign the next step."}
+  return <Modal isOpen title={row ? "How was it resolved?" : "Leave a note"} className="oh-dialog staff-task-dialog"
+    description={row ? sourceLabel(row.source_type) + " · " + row.source_id : "For the next shift"}
     onClose={onClose} showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={false}
     footer={<div className="staff-task-actions">
       <button type="button" disabled={busy} className="btn btn-secondary" onClick={onClose}>Cancel</button>
       <button form={formId} type="submit" className="btn btn-primary" disabled={busy || !ready}>
-        {busy ? "Saving…" : row ? "Resolve follow-up" : "Create handover"}
+        {busy ? "Saving…" : row ? "Mark as resolved" : receiver ? `Leave it for ${receiver.label}` : "Leave the note"}
       </button>
     </div>}>
     <form id={formId} onSubmit={submit} className="oh-form staff-task-form">
-      {row ? <blockquote>{row.summary}</blockquote> : <>
-        {source ? <div className="oh-fixed"><small>Linked cash shift</small><strong>{source.id}</strong></div> : <>
-          <label>Source type<select value={type} disabled={busy} onChange={event => {
-            setType(event.target.value as SourceType); setId(""); setDepartment(undefined); setOwner(""); setError("");
-          }}>{types.map(key => <option key={key} value={key}>{sourceLabel(key)}</option>)}</select></label>
+      {row && <ModalNote title="The note">{row.summary}</ModalNote>}
+      <div className="modal-memo">
+        <textarea aria-label={row ? "Resolution note" : "What needs attention?"} required minLength={3} maxLength={max} rows={4} value={note} disabled={busy}
+          aria-describedby={formId + "-help"} onChange={e => setNote(e.target.value)}
+          placeholder={row ? "What was done, and how did it end?" : "What needs attention, and what is the next step?"} />
+        <p id={formId + "-help"}><span>{note.length > 0 && note.trim().length < 3
+          ? "Enter at least 3 characters." : "Leave out sensitive guest and payment details."}</span><span>{note.length}/{max}</span></p>
+      </div>
+      {!row && <>
+        {source ? <ModalNote title="About this cash shift">{source.id}</ModalNote> : <>
+          <ModalChips label="What is it about?" value={type} disabled={busy} options={types.map(key => ({ value: key, label: sourceLabel(key) }))} onChange={next => {
+            if (next === type) return;
+            setType(next as SourceType); setId(""); setDepartment(undefined); setOwner(""); setError("");
+          }} />
           <SourceField key={type} type={type} role={role} value={id} busy={busy} onChange={(next, dept) => {
             setId(next); setDepartment(dept);
             if (dept !== department) setOwner("");
           }} />
         </>}
-        <Lookup key={"staff-" + type + (department ?? "")} label="Receiving staff" choices={people} value={owner} disabled={busy}
+        <Lookup key={"staff-" + type + (department ?? "")} label="Who should do it?" choices={people} value={owner} disabled={busy}
           placeholder="Search by name or department" onChange={setOwner} />
-        {!people.length && <p role="alert">No eligible staff available for this source.</p>}
+        {!people.length && <p role="alert">No eligible staff available for this record.</p>}
       </>}
-      <div>
-        <label>{row ? "Resolution note" : "What needs attention?"}
-          <textarea required minLength={3} maxLength={max} rows={4} value={note} disabled={busy}
-            aria-describedby={formId + "-help"} onChange={e => setNote(e.target.value)}
-            placeholder={row ? "Describe what was done and the outcome" : "Describe the issue and the next action"} />
-        </label>
-        <div className="oh-help" id={formId + "-help"}><small>{note.length > 0 && note.trim().length < 3
-          ? "Enter at least 3 characters." : "Leave out sensitive guest and payment details."}</small><small>{note.length}/{max}</small></div>
-      </div>
       {error && <p role="alert">{error}</p>}
     </form>
   </Modal>;
