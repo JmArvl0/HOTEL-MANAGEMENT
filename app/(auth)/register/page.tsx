@@ -8,7 +8,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const callbackUrl = safeInternalPath(params.callbackUrl, "/auth/continue");
   const booking = params.booking === "1";
   return (
-    <AuthVaultShell bookingContext={booking ? await bookingAccountContext(callbackUrl) : null} mode="register" callbackUrl={callbackUrl} booking={booking}>
+    <AuthVaultShell stay={booking ? await bookingAccountContext(callbackUrl) : null}>
       <RegisterForm callbackUrl={callbackUrl} booking={booking} />
     </AuthVaultShell>
   );

@@ -29,7 +29,8 @@ export function whatMoreBuys(room: Room, below: Room | undefined) {
   if (bedKind(room.beds) !== bedKind(below.beds)) gains.push(room.beds.replace(/\b1 /g, "a "));
   else if (/sofa/i.test(room.beds) && !/sofa/i.test(below.beds)) gains.push("a sofa bed too");
   if (people > 0) gains.push(`fits ${people} more`);
-  gains.push(...extras(room).filter(item => !below.amenities.includes(item)).map(lower));
+  // The bed is already named above, so an amenity such as "King bed" does not say it again.
+  gains.push(...extras(room).filter(item => !below.amenities.includes(item) && !room.beds.toLowerCase().includes(item.toLowerCase())).map(lower));
   const more = price(room) - price(below);
   return more > 0 && gains.length ? { more: formatPeso(more), name: below.name, gains: gains.slice(0, 4).join(", ").replace(/, ([^,]*)$/, " and $1") } : null;
 }

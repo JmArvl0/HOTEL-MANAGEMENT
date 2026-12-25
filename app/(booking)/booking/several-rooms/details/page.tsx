@@ -12,6 +12,7 @@ import { groupEstimate, groupListText, groupQuery, readGroupRooms, roomBreakfast
 import { getEditableGroup, keepBookableRooms, loadGroupOffer } from "@/lib/group-offer";
 import { guestFormDefaults } from "@/lib/guest-form-defaults";
 import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
+import { clockTime } from "@/lib/request-workspace";
 import { getPreArrivalOptions } from "@/lib/inventory-request-options";
 import { bookedPromo } from "@/lib/promo-codes";
 import "@/components/customer/breakfast-pass.css";
@@ -67,7 +68,7 @@ export default async function SeveralRoomsDetailsPage({ searchParams }: { search
         initialPromo={sameRooms ? promo : null} recheckPromo={sameRooms ? undefined : promo?.code}
         intro={<>
           <h1>Guest details</h1>
-          <p>{session ? `These details cover all ${roomCount(rooms.length)}. Select Review booking to hold them.`
+          <p>{session ? `These details cover all ${roomCount(rooms.length)}. ${held ? `Your rooms are held until ${clockTime.format(new Date(held[0].expires_at))}. Select Review booking to save your changes.` : "Select Review booking to hold them."}`
             : `These details cover all ${roomCount(rooms.length)}. Book without an account. We’ll send a verification code to your email.`}</p>
           <a href="#stay-summary" className="guest-stay-jump"><span>{summary}</span>{" "}<span>View stay <ArrowDown size={15} aria-hidden="true" /></span></a>
         </>}

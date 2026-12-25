@@ -65,7 +65,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
   const router = useRouter(); const [error, setError] = useState(""); const [loading, setLoading] = useState(false);
   const [fields, setFields] = useState<FormFieldErrors>({});
   const values = draft?.values;
-  const [noArrival, setNoArrival] = useState(values?.noArrival === "yes");
+  const [noArrival, setNoArrival] = useState(values ? values.noArrival === "yes" : Boolean(holdToken && !initialArrival)); // A hold without a time was saved as "I don't know".
   const [dirty, setDirty] = useState(Boolean(draft));
   const formRef = useRef<HTMLFormElement>(null);
   const mobileDraft = useRef(draft?.mobile);

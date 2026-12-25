@@ -4,7 +4,16 @@
 
 Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HAVEN AI answer fixes. All tests (4,525) and the build passed on it.
 The seven waiting migrations, `20261224020000` to `20261225020000`, were applied to live and checked: no row counts changed and the new functions are server-only.
-NOT deployed yet: the deploy needs the user signed in to Vercel. Next: deploy main, then check each role signed in.
+The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: this release is live, but the Key Card login merged after it was not seen there.
+
+## Fixes from the live QA (2026-12-26)
+
+Branch `live-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-26), NOT deployed, no migration. The Owner had every role checked by hand on the live site. Confirmed and fixed:
+the Verify ID form squeezed into one column; a closed repair or finished room lost on sign-out or while the Undo note was pointed at; HAVEN AI calling a vacant room
+occupied, asking to approve an unfinished zero rate, and misreading the last forecast update; Next arrival showing a booking that already ended; the phone greeting over the first job;
+and for guests: the "I don't know my arrival time" choice, the reason lost on Escape or Close in Change your reservation, the hold text, the date sheet header, the homepage date error,
+the sort labels and the repeated king bed. Use `ModalCloseButton` for a footer Close that must ask first.
+Checked with tests, sample data and the public pages, not signed in. Not fixed: 10 confirmed bookings on live are past checkout and still open; staff must settle them.
 
 ## Large dialogs with a live result (2026-12-25)
 
@@ -23,6 +32,13 @@ housekeeping room and finish, failed refund, stay contact, passenger details, ca
 Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner deploys main.
 A third check (same day, on the branch, NOT merged yet) enlarged what does not use the shared dialog: menus, dropdowns, calendars, notifications, account menus, messages, and the
 account and team detail sheets (`components/ui/popups.css`). The staff notification panel no longer turns white in dark mode when the computer itself uses a light theme.
+
+## Key Card login and account screens (2026-12-26)
+
+Branch `claude/project-thread-a1sxvt`, from main `d4b0ce0e`, merged to main with the Owner's go-ahead, NOT deployed, no migration. The Owner picked option A "Key Card" from the
+login options (https://claude.ai/artifact/Ab5vVmbAWbqqN4iugChrBc). Log in, email code, create account, forgot password, verification and the
+reset link share one design. Password comes first, the email code is below it, and nothing mentions staff. Login rules and permissions did not change.
+Rules: `DESIGN.md` section 26. See [[2026-12-26 - Key Card Login]]. Next: deploy with the Owner's go-ahead, then a real login of one guest and one staff account.
 
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 
@@ -48,6 +64,11 @@ Every dialog has a plain header, the answer first, named buttons and working dar
 Guest Cancel reservation is now one dialog: the refund and the reason, with no second "Are you sure" dialog. Rules and server checks did not change.
 Rules are in `DESIGN.md` section 6. Checked with sample data on desktop, phone and dark, not signed in.
 The pickup reminder schedule (branch `pickup-reminder-schedule`) is still on hold.
+
+## HAVEN AI mic (2026-12-26)
+
+Branch `haven-ai-mic`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Staff can speak to HAVEN AI in Tagalog or English.
+The browser turns speech into text, and the person always sends it. See [[2026-12-26 - HAVEN AI Mic]]. Next: deploy when the Owner says so, then try the mic on a real phone.
 
 ## HAVEN AI: safer and more correct answers (2026-12-25)
 

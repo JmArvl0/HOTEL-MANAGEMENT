@@ -78,7 +78,7 @@ describe("the registry itself", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
       "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
       "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
-      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
+      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
     ]);
   });
 
@@ -98,7 +98,7 @@ describe("the registry itself", () => {
     expect(names("manager")).not.toContain("getBusinessPerformance");
     expect(names("manager")).not.toContain("getSystemConnections");
     // Exact lists, so a new tool never reaches a role by accident.
-    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getHotelRules", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getRoomPrices", "getTransportationSummary"]);
+    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getHotelRules", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getRoomPrices", "getRoomStatus", "getTransportationSummary"]);
     expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday"]);
     expect(names("maintenance").sort()).toEqual(["getHotelRules", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday"]);
     expect(names("admin").sort()).toEqual(["getAccountSummary", "getHotelRules", "getNeedsYouToday", "getSystemConnections"]);
@@ -209,5 +209,33 @@ describe("hotel rules and prices", () => {
     Object.assign(fake.db, { room_types: [{ id: "d", name: "Deluxe", base_rate: 4800, active: true }], room_rate_plans: [{ ...plan, id: "p1", status: "active", nightly_rate: 5300 }, { ...plan, id: "p2", status: "pending", nightly_rate: 9000 }] });
     const { roomTypes } = await executeAiTool("getRoomPrices", desk1) as { roomTypes: { pricePerNight: { rate: number }[] }[] };
     expect(roomTypes[0].pricePerNight.map(night => night.rate)).toEqual([5300, 4800, 4800, 4800, 4800, 4800, 4800]);
+  });
+});
+
+describe("one room and the last forecast update", () => {
+  it("calls a room occupied only when a guest is checked in", async () => {
+    Object.assign(fake.db, {
+      rooms: [{ id: "room-1", number: "101", type: "Twin", status: "occupied", housekeeping: "clean", administratively_active: true }, { id: "room-2", number: "102", type: "Twin", status: "available", housekeeping: "dirty", administratively_active: true }, { id: "room-3", number: "103", status: "available", administratively_active: false }],
+      reservations: [{ id: "r1", room_id: "room-1", status: "checked_in", check_out: TODAY, guest_name: PII_MARKER }, { id: "r2", room_id: "room-2", status: "confirmed", check_out: TODAY, guest_name: PII_MARKER }],
+      maintenance_orders: [{ id: "o1", room_id: "room-2", status: "open" }, { id: "o2", room_id: "room-2", status: "closed" }],
+    });
+    const result = await executeAiTool("getRoomStatus", manager) as { rooms: unknown[] };
+    expect(result.rooms).toEqual([
+      { room: "101", type: "Twin", guestInRoom: true, guestLeavesOn: TODAY, cleaning: "clean", roomStatus: "occupied", openRepairs: 0 },
+      { room: "102", type: "Twin", guestInRoom: false, guestLeavesOn: null, cleaning: "dirty", roomStatus: "available", openRepairs: 1 },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(PII_MARKER);
+  });
+  it("says in one word whether the forecast update worked", async () => {
+    vi.spyOn(desk, "loadAccounts").mockResolvedValue({} as never);
+    vi.spyOn(desk, "loadFailedSignIns").mockResolvedValue(0);
+    const run = vi.spyOn(desk, "loadForecastRun"), read = async () => (await executeAiTool("getAccountSummary", { userId: "a", role: "admin" }) as { lastForecastUpdate: unknown }).lastForecastUpdate;
+    run.mockResolvedValue({ failed: false, at: "2026-12-25T10:00:00Z" });
+    expect(await read()).toMatchObject({ result: "worked", at: expect.stringContaining("Dec 25, 2026") });
+    run.mockResolvedValue({ failed: true, at: "2026-12-25T10:00:00Z" });
+    expect(await read()).toMatchObject({ result: "failed" });
+    run.mockResolvedValue({ failed: false, at: null });
+    expect(await read()).toBe("none recorded");
+    vi.restoreAllMocks();
   });
 });

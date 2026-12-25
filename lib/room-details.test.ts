@@ -60,7 +60,7 @@ describe("room details modal", () => {
     expect(modal).toContain('role="tab"');
     expect(modal).toContain('role="tabpanel"');
     expect(modal).toContain("ArrowRight");
-    expect(modal).toContain("ROOM BLOCKED — Active maintenance work order prevents this room from being assigned until resolved.");
+    expect(modal).toContain("Maintenance must close the repair before this room can be assigned.");
   });
   it("reuses room_types facts instead of duplicating them on the physical room", () => {
     expect(staffData).toContain('from("room_types")');

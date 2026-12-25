@@ -73,7 +73,7 @@ import forecastStyles from "@/components/manager/forecast-workspace.module.css";
 import { canAdjustFolio, canCollectPayment, canManageReservation, canProcessRefund, canReconcilePaymentPeriods, canRequestApprovalType } from "@/lib/permissions";
 import { ReportProblemDialog } from "@/components/maintenance/report-problem-dialog";
 import HousekeepingHome from "@/components/manager/housekeeping-home";
-import type { LostStep } from "@/components/shift/shift-kit";
+import { saveHeldSteps, type LostStep } from "@/components/shift/shift-kit";
 import { askRepairNote } from "@/components/maintenance/repair-note";
 import MaintenanceShift from "@/components/maintenance/maintenance-shift";
 import { NAV_GROUPS, NAV_ITEMS, hasPageAddresses, sectionFromQuery, sectionFromView, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
@@ -904,7 +904,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     await load(true);
   } // Shared drawer custody survives sign-out. Confirm the drawer state first;
   // counting/closing remains restricted to the opener, the day-close Manager or the Owner.
-  async function signOutGuarded() { if (cashHandling) { try { const response = await fetchPublic("/api/accounting/cash-shifts", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body.data?.open) { const go = await dialogs.askConfirm({ title: "Shared drawer is open", message: "Signing out leaves the shared drawer open for the team. Only the opener, the day-close Manager or the Owner can close it after counting cash.", confirmText: "Sign out", cancelText: "Stay signed in" }); if (!go) return; } } catch { notify("Unable to check drawer status. Please retry before signing out.", "warning"); return; } } void signOut({ callbackUrl: "/" }); } function openHousekeepingRoom(item: RecordItem, showMaintenance = false) {
+  async function signOutGuarded() { if (!await saveHeldSteps()) return; if (cashHandling) { try { const response = await fetchPublic("/api/accounting/cash-shifts", { cache: "no-store" }); const body = await readResponse(response); if (response.ok && body.data?.open) { const go = await dialogs.askConfirm({ title: "Shared drawer is open", message: "Signing out leaves the shared drawer open for the team. Only the opener, the day-close Manager or the Owner can close it after counting cash.", confirmText: "Sign out", cancelText: "Stay signed in" }); if (!go) return; } } catch { notify("Unable to check drawer status. Please retry before signing out.", "warning"); return; } } void signOut({ callbackUrl: "/" }); } function openHousekeepingRoom(item: RecordItem, showMaintenance = false) {
     if (!item.room_id) { notify("This task has no room linked yet.", "info"); return; }
     setRoomDetail({ id: String(item.room_id), number: item.room_number, type: item.room_type,
       floor: item.room_floor, status: item.room_status, housekeeping: item.room_housekeeping,

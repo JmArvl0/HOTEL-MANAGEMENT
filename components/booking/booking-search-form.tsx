@@ -54,7 +54,10 @@ export function BookingSearchForm({
   const [checkOut, setCheckOut] = useState(initial?.checkOut ?? (emptyDates ? "" : tomorrow));
   const [guests, setGuests] = useState(initial?.guests ?? Math.min(maxGuests, 2));
   const [submitting, setSubmitting] = useState(false);
-  const [dateError, setDateError] = useState("");
+  const [dateError, setDateError] = useState<{ text: string } | null>(null);
+  const dateErrorRef = useRef<HTMLParagraphElement>(null);
+  // Each failed try is a new object, so the message is brought into view every time.
+  useEffect(() => { if (dateError) dateErrorRef.current?.scrollIntoView?.({ block: "nearest" }); }, [dateError]);
   const formRef = useRef<HTMLFormElement>(null);
   const [serverError, setServerError] = useState(validation);
   useEffect(() => {
@@ -91,7 +94,7 @@ export function BookingSearchForm({
     if (hero && (checkIn < today || checkOut <= checkIn)) {
       event.preventDefault();
       const missingField = checkIn < today ? "checkIn" : "checkOut";
-      setDateError(missingField === "checkIn" ? "Choose your check-in and check-out dates." : "Choose a check-out date after check-in.");
+      setDateError({ text: missingField === "checkIn" ? "Choose your check-in and check-out dates." : "Choose a check-out date after check-in." });
       event.currentTarget.querySelector<HTMLButtonElement>(`[data-date-field="${missingField}"]`)?.focus();
       return;
     }
@@ -101,7 +104,7 @@ export function BookingSearchForm({
   const calendar = <StayCalendar hero={hero} guests={guests} checkIn={checkIn} checkOut={checkOut} today={today} onChange={(start, end) => {
     setCheckIn(start);
     setCheckOut(end);
-    setDateError("");
+    setDateError(null);
     if (serverError?.field !== "guests") setServerError(undefined);
   }} />;
   const guestSelect = (
@@ -137,7 +140,7 @@ export function BookingSearchForm({
       <input type="hidden" name="checkOut" value={checkOut} />
       {submitButton}
     </div>
-    {dateError && <p className="hero-booking-error" role="alert">{dateError}</p>}
+    {dateError && <p ref={dateErrorRef} className="hero-booking-error" role="alert">{dateError.text}</p>}
     {partyHelp}
   </form>;
 

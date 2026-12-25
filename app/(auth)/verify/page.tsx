@@ -6,7 +6,7 @@ export default async function VerifyPage({ searchParams }: { searchParams: Promi
   const params = await searchParams;
   const callbackUrl = safeInternalPath(params.callbackUrl, "/auth/continue");
   return (
-    <AuthVaultShell mode="login" callbackUrl={callbackUrl} booking={false}>
+    <AuthVaultShell>
       <VerifyForm callbackUrl={callbackUrl} />
     </AuthVaultShell>
   );

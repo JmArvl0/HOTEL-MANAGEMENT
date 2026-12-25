@@ -16,6 +16,8 @@ import { loadRevenue } from "@/lib/analytics/revenue-data";
 import { loadCashReview } from "@/lib/cash-review-read";
 import { addAmounts, STAGES } from "@/lib/cash-review";
 import { canReadHotelOverview } from "@/lib/command-center";
+import { readAllRows } from "@/lib/read-all-rows";
+import { hotelTime } from "@/lib/request-workspace";
 import { canReconcileFinancials, canViewStaffDuty } from "@/lib/permissions";
 import { getStaffDutySnapshot } from "@/lib/staff-duty";
 import type { Role } from "@/lib/types";
@@ -149,6 +151,24 @@ export async function openRepairCount(): Promise<number> {
   return count;
 }
 
+/** Every room by number. A guest is in a room only when a stay is checked in, whatever its cleaning or repair state says. */
+async function roomStatus() {
+  const db = database();
+  const [rooms, stays, orders] = await Promise.all([
+    readAllRows<{ id: string; number: string; type: string; status: string; housekeeping: string | null; administratively_active: boolean | null }>(() => db.from("rooms").select("id,number,type,status,housekeeping,administratively_active").order("number")),
+    readAllRows<{ room_id: string | null; check_out: string }>(() => db.from("reservations").select("room_id,check_out").eq("status", "checked_in").order("id")),
+    readAllRows<{ room_id: string | null }>(() => db.from("maintenance_orders").select("room_id").in("status", maintenanceStatuses).order("id")),
+  ]);
+  const leaves = new Map(stays.map(stay => [stay.room_id, stay.check_out]));
+  return {
+    rooms: rooms.filter(room => room.administratively_active !== false).map(room => ({
+      room: room.number, type: room.type, guestInRoom: leaves.has(room.id), guestLeavesOn: leaves.get(room.id) ?? null,
+      cleaning: room.housekeeping ?? "not recorded", roomStatus: room.status.replaceAll("_", " "), openRepairs: orders.filter(order => order.room_id === room.id).length,
+    })),
+    note: "guestInRoom is the only sign that a room is occupied. A dirty room or one waiting for inspection can be empty.",
+  };
+}
+
 async function operationalSummary() {
   const [inputs, roomCounts, openMaintenance] = await Promise.all([getAnalyticsInputs(), roomStatusCounts(), openRepairCount()]);
   const today = inputs.today;
@@ -259,7 +279,7 @@ async function systemConnections() {
 async function accountSummary() {
   const db = database();
   const [accounts, failedSignInsInTheLast24Hours, forecast] = await Promise.all([loadAccounts(db), loadFailedSignIns(db), loadForecastRun(db)]);
-  return { ...accounts, failedSignInsInTheLast24Hours, lastForecastUpdate: forecast };
+  return { ...accounts, failedSignInsInTheLast24Hours, lastForecastUpdate: !forecast.at ? "none recorded" : { result: forecast.failed ? "failed" : "worked", at: hotelTime.format(new Date(forecast.at)) } };
 }
 
 /** Front Desk's day by room number. No guest names, notes or contact details. */
@@ -307,6 +327,11 @@ export const AI_TOOLS: Record<string, AiTool> = {
     declaration: { name: "getOperationalSummary", description: "Current hotel operational snapshot: room status counts, arrivals and departures today, open maintenance orders.", parameters: noParams },
     allow: canReadStays,
     execute: operationalSummary
+  },
+  getRoomStatus: {
+    declaration: { name: "getRoomStatus", description: "Each room by number right now: whether a guest is in it, its cleaning state, its room status and its open repairs. Use it for any question about one room. No guest names.", parameters: noParams },
+    allow: canReadStays,
+    execute: roomStatus
   },
   getOccupancyForecast: {
     declaration: { name: "getOccupancyForecast", description: "HAVEN's 7-day occupancy forecast: known booked occupancy per night and, where history supports it, predicted final occupancy with data quality.", parameters: noParams },

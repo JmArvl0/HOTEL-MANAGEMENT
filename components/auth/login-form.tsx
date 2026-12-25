@@ -5,25 +5,25 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { getSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, Mail } from "lucide-react";
 import { authDestination } from "@/lib/auth-destination";
 import { confirmLoginCode, requestLoginCode, spentCode } from "@/components/auth/guest-login-code";
+import { useKeyCard } from "@/components/auth/key-card";
 import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
 
 export default function LoginForm({
   callbackUrl = "/manager_dashboard",
   booking = false,
-  expired = false,
-  start = "code",
+  notice,
 }: {
   callbackUrl?: string;
   booking?: boolean;
-  expired?: boolean;
-  start?: "code" | "password";
+  notice?: string;
 }) {
   const router = useRouter();
-  const [view, setView] = useState(start);
+  const [view, setView] = useState<"password" | "code">("password");
   const [emailCode, setEmailCode] = useState<EmailCode | null>(null);
+  const [digits, setDigits] = useState(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(false);
@@ -31,7 +31,9 @@ export default function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [opened, setOpened] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
+  useKeyCard({ email, digits: emailCode ? digits : undefined, status: opened ? "open" : error ? "error" : undefined });
 
   useEffect(() => {
     let live = true;
@@ -46,17 +48,28 @@ export default function LoginForm({
     };
   }, []);
 
+  function enter() {
+    setOpened(true);
+    router.push(authDestination(callbackUrl));
+    router.refresh();
+  }
+
+  function fail(message: string) {
+    setError(message);
+    requestAnimationFrame(() => errorRef.current?.focus());
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (loading) return;
     setLoading(true);
     setError("");
     try {
-    const result = await signIn("credentials", { email, password, remember: rememberOffered && remember ? "1" : "0", callbackUrl, redirect: false });
-    if (result?.error) {
-      setError("That email or password doesn’t match our records.");
-      requestAnimationFrame(() => errorRef.current?.focus());
-    } else {
+      const result = await signIn("credentials", { email, password, remember: rememberOffered && remember ? "1" : "0", callbackUrl, redirect: false });
+      if (result?.error) {
+        fail("That email or password doesn’t match our records.");
+        return;
+      }
       // Password accepted but OTP pending: the session is still unauthenticated.
       const fresh = await getSession();
       if (fresh?.user.otpPending) {
@@ -64,12 +77,9 @@ export default function LoginForm({
         router.refresh();
         return;
       }
-      router.push(authDestination(callbackUrl));
-      router.refresh();
-    }
+      enter();
     } catch {
-      setError("Could not connect to Haven. Try signing in again.");
-      requestAnimationFrame(() => errorRef.current?.focus());
+      fail("Could not connect to Haven. Try logging in again.");
     } finally { setLoading(false); }
   }
 
@@ -99,132 +109,100 @@ export default function LoginForm({
   }
 
   async function confirmCode(value: string) {
+    setError("");
     const problem = await confirmLoginCode(emailCode!.challengeId, value);
     if (problem) {
       if (problem.spent) setEmailCode((current) => current && spentCode(current));
+      setError(problem.error);
       return problem.error;
     }
-    router.push(authDestination(callbackUrl));
-    router.refresh();
+    enter();
   }
 
+  const confirmLabel = booking ? "Log in and continue" : "Log in";
   if (emailCode) {
     return (
-      <EmailCodeStep code={emailCode} card={false}
-        intro={<>If <strong>{emailCode.email}</strong> has a guest account, we sent it a 6-digit code.</>}
-        confirmLabel="Sign in" confirmingLabel="Signing in…" backLabel="Use another email or a password"
-        onConfirm={confirmCode} onResend={sendCode} onBack={() => setEmailCode(null)} />
+      <EmailCodeStep code={emailCode} card={false} title="Check your email" focusCode
+        intro={<>If <strong>{emailCode.email}</strong> can log in with a code, we just sent one. No email? Use your password.</>}
+        confirmLabel={confirmLabel} confirmingLabel="Logging in…" backLabel="Use another email or my password"
+        onValueChange={(value) => { setDigits(value.length); setError(""); }}
+        onConfirm={confirmCode} onResend={sendCode} onBack={() => { setEmailCode(null); setDigits(0); setError(""); }} />
     );
   }
 
   const byCode = view === "code";
+  const params = `callbackUrl=${encodeURIComponent(callbackUrl)}${booking ? "&booking=1" : ""}`;
+  const emailField = (
+    <div className="haven-vault__field">
+      <label htmlFor="haven-email">Email address</label>
+      <input id="haven-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+        autoComplete={byCode || booking ? "email" : "username"} inputMode="email" maxLength={200} placeholder="name@example.com" required />
+    </div>
+  );
   return (
     <>
       <div className="haven-vault__head">
-        <h1>{booking ? "Continue your booking" : "Welcome back"}</h1>
-        <p>{byCode ? "Enter your email address. We’ll send you a 6-digit code to sign in." : booking ? "Sign in to complete your reservation and manage your bookings." : "Sign in with your email and password."}</p>
+        <h1>{booking ? "Continue your booking" : byCode ? "Log in with a code" : "Welcome back"}</h1>
+        <p>{byCode ? "Enter your email and we’ll send a 6-digit code. No password needed." : booking ? "Log in to finish your reservation." : "Log in with your email and password."}</p>
       </div>
 
-      {expired && !error && (
-        <p role="status" className="haven-vault__notice">
-          Your session has expired. Please sign in again.
-        </p>
-      )}
+      {notice && !error && <p role="status" className="haven-vault__notice">{notice}</p>}
 
       {error && (
         <div ref={errorRef} tabIndex={-1} role="alert" className="haven-vault__error">
-          <strong>{byCode ? "We couldn’t send your code" : "We couldn’t sign you in"}</strong>
+          <strong>{byCode ? "We couldn’t send your code" : "We couldn’t log you in"}</strong>
           <span>{error}</span>
-          <a href="#haven-email">Go to email</a>
         </div>
       )}
 
       {byCode ? (
         // Separate keys: if React reused one form, the clicked button would turn into the other form's submit button.
         <form key="code" onSubmit={submitEmail} noValidate>
-          <label className="haven-vault__field" htmlFor="haven-email">
-            <span><Mail size={12} aria-hidden="true" /> Email address</span>
-            <input id="haven-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" inputMode="email" maxLength={200} placeholder="you@haven.com" required />
-          </label>
+          {emailField}
           <button className="haven-vault__submit" disabled={loading} aria-busy={loading}>
-            {loading ? "Sending code…" : "Send login code"} <ArrowRight size={15} aria-hidden="true" />
+            {loading ? "Sending code…" : "Email me a code"} <ArrowRight size={18} aria-hidden="true" />
           </button>
-          <p className="haven-vault__or"><span>or</span></p>
           <button type="button" className="haven-vault__alternate" disabled={loading} onClick={() => show("password")}>
-            <LockKeyhole size={15} aria-hidden="true" /> Sign in with password
+            <KeyRound size={18} aria-hidden="true" /> Use my password
           </button>
-          <p className="haven-vault__staff">Hotel staff sign in with a password.</p>
         </form>
       ) : (
-      <form key="password" onSubmit={submit} noValidate={!booking}>
-        <label className="haven-vault__field" htmlFor="haven-email">
-          <span>
-            <Mail size={12} aria-hidden="true" /> Email address
-          </span>
-          <input
-            id="haven-email"
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete={booking ? "email" : "username"}
-            inputMode="email"
-            placeholder="you@haven.com"
-            required
-          />
-        </label>
+        <form key="password" onSubmit={submit} noValidate={!booking}>
+          {emailField}
+          <div className="haven-vault__field">
+            <label htmlFor="haven-password">Password</label>
+            <div className="haven-vault__control">
+              <input id="haven-password" type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password" required />
+              <button type="button" className="haven-vault__eye" onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword}>
+                {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
+              </button>
+            </div>
+          </div>
 
-        <div className="haven-vault__field" style={{ position: "relative" }}>
-          <label htmlFor="haven-password">
-            <span>
-              <LockKeyhole size={12} aria-hidden="true" /> Password
-            </span>
-            <input
-              id="haven-password"
-              type={showPassword ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-              placeholder="••••••••"
-              required
-            />
-          </label>
-          <button
-            type="button"
-            className="haven-vault__eye"
-            onClick={() => setShowPassword((v) => !v)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-            aria-pressed={showPassword}
-          >
-            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+          <div className="haven-vault__options">
+            {rememberOffered && (
+              <label className="haven-vault__remember" htmlFor="haven-remember">
+                <input id="haven-remember" type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+                <span>Keep me signed in</span>
+              </label>
+            )}
+            <Link className="haven-vault__link" href={`/login?view=forgot-password&${params}`} scroll={false}>Forgot password?</Link>
+          </div>
+
+          <button className="haven-vault__submit" disabled={loading} aria-busy={loading}>
+            {loading ? "Logging in…" : confirmLabel} <ArrowRight size={18} aria-hidden="true" />
           </button>
-        </div>
-
-        <div className="haven-vault__options">
-          {rememberOffered && (
-            <label className="haven-vault__remember" htmlFor="haven-remember">
-              <input
-                id="haven-remember"
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-              />
-              <span>Keep me signed in on this device</span>
-            </label>
-          )}
-          <p className="haven-vault__foot haven-vault__foot--end">
-            <Link href={`/login?view=forgot-password&callbackUrl=${encodeURIComponent(callbackUrl)}${booking ? "&booking=1" : ""}`} scroll={false}>Forgot password?</Link>
-          </p>
-        </div>
-
-        <button className="haven-vault__submit" disabled={loading} aria-busy={loading}>
-          {loading ? "Signing in…" : booking ? "Sign in & continue" : "Sign in"} <ArrowRight size={15} aria-hidden="true" />
-        </button>
-        <p className="haven-vault__or"><span>or</span></p>
-        <button type="button" className="haven-vault__alternate" disabled={loading} onClick={() => show("code")}>
-          <Mail size={15} aria-hidden="true" /> Guest? Email me a login code
-        </button>
-      </form>
+          <div>
+            <button type="button" className="haven-vault__alternate" disabled={loading} onClick={() => show("code")}>
+              <Mail size={18} aria-hidden="true" /> Email me a code
+            </button>
+            <p className="haven-vault__note">Booked without setting a password? Use a code.</p>
+          </div>
+        </form>
       )}
+      <Link className="haven-vault__link" href={`/register?${params}`} scroll={false}>New to Haven? Create an account</Link>
     </>
   );
 }

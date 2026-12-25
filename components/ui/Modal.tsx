@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, ReactNode, useEffect, useId, useRef, useCallback, useLayoutEffect, useState } from "react";
+import { createContext, Fragment, ReactNode, useContext, useEffect, useId, useRef, useCallback, useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -74,6 +74,8 @@ export interface ModalProps {
    * Turn it off only where the dialog keeps the input or asks by itself.
    */
   confirmDiscard?: boolean;
+  /** There is something to lose that the dialog cannot see, such as fields from an earlier step. */
+  unsaved?: boolean;
   disableFocusTrap?: boolean;
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   returnFocusRef?: React.RefObject<HTMLElement | null>;
@@ -89,6 +91,13 @@ export interface ModalProps {
   portal?: boolean;
 }
 
+const CloseContext = createContext<() => void>(() => {});
+/** The Close button of a footer. Like the X, it asks before changes are lost. */
+export function ModalCloseButton({ disabled, children = "Close" }: { disabled?: boolean; children?: ReactNode }) {
+  const close = useContext(CloseContext);
+  return <button type="button" className="btn btn-soft" disabled={disabled} onClick={close}>{children}</button>;
+}
+
 export function Modal({
   isOpen,
   onClose,
@@ -102,6 +111,7 @@ export function Modal({
   closeOnOverlayClick = true,
   closeOnEscape = true,
   confirmDiscard = true,
+  unsaved = false,
   disableFocusTrap = false,
   initialFocusRef,
   returnFocusRef,
@@ -151,10 +161,10 @@ export function Modal({
   if (!isOpen && asking) setAsking(false);
 
   const requestClose = useCallback(() => {
-    const unsaved = confirmDiscard && [...edited.current].some((field) => field.isConnected && fieldValue(field) !== original.current.get(field));
-    if (unsaved) setAsking(true);
+    const loses = confirmDiscard && (unsaved || [...edited.current].some((field) => field.isConnected && fieldValue(field) !== original.current.get(field)));
+    if (loses) setAsking(true);
     else latest.current.onClose();
-  }, [confirmDiscard]);
+  }, [confirmDiscard, unsaved]);
 
   const keepEditing = useCallback(() => {
     setAsking(false);
@@ -341,7 +351,7 @@ export function Modal({
   return (
     <Fragment>
       <span ref={hostRef} style={{ display: "none" }} aria-hidden="true" />
-      {portal ? createPortal(portaledContent, document.body) : content}
+      <CloseContext.Provider value={requestClose}>{portal ? createPortal(portaledContent, document.body) : content}</CloseContext.Provider>
     </Fragment>
   );
 }

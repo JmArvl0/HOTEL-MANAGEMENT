@@ -160,3 +160,122 @@ it("keeps the question when AI fails, and never calls a failed read clear", asyn
   await screen.findByText("Fine.");
   expect(screen.queryByText("Nothing needs you right now")).toBeNull();
 });
+
+it("shows one line on a phone instead of a list over the first job", async () => {
+  vi.stubGlobal("ResizeObserver", class { constructor(private run: (entries: unknown[]) => void) {} observe() { this.run([{ contentRect: { width: 390 } }]); } disconnect() {} });
+  try {
+    show();
+    const line = (await screen.findByRole("button", { name: /need.? you today.*See list/ }));
+    expect(screen.queryByRole("status", { name: "HAVEN AI summary" })).toBeNull();
+    expect(screen.queryByText("₱500 short")).toBeNull();
+    fireEvent.click(line);
+    expect(await screen.findByRole("region", { name: "HAVEN AI" })).toBeTruthy();
+    expect(screen.getByText("₱500 short")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /See list/ })).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+type Session = { lang: string; onresult: (event: unknown) => void; onerror: (event: unknown) => void; onend: () => void; start: () => void; stop: () => void; abort: () => void };
+function speech() {
+  const sessions: Session[] = [];
+  vi.stubGlobal("webkitSpeechRecognition", class { lang = ""; onresult = vi.fn(); onerror = vi.fn(); onend = vi.fn(); start = vi.fn(); stop = vi.fn(); abort = vi.fn(); constructor() { sessions.push(this as unknown as Session); } });
+  return { sessions, hear: (index: number, ...words: string[]) => act(() => sessions[index].onresult({ results: words.map(word => Object.assign([{ transcript: word.replace("~", "") }], { isFinal: !word.startsWith("~") })) })) };
+}
+async function openChat() { show(); fireEvent.click(await screen.findByRole("button", { name: /^Open HAVEN AI/ })); }
+const mic = () => screen.getByRole("button", { name: "Speak your message" });
+
+it("has no mic when the browser cannot listen", async () => {
+  await openChat();
+  expect(screen.queryByRole("button", { name: "Speak your message" })).toBeNull();
+});
+
+it("puts spoken words in the box after what was typed, and never sends them itself", async () => {
+  const { sessions, hear } = speech();
+  await openChat();
+  fireEvent.change(field(), { target: { value: "Room 203:" } });
+  fireEvent.click(mic());
+  expect(sessions[0].lang).toBe("fil-PH");
+  hear(0, "sira"); hear(0, "sira yung aircon");
+  expect((field() as HTMLInputElement).value).toBe("Room 203: sira yung aircon");
+  fireEvent.click(screen.getByRole("button", { name: "Stop listening" }));
+  act(() => sessions[0].onend());
+  expect(mic()).toBeTruthy();
+  expect(asked).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  await waitFor(() => expect(asked[0].question).toBe("Room 203: sira yung aircon"));
+});
+
+it("ignores words that arrive after sending, and remembers the language", async () => {
+  const { sessions, hear } = speech();
+  await openChat();
+  fireEvent.click(mic());
+  fireEvent.click(screen.getByRole("button", { name: "English" }));
+  expect(sessions.map(session => session.lang)).toEqual(["fil-PH", "en-PH"]);
+  expect(sessions[0].abort).toHaveBeenCalled();
+  hear(0, "luma"); hear(1, "How is revenue");
+  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  hear(1, "How is revenue this month");
+  await waitFor(() => expect(asked.map(entry => entry.question)).toEqual(["How is revenue"]));
+  expect((field() as HTMLInputElement).value).toBe("");
+  fireEvent.click(mic());
+  expect(sessions[2].lang).toBe("en-PH");
+});
+
+it("says what to do when the microphone is blocked, and stops listening when the chat closes", async () => {
+  const { sessions } = speech();
+  await openChat();
+  fireEvent.click(mic());
+  act(() => { sessions[0].onerror({ error: "not-allowed" }); sessions[0].onend(); });
+  expect(screen.getByRole("alert").textContent).toContain("The microphone is blocked");
+  fireEvent.click(mic());
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(sessions[1].abort).toHaveBeenCalled();
+});
+
+it("keeps listening after a pause until the person stops, and shows unsure words in grey", async () => {
+  const { sessions, hear } = speech();
+  await openChat();
+  fireEvent.click(mic());
+  hear(0, "Sira yung aircon", "~sa room");
+  expect(document.querySelector(".ab-grow span")?.textContent).toBe("sa room");
+  hear(0, "Sira yung aircon", "sa room 203");
+  expect(document.querySelector(".ab-grow span")).toBeNull();
+  act(() => { sessions[0].onerror({ error: "no-speech" }); sessions[0].onend(); });
+  expect(sessions).toHaveLength(2);
+  hear(1, "~pakiayos");
+  fireEvent.click(screen.getByRole("button", { name: "Stop listening" }));
+  expect(sessions[1].stop).toHaveBeenCalled();
+  hear(1, "pakiayos po");
+  act(() => sessions[1].onend());
+  expect(sessions).toHaveLength(2);
+  expect((field() as HTMLTextAreaElement).value).toBe("Sira yung aircon sa room 203 pakiayos po");
+  expect(mic()).toBeTruthy();
+});
+
+it("turns a forgotten mic off after two quiet minutes, and gives up when it cannot listen", async () => {
+  const { sessions } = speech();
+  await openChat();
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(mic());
+    act(() => { vi.advanceTimersByTime(119_000); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    act(() => { vi.advanceTimersByTime(2_000); });
+    expect(screen.getByRole("alert").textContent).toContain("heard nothing for 2 minutes");
+    expect(sessions[0].abort).toHaveBeenCalled();
+    fireEvent.click(mic());
+    for (const index of [1, 2, 3]) act(() => sessions[index].onend());
+    expect(sessions).toHaveLength(4);
+    expect(screen.getByRole("alert").textContent).toContain("I could not hear that");
+  } finally { vi.useRealTimers(); }
+});
+
+it("sends with Enter and starts a new line with Shift and Enter", async () => {
+  await openChat();
+  fireEvent.change(field(), { target: { value: "How is revenue" } });
+  fireEvent.keyDown(field(), { key: "Enter", shiftKey: true });
+  expect(asked).toEqual([]);
+  fireEvent.keyDown(field(), { key: "Enter" });
+  await waitFor(() => expect(asked[0].question).toBe("How is revenue"));
+});

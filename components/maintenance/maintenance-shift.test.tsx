@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MaintenanceShift from "@/components/maintenance/maintenance-shift";
 import { buildMaintenanceHome } from "@/lib/maintenance-home";
 import type { Repair } from "@/lib/repairs";
+import { saveHeldSteps, UNDO_LIMIT_MS } from "@/components/shift/shift-kit";
 
 const NOW = new Date("2026-12-15T04:00:00Z"); // noon in Manila
 const repair = (id: string, room: string | null, over: Partial<Repair> = {}): Repair => ({
@@ -63,6 +64,35 @@ it("holds a closed order so it can be undone, and sends it before the next step"
   await waitFor(() => expect(posts()).toEqual(["/api/maintenance/orders/a/close"]));
   cleanup();
   await waitFor(() => expect(posts()).toHaveLength(2));
+});
+
+it("saves a closed order that still waits when the person signs out, and says when it failed", async () => {
+  await show([repair("a", "304", { ...mine, status: "resolved" })]);
+  fireEvent.click(await screen.findByRole("button", { name: "Close order" }));
+  await screen.findByText("Room 304 closed");
+  expect(posts()).toEqual([]);
+  expect(await act(saveHeldSteps)).toBe(true);
+  expect(posts()).toEqual(["/api/maintenance/orders/a/close"]);
+  expect(await act(saveHeldSteps)).toBe(true);
+  expect(posts()).toHaveLength(1);
+  cleanup(); postStatus = 409;
+  await show([repair("b", "304", { ...mine, status: "resolved" })]);
+  fireEvent.click(await screen.findByRole("button", { name: "Close order" }));
+  await screen.findByText("Room 304 closed");
+  expect(await act(saveHeldSteps)).toBe(false);
+  expect((await screen.findByRole("alert")).textContent).toContain("assigned to another technician");
+});
+
+it("does not wait forever while the undo note is pointed at", async () => {
+  await show([repair("a", "304", { ...mine, status: "resolved" })]);
+  const button = await screen.findByRole("button", { name: "Close order" });
+  vi.useRealTimers(); vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"], now: NOW });
+  await act(async () => { fireEvent.click(button); });
+  fireEvent.mouseEnter(screen.getByText("Room 304 closed").closest(".shift-undo")!);
+  await act(() => vi.advanceTimersByTimeAsync(UNDO_LIMIT_MS - 1000));
+  expect(posts()).toEqual([]);
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+  expect(posts()).toEqual(["/api/maintenance/orders/a/close"]);
 });
 
 it("shows why a step was refused and keeps the repair", async () => {

@@ -21,15 +21,12 @@ export async function loginAs(page: Page, role: RoleName): Promise<void> {
   // Wait for login form to be visible
   await expect(page.locator('form')).toBeVisible({ timeout: 10000 });
   
-  // The page opens on the guest email code. Staff and returning guests switch to the password.
-  await page.getByRole('button', { name: 'Sign in with password' }).click();
-
   // Fill credentials
   await page.fill('#haven-email', creds.email);
   await page.fill('#haven-password', creds.password);
   
   // Submit
-  await page.click('.haven-vault__submit, button:has-text("Sign in")');
+  await page.click('.haven-vault__submit, button:has-text("Log in")');
   
   // Handle OTP if enabled
   await handleOTP(page);

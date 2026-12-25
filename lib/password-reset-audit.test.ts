@@ -58,7 +58,9 @@ describe("recovery links without a selfie", () => {
 
 describe("self-service reset request and verification", () => {
   it("never reveals whether an address holds an account", () => {
-    expect(requestRoute).toContain("return publicJson({ ok: true, masked: maskEmail(email), challengeId })");
+    // One success answer, built from the typed address and the policy only.
+    expect(requestRoute.match(/ok: true/g)).toHaveLength(1);
+    expect(requestRoute).toMatch(/ok: true, masked: maskEmail\(email\), challengeId,\s+expiresAt: inSeconds\(otpTtlSeconds\), resendAvailableAt: inSeconds\(otpResendCooldownSeconds \+ 5\),\s+}\);\s+}\s+async function issueReset/);
     expect(requestRoute).not.toMatch(/account (not found|does not exist)/i);
   });
   it("rate-limits requests per email per hour", () => {

@@ -8,7 +8,7 @@ import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, MessageSquareText } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
 import { ModalChange, ModalRows, ModalTiles, SideSlip } from "@/components/ui/modal-parts";
 import { calculateNights } from "@/lib/booking";
 import { CancelReservation, type CancelGroup } from "@/components/customer/cancel-reservation";
@@ -286,12 +286,12 @@ export function ReservationActions({
         description={quote ? "Nothing has changed yet." : "Choose new dates or another room type. You'll see the new price before anything changes."}
         size="md"
         aside={stayAfter}
+        unsaved={changed || reason.trim() !== ""}
         footer={<>
           {price && <p className="modal-brief" aria-hidden="true">{`New total ${formatPeso(price.total)}`}</p>}
           <div className="prompt-actions">
-            <button type="button" className="btn btn-soft" disabled={busy} onClick={() => { if (quote) { setQuote(null); setError(""); } else setChangeOpen(false); }}>
-              {quote ? "Back" : "Close"}
-            </button>
+            {quote ? <button type="button" className="btn btn-soft" disabled={busy} onClick={() => { setQuote(null); setError(""); }}>Back</button>
+              : <ModalCloseButton disabled={busy} />}
             <button type="button" className="btn btn-accent" disabled={busy} onClick={quote ? handleConfirm : handleReview}>
               {!quote ? (busy ? "Checking price…" : "Review change")
                 : busy ? "Sending…" : quote.requiresReview ? "Send request" : "Confirm change"}

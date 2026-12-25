@@ -11,6 +11,7 @@ import { getOwnedHold, getRoomType, searchSchemaFor, hotelToday, getBookingTimez
 import { guestFormDefaults } from "@/lib/guest-form-defaults";
 import { getExactRooms } from "@/lib/exact-rooms";
 import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
+import { clockTime } from "@/lib/request-workspace";
 import { getPreArrivalOptions } from "@/lib/inventory-request-options";
 import { getBreakfastChoice } from "@/lib/breakfast-server";
 import { breakfastOfferId } from "@/lib/breakfast";
@@ -67,7 +68,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
        intro={<>
          <h1>Guest details</h1>
          {session && selectedRoom && <p><strong>Room {selectedRoom.number} · {room.name}</strong></p>}
-         {session ? <p>Select Review booking to save your details and start your room hold.</p> : <>
+         {session ? <p>{usableHold ? `Your room is held until ${clockTime.format(new Date(usableHold.expires_at))}. Select Review booking to save your changes.` : "Select Review booking to save your details and start your room hold."}</p> : <>
            <p>Book without an account. We’ll send a verification code to your email.</p>
            <a href="#stay-summary" className="guest-stay-jump">
              <span>{room.name}{selectedRoom && ` · Room ${selectedRoom.number}`}</span>{" "}

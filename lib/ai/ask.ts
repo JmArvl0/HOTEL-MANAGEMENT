@@ -23,6 +23,7 @@ export function recentTurns(history: readonly AskTurn[]): AskTurn[] {
  */
 export const ASK_RECORDS: Record<string, { name: string; figure?: string } & Partial<Record<AttentionRole, Place>>> = {
   getOperationalSummary: { name: "Rooms and today's stays", figure: "ready", owner: "operations", manager: "room_rack", front_desk: "room_rack" },
+  getRoomStatus: { name: "Room status", owner: "operations", manager: "room_rack", front_desk: "room_rack" },
   getOccupancyForecast: { name: "Room forecast", figure: "expected", owner: "insights", manager: "insights", front_desk: "insights" },
   getArrivalsSummary: { name: "Arrivals", figure: "arrivals", owner: "operations", manager: "reservations", front_desk: "reservations" },
   getDeparturesSummary: { name: "Departures", figure: "departures", owner: "operations", manager: "reservations", front_desk: "reservations" },

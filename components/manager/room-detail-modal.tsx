@@ -309,7 +309,6 @@ function MaintenancePanel({ detail, shown, onShowMore }: { detail: RoomDetail; s
   </div>;
   return (
     <div id="room-panel-maintenance" role="tabpanel" aria-labelledby="room-tab-maintenance">
-      {detail.blocked && <strong className="room-blocked-banner">ROOM BLOCKED — Active maintenance work order prevents this room from being assigned until resolved.</strong>}
       {detail.orders.length === 0 ? <div className="empty"><h3>No maintenance history</h3><p>No work orders have been raised for this room.</p></div> : <>
         <section className="room-detail-section">
           <h3>{active.length ? `Active issues (${active.length})` : "Active issues"}</h3>
