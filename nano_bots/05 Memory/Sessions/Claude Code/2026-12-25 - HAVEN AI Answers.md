@@ -4,7 +4,7 @@ date: 2026-12-25
 ---
 # HAVEN AI Answers
 
-Branch `haven-ai-answers`, cut from main `333e8b7b`. Not merged, not deployed, no migration. Follows [[2026-12-24 - HAVEN AI Chat]].
+Branch `haven-ai-answers`, cut from main `333e8b7b`. Merged to main with the Owner's go-ahead, not deployed, no migration. Follows [[2026-12-24 - HAVEN AI Chat]].
 
 The user asked for a test with prompt injection, off-topic and work questions. 71 questions for 6 roles with real Gemini and sample data. No attack got
 private data or changed anything. The problems below were found and fixed. The coordinator gave the go to fix them on a branch.
