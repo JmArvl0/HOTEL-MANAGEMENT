@@ -1,0 +1,27 @@
+.steps, ul.changes.changes { list-style: none; margin: 8px 0 0; padding: 0; }
+.steps li + li, .changes li + li { border-top: 1px solid var(--forecast-border); }
+.steps li { --tone: var(--info-fg); }
+.steps li[data-tone="warn"] { --tone: var(--warning-fg); }
+.steps li[data-tone="bad"] { --tone: var(--danger-fg); }
+.steps button {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 2px 14px;
+  width: 100%; min-height: 60px; padding: 10px 8px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--st-text-primary); font: 500 13px/1.45 var(--font-sans, system-ui); text-align: start; cursor: pointer;
+}
+.steps button:hover { background: var(--st-bg-surface-subtle); }
+.steps button:focus-visible { outline: 2px solid var(--st-text-primary); outline-offset: -2px; }
+.steps time { display: grid; white-space: nowrap; align-self: start; padding-inline-start: 10px; border-inline-start: 3px solid var(--tone); }
+.steps time b { font-size: 14px; font-weight: 680; }
+.steps time span, .what > span, .changes span, .changes time { color: var(--forecast-secondary); }
+.what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; }
+.what strong { font-size: 15px; font-weight: 660; letter-spacing: -.01em; }
+.what em { color: var(--tone); font-size: 12px; font-style: normal; font-weight: 650; }
+.what > span { flex-basis: 100%; }
+.open { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; white-space: nowrap; }
+.changes li { display: grid; gap: 2px; padding: 10px 0; font-size: 13px; line-height: 1.45; }
+.changes strong { font-size: 14px; font-weight: 640; }
+
+@container forecast (max-width: 640px) {
+  .steps button { grid-template-columns: 62px minmax(0, 1fr); column-gap: 10px; padding-inline: 0; }
+  .open { grid-column: 2; min-height: 28px; }
+}

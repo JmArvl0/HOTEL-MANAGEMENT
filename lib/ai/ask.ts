@@ -25,6 +25,10 @@ export const ASK_RECORDS: Record<string, { name: string; figure?: string } & Par
   getOperationalSummary: { name: "Rooms and today's stays", figure: "ready", owner: "operations", manager: "room_rack", front_desk: "room_rack" },
   getRoomStatus: { name: "Room status", owner: "operations", manager: "room_rack", front_desk: "room_rack" },
   getOccupancyForecast: { name: "Room forecast", figure: "expected", owner: "insights", manager: "insights", front_desk: "insights" },
+  getWeekPlan: { name: "This week's plan", owner: "insights", manager: "insights", front_desk: "insights", housekeeping: "insights", maintenance: "insights" },
+  getLongOutlook: { name: "90-day outlook", owner: "insights", manager: "insights" },
+  getLastYearComparison: { name: "Same dates last year", owner: "insights", manager: "insights" },
+  getRecentActivity: { name: "Last 12 hours" },
   getArrivalsSummary: { name: "Arrivals", figure: "arrivals", owner: "operations", manager: "reservations", front_desk: "reservations" },
   getDeparturesSummary: { name: "Departures", figure: "departures", owner: "operations", manager: "reservations", front_desk: "reservations" },
   getHousekeepingForecast: { name: "Cleaning forecast", figure: "cleans", owner: "insights", manager: "insights", housekeeping: "insights" },
@@ -47,3 +51,24 @@ export const ASK_RECORDS: Record<string, { name: string; figure?: string } & Par
   getRoomPrices: { name: "Room prices" },
   getMyRepairs: { name: "Your repairs", maintenance: "maintenance_orders" },
 };
+
+/** Any page can open HAVEN AI with a question. The header bar listens for this. */
+export const ASK_EVENT = "haven:ask";
+export const askHavenAi = (question: string) => { window.dispatchEvent(new CustomEvent<string>(ASK_EVENT, { detail: question })); };
+
+/** A good next question after an answer that read certain records. `reads` is what answers it, so a role never sees a question it cannot ask. */
+export const FOLLOW_UPS: { after: string[]; ask: string; reads: string; roles: AttentionRole[] }[] = [
+  { after: ["getNeedsYouToday", "getFrontDeskDay", "getMyCleaningWork", "getMyRepairs", "getOperationalSummary"], ask: "What happened in the last 12 hours?", reads: "getRecentActivity", roles: ["owner", "manager", "front_desk", "housekeeping", "maintenance"] },
+  { after: ["getOccupancyForecast", "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getRecentActivity"], ask: "What is the plan for this week?", reads: "getWeekPlan", roles: ["owner", "manager", "front_desk", "housekeeping", "maintenance"] },
+  { after: ["getWeekPlan"], ask: "What changed in the forecast, and why?", reads: "getWeekPlan", roles: ["owner", "manager", "front_desk"] },
+  { after: ["getWeekPlan", "getOccupancyForecast"], ask: "Which holidays are coming, and how full are we?", reads: "getLongOutlook", roles: ["owner", "manager"] },
+  { after: ["getLongOutlook", "getRevenueForecast", "getBusinessPerformance"], ask: "How does this compare with last year?", reads: "getLastYearComparison", roles: ["owner", "manager"] },
+  { after: ["getLongOutlook", "getLastYearComparison"], ask: "Which nights need a different rate?", reads: "getRateSuggestions", roles: ["owner", "manager"] },
+  { after: ["getRateSuggestions"], ask: "How accurate are the forecasts?", reads: "getForecastAccuracy", roles: ["owner", "manager"] },
+  { after: ["getHousekeepingForecast", "getWeekPlan"], ask: "Who has the most work today?", reads: "getStaffWorkload", roles: ["manager"] },
+  { after: ["getWeekPlan", "getMyCleaningWork"], ask: "Which supplies will run short?", reads: "getInventoryRiskSummary", roles: ["front_desk", "housekeeping", "maintenance"] },
+  { after: ["getArrivalsSummary", "getRoomStatus"], ask: "Which arrivals still need a room?", reads: "getFrontDeskDay", roles: ["front_desk"] },
+  { after: ["getSystemConnections"], ask: "How many accounts need attention?", reads: "getAccountSummary", roles: ["admin"] },
+  { after: ["getAccountSummary"], ask: "Are all connections working?", reads: "getSystemConnections", roles: ["admin"] },
+];
+export const followUps = (role: AttentionRole, read: readonly string[]) => FOLLOW_UPS.filter(({ after, roles }) => roles.includes(role) && after.some(name => read.includes(name))).map(({ ask }) => ask);

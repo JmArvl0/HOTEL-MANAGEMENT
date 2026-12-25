@@ -1,5 +1,6 @@
 // The Ask HAVEN tool registry: a fixed list of named read-only tools returning
 // aggregated, PII-free payloads. No generic SQL tool exists or can be smuggled in.
+import { FOLLOW_UPS, followUps } from "@/lib/ai/ask";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { type FakeDb } from "@/lib/fake-supabase";
 import { hotelToday } from "@/lib/booking";
@@ -77,8 +78,8 @@ describe("the registry itself", () => {
   it("is a fixed list of named read-only summary tools", () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
       "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
-      "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
-      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
+      "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getLastYearComparison", "getLongOutlook", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getRateSuggestions", "getRecentActivity", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary", "getWeekPlan"
     ]);
   });
 
@@ -98,9 +99,9 @@ describe("the registry itself", () => {
     expect(names("manager")).not.toContain("getBusinessPerformance");
     expect(names("manager")).not.toContain("getSystemConnections");
     // Exact lists, so a new tool never reaches a role by accident.
-    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getHotelRules", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getRoomPrices", "getRoomStatus", "getTransportationSummary"]);
-    expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday"]);
-    expect(names("maintenance").sort()).toEqual(["getHotelRules", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday"]);
+    expect(names("front_desk").sort()).toEqual(["getArrivalsSummary", "getDeparturesSummary", "getFrontDeskDay", "getGuestRequestSummary", "getHotelRules", "getInventoryRiskSummary", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary", "getRecentActivity", "getRoomPrices", "getRoomStatus", "getTransportationSummary", "getWeekPlan"]);
+    expect(names("housekeeping").sort()).toEqual(["getGuestRequestSummary", "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMyCleaningWork", "getNeedsYouToday", "getRecentActivity", "getWeekPlan"]);
+    expect(names("maintenance").sort()).toEqual(["getHotelRules", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyRepairs", "getNeedsYouToday", "getRecentActivity", "getWeekPlan"]);
     expect(names("admin").sort()).toEqual(["getAccountSummary", "getHotelRules", "getNeedsYouToday", "getSystemConnections"]);
     expect(names("accounting")).toEqual([]);
     expect(names("guest")).toEqual([]);
@@ -108,13 +109,22 @@ describe("the registry itself", () => {
     await expect(executeAiTool("getBusinessPerformance", manager)).rejects.toThrow(/Unknown AI tool/);
     await expect(executeAiTool("getCashReview", { userId: "h1", role: "housekeeping" })).rejects.toThrow(/Unknown AI tool/);
     const outside: [Role, string[]][] = [
-      ["front_desk", ["getCashReview", "getRevenueForecast", "getRateSuggestions", "getBusinessPerformance", "getStaffWorkload", "getSystemConnections", "getAccountSummary", "getMyRepairs"]],
+      ["front_desk", ["getCashReview", "getRevenueForecast", "getRateSuggestions", "getBusinessPerformance", "getStaffWorkload", "getSystemConnections", "getAccountSummary", "getMyRepairs", "getLongOutlook", "getLastYearComparison"]],
       ["housekeeping", ["getRoomPrices", "getFrontDeskDay", "getArrivalsSummary", "getCashReview", "getRevenueForecast", "getMyRepairs", "getSystemConnections"]],
       ["maintenance", ["getFrontDeskDay", "getGuestRequestSummary", "getOccupancyForecast", "getCashReview", "getMyCleaningWork", "getSystemConnections"]],
-      ["admin", ["getFrontDeskDay", "getCashReview", "getRevenueForecast", "getOccupancyForecast", "getGuestRequestSummary"]],
+      ["admin", ["getFrontDeskDay", "getCashReview", "getRevenueForecast", "getOccupancyForecast", "getGuestRequestSummary", "getWeekPlan", "getRecentActivity"]],
     ];
     for (const [role, tools] of outside) for (const tool of tools) await expect(executeAiTool(tool, { userId: "x", role }), `${role} ${tool}`).rejects.toThrow(/Unknown AI tool/);
     await expect(executeAiTool("toString", manager)).rejects.toThrow(/Unknown AI tool/);
+  });
+
+  it("suggests a next question only to a role that can get its answer", () => {
+    for (const { ask, after, reads, roles } of FOLLOW_UPS) {
+      for (const name of [...after, reads]) expect(Object.keys(AI_TOOLS), name).toContain(name);
+      for (const role of roles) expect(AI_TOOLS[reads].allow(role), `${role}: ${ask}`).toBe(true);
+    }
+    expect(followUps("housekeeping", ["getWeekPlan"])).toEqual(["Which supplies will run short?"]);
+    expect(followUps("owner", [])).toEqual([]);
   });
 
   it("refuses unknown tool names", async () => {

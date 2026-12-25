@@ -33,6 +33,8 @@ import type { HousekeepingDayForecast } from "@/lib/analytics/housekeeping";
 import type { InventoryForecast, InventoryRisk } from "@/lib/analytics/inventory";
 import { maintenanceRiskKey, maintenanceTrend, type MaintenanceRisk } from "@/lib/analytics/maintenance";
 import { FORECAST_TABS, ForecastLegend, ForecastTimeline, QuantityBar, ForecastCard, ForecastChoice, ForecastHeader, ForecastMetrics, ForecastQuality, forecastPeriod, type ForecastTab } from "./forecast-workspace";
+import WeekPlanView from "./week-plan-view";
+import type { PlanStep, WeekPlan } from "@/lib/analytics/week-plan";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./forecast-workspace.module.css";
 
@@ -46,6 +48,7 @@ import styles from "./forecast-workspace.module.css";
 
 type InsightsData = {
   generatedAt: string; lastSnapshotAt: string | null; snapshotUnavailable?: boolean; snapshotCount: number; databaseMode?: string;
+  plan?: WeekPlan;
   occupancy: { today: string; days: OccupancyDay[]; method: string; notes: string[]; historyUnavailable?: boolean; history?: { date: string; percent: number | null }[] };
   housekeeping: { today: string; days: HousekeepingDayForecast[]; method: string; notes: string[] };
   inventory: { today: string; items: InventoryRisk[]; shortageCount: number; attentionCount: number; method: string; notes: string[]; guests?: InventoryForecast["guests"] };
@@ -175,6 +178,14 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
     setAccuracy({ metric, inventoryItem });
     setActiveForecastTab("evaluation");
     window.requestAnimationFrame(() => document.getElementById("forecast-panel-evaluation")?.focus());
+  }
+  /** Opens the view a step comes from, with its night, item or repair already chosen. */
+  function openStep({ view: target, focus }: PlanStep) {
+    if (focus && target === "occupancy") setOccupancyDate(focus);
+    if (focus && target === "inventory") { setRisksOnly(true); inventoryPage.setPage(1); setInventoryItem(focus); }
+    if (focus && target === "maintenance") setMaintenanceIssue(focus);
+    setActiveForecastTab(target);
+    window.requestAnimationFrame(() => document.getElementById(`forecast-panel-${target}`)?.focus());
   }
   // Roving tabindex + arrow/Home/End, mirroring the room-detail tab pattern.
   const handleTabKeys = (event: React.KeyboardEvent) => {
@@ -344,6 +355,9 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
       </div>
 
       {allowedTabs.filter(tab => tab.key !== activeForecastTab).map(tab => <div key={tab.key} id={`forecast-panel-${tab.key}`} hidden />)}
+      {activeForecastTab === "plan" && (data.plan
+        ? <WeekPlanView plan={data.plan} showChanges={canViewForecast(role, "occupancy")} onOpen={openStep} />
+        : <p role="status" className={styles.unavailable}>The plan could not be read. The other views still work.</p>)}
       {activeForecastTab === "occupancy" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-occupancy" aria-labelledby="forecast-tab-occupancy" tabIndex={0}>
           <ForecastHeader title="Occupancy Forecast" period={outlookDays.length ? `${occupancyPeriod} · ${nightCount}${outlookDays[0].date === data.occupancy.today ? " including today" : ""}` : occupancyPeriod}>

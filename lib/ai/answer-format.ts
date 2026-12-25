@@ -1,3 +1,5 @@
+import { unsupportedNumbers } from "./number-check";
+
 /**
  * Context-aware normalization for Ask HAVEN assistant answers.
  *
@@ -68,4 +70,11 @@ export function unknownTimes(answer: string, given: string): string[] {
 export function unknownRooms(answer: string, given: string): string[] {
   const named = [...answer.matchAll(/\brooms?\W{1,4}(\d{3,4}(?:\W{0,3}(?:,|and|or|&)\W{0,4}\d{3,4})*)\b/gi)].flatMap(([, numbers]) => numbers.match(/\d{3,4}/g) ?? []);
   return [...new Set(named)].filter(room => !new RegExp(`(?<!\\d)${room}(?!\\d)`).test(given));
+}
+
+/** Percentages and peso amounts in an answer that are not in what the AI was given, also after rounding. A share such as 0.42 may be written as 42%. */
+export function unknownFigures(answer: string, given: string): string[] {
+  const figures = answer.match(/₱\s?\d[\d,]*(?:\.\d+)?(?:\s?(?:k|m|million|thousand)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:%|percent\b)/gi) ?? [];
+  const shares = (given.match(/0\.\d+/g) ?? []).map(share => Number(share) * 100).join(" ");
+  return [...new Set(figures)].filter(figure => unsupportedNumbers(figure, `${given} ${shares}`).length > 0);
 }

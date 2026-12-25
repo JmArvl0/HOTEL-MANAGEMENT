@@ -5,6 +5,7 @@ import type { Role } from "@/lib/types";
 // database RPCs keep their own role checks as the final boundary.
 
 export const FORECAST_VIEWS = [
+  "plan",
   "occupancy",
   "rates",
   "revenue",
@@ -17,6 +18,8 @@ export const FORECAST_VIEWS = [
 export type ForecastView = (typeof FORECAST_VIEWS)[number];
 
 export const FORECAST_VIEW_ROLES: Record<ForecastView, readonly Role[]> = {
+  // One plan from the forecasts this role may read, so it shows nothing the other views hide.
+  plan: ["manager", "owner", "front_desk", "housekeeping", "maintenance"],
   occupancy: ["manager", "owner", "front_desk"],
   rates: ["manager", "owner"],
   revenue: ["manager", "owner"],

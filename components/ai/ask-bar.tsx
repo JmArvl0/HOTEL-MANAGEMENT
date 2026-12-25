@@ -6,7 +6,7 @@ import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
 import AiMarkdown from "@/components/manager/ai-markdown";
-import { ASK_ANSWER_MAX, ASK_QUESTION_MAX, ASK_RECORDS } from "@/lib/ai/ask";
+import { ASK_ANSWER_MAX, ASK_EVENT, ASK_QUESTION_MAX, ASK_RECORDS, followUps } from "@/lib/ai/ask";
 import type { Attention, AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
 import { firstTimeThisLogin, useAttention } from "./use-attention";
 import { SPEECH_LANGUAGES, useDictation } from "./use-dictation";
@@ -14,11 +14,11 @@ import { ActionButtons, ReportCard } from "./confirm-action";
 import "./ask-bar.css";
 
 const SUGGESTIONS: Record<AttentionRole, string[]> = {
-  owner: ["How is revenue this month?", "How busy is the next week?", "How accurate are the forecasts?"],
-  manager: ["What should I do first?", "How much cleaning is there tomorrow?", "Which supplies will run short?"],
-  front_desk: ["What should I do first?", "Which arrivals still need a room?", "How busy is the next week?"],
-  housekeeping: ["Which room should I clean next?", "Which rooms have guests today?", "How much cleaning is there tomorrow?"],
-  maintenance: ["Which repair should I do next?", "Which repairs affect guests today?", "Which rooms keep having the same problem?"],
+  owner: ["What is the plan for this week?", "How is revenue this month?", "How accurate are the forecasts?"],
+  manager: ["What should I do first?", "What is the plan for this week?", "Which supplies will run short?"],
+  front_desk: ["What should I do first?", "What happened in the last 12 hours?", "Which arrivals still need a room?"],
+  housekeeping: ["Which room should I clean next?", "What happened in the last 12 hours?", "What is the plan for this week?"],
+  maintenance: ["Which repair should I do next?", "What happened in the last 12 hours?", "Which rooms keep having the same problem?"],
   admin: ["What should I check first?", "Are all connections working?", "How many accounts need attention?"],
 };
 /** The first message stays short. "See more" shows the rest. */
@@ -169,10 +169,18 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
     if (pending || question.length < 3) return;
     show(); setText(""); setPending(question);
     const earlier = log.flatMap(entry => entry.kind === "answer" ? [entry.answer] : entry.kind === "item" ? [asTurn(entry.item)] : []);
-    const result = await askHaven(question, earlier);
+    const result = await askHaven(question, earlier, page);
     setPending("");
     add(typeof result === "string" ? { kind: "failed", question, problem: result } : { kind: "answer", answer: result });
   }
+  // Another part of the page can ask, such as the week's plan. The newest `ask` knows the conversation so far.
+  const asker = useRef(ask);
+  useEffect(() => { asker.current = ask; });
+  useEffect(() => {
+    const asked = (event: Event) => void asker.current((event as CustomEvent<string>).detail);
+    window.addEventListener(ASK_EVENT, asked);
+    return () => window.removeEventListener(ASK_EVENT, asked);
+  }, []);
   function go(place: Place) { close(); onOpen(place); }
   const openButton = (place: Place | undefined, primary = false) => {
     const name = place && pageName(place);
@@ -191,7 +199,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
   }
   function answerEntry({ answer }: { answer: Answer }) {
     const names = answer.read.flatMap(tool => ASK_RECORDS[tool]?.name ?? []), failed = answer.failed.flatMap(tool => ASK_RECORDS[tool]?.name ?? []);
-    const offer = answer.offer, places = [...new Set([...offer?.pages ?? [], ...answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? [])])].slice(0, 2);
+    const offer = answer.offer, places = [...new Set([...offer?.pages ?? [], ...answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? [])])].filter(place => place !== page).slice(0, 2);
     const below = <>{offer?.report && <ReportCard report={offer.report} />}
       {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}</>;
     const offered = offer?.report || offer?.actions.length || offer?.pages.length;
@@ -201,8 +209,9 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
   }
 
   const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));
+  const newest = log.at(-1), next = newest?.kind === "answer" ? followUps(role, newest.answer.read) : [];
   // After an item, its own buttons are the next step.
-  const suggestions = pending || log.at(-1)?.kind === "item" ? [] : SUGGESTIONS[role].filter(question => !asked.has(question)).slice(0, MAX_SUGGESTIONS);
+  const suggestions = pending || newest?.kind === "item" ? [] : [...new Set([...next, ...SUGGESTIONS[role]])].filter(question => !asked.has(question)).slice(0, MAX_SUGGESTIONS);
   const first = (onMore: () => void) => <FirstMessage data={data} items={items} all={all} isOpened={attention.isOpened} onPick={pick} onMore={onMore} onRetry={attention.refresh} />;
   const mark = <span className="ab-mark" data-new={(hasNew && !open) || undefined}><Sparkles size={18} aria-hidden="true" /></span>;
   const label = open ? "Close HAVEN AI" : hasNew ? `Open HAVEN AI. ${heading(waiting)}` : "Open HAVEN AI";

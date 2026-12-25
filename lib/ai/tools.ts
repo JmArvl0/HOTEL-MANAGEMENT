@@ -8,7 +8,7 @@ import { assessMaintenanceRisk } from "@/lib/analytics/maintenance";
 import { forecastOccupancy } from "@/lib/analytics/occupancy";
 import { shiftDate } from "@/lib/analytics/types";
 import { maintenanceStatuses } from "@/lib/operating-workload";
-import { canViewBacktest, canViewForecast, type ForecastView } from "@/lib/analytics/access";
+import { canViewBacktest, canViewForecast, canViewLongRange, type ForecastView } from "@/lib/analytics/access";
 import { readLatestBacktest } from "@/lib/analytics/backtest-data";
 import { canReadBusinessPerformance, loadBusinessPerformance } from "@/lib/analytics/performance-data";
 import { getPricingRecommendations } from "@/lib/analytics/pricing-service";
@@ -31,6 +31,7 @@ import { canReadMaintenanceHome, loadMaintenanceHome } from "@/lib/maintenance-h
 import { hasAttention } from "./attention";
 import { loadAccounts, loadAttention, loadConnections, loadDesk, loadFailedSignIns, loadForecastRun } from "./attention-data";
 import { careGroups, repairGroups } from "./attention-staff";
+import { canReadRecentActivity, lastYearComparison, longOutlook, recentActivity, weekPlan } from "./outlook-records";
 
 /**
  * EXPLICIT READ-ONLY tools for the Ask HAVEN assistant. Each tool is a plain
@@ -337,6 +338,26 @@ export const AI_TOOLS: Record<string, AiTool> = {
     declaration: { name: "getOccupancyForecast", description: "HAVEN's 7-day occupancy forecast: known booked occupancy per night and, where history supports it, predicted final occupancy with data quality.", parameters: noParams },
     allow: forecast("occupancy"),
     execute: occupancyForecast
+  },
+  getWeekPlan: {
+    declaration: { name: "getWeekPlan", description: "HAVEN's plan for the next 7 days, made from all the forecasts this person may see: the busiest night, cleaning, supplies to order and repairs to plan, with the day for each. Also what changed since the last saved forecast and why. Use it to plan the week, to prepare for busy days, or to say what changed in the forecast.", parameters: noParams },
+    allow: forecast("plan"),
+    execute: ({ role }) => weekPlan(role)
+  },
+  getLongOutlook: {
+    declaration: { name: "getLongOutlook", description: "Occupancy for the next 90 nights: totals per week, the busiest nights, holidays and events with their nights, and how many past bookings did not stay. Use it for anything later than 7 days, next month, or a holiday.", parameters: noParams },
+    allow: canViewLongRange,
+    execute: longOutlook
+  },
+  getLastYearComparison: {
+    declaration: { name: "getLastYearComparison", description: "Average occupancy of this month and the next two months beside the same dates last year, with the busiest nights last year.", parameters: noParams },
+    allow: forecast("seasonal"),
+    execute: lastYearComparison
+  },
+  getRecentActivity: {
+    declaration: { name: "getRecentActivity", description: "What happened in the last 12 hours in this person's kind of work: check-ins, check-outs, new bookings, finished cleaning, guest requests and repairs. Use it when someone starts a shift or asks what they missed.", parameters: noParams },
+    allow: canReadRecentActivity,
+    execute: ({ role }) => recentActivity(role)
   },
   getArrivalsSummary: {
     declaration: { name: "getArrivalsSummary", description: "Expected arrivals for today and tomorrow, aggregated by date and room type. No guest names.", parameters: noParams },

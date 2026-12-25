@@ -278,7 +278,7 @@ describe("PredictiveInsightsPanel", () => {
     await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     const tabs = screen.getAllByRole("tab");
     expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual([
-      "Occupancy Forecast",
+      "Weekly Plan", "Occupancy Forecast",
       "Demand & Rate Forecast",
       "Revenue Forecast",
       "Housekeeping Workload",
@@ -409,10 +409,41 @@ describe("Forecast screens", () => {
     expect(screen.queryByText("How HAVEN estimates stock use")).toBeNull();
   });
 
+  it("turns the plan into steps that open the right view, and can hand it to HAVEN AI", async () => {
+    const plan = { from: "2026-09-08", through: "2026-09-14", comparedWith: "2026-09-06T18:35:00Z",
+      steps: [
+        { id: "a", tone: "bad", date: "2026-09-08", title: "Shampoo 40ml will run short", detail: "50 bottles left.", view: "inventory", focus: "i2" },
+        { id: "b", tone: "warn", date: "2026-09-08", title: "Tuesday is the busiest night", detail: "12 booked now.", view: "occupancy", focus: "2026-09-08" },
+      ],
+      changes: [{ date: "2026-09-09", title: "3 more rooms booked", detail: "3 new bookings." }] };
+    mockFetch({ "/api/analytics/insights": { data: { ...insights, plan } } });
+    const asked = vi.fn();
+    window.addEventListener("haven:ask", asked);
+    render(<PredictiveInsightsPanel role="front_desk" />);
+    fireEvent.click(await screen.findByRole("tab", { name: "Weekly Plan" }));
+    expect(screen.getByText("3 new bookings.")).toBeTruthy();
+    expect(screen.getByText("Since the forecast saved Sep 7, 2:35 AM.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ask HAVEN AI" }));
+    expect(asked).toHaveBeenCalledTimes(1);
+    window.removeEventListener("haven:ask", asked);
+    fireEvent.click(screen.getByRole("button", { name: /Tuesday is the busiest night/ }));
+    expect(screen.getAllByRole<HTMLInputElement>("radio")[0].checked).toBe(true);
+    fireEvent.click(screen.getByRole("tab", { name: "Weekly Plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /Shampoo 40ml will run short/ }));
+    expect(screen.getByText("Usage estimate unavailable")).toBeTruthy();
+  });
+
+  it("does not show room changes to a role without the room forecast, and says when nothing stands out", async () => {
+    mockFetch({ "/api/analytics/insights": { data: { ...insights, plan: { from: "2026-09-08", through: "2026-09-14", steps: [], changes: [], comparedWith: null } } } });
+    render(<PredictiveInsightsPanel role="maintenance" view="plan" />);
+    expect(await screen.findByText("Nothing stands out in the next 7 days.")).toBeTruthy();
+    expect(screen.queryByText("What changed")).toBeNull();
+  });
+
   it("opens housekeeping from a single role-specific action", async () => {
     const open = vi.fn();
     mockFetch({ "/api/analytics/insights": { data: insights } });
-    render(<PredictiveInsightsPanel role="housekeeping" onOpenWork={open} />);
+    render(<PredictiveInsightsPanel role="housekeeping" view="housekeeping" onOpenWork={open} />);
     fireEvent.click(await screen.findByRole("button", { name: "Open housekeeping tasks" }));
     expect(open).toHaveBeenCalledWith("housekeeping_tasks");
   });
@@ -443,7 +474,7 @@ describe("Forecast screens", () => {
     fireEvent.click(screen.getByRole("button", { name: /View supply risks/ }));
     expect(screen.getByText("26 pcs short")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Review stock in Inventory/ })).toBeNull();
-    fireEvent.keyDown(screen.getByRole("tablist"), { key: "Home" });
+    fireEvent.click(screen.getByRole("tab", { name: "Occupancy Forecast" }));
     fireEvent.click(screen.getByRole("button", { name: "View room calendar" }));
     expect(calendar).toHaveBeenCalledWith("2026-09-08");
     expect(request).toHaveBeenCalledTimes(1);
@@ -494,7 +525,7 @@ describe("Forecast screens", () => {
     fireEvent.click(await screen.findByRole("button", {name:"Try again"}));
     await screen.findByText(/No hotel nights/);
     expect(screen.queryByText(/Live forecast calculated/)).toBeNull();
-    expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["Occupancy", "Inventory"]);
+    expect(screen.getAllByRole("tab").map(t => t.textContent)).toEqual(["Plan", "Occupancy", "Inventory"]);
     fireEvent.change(screen.getByLabelText("Forecast view"), {target:{value:"inventory"}});
     expect(screen.getByText("No inventory items")).toBeTruthy();
     expect(screen.queryByRole("button", {name:"Review stock in Inventory"})).toBeNull();

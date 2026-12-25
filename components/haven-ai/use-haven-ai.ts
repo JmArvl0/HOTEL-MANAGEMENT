@@ -57,10 +57,10 @@ export function useSuggestions() {
 export interface Answer { question: string; text: string; read: string[]; failed: string[]; at: string; offer?: Offer ; /** HAVEN's own safety reply, not written by AI. */ fixed?: boolean}
 
 /** Sends one question with the newest answers before it. Returns the answer, or a sentence that says what went wrong. */
-export async function askHaven(text: string, earlier: Answer[]): Promise<Answer | string> {
+export async function askHaven(text: string, earlier: Answer[], page?: string): Promise<Answer | string> {
   const history: AskTurn[] = earlier.flatMap(answer => [{ role: "user" as const, text: answer.question }, { role: "assistant" as const, text: answer.text }]).slice(-ASK_HISTORY_TURNS);
   try {
-    const response = await fetchPublic("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: text, history }) });
+    const response = await fetchPublic("/api/ai/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: text, history, page }) });
     const body = await readResponse(response);
     if (response.ok && body.data?.answer) return { question: text, text: body.data.answer, read: body.toolCalls ?? [], failed: body.failedToolCalls ?? [], at: body.readAt ?? new Date().toISOString(), offer: body.offer, fixed: body.fixed === true };
     return response.status === 429 && body.error ? body.error : "HAVEN AI could not answer.";

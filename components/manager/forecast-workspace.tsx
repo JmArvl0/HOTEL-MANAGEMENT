@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Activity, BedDouble, Boxes, CalendarRange, ChartNoAxesCombined, CircleHelp, Target, TrendingUp, WalletCards, Wrench } from "lucide-react";
+import { Activity, BedDouble, Boxes, CalendarRange, ChartNoAxesCombined, CircleHelp, ListChecks, Target, TrendingUp, WalletCards, Wrench } from "lucide-react";
 import { CHART_GRID } from "@/lib/chart-tokens";
 import styles from "./forecast-workspace.module.css";
 
 // `short` is part of `label`, so the visible tab text always matches its full name.
 export const FORECAST_TABS = [
+  { key: "plan", label: "Weekly Plan", short: "Plan", icon: ListChecks },
   { key: "occupancy", label: "Occupancy Forecast", short: "Occupancy", icon: BedDouble },
   { key: "rates", label: "Demand & Rate Forecast", short: "Demand & Rate", icon: TrendingUp },
   { key: "revenue", label: "Revenue Forecast", short: "Revenue", icon: WalletCards },

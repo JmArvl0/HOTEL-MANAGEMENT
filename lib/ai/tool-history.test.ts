@@ -165,8 +165,8 @@ describe("read-only tool guarantee intact", () => {
   it("registry is fixed: read-only summaries, zero params, unknown rejected", async () => {
     expect(Object.keys(AI_TOOLS).sort()).toEqual([
       "getAccountSummary", "getArrivalsSummary", "getBusinessPerformance", "getCashReview", "getDeparturesSummary", "getForecastAccuracy", "getFrontDeskDay", "getGuestRequestSummary",
-      "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
-      "getRateSuggestions", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary"
+      "getHotelRules", "getHousekeepingForecast", "getInventoryRiskSummary", "getLastYearComparison", "getLongOutlook", "getMaintenanceRiskSummary", "getMyCleaningWork", "getMyRepairs", "getNeedsYouToday", "getOccupancyForecast", "getOperationalSummary",
+      "getRateSuggestions", "getRecentActivity", "getRevenueForecast", "getRoomPrices", "getRoomStatus", "getStaffWorkload", "getSystemConnections", "getTransportationSummary", "getWeekPlan"
     ]);
     for (const declaration of aiToolDeclarations("manager")) {
       expect(declaration.parameters).toEqual({ type: "OBJECT", properties: {} });

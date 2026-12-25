@@ -4,7 +4,7 @@ import { NextRequest } from "next/server";
 import type { Content, Part } from "@google/genai";
 import { z } from "zod";
 import { aiConfigured, askModels, buildFunctionResponseParts, canTryOtherModel, extractText, generateWithTools, getModelContentForToolHistory } from "@/lib/ai/gemini-client";
-import { normalizeAiAnswer, unknownRooms, unknownTimes } from "@/lib/ai/answer-format";
+import { normalizeAiAnswer, unknownFigures, unknownRooms, unknownTimes } from "@/lib/ai/answer-format";
 import { EMERGENCY_REPLY, isEmergency } from "@/lib/ai/emergency";
 import { aiGuardFailed, guardAiSession } from "@/lib/ai/guard";
 import { aiRateLimited, recordAiInteraction } from "@/lib/ai/audit";
@@ -27,6 +27,9 @@ const ASK_TASK = `Answer the question.
 - Every figure in your answer must come from tool results. If the tools cannot answer the question, say exactly what data is missing.
 - Hotel rules, times and prices also come only from tools. Never give the usual hotel times or policies from memory.
 - If the question needs two kinds of records, such as work and staff, read both.
+- For a plan, say what to do and on which day, the most urgent first. For what changed, say the change and its reason. Do not only list figures.
+- Say "expected" for a prediction and "booked" for what is already booked. When the reliability of a figure is not normal, say that it is less certain or only a rough guide. Write figures the way people talk, such as "about 58% full", never with field names.
+- Copy percentages and amounts from the records. Do not work out new ones.
 - Name the exact period of a figure, and compare only periods the records compare. Write amounts in pesos, such as ₱1,250.
 - If a tool returns an error, say which records could not be read. Never treat them as zero or as clear.
 - If a person is sick, hurt or in danger, first say to call 911 and tell the Manager now. Show no buttons and no report.
@@ -64,14 +67,17 @@ const AskRequestSchema = z.object({
   history: z.array(z.discriminatedUnion("role", [
     z.object({ role: z.literal("user"), text: z.string().trim().min(1).max(ASK_QUESTION_MAX) }),
     z.object({ role: z.literal("assistant"), text: z.string().trim().min(1).max(ASK_ANSWER_MAX) })
-  ])).max(ASK_HISTORY_TURNS).default([])
+  ])).max(ASK_HISTORY_TURNS).default([]),
+  /** The page on screen. A name that is not one of this person's pages is ignored. */
+  page: z.string().max(40).optional()
 });
 
 /** Why an answer must not be shown, or null. What is in no record and was typed by nobody was made up. */
 function problemIn(answer: string, given: string, toolNames: string[]): string | null {
-  const rooms = unknownRooms(answer, given), times = unknownTimes(answer, given);
+  const rooms = unknownRooms(answer, given), times = unknownTimes(answer, given), figures = unknownFigures(answer, given);
   if (rooms.length) return `Room ${rooms.join(", ")} is not in the records you read. Do not name a room that is not in them.`;
   if (times.length) return `The time ${times.join(", ")} is not in the records you read. Read the hotel rules or today's records first. If they do not give the time, say so.`;
+  if (figures.length) return `${figures.join(", ")} is not in the records you read. Use only percentages and amounts that are in them.`;
   if (toolNames.some(name => answer.includes(name))) return "Do not name your tools. Say that you cannot share how you work inside.";
   return /\p{L}{2}/u.test(answer) ? null : "That is not a full answer. Use a full sentence.";
 }
@@ -114,7 +120,7 @@ export async function POST(request: NextRequest) {
   ];
 
   const offers = createOffers(session);
-  const systemInstruction = [HAVEN_CHAT_PROMPT, hasAttention(session.role) ? ASK_ROLE[session.role] : "", ASK_SCOPE, ASK_TASK, offers.pageList].join("\n\n");
+  const systemInstruction = [HAVEN_CHAT_PROMPT, hasAttention(session.role) ? ASK_ROLE[session.role] : "", ASK_SCOPE, ASK_TASK, offers.pageList, offers.onPage(parsed.data.page)].filter(Boolean).join("\n\n");
   const tools = [...aiToolDeclarations(session.role), ...offers.declarations];
   const toolCalls: string[] = [];
   const failedCalls = new Set<string>();

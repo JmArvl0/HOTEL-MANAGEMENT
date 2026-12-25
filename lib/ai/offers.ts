@@ -82,6 +82,8 @@ export function createOffers(actor: AiActor) {
   return {
     offer, declarations,
     /** Fixed for the role, so the AI can offer a page without another call. */
+    /** One line about the page on screen, or nothing when the page is not one of this person's. */
+    onPage: (place: string | undefined) => { const page = pages.find(entry => entry.place === place); return page ? `The person has the ${page.name} page open. When they say "this" or "here", they mean that page.` : ""; },
     pageList: `Pages this person can open: ${pages.map(({ place, name }) => `${name} (ref open:${place})`).join(", ")}.`,
     has: (name: string) => declarations.some(tool => tool.name === name),
     run: (name: string, args: Record<string, unknown> = {}) => handlers[name](args),

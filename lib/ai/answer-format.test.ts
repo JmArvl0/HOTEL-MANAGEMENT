@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAiAnswer, unknownRooms, unknownTimes } from "./answer-format";
+import { normalizeAiAnswer, unknownFigures, unknownRooms, unknownTimes } from "./answer-format";
 
 describe("normalizeAiAnswer", () => {
   it("normalizes an escaped heading at line start", () => {
@@ -66,4 +66,11 @@ describe("times and money", () => {
     expect(unknownTimes("Check-out is at 11:00 AM or 12 noon. 24 rooms, ratio 3.5.", given)).toEqual(["11:00 AM"]);
   });
   it("writes amounts in pesos", () => expect(normalizeAiAnswer("**$3,100,000** and US$ 5, cost in $")).toBe("**₱3,100,000** and ₱5, cost in $"));
+});
+
+it("finds percentages and amounts that no record gave, and accepts rounding and shares", () => {
+  const given = '{"expected":84.6,"revenue":1254300,"share":0.42,"booked":12}';
+  expect(unknownFigures("Expect 85% or 84.6 percent, ₱1.25 million, ₱1,254,300 and 42% of guests.", given)).toEqual([]);
+  expect(unknownFigures("Expect 91%, up 7 percent, worth ₱2,000.", given)).toEqual(["91%", "7 percent", "₱2,000"]);
+  expect(unknownFigures("You have 18 rooms to clean.", given)).toEqual([]);
 });

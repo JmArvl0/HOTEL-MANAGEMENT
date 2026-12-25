@@ -141,7 +141,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   const [cashHandoverFocus, setCashHandoverFocus] = useState<string | undefined>();
   const [cashHandoverSource, setCashHandoverSource] = useState<{type: "cash_shift"; id: string; summary: string} | undefined>();
   const [cashReportDate, setCashReportDate] = useState<string | undefined>();
-  const [forecastView, setForecastView] = useState<ForecastTab>("occupancy");
+  const [forecastView, setForecastView] = useState<ForecastTab>("plan");
   const allowedSections = staffSections(user.role);
   const isHousekeeping = user.role === "housekeeping";
   const [selectedSection, setSelectedSection] = useState<Section>(initialSection);

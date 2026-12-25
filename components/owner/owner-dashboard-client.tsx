@@ -82,7 +82,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
     if (target) setSection(target);
   }
   const [commandTransport, setCommandTransport] = useState(false);
-  const [forecastTab, setForecastTab] = useState<ForecastTab>("occupancy");
+  const [forecastTab, setForecastTab] = useState<ForecastTab>("plan");
   function commandNavigate(destination: CommandDestination, detail?: string) {
     if (destination === "forecast") {
       setForecastTab(detail === "revenue" ? "revenue" : "occupancy");

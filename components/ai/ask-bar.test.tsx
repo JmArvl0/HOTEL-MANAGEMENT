@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AskBar from "./ask-bar";
 import { fetchPublic } from "@/lib/client-errors";
+import { askHavenAi } from "@/lib/ai/ask";
 import type { AttentionItem } from "@/lib/ai/attention";
 
 const at = "2026-12-23T01:00:00.000Z", later = "2099-01-01T00:00:00.000Z";
@@ -127,7 +128,7 @@ it("answers with its sources and the right pages, and sends the earlier turns", 
   expect(screen.getByText(/Business results, Revenue forecast, /)).toBeTruthy();
   expect(screen.getByText(/AI can make mistakes/)).toBeTruthy();
   expect(screen.getAllByTitle("Written by AI")).toHaveLength(1); // the item reply before it is not AI
-  expect(screen.getByRole("button", { name: "Open Dashboard" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Open Dashboard" })).toBeNull(); // already on screen
   expect(screen.getByRole("button", { name: "Open Predictive Analytics" })).toBeTruthy();
   expect(asked[0].history).toHaveLength(2);
   expect(JSON.stringify(asked[0])).not.toContain("12,500");
@@ -278,4 +279,16 @@ it("sends with Enter and starts a new line with Shift and Enter", async () => {
   expect(asked).toEqual([]);
   fireEvent.keyDown(field(), { key: "Enter" });
   await waitFor(() => expect(asked[0].question).toBe("How is revenue"));
+});
+
+it("answers a question another part of the page asked, with the page on screen, then suggests what to ask next", async () => {
+  reply = () => Response.json({ data: { answer: "Order towels today." }, toolCalls: ["getWeekPlan"], failedToolCalls: [], readAt: at });
+  render(bar("1", "insights"));
+  await summary();
+  act(() => askHavenAi("What should I do first from this week's plan?"));
+  await screen.findByText("Order towels today.");
+  expect(asked[0]).toMatchObject({ question: "What should I do first from this week's plan?", page: "insights" });
+  fireEvent.click(screen.getByRole("button", { name: "What changed in the forecast, and why?" }));
+  await waitFor(() => expect(asked).toHaveLength(2));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "What changed in the forecast, and why?" })).toBeNull());
 });

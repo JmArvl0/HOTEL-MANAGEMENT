@@ -11,12 +11,12 @@ import type { Role } from "@/lib/types";
 
 // The approved role matrix (2026-12-08). Changing a row here is a policy change.
 const matrix: Record<Role, string[]> = {
-  manager: ["occupancy", "rates", "revenue", "housekeeping", "inventory", "maintenance", "seasonal", "evaluation"],
-  owner: ["occupancy", "rates", "revenue", "housekeeping", "inventory", "maintenance", "seasonal", "evaluation"],
+  manager: ["plan", "occupancy", "rates", "revenue", "housekeeping", "inventory", "maintenance", "seasonal", "evaluation"],
+  owner: ["plan", "occupancy", "rates", "revenue", "housekeeping", "inventory", "maintenance", "seasonal", "evaluation"],
   admin: ["evaluation"],
-  front_desk: ["occupancy", "inventory"],
-  housekeeping: ["housekeeping", "inventory"],
-  maintenance: ["inventory", "maintenance"],
+  front_desk: ["plan", "occupancy", "inventory"],
+  housekeeping: ["plan", "housekeeping", "inventory"],
+  maintenance: ["plan", "inventory", "maintenance"],
   accounting: [],
   guest: [],
 };

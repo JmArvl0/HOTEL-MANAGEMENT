@@ -22,7 +22,8 @@ import { forecastOccupancy } from "@/lib/analytics/occupancy";
  * so Gemini receives HAVEN's own output and can only narrate it.
  */
 
-export type ExplainType = ForecastView;
+/** The plan is already written in plain words. */
+export type ExplainType = Exclude<ForecastView, "plan">;
 
 export const isExplainType = (value: unknown): value is ExplainType =>
   typeof value === "string" && Object.hasOwn(EXPLAIN_LABELS, value);

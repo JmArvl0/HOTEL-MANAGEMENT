@@ -3,9 +3,9 @@ import { getServerSession } from "next-auth";
 
 import { authOptions } from "@/lib/auth";
 import { getAnalyticsInputs } from "@/lib/analytics/data";
-import { generateInsights } from "@/lib/analytics/runner";
+import { insightsForRole, weekPlanForRole } from "@/lib/analytics/role-insights";
 import { readRecordedOccupancy } from "@/lib/analytics/evaluation-data";
-import { canViewForecast, forecastViewsFor, type ForecastView } from "@/lib/analytics/access";
+import { forecastViewsFor, type ForecastView } from "@/lib/analytics/access";
 import { shiftDate } from "@/lib/analytics/types";
 import { supabase } from "@/lib/supabase";
 
@@ -15,9 +15,7 @@ import { supabase } from "@/lib/supabase";
  * data; persisted snapshots exist for run history and prediction-vs-actual
  * evaluation.
  *
- * Every section keeps its shape. A section the caller may not see is replaced
- * by the same forecast computed from EMPTY inputs, so the response carries no
- * figure derived from data that role is not allowed to read.
+ * Every section keeps its shape. lib/analytics/role-insights.ts leaves out what the caller may not see.
  */
 const INSIGHT_VIEWS: readonly ForecastView[] = ["occupancy", "housekeeping", "inventory", "maintenance"];
 
@@ -31,16 +29,10 @@ export async function GET() {
   }
   try {
     const input = await getAnalyticsInputs();
-    const full = await generateInsights(input);
-    const blank = await generateInsights({
-      ...input,
-      reservations: [], rooms: [], tasks: [], orders: [], assets: [], pickupHistory: [], inventoryItems: [], movements: [],
-    });
-    const pick = <K extends "occupancy" | "housekeeping" | "inventory" | "maintenance">(key: K, view: ForecastView) =>
-      canViewForecast(role, view) ? full[key] : blank[key];
-
+    const insights = await insightsForRole(role, input);
+    const { generatedAt, today, occupancy, housekeeping, inventory, maintenance } = insights;
+    const plan = await weekPlanForRole(role, input, insights);
     const isManagement = role === "manager" || role === "owner";
-    const today = full.occupancy.today;
 
     // Last persisted snapshot time (run history is written by the cron / manual refresh).
     let lastSnapshotAt: string | null = null;
@@ -53,22 +45,14 @@ export async function GET() {
       lastSnapshotAt = data?.[0]?.generated_at ?? null;
     }
 
-    // Front Desk sees the next seven nights only.
-    const pickedOccupancy = pick("occupancy", "occupancy");
-    const occupancy = role === "front_desk"
-      ? { ...pickedOccupancy, days: pickedOccupancy.days.filter(day => day.date >= today && day.date <= shiftDate(today, 6)) }
-      : pickedOccupancy;
-    const housekeeping = pick("housekeeping", "housekeeping");
-    const inventory = pick("inventory", "inventory");
-    const maintenance = pick("maintenance", "maintenance");
-
     if (!isManagement) {
       return publicJson({
         data: {
-          generatedAt: full.generatedAt,
+          generatedAt,
           lastSnapshotAt,
           snapshotCount,
           views,
+          plan,
           occupancy,
           housekeeping,
           inventory,
@@ -82,11 +66,12 @@ export async function GET() {
       .catch(() => null);
     return publicJson({
       data: {
-        generatedAt: full.generatedAt,
+        generatedAt,
         lastSnapshotAt,
         snapshotCount,
         snapshotUnavailable,
         views,
+        plan,
         occupancy: {
           historyUnavailable: history === null,
           ...occupancy,
