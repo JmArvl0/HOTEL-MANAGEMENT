@@ -355,7 +355,13 @@ mints a one-time hashed token (public `/recover/[token]` → `complete_account_r
 unauthenticated by design — the token is the credential). An account must be `active` **and**
 `recovery_required = false` to sign in. Self-service password recovery preserves account
 governance: suspended/inactive accounts need administrator assistance. An administrator-created
-onboarding token may activate an inactive recovery-required account. No recovery needs a
+onboarding token may activate an inactive recovery-required account. Suspending or deactivating an account
+cancels its unused links (migration `20261225020000_removed_access_cancels_links`, NOT applied to live yet).
+Before a status change, role change or one-time link, Haven Access reads `GET /api/admin/users/[id]/open-work`
+(Admin/Owner) and names an open cash drawer, unfinished cleaning or repair tasks, and a day-close duty. It never
+blocks the change and moves no work: tasks and drawers stay under the person until a Manager handles them.
+Admin and Owner dashboards ask before a page change drops unsaved edits in Website Content, Location & Places or
+Hotel Policies (`components/ui/unsaved-changes.ts`). No recovery needs a
 selfie (D-042, migration `20261213050000_recovery_without_selfie`, live since 2026-12-13). `complete_account_recovery` takes the token and password
 hashes plus the caller's IP address and user agent, and in one transaction consumes the link, saves the
 password, ends all sessions, writes the `account_recovery_completed` audit row and completes the

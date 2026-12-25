@@ -10,6 +10,7 @@ import { useInitialLoad } from "@/hooks/use-initial-load";
 import { inclusiveTaxBreakdown } from "@/lib/accounting";
 import { analyticsDay, shiftDate } from "@/lib/analytics/types";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { useUnsavedChanges } from "@/components/ui/unsaved-changes";
 import { POLICY_CHANGED_MESSAGE } from "@/lib/error-messages";
 import { userMessage } from "@/lib/errors";
 import { formatPeso } from "@/lib/format";
@@ -92,6 +93,7 @@ function Policies({ data, reload, notify }: { data: Loaded; reload: () => Promis
   const setFull = (value: number) => put({ full: clamp(value, draft.partial, 365) }), setPartial = (value: number) => put({ partial: clamp(value, 0, draft.full) }), setChange = (value: number) => put({ modification: clamp(value, 0, 365) });
 
   const changed = FIELDS.filter(field => saved[field.key] !== draft[field.key]), edited = (...keys: (keyof Rules)[]) => changed.some(field => keys.includes(field.key));
+  useUnsavedChanges(changed.length > 0);
   const dateError = (key: "register" | "ageFrom") => ({ cleared: "This rule cannot be cleared once it is set. Choose a later date.", "too-soon": `Choose ${day(soonest)} or later, so staff have 7 days to prepare.`, none: "" })[checkDateProblem(draft[key], saved[key], today) ?? "none"];
   const zoneError = timeZoneOk(draft.timezone) ? "" : "Enter a time zone such as Asia/Manila.";
   const blocked = Boolean(dateError("register") || dateError("ageFrom") || zoneError);

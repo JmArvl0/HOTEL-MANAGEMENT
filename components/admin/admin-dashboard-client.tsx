@@ -23,6 +23,7 @@ import "./system-health.css";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
+import { hasUnsavedChanges, leaveQuestion } from "@/components/ui/unsaved-changes";
 import { HavenLogo } from "@/components/ui/haven-logo";
 import RoomCatalogPanel from "@/components/catalog/room-catalog-panel";
 import BookingRulesPanel from "@/components/catalog/booking-rules-panel";
@@ -46,10 +47,15 @@ const label = (value: unknown) => String(value ?? "—").replaceAll("_", " ");
 const roleLabel = (role: unknown) => String(role) === "admin" ? "System Administrator" : label(role);
 
 export default function AdminDashboardClient({ user, sessionExpiresAt, signedInAt }: { user: User; sessionExpiresAt?: string | null; signedInAt?: number | null }) {
-  const [section, setSection] = useState<Section>("overview"), [data, setData] = useState<unknown>(null), [loadedSection, setLoadedSection] = useState<Section | null>(null), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState(""), [menu, setMenu] = useState(false), [profileOpen, setProfileOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false); const profileBtn = useRef<HTMLButtonElement>(null); const [soundOn, setSoundOn] = useNotificationSound(); const loadRequest = useRef(0);
+  const [section, showSection] = useState<Section>("overview"), [data, setData] = useState<unknown>(null), [loadedSection, setLoadedSection] = useState<Section | null>(null), [loading, setLoading] = useState(true), [loadError, setLoadError] = useState(""), [menu, setMenu] = useState(false), [profileOpen, setProfileOpen] = useState(false), [settingsOpen, setSettingsOpen] = useState(false); const profileBtn = useRef<HTMLButtonElement>(null); const [soundOn, setSoundOn] = useNotificationSound(); const loadRequest = useRef(0);
   const pulse = usePulse(section === "system" || section === "overview");
 
   const dialogs = useActionDialogs();
+  function setSection(next: Section, then?: () => void) {
+    const show = () => { showSection(next); then?.(); };
+    if (next === section || !hasUnsavedChanges()) show();
+    else void dialogs.askConfirm(leaveQuestion).then(leave => { if (leave) show(); });
+  }
 
   const [review, setReview] = useState<PolicyDraft>();
   const [creating, setCreating] = useState(false);
@@ -88,7 +94,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
         category: "Actions",
         hint: "Create a new inactive staff account",
         icon: Users,
-        onSelect: () => { setSection("users"); setCreating(true); }
+        onSelect: () => { setSection("users", () => setCreating(true)); }
       },
       {
         id: "action-settings",
@@ -162,7 +168,7 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
 
   const contentLoading = loading || (!loadError && loadedSection !== section); return <div className="app-shell">
     <AccountSidebar id="admin-navigation" role="admin" roleLabel="System Administrator" userId={user.id}
-      groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={setSection}
+      groups={governanceGroups(NAV_GROUPS, nav)} section={section} onSelect={key => setSection(key)}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)} />
     {menu && <button type="button" className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}<main className="workspace" aria-label="System Administration"><header className="app-header"><button className="menu-btn brand-menu-btn" aria-label={menu ? "Close navigation" : "Open navigation"} aria-controls="admin-navigation" aria-expanded={menu} onClick={() => setMenu(!menu)}><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find(x => x[0] === section)?.[1]}</p><small>Secure hotel governance workspace</small></div><AskBar role="admin" page={section} userId={user.id} login={String(signedInAt ?? "")}
       pageName={place => nav.find(item => item[0] === place)?.[1]}

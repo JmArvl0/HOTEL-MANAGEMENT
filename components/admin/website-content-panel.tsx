@@ -4,6 +4,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 
 import { HavenSelect } from "@/components/ui/haven-select";
+import { useUnsavedChanges } from "@/components/ui/unsaved-changes";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, CheckCircle2, CircleAlert, Eye, FilePenLine, RefreshCw } from "lucide-react";
 import { formatHotelDateTime } from "@/lib/format";
@@ -51,12 +52,7 @@ export default function WebsiteContentPanel() {
   const load = useCallback(async () => { setBusy(true); setError(""); setRestoreVersion(null); try { const r = await fetchPublic("/api/admin/website", { cache: "no-store" }), body = await readResponse(r); if (!r.ok) { setRestoreVersion(body.restoreVersion ?? null); throw Error(body.error || "Unable to load website content."); } setLocationUnavailable(!!body.locationUnavailable); const next = normalized(body.data); setState(next); setDraft(structuredClone(next.draft)); setHotel(body.location); setInformation(body.information); setReview(false); } catch (e) { setError(userMessage(e, "Unable to load website content.")); } finally { setBusy(false); } }, []);
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
   const dirty = !!draft && !!state && JSON.stringify(draft) !== JSON.stringify(state.draft);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = true; };
-    window.addEventListener("beforeunload",warn);
-    return () => window.removeEventListener("beforeunload",warn);
-  },[dirty]);
+  useUnsavedChanges(dirty);
   function change(edit: (next: WebsiteContent) => void) { if (!draft) return; const next = structuredClone(draft); edit(next); setDraft(next); setError(""); setReview(false); setMessage(""); }
   async function write(action: "save" | "publish" | "discard", reason = "") {
     const version = state?.version ?? restoreVersion;

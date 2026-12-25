@@ -1,5 +1,7 @@
 import type { Role } from "./types";
 
+/** What stays under a person's name when their access or role changes. */
+export type OpenWork = { drawerOpenedAt: string | null; dayClose: "main" | "backup" | null; tasks: number };
 export type AccessScope = "admin" | "owner";
 export type Account = {
   id: string; name: string; email: string; role: Role; active: boolean;

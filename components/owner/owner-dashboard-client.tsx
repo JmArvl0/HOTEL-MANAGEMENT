@@ -46,6 +46,7 @@ import TransportationPanel from "@/components/manager/transportation-panel";
 import PredictiveInsightsPanel from "@/components/manager/predictive-insights-panel";
 import type { ForecastTab } from "@/components/manager/forecast-workspace";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
+import { hasUnsavedChanges, leaveQuestion } from "@/components/ui/unsaved-changes";
 
 type Section = "overview" | "insights" | "operations" | "financial" | "departments" | "admins" | "roles" | "policy" | "payments" | "exceptions" | "audit" | "security" | "integration_status" | "reports" | "website_content" | "website_location" | "room_types" | "promo_codes" | "transportation";
 type User = { id: string; name?: string | null; email?: string | null; role: "owner" };
@@ -68,9 +69,11 @@ export const NAV_GROUPS: { id: string; label: string; sections: Section[] }[] = 
 export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInAt }: { user: User; sessionExpiresAt?: string | null; signedInAt?: number }) {
   const [section, selectSection] = useState<Section>("overview");
   const [start, setStart] = useState<OversightStart>({});
-  function setSection(next: Section) {
-    setStart({});
-    selectSection(next);
+  const dialogs = useActionDialogs();
+  function setSection(next: Section, then?: () => void) {
+    const show = () => { setStart({}); selectSection(next); then?.(); };
+    if (next === section || !hasUnsavedChanges()) show();
+    else void dialogs.askConfirm(leaveQuestion).then(leave => { if (leave) show(); });
   }
   function openPlace(place: Place) {
     const target = nav.find(([key]) => key === place)?.[0];
@@ -109,7 +112,6 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
 
   const [menu, setMenu] = useState(false);
   const notify = (message: string, tone: "info" | "success" | "warning" | "error" = "success") => { toastController.push({ title: message, tone, ...(tone === "error" || tone === "warning" ? { duration: 0 } : {}) }); };
-  const dialogs = useActionDialogs();
 
   const [creating, setCreating] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -142,7 +144,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt, signedInA
       category: "Actions",
       hint: "Create a new inactive admin account",
       icon: Users,
-      onSelect: () => { setSection("admins"); setCreating(true); }
+      onSelect: () => { setSection("admins", () => setCreating(true)); }
     },
     {
       id: "action-exceptions",

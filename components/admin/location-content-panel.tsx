@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/Modal";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { HavenErrorAlert, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
+import { useUnsavedChanges } from "@/components/ui/unsaved-changes";
 import { locationImageUrl, locationSaveSchema, SAMPLE_IMAGES, type LocationEditorData, type LocationHotel, type LocationPlace } from "@/lib/location-content";
 import { changesHotelPin } from "@/lib/website-publication";
 import { ExploreDirectory, singular, type Kind, type ContentRow } from "./explore-directory";
@@ -56,6 +57,7 @@ export default function LocationContentPanel({ embedded=false, onHotelChange }: 
     else body = { ...geo, ...picture, ...distance, distance_basis: "driving", origin_name: "", description: "", travel_mode: "driving", location_revision: data?.hotel?.location_revision ?? 1, status: "draft", sort_order: data?.routes.length ?? 0 };
     setFormError(""); setEditing({ kind, id: row?.id ?? null, version: row?.version ?? 0, body, initial: JSON.stringify(body) });
   }
+  useUnsavedChanges(!!editing && JSON.stringify(editing.body) !== editing.initial);
   const change = (key: string, value: Fields[string]) => setEditing(current => current ? { ...current, body: { ...current.body, [key]: value } } : current);
   async function close() {
     if (busy || uploading) return;

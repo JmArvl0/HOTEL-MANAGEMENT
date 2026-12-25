@@ -1,5 +1,13 @@
 # Current Status
 
+## Admin: removed access, old links, unsaved edits (2026-12-25)
+
+Branch `admin-qa-fixes`, cut from main, NOT merged and NOT deployed. The three urgent fixes from the Admin QA (https://claude.ai/artifact/JDxipqSiqR1gryWHtc8C1Z), built as Claude's recommendation; the user has not picked yet.
+Before an account loses access or changes role, the dialog names an open cash drawer, unfinished tasks and a day-close duty. It informs and does not block.
+Suspending or deactivating cancels unused setup and reset links. Admin and Owner dashboards ask before unsaved edits are lost.
+Migration `20261225020000_removed_access_cancels_links` changes one function and no rows. NOT applied. Test: `node scripts/removed-access-db-test.mjs`.
+The Owner fixes are on another branch, `owner-qa-fixes`, which also waits for the user. Both touch this file and SYSTEM.md. Not checked signed in on the live site.
+
 ## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
 
 Branch `manager-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. The three urgent fixes from the Manager QA (https://claude.ai/artifact/PQ1Y2dA9Z7U8SufUBbe6GT).
