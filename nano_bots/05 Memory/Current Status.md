@@ -30,7 +30,7 @@ A second check listed every dialog from the code, role by role, and found ones t
 cancel shift, handover done, cash note, service record, holiday entry, nightly rates, guest profile edit, room type, rate plan, room setup, stay-time rules, location content,
 housekeeping room and finish, failed refund, stay contact, passenger details, cancel ride and release hold. Reservation details stay one wide sheet with larger text.
 Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner deploys main.
-A third check (same day, on the branch, NOT merged yet) enlarged what does not use the shared dialog: menus, dropdowns, calendars, notifications, account menus, messages, and the
+A third check (merged to main with the Owner's go-ahead, 2026-12-26, NOT deployed) enlarged what does not use the shared dialog: menus, dropdowns, calendars, notifications, account menus, messages, and the
 account and team detail sheets (`components/ui/popups.css`). The staff notification panel no longer turns white in dark mode when the computer itself uses a light theme.
 
 ## Key Card login and account screens (2026-12-26)
