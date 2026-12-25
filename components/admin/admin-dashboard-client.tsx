@@ -1,4 +1,5 @@
 "use client";
+import { SideSlip, SideTicket } from "@/components/ui/modal-parts";
 import { SecurityConfigView, PolicyReview, type PolicyDraft } from "@/components/security/haven-security";
 import { PasswordResetAuditView } from "@/components/security/reset-inbox";
 import { HavenAccess } from "@/components/access/haven-access";
@@ -128,14 +129,15 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
     const idleOpts = [["1", "1 minute"], ["2", "2 minutes"], ["3", "3 minutes"], ["4", "4 minutes"], ["5", "5 minutes"], ["10", "10 minutes"], ["15", "15 minutes"], ["20", "20 minutes"], ["25", "25 minutes"], ["30", "30 minutes"], ["35", "35 minutes"], ["40", "40 minutes"], ["45", "45 minutes"], ["50", "50 minutes"], ["55", "55 minutes"], ["59", "59 minutes"], ["60", "1 hour"], ["120", "2 hours"], ["240", "4 hours"], ["480", "8 hours"]].map(([value, optLabel]) => ({ value, label: optLabel }));
     const absoluteOpts = [["5", "5 minutes"], ["10", "10 minutes"], ["15", "15 minutes"], ["30", "30 minutes"], ["60", "1 hour"], ["120", "2 hours"], ["240", "4 hours"], ["480", "8 hours"], ["720", "12 hours"], ["1440", "24 hours"]].map(([value, optLabel]) => ({ value, label: optLabel }));
     const data = await dialogs.askForm({
-      title: "Configure session settings",
-      description: "Changes apply on session validation. Shorter limits can sign people out.",
-      size: "lg",
+      title: "How long can people stay signed in?",
+      description: "Shorter limits can sign people out.",
       submitText: "Review changes",
+      aside: values => { const on = values.cookie !== "off", name = (list: typeof idleOpts, value: unknown) => list.find(option => option.value === String(value))?.label ?? "Not set"; return <><h3>What people will notice</h3>
+        <SideSlip title="Sign-in time limits" sub={on ? "On" : "Off"} lines={on ? [{ label: "Not used for", value: name(idleOpts, values.idle), hot: true }, { label: "At the latest after", value: name(absoluteOpts, values.absolute), hot: true }] : [{ label: "Signed out", value: "On browser close", hot: true }]} /></>; },
       fields: [
-        { key: "cookie", label: "Cookie policy", type: "select", required: true, defaultValue: item.cookie_enabled !== false ? "on" : "off", helpText: "Off: session policy is suspended — browser-session cookies only, no countdown, no \"Keep me signed in\". On: full session policy with persistence and timeouts below.", options: [{ value: "on", label: "Enabled — Session policy on" }, { value: "off", label: "Disabled — Session policy off" }] },
-        { key: "idle", label: "Inactivity timeout", type: "select", required: true, defaultValue: String(item.idle_timeout_minutes ?? 30), options: idleOpts },
-        { key: "absolute", label: "Maximum session lifetime", type: "select", required: true, defaultValue: String(item.absolute_session_minutes ?? 480), options: absoluteOpts },
+        { key: "cookie", label: "Sign-in time limits", type: "select", required: true, defaultValue: item.cookie_enabled !== false ? "on" : "off", helpText: "When off, people are signed out only when they close the browser, and \"Keep me signed in\" is not offered.", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+        { key: "idle", label: "Sign out when not used for", type: "select", required: true, defaultValue: String(item.idle_timeout_minutes ?? 30), options: idleOpts },
+        { key: "absolute", label: "Always sign out after", type: "select", required: true, defaultValue: String(item.absolute_session_minutes ?? 480), options: absoluteOpts },
         { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: validateSecurityReason },
       ],
     });
@@ -149,15 +151,16 @@ export default function AdminDashboardClient({ user, sessionExpiresAt, signedInA
 
   async function saveOtpPolicy(item: RecordItem) {
     const data = await dialogs.askForm({
-      title: "Manage OTP policy",
-      description: "Password plus a single-use emailed code at login. Takes effect for new sign-ins.",
-      size: "lg",
+      title: "Ask for an emailed code at sign-in?",
+      description: "This changes the next sign-ins.",
       submitText: "Review changes",
+      aside: values => <><h3>The email people get</h3><SideTicket to="Sign-in code" level={values.otp === "on" ? "On" : "Off"} tone={values.otp === "on" ? "ok" : undefined}
+        text={values.otp === "on" ? `Your code works for ${Number(values.ttl) / 60} minutes.` : "No code is sent for a normal sign-in."} empty="" from={`New code after ${values.cooldown} seconds · ${values.attempts} tries`} /></>,
       fields: [
-        { key: "otp", label: "Login OTP security", type: "select", required: true, defaultValue: item.login_otp_enabled ? "on" : "off", helpText: "Off: unverified guests still confirm their email once. On: every login requires an emailed code.", options: [{ value: "on", label: "Enabled — Require Email OTP at Login (On)" }, { value: "off", label: "Disabled — First guest verification still applies" }] },
-        { key: "ttl", label: "OTP validity", type: "select", required: true, defaultValue: String(item.otp_ttl_seconds ?? 300), helpText: "Preserved when login OTP is disabled. Password resets still use this limit.", options: [["180", "3 minutes"], ["300", "5 minutes"], ["600", "10 minutes"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
-        { key: "cooldown", label: "Resend cooldown", type: "select", required: true, defaultValue: String(item.otp_resend_cooldown_seconds ?? 60), options: [["30", "30 seconds"], ["60", "60 seconds"], ["120", "120 seconds"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
-        { key: "attempts", label: "Maximum attempts", type: "select", required: true, defaultValue: String(item.otp_max_attempts ?? 5), options: [["3", "3 attempts"], ["5", "5 attempts"], ["10", "10 attempts"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
+        { key: "otp", label: "Code at every sign-in", type: "select", required: true, defaultValue: item.login_otp_enabled ? "on" : "off", helpText: "When off, new guests still confirm their email once.", options: [{ value: "on", label: "On" }, { value: "off", label: "Off" }] },
+        { key: "ttl", label: "The code works for", type: "select", required: true, defaultValue: String(item.otp_ttl_seconds ?? 300), helpText: "Password resets use this too, even when the code is off.", options: [["180", "3 minutes"], ["300", "5 minutes"], ["600", "10 minutes"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
+        { key: "cooldown", label: "Wait before a new code", type: "select", required: true, defaultValue: String(item.otp_resend_cooldown_seconds ?? 60), options: [["30", "30 seconds"], ["60", "60 seconds"], ["120", "120 seconds"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
+        { key: "attempts", label: "Wrong tries allowed", type: "select", required: true, defaultValue: String(item.otp_max_attempts ?? 5), options: [["3", "3 attempts"], ["5", "5 attempts"], ["10", "10 attempts"]].map(([value, optLabel]) => ({ value, label: optLabel })) },
         { key: "reason", label: "Reason for change", type: "textarea", required: true, validation: validateSecurityReason },
       ],
     });

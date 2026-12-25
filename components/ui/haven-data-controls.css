@@ -235,3 +235,11 @@
 /* Recovery instructions must remain readable at narrow widths and enlarged text. */
 .haven-error-alert,.haven-error-content,.toast-copy,.booking-error,.arrival-error,.form-error{min-width:0;overflow-wrap:anywhere}
 .haven-error-content p,.toast-copy strong,.toast-copy small{white-space:normal;overflow-wrap:anywhere}
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .haven-error-content p
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .haven-error-content :is(h2, h3)
+) { font-size: 16px; }

@@ -18,7 +18,7 @@ describe("single complete modal", () => {
   it("collects dates, room type, and required reason in one dialog", () => {
     expect(actions).toContain("Change your reservation");
     expect(actions).toContain('type="date"');
-    expect(actions).toContain("HavenSelect");
+    expect(actions).toContain('legend="Room type"');
     expect(actions).toContain("<textarea");
     expect(actions).toContain("Review change");
   });
@@ -65,7 +65,7 @@ describe("authoritative room-type availability", () => {
     expect(roomOptions).toContain('.eq("user_id", session.user.id)');
   });
   it("lets a date-only change through by keeping the current type selectable", () => {
-    expect(actions).toContain("Keep current room type");
+    expect(actions).toContain("Your room type now");
   });
 });
 

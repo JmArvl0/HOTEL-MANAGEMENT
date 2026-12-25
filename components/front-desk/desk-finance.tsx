@@ -1,6 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowRight, Banknote, CheckCircle2, ChevronDown, CircleAlert, CreditCard, Landmark, RefreshCw, Smartphone, Wallet } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { SideRoom } from "@/components/ui/modal-parts";
 import type { RecordItem } from "@/lib/types";
 import { formatStayDate } from "@/lib/format";
 import { bookedPromo } from "@/lib/promo-codes";
@@ -26,7 +27,7 @@ export function TenderIcon({ method }: { method: string }) {
 }
 
 export function DeskSheet({ busy, className = "", ...props }: Pick<ComponentProps<typeof Modal>,
-  "title" | "titleSuffix" | "description" | "onClose" | "children" | "footer" | "className" | "initialFocusRef" | "confirmDiscard"> & { busy: boolean }) {
+  "title" | "titleSuffix" | "description" | "onClose" | "children" | "footer" | "className" | "aside" | "initialFocusRef" | "confirmDiscard"> & { busy: boolean }) {
   return <Modal {...props} isOpen className={`desk-sheet ${className}`.trim()} closeOnOverlayClick={false}
     showCloseButton={!busy} onClose={() => { if (!busy) props.onClose(); }} />;
 }
@@ -80,6 +81,17 @@ export function DepartureReview({ reservation, invoice, charges, busy, onClose, 
   return (
     <DeskSheet title="Review checkout" busy={busy} onClose={onClose}
       description={`${reservation.guest_name || "Guest"} · ${room} · ${reservation.confirmation_number || reservation.id}`}
+      aside={<>
+        <h3>The room after this</h3>
+        <SideRoom top="Room" room={String(reservation.room_number ?? "")} line={String(reservation.room_type ?? "")}
+          status={unavailable ? "Balance not checked" : settled ? "Goes to cleaning" : "Stays with the guest"} tone={settled ? "ok" : "warn"} />
+        <div role="status">
+          <p data-tone={settled ? "ok" : "warn"}><strong>{unavailable ? "Check the balance first" : settled ? "Ready for checkout" : "Payment required"}</strong></p>
+          <p>{unavailable ? "Refresh the folio to verify the balance before releasing the room."
+            : settled ? "Confirm the guest has departed. Haven will release the room and record the housekeeping turnover."
+            : "Settle the balance before departure, or follow the manager-approved checkout exception process."}</p>
+        </div>
+      </>}
       footer={<div className="desk-actions">
         <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>View folio</button>
         {action && <button type="button" className="btn desk-primary" disabled={busy} onClick={action}>
@@ -101,13 +113,6 @@ export function DepartureReview({ reservation, invoice, charges, busy, onClose, 
           </details>}
         </div>
         <FolioSummary reservation={reservation} invoice={invoice} />
-        <div className="desk-guidance" role="status" data-clear={settled}>
-          <strong>{settled ? <CheckCircle2 size={17} /> : <CircleAlert size={17} />}
-            {unavailable ? "Check the balance first" : settled ? "Ready for checkout" : "Payment required"}</strong>
-          <p>{unavailable ? "Refresh the folio to verify the balance before releasing the room."
-            : settled ? "Confirm the guest has departed. Haven will release the room and record the housekeeping turnover."
-            : "Settle the balance before departure, or follow the manager-approved checkout exception process."}</p>
-        </div>
       </div>
     </DeskSheet>
   );

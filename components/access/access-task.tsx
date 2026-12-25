@@ -113,13 +113,18 @@ export function AccessDialog({ task, scope, close, saved }: {
   return <Modal isOpen onClose={() => { if (!busy) close(); }} showCloseButton={!busy} closeOnOverlayClick={false}
     className="staff-task-dialog ax-dialog" title={link ? "One-time link ready" : title}
     description={item ? item.name + " · " + item.email : owner ? "System Administrator" : "Staff access"}
+    aside={!link && <>
+      <h3>{role ? `${roleName(role)} can` : "After this"}</h3>
+      {role ? <ul className="ax-can" role="status" aria-label={`${roleName(role)} permissions`}>{ROLE_CAPABILITIES[role as keyof typeof ROLE_CAPABILITIES].map(text => <li key={text}>{text}</li>)}</ul>
+        : action === "status" && status ? <p className="modal-aside-value modal-aside-name">{roleName(status)}</p> : null}
+      <p>{impact}</p>
+    </>}
     footer={<div className="staff-task-actions">
       {!link && <button className="btn btn-secondary" disabled={busy} onClick={close}>Cancel</button>}
       {link ? <button className="btn btn-primary" onClick={close}>Done</button>
         : <button className="btn btn-primary" type="submit" form="ax-task" disabled={busy}>{busy ? "Saving…" : title}</button>}
     </div>}>
     {link ? <OneTimeLink link={link} /> : <form className="ax-form" id="ax-task" onSubmit={submit}>
-      <div className="ax-impact"><ShieldCheck size={18} /><span>{impact}</span></div>
       <fieldset disabled={busy} className={creating || action === "metadata" ? "ax-fields" : undefined}>
         {(creating || action === "metadata") && <>
           <label className={owner && creating ? "ax-wide" : undefined}>Full name<input name="name" required minLength={2} maxLength={120} defaultValue={item?.name} /></label>
@@ -132,10 +137,6 @@ export function AccessDialog({ task, scope, close, saved }: {
             {ADMIN_ASSIGNABLE_ROLES.filter(value => value !== item?.role).map(value =>
               <option value={value} key={value}>{roleName(value)}</option>)}
           </select></label>}
-        {role && <div className="ax-impact ax-wide" role="status">
-          <ShieldCheck size={17} /><div><strong>{roleName(role)} permissions</strong>
-            {ROLE_CAPABILITIES[role as keyof typeof ROLE_CAPABILITIES].join(" · ")}</div>
-        </div>}
         {action === "status" && <label>New status<select name="status" required value={status} onChange={event => setStatus(event.target.value)}>
           <option value="" disabled>Choose a status</option>
           {["active", "inactive", "suspended"].filter(value => value !== item?.account_status && !(value === "active" && item?.recovery_required))

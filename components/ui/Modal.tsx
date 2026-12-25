@@ -352,6 +352,8 @@ export interface ConfirmDialogProps {
   onConfirm: () => void | Promise<void>;
   title: string;
   message: string;
+  /** What the action changes, shown beside the question. */
+  aside?: ReactNode;
   confirmText?: string;
   cancelText?: string;
   variant?: "default" | "danger" | "warning";
@@ -366,6 +368,7 @@ export function ConfirmDialog({
   onConfirm,
   title,
   message,
+  aside,
   confirmText = "Confirm",
   cancelText = "Cancel",
   variant = "default",
@@ -393,6 +396,7 @@ export function ConfirmDialog({
       title={title}
       size="sm"
       portal={portal}
+      aside={aside}
       initialFocusRef={cancelRef as unknown as React.RefObject<HTMLElement>}
       footer={
         <div className="confirm-actions">
@@ -420,6 +424,8 @@ export interface PromptDialogProps {
   message?: string;
   /** What the decision is about, shown above the field. */
   summary?: ReactNode;
+  /** The live result beside the question, drawn from what is typed. */
+  aside?: (value: string) => ReactNode;
   variant?: "default" | "danger";
   label?: string;
   placeholder?: string;
@@ -450,6 +456,7 @@ function OpenPromptDialog({
   title,
   message,
   summary,
+  aside,
   variant = "default",
   label,
   placeholder,
@@ -492,6 +499,7 @@ function OpenPromptDialog({
       size="sm"
       portal={portal}
       className={className}
+      aside={aside?.(value)}
       initialFocusRef={inputRef}
       footer={
         <div className="prompt-actions">

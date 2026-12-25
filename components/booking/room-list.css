@@ -85,3 +85,13 @@
 
 .rooms-card.is-focused .rooms-photos{outline:3px solid var(--rm-pine);outline-offset:3px}
 .rooms-list+.several-rooms-link{margin-top:22px}
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .rooms-table [role="rowheader"]
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .rooms-price span,
+  .rooms-price strong small,
+  .rooms-same
+) { font-size: 16px; }

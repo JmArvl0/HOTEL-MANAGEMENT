@@ -3,4 +3,4 @@
 .cancel-rooms input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--cp-green, #047857); }
 .cancel-rooms input:focus-visible { outline: 2px solid var(--cp-green, #047857); outline-offset: 3px; }
 .cancel-rooms b { min-width: 48px; font: 500 24px/1 var(--font-display), Georgia, serif; font-variant-numeric: lining-nums; }
-.cancel-rooms p { margin: 10px 0 0; color: var(--cp-muted, #5b6472); font-size: 14px; }
+.cancel-rooms p { margin: 10px 0 0; color: var(--cp-muted, #5b6472); font-size: 16px; }

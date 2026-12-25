@@ -5,6 +5,7 @@ import { ArrowDown, ArrowDownWideNarrow, ArrowRight, ArrowUp, Baby, Bed, Calenda
   Droplets, GripVertical, Layers, Package, Plus, RefreshCw, Sparkles, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
+import { ModalRows } from "@/components/ui/modal-parts";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { useRecords } from "@/components/ui/use-records";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -248,6 +249,9 @@ export default function RequestTypesPanel() {
     <ToastStack controller={feedback} />
 
     {service && <Modal isOpen onClose={closeEdit} title={nameOf(service)} description={offered(service)} className="staff-task-dialog ax-dialog hs-dialog"
+      aside={<><h3>What guests see</h3><p className="modal-aside-value modal-aside-name">{nameOf(service)}</p>
+        <ModalRows rows={[["During a stay", service.active ? "Shown" : "Hidden"], ["At booking", !atBooking(service) ? "Not shown" : isOut(service) ? "No stock" : "Shown"], ["Handled by", serviceDepartments[service.department]], linked && ["In stock", String(linked.quantity)]]} />
+        <p>Guests see changes after you publish.</p></>}
       initialFocusRef={problem || isNewService(service.id) ? nameField : undefined} footer={<div className="staff-task-actions"><button className="btn btn-accent" onClick={closeEdit}>Done</button></div>}>
       <div className="hs-form">
         {isOut(service) && <p className="hs-note"><strong>{linked ? `${linked.name}: 0 in stock.` : "The linked stock item was not found."}</strong> {linked ? "It returns to booking by itself after stock is added." : "Choose another item below."}</p>}

@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { Truck } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { SideSlip } from "@/components/ui/modal-parts";
 import { QuantityStepper } from "@/components/manager/quantity-stepper";
 import { amount, canReceive, outstanding, plural, type ReceiptLine, type SupplyOrder } from "@/lib/supplies";
 import { formatPeso, HOTEL_TIME_ZONE } from "@/lib/format";
@@ -42,11 +43,18 @@ export function ReceiveDelivery({ order, onReceive, onClose }: { order: PoOrder;
     } finally { setBusy(false); }
   }
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Check in delivery" description={[orderDate(order) && `Ordered ${orderDate(order)}`, `order ${order.id.slice(0, 8)}`].filter(Boolean).join(", ")}
- className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
+ className="staff-task-dialog ax-dialog hs-dialog"
+    aside={<>
+      <h3>Going into stock</h3>
+      <SideSlip title="This delivery" sub={`Order ${order.id.slice(0, 8)}`} lines={lines.map(line => { const value = read(line); return {
+        label: line.name, note: value !== null && value < line.remaining ? `${amount(line.remaining - value)} stay open` : "All arrived", value: value === null ? "–" : `+${amount(value)}`, hot: value !== null && value < line.remaining }; })} />
+      <p>Missing items stay open for the next delivery.</p>
+    </>}
+    footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button>
       <button type="button" className="btn btn-accent" disabled={busy || wrong || !total} onClick={() => void save()}>{busy ? "Adding…" : "Add to stock"}</button></div>}>
     <div className="hs-form">
-      <p className="hs-note">Change a number if fewer arrived. Missing items stay open for the next delivery.</p>
+      <p className="hs-note">Change a number if fewer arrived.</p>
       {lines.map(line => { const value = read(line); return <div className="hp-got" key={line.itemId}><strong>{line.name}</strong>
         <small id={`got-${line.itemId}`}>{amount(line.remaining)} {line.unit} expected{value !== null && value < line.remaining && `, ${amount(line.remaining - value)} stay open`}</small>
         <QuantityStepper label={`${line.name} received`} value={got[line.itemId] ?? ""} max={line.remaining} step={1} disabled={busy} invalid={value === null} describedBy={`got-${line.itemId}`}

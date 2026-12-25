@@ -33,7 +33,7 @@ it("can start on another place", () => {
 it("sends a room and says when it is blocked", async () => {
   show("maintenance");
   type("Room number", "Room 305"); type("What is wrong?", "No light");
-  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("The room is not blocked.");
   fireEvent.click(screen.getByLabelText("High"));
   expect(screen.getByRole("status").textContent).toMatch(/^The room is blocked right away/);
   expect(screen.getByLabelText("Critical")).toBeTruthy();

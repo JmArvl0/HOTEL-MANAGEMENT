@@ -4,7 +4,7 @@
 // This form only shows it, records the guest's answer, and sends the choice back to be checked again.
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
 import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import {
@@ -117,23 +117,11 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
     : "Nothing will be charged for this time.";
   return <Modal isOpen onClose={busy ? () => {} : onClose} title={title}
     description={early ? "Let the guest into the room before the normal check-in time." : "Let the guest keep the room longer on the same day. For extra nights, use Extend stay."}
-    className="stay-time-dialog" footer={<div className="prompt-actions">
-      <button type="button" className="btn btn-soft" onClick={onClose} disabled={busy}>Cancel</button>
-      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>{busy ? "Saving…" : action}</button>
-    </div>}>
-    <div className="modal-stack">
-      {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
-      {!base && !error && <p role="status">Checking the hotel times…</p>}
-      {base && <>
-        {usable
-          ? <ModalAnswer label={`${stayTimeLength(usable.minutes ?? 0)} ${early ? "early" : "late"}, ${early ? "from" : "until"} ${clockLabel(time)}`} value={due ? pesoExact(usable.feeAmount) : "No fee"}>{feeText}</ModalAnswer>
-          : <ModalAnswer label={`Normal ${early ? "check-in" : "checkout"}`} value={clockLabel(base.standardTime)}>{formatStayDate(base.date)}, {base.roomNumber ? `Room ${base.roomNumber}` : "no room yet"}</ModalAnswer>}
-        <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
-          <input type="time" value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
-        </label>
-        {time && !quote && !error && <p role="status">Checking the room and fee…</p>}
-        {blocker && <ModalNote tone="bad" role="alert">{STAY_TIME_ERRORS[blocker] ?? "This time cannot be used. Choose another time."}</ModalNote>}
-        {usable && <ModalNote title={direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`} tone={direct ? "ok" : "warn"} role="status">The room is available.</ModalNote>}
+    className="stay-time-dialog" aside={<div className="modal-stack">
+      {!base ? <p role="status">{error ? "The hotel times could not be checked." : "Checking the hotel times…"}</p> : <>
+        <h3>{usable ? `${stayTimeLength(usable.minutes ?? 0)} ${early ? "early" : "late"}, ${early ? "from" : "until"} ${clockLabel(time)}` : `Normal ${early ? "check-in" : "checkout"}`}</h3>
+        <p className="modal-aside-value">{usable ? due ? pesoExact(usable.feeAmount) : "No fee" : clockLabel(base.standardTime)}</p>
+        <p>{usable ? feeText : <>{formatStayDate(base.date)}, {base.roomNumber ? `Room ${base.roomNumber}` : "no room yet"}</>}</p>
         <ModalRows rows={[
           usable && [`Normal ${early ? "check-in" : "checkout"}`, `${clockLabel(base.standardTime)}, ${formatStayDate(base.date)}`],
           usable && ["Room", base.roomNumber ?? "Not assigned"],
@@ -141,6 +129,20 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
             : base.frontDeskMinutes === 0 ? "None, so it goes to a Manager"
             : `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`],
         ]} />
+      </>}
+    </div>} footer={<div className="prompt-actions">
+      <button type="button" className="btn btn-soft" onClick={onClose} disabled={busy}>Cancel</button>
+      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>{busy ? "Saving…" : action}</button>
+    </div>}>
+    <div className="modal-stack">
+      {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
+      {base && <>
+        <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
+          <input type="time" value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
+        </label>
+        {time && !quote && !error && <p role="status">Checking the room and fee…</p>}
+        {blocker && <ModalNote tone="bad" role="alert">{STAY_TIME_ERRORS[blocker] ?? "This time cannot be used. Choose another time."}</ModalNote>}
+        {usable && <ModalNote title={direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`} tone={direct ? "ok" : "warn"} role="status">The room is available.</ModalNote>}
         {usable && <>
           {due && <fieldset className="stay-time-fee" disabled={busy}>
             <legend>What did the guest say about the {pesoExact(usable.feeAmount)} fee?</legend>

@@ -156,3 +156,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .ax .ax-views button { transition: color .14s ease, box-shadow .14s ease; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .ax-form, .ax-form fieldset, .ax-form label
+) { font-size: 16px; }

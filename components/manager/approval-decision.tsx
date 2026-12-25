@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer } from "@/components/ui/modal-parts";
+import { ModalAnswer, SideTicket } from "@/components/ui/modal-parts";
 import { cashMoney } from "@/lib/cash-shift-display";
 import type { ApprovalCommand, ApprovalRow, SaveApproval } from "@/lib/approval-workflow";
 import "./staff-task-dialog.css";
@@ -37,6 +37,12 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
     "financial-execute": "Apply the approved credit to this guest’s folio.",
   }[command];
   const amount = row.financials?.difference ?? row.extension?.additionalAmount ?? row.proposal.amount;
+  const outcome = ({
+    approve: ["Approved", "ok"], reject: ["Rejected", "bad"], "escalate-owner": ["With the Owner", "warn"],
+    "record-acceptance": ["Guest accepted", "ok"], execute: ["Applied", "ok"], "financial-execute": ["Credit applied", "ok"],
+  } as const)[command];
+  const change = command === "record-acceptance" ? "The charge goes on the guest’s folio." : command === "financial-execute" ? "The credit goes on the guest’s folio."
+    : row.type === "checkout_exception" ? "The room is released." : "The reservation is updated.";
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!valid || lock.current) return;
@@ -57,6 +63,11 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
   return <Modal isOpen className="staff-task-dialog ap-dialog" title={confirmation?.action ?? action}
     description={row.title + " · " + row.reference} onClose={onClose}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+    aside={<>
+      <h3>The request after this</h3>
+      <SideTicket to={row.title} level={outcome[0]} tone={outcome[1]} from={row.reference}
+        text={reason ? value : room ? value && `Room ${value}` : change} empty={reason ? "Your reason shows here" : "Enter the room"} />
+    </>}
     footer={<div className="staff-task-actions">
       <button type="button" disabled={busy} className="btn btn-secondary" onClick={onClose}>{blocked ? "Close" : "Cancel"}</button>
       <button type="submit" form={form} disabled={!valid} className="btn btn-primary">{busy ? "Saving…" : confirmation?.action ?? action}</button>

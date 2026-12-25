@@ -300,7 +300,7 @@
   .haven-modal-portal.customer-shell .dialog.guest-task-panel {
     animation: none;
   }
-  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content:not(.modal-has-aside) {
     display: flex; flex-direction: column;
     width: min(100%, var(--sheet-width, 680px)); max-width: 100%;
     margin: 0; height: auto; max-height: min(90dvh, 960px);
@@ -385,7 +385,7 @@
 }
 @media screen and (max-width: 700px) {
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body :is(input,select,textarea) { font-size: 16px; }
-  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content {
+  .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content:not(.modal-has-aside) {
     width: 100%; max-height: 92dvh;
   }
   .customer-shell .dialog.guest-task-panel .modal-body { padding: 16px; }

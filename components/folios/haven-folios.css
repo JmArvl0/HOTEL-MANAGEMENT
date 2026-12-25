@@ -47,7 +47,7 @@
 .staff-task-dialog .hs-form fieldset.hf-charges > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .staff-task-dialog .hs-form fieldset:is(.hf-kinds, .hf-charges) label { position: relative; margin: 0; border: 1px solid var(--task-line); border-radius: 13px; background: var(--task-paper); color: var(--task-fg); cursor: pointer; }
 .staff-task-dialog .hs-form fieldset.hf-kinds label { display: block; justify-items: stretch; min-height: 76px; padding: 13px 15px; text-align: start; }
-.staff-task-dialog .hs-form fieldset.hf-charges label { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 8px 15px; font-size: 14.5px; font-weight: 500; }
+.staff-task-dialog .hs-form fieldset.hf-charges label { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 8px 15px; font-size: 16px; font-weight: 500; }
 .hf-charges span { overflow-wrap: anywhere; }
 .hf-kinds strong { display: block; font-size: 14.5px; font-weight: 640; }
 .hf-kinds small { display: block; margin-top: 2px; font-size: 13px; font-weight: 450; line-height: 1.35; color: var(--task-muted); }
@@ -80,3 +80,16 @@
   .staff-task-dialog .hs-form fieldset.hf-kinds > div { grid-template-columns: 1fr; }
   .staff-task-dialog .hs-form fieldset.hf-kinds label { min-height: 62px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hf-after span,
+  .hf-bill small,
+  .hf-kinds small,
+  .hf-owed small
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hf-bill li,
+  .hf-kinds strong,
+  .hf-owed > span:first-child
+) { font-size: 16px; }

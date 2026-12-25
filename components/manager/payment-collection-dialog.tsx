@@ -9,6 +9,7 @@ import type { RecordItem, Role } from "@/lib/types";
 import type { BookingGroup } from "@/lib/booking-groups";
 import { roomCount, sumPesos } from "@/lib/group-booking";
 import { payableRooms } from "@/components/front-desk/rooms-booked-together";
+import { SideSlip } from "@/components/ui/modal-parts";
 import { DeskSheet, TenderIcon, deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
 import { ReceiptPaper } from "@/components/ui/receipt-paper";
 
@@ -108,6 +109,15 @@ function Collection({ reservation, role, suggestedAmount, onClose, onSaved, retu
     <DeskSheet title={receipt ? "Payment recorded" : overpayOnly ? "Accept overpayment" : "Collect payment"}
       description={`${reservation.guest_name ?? "Guest"}${group ? ` · ${roomCount(rooms.length)} · ${group.reference}` : `${reservation.room_number ? ` · Room ${reservation.room_number}` : ""} · ${reservation.confirmation_number ?? reservation.id}`}`}
       busy={busy} onClose={onClose}
+      aside={!receipt && <>
+        <h3>{group ? "The balance after this" : "The folio after this"}</h3>
+        <SideSlip title={String(reservation.guest_name ?? "Guest")} sub={group ? roomCount(rooms.length) : reservation.room_number ? `Room ${reservation.room_number}` : undefined}
+          lines={[
+            { label: balance === null ? "Balance unavailable" : group ? `Balance for ${roomCount(rooms.length)}` : "Folio balance", value: deskMoney(balance) },
+            { label: "Payment", note: methods[method], value: amount && !amountIssue ? `-${deskMoney(value)}` : "–", hot: true },
+          ]}
+          total={preview === null ? undefined : [preview < 0 ? "Additional folio credit" : "Remaining after payment", deskMoney(Math.abs(preview))]} />
+      </>}
       footer={<div className="desk-actions">
         {!receipt && <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button>}
         {receipt ? <button type="button" className="btn desk-primary" disabled={busy} onClick={onClose}>
@@ -131,7 +141,6 @@ function Collection({ reservation, role, suggestedAmount, onClose, onSaved, retu
         {error && <p ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
       </div> : <form id={formId} className="desk-payment" onSubmit={submit}>
         <fieldset disabled={busy}>
-          <div className="desk-outstanding">{balance === null ? "Balance unavailable" : group ? `Balance for ${roomCount(rooms.length)}` : "Folio balance"} <strong>{deskMoney(balance)}</strong></div>
           <fieldset className="desk-methods">
             <legend>Payment method</legend>
             <div>{Object.entries(methods).map(([value, name]) => (
@@ -151,10 +160,7 @@ function Collection({ reservation, role, suggestedAmount, onClose, onSaved, retu
             {!overpayOnly && balance !== null && balance > 0 && balance <= maximum &&
               <button type="button" onClick={() => { setAmount(balance.toFixed(2)); setError(""); }}>Pay in full</button>}
             <div className="desk-preview" id={`${formId}-preview`} aria-live="polite">
-              {amountIssue ? <p role="alert">{amountIssue}</p> : preview !== null && <>
-                {preview < 0 ? "Additional folio credit" : "Remaining after payment"}
-                <strong>{deskMoney(Math.abs(preview))}</strong>
-              </>}
+              {amountIssue && <p role="alert">{amountIssue}</p>}
             </div>
           </div>
           {method !== "cash" && <label>Transaction reference

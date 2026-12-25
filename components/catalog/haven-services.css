@@ -158,3 +158,12 @@ html:not(.theme-light) .hs .hs-phone { border-color: #33435f; }
   .hs .toast-stack .toast-card :is(.toast-action, .toast-dismiss) { min-width: 44px; min-height: 44px; }
   .hs-form .hs-field > :is(input, select) { font-size: 16px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hs-form .hs-field,
+  .hs-form small
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hs-form
+) { font-size: 16px; }

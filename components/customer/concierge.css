@@ -6,7 +6,7 @@
 .concierge-desk button { cursor: pointer; }
 .concierge-desk button:disabled { cursor: default; opacity: .5; }
 .concierge-desk svg { flex: none; }
-.concierge-desk small { display: block; font-size: 13px; line-height: 1.4; color: var(--cp-muted); }
+.concierge-desk small { display: block; font-size: 15px; line-height: 1.4; color: var(--cp-muted); }
 .concierge-desk strong { font-weight: 620; }
 .concierge-desk :is(button, a, input, textarea):focus-visible { outline: 2px solid var(--cp-gold); outline-offset: 2px; }
 .concierge-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -14,8 +14,8 @@
 .concierge-top { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 20px; border-bottom: 1px solid var(--cp-line-soft); }
 .concierge-top > div { flex: 1; min-width: 0; }
 .customer-shell .concierge-top h2 { font: 500 21px/1.25 var(--font-display); color: var(--cp-text); }
-.concierge-top p { font-size: 13px; color: var(--cp-muted); }
-.concierge-person { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--cp-line); border-radius: 8px; background: var(--cp-panel); font-size: 14px !important; font-weight: 600 !important; white-space: nowrap; }
+.concierge-top p { font-size: 15px; color: var(--cp-muted); }
+.concierge-person { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 1px solid var(--cp-line); border-radius: 8px; background: var(--cp-panel); font-size: 16px !important; font-weight: 600 !important; white-space: nowrap; }
 .concierge-person[aria-expanded=true] { background: var(--cp-panel-2); }
 .concierge-close { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; }
 .concierge-person-box { padding: 14px 20px 16px; border-bottom: 1px solid var(--cp-line-soft); background: var(--cp-panel-2); }
@@ -24,7 +24,7 @@
 .concierge-ways :is(a, button) { display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 8px 14px; border: 0; background: none; color: var(--cp-text); text-align: start; text-decoration: none; }
 .concierge-ways > * + * { border-top: 1px solid var(--cp-line-soft) !important; }
 .concierge-ways svg { color: var(--cp-gold); }
-.concierge-ways :is(strong, small) { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.concierge-ways :is(strong, small) { display: block; font-size: 16px; overflow-wrap: anywhere; }
 .concierge-ways :is(a, button):focus-visible { outline-offset: -3px; }
 .concierge-ways :is(a, button):hover, .concierge-needs button:hover:not(:disabled), .concierge-stay:hover { background: var(--cp-panel-2); }
 
@@ -32,12 +32,12 @@
 .concierge-sent > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 20px; border: 0; background: none; text-align: start; }
 .concierge-sent > button > span { flex: 1; min-width: 0; }
 .concierge-sent > button > svg:first-child { color: var(--st-pos-fg); }
-.concierge-sent :is(strong) { display: block; font-size: 14px; line-height: 1.4; }
+.concierge-sent :is(strong) { display: block; font-size: 16px; line-height: 1.4; }
 .concierge-sent small { color: var(--cp-text); }
 .concierge-sent [aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
 .concierge-sent li { display: flex; align-items: center; gap: 12px; padding: 6px 14px 6px 49px; border-top: 1px solid var(--cp-line-soft); }
 .concierge-sent li > span { flex: 1; min-width: 0; }
-.concierge-sent li button { min-height: 44px; padding: 0 8px; border: 0; background: none; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+.concierge-sent li button { min-height: 44px; padding: 0 8px; border: 0; background: none; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 
 .concierge-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px; scrollbar-width: thin; }
 .concierge-hello { font: 500 25px/1.25 var(--font-display); letter-spacing: -.01em; margin-bottom: 16px !important; }
@@ -53,7 +53,7 @@
 .concierge-needs button:nth-child(n+3) { border-top: 1px solid var(--cp-line-soft); }
 .concierge-needs button:focus-visible { outline-offset: -3px; }
 .concierge-needs svg { color: var(--cp-gold); }
-.concierge-needs strong { display: block; font-size: 14.5px; line-height: 1.35; }
+.concierge-needs strong { display: block; font-size: 16px; line-height: 1.35; }
 
 .concierge-turns { display: grid; gap: 14px; }
 .concierge-turns:not(:empty) { margin-top: 24px; }
@@ -75,17 +75,17 @@
 .concierge-info:has(.concierge-ways), .concierge-info:has(.concierge-places) { padding: 0; }
 .concierge-info .concierge-ways { border: 0; }
 .concierge-big { font: 500 27px/1.2 var(--font-display); margin-bottom: 6px !important; }
-.concierge-do { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 13px; padding: 0 15px; border: 1px solid var(--cp-line); border-radius: 8px; background: none; color: var(--cp-text) !important; font-size: 14px !important; font-weight: 600 !important; text-decoration: none; }
+.concierge-do { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 13px; padding: 0 15px; border: 1px solid var(--cp-line); border-radius: 8px; background: none; color: var(--cp-text) !important; font-size: 16px !important; font-weight: 600 !important; text-decoration: none; }
 .concierge-do:hover { background: var(--cp-panel-2); }
 .concierge-info ol { counter-reset: step; display: grid; gap: 11px; }
 .concierge-info ol li { counter-increment: step; position: relative; padding-left: 36px; }
-.concierge-info ol li::before { content: counter(step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--cp-line); border-radius: 50%; font-size: 13px; font-weight: 600; color: var(--cp-gold); }
+.concierge-info ol li::before { content: counter(step); position: absolute; left: 0; top: -1px; display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--cp-line); border-radius: 50%; font-size: 15px; font-weight: 600; color: var(--cp-gold); }
 .concierge-places li { display: flex; align-items: center; gap: 12px; padding: 11px 15px; }
 .concierge-places li + li { border-top: 1px solid var(--cp-line-soft); }
 .concierge-places svg { color: var(--cp-gold); }
 .concierge-places span { flex: 1; min-width: 0; }
-.concierge-places strong { display: block; font-size: 14.5px; line-height: 1.35; }
-.concierge-places b { font-size: 13px; font-weight: 500; white-space: nowrap; }
+.concierge-places strong { display: block; font-size: 16px; line-height: 1.35; }
+.concierge-places b { font-size: 15px; font-weight: 500; white-space: nowrap; }
 
 /* The ticket: a stub on top, details below the fold. */
 .concierge-ticket { border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-panel); }
@@ -99,20 +99,20 @@
 .concierge-ticket[data-status] { background: var(--st-pos-bg); border-color: var(--st-pos-bd); }
 .concierge-ticket[data-status] header > span { color: var(--st-pos-fg); background: var(--cp-panel); }
 .concierge-ticket[data-status] small { color: var(--cp-text); }
-.concierge-ticket[data-status] > p { padding: 0 14px 13px 64px; font-size: 14px; }
+.concierge-ticket[data-status] > p { padding: 0 14px 13px 64px; font-size: 16px; }
 .concierge-ticket[data-status=withdrawn] { background: var(--cp-panel-2); border-color: var(--cp-line); }
 .concierge-ticket[data-status=withdrawn] header > span { color: var(--cp-muted); }
 .concierge-count { display: flex; align-items: center; border: 1px solid var(--cp-line); border-radius: 9px; }
 .concierge-count button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: none; }
 .concierge-count output { min-width: 20px; text-align: center; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
-.concierge-ticket :is(legend, label) { padding: 0; font-size: 14px; font-weight: 600; color: var(--cp-text); }
+.concierge-ticket :is(legend, label) { padding: 0; font-size: 16px; font-weight: 600; color: var(--cp-text); }
 .concierge-ticket fieldset > div { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 7px; }
-.concierge-ticket fieldset button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border: 1px solid var(--cp-line); border-radius: 8px; background: none; font-size: 14px; font-weight: 550; }
+.concierge-ticket fieldset button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; border: 1px solid var(--cp-line); border-radius: 8px; background: none; font-size: 16px; font-weight: 550; }
 .concierge-ticket fieldset button[aria-pressed=true] { border-color: var(--cp-text); box-shadow: inset 0 0 0 1px var(--cp-text); background: var(--cp-panel-2); }
 .concierge-ticket label { display: grid; gap: 7px; }
 .customer-shell .concierge-ticket :is(textarea, input) { width: 100%; min-width: 0; min-height: 44px; margin: 0; padding: 10px 12px; border: 1px solid var(--cp-line); border-radius: 8px; background: var(--cp-panel); color: var(--cp-text); font: 400 15px/1.45 var(--font-sans); resize: vertical; }
 .concierge-ticket fieldset input { margin-top: 8px !important; }
-.concierge-alert { font-size: 14px; color: var(--cp-danger); }
+.concierge-alert { font-size: 16px; color: var(--cp-danger); }
 .concierge-send { min-height: 48px; border: 0; border-radius: 8px; background: var(--cp-text); color: var(--cp-panel) !important; font-weight: 620 !important; }
 
 .concierge-bottom { padding: 12px 20px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--cp-line-soft); background: var(--cp-panel); }
@@ -122,7 +122,7 @@
 .concierge-bottom input::placeholder { color: var(--cp-muted); opacity: 1; }
 .concierge-bottom button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 9px; background: var(--cp-text); color: var(--cp-panel) !important; }
 .concierge-bottom button:disabled { background: var(--cp-panel-2); color: var(--cp-muted) !important; opacity: 1; }
-.concierge-bottom > p { margin-top: 8px; font-size: 12.5px; line-height: 1.4; color: var(--cp-muted); }
+.concierge-bottom > p { margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--cp-muted); }
 
 /* Wide screens: the page makes room, so the stay stays readable beside the conversation. */
 @media (min-width: 1200px) { .customer-shell:has(.concierge-desk) .customer-content { padding-right: 432px; } }
@@ -140,3 +140,16 @@
 @media (max-width: 350px) { .concierge-needs button { flex-direction: column; align-items: flex-start; gap: 5px; } .concierge-ticket header { flex-wrap: wrap; } .concierge-count { width: 100%; justify-content: space-between; } }
 @media (prefers-reduced-motion: reduce) { .concierge-desk, .concierge-turn { animation: none !important; } }
 @media print { .customer-shell .concierge-desk { display: none; } }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .concierge-bottom > p,
+  .concierge-desk small,
+  .concierge-top p
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .concierge-needs strong,
+  .concierge-person,
+  .concierge-ticket :is(legend, label),
+  .concierge-ticket fieldset button
+) { font-size: 16px; }

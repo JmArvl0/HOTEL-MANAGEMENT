@@ -9,3 +9,12 @@
 .room-nights ul { margin: 0; padding: 0 0 6px; list-style: none; }
 .room-nights li { display: flex; justify-content: space-between; gap: 16px; padding-block: 10px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
 .room-nights b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .room-nights p,
+  .room-nights small
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .room-nights
+) { font-size: 16px; }

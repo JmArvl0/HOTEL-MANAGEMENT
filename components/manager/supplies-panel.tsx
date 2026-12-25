@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { ChevronRight, ClipboardPen, Hammer, ListChecks, PackageMinus, PenLine, RefreshCw, ScanSearch, Truck, UserRound, type LucideIcon } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
+import { ModalRows } from "@/components/ui/modal-parts";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { useRecords } from "@/components/ui/use-records";
 import PurchaseOrderList, { orderItems, ReceiveDelivery, type PoOrder, type PoVendor, type ReceiveOrder } from "@/components/manager/inventory-replenishment-panel";
@@ -200,11 +201,14 @@ function SupplyDialog({ item, canRecord, lasts, due, movements, save, reload, on
   }
 
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={item.name} description={[item.category, due].filter(Boolean).join(". ")} className="staff-task-dialog ax-dialog hs-dialog"
+    aside={<div className="modal-stack" aria-live="polite">
+      <h3>{canRecord && after !== null && after !== item.quantity ? "After this" : "On the shelf"}</h3>
+      <p className="modal-aside-value" data-tone={after !== null && after < 0 ? "warn" : undefined}>{after !== null && after < 0 ? "Not enough" : amount(canRecord && after !== null ? after : item.quantity)}</p>
+      <p data-tone={after !== null && after >= 0 ? after <= item.reorder_point ? "warn" : "ok" : undefined}>{item.unit}{after !== null && after >= 0 && (after <= item.reorder_point ? ", at or below minimum" : ", above minimum")}</p>
+      <ModalRows rows={[["On the shelf now", `${amount(item.quantity)} ${item.unit}`], ["Minimum", amount(item.reorder_point)], ["Expected to last", lasts]]} />
+    </div>}
     footer={canRecord ? <div className="staff-task-actions hp-foot"><p>Saved with your name</p><button type="submit" form="hp-form" className="btn btn-accent" disabled={busy || moved}>{busy ? "Saving…" : using ? "Record use" : "Save count"}</button></div> : undefined}>
     <form id="hp-form" className="hs-form hp-form" onSubmit={event => void submit(event)} noValidate>
-      <div className="hp-now"><span><small>On the shelf</small><b>{amount(item.quantity)}</b><small>{item.unit}, minimum {amount(item.reorder_point)}</small></span>
-        {canRecord && after !== null && after !== item.quantity ? <span aria-live="polite"><small>After this</small><b data-bad={after < 0 || undefined}>{after < 0 ? "Not enough" : amount(after)}</b><small>{after < 0 ? "" : after <= item.reorder_point ? "At or below minimum" : "Above minimum"}</small></span>
-          : <span><small>Expected to last</small><b className="hp-words">{lasts}</b></span>}</div>
       {canRecord ? <>
         <div className="hp-kind" role="group" aria-label="What to record">{(["issue", "count"] as const).map(key => <button key={key} type="button" disabled={busy} aria-pressed={kind === key} onClick={() => choose(key)}>{key === "issue" ? <PackageMinus size={17} aria-hidden /> : <ClipboardPen size={17} aria-hidden />}{key === "issue" ? "Use supplies" : "Correct count"}</button>)}</div>
         <div className="hs-field"><span>{using ? "How many are you taking?" : "How many are on the shelf?"}</span>

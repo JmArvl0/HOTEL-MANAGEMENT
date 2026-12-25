@@ -138,10 +138,10 @@ export function TransportationRequestList({ requests, progress = {}, hotel = nul
         isOpen={!!confirming}
         onClose={() => setConfirming(null)}
         onConfirm={() => confirming ? cancel(confirming) : undefined}
-        title="Cancel Transportation Request"
-        message="Cancel this ride request? Your hotel reservation stays confirmed."
-        confirmText="Yes, cancel"
-        cancelText="Keep request"
+        title="Cancel this ride?"
+        message="Your hotel reservation stays confirmed."
+        confirmText="Cancel ride"
+        cancelText="Keep ride"
         variant="danger"
         loading={busy === confirming?.id}
       />

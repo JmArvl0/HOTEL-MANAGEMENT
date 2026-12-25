@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { SideTicket } from "@/components/ui/modal-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { namesRoom } from "@/lib/repairs";
@@ -46,7 +47,14 @@ export function ReportProblemDialog({ role, start = "room", onClose, onSaved }: 
   const pick = (label: string, choices: readonly (readonly [string, string])[], value: string, set: (value: string) => void) => <fieldset className="hs-field hr-pick" disabled={busy}><legend>{label}</legend><div>{choices.map(([key, title]) =>
     <label key={key}><input type="radio" name={`rp-${label}`} checked={value === key} onChange={() => set(key)} />{title}</label>)}</div></fieldset>;
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Report a problem" className="staff-task-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions">
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title="Report a problem" className="staff-task-dialog ax-dialog hs-dialog"
+    aside={<>
+      <h3>What Maintenance will see</h3>
+      <SideTicket to="Maintenance" level={levels.find(([key]) => key === level)?.[1] ?? level} tone={["urgent", "critical"].includes(level) ? "bad" : level === "high" ? "warn" : "ok"}
+        text={text.trim()} empty="Write what is wrong" from={(inRoom ? number && `Room ${number}` : name) || "No place yet"} />
+      <p role="status" data-tone={["high", "urgent", "critical"].includes(level) ? "warn" : undefined}>{!["high", "urgent", "critical"].includes(level) ? inRoom ? "The room is not blocked." : "It joins the Maintenance list." : inRoom ? "The room is blocked right away, until Maintenance fixes it or says it can be used." : "Maintenance sees this as serious. It does not block any room."}</p>
+    </>}
+    footer={<div className="staff-task-actions">
     <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="rp-form" className="btn btn-accent" disabled={busy}>{busy ? "Sending…" : "Send to Maintenance"}</button></div>}>
     <form id="rp-form" ref={form} className="hs-form hr-form" noValidate onSubmit={event => void submit(event)}>
       {pick("Where is it?", [["room", "A room"], ["place", "Another place"]], where, value => { setWhere(value as "room" | "place"); setTried(false); setError(""); })}
@@ -58,7 +66,6 @@ export function ReportProblemDialog({ role, start = "room", onClose, onSaved }: 
         {tried && badText && <span id="rp-text-error" role="alert">{badText}</span>}</label>
       {pick("What kind?", KINDS, kind, setKind)}
       {pick("Priority", levels, level, setLevel)}
-      {["high", "urgent", "critical"].includes(level) && <p className="hs-note" role="status">{inRoom ? "The room is blocked right away, until Maintenance fixes it or says it can be used." : "Maintenance sees this as serious. It does not block any room."}</p>}
       {error && <p className="hs-note hr-error" role="alert">{error}</p>}
     </form></Modal>;
 }

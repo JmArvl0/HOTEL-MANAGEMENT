@@ -178,3 +178,8 @@
   .dr-workspace[data-print] :is(.dr-highlights,.dr-cash) { border: 1px solid #aaa; }
   .dr-workspace[data-print] * { color: #141414 !important; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .dr-lines legend
+) { font-size: 16px; }

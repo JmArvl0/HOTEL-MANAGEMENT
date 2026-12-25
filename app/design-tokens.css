@@ -626,10 +626,10 @@
   --card-gap: var(--space-4);
 
   /* -- Modal -- */
-  --modal-max-width-sm: 400px;
-  --modal-max-width-md: 560px;
-  --modal-max-width-lg: 720px;
-  --modal-max-width-xl: 960px;
+  --modal-max-width-sm: 600px;
+  --modal-max-width-md: 640px;
+  --modal-max-width-lg: 820px;
+  --modal-max-width-xl: 1100px;
   --modal-max-width-full: 95vw;
   --modal-padding: var(--space-6);
 

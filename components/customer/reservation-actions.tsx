@@ -9,7 +9,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, MessageSquareText } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { HavenSelect } from "@/components/ui/haven-select";
+import { ModalChange, ModalRows, ModalTiles, SideSlip } from "@/components/ui/modal-parts";
+import { calculateNights } from "@/lib/booking";
 import { CancelReservation, type CancelGroup } from "@/components/customer/cancel-reservation";
 import { formatPeso, formatStayDate } from "@/lib/format";
 import { useCustomerToast } from "@/components/customer/customer-toast";
@@ -60,6 +61,8 @@ export function ReservationActions({
   const [dateNote, setDateNote] = useState("");
   // Set while the guest checks the new price; null while they choose dates and a room.
   const [quote, setQuote] = useState<ChangeQuote | null>(null);
+  // The price beside the form, for the exact choice it was worked out for.
+  const [preview, setPreview] = useState<{ for: string; quote?: ChangeQuote; note?: string } | null>(null);
   const quoteHeading = useRef<HTMLHeadingElement>(null);
   const submitting = useRef(false);
   const idempotencyKey = useRef("");
@@ -74,6 +77,7 @@ export function ReservationActions({
     setOptionsNote("");
     setDateNote("");
     setQuote(null);
+    setPreview(null);
     idempotencyKey.current = crypto.randomUUID();
     setChangeOpen(true);
   }
@@ -115,15 +119,36 @@ export function ReservationActions({
     return () => window.clearTimeout(timer);
   }, [changeOpen, id, newCheckIn, newCheckOut, roomType, newRoomType]);
 
+  const changeUrl = `/api/account/reservations/${id}/change-request`;
+  const quoteUrl = `${changeUrl}?${new URLSearchParams({ checkIn: newCheckIn, checkOut: newCheckOut, roomType: newRoomType })}`;
+  const changed = newCheckIn !== checkIn || newCheckOut !== checkOut || newRoomType !== roomType;
+  const datesFit = Boolean(newCheckIn && newCheckOut) && newCheckOut > newCheckIn;
+  const canPrice = changed && datesFit && !(dateNote && newRoomType === roomType);
+
+  // Show the new price while the guest chooses. The review still asks for it again before anything is sent.
+  useEffect(() => {
+    if (!changeOpen || !canPrice) return;
+    let active = true;
+    const failed = "We couldn't work out the new price. Please try again.";
+    const timer = window.setTimeout(() => {
+      fetchPublic(quoteUrl, { cache: "no-store" })
+        .then(async (response) => {
+          const body = await readResponse(response);
+          if (!active) return;
+          const data = response.ok && typeof body?.data?.total === "number" ? body.data as ChangeQuote : undefined;
+          setPreview({ for: quoteUrl, quote: data, note: data ? undefined : userMessage(body?.error, failed) });
+        })
+        .catch(() => { if (active) setPreview({ for: quoteUrl, note: failed }); });
+    }, 400);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [changeOpen, canPrice, quoteUrl]);
+
   useEffect(() => { if (quote) quoteHeading.current?.focus(); }, [quote]);
 
   if (!["pending", "confirmed"].includes(status)) return null;
 
-  const changeUrl = `/api/account/reservations/${id}/change-request`;
-
   async function loadQuote() {
-    const query = new URLSearchParams({ checkIn: newCheckIn, checkOut: newCheckOut, roomType: newRoomType });
-    const response = await fetchPublic(`${changeUrl}?${query}`, { cache: "no-store" });
+    const response = await fetchPublic(quoteUrl, { cache: "no-store" });
     const body = await readResponse(response);
     if (response.ok) setQuote(body.data);
     else { setQuote(null); setError(userMessage(body.error, "We couldn't work out the new price. Please try again.")); }
@@ -214,13 +239,28 @@ export function ReservationActions({
 
   const roomTypeOptions = (roomOptions ?? [{ name: roomType, availableUnits: 0 }]).map((option) => ({
     value: option.name,
-    label:
-      option.name === roomType
-        ? "Keep current room type"
-        : option.availableUnits === 1
-          ? `${option.name} — 1 available`
-          : `${option.name} — ${option.availableUnits} available`,
+    label: option.name,
+    hint: option.name === roomType ? "Your room type now" : `${option.availableUnits} available`,
   }));
+  const live = canPrice && preview?.for === quoteUrl ? preview : null;
+  const price = quote ?? live?.quote;
+  const nights = datesFit ? calculateNights(newCheckIn, newCheckOut) : 0;
+  const stayAfter = <>
+    <h3>{changed ? "Your stay after this" : "Your stay now"}</h3>
+    <SideSlip title={newRoomType} sub={datesFit ? `${formatStayDate(newCheckIn)} – ${formatStayDate(newCheckOut)}` : "Choose your dates"}
+      lines={[
+        { label: "Nights", value: nights || "–" },
+        ...(price ? [
+          { label: "Current total", value: formatPeso(price.currentTotal) },
+          { label: "Difference", hot: true, value: price.difference === 0 ? "No change" : `${formatPeso(Math.abs(price.difference))} ${price.difference > 0 ? "more" : "less"}` },
+        ] : []),
+      ]}
+      total={price ? ["New total", formatPeso(price.total)] : canPrice && !live ? ["New total", "Checking…"] : undefined} />
+    <p role="status" data-tone={live?.note && !quote ? "warn" : undefined}>{quote ? "Nothing has changed yet."
+      : live?.note ?? (!changed ? "Change a date or room type to see the new price."
+        : !datesFit ? "Check-out must be after check-in."
+        : live?.quote?.requiresReview ? "The hotel will review this change." : "")}</p>
+  </>;
   const hasAlternatives = roomOptions !== null && roomOptions.some((option) => option.name !== roomType);
 
   return (
@@ -241,11 +281,13 @@ export function ReservationActions({
       <Modal
         isOpen={changeOpen}
         onClose={() => setChangeOpen(false)}
-        className="customer-change-dialog guest-task-panel"
+        className="customer-change-dialog"
         title={quote ? "Check your change" : "Change your reservation"}
         description={quote ? "Nothing has changed yet." : "Choose new dates or another room type. You'll see the new price before anything changes."}
         size="md"
-        footer={
+        aside={stayAfter}
+        footer={<>
+          {price && <p className="modal-brief" aria-hidden="true">{`New total ${formatPeso(price.total)}`}</p>}
           <div className="prompt-actions">
             <button type="button" className="btn btn-soft" disabled={busy} onClick={() => { if (quote) { setQuote(null); setError(""); } else setChangeOpen(false); }}>
               {quote ? "Back" : "Close"}
@@ -255,23 +297,17 @@ export function ReservationActions({
                 : busy ? "Sending…" : quote.requiresReview ? "Send request" : "Confirm change"}
             </button>
           </div>
-        }
+        </>}
       >
         {quote ? <section className="change-quote" aria-labelledby="change-quote-title">
           <h3 id="change-quote-title" ref={quoteHeading} tabIndex={-1}>
             {quote.requiresReview ? "The hotel will review this change" : "This change happens as soon as you confirm"}
           </h3>
-          <dl>
-            {(newCheckIn !== checkIn || newCheckOut !== checkOut) && <div><dt>Dates</dt><dd>
-              <span>{formatStayDate(checkIn)} – {formatStayDate(checkOut)}</span>
-              <strong>{formatStayDate(newCheckIn)} – {formatStayDate(newCheckOut)}</strong>
-            </dd></div>}
-            {newRoomType !== roomType && <div><dt>Room type</dt><dd><span>{roomType}</span><strong>{newRoomType}</strong></dd></div>}
-            <div><dt>Current total</dt><dd>{formatPeso(quote.currentTotal)}</dd></div>
-            <div><dt>New total</dt><dd><strong>{formatPeso(quote.total)}</strong></dd></div>
-            <div><dt>Difference</dt><dd><strong>{quote.difference === 0 ? "No change"
-              : `${formatPeso(Math.abs(quote.difference))} ${quote.difference > 0 ? "more" : "less"}`}</strong></dd></div>
-          </dl>
+          {(newCheckIn !== checkIn || newCheckOut !== checkOut) && <ModalChange
+            before={{ label: "Dates now", value: `${formatStayDate(checkIn)} – ${formatStayDate(checkOut)}` }}
+            after={{ label: "New dates", value: `${formatStayDate(newCheckIn)} – ${formatStayDate(newCheckOut)}` }} />}
+          {newRoomType !== roomType && <ModalChange before={{ label: "Room type now", value: roomType }} after={{ label: "New room type", value: newRoomType }} />}
+          <ModalRows rows={[["Your reason", reason.trim()]]} />
           <p>{quote.requiresReview
             ? "Your booking stays the same until the hotel approves. We'll notify you of the answer."
             : "Payments you already made stay on your booking, and your balance will follow the new total."}</p>
@@ -280,6 +316,7 @@ export function ReservationActions({
           <p className="change-stay-summary">
             Current stay: {formatStayDate(checkIn)} – {formatStayDate(checkOut)} · {roomType}
           </p>
+          <div className="change-dates">
           <div className="prompt-field">
             <label htmlFor="change-checkin" className="prompt-label">New check-in <span aria-hidden="true">*</span></label>
             <input
@@ -301,19 +338,12 @@ export function ReservationActions({
               onChange={(e) => { setNewCheckOut(e.target.value); setDateNote(""); }}
             />
           </div>
+          </div>
           {dateNote && <p className="change-rule-note" role="status">
             <strong>{roomType}:</strong> {dateNote} {hasAlternatives ? "Choose other dates or another room type." : "Choose other dates."}
           </p>}
           <div className="prompt-field">
-            <label htmlFor="change-roomtype" className="prompt-label">Room type</label>
-            <HavenSelect
-              id="change-roomtype"
-              ariaLabel="Room type"
-              value={newRoomType}
-              onChange={setNewRoomType}
-              options={roomTypeOptions}
-              disabled={roomOptions === null && optionsNote === ""}
-            />
+            <ModalTiles legend="Room type" options={roomTypeOptions} value={newRoomType} onChange={setNewRoomType} disabled={roomOptions === null && optionsNote === ""} />
             {optionsNote ? (
               <small className="change-field-note">{optionsNote}</small>
             ) : roomOptions === null ? (

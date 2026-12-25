@@ -109,7 +109,7 @@ describe("Operational handover", () => {
     flags.writeError = true;
     show({ initialSource: { type: "cash_shift", id: "CS-12", summary: "Count slipped" } });
     const form = within(await screen.findByRole("dialog"));
-    expect(form.getByText("CS-12")).toBeTruthy();
+    expect(form.getAllByText("CS-12")).toHaveLength(2); // the form, and what the next shift will see
     const recipient = form.getByRole("combobox", { name: "Who should do it?" });
     fireEvent.change(recipient, { target: { value: "Ben" } });
     fireEvent.keyDown(recipient, { key: "ArrowDown" });

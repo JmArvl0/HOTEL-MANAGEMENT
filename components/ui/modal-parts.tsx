@@ -79,3 +79,41 @@ export function ModalChange({ before, after }: { before: ModalSide; after: Modal
   </div>)}</dl>;
 }
 type ModalSide = { label: string; value: ReactNode; text?: ReactNode };
+
+type Tone = "ok" | "warn" | "bad";
+
+/** The side of a dialog shows the thing being changed, as it will be. These are those things. */
+
+/** A bill. The `hot` line is the one this dialog adds. */
+export function SideSlip({ title, sub, lines, total }: {
+  title: ReactNode; sub?: ReactNode; lines: { label: ReactNode; note?: ReactNode; value: ReactNode; hot?: boolean }[]; total?: ModalRow;
+}) {
+  return <div className="side-slip"><strong>{title}</strong>{sub && <small>{sub}</small>}
+    <dl>{lines.map((line, index) => <div key={index} data-hot={line.hot || undefined}><dt>{line.label}{line.note && <small>{line.note}</small>}</dt><dd>{line.value}</dd></div>)}
+      {total && <div className="side-slip-total"><dt>{total[0]}</dt><dd>{total[1]}</dd></div>}</dl>
+  </div>;
+}
+
+/** A room door, or the key card given to a guest. */
+export function SideRoom({ room, top, line, status, tone, card }: {
+  room: ReactNode; top?: ReactNode; line?: ReactNode; status?: ReactNode; tone?: Tone; card?: boolean;
+}) {
+  return <div className="side-room" data-card={card || undefined}>{top && <span>{top}</span>}<b>{room || "?"}</b>{line && <span>{line}</span>}
+    {status && <em data-tone={tone}>{status}</em>}</div>;
+}
+
+/** The slip a team receives. */
+export function SideTicket({ to, level, tone, text, empty, from }: { to: ReactNode; level?: ReactNode; tone?: Tone; text?: string; empty: string; from?: ReactNode }) {
+  return <div className="side-ticket"><p className="side-ticket-to"><strong>{to}</strong>{level && <span data-tone={tone}>{level}</span>}</p>
+    <p className="side-ticket-text" data-empty={!text?.trim() || undefined}>{text?.trim() || empty}</p>{from && <small>{from}</small>}</div>;
+}
+
+/** The shared cash drawer. */
+export function SideDrawer({ label, value }: { label: ReactNode; value: ReactNode }) {
+  return <div className="side-drawer"><p>{label}</p><p className="modal-aside-value">{value}</p><div aria-hidden="true"><i /><i /><i /><i /><i /></div></div>;
+}
+
+/** Where a ride starts and ends. */
+export function SideRoute({ stops }: { stops: { place: ReactNode; note?: ReactNode }[] }) {
+  return <ol className="side-route">{stops.map((stop, index) => <li key={index}><strong>{stop.place}</strong>{stop.note && <small>{stop.note}</small>}</li>)}</ol>;
+}

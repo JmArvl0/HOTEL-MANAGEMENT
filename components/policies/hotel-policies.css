@@ -163,3 +163,8 @@
 .policy-more dd { font-weight: 590; overflow-wrap: anywhere; }
 .policy-review > [role=alert] { margin: 0; font-weight: 600; color: var(--task-red); }
 @container staff-inbox (max-width: 600px) { .policy .policy-more { padding: 0 16px; } }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .policy-review :is(th, td)
+) { font-size: 16px; }

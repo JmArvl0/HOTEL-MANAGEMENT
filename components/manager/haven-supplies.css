@@ -171,3 +171,11 @@ html:not(.theme-light) .hp-now { background: #1b2a47; }
   .hp-foot p { flex: 1 0 100%; }
   .staff-task-dialog .hp-foot .btn { flex: 1; min-height: 48px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .hp-foot p
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .hp-history h3
+) { font-size: 16px; }

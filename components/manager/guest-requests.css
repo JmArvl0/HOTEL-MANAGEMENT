@@ -166,7 +166,7 @@ html:not(.theme-light) :is(.rq-workspace,.rq-stock) { --blue: #9bc5ff; --green: 
 .rq-preview > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px; padding: 10px 0; overflow-wrap: anywhere; }
 .rq-preview > div + div { border-top: 1px solid var(--rule); }
 .rq-preview span { color: var(--secondary); font-size: 13px; }
-.desk-sheet .rq-effect { color: var(--secondary); font-size: 14px; line-height: 1.5; margin: 0; }
+.desk-sheet .modal-body .rq-effect { color: var(--secondary); font-size: 14px; line-height: 1.5; margin: 0; }
 @media (hover:hover) {
   .rq-workspace .rq-row:hover:not([aria-pressed=true]), .rq-workspace :is(.rq-button:not(.rq-primary),.rq-icon):hover:not(:disabled) { background: var(--quiet); border-color: var(--rule); }
   .rq-workspace .rq-primary:hover:not(:disabled) { background: color-mix(in srgb,var(--fg) 88%,var(--paper)); }
@@ -238,3 +238,16 @@ html:not(.theme-light) :is(.rq-workspace,.rq-stock) { --blue: #9bc5ff; --green: 
   .rq-workspace .rq-controls .haven-filter-badges { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
   .rq-workspace .rq-controls .haven-filter-badge:last-child:nth-child(odd) { grid-column: 1/-1; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .rq-preview span,
+  .rq-state, .rq-approval, .rq-done, .rq-signals, .rq-tone,
+  .rq-supply small,
+  .rq-workspace, .rq-stock
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .desk-sheet .modal-body .rq-effect,
+  .rq-item strong, .rq-supply strong,
+  .rq-preview
+) { font-size: 16px; }

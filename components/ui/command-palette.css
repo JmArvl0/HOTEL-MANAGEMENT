@@ -102,7 +102,7 @@
 
 .saas-cmd-esc-badge {
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.04em;
   border-radius: 7px;
@@ -204,7 +204,7 @@
 }
 
 .saas-cmd-item-label {
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: -0.01em;
@@ -215,7 +215,7 @@
 }
 
 .saas-cmd-item-hint {
-  font-size: 12px;
+  font-size: 15px;
   color: #94a3b8;
   margin-top: 2px;
   white-space: nowrap;
@@ -256,13 +256,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  font-size: 13px;
   color: #94a3b8;
 }
 
 .saas-cmd-keys kbd {
   font-family: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   padding: 2.5px 7px;
   border-radius: 5px;
@@ -389,16 +389,16 @@
 }
 
 .saas-cmd-split { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
-.saas-cmd-heading { margin: 10px 14px 4px; font-size: 13px; font-weight: 650; color: #a3b0c2; }
+.saas-cmd-heading { margin: 10px 14px 4px; font-size: 15px; font-weight: 650; color: #a3b0c2; }
 .theme-light .saas-cmd-heading { color: #4b5563; }
 .saas-cmd-preview { display: flex; flex-direction: column; min-width: 0; padding: 24px; background: #111827; color: #fff; overflow-wrap: anywhere; }
 .saas-cmd-preview > strong { font-size: 20px; line-height: 1.25; letter-spacing: -.02em; }
-.saas-cmd-preview p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: #d1d5db; }
+.saas-cmd-preview p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; color: #d1d5db; }
 .saas-cmd-preview dl { margin: 18px 0 0; }
 .saas-cmd-preview dl > div { padding: 10px 0; border-top: 1px solid #ffffff26; }
-.saas-cmd-preview dt { font-size: 13px; color: #d1d5db; }
+.saas-cmd-preview dt { font-size: 15px; color: #d1d5db; }
 .saas-cmd-preview dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.saas-cmd-preview button { min-height: 44px; margin-top: auto; border: 0; border-radius: 10px; background: #fff; color: #111827; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
+.saas-cmd-preview button { min-height: 44px; margin-top: auto; border: 0; border-radius: 10px; background: #fff; color: #111827; font: 600 16px/1 inherit; font-family: inherit; cursor: pointer; }
 .saas-cmd-preview button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* Header Trigger Button — Standard SaaS Omnisearch Bar */
@@ -585,3 +585,14 @@
     border-radius: 8px;
   }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .saas-cmd-esc-badge,
+  .saas-cmd-heading,
+  .saas-cmd-item-hint
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .saas-cmd-item-label,
+  .saas-cmd-preview p
+) { font-size: 16px; }

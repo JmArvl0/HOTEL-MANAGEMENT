@@ -6,7 +6,7 @@ import { CalendarClock, ChevronDown, ClipboardList, Link2, Plus } from "lucide-r
 import { HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { Modal } from "@/components/ui/Modal";
-import { ModalChips } from "@/components/ui/modal-parts";
+import { ModalChips, SideTicket } from "@/components/ui/modal-parts";
 import { shiftDate } from "@/lib/analytics/types";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { formatHotelDateTime, HOTEL_TIME_ZONE } from "@/lib/format";
@@ -57,6 +57,8 @@ function HandoverHistory({id}: {id:string}) {
   </li>)}</ol>;
 }
 
+const dueText = (value: string) => new Date(value+":00+08:00").toLocaleString("en-PH",{timeZone:"Asia/Manila",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+
 function HandoverEditor({item,role,assignees,references,referenceError,busy,error,onClose,onSave}: {
   item: Handover | null;
   role: Role;
@@ -73,6 +75,7 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   const [invalid,setInvalid] = useState("");
   const firstField = useRef<HTMLTextAreaElement>(null);
   const [dueAt,setDueAt] = useState(() => item && Number.isFinite(dueTime(item)) ? inputDateTime.format(dueTime(item)).replace(" ","T") : "");
+  const [draft,setDraft] = useState(item?.text ?? "");
   const [picking,setPicking] = useState(!!dueAt);
   const [dueChoices] = useState(() => {
     const now=inputDateTime.format(Date.now()).replace(" ","T"),today=now.slice(0,10);
@@ -104,10 +107,15 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   }
 
   return <Modal isOpen className="staff-task-dialog" title={item?"Edit the note":"Leave a note"} description={item?undefined:"For the next shift"}
+    aside={<>
+      <h3>What the next shift will see</h3>
+      <SideTicket to={departments[department] ?? "The team"} level={dueAt ? "Due" : "No due time"} tone={dueAt ? "warn" : "ok"} text={draft.trim()} empty="Your note shows here"
+        from={dueAt ? dueChoices.find(choice=>choice.value===dueAt)?.label ?? dueText(dueAt) : "Any time"} />
+    </>}
     onClose={onClose} initialFocusRef={firstField} closeOnOverlayClick={!busy} closeOnEscape={!busy} showCloseButton={!busy}
     footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save the note":"Leave it for "+departments[department]}</button></div>}>
     <form id={formId} className="modal-stack" onSubmit={submit}>
-      <div className="modal-memo"><textarea ref={firstField} name="text" aria-label="Note" defaultValue={item?.text} required minLength={3} maxLength={2000} rows={4}
+      <div className="modal-memo"><textarea ref={firstField} name="text" aria-label="Note" defaultValue={item?.text} onChange={event=>setDraft(event.target.value)} required minLength={3} maxLength={2000} rows={4}
         placeholder="Start with what needs to be done, then add any details." /></div>
       <ModalChips label="Who should do it?" value={department} disabled={busy} onChange={setDepartment}
         options={Object.entries(departments).filter(([value])=>!item?.guest_id||contactDepartment(value)).map(([value,label])=>({value,label}))}/>

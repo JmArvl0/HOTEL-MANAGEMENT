@@ -52,7 +52,7 @@ it("names the booking and room before cancelling one room of a group, then confi
   const dialog = screen.getByRole("dialog");
   expect(dialog.textContent).toMatch(/Ana Reyes · HVN-261223-0A1B2C · Room 102, Garden Twin/);
   expect(screen.getByRole("button", { name: "Keep reservation" })).toBeTruthy();
-  const reason = within(dialog).getByRole("combobox") as HTMLSelectElement;
-  fireEvent.change(reason, { target: { value: [...reason.options].find(option => option.value && option.value !== "other")!.value } });
+  expect(within(dialog).getByText("Will be cancelled")).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole("radio", { name: "Guest changed plans" }));
   await click("Cancel this room");
 }, /Room cancelled/));

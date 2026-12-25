@@ -11,7 +11,7 @@ import { userMessage } from "@/lib/errors";
 import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { ModalNote, SideSlip } from "@/components/ui/modal-parts";
 import { formatStayDate } from "@/lib/format";
 import type { RecordItem } from "@/lib/types";
 
@@ -129,7 +129,17 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
   };
 
   const place = [`Room ${human(current?.roomNumber ?? reservation.room_number ?? "not assigned")}`, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(", ");
-  return <Modal isOpen onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} footer={
+  return <Modal isOpen onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} aside={<div className="modal-stack" aria-live="polite" aria-busy={!current && !previewError}>
+    <h3>The stay after this</h3>
+    <SideSlip title={place} sub={current ? `${formatStayDate(currentOut)} to ${formatStayDate(current.requestedCheckOut)}` : undefined}
+      lines={current ? [
+        { label: "New checkout", value: formatStayDate(current.requestedCheckOut) },
+        { label: `${current.nights} more ${nightWord(current.nights)}`, note: current.rate != null ? `${money(current.rate)} each` : (current.nightlyRates ?? []).map((night) => money(night.rate)).join(", "), value: money(current.additionalAmount), hot: true },
+        { label: "Balance today", value: money(current.balance) },
+      ] : [{ label: `${nights || "No"} more ${nightWord(nights)}`, value: previewError ? "Not checked" : "Checking…", hot: true }]}
+      total={current ? ["New bill total", money(current.projectedTotal)] : undefined} />
+    {current && <p>Added to the bill. Nothing to collect now.</p>}
+  </div>} footer={
     <div className="prompt-actions">
       {requested !== null
         ? <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>
@@ -146,19 +156,6 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
     <div className="modal-stack">
       {requested !== null && <ModalNote title="Sent to the Manager" tone="ok" role="status">You can finish the extension after the Manager approves it.{requested && ` Request ${requested}.`}</ModalNote>}
       {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
-      {!previewError && <div aria-live="polite" aria-busy={!current}>
-        <ModalAnswer value={current ? money(current.additionalAmount) : "Checking…"}
-          label={!current ? `${nights || "No"} more ${nightWord(nights)}`
-            : current.rate != null ? `${current.nights} more ${nightWord(current.nights)} at ${money(current.rate)} each`
-            : `${current.nights} more ${nightWord(current.nights)}: ${(current.nightlyRates ?? []).map((night) => money(night.rate)).join(", ")}`}>
-          Added to the bill. Nothing to collect now.
-        </ModalAnswer>
-      </div>}
-      {current && <ModalRows rows={[
-        ["New checkout", formatStayDate(current.requestedCheckOut)],
-        ["New bill total", money(current.projectedTotal)],
-        ["Balance today", money(current.balance)],
-      ]} />}
       {current && !roomHeld && requested === null && (needsManager
         ? <ModalNote title={`Room ${human(current.roomNumber)} is booked on these nights`} tone="warn" role="status">The Manager can approve a move to another {human(current.roomType)}.</ModalNote>
         : <ModalNote title={`Room ${human(current.roomNumber)} is free until ${formatStayDate(current.requestedCheckOut)}`} tone="ok" role="status">The guest keeps the same room.</ModalNote>)}

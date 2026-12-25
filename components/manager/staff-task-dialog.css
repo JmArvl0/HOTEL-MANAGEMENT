@@ -21,8 +21,18 @@
 :is(.ap-dialog,.dispatch-dialog) .staff-task-form :is(input,select,textarea):focus-visible { outline: 2px solid var(--task-blue); outline-offset: 1px; }
 :is(.ap-dialog,.dispatch-dialog) .staff-task-form [role=alert] { color: var(--task-red); }
 .dispatch-when { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-.dispatch-dialog .staff-task-form .modal-timeline small { font-size: 14px; }
+.dispatch-dialog .staff-task-form .modal-timeline small { font-size: 16px; }
 @media (max-width: 700px) {
   .staff-task-dialog .staff-task-actions .btn { flex: 1 1 auto; padding-inline: 10px; }
   .staff-task-dialog .staff-task-form :is(input,select,textarea) { font-size: 16px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  :is(.ap-dialog, .dispatch-dialog) .staff-task-form label,
+  :is(.ap-dialog, .dispatch-dialog) .staff-task-form small
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  :is(.ap-dialog, .dispatch-dialog) .staff-task-form p:not(.modal-answer-value),
+  :is(.ap-dialog, .dispatch-dialog) .staff-task-form
+) { font-size: 16px; }

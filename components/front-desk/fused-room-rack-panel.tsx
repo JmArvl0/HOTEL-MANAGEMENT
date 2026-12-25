@@ -7,7 +7,7 @@ import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permi
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List, LayoutGrid, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAction, ModalChips, ModalNote, ModalTiles } from "@/components/ui/modal-parts";
+import { ModalAction, ModalChips, ModalNote, ModalTiles, SideRoom, SideTicket } from "@/components/ui/modal-parts";
 import { recleanReasons, type RecleanReason } from "@/lib/reclean";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { HavenDataToolbar, HavenSearchInput, PageHeader } from "@/components/ui";
@@ -704,10 +704,9 @@ export default function FrontOfficeRack({
         </div>
         {view === "board" && workspace === "combined" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
       </div>
-      {activeRoom && <Modal isOpen size="sm" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}>
+      {activeRoom && <Modal isOpen size="sm" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}
+        aside={<><h3>The room now</h3><SideRoom top={`Floor ${activeRoom.floor ?? "—"}`} room={activeRoom.number} line={activeRoom.type} status={roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping} /></>}>
         <div className="modal-stack">
-          <div className="modal-room"><b aria-hidden="true">{activeRoom.number}</b>
-            <div><strong>{activeRoom.type}</strong><small>Floor {activeRoom.floor ?? "—"} · {roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping}</small></div></div>
           <div className="modal-actions">{roomActions(activeRoom).sort((a, b) => Number(!!b.primary) - Number(!!a.primary)).map((action, index) =>
             <ModalAction key={action.label} title={action.label} hint={action.hint} primary={index === 0 && action.primary} onClick={action.onSelect} />)}</div>
         </div>
@@ -715,7 +714,9 @@ export default function FrontOfficeRack({
 
       {arrivalPick && <Modal isOpen portal title={`Who goes in room ${arrivalPick.number}?`}
         description={`${arrivalPick.type} · Floor ${arrivalPick.floor ?? "—"}. Only arrivals that fit this room are listed.`}
-        onClose={() => setArrivalPick(null)} closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
+        onClose={() => setArrivalPick(null)}
+        aside={<><h3>The guest&apos;s room</h3><SideRoom card top={arrival?.guest_name ?? "Choose a guest"} room={arrivalPick.number} line={arrivalPick.type} />{arrival && <p>{roomCardStayDates(arrival)}</p>}</>}
+        closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
         footer={<>
           <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setArrivalPick(null)}>Cancel</button>
           <button type="button" className="btn btn-accent" disabled={busy || !arrival} onClick={() => { if (arrival) void assign(arrival, arrivalPick); }}>
@@ -731,7 +732,9 @@ export default function FrontOfficeRack({
       </Modal>}
 
       {dispatchRoom && <Modal isOpen portal size="sm" title={`What needs cleaning in ${dispatchRoom.number}?`}
-        description="Creates an urgent task. Housekeeping marks it done." onClose={() => setDispatchRoom(null)} closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
+        description="Creates an urgent task. Housekeeping marks it done." onClose={() => setDispatchRoom(null)}
+        aside={<><h3>What Housekeeping will see</h3><SideTicket to="Housekeeping" level="Urgent" tone="bad" text={recleanReason} empty="Choose a reason" from={`Room ${dispatchRoom.number}`} /></>}
+        closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}
         footer={<>
           <button type="button" className="btn btn-soft" onClick={() => setDispatchRoom(null)} disabled={busy}>Cancel</button>
           <button type="button" className="btn btn-accent" disabled={busy} onClick={() => void dispatch(dispatchRoom)}>{busy ? "Sending…" : "Send to Housekeeping"}</button>

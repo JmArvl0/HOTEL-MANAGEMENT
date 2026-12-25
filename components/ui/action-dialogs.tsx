@@ -9,7 +9,7 @@ import {
   MultiStepFormDialog,
   RoomSelectDialog,
 } from "./FormDialog";
-import type { FormField, ChecklistDialogProps, RoomSelectDialogProps } from "./FormDialog";
+import type { FormDialogProps, FormField, ChecklistDialogProps, RoomSelectDialogProps } from "./FormDialog";
 
 /**
  * Promise bridge over the on-site dialog kit so dashboard actions can `await`
@@ -36,12 +36,13 @@ type Pending = {
   resolve: DialogCallback;
 };
 
-export type AskConfirmOptions = Pick<ConfirmDialogProps, "title" | "message" | "confirmText" | "cancelText" | "variant" | "portal">;
+export type AskConfirmOptions = Pick<ConfirmDialogProps, "title" | "message" | "aside" | "confirmText" | "cancelText" | "variant" | "portal">;
 export type AskPromptOptions = Pick<
   PromptDialogProps,
   | "title"
   | "message"
   | "summary"
+  | "aside"
   | "variant"
   | "label"
   | "placeholder"
@@ -69,17 +70,20 @@ export interface AskFormOptions {
   description?: string;
   fields: FormField[];
   initialData?: Record<string, string | number | boolean>;
-  submitText?: string;
+  aside?: FormDialogProps["aside"];
+  submitText?: FormDialogProps["submitText"];
   cancelText?: string;
+  danger?: boolean;
   /** Saves while the form stays open. A returned message is shown there and nothing typed is lost. */
   submit?: (data: AskFormData) => Promise<string | void>;
   size?: "sm" | "md" | "lg" | "xl" | "full";
   className?: string;
 }
-export interface AskMultiStepOptions extends Omit<AskFormOptions, "submit"> {
+export interface AskMultiStepOptions extends Omit<AskFormOptions, "submit" | "aside" | "danger" | "submitText"> {
+  submitText?: string;
   steps: { title: string; description?: string; fields: FormField[] }[];
 }
-export type AskRoomOptions = Pick<RoomSelectDialogProps, "title" | "message" | "rooms" | "currentRoom">;
+export type AskRoomOptions = Pick<RoomSelectDialogProps, "title" | "message" | "rooms" | "currentRoom" | "aside">;
 export type AskChecklistOptions = Pick<ChecklistDialogProps, "title" | "message" | "items" | "submitText" | "cancelText">;
 
 export type AskFormData = Record<string, string | number | boolean>;

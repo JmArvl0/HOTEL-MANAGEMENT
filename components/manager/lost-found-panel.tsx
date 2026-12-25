@@ -1,5 +1,6 @@
 "use client";
 
+import { SideTicket } from "@/components/ui/modal-parts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Archive, Check, ChevronDown, History, Inbox, KeyRound, MapPin, Package, PackageCheck, RefreshCw, ShieldCheck, SlidersHorizontal, UserRound } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
@@ -153,14 +154,15 @@ export default function LostFoundPanel({ role }: { role: Role }) {
 
   async function record() {
     const value = await dialogs.askForm({
-      title: "Record a found item",
-      description: "Describe the item and where it was found. Keep identity documents, card numbers and guest contact details out of the description.",
+      title: "What did you find?",
+      description: "Leave out ID numbers, card numbers and guest contact details.",
       fields: [
-        { key: "description", label: "Item description", type: "textarea", required: true },
-        { key: "location", label: "Found location", type: "text", required: true },
-        { key: "foundAt", label: "Found at (Manila)", type: "datetime-local", required: true },
+        { key: "description", label: "The item", type: "textarea", required: true },
+        { key: "location", label: "Where was it?", type: "text", required: true },
+        { key: "foundAt", label: "When? (Manila time)", type: "datetime-local", required: true },
       ],
-      submitText: "Record item",
+      submitText: "Save item",
+      aside: values => <><h3>The item tag</h3><SideTicket to="Lost and found" text={String(values.description)} empty="The item shows here as you type." from={[values.location, String(values.foundAt).replace("T", " ")].filter(Boolean).join(" · ") || "No place or time yet"} /></>,
     });
     if (!value) return;
     try {
@@ -181,7 +183,7 @@ export default function LostFoundPanel({ role }: { role: Role }) {
         title: titles[action],
         fields: [
           {
-            key: "note", label: "Required note", type: "textarea", required: true,
+            key: "note", label: "Your note", type: "textarea", required: true,
             validation: value => {
               const length = String(value).trim().length;
               return length >= 3 && length <= 500 ? null : "Enter a note of 3 to 500 characters.";
@@ -196,6 +198,7 @@ export default function LostFoundPanel({ role }: { role: Role }) {
           },
         ],
         submitText: release ? "Confirm release" : "Confirm disposition",
+        aside: values => <><h3>The item tag</h3><SideTicket to="Lost and found" level={release ? "Will be given out" : "Will be disposed"} tone="warn" text={item.description} empty="No description" from={String(values.note).trim() || undefined} /></>,
       });
       if (confirmation?.verified !== true) return;
       await save({ action, id: item.id, version: item.version, note: confirmation.note, identityVerified: true });
@@ -210,7 +213,8 @@ export default function LostFoundPanel({ role }: { role: Role }) {
           : action === "claim"
             ? "Record the claim verification reference. Do not enter ID numbers or payment details."
             : "Record the verification, approval or disposition reason. This history is retained.",
-      label: "Required note", multiline: true, required: true,
+      label: "Your note", multiline: true, rows: 3, required: true, submitText: titles[action],
+      aside: value => <><h3>The item tag</h3><SideTicket to="Lost and found" text={item.description} empty="No description" from={value.trim() || undefined} /></>,
     });
     if (!note) return;
     await save({ action, id: item.id, version: item.version, note });

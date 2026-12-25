@@ -1482,10 +1482,10 @@ Self-service actions and their constraints:
   (eligible amount, processing status, `View refund status` → `/account/payments?stay=cancelled&pay=refund`);
   there is no manual Request Refund step — Accounting processes the auto-created request, and
   Manager authorization applies only to policy exceptions (`refund_exception`).
-- **Change request** — one complete modal (new dates via date pickers, requested room type via
-  HavenSelect over live inventory for the chosen dates through `GET
-  /api/account/reservations/[id]/room-options`, required reason ≤500 chars), then a price check in the
-  same modal. `GET .../change-request` (`customer_preview_reservation_change`) returns the current total, new
+- **Change request** — one complete modal (new dates via date pickers, requested room type as
+  choices over live inventory for the chosen dates through `GET
+  /api/account/reservations/[id]/room-options`, required reason ≤500 chars), with the new price shown beside
+  the form while the guest chooses, then checked again on Review in the same modal. `GET .../change-request` (`customer_preview_reservation_change`) returns the current total, new
   total, difference and whether the hotel must review, and writes nothing. The guest then confirms or sends
   the request; `customer_confirm_reservation_change` undoes everything with `CHANGE_PREVIEW_MOVED` (409) if
   the total or the reviewer is no longer what was shown. Self-executes when

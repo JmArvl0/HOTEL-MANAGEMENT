@@ -72,3 +72,9 @@
 }
 @media (max-width: 700px) { .payment-form textarea { font-size: 16px; } }
 .payment-form .payment-error { margin: 0; font-weight: 600; color: var(--task-red); }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .payment-effects h3,
+  .payment-effects li
+) { font-size: 16px; }

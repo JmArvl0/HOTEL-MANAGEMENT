@@ -14,8 +14,8 @@
 .hs-room footer { margin-top:auto; display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .hs-room footer small { display:flex; gap:6px; align-items:center; color:var(--si-blue); flex:1 1 120px; }
 .hs-room footer button { margin-inline-start:auto; }
-.hs-review { display:grid; gap:12px; color:var(--st-text-primary); overflow-wrap:anywhere; }
-.hs-review > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:8px; padding-bottom:12px; border-bottom:1px solid var(--st-border-color); }
+.hs-review:not(.dialog) { display:grid; gap:12px; color:var(--st-text-primary); overflow-wrap:anywhere; }
+.hs-review:not(.dialog) > div { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr)); gap:8px; padding-bottom:12px; border-bottom:1px solid var(--st-border-color); }
 .hs-review span,.hs-validation { color:var(--st-text-secondary); font-size:14px; }
 .hs-review b { font-weight:550; }
 .hs-gallery .empty p { color:var(--si-muted); }

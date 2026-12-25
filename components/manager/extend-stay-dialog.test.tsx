@@ -73,7 +73,8 @@ describe("ExtendStayDialog", () => {
     expect(screen.getByText(/Ana Cruz/)).toBeTruthy();
     await pickNights(3);
     await waitFor(() => expect(screen.getByText(/Room 302 is free until/)).toBeTruthy());
-    expect(screen.getByText("3 more nights at ₱11,600 each")).toBeTruthy(); // from the server
+    expect(screen.getByText("3 more nights")).toBeTruthy();
+    expect(screen.getByText("₱11,600 each")).toBeTruthy(); // from the server
     expect(fetchMock.mock.calls[0][0]).toContain("/extend-preview?checkOut=2026-09-15");
     // Nights, rate, and totals are the server's numbers repeated back.
     expect(screen.getByText("₱34,800")).toBeTruthy();

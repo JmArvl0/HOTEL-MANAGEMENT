@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, Search, X } from "lucide-react";
 import "./staff-task-dialog.css";
 import { Modal } from "@/components/ui/Modal";
-import { ModalChips, ModalNote } from "@/components/ui/modal-parts";
+import { ModalChips, ModalNote, SideTicket } from "@/components/ui/modal-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { canAccess } from "@/lib/permissions";
@@ -156,6 +156,10 @@ export function HandoverDialog({ task, staff, role, busy, onClose, onSave }: {
   }
   return <Modal isOpen title={row ? "How was it resolved?" : "Leave a note"} className="oh-dialog staff-task-dialog"
     description={row ? sourceLabel(row.source_type) + " · " + row.source_id : "For the next shift"}
+    aside={<>
+      <h3>{row ? "What stays on record" : "What the next shift will see"}</h3>
+      <SideTicket to={row ? "Resolved" : receiver?.label ?? "Nobody chosen yet"} level={sourceLabel(row?.source_type ?? type)} tone="ok" text={note.trim()} empty={row ? "How it was resolved" : "Your note shows here"} from={row?.source_id ?? (id.trim() || "No record yet")} />
+    </>}
     onClose={onClose} showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={false}
     footer={<div className="staff-task-actions">
       <button type="button" disabled={busy} className="btn btn-secondary" onClick={onClose}>Cancel</button>

@@ -607,10 +607,27 @@ Canonical base (in `ui-primitives.css`, overrides the three legacy `.btn` blocks
 
 ## 6. Forms & modals
 
+**Large dialogs with a live result (2026-12-25, option B).** The Owner found the plain dialogs small, compact and
+hard to read, and picked option B for every modal and confirmation. These sizes replace the smaller ones below.
+
+- **Size.** Title 29px (26px on phones), subtitle 17px, labels 16px, body 17 to 18px. Nothing in a dialog is under 15px,
+  except key hints and calendar cells. Footer buttons 56px, inputs 54 to 58px, choice chips 52px, close 48px, corners 24px.
+- **Width.** Small 600, medium 640, large 820, extra large 1100, and 1000 with a result panel.
+- **Live result.** A question that changes money, a room, a task or a drawer shows the outcome in the dark right panel
+  while the person fills it in (`aside` on `askForm`, `askPrompt`, `askConfirm`, `askRoom`). It goes under the fields on a phone.
+  Build it from `SideSlip`, `SideRoom`, `SideTicket`, `SideDrawer` or `SideRoute` in `components/ui/modal-parts.tsx`;
+  the staff dashboard's versions are in `components/manager/action-asides.tsx`.
+- **Detail dialogs** use the panel too. View details shows the stay price, staff Room N shows whether the room is in use, clean and
+  who is next, and Change your reservation shows the stay and price after the change. On phones, `modal-brief` repeats the main number in the footer.
+- **Simple questions** ("Leave without saving?") stay one large card with no panel.
+- **Fields.** A required choice of up to six becomes chips, not a select. Peso amounts use the `money` field.
+- **Footer.** The main action fills the footer with the way out beside it. On phones they stack, main action first.
+- Styles live in `components/ui/Modal.css`. A dialog's own file must not go below these sizes.
+
 **One look for every modal (2026-12-24).** The Owner picked look A for all modals and
 look B for New promo code only. This replaces the ink branded header.
 
-- **Look A.** Plain header in the panel color: 21px title, 14px subtitle, 44px round close.
+- **Look A.** Plain header in the panel color with a round close.
   The answer comes first (`ModalAnswer`, 34px value on a soft panel), then label and value rows
   (`ModalRows`), then a note only when something needs attention (`ModalNote`: ok, warn, bad, info).
   The footer names the action ("Extend to Sep 15, 2026", not "Confirm") and never scrolls away.
@@ -618,7 +635,7 @@ look B for New promo code only. This replaces the ink branded header.
   On a phone the result goes under the form and the footer repeats the main number.
 - **Tokens.** Colors come from `--modal-*` in `components/ui/Modal.css`, set once for staff light,
   staff dark and the guest portal. The public website stays light. Do not write fixed colors in a dialog.
-- **Size.** Text 13px or more, controls 44px, inputs 16px on phones. A dialog is centered on desktop
+- **Place.** A dialog is centered on desktop
   and a full-width bottom sheet on a phone.
 - **Red** is only for actions that end or remove something.
 - Final actions stay in the footer, joined to the form in the body with the native `form` attribute.

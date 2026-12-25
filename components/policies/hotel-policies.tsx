@@ -240,11 +240,12 @@ function Review({ saved, draft, fields, stay, close, save }: { saved: Rules; dra
   }
   const line = (key: string, name: string, now: string, after: string) => <tr key={key}><th scope="row">{name}</th><td>{now}</td><td><ArrowRight size={15} aria-hidden /><b>{after}</b></td></tr>;
   return <Modal isOpen onClose={() => { if (!busy) close(); }} title="Review policy changes" description="For new bookings only" className="staff-task-dialog ax-dialog hs-dialog"
+    aside={<><h3>What a new guest gets</h3>{stay ? <><p>{stay.label}</p><p className="modal-aside-value modal-aside-name">{stay.after.slice(6)}</p><p>{stay.now} now.</p></>
+      : <ul className="policy-after">{fields.map(field => <li key={field.key}><small>{field.name}</small><strong>{field.show(draft)}</strong></li>)}</ul>}<p>Bookings already made keep their rules.</p></>}
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={close}>Keep editing</button><button type="submit" form="policy-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : `Save ${count(fields.length, "change")}`}</button></div>}>
     <form id="policy-form" className="hs-form policy-review" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
       {error && <p role="alert">{error}</p>}
       <table><thead><tr><th scope="col">Rule</th><th scope="col">Now</th><th scope="col">After</th></tr></thead><tbody>{fields.map(field => line(field.key, field.name, field.show(saved), field.show(draft)))}</tbody></table>
-      {stay && <p className="hs-note"><strong>{stay.label}</strong><br />{stay.now} now. After saving, until {stay.after.slice(6)}.</p>}
       <div className="hs-field"><label htmlFor="policy-reason">Why are you changing this?</label><textarea id="policy-reason" rows={3} maxLength={500} placeholder="Example: longer notice for the summer season" value={reason} aria-invalid={tried && bad || undefined} aria-describedby={tried && bad ? "policy-reason-error" : undefined} onChange={event => setReason(event.target.value)} />{tried && bad && <span id="policy-reason-error" role="alert">Write a short reason. It is kept in the audit log.</span>}</div>
     </form></Modal>;
 }

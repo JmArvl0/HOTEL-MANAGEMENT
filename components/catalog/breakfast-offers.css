@@ -70,7 +70,7 @@
 .breakfast-board > footer i[data-mode=included] { border: 0; background: color-mix(in srgb, var(--bf-green) 45%, var(--bf-paper)); }
 
 /* Review and editor */
-.app-shell.haven-modal-portal .dialog.staff-task-dialog.breakfast-dialog[role=dialog] .modal-content { width: min(840px, 100%); }
+.app-shell.haven-modal-portal .dialog.staff-task-dialog.breakfast-dialog[role=dialog] .modal-content { width: min(980px, 100%); }
 .breakfast-impact { display: flex; gap: 11px; padding: 13px 15px; border-radius: 12px; font-size: 14px; background: color-mix(in srgb, var(--tone) 10%, var(--bf-paper)); --tone: var(--bf-green); }
 .breakfast-impact[data-tone=warn] { --tone: var(--bf-amber); }
 .breakfast-impact svg { color: var(--tone); margin-top: 1px; }
@@ -183,3 +183,26 @@
 }
 @media (max-width: 350px) { .breakfast-modes { grid-template-columns: 1fr; } .breakfast-modes span { min-height: 0; } }
 @media (prefers-reduced-motion: reduce) { .breakfast-band, .breakfast-knob { transition: none; } }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .breakfast small,
+  .breakfast-dates b,
+  .breakfast-dates small,
+  .breakfast-editor :is(legend, form label),
+  .breakfast-editor em,
+  .breakfast-facts > span,
+  .breakfast-guest h3,
+  .breakfast-guest-page fieldset p,
+  .breakfast-guest-page footer,
+  .breakfast-lane span
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .breakfast .breakfast-guest-page label,
+  .breakfast .breakfast-guest-page legend,
+  .breakfast h4 span,
+  .breakfast-guest-page .breakfast-guest-none,
+  .breakfast-impact,
+  .breakfast-modes strong,
+  .breakfast-sheet
+) { font-size: 16px; }

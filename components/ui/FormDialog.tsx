@@ -1,24 +1,28 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useId } from "react";
+import { useState, useEffect, useRef, useCallback, useId, type ReactNode } from "react";
 import { Fragment } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Modal, ModalProps } from "./Modal";
 import { RoomTypeBadge } from "./RoomTypeBadge";
 
+export type FormValue = string | number | boolean;
+export type FormValues = Record<string, FormValue>;
+
 export interface FormField {
   key: string;
   label: string;
-  type: "text" | "number" | "email" | "tel" | "password" | "date" | "datetime-local" | "select" | "textarea" | "radio" | "checkbox";
+  /** `money` is a number shown as pesos. */
+  type: "text" | "money" | "number" | "email" | "tel" | "password" | "date" | "datetime-local" | "select" | "textarea" | "radio" | "checkbox";
   required?: boolean;
   placeholder?: string;
-  defaultValue?: string | number | boolean;
+  defaultValue?: FormValue;
   options?: { value: string; label: string; disabled?: boolean }[];
   // Grouped select options (rendered as <optgroup>s) — takes precedence over `options`.
   groups?: { label: string; options: { value: string; label: string }[] }[];
-  validation?: (value: string | number | boolean) => string | null;
+  validation?: (value: FormValue) => string | null;
   dependsOn?: string;
-  showWhen?: (value: string | number | boolean) => boolean;
+  showWhen?: (value: FormValue) => boolean;
   min?: number;
   max?: number;
   step?: number;
@@ -27,26 +31,30 @@ export interface FormField {
   helpText?: string;
 }
 
-export interface FormDialogProps extends Omit<ModalProps, "children" | "footer"> {
+export interface FormDialogProps extends Omit<ModalProps, "children" | "footer" | "aside"> {
   fields: FormField[];
+  /** The live result beside the form, drawn from what is typed. */
+  aside?: (values: FormValues) => ReactNode;
   /** Return a message to keep the form open with everything typed still in it. */
-  onSubmit: (data: Record<string, string | number | boolean>) => void | string | Promise<void | string>;
-  submitText?: string;
+  onSubmit: (data: FormValues) => void | string | Promise<void | string>;
+  /** Name the action. A function can put the typed amount or team in it. */
+  submitText?: string | ((values: FormValues) => string);
   cancelText?: string;
+  danger?: boolean;
   loading?: boolean;
-  initialData?: Record<string, string | number | boolean>;
+  initialData?: FormValues;
   validateOnBlur?: boolean;
   validateOnChange?: boolean;
 }
 
 // Stable identity for the "no initialData" default so the reset effect's
 // deps don't churn on every render (default params are fresh objects).
-const EMPTY_VALUES: Record<string, string | number | boolean> = {};
+const EMPTY_VALUES: FormValues = {};
 
 function getInitialFormValues(
   fields: FormField[],
-  initialData: Record<string, string | number | boolean>
-): Record<string, string | number | boolean> {
+  initialData: FormValues
+): FormValues {
   const merged = { ...initialData };
   fields.forEach((field) => {
     if (field.key in merged) return;
@@ -58,6 +66,64 @@ function getInitialFormValues(
   return merged;
 }
 
+/** A short required list is answered with one tap instead of a dropdown. */
+const TAP_LIMIT = 6;
+
+function FormControl({ field, value, error, disabled: busy, onChange, onBlur }: {
+  field: FormField; value: FormValue; error?: string; disabled: boolean;
+  onChange: (key: string, value: FormValue) => void; onBlur: (key: string) => void;
+}) {
+  const { key, label, type, required, options = [], groups } = field;
+  const errorId = `${key}-error`;
+  const disabled = field.disabled || busy;
+  const shared = {
+    name: key, disabled, required, onBlur: () => onBlur(key),
+    "aria-invalid": Boolean(error), "aria-describedby": error ? errorId : undefined,
+  };
+  const name = <>{label}{required ? <span className="required">*</span> : null}</>;
+  const problem = error && <p id={errorId} className="form-error" role="alert">{error}</p>;
+  const help = field.helpText && <p className="form-help">{field.helpText}</p>;
+
+  if (type === "radio" || (type === "select" && required && !groups && options.length <= TAP_LIMIT)) {
+    return <fieldset className="form-field form-fieldset" aria-invalid={Boolean(error)}>
+      <legend className="form-label">{name}</legend>
+      <div className="form-chips">{options.map(option => <label key={option.value} className="form-chip">
+        <input type="radio" {...shared} aria-invalid={undefined} value={option.value} checked={value === option.value}
+          disabled={disabled || option.disabled} onChange={() => onChange(key, option.value)} />
+        <span>{option.label}</span>
+      </label>)}</div>
+      {problem}{help}
+    </fieldset>;
+  }
+  if (type === "checkbox") {
+    return <div className="form-field">
+      <label className="checkbox-option">
+        <input type="checkbox" {...shared} checked={Boolean(value)} onChange={event => onChange(key, event.target.checked)} />
+        <span>{name}</span>
+      </label>
+      {problem}{help}
+    </div>;
+  }
+  const input = { ...shared, id: key, className: `form-input${error ? " error" : ""}`, value: value as string };
+  const box = type === "money" || type === "number"
+    ? <input {...input} type="number" placeholder={field.placeholder} min={field.min} max={field.max} step={field.step}
+        onChange={event => onChange(key, event.target.value === "" ? "" : Number(event.target.value))} />
+    : type === "select" ? <select {...input} onChange={event => onChange(key, event.target.value)}>
+        {required ? <option value="" disabled>Select an option</option> : <option value="">—</option>}
+        {groups ? groups.map(group => <optgroup key={group.label} label={group.label}>{group.options.map(formOption)}</optgroup>) : options.map(formOption)}
+      </select>
+    : type === "textarea" ? <textarea {...input} placeholder={field.placeholder} rows={field.rows || 3} onChange={event => onChange(key, event.target.value)} />
+    : <input {...input} type={type} placeholder={field.placeholder} min={field.min} max={field.max} step={field.step} onChange={event => onChange(key, event.target.value)} />;
+  return <div className="form-field">
+    <label htmlFor={key} className="form-label">{name}</label>
+    {type === "money" ? <div className="form-money"><span aria-hidden="true">₱</span>{box}</div> : box}
+    {problem}{help}
+  </div>;
+}
+
+const formOption = (option: { value: string; label: string; disabled?: boolean }) =>
+  <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>;
+
 export function FormDialog({
   isOpen,
   onClose,
@@ -65,6 +131,8 @@ export function FormDialog({
   description,
   fields,
   onSubmit,
+  aside,
+  danger,
   submitText = "Submit",
   cancelText = "Cancel",
   loading: saving = false,
@@ -80,7 +148,7 @@ export function FormDialog({
 }: FormDialogProps) {
   const formId = `form-dialog-${useId()}`;
   const formRef = useRef<HTMLFormElement>(null);
-  const [values, setValues] = useState<Record<string, string | number | boolean>>(() =>
+  const [values, setValues] = useState<FormValues>(() =>
     getInitialFormValues(fields, initialData)
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -102,7 +170,7 @@ export function FormDialog({
       setFailure("");
       setTimeout(() => {
         const firstField = formRef.current?.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
-          "input, select, textarea"
+          "input:checked, input:not([type=radio]), select, textarea"
         );
         firstField?.focus();
       }, 0);
@@ -111,7 +179,7 @@ export function FormDialog({
   }, [isOpen, fields, initialData]);
 
   const validateField = useCallback(
-    (key: string, value: string | number | boolean) => {
+    (key: string, value: FormValue) => {
       const field = fields.find((f) => f.key === key);
       if (!field?.validation) return null;
       return field.validation(value);
@@ -141,7 +209,7 @@ export function FormDialog({
   }, [fields, values, validateField]);
 
   const handleChange = useCallback(
-    (key: string, value: string | number | boolean) => {
+    (key: string, value: FormValue) => {
       setValues((prev) => ({ ...prev, [key]: value }));
       if (touched[key] && validateOnChange) {
         const error = validateField(key, value);
@@ -196,157 +264,19 @@ export function FormDialog({
       closeOnEscape={closeOnEscape}
       className={className}
       initialFocusRef={formRef as unknown as React.RefObject<HTMLElement>}
+      aside={aside?.(values)}
       footer={
         <div className="form-actions">
           <button type="button" className="btn btn-soft" onClick={close} disabled={loading}>{cancelText}</button>
-          <button type="submit" form={formId} className="btn btn-accent" disabled={loading}>
-            {loading ? "Submitting…" : submitText}
+          <button type="submit" form={formId} className={`btn btn-accent${danger ? " danger-action" : ""}`} disabled={loading}>
+            {loading ? "Submitting…" : typeof submitText === "function" ? submitText(values) : submitText}
           </button>
         </div>
       }
     >
       <form id={formId} ref={formRef} onSubmit={handleSubmit} className="form-dialog" noValidate>
-        {visibleFields.map((field) => (
-          <div key={field.key} className="form-field">
-            {field.type === "radio" && field.options ? (
-              <fieldset className="form-fieldset" aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}>
-                <legend className="form-label">{field.label}{field.required && <span className="required">*</span>}</legend>
-                {field.options.map((opt) => (
-                  <label key={opt.value} className="radio-option">
-                    <input
-                      type="radio"
-                      name={field.key}
-                      value={opt.value}
-                      checked={values[field.key] === opt.value}
-                      onChange={(e) => handleChange(field.key, e.target.value)}
-                      onBlur={() => handleBlur(field.key)}
-                      disabled={field.disabled || loading || opt.disabled}
-                      required={field.required}
-                      aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                    />
-                    <span>{opt.label}</span>
-                  </label>
-                ))}
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-              </fieldset>
-            ) : field.type === "checkbox" ? (
-              <>
-                <label className="checkbox-option">
-                  <input
-                    type="checkbox"
-                    name={field.key}
-                    checked={values[field.key] as boolean}
-                    onChange={(e) => handleChange(field.key, e.target.checked)}
-                    onBlur={() => handleBlur(field.key)}
-                    disabled={field.disabled || loading}
-                    required={field.required}
-                    aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                    aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                  />
-                  <span>{field.label}{field.required && <span className="required">*</span>}</span>
-                </label>
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-              </>
-            ) : field.type === "select" ? (
-              <div className="form-field-wrapper">
-                <label htmlFor={field.key} className="form-label">
-                  {field.label}{field.required && <span className="required">*</span>}
-                </label>
-                <select
-                  id={field.key}
-                  name={field.key}
-                  className={`form-input ${errors[field.key] && (touched[field.key] || submitted) ? "error" : ""}`}
-                  value={values[field.key] as string}
-                  onChange={(e) => handleChange(field.key, e.target.value)}
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                >
-                  {field.required ? <option value="" disabled>Select an option</option> : <option value="">—</option>}
-                  {field.groups
-                    ? field.groups.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </optgroup>
-                    ))
-                    : field.options?.map((opt) => (
-                      <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-                        {opt.label}
-                      </option>
-                    ))}
-                </select>
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-                {field.helpText && <p className="form-help">{field.helpText}</p>}
-              </div>
-            ) : field.type === "textarea" ? (
-              <div className="form-field-wrapper">
-                <label htmlFor={field.key} className="form-label">
-                  {field.label}{field.required && <span className="required">*</span>}
-                </label>
-                <textarea
-                  id={field.key}
-                  name={field.key}
-                  className={`form-input ${errors[field.key] && (touched[field.key] || submitted) ? "error" : ""}`}
-                  placeholder={field.placeholder}
-                  value={values[field.key] as string}
-                  onChange={(e) => handleChange(field.key, e.target.value)}
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  rows={field.rows || 4}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                />
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-                {field.helpText && <p className="form-help">{field.helpText}</p>}
-              </div>
-            ) : (
-              <div className="form-field-wrapper">
-                <label htmlFor={field.key} className="form-label">
-                  {field.label}{field.required && <span className="required">*</span>}
-                </label>
-                <input
-                  id={field.key}
-                  name={field.key}
-                  type={field.type}
-                  className={`form-input ${errors[field.key] && (touched[field.key] || submitted) ? "error" : ""}`}
-                  placeholder={field.placeholder}
-                  value={values[field.key] as string}
-                  onChange={(e) =>
-                    handleChange(
-                      field.key,
-                      field.type === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value
-                    )
-                  }
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  min={field.min?.toString()}
-                  max={field.max?.toString()}
-                  step={field.step?.toString()}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                />
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-                {field.helpText && <p className="form-help">{field.helpText}</p>}
-              </div>
-            )}
-          </div>
-        ))}
+        {visibleFields.map((field) => <FormControl key={field.key} field={field} value={values[field.key]} disabled={loading}
+          error={touched[field.key] || submitted ? errors[field.key] : undefined} onChange={handleChange} onBlur={handleBlur} />)}
         {failure && <p className="form-error" role="alert">{failure}</p>}
       </form>
     </Modal>
@@ -359,13 +289,13 @@ export interface MultiStepFormDialogProps extends Omit<ModalProps, "children" | 
     description?: string;
     fields: FormField[];
   }[];
-  onSubmit: (data: Record<string, string | number | boolean>) => void | Promise<void>;
+  onSubmit: (data: FormValues) => void | Promise<void>;
   submitText?: string;
   cancelText?: string;
   nextText?: string;
   backText?: string;
   loading?: boolean;
-  initialData?: Record<string, string | number | boolean>;
+  initialData?: FormValues;
 }
 
 export function MultiStepFormDialog({
@@ -390,7 +320,7 @@ export function MultiStepFormDialog({
 }: MultiStepFormDialogProps) {
   const formId = `multistep-form-${useId()}`;
   const [currentStep, setCurrentStep] = useState(0);
-  const [values, setValues] = useState<Record<string, string | number | boolean>>(() =>
+  const [values, setValues] = useState<FormValues>(() =>
     getInitialFormValues(steps.flatMap((s) => s.fields), initialData)
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -456,7 +386,7 @@ export function MultiStepFormDialog({
   };
 
   const handleChange = useCallback(
-    (key: string, value: string | number | boolean) => {
+    (key: string, value: FormValue) => {
       setValues((prev) => ({ ...prev, [key]: value }));
     },
     []
@@ -510,143 +440,8 @@ export function MultiStepFormDialog({
           ))}
         </div>
 
-        {currentStepData.fields.map((field) => (
-          <div key={field.key} className="form-field">
-            {field.type === "radio" && field.options ? (
-              <fieldset className="form-fieldset" aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}>
-                <legend className="form-label">{field.label}{field.required && <span className="required">*</span>}</legend>
-                {field.options.map((opt) => (
-                  <label key={opt.value} className="radio-option">
-                    <input
-                      type="radio"
-                      name={field.key}
-                      value={opt.value}
-                      checked={values[field.key] === opt.value}
-                      onChange={(e) => handleChange(field.key, e.target.value)}
-                      onBlur={() => handleBlur(field.key)}
-                      disabled={field.disabled || loading || opt.disabled}
-                      required={field.required}
-                      aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                    />
-                    <span>{opt.label}</span>
-                  </label>
-                ))}
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-              </fieldset>
-            ) : field.type === "checkbox" ? (
-              <label className="checkbox-option">
-                <input
-                  type="checkbox"
-                  name={field.key}
-                  checked={values[field.key] as boolean}
-                  onChange={(e) => handleChange(field.key, e.target.checked)}
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                />
-                <span>{field.label}{field.required && <span className="required">*</span>}</span>
-              </label>
-            ) : field.type === "select" ? (
-              <div className="form-field-wrapper">
-                <label htmlFor={field.key} className="form-label">
-                  {field.label}{field.required && <span className="required">*</span>}
-                </label>
-                <select
-                  id={field.key}
-                  name={field.key}
-                  className={`form-input ${errors[field.key] && (touched[field.key] || submitted) ? "error" : ""}`}
-                  value={values[field.key] as string}
-                  onChange={(e) => handleChange(field.key, e.target.value)}
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                >
-                  {field.required ? <option value="" disabled>Select an option</option> : <option value="">—</option>}
-                  {field.groups
-                    ? field.groups.map((group) => (
-                      <optgroup key={group.label} label={group.label}>
-                        {group.options.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </optgroup>
-                    ))
-                    : field.options?.map((opt) => (
-                      <option key={opt.value} value={opt.value} disabled={opt.disabled}>
-                        {opt.label}
-                      </option>
-                    ))}
-                </select>
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-                {field.helpText && <p className="form-help">{field.helpText}</p>}
-              </div>
-            ) : field.type === "textarea" ? (
-              <div className="form-field-wrapper">
-                <label htmlFor={field.key} className="form-label">
-                  {field.label}{field.required && <span className="required">*</span>}
-                </label>
-                <textarea
-                  id={field.key}
-                  name={field.key}
-                  className={`form-input ${errors[field.key] && (touched[field.key] || submitted) ? "error" : ""}`}
-                  placeholder={field.placeholder}
-                  value={values[field.key] as string}
-                  onChange={(e) => handleChange(field.key, e.target.value)}
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  rows={field.rows || 4}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                />
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-                {field.helpText && <p className="form-help">{field.helpText}</p>}
-              </div>
-            ) : (
-              <div className="form-field-wrapper">
-                <label htmlFor={field.key} className="form-label">
-                  {field.label}{field.required && <span className="required">*</span>}
-                </label>
-                <input
-                  id={field.key}
-                  name={field.key}
-                  type={field.type}
-                  className={`form-input ${errors[field.key] && (touched[field.key] || submitted) ? "error" : ""}`}
-                  placeholder={field.placeholder}
-                  value={values[field.key] as string}
-                  onChange={(e) =>
-                    handleChange(
-                      field.key,
-                      field.type === "number" ? (e.target.value === "" ? "" : Number(e.target.value)) : e.target.value
-                    )
-                  }
-                  onBlur={() => handleBlur(field.key)}
-                  disabled={field.disabled || loading}
-                  required={field.required}
-                  min={field.min?.toString()}
-                  max={field.max?.toString()}
-                  step={field.step?.toString()}
-                  aria-invalid={!!(errors[field.key] && (touched[field.key] || submitted))}
-                  aria-describedby={errors[field.key] && (touched[field.key] || submitted) ? `${field.key}-error` : undefined}
-                />
-                {errors[field.key] && (touched[field.key] || submitted) && (
-                  <p id={`${field.key}-error`} className="form-error" role="alert">{errors[field.key]}</p>
-                )}
-                {field.helpText && <p className="form-help">{field.helpText}</p>}
-              </div>
-            )}
-          </div>
-        ))}
-
+        {currentStepData.fields.map((field) => <FormControl key={field.key} field={field} value={values[field.key]} disabled={loading}
+          error={touched[field.key] || submitted ? errors[field.key] : undefined} onChange={handleChange} onBlur={handleBlur} />)}
       </form>
     </Modal>
   );
@@ -657,9 +452,11 @@ export interface RoomSelectDialogProps {
   onClose: () => void;
   onSelect: (roomNumber: string) => void;
   title: string;
-  message: string;
-  rooms: { number: string; type: string; id?: string; colorKey?: string | null }[];
+  message?: string;
+  rooms: { number: string; type: string; id?: string; colorKey?: string | null; floor?: string }[];
   currentRoom?: string;
+  /** The live result for the chosen room. */
+  aside?: (room: string) => ReactNode;
   loading?: boolean;
   portal?: boolean;
 }
@@ -676,6 +473,7 @@ function OpenRoomSelectDialog({
   message,
   rooms,
   currentRoom,
+  aside,
   loading = false,
   portal = true,
 }: RoomSelectDialogProps) {
@@ -703,17 +501,18 @@ function OpenRoomSelectDialog({
       title={title}
       size="md"
       portal={portal}
+      aside={aside?.(selectedRoom)}
       footer={
         <div className="room-select-actions">
           <button type="button" className="btn btn-soft" onClick={onClose} disabled={loading}>Cancel</button>
           <button type="button" className="btn btn-accent" onClick={handleSubmit} disabled={loading}>
-            {loading ? "Selecting…" : "Select Room"}
+            {loading ? "Selecting…" : selectedRoom ? `Assign room ${selectedRoom}` : "Choose a room"}
           </button>
         </div>
       }
     >
       <div className="room-select-dialog">
-        <p className="room-select-message">{message}</p>
+        {message && <p className="room-select-message">{message}</p>}
         {error && <p className="room-select-error" role="alert">{error}</p>}
         <div className="room-select-options" role="radiogroup" aria-label="Available rooms">
           {rooms.map((room) => (
@@ -727,7 +526,8 @@ function OpenRoomSelectDialog({
                 disabled={loading}
               />
               <div className="room-option-info">
-                <strong>Room {room.number}</strong>
+                <strong><span className="sr-only">Room </span>{room.number}</strong>
+                {room.floor && <small>Floor {room.floor}</small>}
                 <RoomTypeBadge name={room.type} colorKey={room.colorKey} />
               </div>
             </label>

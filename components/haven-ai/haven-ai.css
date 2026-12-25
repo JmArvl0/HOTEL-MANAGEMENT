@@ -117,3 +117,12 @@
   .ha-records > div > * { min-height: 44px; }
   .ha-ask .btn { min-width: 76px; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .ha-records > small,
+  .ha-trace dt
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .ha-trace dd
+) { font-size: 16px; }

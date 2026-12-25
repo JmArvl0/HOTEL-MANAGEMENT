@@ -1176,22 +1176,19 @@
   .customer-shell .room-actions .btn{flex:1;min-height:46px}
 }
 /* Request-a-Change single modal */
-.change-form-fields{display:grid;gap:14px}
+.change-form-fields{display:grid;gap:22px}
+.change-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+.change-quote{display:grid;gap:18px}
 .change-stay-summary{margin:0;padding:10px 14px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-panel-2,#f3f3f3);font-size:12px;line-height:1.55;color:var(--cp-text,var(--ink))}
 .change-form-fields .prompt-label{display:flex;align-items:center;gap:6px}
 .change-form-fields .prompt-label svg{flex:none;color:var(--cp-green,var(--green))}
 /* These are not dropdowns, so they drop the arrow that .prompt-input draws. */
 .change-form-fields :is(.change-date-input,.change-reason-input){padding-right:14px;background-image:none}
-.change-date-input{color-scheme:light;font-variant-numeric:tabular-nums}
+.change-date-input{font-variant-numeric:tabular-nums}
 .change-reason-input{resize:vertical;min-height:96px;line-height:1.55}
 .change-field-note{font-size:11px;line-height:1.5;color:var(--cp-muted,var(--muted))}
-.change-quote h3{margin:0 0 14px;font:600 17px/1.4 var(--font-sans);color:var(--cp-text,var(--ink));outline:none}
-.change-quote dl{margin:0;border-top:1px solid var(--cp-line,var(--line))}
-.change-quote dl>div{display:flex;justify-content:space-between;gap:20px;padding:12px 0;border-bottom:1px solid var(--cp-line,var(--line));font-size:14px}
-.change-quote dt{color:var(--cp-muted,var(--muted))}
-.change-quote dd{display:grid;gap:2px;margin:0;text-align:right;color:var(--cp-text,var(--ink));font-variant-numeric:tabular-nums}
-.change-quote dd span{color:var(--cp-muted,var(--muted));text-decoration:line-through}
-.change-quote>p{margin:14px 0;font-size:14px;line-height:1.55;color:var(--cp-muted,var(--muted))}
+.change-quote h3{margin:0;font:600 19px/1.4 var(--font-sans);color:var(--cp-text,var(--ink));outline:none}
+.change-quote>p{margin:0;font-size:17px;line-height:1.55;color:var(--cp-muted,var(--muted))}
 /* Under-review status panel on the reservation detail hero */
 .crd-change-status{margin-top:12px;padding:14px 16px;border:1px solid var(--cp-line);border-radius:12px;background:var(--cp-panel-2,#f3f3f3);max-width:52ch}
 .crd-change-eyebrow{margin:0;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--cp-muted,var(--muted))}
@@ -1223,14 +1220,6 @@ button.customer-inline-action:focus-visible{outline:2px solid var(--cp-green);ou
 .crd-refund-reason-text h3{margin:0 0 4px;font-size:12px;font-weight:700;color:var(--cp-text,#111827)}
 .crd-refund-reason-text p{margin:0;font-size:12px;line-height:1.55;color:var(--cp-muted,#5b6472)}
 .theme-dark .crd-refund-reason-text p{color:var(--cp-text,#e8edf4)}
-.crd-refund-summary-box{border:1px solid var(--cp-line,#d1d5db);border-radius:12px;background:var(--cp-panel,#fff);overflow:hidden}
-.crd-refund-summary-head{padding:10px 14px;background:var(--cp-panel-2,#f9fafb);border-bottom:1px solid var(--cp-line,#d1d5db);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--cp-muted,#5b6472)}
-.crd-refund-summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:var(--cp-line,#d1d5db)}
-.crd-refund-summary-item{background:var(--cp-panel,#fff);padding:12px 14px;display:flex;flex-direction:column;gap:3px}
-.crd-refund-summary-item span{font-size:10px;color:var(--cp-muted,#5b6472);font-weight:600}
-.crd-refund-summary-item strong{font-size:13px;color:var(--cp-text,#111827);font-weight:700}
-.crd-refund-summary-item strong.highlight-zero{color:#dc2626}
-.theme-dark .crd-refund-summary-item strong.highlight-zero{color:#f87171}
 .crd-refund-policy-section{border:1px solid var(--cp-line,#d1d5db);border-radius:12px;padding:14px 16px;background:var(--cp-panel,#fff)}
 .crd-refund-policy-section h4{margin:0 0 10px;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--cp-text,#111827)}
 .crd-refund-tiers-mini{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -1242,7 +1231,7 @@ button.customer-inline-action:focus-visible{outline:2px solid var(--cp-green);ou
 .crd-refund-policy-footnote{margin:10px 0 0;font-size:11px;color:var(--cp-muted,#5b6472);line-height:1.5}
 .crd-refund-help-note{font-size:11px;color:var(--cp-muted,#5b6472);line-height:1.55;padding:10px 12px;border-radius:8px;background:var(--cp-panel-2,#f9fafb);border:1px dashed var(--cp-line,#d1d5db)}
 .crd-refund-help-note strong{color:var(--cp-text,#111827)}
-@media(max-width:540px){.crd-refund-tiers-mini{grid-template-columns:1fr}.crd-refund-summary-grid{grid-template-columns:1fr}}
+@media(max-width:540px){.crd-refund-tiers-mini{grid-template-columns:1fr}}
 .cancel-dialog-footer{display:grid;gap:10px;width:100%;min-width:0}
 .cancel-dialog-footer>.prompt-actions{margin-top:0}
 /* Centered transient toasts on customer surfaces (shared ToastStack) */
@@ -1336,6 +1325,29 @@ p.guest-account-card{margin:20px 0}
 .room-stay-rule.room-stay-rule.room-stay-rule{display:flex;align-items:center;gap:7px;margin:0;font-size:13.5px;font-weight:600;line-height:1.4;color:#8a4b00}
 .room-stay-rule svg{flex:none}
 .change-rule-note{margin:0;padding:10px 14px;border:1px solid var(--cp-line,var(--line));border-radius:8px;font-size:13px;line-height:1.5}
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .cgr-submit-success p,
+  .change-stay-summary,
+  .crd-refund-help-note,
+  .request-options-list .request-option,
+  .crd-refund-policy-footnote,
+  .crd-refund-policy-section h4,
+  .crd-refund-reason-text h3,
+  .crd-refund-reason-text p,
+  .crd-refund-tier-chip b,
+  .crd-refund-tier-chip small,
+  .ctr-service-option b,
+  .ctr-service-option small,
+  .ctr-service-options legend,
+  .customer-request-form label,
+  .customer-request-options legend,
+  .request-options-list .request-option
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .change-quote > p
+) { font-size: 16px; }
 
 /* Booking form readable type scale (system standard: 14px body, 12px meta — see the cgr
    block in app/customer-portal.css and components/customer/guest-request-type-scale.test.ts).

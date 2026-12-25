@@ -199,7 +199,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   border-radius: var(--hk-round);
   box-shadow: var(--hk-shadow);
 }
-.app-shell.housekeeping-shell :is(.pane, .hk-disclosure, .ops-week, .workforce-own, .lf-facts, .room-detail-grid section, .room-operational-facts, .room-detail-row) {
+.app-shell.housekeeping-shell :is(.pane, .hk-disclosure, .ops-week, .workforce-own, .lf-facts, .room-detail-grid section, .room-detail-row) {
   background: var(--hk-surface-soft);
   color: var(--hk-text);
   border-color: var(--hk-border);

@@ -108,15 +108,19 @@ function ReconciliationDialog({ shift, onClose, onRefresh, onSaved }: { shift: C
   const missing = hasVariance && difference.amount !== null;
   const expected = cashNumber(shift.expected_cash) ?? 0, counted = cashNumber(shift.actual_cash) ?? 0;
   const label = missing ? `${difference.label.replace(" by", "")} ${cashMoney(difference.amount)}` : difference.label;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={counted < expected ? "Why is this shift short?" : counted > expected ? "Why is this shift over?" : "Reconcile cash shift"} description={`Shift #${shortId(shift)} · ${text(shift.staff_name)}`} initialFocusRef={input} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{busy ? "Recording…" : missing ? `Reconcile with ${label.toLowerCase()}` : "Reconcile shift"}</button></div>}>
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={counted < expected ? "Why is this shift short?" : counted > expected ? "Why is this shift over?" : "Reconcile cash shift"} description={`Shift #${shortId(shift)} · ${text(shift.staff_name)}`} initialFocusRef={input} aside={<>
+    <h3>What stays on record</h3>
+    <p className="modal-aside-value">{label}</p>
+    <p data-tone={hasVariance ? "warn" : "ok"}>Reconciling records the difference. Guest payments and the original count do not change.</p>
+    <p className="modal-aside-quote"><strong>{text(shift.staff_name)} wrote</strong><br />{text(shift.close_notes, "No close note")}</p>
+    {notes.trim() && <p className="modal-aside-quote"><strong>Your note</strong><br />{notes.trim()}</p>}
+  </>} className="cash-count-dialog" closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy} footer={<div className="btn-row"><button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-primary" disabled={busy}>{busy ? "Recording…" : missing ? `Reconcile with ${label.toLowerCase()}` : "Reconcile shift"}</button></div>}>
     <form id={formId} className="modal-stack" onSubmit={submit}>
       <dl className="cash-compare">
         {([["Expected", shift.expected_cash, counted > expected], ["Counted", shift.actual_cash, counted < expected]] as const).map(([name, value, gap]) =>
           <div key={name}><dt>{name}</dt><dd>{cashMoney(value)}</dd><i aria-hidden="true" data-gap={gap || undefined} /></div>)}
       </dl>
       {missing && <p className="cash-count-help">The gap is drawn larger than it is so you can see it.</p>}
-      <ModalNote tone={hasVariance ? "warn" : "ok"} title={label}>Reconciling records the difference. Guest payments and the original count do not change.</ModalNote>
-      <blockquote className="cash-said"><strong>{text(shift.staff_name)} wrote</strong>{text(shift.close_notes, "No close note")}</blockquote>
       {hasVariance && <ModalChips label="Your finding" disabled={busy} options={FINDINGS} value={FINDINGS.find(item => notes.startsWith(item.value))?.value ?? null}
         onChange={value => { setError(""); setNotes(current => {
           const old = FINDINGS.find(item => current.startsWith(item.value));
@@ -262,6 +266,12 @@ export default function CashShiftsWorkspace({ ledger, actorId, role, search, set
       </div>
     </div>
     <Modal isOpen={Boolean(detail)} onClose={() => setDetailId(null)} title={detail ? `${text(detail.staff_name)}’s shift` : "Cash shift"} description={detail ? `${text(detail.location)} · Shift #${shortId(detail)} · ${stateLabel(detail)}` : undefined} className="cash-count-dialog" size="lg"
+      aside={detail && <>
+        <h3>Expected cash</h3>
+        <p className="modal-aside-value">{cashMoney(detail.status === "open" ? cashExpected(detail.opening_amount, detail.collected) : detail.expected_cash)}</p>
+        <ModalRows rows={[["Opening float", cashMoney(detail.opening_amount)], detail.status !== "open" && ["Counted", cashMoney(detail.actual_cash)],
+          detail.status !== "open" && ["Difference", cashMoney(detail.variance)], ["Full shift ID", String(detail.id)]]} />
+      </>}
       footer={detail && <div className="btn-row">
         {typeof detail.closed_at === "string" && detail.closed_at && (detail.status === "closed" || detail.status === "reconciled") && <HotelPdfDownload kind="cash-shift-close" id={String(detail.id)} label="Shift summary PDF" />}
         <button className="btn btn-secondary" onClick={() => { setDetailId(null); showActivity(String(detail.id)); }}>View cash movements</button>
@@ -269,7 +279,6 @@ export default function CashShiftsWorkspace({ ledger, actorId, role, search, set
       </div>}>
       {detail && <div className="modal-stack">
         <ModalTimeline steps={shiftStory(detail)} />
-        <ModalRows rows={[["Expected cash", cashMoney(detail.status === "open" ? cashExpected(detail.opening_amount, detail.collected) : detail.expected_cash)], ["Full shift ID", String(detail.id)]]} />
         {detail.status !== "open" && <CashCloseNextSteps shift={detail} role={role} onCreateHandover={onCreateHandover} onOpenHandovers={onOpenHandovers} onOpenReport={onOpenReport} />}
       </div>}
     </Modal>

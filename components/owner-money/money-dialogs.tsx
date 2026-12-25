@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Download, RefreshCw } from "lucide-react";
 import { dateOf, possessive } from "@/components/cash-review/review-dialog";
 import { day as dayText, peso } from "@/components/folios/folio-dialog";
 import { Choice, Figure, FinanceSteps, MoneyDialog, NoteField, PesoField, plural, recordAbout, recordName, TextField, useTask, weekday } from "@/components/owner-money/money-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { ModalRows, SideSlip } from "@/components/ui/modal-parts";
 import { hotelRequest } from "@/components/manager/hotel-operations-client";
 import { userMessage } from "@/lib/errors";
 import type { FinanceExportFormat } from "@/lib/finance-export";
@@ -16,6 +17,7 @@ import { saveBlob } from "@/lib/receipt-image";
 
 export type Send = <T>(url: string, body: object, method?: string) => Promise<T>;
 type Base = { send: Send; onClose: () => void };
+const Hero = ({ label, value, children }: { label: string; value: string; children?: ReactNode }) => <><h3>{label}</h3><p className="modal-aside-value">{value}</p>{children}</>;
 type Back = { name: string; go: () => void };
 const OFF = <p className="hs-note">Changes are off until HAVEN loads the latest records.</p>;
 const amountOrZero = (text: string) => /^0+(\.0{1,2})?$/.test(text.trim()) ? 0 : readAmount(text);
@@ -41,12 +43,11 @@ export function FinanceDialog({ record, live, back, send, onClose }: Base & { re
 
   if (resending) return <ResendDialog record={record} live={live} back={back} send={send} onClose={onClose} />;
   return <MoneyDialog title={recordName(record)} about={refund ? record.about : `Business day ${dayText(record.day)}`} task={task} action={answer ? { accepted: "Save as accepted", paid: "Save as paid", rejected: "Save as returned" }[answer] : "Save answer"} back={back} onClose={onClose}
+    aside={<Hero label={FINANCE_STATE[record.state]} value={`${record.amount < 0 ? "-" : ""}${peso(record.amount)}`}><FinanceSteps record={record} /><p>{line}</p>{effect && !task.saved && <p className="modal-aside-quote" role="status"><strong>After you save</strong><br />{effect}</p>}</Hero>}
     form={live && choices.length > 0 && <>
       <Choice id="hm-answer" label="What did Finance say?" options={options} value={answer} onChange={setAnswer} task={task} />
       {answer === "paid" && <TextField id="hm-reference" label="Finance's payment reference" value={reference} onChange={setReference} task={task} hint="Example: FIN-20431" />}
-      {answer === "rejected" && <NoteField id="hm-reason" label="Finance's reason" value={note} onChange={setNote} task={task} hint="Example: the account name does not match" />}
-      {effect && <p className="hs-note">{effect}</p>}</>}>
-    <div className="hf-owed" data-key={record.state === "back" ? "bad" : undefined}><span>{FINANCE_STATE[record.state]}</span><b>{record.amount < 0 ? "-" : ""}{peso(record.amount)}</b><FinanceSteps record={record} /><small>{line}</small></div>
+      {answer === "rejected" && <NoteField id="hm-reason" label="Finance's reason" value={note} onChange={setNote} task={task} hint="Example: the account name does not match" />}</>}>
     {record.state === "back" && record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
     {record.resent && <div className="hs-note hc-said"><span>Sent again {record.resent.count === 1 ? "once" : `${record.resent.count} times`}. What was fixed</span><p>{record.resent.note}</p></div>}
     {!live && choices.length > 0 && !task.saved && OFF}
@@ -61,9 +62,9 @@ function ResendDialog({ record, live, back, send, onClose }: Base & { record: Fi
     return "The refund is with Finance again.";
   }, note);
   return <MoneyDialog title={recordName(record)} about={record.about} task={task} action="Send to Finance again" back={back} onClose={onClose}
+    aside={<Hero label={FINANCE_STATE[record.state]} value={peso(record.amount)}><FinanceSteps record={record} /><p>HAVEN puts the same refund back on Finance&apos;s list, so it is still paid once.</p></Hero>}
     form={live && <><NoteField id="hm-fixed" label="What was fixed?" value={fixed} onChange={setFixed} task={task} hint="Example: corrected the account name with the guest" />
-      <p className="hs-note">HAVEN puts the same refund back on Finance&apos;s list. Your note stays in HAVEN, so give Finance the corrected details yourself.</p></>}>
-    <div className="hf-owed" data-key={record.state === "back" ? "bad" : undefined}><span>{FINANCE_STATE[record.state]}</span><b>{peso(record.amount)}</b><FinanceSteps record={record} /></div>
+      <p className="hs-note">Your note stays in HAVEN, so give Finance the corrected details yourself.</p></>}>
     {record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
     {!live && OFF}
   </MoneyDialog>;
@@ -93,14 +94,13 @@ export function OnlineDialog({ item, waiting, live, send, onClose }: Base & { it
   // Xendit's own answer can close the check, and then there is nothing left to write.
   const closed = !waiting && !task.busy && !task.saved && !asking;
   return <MoneyDialog title={`${possessive(item.guest)} online payment`} about={`${dateOf(item.at)}, booking ${item.booking}`} task={task} action="Save and close check" blocked={asking} onClose={onClose}
+    aside={<Hero label={item.late ? "Paid after the room was released" : "We do not know if this went through"} value={peso(item.amount)}><p>{item.late ? "Xendit has the guest's money, but the booking no longer holds a room." : "The checkout stopped before Xendit confirmed it."}</p></Hero>}
     form={live && !closed && <>
       <div className="hm-ask"><div><strong>Ask Xendit first</strong><small>Gets the current status of this payment.</small></div><button type="button" className="btn btn-soft" disabled={asking || task.busy} onClick={() => void ask()}><RefreshCw size={16} aria-hidden />{asking ? "Checking…" : asked ? "Check again" : "Check status"}</button>
         {item.needsSession && <TextField id="hm-session" label="Xendit session ID" value={session} onChange={setSession} task={task} hint="Starts with ps-" max={63} />}
         {asked && <p role="status">{asked}</p>}{failed && <p className="hr-error" role="alert">{failed}</p>}</div>
       <NoteField id="hm-found" label="What did you find?" value={note} onChange={setNote} task={task} hint={item.late ? "Example: refund reference, or the new booking" : "Example: not paid, checked in Xendit on December 23"} />
       <p className="hs-note">Saving closes this check. It does not send money back.</p></>}>
-    <div className="hf-owed" data-key={item.late && !closed && !task.saved ? "bad" : undefined}><span>{item.late ? "Paid after the room was released" : "We do not know if this went through"}</span><b>{peso(item.amount)}</b>
-      <small>{item.late ? "Xendit has the guest's money, but the booking no longer holds a room." : "The checkout stopped before Xendit confirmed it."}</small></div>
     {closed && <p className="hs-note" role="status">{asked || "This check is closed."} Nothing more is needed here.</p>}
     {!live && !closed && OFF}
   </MoneyDialog>;
@@ -122,8 +122,8 @@ export function DayDialog({ day, records, live, onOpen, onClose }: { day: MoneyD
     } catch (problem) { setTold({ text: userMessage(problem, "The file could not be prepared. Try again."), bad: true }); }
     finally { setBusy(""); }
   }
-  return <MoneyDialog title={`${weekday(day.date)}, ${dayText(day.date)}`} about="Saved when the day closed" onClose={onClose}>
-    <dl className="hm-figures"><div><dt>Received</dt><dd><Figure value={day.received} /></dd></div><div><dt>Refunded</dt><dd><Figure value={day.refunded} /></dd></div><div><dt>Room revenue</dt><dd><Figure value={day.rooms} /></dd></div></dl>
+  return <MoneyDialog title={`${weekday(day.date)}, ${dayText(day.date)}`} about="Saved when the day closed" onClose={onClose}
+    aside={<><h3>The day in figures</h3><dl className="hm-figures"><div><dt>Received</dt><dd><Figure value={day.received} /></dd></div><div><dt>Refunded</dt><dd><Figure value={day.refunded} /></dd></div><div><dt>Room revenue</dt><dd><Figure value={day.rooms} /></dd></div></dl></>}>
     <section><h3>What went to Finance</h3>{records.length ? <ul className="hm-sent">{records.map(record => { const ask = live && answersFor(record).length > 0; return <li key={record.id}><div><strong>{recordName(record)}</strong><small>{FINANCE_STATE[record.state]}</small></div><b>{record.amount < 0 ? "-" : ""}{peso(record.amount)}</b>
       <button type="button" className="btn btn-soft" aria-label={`${ask ? "Record Finance's answer for" : "View"} ${recordName(record)}`} onClick={() => onOpen(record)}>{ask ? "Answer" : "View"}</button></li>; })}</ul> : <p className="hs-note">HAVEN has no Finance records for this day.</p>}</section>
     <section><h3>Download this day</h3>{complete ? <div className="hm-files">{FILES.map(([format, name]) => <button key={format} type="button" className="btn btn-soft" disabled={Boolean(busy)} aria-label={`Download ${name}`} onClick={() => void file(format, name)}><Download size={16} aria-hidden />{busy === format ? "Preparing…" : name}</button>)}</div>
@@ -144,13 +144,14 @@ export function StatementDialog({ today, send, onClose }: Base & { today: string
     const { variance } = await send<{ variance: number | string }>("/api/accounting/reconciliations", { ...body, idempotencyKey }), off = Number(variance);
     return off ? `Saved. The statement shows ${peso(off)} ${off < 0 ? "less" : "more"} than HAVEN.` : "It matches. Saved.";
   }, body);
-  return <MoneyDialog title="Check a statement" about="Compare a statement with what HAVEN recorded" task={task} action="Compare and save" onClose={onClose} form={<>
+  return <MoneyDialog title="Check a statement" about="Compare a statement with what HAVEN recorded" task={task} action="Compare and save" onClose={onClose}
+    aside={<><h3>What will be compared</h3><SideSlip title={STATEMENT_METHODS.find(([key]) => key === method)?.[1] ?? "No method yet"} sub={from && to ? `${dayText(from)} to ${dayText(to)}` : "Choose the dates"}
+      lines={[{ label: "On the statement", value: amount === null ? "–" : peso(amount), hot: true }, { label: "In HAVEN", value: "Checked when you save" }]} /><p>This saves the comparison. It never changes a payment.</p></>} form={<>
     <div className="hm-pair"><TextField id="hm-from" label="From" type="date" value={from} onChange={setFrom} task={task} /><TextField id="hm-to" label="To" type="date" value={to} onChange={setTo} task={task} /></div>
     {to > today && <p className="hs-note">This period is not over yet, so later payments will be missing.</p>}
     <Choice id="hm-method" label="Paid by" options={STATEMENT_METHODS} value={method} onChange={setMethod} task={task} />
     <PesoField id="hm-total" label="Total on the statement" value={total} onChange={setTotal} task={task} />
-    <NoteField id="hm-note" label="Note (needed when the totals do not match)" value={note} onChange={setNote} task={task} max={400} hint="Example: one transfer landed the next day" />
-    <p className="hs-note">This saves the comparison. It never changes a payment.</p></>} />;
+    <NoteField id="hm-note" label="Note (needed when the totals do not match)" value={note} onChange={setNote} task={task} max={400} hint="Example: one transfer landed the next day" /></>} />;
 }
 
 export function LimitDialog({ limit, send, onClose }: Base & { limit: OwnerMoney["limit"] }) {
@@ -162,10 +163,10 @@ export function LimitDialog({ limit, send, onClose }: Base & { limit: OwnerMoney
     await send("/api/owner/correction-limit", { ...body, expectedVersion: limit.version }, "PUT");
     return "Limit saved.";
   }, body);
-  return <MoneyDialog title="Change the correction limit" about={`Now ${peso(limit.amount)} for each correction`} task={task} action="Save limit" onClose={onClose} form={<>
+  return <MoneyDialog title="Change the correction limit" about={`Now ${peso(limit.amount)} for each correction`} task={task} action="Save limit" onClose={onClose}
+    aside={<Hero label="Each correction, up to" value={peso(amount ?? limit.amount)}><ModalRows rows={[["Now", peso(limit.amount)], ["After", amount === null ? "–" : peso(amount)]]} /><p>Applies to the day-close Manager right away. You have no limit.</p></Hero>} form={<>
     <PesoField id="hm-limit" label="New limit" value={text} onChange={setText} task={task} />
-    <NoteField id="hm-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: busy holiday weeks" />
-    <p className="hs-note">Applies to the day-close Manager right away. You have no limit.</p></>} />;
+    <NoteField id="hm-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: busy holiday weeks" /></>} />;
 }
 
 /** The two Managers who may close the day. A removed account must be replaced before saving. */
@@ -180,11 +181,12 @@ export function CoverageDialog({ coverage, onSaved, onClose }: { coverage: Opera
   }, body);
   const pick = (id: string, label: string, value: string, set: (value: string) => void) => <label className="hs-field">{label}<select id={id} aria-label={label} value={value} disabled={task.busy} aria-invalid={task.wrong?.field === id || undefined} aria-describedby={task.wrong?.field === id ? `${id}-error` : undefined} onChange={event => set(event.target.value)}>
     <option value="">No one</option>{candidates.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select>{task.wrong?.field === id && <span id={`${id}-error`} role="alert">{task.wrong.text}</span>}</label>;
-  return <MoneyDialog title="Day-close Managers" about="Who can close the day besides you" task={task} action="Save Managers" onClose={onClose} form={<>
+  return <MoneyDialog title="Day-close Managers" about="Who can close the day besides you" task={task} action="Save Managers" onClose={onClose}
+    aside={<><h3>Who can close the day</h3><ModalRows rows={[["You", "Always"], ["Main", candidates.find(person => person.id === main)?.name ?? "No one"], ["Backup", candidates.find(person => person.id === backup)?.name ?? "No one"]]} />
+      <p>They can close the day, review cash drawers, accept overpayments and correct bills up to your limit.</p></>} form={<>
     {candidates.length < 2 && <p className="hs-note">Two active Manager accounts are needed. Ask the administrator to add or turn on another one.</p>}
     <div className="hm-pair">{pick("hm-main", "Main Manager", main, setMain)}{pick("hm-backup", "Backup Manager", backup, setBackup)}</div>
-    <NoteField id="hm-cover-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: Mia is on leave this week" />
-    <p className="hs-note">They can close the day, review cash drawers, accept overpayments and correct bills up to your limit. You can always do these yourself.</p></>} />;
+    <NoteField id="hm-cover-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: Mia is on leave this week" /></>} />;
 }
 
 export function FeeDialog({ fee, fees, send, onClose }: Base & { fee?: HotelFee; fees: HotelFee[] }) {
@@ -198,10 +200,11 @@ export function FeeDialog({ fee, fees, send, onClose }: Base & { fee?: HotelFee;
     await send("/api/accounting/hotel-fees", { ...body, expectedVersion: fee?.version ?? 0 });
     return "Fee saved.";
   }, body);
-  return <MoneyDialog title={fee ? `Edit ${fee.name}` : "Add a hotel fee"} about={fee ? `Now ${peso(fee.unit_amount)}, ${fee.active ? "in use" : "turned off"}` : "Front Desk can charge it right away"} task={task} action="Save fee" onClose={onClose} form={<>
+  return <MoneyDialog title={fee ? `Edit ${fee.name}` : "Add a hotel fee"} about={fee ? `Now ${peso(fee.unit_amount)}, ${fee.active ? "in use" : "turned off"}` : "Front Desk can charge it right away"} task={task} action="Save fee" onClose={onClose}
+    aside={<><h3>On the guest&apos;s bill</h3><SideSlip title="Guest bill" lines={[{ label: name.trim() || "Fee name", note: fee?.code ?? (short || undefined), value: amount === null ? "–" : peso(amount), hot: true }]} />
+      <p data-tone={use === "on" ? "ok" : "warn"}>{use === "on" ? "Front Desk can charge this." : "Hidden from new charges."}</p><p>Bills already charged stay the same.</p></>} form={<>
     {!fee && <TextField id="hm-code" label="Short code" value={code} onChange={setCode} task={task} hint="Example: LATE-CHECKOUT" max={40} />}
     <TextField id="hm-name" label="Name on the bill" value={name} onChange={setName} task={task} />
     <PesoField id="hm-price" label="Price" value={text} onChange={setText} task={task} />
-    <Choice id="hm-use" label="Can Front Desk charge it?" options={[["on", "In use", "Shown to Front Desk"], ["off", "Turned off", "Hidden from new charges"]]} value={use} onChange={setUse} task={task} />
-    <p className="hs-note">Bills already charged stay the same.</p></>} />;
+    <Choice id="hm-use" label="Can Front Desk charge it?" options={[["on", "In use", "Shown to Front Desk"], ["off", "Turned off", "Hidden from new charges"]]} value={use} onChange={setUse} task={task} /></>} />;
 }

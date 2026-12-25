@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { XCircle } from "lucide-react";
 import { useCustomerToast } from "@/components/customer/customer-toast";
-import { HavenErrorAlert, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
+import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { ModalNote, SideSlip } from "@/components/ui/modal-parts";
 import type { CancellationPreview } from "@/lib/cancellation-preview";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
@@ -118,8 +118,15 @@ export function CancelReservation({ id, status, group = null }: { id: string; st
       onClose={() => { if (!busy) setCancelOpen(false); }}
       title={!several ? "Cancel your stay?" : together ? "Cancel your rooms?" : "Which rooms do you want to cancel?"}
       description={!several ? "Check your refund first." : together ? "These rooms share one payment, so they are cancelled together." : "Check your refund first. Rooms you don't choose stay booked."}
+      aside={<section className="modal-stack" aria-label="Cancellation and refund" aria-live="polite">
+        <h3>Your refund</h3>
+        {preview.status === "ready" ? <CancelSlip data={preview.data} />
+          : <p role="status" aria-label={preview.status === "loading" && (!several || picked.length > 0) ? "Checking your refund" : undefined}>{several && !picked.length ? "Choose a room to see your refund."
+            : preview.status === "failed" ? "We'll work out your refund when you cancel." : "Checking your refund…"}</p>}
+      </section>}
       footer={
         <div className="cancel-dialog-footer">
+          {preview.status === "ready" && <p className="modal-brief" aria-hidden="true">{`You get back ${formatPeso(preview.data.eligibleAmount)}`}</p>}
           {cancelError && <HavenErrorAlert title="Cancellation needs attention" body={cancelError} variant="customer" />}
           <div className="prompt-actions">
             <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setCancelOpen(false)}>
@@ -143,17 +150,7 @@ export function CancelReservation({ id, status, group = null }: { id: string; st
           </label>)}
           <p role="status">{!picked.length ? "Choose at least one room." : all ? "This cancels the whole booking." : `${roomCount(open.length - picked.length)} ${open.length - picked.length === 1 ? "stays" : "stay"} booked.`}</p>
         </fieldset>}
-        {preview.status === "loading" && (!several || picked.length > 0) && <div role="status" aria-label="Checking your refund"><HavenSkeletonCard hasHeader /></div>}
         {preview.status === "failed" && <ModalNote tone="bad" role="alert" title={preview.error}>You can still cancel. We&apos;ll work out the fee and refund when you do. Front Desk can check them with you first.</ModalNote>}
-        {preview.status === "ready" && <section className="modal-stack" aria-label="Cancellation and refund">
-          <CancelAnswer data={preview.data} />
-          <ModalRows rows={[
-            ["You paid", formatPeso(preview.data.netPaid)],
-            ["Cancellation fee", formatPeso(preview.data.feeAmount)],
-            preview.data.retainedCharges > 0 && ["Transportation charges", formatPeso(preview.data.retainedCharges)],
-            ["Refund", formatPeso(preview.data.eligibleAmount)],
-          ]} />
-        </section>}
         <div className="modal-field">
           <label htmlFor="cancel-reason">Why are you cancelling?</label>
           <div className="modal-chips" role="group" aria-label="Common reasons">
@@ -168,11 +165,14 @@ export function CancelReservation({ id, status, group = null }: { id: string; st
   </>;
 }
 
-function CancelAnswer({ data }: { data: CancellationPreview }) {
-  if (data.eligibleAmount > 0) return <ModalAnswer label="You get back" value={formatPeso(data.eligibleAmount)}>
-    {data.policySummary} Finance sends the refund. Follow it in Payments &amp; Folio.
-  </ModalAnswer>;
-  return <ModalAnswer label={data.feeAmount > 0 ? "Cancellation fee" : undefined} value={data.feeAmount > 0 ? formatPeso(data.feeAmount) : "No fee"}>
-    {data.netPaid > 0 ? "No money comes back." : "You have not paid yet, so there is nothing to refund."} {data.policySummary}
-  </ModalAnswer>;
+function CancelSlip({ data }: { data: CancellationPreview }) {
+  return <>
+    <SideSlip title="If you cancel now" lines={[
+      { label: "You paid", value: formatPeso(data.netPaid) },
+      { label: "Cancellation fee", value: formatPeso(data.feeAmount) },
+      ...(data.retainedCharges > 0 ? [{ label: "Transportation charges", value: formatPeso(data.retainedCharges) }] : []),
+    ]} total={["You get back", formatPeso(data.eligibleAmount)]} />
+    <p>{data.eligibleAmount > 0 ? <>{data.policySummary} Finance sends the refund. Follow it in Payments &amp; Folio.</>
+      : <>{data.netPaid > 0 ? "No money comes back." : "You have not paid yet, so there is nothing to refund."} {data.policySummary}</>}</p>
+  </>;
 }

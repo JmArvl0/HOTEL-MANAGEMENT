@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { ModalNote, ModalRows } from "@/components/ui/modal-parts";
 import { formatStayDate } from "@/lib/format";
 import { formatPaymentSubmittedAt, isLegacyGuestPayment, pendingPaymentLabel } from "@/lib/payment-display";
 import type { RecordItem } from "@/lib/types";
@@ -38,11 +38,13 @@ export default function PaymentDetailsDialog({ item, proofMeta, proof, onClose }
 
   return <Modal isOpen onClose={onClose} title="Payment details"
     description={[reservation?.guest_name, reservation?.confirmation_number ?? item.reservation_id].filter(Boolean).map(text).join(", ")}
+    aside={<>
+      <h3>{pendingPaymentLabel(item.status, item.method) ?? sentence(item.status)}</h3>
+      <p className="modal-aside-value">{amount}</p>
+      <p data-tone={tone === "bad" ? undefined : tone}>{method}, {formatPaymentSubmittedAt(item.submitted_at)}</p>
+    </>}
     footer={<button type="button" className="btn btn-accent" onClick={onClose}>Done</button>}>
     <div className="modal-stack">
-      <ModalAnswer value={amount}>
-        <span className="modal-tag" data-tone={tone}>{pendingPaymentLabel(item.status, item.method) ?? sentence(item.status)}</span> {method}, {formatPaymentSubmittedAt(item.submitted_at)}
-      </ModalAnswer>
       {!stayPayment && difference !== 0 && <ModalNote title={`${money(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than the deposit`} tone="warn">The deposit for this stay is {money(expected)}.</ModalNote>}
       {pending && isLegacyGuestPayment(item.method) && <ModalNote>Manual payment review has closed. This submission is kept in the payment record.</ModalNote>}
       {pending && item.method === "gateway_xendit" && <ModalNote>Xendit confirms payments automatically after settlement.</ModalNote>}

@@ -51,3 +51,8 @@
   max-width: 11rem;
   margin: 0 0 12px 28px;
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .customer-request-form .fleet-ride-toggle, .booking-form-card .booking-form-grid .fleet-ride-toggle
+) { font-size: 15px; }

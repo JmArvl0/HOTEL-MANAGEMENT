@@ -24,11 +24,17 @@ export function StayRuleForm({ roomTypes, today, onClose, onCreated }: ApprovalF
   const ready = form.roomsChosen && days > 0 && isCalendarDate(draft.startDate) && isCalendarDate(draft.endDate) && draft.endDate >= draft.startDate
     && (!minimum || Number.isInteger(nights) && nights >= 2 && nights <= MAX_MIN_NIGHTS);
 
+  const sentence = ready ? stayRuleSentence({
+    kind: minimum ? "min_stay" : "closed_to_arrival", start_date: draft.startDate, end_date: draft.endDate, days_of_week: days,
+    room_type_ids: form.roomTypeIds, min_nights: minimum ? nights : null,
+  }, roomTypes) : "Add dates to see what the rule does.";
+
   return <ApprovalDialog form={form} title="New stay rule" description="The Owner approves the rule before it applies to online bookings." onClose={onClose}
-    summary={ready ? stayRuleSentence({
-      kind: minimum ? "min_stay" : "closed_to_arrival", start_date: draft.startDate, end_date: draft.endDate, days_of_week: days,
-      room_type_ids: form.roomTypeIds, min_nights: minimum ? nights : null,
-    }, roomTypes) : "Add dates to see what the rule does."}>
+    summary={sentence} brief={minimum ? `At least ${nights || "–"} nights` : "No check-in"} aside={<>
+      <h3>{minimum ? "Nights to book, at least" : "Check-in"}</h3>
+      <p className="modal-aside-value">{minimum ? nights || "–" : "Closed"}</p>
+      <p>{sentence}</p>
+    </>}>
     <fieldset className="approval-form-group"><legend>Rule</legend>
       <div className="approval-choices">{KINDS.map(([kind, label, help]) => <label key={kind} className="approval-choice">
         <input type="radio" name="stay-rule-kind" checked={draft.kind === kind} onChange={() => set("kind", kind)} /><strong>{label}</strong><small>{help}</small>

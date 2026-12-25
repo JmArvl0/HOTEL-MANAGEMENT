@@ -31,10 +31,8 @@ export function RoomDiscrepancyPanel({role,focusId}:{role:string;focusId?:string
  }
  return <section className="hotel-ops ops-issues" aria-label="Room discrepancy investigation">
   <div className="si-title"><div><h2>Room discrepancy investigation</h2><p>Compare the room record with the staff observation before resolving.</p></div><button className="si-button" type="button" disabled={!!busy||loading} onClick={()=>void refresh()}><RefreshCw size={15} aria-hidden="true"/>Refresh</button></div>
-  {confirm&&<OperationsConfirm title={"Resolve Room "+confirm.roomNumber+" discrepancy?"} action="Confirm resolution" cancel={()=>setConfirm(null)} confirm={()=>{setConfirm(null);void act(confirm,"resolve");}}>
-    <ModalChange before={{label:"Report now",value:"Open"}} after={{label:"After you confirm",value:"Resolved"}}/>
-    <ModalNote title="Your reason">{reasons[confirm.id]}</ModalNote>
-    <ModalNote>The room status and the reservation do not change.</ModalNote></OperationsConfirm>}
+  {confirm&&<OperationsConfirm aside={<><h3>The report after this</h3><ModalChange before={{label:"Report now",value:"Open"}} after={{label:"After you confirm",value:"Resolved"}}/><p>The room status and the reservation do not change.</p></>} title={"Resolve Room "+confirm.roomNumber+" discrepancy?"} action="Confirm resolution" cancel={()=>setConfirm(null)} confirm={()=>{setConfirm(null);void act(confirm,"resolve");}}>
+    <ModalNote title="Your reason">{reasons[confirm.id]}</ModalNote></OperationsConfirm>}
   {focusId&&data&&!data.items.some(i=>i.id===focusId)&&<p role="status">That issue is no longer open.</p>}
   {(error||failure)&&<p role="alert">{failure||error}</p>}{notice&&<p role="status">{notice}</p>}
   {loading&&!data?<p role="status">Loading open discrepancies…</p>:data?.items.length?<ul className="hotel-ops-list">{data.items.slice().sort((a,b)=>Number(b.id===focusId)-Number(a.id===focusId)).map(item=><li className="ops-investigate" key={item.id}>

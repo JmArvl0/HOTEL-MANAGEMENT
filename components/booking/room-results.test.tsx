@@ -127,7 +127,7 @@ describe("prices and counts", () => {
     expect(screen.getByText(`2 nights · ${formatPeso(6400)} a night`)).toBeTruthy();
     expect(screen.getByText("1 available")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "View details" }));
-    expect(document.querySelector(".rd-foot-rate")!.textContent).toContain(terms.cancellation);
+    expect(document.querySelector(".modal-aside")!.textContent).toContain(terms.cancellation);
   });
   it("shows the catalog rate without claiming availability", () => {
     render(<RoomResults rooms={[browse]} hrefFor={() => "#book-form"} />);

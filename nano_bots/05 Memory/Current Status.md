@@ -6,6 +6,19 @@ Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HA
 The seven waiting migrations, `20261224020000` to `20261225020000`, were applied to live and checked: no row counts changed and the new functions are server-only.
 NOT deployed yet: the deploy needs the user signed in to Vercel. Next: deploy main, then check each role signed in.
 
+## Large dialogs with a live result (2026-12-25)
+
+Branch `modal-option-b`, NOT merged, NOT deployed, no migration. The Owner said many modals were still small and hard to read, and picked option B
+from the prototype (https://claude.ai/artifact/LdrJdedXJeKXo4VZXhwDb4) for every modal and confirmation.
+All dialogs share the larger sizes. Front Desk, cash, Manager, Housekeeping and Maintenance questions show the result beside the form.
+Room details (guest, staff, catalog preview), Change your reservation and the refund policy dialog have the panel too. The change form now asks for the
+new price while the guest chooses, using the existing price check; Review still asks again before sending.
+Changing a room rate is now one form instead of two questions. Server rules did not change. Rules: `DESIGN.md` section 6.
+The Owner then asked to check every dialog, so payments, checkout, folios, approvals, cancelling, extending, repairs, supplies, cash review, handover,
+guest requests, rides, account access, promo and stay rule decisions and the Owner's settings got the panel too.
+No panel on purpose: simple questions, menus, profiles, photo viewers, the QR scanner, and forms that already show their total (new reservation, check-in, breakfast).
+Tests, types, lint and build passed. Checked with sample data on desktop, phone and dark, not signed in. Next: the Owner approves the merge.
+
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 
 Branch `admin-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed. The three urgent fixes from the Admin QA (https://claude.ai/artifact/JDxipqSiqR1gryWHtc8C1Z), built as Claude's recommendation.

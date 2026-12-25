@@ -108,7 +108,7 @@ describe("ReservationActions change modal", () => {
     expect(await screen.findByText("Choose new dates or another room type. You'll see the new price before anything changes.")).toBeTruthy();
     expect(screen.getByLabelText(/New check-in/)).toBeTruthy();
     expect(screen.getByLabelText(/New check-out/)).toBeTruthy();
-    expect(screen.getByLabelText("Room type")).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Room type" })).toBeTruthy();
     expect(screen.getByLabelText(/Reason for change/)).toBeTruthy();
     // No second modal: exactly one dialog title on screen.
     expect(screen.getAllByText("Change your reservation").length).toBe(1);
@@ -125,22 +125,32 @@ describe("ReservationActions change modal", () => {
     expect(container.querySelector(".change-date-input + svg")).toBeNull();
   });
 
-  it("offers room types through HavenSelect, not a free-text input", async () => {
+  it("offers room types as choices, not a free-text input", async () => {
     mockFetch((url) =>
       url.includes("room-options")
         ? { data: [{ name: "Garden Twin", availableUnits: 2 }, { name: "Deluxe King", availableUnits: 1 }] }
         : {}
     );
-    const { container } = render(<ReservationActions {...base} />);
+    render(<ReservationActions {...base} />);
     fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
-    const trigger = await screen.findByLabelText("Room type");
-    expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
-    expect(container.querySelector('input[id="change-roomtype"]')).toBeNull();
-    // Options load asynchronously; the trigger stays disabled until then.
+    // Options load asynchronously; the choices stay disabled until then.
     await screen.findByText("Only room types with availability for your dates are listed.");
-    fireEvent.click(trigger);
-    expect(await screen.findByRole("listbox")).toBeTruthy();
-    expect(screen.getByRole("option", { name: /Deluxe King.*1 available/ })).toBeTruthy();
+    expect((screen.getByRole("radio", { name: /Garden Twin.*Your room type now/ }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: /Deluxe King.*1 available/ })).toBeTruthy();
+  });
+
+  it("shows the new price beside the form while the guest chooses, without sending anything", async () => {
+    const fetch = mockFetch((url) => url.includes("room-options") ? { data: [{ name: "Garden Twin", availableUnits: 2 }] }
+      : { data: { currentTotal: 9800, total: 14700, difference: 4900, requiresReview: false } });
+    render(<ReservationActions {...base} />);
+    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
+    expect(screen.getByText("Change a date or room type to see the new price.")).toBeTruthy();
+    fireEvent.change(await screen.findByLabelText(/New check-out/), { target: { value: "2026-11-13" } });
+    expect(await screen.findByText("₱14,700")).toBeTruthy();
+    expect(screen.getByText("₱4,900 more")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/New check-out/), { target: { value: "2026-11-14" } });
+    expect(screen.queryByText("₱14,700")).toBeNull();
+    expect(fetch.mock.calls.every(([, init]) => init?.method !== "POST")).toBe(true);
   });
 
   it("says why the current room type can't take the new dates", async () => {
@@ -158,19 +168,6 @@ describe("ReservationActions change modal", () => {
     expect(summary.textContent).toMatch(/Garden Twin/);
   });
 
-  it("labels the default option Keep current room type", async () => {
-    mockFetch((url) =>
-      url.includes("room-options")
-        ? { data: [{ name: "Garden Twin", availableUnits: 2 }, { name: "Deluxe King", availableUnits: 1 }] }
-        : {}
-    );
-    render(<ReservationActions {...base} />);
-    fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
-    await screen.findByText("Only room types with availability for your dates are listed.");
-    fireEvent.click(await screen.findByLabelText("Room type"));
-    expect(await screen.findByRole("option", { name: "Keep current room type" })).toBeTruthy();
-  });
-
   it("states explicitly when no alternative room types exist for the dates", async () => {
     mockFetch((url) => (url.includes("room-options") ? { data: [] } : {}));
     render(<ReservationActions {...base} />);
@@ -183,8 +180,7 @@ describe("ReservationActions change modal", () => {
     render(<ReservationActions {...base} />);
     fireEvent.click(screen.getByRole("button", { name: /Change reservation/ }));
     await screen.findByText("Only room types with availability for your dates are listed.");
-    fireEvent.click(await screen.findByLabelText("Room type"));
-    expect(await screen.findByRole("option", { name: "Keep current room type" })).toBeTruthy();
+    expect(screen.getByRole("radio", { name: /Garden Twin.*Your room type now/ })).toBeTruthy();
   });
 
   it("requires a reason in the same modal — textarea, no chevron, no second step", async () => {

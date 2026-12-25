@@ -2,8 +2,8 @@
   /* Honor the reserved scrollbar gutter on desktop and narrow windows. */
   width: auto;
 }
-.haven-modal-portal.app-shell .dialog.desk-sheet .modal-content.modal-md {
-  @media (min-width: 701px) { width: min(100%, 550px); }
+.haven-modal-portal.app-shell .dialog.desk-sheet .modal-content.modal-md:not(.modal-has-aside) {
+  @media (min-width: 701px) { width: min(100%, 640px); }
   max-height: min(93dvh, 920px);
   overflow: hidden;
 }
@@ -95,13 +95,13 @@
 }
 .haven-modal-portal .desk-summary dt { color: var(--modal-muted, #526072); }
 .haven-modal-portal .desk-summary dd { margin: 0; font-weight: 650; color: var(--modal-ink, #14243a); }
-.desk-baseline { margin: 0 20px; padding: 14px 0; color: var(--modal-muted, #526072); border-top: 1px dashed var(--modal-line, #cbd2da); font-size: 13px; }
+.desk-baseline { margin: 0 20px; padding: 14px 0; color: var(--modal-muted, #526072); border-top: 1px dashed var(--modal-line, #cbd2da); font-size: 15px; }
 .haven-modal-portal .desk-summary > button.btn { margin: 0 16px 16px; width: calc(100% - 32px); min-height: 42px; }
 .desk-departure, .desk-payment > fieldset, .desk-receipt { display: grid; gap: 18px; color: var(--modal-ink, #14243a); }
 .desk-stay, .desk-guidance p, .desk-payment p, .desk-receipt p {
   margin: 0;
   color: var(--modal-muted, #526072);
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -110,7 +110,7 @@
 .desk-outstanding { padding: 14px 16px; background: var(--modal-soft, #f1f5f7); border-radius: 10px; }
 .desk-outstanding strong { font-size: 19px; font-variant-numeric: tabular-nums; color: var(--modal-ink, #102339); }
 .desk-payment fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.desk-payment label, .desk-payment legend { display: grid; gap: 8px; color: var(--modal-ink, #14243a); font-size: 14px; font-weight: 600; }
+.desk-payment label, .desk-payment legend { display: grid; gap: 8px; color: var(--modal-ink, #14243a); font-size: 16px; font-weight: 600; }
 .haven-modal-portal .desk-payment label input:not([type="radio"]) {
   display: block;
   width: 100%;
@@ -134,7 +134,7 @@
   min-height: 74px;
   text-align: center;
   padding: 6px 2px;
-  font-size: 13px;
+  font-size: 15px;
   border: 1px solid var(--modal-line, #c8d1db);
   border-radius: 10px;
   cursor: pointer;
@@ -239,7 +239,7 @@
   color: var(--modal-ok, #11664c);
   cursor: pointer;
 }
-.desk-preview { color: var(--modal-muted, #526072); margin-top: 8px; min-height: 20px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.desk-preview { color: var(--modal-muted, #526072); margin-top: 8px; min-height: 20px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .desk-preview strong { font-size: 15px; color: var(--modal-ink, #102339); }
 .haven-modal-portal .desk-payment label input[aria-invalid="true"] { border-color: #a32626; }
 .desk-checks { display: grid; gap: 8px; }
@@ -251,7 +251,7 @@
 .desk-guidance strong { color: var(--modal-warn, #855008); }
 .desk-guidance[data-clear="true"] { background: var(--modal-ok-soft, #eaf6f0); }
 .desk-guidance[data-clear="true"] strong { color: var(--modal-ok, #11664c); }
-.desk-receipt .receipt-stamp { font-size: 12px; }
+.desk-receipt .receipt-stamp { font-size: 15px; }
 .desk-receipt .receipt-balance strong { font-size: 16px; }
 .front-desk-shell .toast-stack .toast-card.success .toast-icon { border-radius: 50%; }
 .haven-modal-portal .desk-actions .btn { white-space: normal; line-height: 1.35; }

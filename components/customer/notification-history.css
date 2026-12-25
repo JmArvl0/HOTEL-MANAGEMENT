@@ -1208,3 +1208,14 @@
     max-height: calc(90dvh - 285px);
   }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .cnr-title,
+  .customer-notif-group-label,
+  .haven-notification-mark-all,
+  .haven-notification-popover-head small,
+  .nh-mark,
+  .nh-section,
+  .nh-tab
+) { font-size: 15px; }

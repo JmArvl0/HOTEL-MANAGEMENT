@@ -64,3 +64,8 @@
 .ride-pin-actions .btn {
   min-height: 44px;
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .ride-pin-button
+) { font-size: 15px; }

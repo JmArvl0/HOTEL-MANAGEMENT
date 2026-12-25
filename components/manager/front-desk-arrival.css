@@ -20,7 +20,7 @@
 :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .arrival-stay {
   display: grid;
   gap: 5px;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.45;
   color: var(--arr-muted);
   text-align: right;
@@ -39,7 +39,7 @@
   color: var(--arr-ink);
   background: linear-gradient(to right, var(--arr-panel, #f8f8f5) 271px, var(--arr-line) 271px 272px, var(--arr-bg, white) 272px);
   min-height: 440px;
-  font: 500 14px/1.5 var(--font-sans, Inter, sans-serif);
+  font: 500 16px/1.5 var(--font-sans, Inter, sans-serif);
   font-variant-numeric: tabular-nums;
 }
 .arrival-rail {
@@ -50,7 +50,7 @@
 }
 .arrival-sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 .arrival-rail-title, .arrival-kicker {
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.5;
   color: var(--arr-muted);
@@ -71,7 +71,7 @@
   border: 1px solid transparent;
   color: var(--arr-ink);
   background: transparent;
-  font: 650 14px/1.4 var(--font-sans, Inter, sans-serif);
+  font: 650 16px/1.4 var(--font-sans, Inter, sans-serif);
   cursor: pointer;
 }
 .arrival-track button:disabled { cursor: default; color: var(--arr-muted); }
@@ -84,7 +84,7 @@
   display: block;
   margin-top: 3px;
   color: var(--arr-muted);
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 500;
   overflow-wrap: anywhere;
 }
@@ -111,21 +111,21 @@
   margin: 0;
   color: var(--arr-ink);
 }
-.haven-modal-portal .front-desk-arrival-dialog .arrival-task .arrival-section-copy { font-size: 14px; margin: 7px 0 18px; line-height: 1.55; color: var(--arr-muted); }
+.haven-modal-portal .front-desk-arrival-dialog .arrival-task .arrival-section-copy { font-size: 16px; margin: 7px 0 18px; line-height: 1.55; color: var(--arr-muted); }
 .arrival-identity, .arrival-assessment {
   display: flex;
   align-items: center;
   gap: 12px;
   margin: 17px 0;
   padding: 14px 16px;
-  font-size: 14px;
+  font-size: 16px;
   border-radius: 12px;
   background: var(--arr-cream);
   color: var(--arr-gold);
 }
 .arrival-identity[data-clear="true"], .arrival-assessment[data-clear="true"] { background: var(--arr-mint); color: var(--arr-green); }
 .arrival-identity > svg { flex-shrink: 0; }
-.arrival-identity p, .arrival-assessment p, .arrival-assessment ul { margin: 3px 0 0; font-size: 13px; line-height: 1.5; }
+.arrival-identity p, .arrival-assessment p, .arrival-assessment ul { margin: 3px 0 0; font-size: 15px; line-height: 1.5; }
 .arrival-assessment ul { padding-left: 20px; }
 .arrival-assessment strong { display: flex; align-items: center; gap: 7px; }
 .arrival-assessment .btn, .arrival-identity .btn { margin-left: auto; flex-shrink: 0; }
@@ -155,13 +155,13 @@
   min-height: 44px;
   border: 0;
   background: transparent;
-  font: 600 13px var(--font-sans, sans-serif);
+  font: 600 15px var(--font-sans, sans-serif);
   color: #295b82;
   cursor: pointer;
 }
 .arrival-review dt { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px; }
 .arrival-review dd { align-self: center; }
-.arrival-review dd small { display: block; margin-top: 4px; color: var(--arr-muted); font-size: 13px; font-weight: 500; }
+.arrival-review dd small { display: block; margin-top: 4px; color: var(--arr-muted); font-size: 15px; font-weight: 500; }
 .arrival-other[aria-expanded="true"] svg { transform: rotate(90deg); }
 .arrival-other:disabled { cursor: default; color: var(--arr-muted); }
 .arrival-blocker {
@@ -172,7 +172,7 @@
   border-radius: 10px;
   background: var(--arr-cream);
   color: var(--arr-gold);
-  font: 550 13px/1.45 var(--font-sans, sans-serif);
+  font: 550 15px/1.45 var(--font-sans, sans-serif);
   margin-bottom: 10px;
 }
 .arrival-blocker svg { flex: none; }
@@ -186,8 +186,8 @@
 }
 .arrival-choice-name { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; }
 .arrival-choice-name strong { color: var(--arr-ink); font-size: 16px; }
-.arrival-choice-name small { flex-basis: 100%; font-size: 13px; color: var(--arr-muted); }
-.arrival-choice-name em { font: 600 12px/1.4 var(--font-sans, Inter, sans-serif); color: var(--arr-gold); }
+.arrival-choice-name small { flex-basis: 100%; font-size: 15px; color: var(--arr-muted); }
+.arrival-choice-name em { font: 600 15px/1.4 var(--font-sans, Inter, sans-serif); color: var(--arr-gold); }
 .arrival-availability {
   display: inline-flex;
   align-items: center;
@@ -196,13 +196,13 @@
   background: var(--arr-mint);
   border-radius: 20px;
   padding: 5px 10px;
-  font-size: 12px;
+  font-size: 15px;
   font-weight: 650;
 }
 .arrival-availability[data-wait="true"] { color: var(--arr-gold); background: var(--arr-cream); }
 .haven-modal-portal .front-desk-arrival-dialog .arrival-task .arrival-empty { padding: 18px; text-align: left; }
 .haven-modal-portal .front-desk-arrival-dialog .modal-content :is(.arrival-approval-detail,.arrival-approval-title,.arrival-notice,.arrival-error,.arrival-empty p,.arrival-exception-hint,.arrival-field) {
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.5;
 }
 .front-desk-arrival-dialog .arrival-task .arrival-exception-request { margin-top: 14px; gap: 8px; }
@@ -230,7 +230,7 @@
   .arrival-rail { position: static; padding: 10px 16px; background: var(--arr-panel, #f8f8f5); border-bottom: 1px solid var(--arr-line); }
   .arrival-rail-title { display: none; }
   .arrival-track { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-  .arrival-track button { min-height: 62px; padding: 6px 0; flex-direction: column; gap: 4px; text-align: center; font-size: 12px; }
+  .arrival-track button { min-height: 62px; padding: 6px 0; flex-direction: column; gap: 4px; text-align: center; font-size: 15px; }
   .arrival-marker { width: 30px; height: 30px; }
   .arrival-track button small { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .arrival-task { padding: 20px; }
@@ -241,8 +241,8 @@
 @media (max-width: 760px) {
   .haven-modal-portal :is(.front-desk-arrival-dialog, .desk-reservation) .modal-content .modal-header { grid-template-columns: minmax(0,1fr) auto; gap: 10px; padding: 16px 18px; }
   :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .modal-close { grid-area: 1 / 2; }
-  :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .arrival-stay { grid-area: 2 / 1 / 3 / -1; max-width: none; text-align: left; gap: 1px; font-size: 12px; }
-  :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .arrival-stay strong { font-size: 13px; }
+  :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .arrival-stay { grid-area: 2 / 1 / 3 / -1; max-width: none; text-align: left; gap: 1px; font-size: 15px; }
+  :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .arrival-stay strong { font-size: 15px; }
   .arrival-task { padding: 18px 16px; }
   .arrival-rail { padding-inline: 8px; }
   .arrival-identity, .arrival-assessment { display: grid; gap: 8px; padding: 13px; }
@@ -260,23 +260,23 @@
 @media (max-width: 400px) {
   .haven-modal-portal.app-shell :is(.front-desk-arrival-dialog, .desk-reservation).dialog .modal-content .modal-header { padding: 12px 16px; gap: 6px; }
   .haven-modal-portal.app-shell :is(.front-desk-arrival-dialog, .desk-reservation).dialog .modal-content .modal-header .modal-title { font-size: 19px; gap: 5px 8px; }
-  .haven-modal-portal.app-shell .desk-reservation .modal-header .modal-description { font-size: 12px; }
+  .haven-modal-portal.app-shell .desk-reservation .modal-header .modal-description { font-size: 15px; }
   .haven-modal-portal.app-shell .front-desk-arrival-dialog .modal-footer .arrival-actions-row .btn { width: auto; flex: 0 1 auto; }
   .arrival-rail { padding: 6px 8px; }
   .arrival-task { padding-top: 14px; }
   .arrival-review > div { padding-block: 4px; }
   .arrival-choice { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
-  .arrival-availability { grid-column: 3; font-size: 12px; padding: 5px 7px; }
+  .arrival-availability { grid-column: 3; font-size: 15px; padding: 5px 7px; }
   .arrival-availability[data-wait="true"] { grid-column: 2 / -1; }
   .arrival-choice:has([data-wait="true"]) .arrival-choice-name { grid-column: 2 / -1; }
-  .arrival-choice-name small { font-size: 12px; }
+  .arrival-choice-name small { font-size: 15px; }
   .front-desk-arrival-dialog .arrival-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
   .front-desk-arrival-dialog .arrival-heading .btn { width: 44px; height: 44px; padding: 0; }
   .front-desk-arrival-dialog .arrival-heading .btn span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   .front-desk-arrival-dialog .arrival-heading .btn svg { width: 18px; height: 18px; }
   .front-desk-arrival-dialog .arrival-length { display: none; }
   .front-desk-arrival-dialog .arrival-actions-row .btn svg { display: none; }
-  .front-desk-arrival-dialog .arrival-track button { font-size: 12px; }
+  .front-desk-arrival-dialog .arrival-track button { font-size: 15px; }
 }
 
 @media (max-height: 540px) {

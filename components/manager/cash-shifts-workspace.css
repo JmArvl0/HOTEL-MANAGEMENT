@@ -41,7 +41,7 @@
 .cash-workspace :is(.cash-activity, .cash-history, #shared-drawer-count) { scroll-margin-top: 86px; }
 .cash-workspace :is(.cash-activity, .cash-history):focus-visible { outline: 2px solid var(--cash-blue); outline-offset: 2px; border-radius: 14px; }
 .cash-muted, .cash-status-line p, .cash-facts dt, .cash-count-dialog dt, .cash-next-steps p, .cash-empty, .cash-history-toggle small,
-.cash-totals, .cash-preview p, .cash-movement small, .cash-movement time { color: var(--cash-sub); font-size: 12px; }
+.cash-totals, .cash-preview p, .cash-movement small, .cash-movement time { color: var(--cash-sub); font-size: 15px; }
 .cash-link, .cash-text-action { color: var(--cash-blue); font-size: 13px; font-weight: 600; }
 .cash-text-action { border: 0; background: none; padding: 5px 0; text-align: start; cursor: pointer; }
 .cash-button {
@@ -125,9 +125,9 @@
 .cash-workspace .table-pagination { border-radius: 0 0 14px 14px; }
 .cash-count-dialog .cash-count-actions { flex-wrap: nowrap; width: 100%; justify-content: flex-end; }
 .cash-count-dialog .cash-count-actions button.btn { margin: 0; min-height: 44px; width: auto; font-size: 13px; white-space: normal; }
-.cash-count-dialog .cash-count-state p { color: var(--modal-muted); font-size: 14px; }
+.cash-count-dialog .cash-count-state p { color: var(--modal-muted); font-size: 16px; }
 .cash-count-dialog .cash-count-state [role=alert] { color: var(--modal-warn); }
-.cash-count-dialog .cash-count-help { margin-top: -10px; color: var(--modal-muted); font-size: 13px; line-height: 1.5; }
+.cash-count-dialog .cash-count-help { margin-top: -10px; color: var(--modal-muted); font-size: 15px; line-height: 1.5; }
 .cash-note-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .cash-bills { display: grid; margin: 0; padding: 0; list-style: none; color: var(--modal-ink); }
 .cash-bills li { display: grid; grid-template-columns: 62px 44px 72px 44px minmax(0, 1fr); align-items: center; gap: 6px; padding: 4px 0; border-top: 1px solid var(--modal-line); }
@@ -142,7 +142,7 @@
 .cash-bills span { text-align: right; font-size: 14px; color: var(--modal-muted); }
 .cash-count-dialog .cash-compare { display: grid; gap: 12px; color: var(--modal-ink); }
 .cash-compare > div { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; align-items: baseline; }
-.cash-count-dialog .cash-compare dt { font-size: 14px; color: var(--modal-muted); }
+.cash-count-dialog .cash-compare dt { font-size: 16px; color: var(--modal-muted); }
 .cash-compare dd { font-size: 17px; font-weight: 650; }
 .cash-compare i { grid-column: 1 / -1; height: 22px; border-radius: 0 6px 6px 0; background: var(--modal-ink); }
 .cash-compare i[data-gap] { background: linear-gradient(to right, var(--modal-ink) 92%, transparent 92%), repeating-linear-gradient(45deg, var(--modal-warn) 0 3px, transparent 3px 7px); }
@@ -209,3 +209,11 @@
   .cash-workspace :is(summary, .cash-history-toggle) { transition: background-color .14s ease; }
   @keyframes cash-confirmed { from { opacity: .3; transform: translateY(3px); } }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .cash-link, .cash-text-action,
+  .cash-said strong
+) { font-size: 15px; }
+.haven-modal-portal .cash-count-dialog .modal-content dt { font-size: 16px; }
+.haven-modal-portal .cash-count-dialog .modal-aside [data-tone=warn] { color: #f5d399; }

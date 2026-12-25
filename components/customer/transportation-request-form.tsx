@@ -6,12 +6,14 @@ import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
 import { CarTaxiFront, Hotel, Plane, PlaneTakeoff, Repeat, Send } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalRows, SideRoute } from "@/components/ui/modal-parts";
 import { FleetRideOptions } from "@/components/customer/fleet-ride-options";
 import { RideLocationField } from "@/components/customer/ride-location-field";
 import { RideScheduleField } from "@/components/customer/ride-schedule-field";
 import { readFleetOptions } from "@/lib/fleet-pickup-input";
 import { reservationTransportationHref } from "@/lib/transportation-display";
 import { formatStayDate } from "@/lib/format";
+import { clockLabel } from "@/lib/stay-time";
 import { initialServiceStay, ServiceStayField, ServiceSubmitted, type ServiceStay } from "./service-stay";
 import { useServiceSheet } from "./use-service-sheet";
 import { normalizePhone } from "@/lib/input-validation";
@@ -49,6 +51,8 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
   const savedName = selectedReservation?.passenger?.name?.trim() ?? "";
   const savedPhone = normalizePhone(selectedReservation?.passenger?.phone ?? "") ?? "";
   const needsName = staff || savedName.length < 2 || savedName.length > 120;
+  // What the guest typed, so the ride can be read back beside the form.
+  const [typed, setTyped] = useState<Record<string, string>>({});
   const needsPhone = staff || !savedPhone;
 
   function close(submitted = false) {
@@ -101,6 +105,12 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
   if (!reservations.length) return <p className="customer-empty-note">A confirmed or current reservation is required before requesting transportation.</p>;
   const stayStart = selectedReservation && selectedReservation.check_in > today ? selectedReservation.check_in : today;
   const stayEnd = selectedReservation?.check_out ?? today;
+  const goingOut = serviceType === "DROPOFF", hotel = { place: hotelLabel, note: "The hotel" };
+  const stops = [
+    ...(goingOut ? [hotel, { place: typed.dropoffLocation?.trim() || "Your destination", note: "Drop-off" }] : [{ place: typed.pickupLocation?.trim() || "Your pickup place", note: "Pickup" }, hotel]),
+    ...(serviceType === "ROUND_TRIP" ? [{ place: typed.returnLocation?.trim() || "Your departure place", note: "Return ride" }] : []),
+  ];
+  const when = (date: string, time?: string) => [formatStayDate(date), time && clockLabel(time)].filter(Boolean).join(", ");
   const hotelEndCaption = serviceType === "DROPOFF" ? "Pickup at the hotel" : serviceType === "ROUND_TRIP" ? "The hotel end of both legs is fixed" : "Drop-off at the hotel";
 
   return <>
@@ -116,6 +126,13 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
       description={staff ? "Confirm the trip and passenger details with the guest." : sent ? undefined : "Share where and when you need a ride."}
       size="xl" className="customer-transportation-dialog guest-task-panel"
       closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
+      aside={!sent && selectedReservation && <div className="modal-stack">
+        <h3>{staff ? "The guest's ride" : "Your ride"}</h3>
+        <SideRoute stops={stops} />
+        <ModalRows rows={[["Pickup", when(pickupDate || (goingOut ? stayEnd : stayStart), typed.pickupTime)], serviceType === "ROUND_TRIP" && ["Return", when(returnDate || stayEnd, typed.returnTime)],
+          ["Passengers", typed.passengerCount || String(Math.min(selectedReservation.guests, 20))]]} />
+        <p>The fare is confirmed after the request and goes on the folio.</p>
+      </div>}
       footer={<div className="ctr-modal-actions">{sent ? <>
         <button type="button" className="btn btn-soft" onClick={() => close()}>Done</button>
         <button type="button" className="btn btn-accent" onClick={viewRides}>View rides</button>
@@ -127,7 +144,12 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
       </>}</div>}>
       {sent ? <ServiceSubmitted stay={sent} title="Your ride request was received"
         detail="Check Your rides for scheduling, driver updates and the confirmed fare." />
-      : <form id={formId} className="customer-request-form wide ctr-form" onSubmit={submit} inert={loading}>
+      : <form id={formId} className="customer-request-form wide ctr-form"
+          onChange={event => {
+            const target = event.target as unknown as HTMLInputElement;
+            if (target.name === "reservationId") setTyped({});
+            else if (target.name) setTyped(old => ({ ...old, [target.name]: target.value }));
+          }} onSubmit={submit} inert={loading}>
         {staff && reservationSelected
           ? <input type="hidden" name="reservationId" value={selectedReservationId} />
           : <ServiceStayField stays={reservations} selected={selectedReservation} onChange={event => {

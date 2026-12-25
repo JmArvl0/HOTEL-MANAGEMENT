@@ -205,3 +205,8 @@ select.form-input option, .prompt-input option { background: var(--select-bg); c
   .haven-select-menu { animation: none; }
   .haven-select-trigger, .haven-select-chevron { transition: none; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .haven-select-item
+) { font-size: 15px; }

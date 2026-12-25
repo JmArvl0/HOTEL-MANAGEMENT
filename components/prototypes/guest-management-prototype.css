@@ -305,3 +305,14 @@
   .guest-prototype-shell .workspace-body { padding: 12px; }
   .guest-prototype-shell .table-pagination { align-items: flex-start; flex-direction: column; }
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .guest-profile-fields dd,
+  .guest-profile-fields dt,
+  .guest-profile-scroll p, .guest-profile-line > span:not(.haven-status),
+  .guest-profile-tabs button
+) { font-size: 15px; }
+.haven-modal-portal .modal-content :is(
+  .guest-profile-scroll h3
+) { font-size: 16px; }

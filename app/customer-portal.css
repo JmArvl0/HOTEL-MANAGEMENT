@@ -879,3 +879,9 @@
   .customer-shell .deposit-confirmation .customer-checkin-qr-figure{max-width:100%}
   .customer-shell .deposit-confirmation .customer-checkin-qr-figure img{max-width:100%;height:auto;min-height:0}
 }
+
+/* Easier to read inside a dialog: DESIGN.md section 6. */
+.haven-modal-portal .modal-content :is(
+  .customer-shell .customer-content-header span,
+  .customer-shell .customer-content-header strong
+) { font-size: 15px; }

@@ -6,6 +6,7 @@ import { queueTaskOrder, roomChecklist, type CleaningDraft } from "@/components/
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
+import { SideTicket } from "@/components/ui/modal-parts";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
@@ -240,6 +241,7 @@ const ASK = {
   report: { title: "has a problem", label: "What is wrong?", hint: "Example: bathroom light does not turn on", save: "Send to Maintenance", max: 1000 },
   defer: { title: "will be done later", label: "Why later?", hint: "Example: guest asked for 4 PM", save: "Do later", max: 500 },
 };
+const LEVEL_WORD: Record<string, string> = { normal: "Normal", high: "Soon", urgent: "Right away" };
 type Answer = { text: string; area: string; level: string };
 function NoteSheet({ kind, room, onClose, onSave }: { kind: keyof typeof ASK; room: string; onClose: () => void; onSave: (answer: Answer, key: string) => Promise<void> }) {
   const ask = ASK[kind], [text, setText] = useState(""), [level, setLevel] = useState("normal"), [area, setArea] = useState("General");
@@ -257,11 +259,16 @@ function NoteSheet({ kind, room, onClose, onSave }: { kind: keyof typeof ASK; ro
     catch (problem) { setError(userMessage(problem, "Not saved. Keep your note and try again.")); setBusy(false); }
   }
   const pick = (label: string, choices: string[][], value: string, set: (value: string) => void) => <fieldset className="hs-field hr-pick" disabled={busy}><legend>{label}</legend><div>{choices.map(([key, name]) => <label key={key}><input type="radio" name={label} checked={value === key} onChange={() => set(key)} />{name}</label>)}</div></fieldset>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${room} ${ask.title}`} className="staff-task-dialog hk-home-dialog ax-dialog hs-dialog" footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="hk-home-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : ask.save}</button></div>}>
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${room} ${ask.title}`} className="staff-task-dialog hk-home-dialog ax-dialog hs-dialog"
+    aside={<>
+      <h3>{kind === "defer" ? "What the team will see" : "What Maintenance will see"}</h3>
+      <SideTicket to={kind === "defer" ? "Housekeeping" : "Maintenance"} level={kind === "defer" ? "Later" : LEVEL_WORD[level]} tone={kind === "defer" || level === "high" ? "warn" : level === "urgent" ? "bad" : "ok"} text={text.trim()} empty="Your note shows here" from={room} />
+      {kind !== "defer" && <p data-tone={level === "normal" ? undefined : "warn"}>{level === "normal" ? "The room is not blocked." : "The room is blocked until Maintenance fixes or checks it."}</p>}
+    </>}
+    footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="hk-home-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : ask.save}</button></div>}>
     <form id="hk-home-form" className="hs-form hr-form shift-form" noValidate onSubmit={event => void submit(event)}>
       <label className="hs-field">{ask.label}<textarea id="hk-home-note" rows={3} maxLength={ask.max} placeholder={ask.hint} value={text} disabled={busy} aria-invalid={tried && bad || undefined} aria-describedby="hk-home-note-error" onChange={event => setText(event.target.value)} />{tried && bad && <span id="hk-home-note-error" role="alert">Write a short note first.</span>}</label>
-      {kind !== "defer" && <>{pick("What kind?", [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air conditioning", "Aircon"], ["General", "Something else"]], area, setArea)}{pick("How soon?", [["normal", "Normal"], ["high", "Soon"], ["urgent", "Right away"]], level, setLevel)}
-        {level !== "normal" && <p>The room is blocked until Maintenance fixes or checks it.</p>}</>}
+      {kind !== "defer" && <>{pick("What kind?", [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air conditioning", "Aircon"], ["General", "Something else"]], area, setArea)}{pick("How soon?", [["normal", "Normal"], ["high", "Soon"], ["urgent", "Right away"]], level, setLevel)}</>}
       {error && <p className="hs-note hr-error" role="alert">{error}</p>}
     </form></Modal>;
 }

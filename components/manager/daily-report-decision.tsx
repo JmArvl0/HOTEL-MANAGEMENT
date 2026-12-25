@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { ModalNote, ModalRows, SideTicket } from "@/components/ui/modal-parts";
 import { cashMoney } from "@/lib/cash-shift-display";
 import { formatStayDate } from "@/lib/format";
 import { userMessage } from "@/lib/errors";
@@ -43,6 +43,14 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
   }
   return <Modal isOpen className="staff-task-dialog" title={title}
     description={formatStayDate(snapshot.reportDate) + " · " + (row?.submitted_by_name || "Front Desk")}
+    aside={returning ? <>
+      <h3>What Front Desk will see</h3>
+      <SideTicket to="Front Desk" level="Returned" tone="warn" text={fullNote} empty="Mark a line or write a note" from={formatStayDate(snapshot.reportDate)} />
+    </> : <>
+      <h3>Settled collections</h3>
+      <p className="modal-aside-value">{cashMoney(snapshot.collections.total)}</p>
+      <p>{row ? "This closes the review and keeps the submitted report on record." : "This saves a permanent copy of the report and sends it to the Manager for review."}</p>
+    </>}
     closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy} onClose={onClose}
     footer={<div className="staff-task-actions">
       <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>Cancel</button>
@@ -51,7 +59,7 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
       </button>
     </div>}>
     <form id={formId} className="modal-stack" onSubmit={submit}>
-      {returning && lines.length > 0 ? <fieldset className="dr-lines" disabled={busy}>
+      {returning && lines.length > 0 && <fieldset className="dr-lines" disabled={busy}>
         <legend>Mark the lines Front Desk should check</legend>
         {lines.map(([method, amount]) => {
           const name = reportLabel(method);
@@ -59,14 +67,13 @@ export function ReportDecisionDialog({ decision, report, onClose, onSave }: {
             onChange={event => setMarked(current => event.target.checked ? [...current, name] : current.filter(item => item !== name))} />
             <span>{name}</span><span>{cashMoney(amount)}</span></label>;
         })}
-        <ModalRows rows={[["Settled collections", cashMoney(snapshot.collections.total)]]} />
-      </fieldset> : <ModalAnswer label="Settled collections" value={cashMoney(snapshot.collections.total)} />}
-      {returning ? <label className="modal-field">Note to Front Desk
+      </fieldset>}
+      {!returning && <ModalRows rows={lines.map(([method, amount]) => [reportLabel(method), cashMoney(amount)])} />}
+      {returning && <label className="modal-field">Note to Front Desk
         <textarea rows={3} maxLength={NOTE_LIMIT} disabled={busy} value={note}
           placeholder="Describe what Front Desk should check" onChange={event => setNote(event.target.value)} />
         <small>{fullNote.length > NOTE_LIMIT ? "Shorten the note." : marked.length ? `${marked.length} ${marked.length === 1 ? "line" : "lines"} marked. A note is optional.` : "Mark a line or write a note."} {fullNote.length}/{NOTE_LIMIT}</small>
-      </label> : <ModalNote>{row ? "This closes the review and keeps the submitted report on record."
-        : "This saves a permanent copy of the report and sends it to the Manager for review."}</ModalNote>}
+      </label>}
       {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
     </form>
   </Modal>;
