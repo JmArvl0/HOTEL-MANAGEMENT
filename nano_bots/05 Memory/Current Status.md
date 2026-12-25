@@ -54,6 +54,11 @@ Guest Cancel reservation is now one dialog: the refund and the reason, with no s
 Rules are in `DESIGN.md` section 6. Checked with sample data on desktop, phone and dark, not signed in.
 The pickup reminder schedule (branch `pickup-reminder-schedule`) is still on hold.
 
+## HAVEN AI mic (2026-12-26)
+
+Branch `haven-ai-mic`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Staff can speak to HAVEN AI in Tagalog or English.
+The browser turns speech into text, and the person always sends it. See [[2026-12-26 - HAVEN AI Mic]]. Next: deploy when the Owner says so, then try the mic on a real phone.
+
 ## HAVEN AI: safer and more correct answers (2026-12-25)
 
 Branch `haven-ai-answers`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Emergencies get a fixed reply, hotel rules and room prices come from records, and made-up times are never shown.
