@@ -317,6 +317,11 @@ Key properties:
   (`/api/owner/data`) is computed by the same helper, never a second copy.
 - **Promise-based dialog bridge.** All three dashboards run their confirm/prompt/form dialogs
   through `components/ui/action-dialogs.tsx` (`useActionDialogs`) — no ad-hoc dialog state.
+- **Unsaved changes in a dialog.** `Modal` watches typed changes. A click outside, X or Esc then asks
+  "Discard your changes?" (Keep editing / Discard). Cancel buttons close directly. Dialogs whose fields
+  only filter or save at once pass `confirmDiscard={false}`. Dialog bodies use `components/ui/modal-parts.tsx`
+  (`ModalAnswer`, `ModalRows`, `ModalNote`); see `DESIGN.md` §6. The guest details step keeps the browser's
+  own leave-page prompt, because it must answer at once.
 
 ## 6. Auth, roles & RBAC
 
@@ -488,7 +493,8 @@ the current device's `auth_session_activity.last_seen_at`. Staff see no
 permanent countdown. In the last five minutes a band says "You will be signed out in m:ss" with
 **Stay signed in**. The guest portal keeps the same session guard without the band.
 On expiry, the server neutralizes the session before the client
-shows a blocking Session Expired dialog whose only recovery is **Sign in again**.
+shows a blocking "Welcome back" dialog whose only recovery is **Sign in again**. Signing in returns
+the person to the page they were on.
 
 **Email login OTP** (D-022, migration `20261010010000`, Nodemailer SMTP,
 server-side only) is a single global toggle (`login_otp_enabled`, default off)
@@ -574,7 +580,8 @@ account ownership. Department room detail omits rate and administrative
 fields, and Accounting reservation detail omits non-financial service history.
 Room Rack dispatch uses `hotel_dispatch_reclean`, which checks eligibility,
 reuses existing open room-cleaning work and atomically audits newly created
-tasks. Staff navigation and section selection share `config/role-navigation.ts`.
+tasks. The app then saves the chosen reason (`lib/reclean.ts`) as the task text; if only that
+save fails, the task stays and staff are told. Staff navigation and section selection share `config/role-navigation.ts`.
 See [the RBAC audit and access matrix](docs/qa/rbac-audit-2026-11-23.md).
 
 **Room-type governance** (rate changes are propose→approve). Manager creates room types and owns
@@ -1459,7 +1466,9 @@ Self-service actions and their constraints:
 - **Cancel** — one modal (`ReservationActions`): a server-authoritative read-only preview
   (`GET /api/account/reservations/[id]/cancel/preview`, snapshot-derived eligibility/amount/summary
   via `lib/cancellation-preview`, never trusted for settlement) plus a required free-text reason
-  (textarea, min 3 / max 500, client and server). `POST .../cancel` sends only `{reason}`;
+  (textarea with three one-tap common reasons, min 3 / max 500, client and server). The refund or fee
+  shows first, and the named "Cancel reservation" button stays off until there is a reason. There is
+  no second confirmation dialog. `POST .../cancel` sends only `{reason}`;
   `cancel_reservation` re-verifies ownership/status, recomputes entitlement from the *booking's
   frozen policy snapshot* (Asia/Manila day count) against settled `reservation_deposit` payments,
   cancels atomically, releases the assignment via trigger, and inserts exactly one
@@ -1734,7 +1743,8 @@ under Governance (`components/admin/integration-status-panel.tsx`). `GET /api/ad
 returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
 status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
 20 attempts and how many later messages of the same partner, mode and ordering key they hold back. It
-never selects a payload. `POST /api/admin/integration-outbox/[id]` calls
+never selects a payload. `GET /api/admin/integration-outbox/[id]` (Admin or Owner) names the next two messages
+that wait behind a parked one, also without a payload. `POST /api/admin/integration-outbox/[id]` calls
 `integration_outbox_review` with `retry` (active Admin or Owner) or `skip` (active Owner only, checked in
 the database). It replaces `integration_outbox_requeue`, which is dropped. Both need a parked message, a
 3-500 character reason, a request key (`hotel_request_result`: same key and content replays the saved
@@ -3378,24 +3388,8 @@ example defines the AI's overall scope. Each module needs a named purpose,
 source-linked facts, and a next step that leaves decisions and operations with
 authorized staff. The seven-staff-account analysis is
 `docs/ai-placement-by-account.md`. Its 94 mapped staff account/module examples
-inform one right-edge drawer in authorized live modules. On desktop, opening it
-collapses the left navigation and gives the drawer its own layout column, so
-the module reflows into the remaining workspace. Expanding the navigation closes
-the drawer; closing either panel leaves the other in its current state. At
-1000px and below, both panels use the existing overlay pattern, with only one
-open at a time. The toggle and dismissible summary card stay below the app
-header when the drawer is closed. The card has a deep-teal header and action
-bar with a matching small tail pointing toward the unchanged toggle; its
-light or theme-aware body carries the status and detail. It identifies the
-current role and module, displays
-the real guidance state, scoped fact count, and analysis time when supplied,
-and opens the existing drawer without calling Gemini. When the placement GET
-has no stored recommendation, the card states that absence rather than using
-illustrative next-step text. Opening the drawer does not call Gemini.
-The edge toggle can be dragged only vertically (or moved with arrow, Home, and
-End keys); its per-device position is saved and clamped between the visible app
-header and the viewport bottom or a visible shell footer. A drag does not open
-or close the drawer.
+informed a right-edge drawer. Staff use the header bar instead, and the drawer's code was removed on 2026-12-25.
+Its routes and the background worker remain; no page calls the routes.
 `GET /api/ai/placement` validates the
 signed-in role and module, then returns the module purpose, supported
 role-scoped aggregate HAVEN facts, and any saved recommendation. It compares a
@@ -3407,19 +3401,8 @@ and audit path, and server validation of cited fact IDs and numbers. It cannot
 change a hotel record. Some placements have no aggregate fact source yet and
 show unavailability explicitly. `/prototypes/haven-ai-system-preview.html`
 offers the live workspace and the original fictional sample for comparison.
-The live staff drawer keeps the existing shell width, palette, and responsive
-behavior. Its top tabs are Recommendation (default), Why this?, and Ask AI.
-Recommendation leads with the stored guidance state, any actual stored action,
-and a compact path from available HAVEN facts through staff review. Why this?
-shows the scoped facts and their sources; Ask sends a Gemini request only on
-explicit submission. The small disclosure stays at the bottom. The local
-placement code reads only saved results and shows an honest absent, stale, or
-unavailable state; no priority scale or next step is invented when there is no
-result. It refreshes the read-only GET on window focus, and every 60 seconds only
-while the drawer is open. The summary card opens by itself only when there is
-a saved recommendation; otherwise only the AI tab shows.
 The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
-keeps its dedicated workspace without a nested drawer. The existing general
+keeps its dedicated workspace. The existing general
 Ask route permits every staff role with its own tools; the placement route has its
 own seven-role allowlist. A local background recommendation worker and
 service-role-only result/queue SQL draft are staged, but not active in the
@@ -4031,9 +4014,9 @@ answer with tool provenance); `POST /explain` (type ∈ occupancy/housekeeping/i
 — server rebuilds the forecast context); `POST /report-summary` (AI-assisted summary of a hotel
 day's report). These endpoints return tool-specific fallback responses when Gemini is down.
 
-**Staff module assistance** uses separate authorization. No page opens this drawer since 2026-12-24; its code and routes
-remain. The drawer calls
-`GET /api/ai/placement?module=...` for the signed-in role's purpose and available
+**Staff module assistance** uses separate authorization. No page calls these routes since the side
+drawer was removed (2026-12-25).
+`GET /api/ai/placement?module=...` returns the signed-in role's purpose and available
 aggregate facts. This read makes no Gemini request. Each account can make 20 reads
 per hour across modules, counted separately from questions. `POST /api/ai/placement`
 runs only after staff choose Ask, validates the hotel question, and grounds

@@ -91,7 +91,7 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
   }
 
   return <><button type="button" className={staff ? "table-action" : "btn btn-soft"} onClick={show}><UserRound size={14} aria-hidden="true" />{staff ? "Pickup & Fleet" : "Passenger details"}</button>
-    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" headerVariant="branded" className={staff ? "pickup-profile-dialog staff-task-dialog" : "pickup-profile-dialog guest-task-panel"}>
+    <Modal isOpen={open} onClose={() => { if (!busy) setOpen(false); }} title="Passenger pickup details" description="Help Front Desk recognize and contact the person taking this ride." size="lg" className={staff ? "pickup-profile-dialog staff-task-dialog" : "pickup-profile-dialog guest-task-panel"}>
       <div className="pickup-profile">
         {loading ? <p role="status">Loading pickup details…</p> : <>
           {error && <p className="pickup-profile-error" role="alert">{error}</p>}

@@ -50,9 +50,6 @@
 .hs-review .modal-body p { font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .hs-impact { margin-top: 0; }
 .hs-review [role=alert] { color: var(--task-red); }
-.app-shell.haven-modal-portal .dialog.hs-review .modal-header { background: var(--task-paper); border-color: var(--task-line); }
-.app-shell.haven-modal-portal .dialog.hs-review .modal-title { color: var(--task-fg); }
-.app-shell.haven-modal-portal .dialog.hs-review .modal-close { background: var(--task-soft); border-color: var(--task-line); color: var(--task-fg); }
 .hsec .hs-range { justify-content: flex-start; }
 .hsec .hs-range small { margin-left: auto; }
 .hsec .si-tools .haven-search-input { flex: 1; }

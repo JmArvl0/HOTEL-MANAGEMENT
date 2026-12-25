@@ -58,7 +58,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
      <GuestDetailsForm
        key={draftScope} draftScope={draftScope} draftExpiresAt={session?.sessionExpiresAt}
        verifyEmail={!session}
-       roomId={raw.roomId} holdToken={usableHold?.token} roomType={room.name}
+       roomId={raw.roomId} holdToken={usableHold?.token} holdExpiresAt={usableHold?.expires_at} roomType={room.name}
        checkIn={search.data.checkIn} checkOut={search.data.checkOut} guests={search.data.guests}
        checkInFrom={displayTime(policy.checkInTime)} defaults={defaults} initialRequests={initialRequests}
        initialArrival={initialArrival} initialTransport={initialTransport} preArrival={preArrival} breakfast={breakfast}

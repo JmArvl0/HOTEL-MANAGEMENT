@@ -1,49 +1,28 @@
-/* Capture staff colors on the portal before the shared branded panel overrides its local theme. */
+/* Short staff tasks read the shared dialog surface through these names. */
 .app-shell.haven-modal-portal .dialog.staff-task-dialog {
-  --task-paper: var(--st-bg-surface);
-  --task-soft: var(--st-bg-surface-subtle);
-  --task-fg: var(--st-text-primary);
-  --task-muted: var(--st-text-secondary);
-  --task-line: var(--st-border-color);
-  --task-blue: #9bc5ff;
-  --task-red: #ffa69c;
-  padding: 16px; justify-content: center; align-items: center;
+  --task-paper: var(--modal-paper);
+  --task-soft: var(--modal-soft);
+  --task-fg: var(--modal-ink);
+  --task-muted: var(--modal-muted);
+  --task-line: var(--modal-line);
+  --task-blue: var(--modal-info);
+  --task-red: var(--modal-bad);
 }
-.theme-light .app-shell.haven-modal-portal .dialog.staff-task-dialog { --task-blue: #1e53ad; --task-red: #b42318; }
-.app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] .modal-content {
-  display: flex; flex-direction: column; width: min(550px,100%); max-width: 100%; max-height: calc(100dvh - 32px);
-  border-radius: 18px; overflow: hidden; color-scheme: inherit;
-  --btn-primary-bg: var(--task-fg);
-  --btn-primary-fg: var(--task-paper);
-  --btn-primary-hover: color-mix(in srgb, var(--task-fg) 88%, var(--task-paper));
-  --btn-secondary-bg: var(--task-paper);
-  --btn-secondary-fg: var(--task-fg);
-  --btn-secondary-border: var(--task-line);
-  --btn-secondary-hover-bg: var(--task-soft);
-  --btn-secondary-hover-fg: var(--task-fg);
-}
-.app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] :is(.modal-content, .modal-body, .modal-footer) {
-  background: var(--task-paper); color: var(--task-fg); border-color: var(--task-line);
-}
-.app-shell.haven-modal-portal .staff-task-dialog .modal-body { padding: 20px 22px; overflow-y: auto; min-height: 0; }
-.app-shell.haven-modal-portal .staff-task-dialog .modal-footer { padding: 14px 22px; }
 .staff-task-dialog .staff-task-actions { display: flex; gap: 9px; align-items: center; justify-content: flex-end; flex-wrap: nowrap; width: 100%; }
 .staff-task-dialog .staff-task-actions .btn { margin: 0; font-size: 13px; min-height: 44px; white-space: normal; }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form { display: grid; gap: 16px; color: var(--task-fg); font-size: 14px; line-height: 1.5; }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form p { margin: 0; font-size: 14px; color: inherit; }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form label { display: grid; gap: 7px; color: inherit; font-size: 13px; font-weight: 600; }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form small { font-size: 12px; color: var(--task-muted); font-weight: 450; }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form :is(input,select,textarea) {
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form { display: grid; gap: 16px; color: var(--task-fg); font-size: 14px; line-height: 1.5; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form p { margin: 0; font-size: 14px; color: inherit; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form label { display: grid; gap: 7px; color: inherit; font-size: 13px; font-weight: 600; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form small { font-size: 12px; color: var(--task-muted); font-weight: 450; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form :is(input,select,textarea) {
   width: 100%; min-width: 0; min-height: 44px; background: var(--task-paper); color: var(--task-fg); border: 1px solid var(--task-line);
   border-radius: 9px; padding: 10px 12px; font-family: inherit; font-weight: 430; line-height: 1.5; resize: vertical;
 }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form :is(input,select,textarea):focus-visible { outline: 2px solid var(--task-blue); outline-offset: 1px; }
-:is(.ap-dialog,.dispatch-dialog,.hr-dialog) .staff-task-form [role=alert] { color: var(--task-red); }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form :is(input,select,textarea):focus-visible { outline: 2px solid var(--task-blue); outline-offset: 1px; }
+:is(.ap-dialog,.dispatch-dialog) .staff-task-form [role=alert] { color: var(--task-red); }
+.dispatch-when { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dispatch-dialog .staff-task-form .modal-timeline small { font-size: 14px; }
 @media (max-width: 700px) {
-  .app-shell.haven-modal-portal .dialog.staff-task-dialog { padding: 0; width: 100%; max-width: 100%; align-items: flex-end; }
-  .app-shell.haven-modal-portal .dialog.staff-task-dialog[role=dialog] .modal-content { margin: 0; width: 100%; max-height: 95dvh; border-radius: 18px 18px 0 0; }
-  .app-shell.haven-modal-portal .staff-task-dialog .modal-body { padding: 16px; }
-  .app-shell.haven-modal-portal .staff-task-dialog .modal-footer { padding: 12px 14px max(12px, env(safe-area-inset-bottom)); }
   .staff-task-dialog .staff-task-actions .btn { flex: 1 1 auto; padding-inline: 10px; }
   .staff-task-dialog .staff-task-form :is(input,select,textarea) { font-size: 16px; }
 }

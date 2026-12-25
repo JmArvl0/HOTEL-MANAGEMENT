@@ -13,9 +13,6 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 18px;
   align-items: center;
-  padding: 22px 28px;
-  background: radial-gradient(circle at 80% -125%, transparent 215px, #e7c68824 216px, transparent 217px 232px, #e7c68824 233px, transparent 234px), var(--arr-ink);
-  border: 0;
 }
 :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .modal-header-text { grid-area: 1 / 1; min-width: 0; }
 :is(.front-desk-arrival-dialog, .desk-reservation) .modal-header .modal-title { overflow-wrap: anywhere; letter-spacing: -.025em; }
@@ -25,14 +22,13 @@
   gap: 5px;
   font-size: 13px;
   line-height: 1.45;
-  color: #d9e1eb;
+  color: var(--arr-muted);
   text-align: right;
   max-width: 370px;
   overflow-wrap: anywhere;
 }
-.arrival-stay strong { font-size: 15px; color: #f5dca8; }
+.arrival-stay strong { font-size: 15px; color: var(--arr-ink); }
 .haven-modal-portal :is(.front-desk-arrival-dialog, .desk-reservation) .modal-content .modal-header .modal-description {
-  color: #ced8e3;
   line-height: 1.5;
   overflow-wrap: anywhere;
   margin-top: 5px;
@@ -305,41 +301,6 @@ html:not(.theme-light) .haven-modal-portal.app-shell :is(.front-desk-arrival-dia
   --arr-link: #99c6ff;
   --arr-hover: #29394f;
 
-  .modal-content {
-    color-scheme: dark;
-    --surface: var(--arr-bg);
-    --surface-hover: var(--arr-hover);
-    --floor: var(--arr-panel);
-    --ink: var(--arr-ink);
-    --text: var(--arr-ink);
-    --muted: var(--arr-muted);
-    --line: var(--arr-line);
-    --st-bg-surface: var(--arr-bg);
-    --st-bg-surface-subtle: var(--arr-panel);
-    --st-text-primary: var(--arr-ink);
-    --st-text-secondary: var(--arr-muted);
-    --st-border-color: var(--arr-line);
-    --modal-fact-bg: var(--arr-panel);
-    --modal-fact-shadow: none;
-    --btn-primary-bg: var(--arr-ink);
-    --btn-primary-fg: var(--arr-bg);
-    --btn-primary-hover: #dce5f1;
-    --btn-secondary-bg: var(--arr-panel);
-    --btn-secondary-fg: var(--arr-ink);
-    --btn-secondary-border: var(--arr-line);
-    --btn-secondary-hover-bg: var(--arr-hover);
-    --btn-secondary-hover-fg: var(--arr-ink);
-    --success-fg: var(--arr-green);
-    --warning-fg: var(--arr-gold);
-    --danger-fg: #ffaba5;
-    --info-fg: var(--arr-link);
-    background: var(--arr-bg);
-    color: var(--arr-ink);
-    border-color: var(--arr-line);
-    box-shadow: 0 22px 60px #0005;
-  }
-
-  .modal-content .modal-header { background: #111827; }
   :is(.modal-body, .modal-footer, .rd-tabs, .rd-party-rows, .rd-tools-actions, .desk-summary, .desk-fees, .desk-ledger) {
     background: var(--arr-bg);
     color: var(--arr-ink);

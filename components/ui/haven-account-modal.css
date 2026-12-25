@@ -26,57 +26,9 @@
   -webkit-backdrop-filter: blur(4px) !important;
 }
 
-/* Modal Content Panel */
-.haven-account-dialog .modal-content {
-  width: min(420px, calc(100vw - 32px)) !important;
-  border-radius: 16px !important;
-  border: 1px solid var(--cp-line, #2a3442) !important;
-  box-shadow: 0 24px 64px -8px rgba(0, 0, 0, 0.6), 0 8px 24px -4px rgba(0, 0, 0, 0.4) !important;
-  overflow: hidden !important;
-  background: var(--cp-panel, #161d27) !important;
-  color: var(--cp-text, #e8edf4) !important;
-}
+.haven-modal-portal .dialog.haven-account-dialog .modal-content { width: min(420px, 100%); }
 
-.theme-light .haven-account-dialog .modal-content {
-  border-color: #e2e8f0 !important;
-  background: #ffffff !important;
-  color: #111827 !important;
-  box-shadow: 0 24px 64px -8px rgba(15, 23, 42, 0.16), 0 8px 24px -4px rgba(15, 23, 42, 0.08) !important;
-}
 
-/* Modal Header override within account dialog */
-.haven-account-dialog .modal-header {
-  padding: 16px 20px !important;
-  background: #0f141b !important;
-  border-bottom: 1px solid var(--cp-line, #2a3442) !important;
-}
-
-.theme-light .haven-account-dialog .modal-header {
-  background: #f8fafc !important;
-  border-bottom-color: #f1f5f9 !important;
-}
-
-.haven-account-dialog .modal-title {
-  font-size: 17px !important;
-  font-weight: 650 !important;
-  letter-spacing: -0.015em !important;
-  color: #e8edf4 !important;
-}
-
-.theme-light .haven-account-dialog .modal-title {
-  color: #111827 !important;
-}
-
-.haven-account-dialog .modal-description {
-  font-size: 12px !important;
-  color: #93a0b4 !important;
-}
-
-.theme-light .haven-account-dialog .modal-description {
-  color: #64748b !important;
-}
-
-/* Modal Body */
 .haven-account-dialog .modal-body {
   padding: 0 !important;
   overflow: hidden !important;

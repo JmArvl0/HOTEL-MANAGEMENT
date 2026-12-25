@@ -102,6 +102,3 @@
   .hp .hp-copy { min-height:40px; }
 }
 
-.app-shell.haven-modal-portal .dialog.hp-confirm .modal-header { background:var(--task-paper); border-color:var(--task-line); }
-.app-shell.haven-modal-portal .dialog.hp-confirm .modal-title { color:var(--task-fg); }
-.app-shell.haven-modal-portal .dialog.hp-confirm .modal-close { background:var(--task-soft); border-color:var(--task-line); color:var(--task-fg); }

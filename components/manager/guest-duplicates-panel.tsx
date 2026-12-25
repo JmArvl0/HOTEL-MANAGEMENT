@@ -1,6 +1,7 @@
 "use client";
 import { Fingerprint, RefreshCw, ShieldCheck } from "lucide-react";
 import {OperationsConfirm} from "./operations-confirm";
+import {ModalChange,ModalNote,ModalRows} from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
 import {useRef,useState} from "react";
 import type {DuplicateCandidate} from "@/lib/guest-duplicates";
@@ -67,10 +68,10 @@ export default function GuestDuplicatesPanel(){
     <div className="ops-comparison" aria-label="Choose the surviving profile field values">{guestMergeFields.map(field=><label key={field} data-diff={preview.fields[field].source!==preview.fields[field].survivor}><strong>{fieldLabels[field]}{preview.fields[field].source!==preview.fields[field].survivor?" · Different":""}</strong><span>Source: {showValue(preview.fields[field].source)}</span><span>Survivor: {showValue(preview.fields[field].survivor)}</span>
      <select value={choices[field]} disabled={mergeBusy||!preview.canMerge} onChange={event=>{setReviewed(false);setChoices(current=>({...current,[field]:event.target.value as "source"|"survivor"}));}}><option value="survivor">Keep survivor value</option><option value="source">Use source value</option></select>
     </label>)}</div>
-    {confirm&&preview.canMerge&&<OperationsConfirm title="Confirm guest merge" action="Confirm merge" cancel={()=>setConfirm(false)} confirm={()=>void commitMerge()}>
-      <p>Merge {preview.source.name} ({preview.source.id}) into <strong>{preview.survivor.name} ({preview.survivor.id})</strong>. The surviving record will use these values.</p>
-      {guestMergeFields.map(field=><p key={field}><strong>{fieldLabels[field]}</strong> · {showValue(preview.fields[field][choices[field]])}</p>)}
-      <p>Reason · {mergeReason}</p>
+    {confirm&&preview.canMerge&&<OperationsConfirm title="Merge these guest records?" action="Merge records" cancel={()=>setConfirm(false)} confirm={()=>void commitMerge()}>
+      <ModalChange before={{label:"This record joins",value:preview.source.name,text:preview.source.id}} after={{label:"This record stays",value:preview.survivor.name,text:preview.survivor.id}}/>
+      <ModalRows rows={guestMergeFields.map(field=>[fieldLabels[field],showValue(preview.fields[field][choices[field]])])}/>
+      <ModalNote title="Your reason">{mergeReason}</ModalNote>
     </OperationsConfirm>}
     {preview.canMerge&&<><label>Merge reason and identity evidence<textarea required minLength={3} maxLength={1000} value={mergeReason} onChange={event=>setMergeReason(event.target.value)}/></label>
      <label className="hotel-ops-check"><input type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/> I verified the two records refer to the same person and reviewed each selected field.</label>

@@ -7,7 +7,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { signOut } from "next-auth/react";
-import { Clock3, LogIn } from "lucide-react";
+import { Clock3, LockKeyhole, LogIn } from "lucide-react";
 
 const STATUS_SYNC_MS = 60_000;
 const ACTIVITY_THROTTLE_MS = 60_000;
@@ -138,11 +138,12 @@ export function SessionExpiryGuard({ expiresAt, showWarning = true }: { expiresA
     {expired ? createPortal(
       <div className="session-expired-backdrop">
         <section className="session-expired-dialog" role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-description">
-          <span className="session-expired-icon"><Clock3 aria-hidden="true" /></span>
-          <p className="eyebrow">Account security</p>
-          <h2 id="session-expired-title">Session expired</h2>
-          <p id="session-expired-description">Your secure session has ended. Sign in again to continue using HAVEN.</p>
-          <button ref={signInRef} type="button" className="btn btn-accent" onClick={() => void signOut({ callbackUrl: "/login" })}>
+          <span className="session-expired-icon"><LockKeyhole aria-hidden="true" /></span>
+          <h2 id="session-expired-title">Welcome back</h2>
+          <p id="session-expired-description">You were signed out to keep your account safe. Sign in and you&apos;ll return to this page.</p>
+          <button ref={signInRef} type="button" className="btn btn-accent" onClick={() => void signOut({
+            callbackUrl: "/login?callbackUrl=" + encodeURIComponent(window.location.pathname + window.location.search),
+          })}>
             <LogIn size={16} aria-hidden="true" /> Sign in again
           </button>
         </section>

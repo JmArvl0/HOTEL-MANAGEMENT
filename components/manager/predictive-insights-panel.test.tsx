@@ -373,7 +373,7 @@ describe("PredictiveInsightsPanel", () => {
     await waitFor(() => expect(screen.getByText("Occupancy outlook · 2 nights")).toBeTruthy());
     fireEvent.click(screen.getByRole("button", { name: "Explain with Gemini" }));
     // The read-only explanation opens in the shared accessible dialog.
-    await waitFor(() => expect(screen.getByRole("dialog", { name: "Gemini explanation" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("dialog", { name: "Why this forecast?" })).toBeTruthy());
     expect(screen.getByText(/Late pickup pattern/)).toBeTruthy();
     expect(screen.getByText(/AI-generated operational guidance/)).toBeTruthy();
   });
@@ -382,7 +382,7 @@ describe("PredictiveInsightsPanel", () => {
     const request = mockFetch({ "/api/analytics/insights": { data: insights }, "/api/ai/explain": { data: explanation } });
     render(<PredictiveInsightsPanel role="owner" view={view} />);
     fireEvent.click(await screen.findByRole("button", { name: "Explain with Gemini" }));
-    await screen.findByRole("dialog", { name: "Gemini explanation" });
+    await screen.findByRole("dialog", { name: "Why this forecast?" });
     expect(request).toHaveBeenCalledWith("/api/ai/explain", expect.objectContaining({ body: JSON.stringify({ type: view, focus }) }));
   });
 });

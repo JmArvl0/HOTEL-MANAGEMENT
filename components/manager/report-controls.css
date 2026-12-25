@@ -1,0 +1,35 @@
+/* Report period picker: two months on a desktop, one on a phone. */
+@media (min-width: 701px) {
+  .haven-modal-portal .rf-dialog[role="dialog"] .modal-has-aside { grid-template-columns: minmax(0, 1fr) 280px; width: min(1000px, 100%); }
+}
+.rf-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rf-end { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; padding: 6px; border-radius: 15px; background: var(--modal-soft); color: var(--modal-ink); }
+.rf-end p { margin: 0; text-align: center; line-height: 1.3; }
+.rf-end small { display: block; font-size: 13px; color: var(--modal-muted); }
+.rf-end strong { font-size: 16px; }
+.rf-end button { display: grid; place-items: center; height: 48px; padding: 0; border: 0; border-radius: 11px; background: var(--modal-paper); color: var(--modal-ink); cursor: pointer; }
+.rf-end button:disabled { opacity: .4; cursor: default; }
+.rf-end button:focus-visible, .rf-shift button:focus-visible { outline: 2px solid var(--modal-info); outline-offset: 2px; }
+.rf-hint { margin: -6px 0 -4px; font-size: 14px; color: var(--modal-muted); }
+.rf-months { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; user-select: none; }
+.rf-months .hc-calendar { --hc-paper: var(--modal-paper); --hc-ink: var(--modal-ink); --hc-muted: var(--modal-muted); --hc-wash: var(--modal-soft); --hc-accent: var(--modal-ink); }
+.rf-months .hc-calendar .hc-head button { min-height: 44px; min-width: 44px; }
+.rf-months .hc-calendar .hc-head .hc-title { font-size: 16px; }
+.rf-months section:first-child .hc-head button[aria-label^="Next"], .rf-months section:last-child .hc-head button[aria-label^="Previous"] { visibility: hidden; }
+.rf-months .hc-calendar .hc-days { column-gap: 0; margin-bottom: 0; }
+.rf-months .hc-calendar .hc-days > span { font-size: 13px; }
+.rf-months .hc-calendar .hc-days button { min-height: 44px; font-size: 15px; }
+.rf-months .hc-calendar .hc-days button.in-range { border-radius: 0; }
+.modal-aside .rf-shift { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rf-shift button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 11px; background: #2b3546; color: #fff; font: 600 14px/1.2 var(--font-sans, Inter, system-ui, sans-serif); cursor: pointer; }
+.rf-shift button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 860px) {
+  .rf-months { grid-template-columns: minmax(0, 1fr); }
+  .rf-months section:first-child { display: none; }
+  .rf-months section:last-child .hc-head button[aria-label^="Previous"] { visibility: visible; }
+}
+@media (max-width: 480px) {
+  .rf-ends { grid-template-columns: minmax(0, 1fr); }
+  .rf-presets { flex-wrap: nowrap; margin-inline: -18px; padding: 3px 18px; overflow-x: auto; scrollbar-width: none; }
+  .rf-presets button { flex: none; }
+}

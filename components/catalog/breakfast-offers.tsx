@@ -193,7 +193,7 @@ function useSaving() {
 function Review({ offer, live, type, today, stay: initial, onClose, onDecide, onFix }: { offer: Offer; live?: Offer; type: RoomType; today: string; stay: Stay; onClose: () => void; onDecide?: (o: Offer, publish: boolean) => Promise<void>; onFix: () => void }) {
   const [stay, setStay] = useState(initial), [run, busy, error] = useSaving(), gap = lostMornings(live, offer, today)?.kind === "gap", checkIn = shiftDate(today, stay.checkIn);
   const facts = (o?: Offer) => o && o.mode !== "off" ? <><strong>{headline(o)}</strong><small>{shortDay(o.first_day)} to {shortDay(o.last_day)}<br />{hours(o)}<br />{o.venue}</small></> : <strong>No breakfast</strong>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${type.name} breakfast`} description="Compare today's offer with the proposal" headerVariant="plain" className="staff-task-dialog breakfast-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${type.name} breakfast`} description="Compare today's offer with the proposal" className="staff-task-dialog breakfast-dialog"
     footer={<div className="staff-task-actions">{onDecide ? <><button type="button" className="btn btn-soft" disabled={busy} onClick={() => run(() => onDecide(offer, false))}>Decline</button>{gap && <button type="button" className="btn btn-soft" disabled={busy} onClick={onFix}>Fix the dates</button>}<button type="button" className="btn btn-accent" disabled={busy} onClick={() => run(() => onDecide(offer, true))}>{busy ? "Saving…" : gap ? "Publish anyway" : "Publish offer"}</button></>
       : <button type="button" className="btn btn-accent" onClick={onClose}>Close</button>}</div>}>
     <div className="breakfast breakfast-sheet">{error && <p className="breakfast-failed" role="alert"><CircleAlert size={16} aria-hidden />{error}</p>}
@@ -215,7 +215,7 @@ function Editor({ title, initial, offers, rooms: roomTypes, canPublish, today, s
   const submit = (publish: boolean) => { if (Object.values(errors).some(Boolean)) { setTried(true); requestAnimationFrame(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus()); return; } void run(() => onSave(d, publish)); };
   const wrong = (key: keyof typeof errors) => tried && errors[key] ? <em role="alert"><CircleAlert size={14} aria-hidden />{errors[key]}</em> : null, bad = (key: keyof typeof errors) => tried && !!errors[key] || undefined;
   const others = roomTypes.filter(t => t.id !== type.id);
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={type.name} headerVariant="plain" className="staff-task-dialog breakfast-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={type.name} className="staff-task-dialog breakfast-dialog"
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft breakfast-cancel" disabled={busy} onClick={onClose}>Cancel</button><button type="button" className={canPublish ? "btn btn-soft" : "btn btn-accent"} disabled={busy} onClick={() => submit(false)}>{busy && !canPublish ? "Saving…" : "Save for review"}</button>{canPublish && <button type="button" className="btn btn-accent" disabled={busy} onClick={() => submit(true)}>{busy ? "Saving…" : "Publish now"}</button>}</div>}>
     <div className="breakfast breakfast-sheet breakfast-editor"><form ref={form} onSubmit={e => { e.preventDefault(); submit(false); }}>
       {error && <p className="breakfast-failed" role="alert"><CircleAlert size={16} aria-hidden />{error}</p>}

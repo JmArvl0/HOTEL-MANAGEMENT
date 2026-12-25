@@ -13,7 +13,7 @@ import { userMessage } from "@/lib/errors";
 import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { canGenerateFrontDeskReport, canReviewFrontDeskReports } from "@/lib/permissions";
 import type { DailyReportSnapshot } from "@/lib/front-desk-reports";
-import type { ReportEntry } from "@/lib/daily-report-history";
+import { reportLabel, type ReportEntry } from "@/lib/daily-report-history";
 import type { Role } from "@/lib/types";
 import { ReportDecisionDialog } from "./daily-report-decision";
 import { clearHistory, ReportHistory, ReportKPIs, ReportStatus, ReviewTimeline } from "./daily-report-history";
@@ -21,7 +21,6 @@ import { useDailyReports } from "./use-daily-reports";
 import "./staff-inbox.css";
 import "./daily-report.css";
 
-const label = (key: string) => key.replaceAll("_", " ").replace(/\bgcash\b/i, "GCash").replace(/^./, first => first.toUpperCase());
 
 function Breakdown({ title, hint, entries }: { title: string; hint: string; entries: Record<string, number | string> }) {
   const [open, setOpen] = useState(false);
@@ -29,7 +28,7 @@ function Breakdown({ title, hint, entries }: { title: string; hint: string; entr
     <button type="button" aria-expanded={open} onClick={() => setOpen(!open)}>
       <strong>{title}</strong><span>{hint}</span><ChevronDown size={16} aria-hidden="true" />
     </button>
-    <dl>{Object.entries(entries).map(([key, value]) => <div key={key}><dt>{label(key)}</dt><dd>{value}</dd></div>)}
+    <dl>{Object.entries(entries).map(([key, value]) => <div key={key}><dt>{reportLabel(key)}</dt><dd>{value}</dd></div>)}
       {!Object.keys(entries).length && <div><dt>Nothing recorded</dt><dd>—</dd></div>}
     </dl>
   </section>;
@@ -53,7 +52,7 @@ export function ReportSnapshotView({ snapshot }: { snapshot: DailyReportSnapshot
     </dl>
     <div className="dr-cash">
       <section><h3>Payment methods</h3>
-        {methods.length ? <dl>{methods.map(([key, total]) => <div key={key}><dt>{label(key)}</dt><dd>{cashMoney(total)}</dd></div>)}</dl>
+        {methods.length ? <dl>{methods.map(([key, total]) => <div key={key}><dt>{reportLabel(key)}</dt><dd>{cashMoney(total)}</dd></div>)}</dl>
           : <p>{collections.count ? "Breakdown unavailable for this report." : "No settled payments."}</p>}
       </section>
       <section><h3>Cash count {shifts && <small>· {shiftCount} closed {shiftCount === 1 ? "shift" : "shifts"}</small>}</h3>
@@ -68,7 +67,7 @@ export function ReportSnapshotView({ snapshot }: { snapshot: DailyReportSnapshot
       <Breakdown title="Payments by purpose" hint={collections.count + (collections.count === 1 ? " transaction" : " transactions")} entries={collections.byPurpose} />
       <Breakdown title="Guest requests" hint={guestRequests.opened + " opened · " + guestRequests.escalated + " escalated"}
         entries={{ Opened: guestRequests.opened, Escalated: guestRequests.escalated,
-          ...Object.fromEntries(Object.entries(guestRequests.openByDepartment).map(([key, value]) => ["Open · " + label(key), value])) }} />
+          ...Object.fromEntries(Object.entries(guestRequests.openByDepartment).map(([key, value]) => ["Open · " + reportLabel(key), value])) }} />
       {snapshot.housekeeping && <Breakdown title="Room care turnover"
         hint={snapshot.housekeeping.tasksCompleted + " completed · " + snapshot.housekeeping.awaitingInspection + " awaiting inspection"}
         entries={{ "Tasks completed": snapshot.housekeeping.tasksCompleted, "Awaiting inspection": snapshot.housekeeping.awaitingInspection,

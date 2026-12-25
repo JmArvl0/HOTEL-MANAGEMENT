@@ -15,7 +15,7 @@ export const shown = (value: number | null) => value === null ? "–" : value.to
 /** Where one figure comes from, how it is counted and when it was read. */
 export function FigureDialog({ figure, busy, retry, back, open, opener, onClose }: { figure: Figure; busy: boolean; retry: () => void; back?: () => void; open?: { name: string; go: () => void }; opener: RefObject<HTMLElement | null>; onClose: () => void }) {
   const reading = figure.state === "read" ? figure.reading : undefined;
-  return <Modal isOpen onClose={onClose} returnFocusRef={opener} title={figure.label} description={WHEN[figure.when]} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={onClose} returnFocusRef={opener} title={figure.label} description={WHEN[figure.when]} className="staff-task-dialog ax-dialog hs-dialog"
     footer={<div className="staff-task-actions hr-foot">{back && <button type="button" className="btn btn-soft" onClick={back}>Back to the answer</button>}
       {figure.state === "failed" && <button type="button" className="btn btn-soft" disabled={busy} onClick={retry}>{busy ? "Checking…" : "Try again"}</button>}
       {open && <button type="button" className="btn btn-accent" onClick={open.go}>Open {open.name}</button>}</div>}>

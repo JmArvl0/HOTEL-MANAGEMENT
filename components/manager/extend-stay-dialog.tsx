@@ -9,8 +9,10 @@ import { userMessage } from "@/lib/errors";
 // the room conflicts with a future stay, the dialog hands off to the Manager
 // exception (stay_extension) with the chosen dates and reason — no re-entry.
 import { useEffect, useRef, useState } from "react";
-import { CalendarPlus, RefreshCw, ShieldQuestion } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalAnswer, ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { formatStayDate } from "@/lib/format";
 import type { RecordItem } from "@/lib/types";
 
 const money = (v: unknown) => new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 }).format(Number(v || 0));
@@ -29,7 +31,8 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
   onDone: (message: string) => void | Promise<void>;
 }) {
   const currentOut = day(reservation.check_out);
-  const [checkOut, setCheckOut] = useState("");
+  const [nights, setNights] = useState(1);
+  const checkOut = nights > 0 ? addDay(currentOut, nights) : "";
   const [reason, setReason] = useState("");
   const [preview, setPreview] = useState<Preview | null>(null);
   const [previewError, setPreviewError] = useState("");
@@ -66,7 +69,18 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
 
   const valid = Boolean(checkOut > currentOut && reason.trim().length >= 3 && preview?.requestedCheckOut === checkOut);
   const roomHeld = preview?.roomHeld ?? false;
-  const feedback = previewError || error || (roomHeld ? STAY_EXTENSION_HOLD_MESSAGE : "");
+  const needsManager = conflict || Boolean(preview?.roomConflict);
+  const current = preview && !previewError ? preview : null;
+  const feedback = previewError || (conflict ? "" : error) || (roomHeld ? STAY_EXTENSION_HOLD_MESSAGE : "");
+  const nightWord = (count: number) => count === 1 ? "night" : "nights";
+
+  const chooseNights = (value: number) => {
+    setNights(value);
+    setPreview(null);
+    setPreviewError("");
+    setError("");
+    setConflict(false);
+  };
 
   const refreshAvailability = () => {
     setPreviewError("");
@@ -114,46 +128,55 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
     } finally { setBusy(false); }
   };
 
-  return <Modal isOpen onClose={busy ? () => {} : onClose} title="Extend stay" description={`Extra nights for ${human(reservation.guest_name)} — the checkout date moves. For a same-day later checkout time, use the late-checkout exception instead.`} size="lg" headerVariant="branded" className="stay-extension-dialog" footer={
-    <div className="arrival-footer">
-      {requested
-        ? <button className="btn btn-accent" onClick={onClose}>Done</button>
-        : roomHeld
-          ? <button className="btn btn-accent" onClick={refreshAvailability} disabled={refreshing}><RefreshCw size={15} /> {refreshing ? "Checking availability…" : "Refresh availability"}</button>
-          : conflict
-            ? <button className="btn btn-accent" onClick={requestException} disabled={busy || !valid}><ShieldQuestion size={15} /> {busy ? "Requesting…" : "Request Manager exception"}</button>
-            : <button className="btn btn-accent" onClick={submit} disabled={busy || !valid}><CalendarPlus size={15} /> {busy ? "Extending…" : "Extend stay"}</button>}
+  const place = [`Room ${human(current?.roomNumber ?? reservation.room_number ?? "not assigned")}`, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(", ");
+  return <Modal isOpen onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} footer={
+    <div className="prompt-actions">
+      {requested !== null
+        ? <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>
+        : <>
+          <button type="button" className="btn btn-soft" onClick={onClose} disabled={busy}>Cancel</button>
+          {roomHeld || previewError
+            ? <button type="button" className="btn btn-accent" onClick={refreshAvailability} disabled={refreshing}>{refreshing ? "Checking…" : "Check again"}</button>
+            : needsManager
+              ? <button type="button" className="btn btn-accent" onClick={requestException} disabled={busy || !valid}>{busy ? "Sending…" : "Ask the Manager"}</button>
+              : <button type="button" className="btn btn-accent" onClick={submit} disabled={busy || !valid}>{busy ? "Extending…" : checkOut ? `Extend to ${formatStayDate(checkOut)}` : "Extend stay"}</button>}
+        </>}
     </div>
   }>
-    <div className="walk-in-fields">
-      <label className="arrival-field">Current checkout<input type="text" value={currentOut} readOnly aria-readonly="true" /></label>
-      <label className="arrival-field">Requested new checkout<input type="date" value={checkOut} min={addDay(currentOut, 1)} onChange={(e) => { setCheckOut(e.target.value); setPreview(null); setPreviewError(""); setError(""); setConflict(false); }} disabled={busy || refreshing} required /></label>
+    <div className="modal-stack">
+      {requested !== null && <ModalNote title="Sent to the Manager" tone="ok" role="status">You can finish the extension after the Manager approves it.{requested && ` Request ${requested}.`}</ModalNote>}
+      {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
+      {!previewError && <div aria-live="polite" aria-busy={!current}>
+        <ModalAnswer value={current ? money(current.additionalAmount) : "Checking…"}
+          label={!current ? `${nights || "No"} more ${nightWord(nights)}`
+            : current.rate != null ? `${current.nights} more ${nightWord(current.nights)} at ${money(current.rate)} each`
+            : `${current.nights} more ${nightWord(current.nights)}: ${(current.nightlyRates ?? []).map((night) => money(night.rate)).join(", ")}`}>
+          Added to the bill. Nothing to collect now.
+        </ModalAnswer>
+      </div>}
+      {current && <ModalRows rows={[
+        ["New checkout", formatStayDate(current.requestedCheckOut)],
+        ["New bill total", money(current.projectedTotal)],
+        ["Balance today", money(current.balance)],
+      ]} />}
+      {current && !roomHeld && requested === null && (needsManager
+        ? <ModalNote title={`Room ${human(current.roomNumber)} is booked on these nights`} tone="warn" role="status">The Manager can approve a move to another {human(current.roomType)}.</ModalNote>
+        : <ModalNote title={`Room ${human(current.roomNumber)} is free until ${formatStayDate(current.requestedCheckOut)}`} tone="ok" role="status">The guest keeps the same room.</ModalNote>)}
+      {departureTrip && <ModalNote title={`A ride is booked for ${formatStayDate(currentOut)}`} tone="warn">It won&apos;t move on its own. {human(departureTrip.service_type)}, {human(departureTrip.pickup_location)} to {human(departureTrip.dropoff_location)}.</ModalNote>}
+      {requested === null && <>
+        <div className="modal-field">
+          <label htmlFor="extend-nights">How many more nights?</label>
+          <div className="modal-stepper">
+            <button type="button" aria-label="One night less" disabled={busy || refreshing || nights <= 1} onClick={() => chooseNights(nights - 1)}><Minus size={18} aria-hidden="true" /></button>
+            <input id="extend-nights" type="number" inputMode="numeric" min={1} max={365} value={nights || ""} disabled={busy || refreshing} aria-describedby="extend-nights-hint"
+              onChange={(event) => chooseNights(Math.min(365, Math.max(0, Math.floor(Number(event.target.value)) || 0)))} />
+            <button type="button" aria-label="One night more" disabled={busy || refreshing || nights >= 365} onClick={() => chooseNights(nights + 1)}><Plus size={18} aria-hidden="true" /></button>
+          </div>
+          <small id="extend-nights-hint">Checkout is {formatStayDate(currentOut)} now. For a later time on the same day, use Late checkout.</small>
+        </div>
+        <label className="modal-field">Reason<textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Example: Guest asked to stay longer" disabled={busy} required minLength={3} maxLength={500} /></label>
+      </>}
     </div>
-    <label className="arrival-field">Reason for the extension<textarea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is the guest extending?" disabled={busy} required minLength={3} maxLength={500} /></label>
-
-    {feedback && <p className="arrival-error" role="alert">{feedback}</p>}
-    {requested && <p className="arrival-notice approved" role="status">Manager exception requested ({requested}). The Manager reviews the extension plan; Front Desk executes after approval — a room move is chosen at execution, never an overlap.</p>}
-
-    {preview && !previewError && <>
-      <div className="arrival-summary" role="status">
-        <span>Room <b>{human(preview.roomNumber)}</b> · {human(preview.roomType)}</span>
-        <span className={`arrival-chip${roomHeld || preview.roomConflict ? " warn" : ""}`}>
-          {roomHeld ? <b>Guest hold</b> : preview.roomConflict ? <><b>Room conflict</b> for the added nights</> : <><b>Room available</b> through {day(preview.requestedCheckOut)}</>}
-        </span>
-      </div>
-      <dl className="arrival-facts">
-        <div><dt>Added nights</dt><dd>{preview.nights}</dd></div>
-        <div><dt>Nightly rate</dt><dd>{preview.rate != null ? money(preview.rate) : (preview.nightlyRates ?? []).map((night) => money(night.rate)).join(" · ")}</dd></div>
-        <div><dt>Additional lodging</dt><dd>{money(preview.additionalAmount)}</dd></div>
-        <div><dt>Projected folio total</dt><dd>{money(preview.projectedTotal)}</dd></div>
-        <div><dt>Current balance</dt><dd>{money(preview.balance)}</dd></div>
-      </dl>
-      <p className="arrival-notice">The additional lodging is charged to the guest folio at the per-night rates above — a weekend or seasonal rate plan can price added nights differently from the base rate. Nothing is collected now — payment settles through the normal folio and checkout balance.</p>
-    </>}
-
-    {conflict && !previewError && <p className="arrival-notice warn" role="status">The current room is taken during the added nights, so Front Desk cannot extend directly. Request the Manager exception — if approved, execution moves the guest to a same-type room (you choose it then) or extends in place if the conflict cleared. A different room type must go through the room-change exception first.</p>}
-
-    {departureTrip && <p className="arrival-notice warn">Departure transportation is booked for {currentOut} ({human(departureTrip.service_type)} · {human(departureTrip.pickup_location)} → {human(departureTrip.dropoff_location)}). It is not rescheduled automatically — coordinate the change with Transportation.</p>}
   </Modal>;
 }
 

@@ -3,6 +3,7 @@ import { validationMessage, userMessage } from "@/lib/errors";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 
+import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { useUnsavedChanges } from "@/components/ui/unsaved-changes";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -32,6 +33,7 @@ function Field({ label, value, change, multiline = false, type = "text", maxLeng
 function Check({ label, checked, change }: { label: string; checked: boolean; change: (value: boolean) => void }) { return <label className="website-check"><input type="checkbox" checked={checked} onChange={e => change(e.target.checked)} /><span>{label}</span></label>; }
 
 export default function WebsiteContentPanel() {
+  const dialogs = useActionDialogs();
   const [state, setState] = useState<EditorState | null>(null), [draft, setDraft] = useState<WebsiteContent | null>(null), [area, setArea] = useState(0);
   const [hotel, setHotel] = useState<LocationHotel | null>(null), [information, setInformation] = useState<PublicBookingInformation | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [message, setMessage] = useState(""), [review, setReview] = useState(false), [preview, setPreview] = useState(false);
@@ -62,14 +64,18 @@ export default function WebsiteContentPanel() {
     try { const r = await fetchPublic("/api/admin/website", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, version, ...(action === "save" ? { content: draft } : action === "publish" ? { reason } : {}) }) }), body = await readResponse(r); if (!r.ok) throw Error(body.error || "The change could not be saved."); const next = normalized(body.data); setState(next); setDraft(structuredClone(next.draft)); setReview(false); if (!state) await load(); setMessage(action === "publish" ? body.refreshPending ? "Website published. Page refresh is delayed. Do not publish again." : "Website published. Check the live website." : action === "save" ? "Draft saved. The public website has not changed." : "Draft restored to the published version."); } catch (e) { setError(userMessage(e, "Unable to reach the website service. Your edits remain here.")); } finally { setBusy(false); }
   }
   async function uploadPhoto() { if (!upload) return; setBusy(true); setError(""); try { const form = new FormData(); form.set("file", upload); form.set("alt", alt); form.set("imageKind", kind); const r = await fetchPublic("/api/admin/website/images", { method: "POST", body: form }), body = await readResponse(r); if (!r.ok) throw Error(body.error); setState(previous => previous ? { ...previous, images: [body.data, ...previous.images] } : previous); setUpload(null); setAlt(""); setMessage("Photo uploaded privately. Choose it below, save, then publish to show it to guests."); } catch (e) { setError(userMessage(e, "Photo upload failed.")); } finally { setBusy(false); } }
-  async function removePhoto(id: string) { if (!window.confirm("Delete this unused uploaded photo? Photos referenced by a draft or published page cannot be deleted.")) return; setBusy(true); setError(""); try { const r = await fetchPublic("/api/admin/website/images", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }), body = await readResponse(r); if (!r.ok) throw Error(body.error); setState(previous => previous ? { ...previous, images: previous.images.filter(image => image.id !== id) } : previous); setMessage("Unused photo deleted."); } catch (e) { setError(userMessage(e, "Photo deletion failed.")); } finally { setBusy(false); } }
+  async function removePhoto(id: string) { if (!(await dialogs.askConfirm({ title: "Delete this photo?", message: "It isn't used on any page. You can't undo this.", confirmText: "Delete photo", variant: "danger" }))) return; setBusy(true); setError(""); try { const r = await fetchPublic("/api/admin/website/images", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }), body = await readResponse(r); if (!r.ok) throw Error(body.error); setState(previous => previous ? { ...previous, images: previous.images.filter(image => image.id !== id) } : previous); setMessage("Unused photo deleted."); } catch (e) { setError(userMessage(e, "Photo deletion failed.")); } finally { setBusy(false); } }
+  async function restorePublished() {
+    if (await dialogs.askConfirm({ title: "Go back to the published version?", message: "All draft changes will be lost.", confirmText: "Discard draft", variant: "danger" })) void write("discard");
+  }
+  async function reload() {
+    if (!dirty || await dialogs.askConfirm({ title: "Reload the saved version?", message: "Your unsaved changes will be lost.", confirmText: "Reload", variant: "danger" })) void load();
+  }
   if (!state || !draft) return <section className="si-workspace website-editor"><h1>Haven Studio</h1>
     {error ? <div className="si-box studio-recover"><p role="alert">{error}</p>
       <button className="si-button" disabled={busy} onClick={() => void load()}>Retry</button>
-      {restoreVersion && <button className="si-button" disabled={busy} onClick={() => {
-        if (window.confirm("Replace the unreadable draft with the published version? This discards all draft edits.")) void write("discard");
-      }}>Restore published version</button>}
-    </div> : <p role="status">Loading website content…</p>}</section>;
+      {restoreVersion && <button className="si-button" disabled={busy} onClick={() => void restorePublished()}>Restore published version</button>}
+    </div> : <p role="status">Loading website content…</p>}{dialogs.view}</section>;
   const images = state.images.filter(image => !image.deleting);
   function photoSelect(label: string, value: string, select: (key: string) => void) { return <label className="website-field"><span>{label}</span><select value={value} onChange={e => select(e.target.value)}><optgroup label="Sample images">{Object.entries(WEBSITE_SAMPLE_PHOTOS).map(([key, photo]) => <option key={key} value={key}>{photo.label}{photo.isIllustrative ? " · illustrative" : " · area photo"}</option>)}</optgroup><optgroup label="Uploaded photos">{images.map(image => <option key={image.id} value={image.id}>{image.alt} · {image.image_kind}</option>)}</optgroup></select></label>; }
   let form: ReactNode;
@@ -131,6 +137,7 @@ export default function WebsiteContentPanel() {
   const content = { draft, published:state.published, images, hotel, edit:(index:number) => navigate(index,true) };
   const separate = area === 4;
   return <section className="website-editor si-workspace" aria-busy={busy}>
+    {dialogs.view}
     <header className="si-title">
       <div><small>Website content · {draft.isDemo ? "Demo property" : "Client property"}</small><h1>Haven Studio</h1></div>
       <div className="si-actions">
@@ -153,14 +160,10 @@ export default function WebsiteContentPanel() {
     </div>
     {invalidSocial && area !== 7 && <p role="alert">Complete the {invalidSocial.platform} link in Footer &amp; social links before saving.</p>}
     {locationUnavailable && !separate && <p className="website-notice">Location check unavailable. Open Location &amp; places to recheck the published pin.</p>}
-    {error && <div className="website-alert" role="alert"><p>{error}</p><button className="si-button" disabled={busy} onClick={() => {
-      if (!dirty || window.confirm("Reload the saved version and replace your unsaved edits?")) void load();
-    }}><RefreshCw size={15}/>Reload saved version</button></div>}
+    {error && <div className="website-alert" role="alert"><p>{error}</p><button className="si-button" disabled={busy} onClick={() => void reload()}><RefreshCw size={15}/>Reload saved version</button></div>}
     {message && <p className="website-notice" role="status">{message}</p>}
     {review ? <PublicationReview {...content} unavailable={locationUnavailable} busy={busy} close={() => setReview(false)}
-      submit={reason => void write("publish",reason)} discard={() => {
-        if (window.confirm("Discard the saved draft and restore the published version?")) void write("discard");
-      }}/> :
+      submit={reason => void write("publish",reason)} discard={() => void restorePublished()}/> :
     <div className="studio-layout">
       <div className="studio-section-picker">
         <HavenSelect ariaLabel="Choose website section" disabled={busy} value={String(area)}

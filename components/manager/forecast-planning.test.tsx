@@ -39,7 +39,7 @@ describe("HotelEventsCard", () => {
     vi.stubGlobal("fetch", fetchMock);
     const onChanged = setup([event()]);
     fireEvent.click(screen.getByRole("button", { name: "Edit holidays and events" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a date" }));
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(screen.getByText("Enter a name.")).toBeTruthy();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -50,6 +50,16 @@ describe("HotelEventsCard", () => {
     expect(await screen.findByText("City fiesta was saved.")).toBeTruthy();
     expect(onChanged).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({ name: "City fiesta", type: "local_event", startDate: "2027-01-20", endDate: "2027-01-20", confirmed: true, note: "" });
+  });
+
+  it("opens the day that was tapped, to edit its entry or add one", () => {
+    setup([event()]);
+    fireEvent.click(screen.getByRole("button", { name: "Edit holidays and events" }));
+    fireEvent.click(screen.getByRole("button", { name: /December 25, 2026, Christmas Day/ }));
+    expect((screen.getByLabelText(/^Name/) as HTMLInputElement).value).toBe("Christmas Day");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: /December 28, 2026/ }));
+    expect((screen.getByLabelText(/^First day/) as HTMLInputElement).value).toBe("2026-12-28");
   });
 
   it("asks before removing and keeps the entry when the server refuses", async () => {

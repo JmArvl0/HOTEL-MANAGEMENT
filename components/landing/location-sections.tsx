@@ -19,6 +19,7 @@ function Photo({ record, sizes = "(max-width: 680px) 90vw, 24vw" }: { record: Pi
   const credit = key && key in areaPhotos ? areaPhotos[key as keyof typeof areaPhotos] : null;
   return <div className="wl-photo-with-credit"><div className="wl-photo">{failed === src ? <span>Photo unavailable</span> : <LandingImage src={src} alt={record.image_alt} fill sizes={sizes} onError={() => setFailed(src)} />}</div>{credit && <PhotoCredit photo={credit} />}</div>;
 }
+const FAR = Number.MAX_SAFE_INTEGER;
 function LocationMap({ embed, name, place, directions }: { embed: string; name: string; place?: string | null; directions?: string | null }) {
   const [loaded, setLoaded] = useState(false);
   // The placeholder names the place and keeps Google Maps one tap away while the embed loads (or if it never does).
@@ -52,12 +53,15 @@ export function LocationSections({ content: initialContent, unavailable: initial
   const showGuide = hotel && ((showNearby && content.places.length > 0) || (!hotel.is_demo && (showHotelCard || content.routes.length > 0)));
   const activeRoute = content.routes.find(route => route.id === selectedRoute) ?? content.routes[0];
   const search = query.trim().toLocaleLowerCase();
+  // Only reviewed distances are shown to guests, so only those set the order. The rest keep the hotel's order.
+  const metres = (place: LocationPlace) => place.distance_reviewed_at && !hotel?.is_demo ? place.distance_m ?? FAR : FAR;
   const categories = new Map(content.categories.map(item => [item.id, item.name]));
   const places = orderedNearbyPlaces(content).filter(place => {
     if (category !== "all" && place.category_id !== category) return false;
     const categoryName = place.category_id ? categories.get(place.category_id) : undefined;
     return `${place.name} ${place.description} ${categoryName ?? ""}`.toLocaleLowerCase().includes(search);
-  });
+  }).sort((a, b) => metres(a) - metres(b));
+  const closest = places[0] && metres(places[0]) < FAR ? places[0] : null;
   const selectedPlace = places.find(place => place.id === selectedPlaceId);
   const placeEmbed = selectedPlace && hotel ? nearbyPlaceMap(selectedPlace, hotel) : null;
   const guideEmbed = placeEmbed ?? embed;
@@ -177,6 +181,7 @@ export function LocationSections({ content: initialContent, unavailable: initial
               </div>
               <div id={`${guideId}-places`} className="nearby-guide-results" aria-label={showNearby ? "Nearby places" : "Arrival routes"} role="region">
                 {showNearby && (!content.places.length ? <p className="wl-muted">Nearby places will be available here soon.</p> : <>
+                  {closest && <div className="nearby-guide-closest"><span>Closest</span><strong>{closest.name}</strong><p>{locationDistance(closest, false)}</p></div>}
                   <p className="nearby-guide-count" role="status">{places.length} {places.length === 1 ? "place" : "places"}</p>
                   <div className="wl-places">
                     {places.length ? places.map(place => {

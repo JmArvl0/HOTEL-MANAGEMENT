@@ -239,7 +239,7 @@ function Review({ saved, draft, fields, stay, close, save }: { saved: Rules; dra
     try { await save(reason.trim()); } catch (cause) { setError(userMessage(cause, "The change could not be confirmed. Check the values below, then try again.")); setBusy(false); }
   }
   const line = (key: string, name: string, now: string, after: string) => <tr key={key}><th scope="row">{name}</th><td>{now}</td><td><ArrowRight size={15} aria-hidden /><b>{after}</b></td></tr>;
-  return <Modal isOpen onClose={() => { if (!busy) close(); }} title="Review policy changes" description="For new bookings only" headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) close(); }} title="Review policy changes" description="For new bookings only" className="staff-task-dialog ax-dialog hs-dialog"
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={close}>Keep editing</button><button type="submit" form="policy-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : `Save ${count(fields.length, "change")}`}</button></div>}>
     <form id="policy-form" className="hs-form policy-review" noValidate onSubmit={event => { event.preventDefault(); void submit(); }}>
       {error && <p role="alert">{error}</p>}

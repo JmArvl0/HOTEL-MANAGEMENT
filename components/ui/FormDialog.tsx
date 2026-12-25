@@ -72,7 +72,6 @@ export function FormDialog({
   validateOnBlur = true,
   validateOnChange = false,
   size = "md",
-  headerVariant = "branded",
   showCloseButton = true,
   closeOnOverlayClick = true,
   closeOnEscape = true,
@@ -191,7 +190,6 @@ export function FormDialog({
       title={title}
       description={description}
       size={size}
-      headerVariant={headerVariant}
       portal={portal}
       showCloseButton={showCloseButton}
       closeOnOverlayClick={closeOnOverlayClick}
@@ -384,7 +382,6 @@ export function MultiStepFormDialog({
   loading = false,
   initialData = EMPTY_VALUES,
   size = "md",
-  headerVariant = "branded",
   showCloseButton = true,
   closeOnOverlayClick = true,
   closeOnEscape = true,
@@ -479,7 +476,6 @@ export function MultiStepFormDialog({
       title={title}
       description={description || currentStepData.description}
       size={size}
-      headerVariant={headerVariant}
       portal={portal}
       showCloseButton={showCloseButton}
       closeOnOverlayClick={closeOnOverlayClick}
@@ -706,7 +702,6 @@ function OpenRoomSelectDialog({
       onClose={onClose}
       title={title}
       size="md"
-      headerVariant="branded"
       portal={portal}
       footer={
         <div className="room-select-actions">
@@ -791,7 +786,6 @@ function OpenChecklistDialog({
       onClose={onClose}
       title={title}
       size="md"
-      headerVariant="branded"
       portal={portal}
       footer={
         <div className="checklist-actions">

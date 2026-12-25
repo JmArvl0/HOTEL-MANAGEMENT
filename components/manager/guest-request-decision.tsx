@@ -71,7 +71,7 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
     }
   }
 
-  return <DeskSheet busy={busy} className={styles.dialog + " " + styles.editor} title={title}
+  return <DeskSheet confirmDiscard={false} busy={busy} className={styles.dialog + " " + styles.editor} title={title}
     description={[batch.room, batch.guest, batch.code].filter(Boolean).join(" · ")} onClose={close}
     footer={<div className={styles.footer}>
       {discard && <span className={styles.discardPrompt} role="alert">Discard your changes?</span>}

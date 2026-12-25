@@ -11,6 +11,6 @@ export function OperationsConfirm({ title, action, cancel, confirm, children }: 
       <button type="button" className="btn btn-secondary" onClick={cancel}>Back</button>
       <button type="button" className="btn btn-primary" onClick={confirm}>{action}</button>
     </div>}>
-    <div style={{overflowWrap:"anywhere",lineHeight:1.55}}>{children}</div>
+    <div className="modal-stack">{children}</div>
   </Modal>;
 }

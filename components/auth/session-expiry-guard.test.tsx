@@ -57,22 +57,23 @@ describe("SessionExpiryGuard", () => {
     const { container } = render(<SessionExpiryGuard showWarning={false} expiresAt={new Date(Date.now() + 240000).toISOString()} />);
     expect(container.querySelector(".session-warning")).toBeNull();
     act(() => vi.advanceTimersByTime(240000));
-    expect(screen.getByText("Session expired")).toBeTruthy();
+    expect(screen.getByText("Welcome back")).toBeTruthy();
     expect(container.querySelector(".session-warning")).toBeNull();
   });
 
   it("blocks the application after expiry and offers only sign-in recovery", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-09-21T04:00:01.000Z"));
+    window.history.replaceState(null, "", "/manager_dashboard?section=folios");
     render(<SessionExpiryGuard expiresAt="2026-09-21T04:00:00.000Z" />);
 
-    expect(screen.getByRole("alertdialog", { name: "Session expired" })).toBeTruthy();
+    expect(screen.getByRole("alertdialog", { name: "Welcome back" })).toBeTruthy();
     const signInAgain = screen.getByRole("button", { name: "Sign in again" });
     expect(document.activeElement).toBe(signInAgain);
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(signInAgain);
     fireEvent.click(signInAgain);
-    expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login" });
+    expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/login?callbackUrl=%2Fmanager_dashboard%3Fsection%3Dfolios" });
   });
 
   it("never warns or blocks while the cookie policy is off", async () => {

@@ -5,6 +5,7 @@
 // authoritative gallery (DB `photo_urls` first, existing order kept) down.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { ChevronLeft, ChevronRight, Minus, Plus, X, ZoomIn } from "lucide-react";
 
 export const LIGHTBOX_ZOOM_LEVELS = [1, 1.25, 1.5, 1.75, 2];
@@ -19,9 +20,27 @@ export interface RoomPhotoLightboxProps {
   index: number | null;
   onClose: () => void;
   onIndexChange?: (index: number) => void;
+  /** Facts, price and the booking link beside the photo. */
+  details?: ReactNode;
 }
 
-export function RoomPhotoLightbox({ photos, roomName, index, onClose, onIndexChange }: RoomPhotoLightboxProps) {
+/** What a guest needs to decide while still looking at the photo. */
+export function RoomPhotoDetails({ room, stay, price, note, href, action = "Choose this room" }: {
+  room: { name: string; maxGuests: number; beds: string }; stay?: string; price: string; note: string; href?: string; action?: string;
+}) {
+  return <>
+    <h2>{room.name}</h2>
+    <dl>
+      <div><dt>Guests</dt><dd>Up to {room.maxGuests}</dd></div>
+      <div><dt>Bed</dt><dd>{room.beds}</dd></div>
+      {stay && <div><dt>Your dates</dt><dd>{stay}</dd></div>}
+    </dl>
+    <p className="room-lightbox-price"><strong>{price}</strong><span>{note}</span></p>
+    {href && <Link href={href}>{action}</Link>}
+  </>;
+}
+
+export function RoomPhotoLightbox({ photos, roomName, index, onClose, onIndexChange, details }: RoomPhotoLightboxProps) {
   const open = index !== null && photos.length > 0;
   const shown = open ? clamp(index as number, 0, photos.length - 1) : 0;
   const [zoomLevel, setZoomLevel] = useState(0);
@@ -139,7 +158,7 @@ export function RoomPhotoLightbox({ photos, roomName, index, onClose, onIndexCha
   };
 
   return createPortal(
-    <div ref={dialogRef} className="room-lightbox" role="dialog" aria-modal="true" aria-label={`${roomName} photo gallery`}>
+    <div ref={dialogRef} className="room-lightbox" data-details={details ? "" : undefined} role="dialog" aria-modal="true" aria-label={`${roomName} photo gallery`}>
       <div className="room-lightbox-backdrop" onClick={() => latest.current.onClose()} />
       <div className="room-lightbox-top">
         <p>{roomName} · Photo {shown + 1} of {photos.length}</p>
@@ -177,6 +196,13 @@ export function RoomPhotoLightbox({ photos, roomName, index, onClose, onIndexCha
       <button type="button" className="room-lightbox-arrow room-lightbox-next" aria-label="Next photo" disabled={photos.length < 2} onClick={() => step(1)}>
         <ChevronRight size={22} aria-hidden="true" />
       </button>
+      {details && <aside className="room-lightbox-details" aria-label="Room details">{details}</aside>}
+      <div className="room-lightbox-tools">
+      {photos.length > 1 && <div className="room-lightbox-strip" role="group" aria-label="Choose a photo">
+        {photos.map((photo, i) => <button key={photo} type="button" aria-label={`Show photo ${i + 1}`} aria-pressed={i === shown} onClick={() => latest.current.onIndexChange?.(i)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- same CDN-allowlist rationale as the stage photo */}
+          <img src={photo} alt="" loading="lazy" /></button>)}
+      </div>}
       <div className="room-lightbox-zoom" role="group" aria-label="Photo zoom">
         <button type="button" aria-label="Zoom out" disabled={zoomLevel === 0} onClick={() => setZoomLevel((level) => Math.max(0, level - 1))}>
           <Minus size={16} aria-hidden="true" />
@@ -187,6 +213,7 @@ export function RoomPhotoLightbox({ photos, roomName, index, onClose, onIndexCha
         <button type="button" aria-label="Zoom in" disabled={zoomLevel === MAX_ZOOM_INDEX} onClick={() => setZoomLevel((level) => Math.min(MAX_ZOOM_INDEX, level + 1))}>
           <Plus size={16} aria-hidden="true" />
         </button>
+      </div>
       </div>
     </div>,
     document.body,

@@ -391,7 +391,6 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
         title={`Check in ${human(guestName)}`}
         description={error ? "Reservation unavailable" : "Loading reservation details…"}
         size="xl"
-        headerVariant="branded"
       >
         <div className="arrival-empty">
           {error ? <><p className="arrival-error" role="alert">{error}</p>
@@ -612,6 +611,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     {paymentOpen && reservation && <PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={balance ?? undefined} onClose={() => setPaymentOpen(false)} onSaved={() => fetchDetail(false, selected, true)} />}
     <Modal
       isOpen={!paymentOpen}
+      confirmDiscard={editState === "idle"}
       className="front-desk-arrival-dialog reservation-detail-modal"
       onClose={guardedClose}
       title={human(reservation.guest_name || guestName)}
@@ -623,7 +623,6 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
         <span>{stay}<span className="arrival-length"> · {nights} night{nights === 1 ? "" : "s"}</span>{guestCount}</span>
       </div>}
       size="xl"
-      headerVariant="branded"
       footer={!notConfirmed && (
         <div className="arrival-controls">
           {roomHoldMessage && <HavenErrorAlert title={roomHoldMessage} />}

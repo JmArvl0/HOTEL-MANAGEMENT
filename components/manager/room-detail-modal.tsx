@@ -100,7 +100,7 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
   const canSendBack = Boolean(onSendBack && current && !detail.blocked && !detail.currentStay && current.housekeeping === "clean" && ["available", "reserved"].includes(String(current.status)));
 
   return (
-    <Modal isOpen className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" headerVariant="branded" footer={
+    <Modal isOpen className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" footer={
       actions.length > 0 || canSendBack ? <div className="reservation-detail-actions">
         {canSendBack && <button type="button" className="btn btn-soft" onClick={() => onSendBack?.(current!)}>Send back for cleaning</button>}
         {actions.map((action) => <button key={action.label} type="button" className={action.primary ? "btn btn-accent" : "btn btn-soft"} title={action.hint} onClick={action.onSelect}>{action.label}</button>)}

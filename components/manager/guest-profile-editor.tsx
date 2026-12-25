@@ -101,7 +101,7 @@ function EditDialog({ guest, onClose, onRefresh }: {
     }
   }
 
-  return <DeskSheet title="Edit guest profile" description={`${guest.name || "Unnamed guest"} · ${guest.id}`}
+  return <DeskSheet confirmDiscard={false} title="Edit guest profile" description={`${guest.name || "Unnamed guest"} · ${guest.id}`}
     className={`${styles.dialog} ${styles.editor}`} busy={saving} onClose={requestClose}
     footer={<div className={styles.footer}>
       {confirm && <span role="alert" className={styles.discardPrompt}>

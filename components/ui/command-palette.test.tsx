@@ -15,24 +15,24 @@ describe("CommandPalette", () => {
   it("renders when open and displays items", () => {
     render(<CommandPalette isOpen={true} onClose={() => {}} items={mockItems} />);
     expect(screen.getByPlaceholderText(/Type a command/i)).toBeTruthy();
-    expect(screen.getByText("Overview")).toBeTruthy();
-    expect(screen.getByText("Reservations")).toBeTruthy();
-    expect(screen.getByText("Switch Theme")).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^Overview/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^Reservations/ })).toBeTruthy();
+    expect(screen.getByRole("option", { name: /^Switch Theme/ })).toBeTruthy();
   });
 
   it("filters items by typing query", () => {
     render(<CommandPalette isOpen={true} onClose={() => {}} items={mockItems} />);
     const input = screen.getByPlaceholderText(/Type a command/i);
     fireEvent.change(input, { target: { value: "theme" } });
-    expect(screen.getByText("Switch Theme")).toBeTruthy();
-    expect(screen.queryByText("Overview")).toBeNull();
+    expect(screen.getByRole("option", { name: /^Switch Theme/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /^Overview/ })).toBeNull();
   });
 
   it("triggers item on click", () => {
     const onSelect = vi.fn();
     const items: CommandItem[] = [{ id: "test", label: "Test Action", category: "Actions", onSelect }];
     render(<CommandPalette isOpen={true} onClose={() => {}} items={items} />);
-    fireEvent.click(screen.getByText("Test Action"));
+    fireEvent.click(screen.getByRole("option", { name: /^Test Action/ }));
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 

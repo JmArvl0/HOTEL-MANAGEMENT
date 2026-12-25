@@ -41,7 +41,7 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
     (form.current?.querySelector<HTMLElement>("select, textarea") ?? document.getElementById("hr-save"))?.focus();
   }, [step, action]);
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} className="staff-task-dialog ax-dialog hs-dialog"
     footer={action ? <div className="staff-task-actions hr-foot">{action !== next && <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setOther(undefined)}>Back</button>}
       <button id="hr-save" type="submit" form="hr-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : action === "start" && order.status !== "assigned" ? "Resume repair" : action === "handover" && role === "manager" ? "Reassign" : SAVE[action]}</button></div> : undefined}>
     <div className="hs-form hr-form">

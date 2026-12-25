@@ -114,7 +114,7 @@ export function TransportationRequestForm({ reservations, hotelLabel, today, res
     <Modal isOpen={open} onClose={() => close()}
       title={staff ? "Book a ride for the guest" : sent ? "Ride request sent" : "Request transportation"}
       description={staff ? "Confirm the trip and passenger details with the guest." : sent ? undefined : "Share where and when you need a ride."}
-      size="xl" headerVariant="branded" className="customer-transportation-dialog guest-task-panel"
+      size="xl" className="customer-transportation-dialog guest-task-panel"
       closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
       footer={<div className="ctr-modal-actions">{sent ? <>
         <button type="button" className="btn btn-soft" onClick={() => close()}>Done</button>

@@ -78,7 +78,7 @@ describe("HavenSearchInput", () => {
       const input = screen.getByRole("searchbox", { name: "Search walk-in guests" });
       const computed = window.getComputedStyle(input);
       expect(computed.padding).toBe("9px 11px");
-      expect(computed.minHeight).toBe("42px");
+      expect(computed.minHeight).toBe("44px");
     } finally {
       style.remove();
     }

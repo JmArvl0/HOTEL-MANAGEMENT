@@ -59,7 +59,7 @@ function AttemptDetail({ item, zone, notify }: { item: Attempt; zone: string; no
           : item.status === "failed" ? "The ledger does not specify a cause." : "No further timestamp available."}</p></div></li>
     </ol>
     {item.has_selfie && <button className="si-button" disabled={busy} onClick={inspect}>{busy ? "Loading…" : "Inspect selfie"}</button>}
-    {preview && <Modal isOpen onClose={() => setPreview("")} title="Selfie on file" className="staff-task-dialog hs-review" headerVariant="plain"
+    {preview && <Modal isOpen onClose={() => setPreview("")} title="Selfie on file" className="staff-task-dialog hs-review"
       description={"Previously collected for " + item.email} size="md" footer={<button className="btn btn-secondary" onClick={() => setPreview("")}>Close</button>}>
       <Image unoptimized width={720} height={960} src={preview} alt={"Selfie on file for " + item.email} style={{ maxWidth: "100%", height: "auto" }} />
     </Modal>}

@@ -53,7 +53,7 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
   const title = kind === "drawer" ? `${possessive(row.who)} drawer` : kind === "cash" ? "Cash with no drawer" : `${possessive(row.guest)} refund`;
   const about = kind === "drawer" ? hours(row) : kind === "cash" ? `${row.guest}, booking ${row.booking}` : `Booking ${row.booking}`;
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog"
     footer={open ? <div className="staff-task-actions hr-foot"><button type="submit" form="hc-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : kind === "drawer" ? "Finish review" : "Save note"}</button></div>
       : saved ? <div className="staff-task-actions hr-foot">{next ? <><button type="button" className="btn btn-soft" onClick={onClose}>Done</button><button type="button" className="btn btn-accent" onClick={next}>Review next drawer</button></> : <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>}</div> : undefined}>
     <div className="hs-form hr-form hf-form hc-form" ref={top} tabIndex={-1}>

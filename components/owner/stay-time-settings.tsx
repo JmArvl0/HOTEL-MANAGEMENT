@@ -24,7 +24,7 @@ export function StayTimeDialog({ settings, target, onSaved, onClose }: { setting
   const kind = typeof target === "string" ? target : undefined, type = typeof target === "string" ? undefined : settings.roomTypes.find(item => item.id === target.room);
   const rule = kind && settings.rules[kind], general = settings.rules.late_checkout.turnoverMinutes;
   if (!rule && !type) return null;
-  return <Modal isOpen onClose={onClose} closeOnOverlayClick={false} headerVariant="plain" className="staff-task-dialog ax-dialog hs-dialog" title={kind ? stayTimeLabel(kind) : `${type!.name} cleaning`}
+  return <Modal isOpen onClose={onClose} closeOnOverlayClick={false} className="staff-task-dialog ax-dialog hs-dialog" title={kind ? stayTimeLabel(kind) : `${type!.name} cleaning`}
     description={kind ? `Normal ${kind === "early_check_in" ? "check-in" : "checkout"} time: ${clockLabel(rule!.standardTime)}. Change it in Critical Policies.` : "How long this room type needs before the next guest"}
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-secondary" onClick={onClose}>Close</button></div>}>
     <div className="hs-form hm-form">

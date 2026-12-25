@@ -185,7 +185,6 @@ export function QrScannerModal({ onClose, onCta }: { onClose: () => void; onCta:
       title="Scan a HAVEN QR code"
       description="Scan a guest check-in code or a room placard. You'll be taken to the right action for your role."
       size="md"
-      headerVariant="branded"
       footer={outcome && <div className="qr-outcome-actions"><button type="button" className="btn btn-soft" onClick={reset}>Scan another code</button>{ctaLabel && <button type="button" className="btn btn-accent" onClick={() => onCta(outcome.action!, outcome.reservation?.id, outcome.room?.number)}>{ctaLabel}</button>}</div>}
     >
       {!outcome && (

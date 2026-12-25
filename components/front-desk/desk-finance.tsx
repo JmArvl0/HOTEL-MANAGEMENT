@@ -26,8 +26,8 @@ export function TenderIcon({ method }: { method: string }) {
 }
 
 export function DeskSheet({ busy, className = "", ...props }: Pick<ComponentProps<typeof Modal>,
-  "title" | "titleSuffix" | "description" | "onClose" | "children" | "footer" | "className" | "initialFocusRef"> & { busy: boolean }) {
-  return <Modal {...props} isOpen headerVariant="plain" className={`desk-sheet ${className}`.trim()} closeOnOverlayClick={false}
+  "title" | "titleSuffix" | "description" | "onClose" | "children" | "footer" | "className" | "initialFocusRef" | "confirmDiscard"> & { busy: boolean }) {
+  return <Modal {...props} isOpen className={`desk-sheet ${className}`.trim()} closeOnOverlayClick={false}
     showCloseButton={!busy} onClose={() => { if (!busy) props.onClose(); }} />;
 }
 

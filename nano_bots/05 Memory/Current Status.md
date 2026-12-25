@@ -8,6 +8,23 @@ Suspending or deactivating cancels unused setup and reset links. Admin and Owner
 Migration `20261225020000_removed_access_cancels_links` changes one function and no rows. NOT applied. Test: `node scripts/removed-access-db-test.mjs`.
 Not checked signed in on the live site.
 
+## Remaining modals shaped by their job (2026-12-25)
+
+Branch `modal-redesign`, merged to main with the Owner's go-ahead, NOT deployed, no migration. The Owner picked a layout for each remaining modal
+from the "Modal options" prototype (https://claude.ai/artifact/UnynXmLmMnLkUt2553rbBH); Report filters uses option C.
+Done: money, Manager, operations, admin and staff, guest and website dialogs. The unused HAVEN AI side panel was removed (components, styles, tests). Its `/api/ai/placement` routes and worker code stay.
+The hotel gallery already had its photo strip and did not change. New behavior: ride search by room number, a saved reason on an urgent reclean,
+the next two waiting messages before a skip, sign-in returns to the same page, and an in-app "Leave without saving?" with the hold time left.
+Checked with sample data on desktop, phone and dark, not signed in. Rules: `DESIGN.md` section 6. Not seen in a picture yet: report export, cash shift detail, room actions. Next: the Owner deploys.
+
+## One look for every modal (2026-12-24)
+
+Branch `modal-redesign`, merged to main with the Owner's go-ahead, NOT deployed, no migration. The Owner picked look A for all modals and look B for New promo code only.
+Every dialog has a plain header, the answer first, named buttons and working dark colors. Closing a dialog with typed changes asks "Discard your changes?".
+Guest Cancel reservation is now one dialog: the refund and the reason, with no second "Are you sure" dialog. Rules and server checks did not change.
+Rules are in `DESIGN.md` section 6. Checked with sample data on desktop, phone and dark, not signed in.
+The pickup reminder schedule (branch `pickup-reminder-schedule`) is still on hold.
+
 ## HAVEN AI: safer and more correct answers (2026-12-25)
 
 Branch `haven-ai-answers`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Emergencies get a fixed reply, hotel rules and room prices come from records, and made-up times are never shown.

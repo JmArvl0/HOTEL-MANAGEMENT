@@ -57,7 +57,7 @@ export function PolicyReview({ draft, close, saved, onRefresh }: {
   }
   // Enabling may have recorded a failed check even when the policy stayed unchanged.
   const dismiss = reload || (enabling && failure) ? onRefresh : close;
-  return <Modal isOpen title={"Review " + title.toLowerCase()} headerVariant="plain" className="staff-task-dialog hs-review"
+  return <Modal isOpen title={"Review " + title.toLowerCase()} className="staff-task-dialog hs-review"
     onClose={() => { if (!busy) dismiss(); }} showCloseButton={!busy} closeOnOverlayClick={false}
     footer={<div className="staff-task-actions">
       <button className="btn btn-secondary" disabled={busy} onClick={dismiss}>{changes.length && !failure ? "Cancel" : "Close"}</button>

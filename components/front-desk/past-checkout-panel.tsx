@@ -96,7 +96,7 @@ function DecisionForm({ title, description, body, ready, action, success, onClos
       setBusy(false);
     }
   }
-  return <Modal isOpen onClose={busy ? () => {} : onClose} title={title} description={description} size="md" headerVariant="branded" className="stay-extension-dialog stay-time-dialog"
+  return <Modal isOpen onClose={busy ? () => {} : onClose} title={title} description={description} size="md" className="stay-extension-dialog stay-time-dialog"
     footer={<div className="arrival-footer"><button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={!ready || busy}>{busy ? "Saving…" : action}</button></div>}>
     {error && <p className="arrival-error" role="alert">{error}</p>}
     <fieldset className="past-checkout-form" disabled={busy}>{children}</fieldset>

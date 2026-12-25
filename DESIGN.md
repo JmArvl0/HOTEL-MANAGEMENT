@@ -607,32 +607,36 @@ Canonical base (in `ui-primitives.css`, overrides the three legacy `.btn` blocks
 
 ## 6. Forms & modals
 
-**Shared modal refinement (2026-11-29, local).** The shared `Modal` portal keeps
-a light white panel, ink branded header, cool-paper footer and 16px radius in
-both staff themes and guest flows. Staff modal titles use Inter; the guest
-display and the payment receipt's documented green/paper treatment remain
-scoped exceptions. Paired form controls start at the same top edge and use
-matching 44px field heights. Grouped reservation, room, arrival, change and
-settings facts use neutral cool-paper insets with a visible structural shadow;
-status colors remain on labels and decision states. The account modal keeps
-its own dark/light identity. The standalone 22-pattern, all-account preview is at
-`public/prototypes/haven-modal-system.html` and remains sample-only.
+**One look for every modal (2026-12-24).** The Owner picked look A for all modals and
+look B for New promo code only. This replaces the ink branded header.
 
-The branded header is now the default for the shared `Modal`, `ConfirmDialog`,
-`PromptDialog` and `SelectDialog`; callers can still request a plain header.
-All shared dialog helpers place their actions in the non-scrolling footer,
-including form submit buttons associated with forms in the body. The light
-panel scopes ink primary and white secondary buttons in both staff themes.
+- **Look A.** Plain header in the panel color: 21px title, 14px subtitle, 44px round close.
+  The answer comes first (`ModalAnswer`, 34px value on a soft panel), then label and value rows
+  (`ModalRows`), then a note only when something needs attention (`ModalNote`: ok, warn, bad, info).
+  The footer names the action ("Extend to Sep 15, 2026", not "Confirm") and never scrolls away.
+- **Look B.** `Modal` takes an `aside`: the form on the left, a dark live result on the right.
+  On a phone the result goes under the form and the footer repeats the main number.
+- **Tokens.** Colors come from `--modal-*` in `components/ui/Modal.css`, set once for staff light,
+  staff dark and the guest portal. The public website stays light. Do not write fixed colors in a dialog.
+- **Size.** Text 13px or more, controls 44px, inputs 16px on phones. A dialog is centered on desktop
+  and a full-width bottom sheet on a phone.
+- **Red** is only for actions that end or remove something.
+- Final actions stay in the footer, joined to the form in the body with the native `form` attribute.
 
-The live all-account rollout also places final actions from guest requests,
-transportation, account profile, admin location editing, catalog editors,
-room roster, cash reconciliation, refund payout, payment collection, handover,
-and QR results in the shared footer. Native form association keeps validation
-and submission working while the body scrolls. Local light-panel tokens protect
-role-specific forms from dark shell colors; neutral inset shadows now cover
-guest, owner, staff duty, cash, rate-plan, QR, and room-choice facts. Receipt,
-account, photo-lightbox, and session-expiry surfaces keep their purpose-specific
-skins and interaction patterns.
+**Dialogs shaped by their job (2026-12-25).** The Owner chose a layout per dialog for the ones look A did
+not fit. Reuse these parts from `components/ui/modal-parts.tsx` before making a new one.
+
+- **Ask the question in the title** ("Why is this shift short?", "Who goes in room 104?").
+- **Live result aside** (look B): drawer count by bill, refund receipt, pickup time, report dates.
+- **`ModalChange`** for confirmations: what it is now, then what it becomes.
+- **`ModalChips`** for a short list of reasons or people, instead of a select.
+- **`ModalAction`** for a list of things to do, with one primary action first.
+- **Sticky note** (`.modal-memo`) for handovers. **Queue** (`.modal-queue`) for skipping or retrying a message.
+- **Report dates**: two months, plus and minus one day, Earlier and Later, and shortcuts, up to 90 days.
+- **Own look on purpose**: the dark lock screen, the driver name sign (yellow on black, plate below),
+  the room photo viewer (photo strip, with facts, price and the booking button beside the photo) and the hotel gallery.
+- **Leaving unsaved guest details** uses `LeaveBookingDialog`, not the browser prompt. Navigation goes through
+  `leaveBooking(go)`. Closing the tab still shows the browser's own prompt.
 
 In Bookings review, the approved layout uses the shared ink header with a
 status chip, a compact stay strip, and Overview, Payments, Requests and History
@@ -652,8 +656,7 @@ the recorded financial, request and room history in
 their respective tabs. The fixed footer keeps Close, cancel and the main
 check-in or checkout decision visible; Reservation tools opens the other
 role-permitted actions above it. Tabs support arrow-key navigation and stack
-the cards on narrow screens. The HAVEN AI peek and toggle hide while a shared
-modal owns focus, so they cannot cover the review.
+the cards on narrow screens.
 
 The Deposit Verification section uses a two-pane review workspace: queue on
 the left, selected payment and proof on the right. Compact metric cards and
@@ -1304,35 +1307,10 @@ mini strip becomes the standard card at 20px gap; report cards go vertical.
 Manual browser checks required: staff dark + light, guest payments + loyalty,
 HAVEN AI skeleton, report print.
 
-## 22. Staff AI drawer and movable toggle
-UPDATE 2026-11-25 - HAVEN AI staff panel behavior. A right-edge toggle sits
-beside a dismissible summary label below the app header and the module's top
-action row when closed. Above 1000px, opening AI collapses the left navigation
-and adds a right layout column, letting module content reflow. Expanding the
-left navigation closes AI. Closing either one leaves the other as it is; an
-already collapsed navigation does not move when AI opens. At 1000px and below,
-both panels use the existing fixed overlay pattern and opening one closes the
-other. The AI panel fills the viewport height on desktop and scrolls its own
-content. The edge toggle moves only vertically by drag or keyboard arrows;
-Home and End reach the allowed limits. It stays below the visible app header
-and above the viewport bottom or visible shell footer, and its per-device
-position returns when space permits after a resize. A toggle nobody has moved
-follows the stylesheet position at every screen size. A drag does not activate
-the button. A deliberate Ask button opens the Gemini question form. The Guest
-concierge and dedicated Manager HAVEN AI page retain their separate
-presentations. Component styles live in
-`components/ai/placement-preview-drawer.css` and are shared by the sample and
-live drawer.
+## 22. Staff AI drawer (removed 2026-12-25)
 
-**HAVEN AI peek (2026-12-01).** The live `haven-ai-placement-peek` uses the
-approved deep-teal header and full-width action bar, a light or theme-aware
-message area, an amber unavailable badge, and a matching integrated tail aimed
-at the existing AI toggle. Role and module sit under the HAVEN AI title;
-guidance status, the actual recommendation, scoped fact count, and analysis time remain visible. Long guidance scrolls inside the
-card while the action stays reachable. The tab itself is unchanged. The live
-card uses only placement GET data; the earlier white-card prototype's sample
-next step is never shown as live guidance. Since 2026-12-23 the card appears
-only when there is a saved recommendation; with none, only the AI tab shows.
+The right-edge drawer, its toggle and its peek card are gone. Staff ask HAVEN AI from the header bar
+(`components/ai/ask-bar.tsx`). The Guest concierge is the only AI side panel.
 
 ## 23. Local recovery of pre-reconciliation staff designs
 

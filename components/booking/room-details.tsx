@@ -137,7 +137,6 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
         title={room.name}
         description={`Rooms & suites · ${priced ? `${room.nights} night${room.nights !== 1 ? "s" : ""} · ` : ""}up to ${room.maxGuests} guest${room.maxGuests !== 1 ? "s" : ""}`}
         size="full"
-        headerVariant="branded"
         className="room-details-modal"
         footer={footer}
         portal

@@ -17,28 +17,19 @@ html:not(.theme-light) .session-warning { top: 70px; border-color: #7a5a1e; back
 .session-expired-backdrop {
   position: fixed; z-index: var(--z-index-modal, 1000); inset: 0;
   display: grid; place-items: center; padding: 24px;
-  background: rgb(11 19 43 / .68); backdrop-filter: blur(8px);
+  background: rgb(17 24 39 / .72); backdrop-filter: blur(14px);
 }
-.session-expired-dialog {
-  width: min(440px, 100%); padding: 32px; text-align: center;
-  border: 1px solid var(--line, var(--color-border)); border-radius: 16px;
-  background: var(--peach, var(--surface-card)); color: var(--color-fg);
-  box-shadow: 0 24px 70px rgb(11 19 43 / .25);
-}
-.session-expired-icon {
-  width: 48px; height: 48px; margin: 0 auto 18px;
-  display: grid; place-items: center; border-radius: 14px;
-  background: var(--color-danger-bg); color: var(--color-danger-fg);
-}
-.session-expired-icon svg { width: 22px; height: 22px; }
-.session-expired-dialog .eyebrow { margin: 0 0 8px; color: var(--color-danger-fg); }
-.session-expired-dialog h2 { margin: 0; font: 600 26px/1.15 var(--font-sans); }
-.session-expired-dialog > p:not(.eyebrow) { margin: 12px auto 24px; max-width: 34ch; color: var(--color-fg-muted); font-size: 14px; line-height: 1.6; }
-.session-expired-dialog .btn { width: 100%; justify-content: center; }
+.session-expired-dialog { width: min(400px, 100%); padding: 44px 32px 32px; text-align: center; border-radius: 22px; background: #111827; color: #fff; box-shadow: 0 24px 70px rgb(0 0 0 / .4); }
+.session-expired-icon svg { width: 52px; height: 52px; stroke-width: 1.5; }
+.session-expired-dialog h2 { margin: 18px 0 0; font: 650 28px/1.15 var(--font-sans); letter-spacing: -.02em; color: inherit; }
+.session-expired-dialog > p { margin: 12px auto 28px; max-width: 32ch; color: #d1d5db; font-size: 15px; line-height: 1.55; }
+/* The staff theme colors this button from these two values with !important. */
+.session-expired-dialog .btn.btn-accent { --btn-primary-bg: #fff; --btn-primary-fg: #111827; width: 100%; min-height: 48px; justify-content: center; }
+.session-expired-dialog .btn.btn-accent:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 
 @media (max-width: 720px) {
   .session-warning, html:not(.theme-light) .session-warning { top: 64px; padding-inline: 16px; }
-  .session-expired-dialog { padding: 26px 22px; }
+  .session-expired-dialog { padding: 36px 22px 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .session-expired-backdrop { backdrop-filter: none; }

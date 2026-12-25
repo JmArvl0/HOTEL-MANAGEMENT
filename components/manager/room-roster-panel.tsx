@@ -169,7 +169,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
         loading && !rooms.length ? <div role="status" aria-label="Loading rooms"><HavenSkeletonCard hasHeader/></div> :
         <RoomsView rows={rooms} configure={openEditor} add={selectable.length && !loading ? openCreate : undefined}
           refresh={loading ? undefined : load} openTypes={onOpenTypes}/>
-      ) : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl" headerVariant="branded"
+      ) : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl"
         description="Configuration only — occupancy, housekeeping, and maintenance state are owned by their workflows and shown here read-only."
         footer={<div className="room-roster-foot">
           <button type="button" className="btn btn-accent" onClick={openCreate} disabled={loading || selectable.length === 0}><Plus size={15}/> Add physical room</button>
@@ -214,7 +214,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
       <ToastStack controller={feedback} />
 
       {draft && (
-        <Modal isOpen onClose={() => { if (!busy) closeEditor(); }} size="lg" headerVariant="branded"
+        <Modal isOpen onClose={() => { if (!busy) closeEditor(); }} size="lg"
           title={reviewing ? "Review room " + draft.number : editing ? `Edit Room ${editing.number}` : "Add physical room"}
           description={reviewing ? "Confirm the configuration before saving." : editing
             ? "Floor, wing, designation, room type, and the administrative switch. Room number is fixed."

@@ -6,9 +6,11 @@ import {useRef,useState} from "react";
 import type {NightAudit} from "@/lib/hotel-operations";
 import {hotelRequest,useHotelResource} from "./hotel-operations-client";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
-import {formatHotelDateTime} from "@/lib/format";
+import {formatHotelDateTime,formatStayDate} from "@/lib/format";
 import {cashMoney as formatPeso} from "@/lib/cash-shift-display";
 import {OperationsConfirm} from "./operations-confirm";
+import {ModalChange,ModalNote,ModalRows} from "@/components/ui/modal-parts";
+import {shiftDate} from "@/lib/analytics/types";
 import FinanceCloseHistory from "./finance-close-history";
 
 // Plain-language close checks: what is wrong and who fixes it. Unknown codes fall back
@@ -40,11 +42,11 @@ export default function NightAuditPanel({role,onReservation,onCash,onFolios,onRu
  async function activate(){if(!canManage||busy||data?.active)return;setBusy(true);setError("");try{await hotelRequest("/api/staff/operational-date",{});setActivation(false);await refresh();}catch(e){setError(userMessage((e as Error), "We couldn't confirm the update. Check the record before trying again."));}finally{setBusy(false);}}
  return <section className={`hotel-ops ops-audit${readOnly?" si-workspace":""}`}><header className="si-title"><h2>Operating day and night audit</h2>
  <button className="si-button" disabled={loading||busy} onClick={()=>{setReviewed(false);setConfirm(false);setActivation(false);void refresh();}}><RefreshCw size={15} aria-hidden="true"/>Refresh night audit</button></header>
- {confirm&&canManage&&data?.active&&<OperationsConfirm title={"Close "+data.businessDate+"?"} action="Confirm day close" cancel={()=>setConfirm(false)} confirm={()=>void close()}>
- <p>The closed record is permanent. The server will check for blockers again.</p>
- {data.metrics&&<p>Net receipts <strong>{formatPeso(data.metrics.netReceipts)}</strong> · Outstanding <strong>{formatPeso(data.metrics.outstanding)}</strong></p>}
- <strong>{data.warnings.length} carry-forward {data.warnings.length===1?"check":"checks"}</strong>
- {data.warnings.map((w,i)=><p key={i}>{closeCheck(w.code)}</p>)}
+ {confirm&&canManage&&data?.active&&<OperationsConfirm title="Close the hotel day?" action={"Close "+formatStayDate(data.businessDate)} cancel={()=>setConfirm(false)} confirm={()=>void close()}>
+ <ModalChange before={{label:"Now",value:formatStayDate(data.businessDate),text:"Open"}} after={{label:"After you close",value:formatStayDate(shiftDate(data.businessDate,1)),text:"Open"}}/>
+ {data.metrics&&<ModalRows rows={[["Net receipts",formatPeso(data.metrics.netReceipts)],["Outstanding",formatPeso(data.metrics.outstanding)]]}/>}
+ {data.warnings.length>0&&<ModalNote tone="warn" title={data.warnings.length+" carry-forward "+(data.warnings.length===1?"check":"checks")}>{data.warnings.map((w,i)=><span className="modal-note-line" key={i}>{closeCheck(w.code)}</span>)}</ModalNote>}
+ <ModalNote title="You can’t undo this">The closed record is permanent. HAVEN checks for blockers again before it closes.</ModalNote>
  </OperationsConfirm>}{(error||loadError)&&<p role="alert">{error||loadError}</p>}{done&&<div className="ops-receipt" role="status"><strong><CircleCheck size={17} aria-hidden="true"/>{done}</strong>{!loading&&!loadError&&data?.active&&<p>Current operating day · {data.businessDate}</p>}</div>}{loadError?<p>Assessment unavailable. Refresh before taking action.</p>:loading?<p>Loading operating-day assessment…</p>:data?.active?<>
  <div className="ops-audit-summary">
    <div>

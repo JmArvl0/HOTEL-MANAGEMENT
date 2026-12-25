@@ -16,7 +16,6 @@ const probe = vi.hoisted(() => (name: string) => (props: Record<string, unknown>
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 vi.mock("@/components/ui/account-sidebar", async original => ({ ...await original<object>(), AccountSidebar: ({ onSelect }: { onSelect: (section: string) => void }) => { seen.select = onSelect; return null; } }));
-vi.mock("@/components/ai/ai-drawer-entry", () => ({ default: () => null }));
 vi.mock("@/components/front-desk/past-checkout-panel", () => ({ PastCheckoutPanel: () => null }));
 vi.mock("@/components/manager/hotel-command-center", () => ({ default: () => null }));
 vi.mock("@/components/manager/preventive-work-panel", () => ({ default: () => null }));

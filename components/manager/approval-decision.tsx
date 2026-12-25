@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Modal } from "@/components/ui/Modal";
+import { ModalAnswer } from "@/components/ui/modal-parts";
 import { cashMoney } from "@/lib/cash-shift-display";
 import type { ApprovalCommand, ApprovalRow, SaveApproval } from "@/lib/approval-workflow";
 import "./staff-task-dialog.css";
@@ -62,7 +63,7 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
     </div>}>
     <form className="staff-task-form" id={form} onSubmit={submit}>
       {confirmation?.summary}
-      {!confirmation && amount != null && <div className="ap-amount"><span>{row.financials ? "Rate difference" : row.extension ? "Additional lodging" : "Amount"}</span><strong>{cashMoney(amount)}</strong></div>}
+      {!confirmation && amount != null && <ModalAnswer label={row.financials ? "Rate difference" : row.extension ? "Additional lodging" : "Amount"} value={cashMoney(amount)} />}
       <p>{confirmation?.message ?? message}</p>
       {reason && <label>Decision reason
         <textarea rows={4} maxLength={1000} minLength={3} required disabled={busy || blocked}

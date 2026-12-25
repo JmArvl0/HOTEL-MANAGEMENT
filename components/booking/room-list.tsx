@@ -7,7 +7,7 @@ import { ChooseDatesButton } from "@/components/booking/choose-dates-button";
 import { RatingBadge } from "@/components/booking/booking-trust";
 import { RoomDetailsButton } from "@/components/booking/room-details";
 import { RoomPhoto } from "@/components/booking/room-photo";
-import { RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
+import { RoomPhotoDetails, RoomPhotoLightbox } from "@/components/booking/room-photo-lightbox";
 import { Modal } from "@/components/ui/Modal";
 import type { AvailableRoomType, RoomTypeSummary } from "@/lib/booking";
 import { formatPeso } from "@/lib/format";
@@ -39,7 +39,7 @@ function Price({ room }: { room: Room }) {
     : <p className="rooms-price"><strong><small>From </small>{formatPeso(room.nightlyRate)}</strong><span>a night</span></p>;
 }
 
-function Photos({ room, children }: { room: Room; children?: ReactNode }) {
+function Photos({ room, href, stay, children }: { room: Room; href: string; stay: PublicStay | null; children?: ReactNode }) {
   const strip = useRef<HTMLDivElement>(null), photos = photosOf(room), sample = illustrative(room);
   const [index, setIndex] = useState(0), [viewer, setViewer] = useState<number | null>(null);
   const move = (by: number) => { const node = strip.current!; node.scrollTo({ left: (index + by) * node.clientWidth, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
@@ -50,7 +50,10 @@ function Photos({ room, children }: { room: Room; children?: ReactNode }) {
     {children}
     <span className="rooms-photo-note">{sample && "Illustrative photo · "}{index + 1} of {photos.length}</span>
     {photos.length > 1 && <div className="rooms-arrows"><button type="button" aria-label={`Previous photo of ${room.name}`} disabled={index === 0} onClick={() => move(-1)}><ChevronLeft size={20} aria-hidden="true" /></button><button type="button" aria-label={`Next photo of ${room.name}`} disabled={index === photos.length - 1} onClick={() => move(1)}><ChevronRight size={20} aria-hidden="true" /></button></div>}
-    <RoomPhotoLightbox photos={photos} roomName={room.name} index={viewer} onClose={() => setViewer(null)} onIndexChange={setViewer} />
+    <RoomPhotoLightbox photos={photos} roomName={room.name} index={viewer} onClose={() => setViewer(null)} onIndexChange={setViewer}
+      details={<RoomPhotoDetails room={room} stay={stay ? rangeLabel(stay) : undefined} price={formatPeso(priced(room) ? room.subtotal : room.nightlyRate)}
+        note={priced(room) ? `${plural(room.nights, "night")} · ${room.rateVaries ? "from " : ""}${formatPeso(room.nightlyRate)} a night` : "a night, before your dates are chosen"}
+        href={priced(room) && open(room) ? href : undefined} />} />
   </div>;
 }
 
@@ -58,7 +61,7 @@ function Card({ option, below, largest, stay, focused, terms, longerHref, onComp
   const { room, href, deposit, rating } = option, gain = whatMoreBuys(room, below), view = viewOf(room);
   const soldOut = priced(room) && room.availableUnits <= 0, block = priced(room) && !soldOut ? room.stayBlock : undefined;
   return <article className={`rooms-card${open(room) ? "" : " is-off"}${focused ? " is-focused" : ""}`} data-room-type={room.name} aria-labelledby={`rooms-${room.id}`}>
-    <Photos room={room}>{priced(room) && <span className={`rooms-state${soldOut || block ? " is-off" : ""}`}>{statusOf(room)}</span>}</Photos>
+    <Photos room={room} href={href} stay={stay}>{priced(room) && <span className={`rooms-state${soldOut || block ? " is-off" : ""}`}>{statusOf(room)}</span>}</Photos>
     <div className="rooms-copy">
       {focused && <p className="room-focus-chip">Selected from homepage</p>}
       <div className="rooms-head"><div><h2 id={`rooms-${room.id}`}>{room.name}</h2><RatingBadge summary={rating} /></div>{!soldOut && <Price room={room} />}</div>
@@ -88,7 +91,7 @@ function Compare({ options, pair, setPair, largest, inPortal, onClose }: { optio
   const gap = Math.abs(price(a) - price(b)), cheaper = price(a) < price(b) ? a : b;
   const footer = <div className="rooms-duo rooms-pick">{priced(a) ? two.map(({ room, href }) => open(room) ? <Link key={room.id} className="rooms-solid" href={href}>Choose {room.name}</Link> : <button type="button" key={room.id} className="rooms-solid" disabled>{statusOf(room as AvailableRoomType)}</button>)
     : <div className="is-wide" onClick={onClose}><ChooseDatesButton label="Add dates to see stay totals" /></div>}</div>;
-  return <Modal isOpen onClose={onClose} title="Compare two rooms" size="lg" headerVariant="plain" className={`rooms-compare${inPortal ? " is-portal" : ""}`} footer={footer}>
+  return <Modal isOpen onClose={onClose} confirmDiscard={false} title="Compare two rooms" size="lg" className={`rooms-compare${inPortal ? " is-portal" : ""}`} footer={footer}>
     <div className="rooms-duo">{two.map(({ room }, i) => <div key={i} className="rooms-col">
       <div className="rooms-col-photo"><RoomPhoto src={photosOf(room)[0]} alt={illustrative(room) ? `Illustrative photo for ${room.name}` : room.name} fill sizes="(max-width: 700px) 50vw, 400px" /></div>
       <label><span className="rooms-sr">{i ? "Second room" : "First room"}</span><select value={room.id} onChange={event => { const id = event.target.value; setPair(id === pair[1 - i] ? [pair[1], pair[0]] : i ? [pair[0], id] : [id, pair[1]]); }}>{options.map(option => <option key={option.room.id} value={option.room.id}>{option.room.name}</option>)}</select></label>

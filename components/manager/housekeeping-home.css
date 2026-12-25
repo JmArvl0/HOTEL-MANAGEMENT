@@ -75,9 +75,6 @@ html:not(.theme-light) .hk-home-dialog .modal-content {
   --hk-bg: #0d1320 !important; --hk-surface: #131b2c !important; --hk-surface-soft: #182134 !important; --hk-text: #e8ecf3 !important; --hk-muted: #9aa4b5 !important; --hk-border: #263049 !important;
   --hk-action-bg: #f3f4f6 !important; --hk-action-text: #111827 !important; --hk-focus: #7ea4e8 !important; --hk-primary: #7ea4e8 !important; --hk-urgent-text: #ef797e !important;
 }
-.hk-home-dialog .modal-content .modal-header { background: var(--task-paper) !important; border-color: var(--task-line) !important; }
-.hk-home-dialog .modal-header .modal-title { color: var(--task-fg) !important; }
-.hk-home-dialog .modal-header .modal-description { color: var(--task-muted) !important; }
 .hk-home > .hk-home-track { margin-top: -6px !important; }
 .hk-home-empty { padding: 4px 20px 18px !important; color: var(--k-muted); }
 .hk-home-links { display: flex; flex-wrap: wrap; gap: 0 22px; }
