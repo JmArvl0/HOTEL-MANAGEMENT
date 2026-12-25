@@ -54,12 +54,15 @@ export function useDictation(onText: (text: string) => void) {
     cancel(); setProblem(""); setLanguage(spoken);
     const session = new Recognizer(), typed = before.trim();
     const mine = () => current.current === session;
+    let answered = false;
     session.lang = spoken; session.interimResults = true; session.continuous = false;
     session.onresult = ({ results }) => {
+      answered = true;
       if (mine()) onText([typed, Array.from(results, result => result[0].transcript.trim()).join(" ")].filter(Boolean).join(" "));
     };
-    session.onerror = ({ error }) => { if (mine() && error !== "aborted") setProblem(PROBLEMS[error] ?? OTHER_PROBLEM); };
-    session.onend = () => { if (mine()) { current.current = null; setListening(false); } };
+    session.onerror = ({ error }) => { answered = true; if (mine() && error !== "aborted") setProblem(PROBLEMS[error] ?? OTHER_PROBLEM); };
+    // Some browsers end without words and without an error.
+    session.onend = () => { if (mine()) { cancel(); if (!answered) setProblem(PROBLEMS["no-speech"]); } };
     current.current = session;
     try { session.start(); setListening(true); } catch { current.current = null; setProblem(OTHER_PROBLEM); }
   }

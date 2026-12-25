@@ -213,7 +213,10 @@ it("says what to do when the microphone is blocked, and stops listening when the
   act(() => { sessions[0].onerror({ error: "not-allowed" }); sessions[0].onend(); });
   expect(screen.getByRole("alert").textContent).toContain("The microphone is blocked");
   fireEvent.click(mic());
+  act(() => sessions[1].onend());
+  expect(screen.getByRole("alert").textContent).toContain("I did not hear anything");
+  fireEvent.click(mic());
   expect(screen.queryByRole("alert")).toBeNull();
   fireEvent.keyDown(document, { key: "Escape" });
-  expect(sessions[1].abort).toHaveBeenCalled();
+  expect(sessions[2].abort).toHaveBeenCalled();
 });

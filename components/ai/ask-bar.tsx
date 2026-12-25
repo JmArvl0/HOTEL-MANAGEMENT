@@ -67,7 +67,11 @@ function AskForm({ field, value, busy, placeholder, onType, onSend, className }:
 
 /** The text box under the conversation. The person can speak instead of typing, then checks the words and sends them. */
 function Composer({ field, value, busy, onType, onSend }: { field: RefObject<HTMLInputElement | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void }) {
-  const speech = useDictation(text => onType(text.slice(0, ASK_QUESTION_MAX)));
+  const speech = useDictation(text => {
+    onType(text.slice(0, ASK_QUESTION_MAX));
+    // Keep the newest words in view when they do not fit.
+    requestAnimationFrame(() => { if (field.current) field.current.scrollLeft = field.current.scrollWidth; });
+  });
   const Icon = speech.listening ? Square : Mic;
   return <div className="ab-foot">
     {speech.listening && <div className="ab-listen"><p role="status"><i aria-hidden="true" />Listening</p>
