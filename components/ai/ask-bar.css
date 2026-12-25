@@ -173,6 +173,6 @@
 @media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
 .ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 /* On a phone the arrow is enough, so the text keeps its room. */
-@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
+@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.ab-log .ab-says .ab-confirm .ab-actions .ab-main{flex-basis:100%}.ab-fields label:has(input[type=date]){grid-column:1/-1}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i,.ab-listen i,.ab-log article>*{animation:none}}
 @media print{.ab{display:none}}

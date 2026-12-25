@@ -148,10 +148,11 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
 
   // Show the start of the newest message, because a long answer is taller than the panel.
   // Only the conversation scrolls. scrollIntoView would move the page behind it too.
-  useEffect(() => {
+  function showNewest() {
     const box = talk.current, newest = last.current;
-    if (open && box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
-  }, [open, log.length, pending]);
+    if (box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+  }
+  useEffect(() => { if (open) showNewest(); }, [open, log.length, pending]);
 
   // The person types where the newest message is. A phone waits for a tap, so its keyboard does not cover the list.
   useLayoutEffect(() => {
@@ -221,7 +222,7 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
 
   function bookingEntry({ id, state }: { id: number; state: BookingState }) {
     const words = state.step === "done" ? "Done." : state.step === "closed" ? "Okay." : !state.draft.name || !state.draft.room ? "Tell me who and which room." : "Please check this. Nothing is saved until you confirm.";
-    return <Says below={<BookingCard state={state} today={hotelTodayKey()} onChange={change => changeBooking(id, change)} bookings={pageName("reservations") ?? "Reservations"} onOpenBookings={() => go("reservations")} />}><p>{words}</p></Says>;
+    return <Says below={<BookingCard state={state} today={hotelTodayKey()} onChange={change => changeBooking(id, change)} onLoaded={() => { if (id === log.at(-1)?.id) showNewest(); }} bookings={pageName("reservations") ?? "Reservations"} onOpenBookings={() => go("reservations")} />}><p>{words}</p></Says>;
   }
 
   const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));

@@ -3373,6 +3373,12 @@ search and Ctrl K stay.
   Tagalog. The person gets a fixed reply at once: call 911 and tell the Manager. It needs no AI and has no limit, and it never drafts a repair report.
 - **One room, and unfinished rates (2026-12-26).** `getRoomStatus` (Owner, Manager, Front Desk) lists each room with its guest, cleaning and repair state. A room counts as occupied
   only when a stay is checked in. A waiting rate of zero, or for a room type that is not published, says "Review" and has no approve button there. On a phone the login message is one line that moves the page down.
+- **Rooms that can be given now (2026-12-26).** `getRoomStatus` also says `canGiveToAGuestNow`, from `whyRoomNotReady` (`lib/room-readiness.ts`): active, clean, available, not blocked by a repair and not kept
+  for a booking tonight. `getRoomTypes` (Owner, Manager) lists every room type by its exact name, with its standard rate, published state, active rooms and waiting rates. `getForecastUpdate` (Admin) opens System Health.
+- **Booking by chat (2026-12-26, Front Desk).** "Book Juan Dela Cruz in room 203 tomorrow, 2 nights" opens a card in the conversation (`components/ai/booking-card.tsx`). `readBooking` (`lib/ai/booking-words.ts`) reads the
+  message with fixed rules on the device, in English or Tagalog, so the guest's name never goes to Gemini, now or as an earlier message. Without dates it means one night from today, for one guest. The card finds the saved guest or asks for
+  the email and phone of a new one, checks the room (`GET /api/front-desk/booking-room`) and shows the total. Nothing is saved before **Confirm booking**, which uses the same routes as New booking and then assigns the room. A room that is
+  not ready is refused with up to three ready rooms of its type, or the room can be chosen later. A lost answer is looked up by its request ID, never sent twice. Payment, ID and check-in stay in Bookings. Other roles are told to ask Front Desk.
 - **Rules and prices (2026-12-25).** `getHotelRules` (every role) reads the saved hotel policy and the published breakfast offers. `getRoomPrices`
   (Owner, Manager, Front Desk) gives the price per night for 7 nights by the booking page's rules. A failed read is an error, never a default rule.
 - **Answers that are never shown.** A clock time that is in no record (`unknownTimes`), the name of a tool, or an answer without words is treated

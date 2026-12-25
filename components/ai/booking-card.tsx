@@ -59,7 +59,7 @@ async function read<T>(url: string, signal: AbortSignal): Promise<T> {
 }
 
 /** A booking filled from the person's own words. They see the guest, room, dates and total, and nothing is saved until they confirm. */
-export function BookingCard({ state, today, onChange, bookings, onOpenBookings }: { state: BookingState; today: string; onChange: (change: Partial<BookingState>) => void; /** The name of the bookings page. */ bookings: string; onOpenBookings: () => void }) {
+export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpenBookings }: { state: BookingState; today: string; onChange: (change: Partial<BookingState>) => void; /** The card grew because the guest and the room were read. */ onLoaded: () => void; /** The name of the bookings page. */ bookings: string; onOpenBookings: () => void }) {
   const { draft, step, result } = state, id = useId();
   const name = draft.name.trim(), room = draft.room.trim();
   const [retry, setRetry] = useState(0);
@@ -80,6 +80,10 @@ export function BookingCard({ state, today, onChange, bookings, onOpenBookings }
     ]);
     return { ...found, type: types.find(type => type.name === found.roomType) };
   });
+
+  const loaded = open && guests !== undefined && check !== undefined;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (loaded && !state.editing) onLoaded(); }, [loaded]);
 
   if (step === "closed") return <p role="status">Not booked.</p>;
   if (step === "done" && result) return <div className="ab-confirm" role="status">
