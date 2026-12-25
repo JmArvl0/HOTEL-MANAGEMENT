@@ -8,7 +8,7 @@ The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: th
 
 ## Weekly Plan and wider HAVEN AI (2026-12-26)
 
-Branch `haven-ai-planner`, NOT merged, NOT deployed, no migration. Predictive Analytics opens on a Weekly Plan with steps and what changed since the last saved forecast. HAVEN AI can read that plan, the 90-night outlook,
+Branch `haven-ai-planner`, merged to main with the Owner's go-ahead (2026-12-26), NOT deployed, no migration. Predictive Analytics opens on a Weekly Plan with steps and what changed since the last saved forecast. HAVEN AI can read that plan, the 90-night outlook,
 holidays, last year and the last 12 hours, each by role, and suggests the next question. Percentages and amounts that are in no record are never shown. "What if" questions wait until the Owner has tried this.
 Details: [[2026-12-26 - HAVEN AI Planner]].
 

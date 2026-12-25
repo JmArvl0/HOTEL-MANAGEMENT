@@ -4,7 +4,7 @@ date: 2026-12-26
 ---
 # HAVEN AI Planner
 
-Branch `haven-ai-planner`. Not merged, no migration. Follows [[2026-12-26 - HAVEN AI Mic]].
+Branch `haven-ai-planner`. Merged to main with the Owner's go-ahead, not deployed, no migration. Follows [[2026-12-26 - HAVEN AI Mic]].
 
 ## Asked by the Owner
 - Improve the AI in Predictive Analytics and everywhere else: a plan for the week, what changed and why, and better chat answers.
