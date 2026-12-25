@@ -3,6 +3,8 @@ import { HotelDate } from "@/components/ui/hotel-date";
 import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 import AskBar from "@/components/ai/ask-bar";
+import type { OpenStay } from "@/components/ai/stay-card";
+import { roomChecklist } from "@/lib/room-checklist";
 import { hasAttention } from "@/lib/ai/attention";
 import { formatStayDate } from "@/lib/format";
 import "./staff-workspaces.css";
@@ -45,7 +47,7 @@ import FrontDeskReportsPanel from "@/components/manager/front-desk-reports-panel
 import GuestRequestsPanel from "@/components/manager/guest-requests-panel";
 import RoomDetailModal from "@/components/manager/room-detail-modal";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
-import HousekeepingQueuePanel, { roomChecklist, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
+import HousekeepingQueuePanel, { type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import FrontDeskArrivalDialog, { type ArrivalProgress } from "@/components/manager/front-desk-arrival-dialog";
 import FrontOfficeRack, { type RackFilters } from "@/components/front-desk/fused-room-rack-panel";
@@ -798,7 +800,15 @@ const required = (message = "This field is required.") => (v: string | number | 
     if (!next || sectionRef.current !== requestSection) return;
     setDeskView(view ?? (detail?.reservation.id === item.id ? deskView : "overview"));
     setDetail(next);
+    return next;
   }
+
+  // HAVEN AI opens the screen itself. Money, IDs and the bill are never handled in the conversation.
+  const openStay: OpenStay = async (step, { id, guest }) => {
+    if (step === "check-in") return void openArrival({ id, guest_name: guest });
+    const next = await viewReservation({ id }, step === "check-out" ? "checkout" : step === "payment" ? "payments" : "overview");
+    if (next && step === "payment") void collectPayment(next.reservation);
+  };
 
   // Never reuse a pre-payment balance when a refresh fails.
   async function refreshDeparture(item: RecordItem) {
@@ -965,7 +975,7 @@ const required = (message = "This field is required.") => (v: string | number | 
           <HotelDate />
           {isHousekeeping && <span className="hk-mobile-wordmark"><strong>HAVEN</strong><span>Housekeeping workspace</span></span>}
         </div>
-        {hasAttention(user.role) && <AskBar role={user.role} page={section} onSaved={() => void load(true)} userId={user.id} login={String(signedInAt ?? "")}
+        {hasAttention(user.role) && <AskBar role={user.role} onOpenStay={openStay} page={section} onSaved={() => void load(true)} userId={user.id} login={String(signedInAt ?? "")}
           pageName={place => visibleNav.find(item => item.section === place)?.label}
           onOpen={place => { const target = visibleNav.find(item => item.section === place)?.section; if (target) setSection(target); }} />}
         <div className="header-actions">

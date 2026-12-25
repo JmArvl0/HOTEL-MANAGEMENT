@@ -2,13 +2,13 @@
 
 import { Check, Wrench } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { actionRequest, doneText, needsReason, REASON_MIN, REPORT_MAX, REPORT_PRIORITIES, reportRequest, type HavenAction, type ProblemReport, type ReportPriority } from "@/lib/ai/actions";
+import { actionRequest, checksOf, doneText, needsReason, REASON_MIN, REPORT_MAX, REPORT_PRIORITIES, reportRequest, type HavenAction, type ProblemReport, type ReportPriority } from "@/lib/ai/actions";
 import { AI_SAVED_EVENT, fetchPublic, readResponse } from "@/lib/client-errors";
 
 /** Two at a time, so the first record comes first. The next one appears when a step is done. */
 const SHOWN = 2;
 const nameOf = (action: HavenAction) => action.shown ?? action.label;
-const URGENCY: Record<ReportPriority, string> = { normal: "Can wait", high: "Today", urgent: "Unsafe or unusable" };
+export const URGENCY: Record<ReportPriority, string> = { normal: "Can wait", high: "Today", urgent: "Unsafe or unusable" };
 
 /** Sends one confirmed step. `sure` is false when HAVEN cannot tell if it was saved, so it must not be sent again blindly. */
 async function send({ url, body }: { url: string; body: object }): Promise<{ ok: true } | { ok: false; problem: string; sure: boolean }> {
@@ -19,7 +19,7 @@ async function send({ url, body }: { url: string; body: object }): Promise<{ ok:
   return { ok: true };
 }
 
-function useSend() {
+export function useSend() {
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState(""), [unsure, setUnsure] = useState(false);
   const working = useRef(false);
   async function run(request: { url: string; body: object }, done: () => void) {
@@ -37,14 +37,15 @@ const Done = ({ children }: { children: ReactNode }) => <p className="ab-done" r
 
 function ConfirmCard({ action, onDone, onCancel }: { action: HavenAction; onDone: () => void; onCancel: () => void }) {
   const { busy, problem, unsure, run } = useSend(), [reason, setReason] = useState("");
-  const title = useRef<HTMLElement>(null), id = useId(), asks = needsReason(action);
+  const title = useRef<HTMLElement>(null), id = useId(), asks = needsReason(action), checks = checksOf(action), [key] = useState(() => crypto.randomUUID());
   useEffect(() => { title.current?.focus(); }, []);
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
     <b id={id} ref={title} tabIndex={-1}>{nameOf(action)}?</b><p>{action.effect}</p>
+    {checks.length > 0 && <ul className="ab-checks">{checks.map(check => <li key={check}><Check size={16} aria-hidden="true" />{check}</li>)}</ul>}
     {asks && <label>Reason<input value={reason} maxLength={500} disabled={busy} onChange={event => setReason(event.target.value)} /></label>}
     {problem && <p role="alert">{problem}</p>}
     <div className="ab-actions">
-      {!unsure && <button type="button" className="ab-main" disabled={busy || (asks && reason.trim().length < REASON_MIN)} onClick={() => void run(actionRequest(action, reason), onDone)}>{busy ? "Saving" : "Confirm"}</button>}
+      {!unsure && <button type="button" className="ab-main" disabled={busy || (asks && reason.trim().length < REASON_MIN)} onClick={() => void run(actionRequest(action, reason, key), onDone)}>{busy ? "Saving" : "Confirm"}</button>}
       <button type="button" disabled={busy} onClick={onCancel}>{unsure ? "Close" : "Cancel"}</button></div></div>;
 }
 

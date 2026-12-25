@@ -9,7 +9,7 @@ The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: th
 ## HAVEN AI: booking by chat, and three QA fixes (2026-12-26)
 
 Branch `haven-ai-booking`, NOT merged, NOT deployed, no migration. Front Desk can type or say "Book Juan Dela Cruz in room 203" and only confirm. The three AI problems left in the QA retest are fixed:
-a room waiting for inspection offered to a walk-in, two room types mixed up, and the forecast answer opening the wrong page. Details: [[2026-12-26 - HAVEN AI Booking]].
+a room waiting for inspection offered to a walk-in, two room types mixed up, and the forecast answer opening the wrong page. The same branch adds steps confirmed in the chat (extend, change room, guest request, finish cleaning, inspection), buttons to check-in, checkout and payment, and four graphs. Details: [[2026-12-26 - HAVEN AI Booking]].
 
 ## Weekly Plan and wider HAVEN AI (2026-12-26)
 

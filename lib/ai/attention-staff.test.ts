@@ -64,10 +64,10 @@ describe("Housekeeping", () => {
     expect(result.items[0]).toMatchObject({ fact: "1 of your rooms has a guest today", context: "First guest at 2:00 PM", place: "housekeeping_tasks" });
     expect(JSON.stringify(result)).not.toMatch(/999|205|206|207/);
   });
-  it("offers the next step of each room, and nothing for a started one that needs the checklist", () => {
+  it("offers the next step of each room, and finishing a started one", () => {
     const today = { next_arrival: "2026-12-23" };
     const result = build(sources([task("203", today), task("204", { ...today, status: "in_progress" }), task("301", { assigned_user_id: null })]));
-    expect(result.items.flatMap(item => item.actions ?? []).map(({ kind, label }) => [kind, label])).toEqual([["task-start", "Start cleaning room 203"], ["task-take", "Take room 301"]]);
+    expect(result.items.flatMap(item => item.actions ?? []).map(({ kind, label }) => [kind, label])).toEqual([["task-start", "Start cleaning room 203"], ["task-finish", "Finish cleaning room 204"], ["task-take", "Take room 301"]]);
   });
   it("counts a guest request only when it is approved and assigned to this person", () => {
     const request = (id: string, approval_status: string) => ({ id, status: "open", approval_status, department: "housekeeping", request: "Extra towels" }) as unknown as RecordItem;

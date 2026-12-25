@@ -46,7 +46,8 @@ export interface Attention { items: AttentionItem[]; missed: string[]; at: strin
 export interface PendingRate { id: string; roomType: string; rate: number; now: number | null; from: string | null; to: string | null; reason: string; /** False while guests cannot book this room type. */ published: boolean }
 export interface Decisions { rates: PendingRate[]; promos: number; rules: number }
 export type Read<T> = { data: T | null; at: string | null };
-export interface AttentionSources { overview: Read<CommandCenterData>; cash: Read<CashReview>; decisions: Read<Decisions> | null }
+export interface AttentionSources { overview: Read<CommandCenterData>; cash: Read<CashReview>; decisions: Read<Decisions> | null; /** The Manager only: rooms to pass or send back now. */ inspections?: Read<Inspection[]> | null }
+export interface Inspection { id: string; room: string }
 
 export const count = (n: number) => n.toLocaleString("en-US");
 export const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
@@ -118,7 +119,7 @@ function decisionItems({ rates, promos, rules }: Decisions, at: string): Attenti
   return items;
 }
 
-function overviewItems({ board, work, approvals, stock }: CommandCenterData, role: LeaderRole): { items: AttentionItem[]; missed: string[] } {
+function overviewItems({ board, work, approvals, stock }: CommandCenterData, role: LeaderRole, inspections: Inspection[]): { items: AttentionItem[]; missed: string[] } {
   const items: AttentionItem[] = [], missed: string[] = [], owner = role === "owner";
   const verb: AttentionVerb = owner ? "Watch" : "Check", tone = (own: AttentionTone): AttentionTone => owner ? "watch" : own;
   if (approvals.data === null || !approvals.at) missed.push("Approvals");
@@ -140,6 +141,9 @@ function overviewItems({ board, work, approvals, stock }: CommandCenterData, rol
     id: "inspect", mark: String(day.toInspect), tone: "warn", verb: "Check", place: "housekeeping_tasks", at: board.at, source: "Room board",
     fact: plural(day.toInspect, "room to inspect", "rooms to inspect"), context: "Not ready until you inspect",
     lines: [["Waiting for you", count(day.toInspect)], ["Rooms ready now", count(day.ready)]], next: "Check the repair and the room, then pass it or send it back.",
+    actions: inspections.slice(0, 5).flatMap(({ id, room }): HavenAction[] => [
+      { kind: "inspect-pass", id, label: `Pass the inspection of room ${room}`, effect: "Confirm only if you checked the room. It can be given to a guest after this." },
+      { kind: "inspect-fail", id, label: `Send room ${room} back to clean`, effect: "Housekeeping gets your reason and cleans it again." }]),
   });
   const now = work.data;
   if (!now) missed.push("Requests, repairs and cleaning");
@@ -167,9 +171,9 @@ function overviewItems({ board, work, approvals, stock }: CommandCenterData, rol
 /** Money first, then decisions, then the day's work. The order is fixed, never an AI choice. */
 const ORDER = ["cash", "rates", "approvals", "rooms", "inspect", "requests", "repairs", "cleaning", "refunds", "offers", "supplies"];
 
-export function buildAttention(role: LeaderRole, { overview, cash, decisions }: AttentionSources, at = new Date().toISOString()): Attention {
+export function buildAttention(role: LeaderRole, { overview, cash, decisions, inspections }: AttentionSources, at = new Date().toISOString()): Attention {
   const items: AttentionItem[] = [], missed: string[] = [];
-  if (overview.data) { const found = overviewItems(overview.data, role); items.push(...found.items); missed.push(...found.missed); }
+  if (overview.data) { const found = overviewItems(overview.data, role, inspections?.data ?? []); items.push(...found.items); missed.push(...found.missed); }
   else missed.push("Hotel overview");
   if (cash.data && cash.at) items.push(...cashItems(cash.data, role, cash.at)); else missed.push("Cash shifts and refunds");
   // Only the Owner decides rates, promos and stay rules.

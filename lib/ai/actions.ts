@@ -1,4 +1,6 @@
+import { finishedChecklist, roomChecklist } from "@/lib/room-checklist";
 import type { AttentionRole, Place } from "./attention";
+import type { Graph } from "./graph";
 
 /**
  * What a person can confirm inside HAVEN AI. The AI may only point at one of these. It never sends one:
@@ -6,11 +8,11 @@ import type { AttentionRole, Place } from "./attention";
  * button on the real page, so that route's role, status and audit rules still decide.
  * Keep this file free of server imports.
  */
-export type ActionKind = "task-take" | "task-start" | "request-start" | "request-done" | "request-approve" | "request-decline"
+export type ActionKind = "task-take" | "task-start" | "task-finish" | "inspect-pass" | "inspect-fail" | "request-start" | "request-done" | "request-approve" | "request-decline"
   | "repair-claim" | "repair-start" | "repair-close" | "rate-approve" | "rate-decline" | "nightly-approve" | "nightly-decline";
-const CARE: AttentionRole[] = ["housekeeping"], REPAIR: AttentionRole[] = ["maintenance"], OWNER: AttentionRole[] = ["owner"], DESK: AttentionRole[] = ["front_desk"];
+const CARE: AttentionRole[] = ["housekeeping"], REPAIR: AttentionRole[] = ["maintenance"], OWNER: AttentionRole[] = ["owner"], DESK: AttentionRole[] = ["front_desk"], MANAGER: AttentionRole[] = ["manager"];
 export const ACTION_ROLES: Record<ActionKind, readonly AttentionRole[]> = {
-  "task-take": CARE, "task-start": CARE, "request-start": [...CARE, ...DESK], "request-done": [...CARE, ...DESK], "request-approve": DESK, "request-decline": DESK,
+  "task-take": CARE, "task-start": CARE, "task-finish": CARE, "inspect-pass": MANAGER, "inspect-fail": MANAGER, "request-start": [...CARE, ...DESK], "request-done": [...CARE, ...DESK], "request-approve": DESK, "request-decline": DESK,
   "repair-claim": REPAIR, "repair-start": REPAIR, "repair-close": REPAIR,
   "rate-approve": OWNER, "rate-decline": OWNER, "nightly-approve": OWNER, "nightly-decline": OWNER,
 };
@@ -29,9 +31,12 @@ export interface HavenAction {
 
 const decide = (decision: "approve" | "reject") => (reason: string) => ({ decision, reason });
 const nothing = () => ({});
-const SEND: Record<ActionKind, { path: (id: string) => string; body: (reason: string, id: string) => object; done: string; reason?: true }> = {
+const SEND: Record<ActionKind, { path: (id: string) => string; body: (reason: string, id: string, key: string) => object; done: string; reason?: true; /** What the person says is true by confirming. */ checks?: readonly string[] }> = {
   "task-take": { path: id => `/api/housekeeping/tasks/${id}/assign`, body: () => ({ reason: "Self-claimed from HAVEN AI" }), done: "It is on your list now." },
   "task-start": { path: id => `/api/housekeeping/tasks/${id}/start`, body: nothing, done: "Started." },
+  "task-finish": { path: id => `/api/housekeeping/tasks/${id}/complete`, body: () => finishedChecklist(false), done: "Cleaning is finished.", checks: [...roomChecklist.map(item => item.label), "No damage found"] },
+  "inspect-pass": { path: id => `/api/housekeeping/tasks/${id}/inspect`, body: (_, __, key) => ({ result: "passed", idempotencyKey: key }), done: "Saved." },
+  "inspect-fail": { path: id => `/api/housekeeping/tasks/${id}/inspect`, body: (reason, _, key) => ({ result: "failed", reason, idempotencyKey: key }), done: "Sent back to Housekeeping.", reason: true },
   "request-start": { path: id => `/api/guest-requests/${id}/progress`, body: () => ({ action: "start" }), done: "Started." },
   "request-done": { path: id => `/api/guest-requests/${id}/progress`, body: () => ({ action: "complete" }), done: "Marked as done." },
   "request-approve": { path: () => "/api/front-desk/guest-requests/review", body: (_, id) => ({ batchId: id, decision: "approve" }), done: "Approved. The team can start." },
@@ -46,8 +51,10 @@ const SEND: Record<ActionKind, { path: (id: string) => string; body: (reason: st
 };
 export const REASON_MIN = 3;
 export const needsReason = (action: HavenAction) => SEND[action.kind].reason === true;
+export const checksOf = (action: HavenAction) => SEND[action.kind].checks ?? [];
 export const doneText = (action: HavenAction) => SEND[action.kind].done;
-export const actionRequest = (action: HavenAction, reason = "") => ({ url: SEND[action.kind].path(encodeURIComponent(action.id)), body: SEND[action.kind].body(reason.trim(), action.id) });
+/** `key` stays the same for one card, so a second press never saves twice. */
+export const actionRequest = (action: HavenAction, reason = "", key = "") => ({ url: SEND[action.kind].path(encodeURIComponent(action.id)), body: SEND[action.kind].body(reason.trim(), action.id, key) });
 
 /** A problem report the AI prepared from the person's own words. The person can change it before it is sent. */
 export const REPORT_PRIORITIES = ["normal", "high", "urgent"] as const;
@@ -69,5 +76,16 @@ export const reportRequest = (report: ProblemReport, idempotencyKey: string) => 
     : { url: "/api/maintenance/orders", body: { ...shared, roomId: report.id, targetType: "room" } };
 };
 
+/** What Front Desk can do for a guest by room number. The first three are confirmed in the conversation. The others open their own screen. */
+export const STAY_STEPS = ["extend", "change-room", "request", "check-in", "check-out", "payment"] as const;
+export type StayStepName = (typeof STAY_STEPS)[number];
+export const REQUEST_TEAMS = ["housekeeping", "maintenance", "front_desk"] as const;
+export type RequestTeam = (typeof REQUEST_TEAMS)[number];
+/** Filled by HAVEN from the stay in that room. The guest's name goes to the person only, never to the AI. */
+export interface StayStep {
+  step: StayStepName; reservationId: string; guest: string; room: string; roomType: string; checkIn: string; checkOut: string;
+  newCheckOut?: string; newRoom?: string; reason?: string; request?: string; team?: RequestTeam;
+}
+
 /** What the Ask route attaches to an answer. */
-export interface Offer { actions: HavenAction[]; report: ProblemReport | null; pages: Place[] }
+export interface Offer { actions: HavenAction[]; report: ProblemReport | null; pages: Place[]; stay: StayStep | null; graph: Graph | null }

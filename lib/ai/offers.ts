@@ -2,8 +2,12 @@ import { Type, type FunctionDeclaration } from "@google/genai";
 import { NAV_ITEMS, staffSections } from "@/config/role-navigation";
 import { listForRole } from "@/lib/staff-data";
 import { supabase } from "@/lib/supabase";
-import type { AiActor } from "./tools";
-import { ACTION_ROLES, REPORT_MAX, type HavenAction, type Offer, type ProblemReport } from "./actions";
+import { shiftDate } from "@/lib/analytics/types";
+import { hotelToday } from "@/lib/booking";
+import { AI_TOOLS, executeAiTool, type AiActor } from "./tools";
+import { GRAPHS, type GraphName } from "./graph";
+import { draftStayStep } from "./stay-step";
+import { ACTION_ROLES, REPORT_MAX, REQUEST_TEAMS, STAY_STEPS, type HavenAction, type Offer, type ProblemReport } from "./actions";
 import { ASK_RECORDS } from "./ask";
 import { hasAttention, type Place } from "./attention";
 import { loadAttention } from "./attention-data";
@@ -25,6 +29,26 @@ const REPORT: FunctionDeclaration = {
   name: "offerProblemReport", description: "Shows a repair report the person can check, change and send. Use it when they say something in a room is broken or unsafe. Never use it for a person who is sick, hurt or in danger. Ask for the room number first if they did not give one.",
   parameters: { type: Type.OBJECT, properties: { room: text("The room number the person gave"), problem: text("What is wrong, always in English. Translate Tagalog or Taglish into one simple English sentence, such as \"The air conditioning is broken.\" Use only what the person said. No guest names.") }, required: ["room", "problem"] },
 };
+/** The AI must turn "until Sunday" into a date, and it counts weekdays badly, so it gets the next days by name. */
+const nextDays = (today: string) => Array.from({ length: 8 }, (_, ahead) => shiftDate(today, ahead)).map(date => `${new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long" }).format(new Date(`${date}T00:00:00Z`))} ${date}`).join(", ");
+const stayTool = (today: string): FunctionDeclaration => ({
+  name: "offerStayStep",
+  description: `Shows a card for the guest staying in a room, filled in and ready to confirm. Use it when they want to extend a stay, move a guest to another room, add something a guest asked for (towels, pillows, a wake-up call), check a guest in or out, or take a payment. Ask for the room number first if they did not give one. It finds the guest and checks the room itself, so call it at once without reading other records. Something broken is a problem report, not this. If they want to move a guest because something is broken, call both. Today and the next days: ${nextDays(today)}.`,
+  parameters: { type: Type.OBJECT, properties: {
+    step: { type: Type.STRING, enum: [...STAY_STEPS], description: "extend: more nights. change-room: move to another room. request: something the guest needs. check-in, check-out and payment open their own screen." },
+    room: text("The room number the guest is in, as the person gave it"),
+    until: text("extend only: the new check-out date as YYYY-MM-DD, if they gave a day"),
+    nights: { type: Type.NUMBER, description: "extend only: how many more nights, if they gave a number of nights" },
+    newRoom: text("change-room only: the new room number, if they gave one"),
+    reason: text("extend or change-room only: why, in English, only if they said why"),
+    request: text("request only: what the guest needs, as one short English sentence. Use only what the person said. No guest names."),
+    team: { type: Type.STRING, enum: [...REQUEST_TEAMS], description: "request only: who handles it" },
+  }, required: ["step", "room"] },
+});
+const graphTool = (names: GraphName[]): FunctionDeclaration => ({
+  name: "showGraph", description: `Draws a small graph under your answer and gives you its figures. Use it when they ask to see or show one of these, or ask for a graph, chart or trend: ${names.map(name => `${name} (${GRAPHS[name].about})`).join(", ")}. Not for a question with a one-word or one-number answer.`,
+  parameters: { type: Type.OBJECT, properties: { graph: { type: Type.STRING, enum: names, description: "Which graph" } }, required: ["graph"] },
+});
 const OFFER_MAX = 3;
 const OPEN_TASKS = ["pending", "assigned", "in_progress", "deferred"];
 const canReport = (role: AiActor["role"]) => role === "front_desk" || role === "housekeeping" || role === "maintenance";
@@ -54,8 +78,10 @@ async function draftReport({ userId, role }: AiActor, args: Record<string, unkno
   return data ? { via: "room", id: String(data.id), room, problem, priority: null } : `There is no room ${room}. Ask for the right room number.`;
 }
 
-export function createOffers(actor: AiActor) {
-  const offer: Offer = { actions: [], report: null, pages: [] };
+/** `onRead` is told which record a graph was drawn from, so the answer names its source like any other. */
+export function createOffers(actor: AiActor, onRead: (record: string) => void = () => {}) {
+  const offer: Offer = { actions: [], report: null, pages: [], stay: null, graph: null };
+  const graphs = (Object.keys(GRAPHS) as GraphName[]).filter(name => AI_TOOLS[GRAPHS[name].record].allow(actor.role));
   const pages = pagesFor(actor.role);
   let actions: HavenAction[] | null = null;
   const handlers: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
@@ -77,8 +103,21 @@ export function createOffers(actor: AiActor) {
       offer.report = report;
       return { shown: true, note: "Nothing is sent yet. The person must check and send it." };
     },
+    async offerStayStep(args) {
+      const stay = await draftStayStep(args);
+      if (typeof stay === "string") return { shown: false, note: stay };
+      offer.stay = stay;
+      return { shown: true, room: stay.room, checkOutNow: stay.checkOut, newCheckOut: stay.newCheckOut, newRoom: stay.newRoom || undefined, note: "Nothing is saved yet. The card checks the room and the price. Say in one short sentence to check the card and press its button." };
+    },
+    async showGraph({ graph: name }) {
+      if (!graphs.includes(name as GraphName)) return { shown: false, note: "This graph is not available to this person." };
+      const { record, draw } = GRAPHS[name as GraphName], data = await executeAiTool(record, actor);
+      offer.graph = draw(data);
+      onRead(record);
+      return { shown: Boolean(offer.graph), figures: data, note: offer.graph ? "The graph is under your answer. Say in one or two short sentences what stands out in it. Do not list its figures or mention a button." : "There are no figures to draw yet. Say so." };
+    },
   };
-  const declarations = canReport(actor.role) ? [LIST, PICK, REPORT] : [LIST, PICK];
+  const declarations = [LIST, PICK, ...(canReport(actor.role) ? [REPORT] : []), ...(actor.role === "front_desk" ? [stayTool(hotelToday())] : []), ...(graphs.length ? [graphTool(graphs)] : [])];
   return {
     offer, declarations,
     /** Fixed for the role, so the AI can offer a page without another call. */

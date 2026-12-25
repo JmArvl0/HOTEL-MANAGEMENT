@@ -11,6 +11,8 @@ import { nightCount } from "@/lib/group-booking";
 import { isCalendarDate, normalizePhone } from "@/lib/input-validation";
 import { stayBlockMessage } from "@/lib/stay-rules";
 import { createStaffBooking, findStaffBooking } from "@/lib/staff-booking-client";
+import type { OpenStay } from "./stay-card";
+import { checkRoom, read, useLookup, type RoomCheck } from "./use-lookup";
 
 const ENDPOINT = "/api/front-desk/reservations";
 const NEW_GUEST = "new";
@@ -27,39 +29,15 @@ export interface BookingState {
   step: "open" | "saving" | "unsure" | "done" | "closed";
   problem: string;
   attempt: { signature: string; key: string } | null;
-  result: { confirmation: string; name: string; room: string | null; roomProblem: string } | null;
+  result: { id: string; confirmation: string; name: string; room: string | null; roomProblem: string } | null;
 }
 export const newBooking = (draft: BookingDraft): BookingState => ({ draft, guest: null, editing: !draft.name || !draft.room, roomLater: false, step: "open", problem: "", attempt: null, result: null });
 
 type Guest = { id: string; name: string; email: string | null; phone: string | null };
-type RoomCheck = { roomType: string | null; problem: string | null; others: string[]; type?: AvailableRoomType };
-type Loaded<T> = { key: string; data: T | null };
-
-/** Reads after a short pause in typing. A failed read is null, never an empty answer. An older answer whose key starts with `keep` stays while a new one loads. */
-function useLookup<T>(key: string, load: (signal: AbortSignal) => Promise<T>, keep?: string): T | null | undefined {
-  const [loaded, setLoaded] = useState<Loaded<T>>();
-  useEffect(() => {
-    if (!key) return;
-    const controller = new AbortController();
-    const timer = window.setTimeout(async () => {
-      let data: T | null = null;
-      try { data = await load(controller.signal); } catch { /* shown as "could not be checked" */ }
-      if (!controller.signal.aborted) setLoaded({ key, data });
-    }, 250);
-    return () => { window.clearTimeout(timer); controller.abort(); };
-    // `load` only uses what is in the key.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return key && loaded && (loaded.key === key || (keep && loaded.key.startsWith(keep))) ? loaded.data : undefined;
-}
-async function read<T>(url: string, signal: AbortSignal): Promise<T> {
-  const response = await fetchPublic(url, { signal, cache: "no-store" }), body = await readResponse(response);
-  if (!response.ok) throw new Error("Not read.");
-  return body.data as T;
-}
+type BookingRoom = RoomCheck & { type?: AvailableRoomType };
 
 /** A booking filled from the person's own words. They see the guest, room, dates and total, and nothing is saved until they confirm. */
-export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpenBookings }: { state: BookingState; today: string; onChange: (change: Partial<BookingState>) => void; /** The card grew because the guest and the room were read. */ onLoaded: () => void; /** The name of the bookings page. */ bookings: string; onOpenBookings: () => void }) {
+export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen }: { state: BookingState; today: string; onChange: (change: Partial<BookingState>) => void; /** The card grew because the guest and the room were read. */ onLoaded: () => void; /** The name of the bookings page. */ bookings: string; onOpen: OpenStay }) {
   const { draft, step, result } = state, id = useId();
   const name = draft.name.trim(), room = draft.room.trim();
   const [retry, setRetry] = useState(0);
@@ -72,10 +50,10 @@ export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen
     const found = (await Promise.all(searches.map(text => read<Guest[]>(`/api/front-desk/guests?query=${encodeURIComponent(text)}`, signal)))).flat();
     return [...new Map(found.map(guest => [guest.id, guest])).values()];
   }, `${name}|`);
-  const check = useLookup(open && room && datesOk && draft.guests > 0 ? [room, draft.checkIn, draft.checkOut, draft.guests, retry].join(":") : "", async (signal): Promise<RoomCheck> => {
+  const check = useLookup(open && room && datesOk && draft.guests > 0 ? [room, draft.checkIn, draft.checkOut, draft.guests, retry].join(":") : "", async (signal): Promise<BookingRoom> => {
     const stay = { checkIn: draft.checkIn, checkOut: draft.checkOut };
     const [found, types] = await Promise.all([
-      read<RoomCheck>(`/api/front-desk/booking-room?${new URLSearchParams({ room, ...stay })}`, signal),
+      checkRoom(room, stay.checkIn, stay.checkOut, signal),
       read<AvailableRoomType[]>(`/api/front-desk/availability?${new URLSearchParams({ ...stay, guests: String(draft.guests) })}`, signal),
     ]);
     return { ...found, type: types.find(type => type.name === found.roomType) };
@@ -90,8 +68,8 @@ export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen
     <b><Check size={18} aria-hidden="true" />Booked for {result.name}</b>
     <dl><div><dt>Confirmation</dt><dd>{result.confirmation}</dd></div><div><dt>Room</dt><dd>{result.room ?? "Not chosen yet"}</dd></div></dl>
     {result.roomProblem ? <p role="alert">{result.roomProblem}</p> : null}
-    <p>Payment, ID and check-in are done in {bookings}.</p>
-    <div className="ab-actions"><button type="button" className="ab-main" onClick={onOpenBookings}>Open {bookings}</button></div></div>;
+    <div className="ab-actions">{draft.checkIn === today && !result.roomProblem && <button type="button" className="ab-main" onClick={() => onOpen("check-in", { id: result.id, guest: result.name })}>Open check-in</button>}
+      <button type="button" onClick={() => onOpen("booking", { id: result.id, guest: result.name })}>Open booking</button></div></div>;
 
   const exact = guests?.filter(guest => guest.name.trim().toLowerCase() === name.toLowerCase()) ?? [];
   const picked = state.guest ?? (guests?.length === 0 ? NEW_GUEST : exact.length === 1 && guests?.length === 1 ? exact[0].id : null);
@@ -111,7 +89,7 @@ export function BookingCard({ state, today, onChange, onLoaded, bookings, onOpen
   const edit = (change: Partial<BookingDraft>) => onChange({ draft: { ...draft, ...change }, problem: "", ...("name" in change ? { guest: null } : {}), ...("room" in change ? { roomLater: false } : {}) });
 
   async function finish(row: Record<string, unknown>) {
-    const booked = { confirmation: String(row.confirmation_number), name: typeof row.guest_name === "string" ? row.guest_name : profile?.name ?? name };
+    const booked = { id: String(row.reservation_id), confirmation: String(row.confirmation_number), name: typeof row.guest_name === "string" ? row.guest_name : profile?.name ?? name };
     let problem = "";
     if (!state.roomLater) {
       const response = await fetchPublic(`${ENDPOINT}/${encodeURIComponent(String(row.reservation_id))}/assign`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ room, reason: "Chosen when booking in HAVEN AI" }) });

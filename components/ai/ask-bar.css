@@ -140,6 +140,24 @@
 .ab-confirm>label{display:grid;gap:6px;font-size:14px;font-weight:500}
 .ab .ab-confirm :is(input:not([type=radio]),textarea){width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--ab-line);border-radius:12px;background:var(--ab-card);font-size:16px;font-weight:400;line-height:1.45;resize:vertical}
 .ab-confirm fieldset{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0;border:0}
+/* A graph from HAVEN's own records. The two colors were checked for color blindness on both card colors. */
+.ab{--ab-one:#2f9a7c;--ab-two:#c77f1a}.theme-light .ab{--ab-one:#00866a;--ab-two:#cf7d10}
+.ab-graph{display:grid;gap:14px;width:100%;margin:0;padding:18px;border-radius:16px;background:var(--ab-card)}
+.ab-graph figcaption{display:grid;gap:6px;color:var(--ab-ink)}.ab-graph figcaption>b{font-size:16px;font-weight:600;line-height:1.35}
+.ab-graph figcaption>span{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ab-mute);font-size:14px}.ab-graph figcaption>span>span{display:inline-flex;align-items:center;gap:6px}
+.ab-graph figcaption i{width:10px;height:10px;border-radius:3px}
+.ab-graph i{display:block;background:var(--ab-one)}.ab-graph i[data-series="1"]{background:var(--ab-two)}
+.ab-columns{display:flex;gap:2px}
+.ab .ab-columns button{flex:1 1 0;display:grid;gap:6px;justify-items:center;padding:4px 0;border:0;border-radius:10px;background:none;color:var(--ab-mute);font-size:13px}
+.ab .ab-columns button[aria-pressed=true]{background:var(--ab-soft);color:var(--ab-ink);font-weight:600}
+/* A bar is a share of the height left after its number and the gaps, so its length is never squeezed. */
+.ab-column{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;width:100%;height:150px;border-bottom:1px solid var(--ab-line)}
+.ab-column i{width:min(24px,60%);flex:none;min-height:2px}.ab-column small+i{border-radius:4px 4px 0 0}
+.app-shell .app-header .ab .ab-graph small{color:var(--ab-ink);font-size:13px;font-weight:600;line-height:1.2}
+.app-shell .app-header .ab .ab-graph p{font-size:15px}.app-shell .app-header .ab .ab-graph p>small{color:var(--ab-mute);font-weight:400;font-size:14px;line-height:1.4}
+.ab-rows{display:grid;gap:14px}.ab-rows>div{display:grid;gap:4px}.ab-rows>div>span{font-size:14px;overflow-wrap:anywhere}
+.ab-rows>div>div{display:flex;align-items:center;gap:8px}.ab-rows i{height:14px;min-width:2px;border-radius:0 4px 4px 0}.ab-rows small{white-space:nowrap}
+.ab-checks{display:grid;gap:8px;margin:0;padding:0;list-style:none}.ab-checks li{display:flex;gap:8px;align-items:center;font-size:15px}.ab-checks svg{flex:none;color:var(--ab-teal)}
 /* A booking from the chat. */
 .ab-confirm small{display:block;color:var(--ab-mute);font-size:14px;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
 .ab-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ab-fields label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:500}.ab-fields [data-wide]{grid-column:1/-1}

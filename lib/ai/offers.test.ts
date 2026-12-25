@@ -1,8 +1,10 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { HavenAction } from "./actions";
 
-const mocks = vi.hoisted(() => ({ attention: vi.fn(), list: vi.fn(), room: vi.fn() }));
+const mocks = vi.hoisted(() => ({ stay: vi.fn(), tool: vi.fn(), attention: vi.fn(), list: vi.fn(), room: vi.fn() }));
 vi.mock("./attention-data", () => ({ loadAttention: mocks.attention }));
+vi.mock("./stay-step", () => ({ draftStayStep: mocks.stay }));
+vi.mock("./tools", async original => ({ ...await original<object>(), executeAiTool: mocks.tool }));
 vi.mock("@/lib/staff-data", () => ({ listForRole: mocks.list }));
 vi.mock("@/lib/supabase", () => ({ supabase: { from: () => ({ select: () => ({ eq: (_: string, number: string) => ({ maybeSingle: () => mocks.room(number) }) }) }) } }));
 const { createOffers } = await import("./offers");
@@ -25,7 +27,7 @@ it("ignores a step the AI names before HAVEN listed it", async () => {
   const offers = createOffers({ userId: "mt-1", role: "maintenance" });
   await offers.run("offerActions", { refs: ["do:0"] });
   await offers.run("offerActions", {});
-  expect(offers.offer).toEqual({ actions: [], report: null, pages: [] });
+  expect(offers.offer).toEqual({ actions: [], report: null, pages: [], stay: null, graph: null });
 });
 
 it("drafts a report for a real room only, and bounds what the AI wrote", async () => {
@@ -51,4 +53,34 @@ it("gives problem reports only to the roles whose page can send them", () => {
   for (const role of ["owner", "manager", "admin"] as const) expect(createOffers({ userId: "u", role }).has("offerProblemReport")).toBe(false);
   for (const role of ["front_desk", "housekeeping", "maintenance"] as const) expect(createOffers({ userId: "u", role }).has("offerProblemReport")).toBe(true);
   expect(createOffers({ userId: "u", role: "guest" }).has("deleteRoom")).toBe(false);
+});
+
+it("lets only Front Desk prepare a step for a guest, and never tells the AI who the guest is", async () => {
+  for (const role of ["owner", "manager", "admin", "housekeeping", "maintenance"] as const) expect(createOffers({ userId: "u", role }).has("offerStayStep")).toBe(false);
+  const offers = createOffers({ userId: "fd-1", role: "front_desk" });
+  mocks.stay.mockResolvedValueOnce("There is no room 999. Ask for the right room number.");
+  expect(await offers.run("offerStayStep", { step: "extend", room: "999" })).toEqual({ shown: false, note: "There is no room 999. Ask for the right room number." });
+  expect(offers.offer.stay).toBeNull();
+  mocks.stay.mockResolvedValueOnce({ step: "extend", reservationId: "rsv1", guest: "Ana Reyes", room: "203", roomType: "Garden Twin", checkIn: "2026-12-24", checkOut: "2026-12-26", newCheckOut: "2026-12-27" });
+  const seen = await offers.run("offerStayStep", { step: "extend", room: "203" });
+  expect(seen).toMatchObject({ shown: true, room: "203", newCheckOut: "2026-12-27" });
+  expect(JSON.stringify(seen)).not.toMatch(/Ana|rsv1/);
+  expect(offers.offer.stay).toMatchObject({ guest: "Ana Reyes", reservationId: "rsv1" });
+});
+
+it("draws only the graphs of this role, from HAVEN's record and not from the AI", async () => {
+  const names = (role: "owner" | "manager" | "admin" | "front_desk" | "housekeeping" | "maintenance") => {
+    const tool = createOffers({ userId: "u", role }).declarations.find(item => item.name === "showGraph");
+    return (tool?.parameters?.properties?.graph as { enum?: string[] } | undefined)?.enum ?? [];
+  };
+  expect(names("owner")).toContain("income");
+  for (const role of ["manager", "admin", "front_desk", "housekeeping", "maintenance"] as const) expect(names(role)).not.toContain("income");
+  expect(names("housekeeping")).toEqual(expect.arrayContaining(["cleaning"]));
+  const read: string[] = [], offers = createOffers({ userId: "hk-1", role: "housekeeping" }, record => read.push(record));
+  expect(await offers.run("showGraph", { graph: "income" })).toMatchObject({ shown: false });
+  expect(mocks.tool).not.toHaveBeenCalled();
+  mocks.tool.mockResolvedValue({ days: [{ date: "2026-12-26", checkoutCleans: 3, stayoverServices: 4 }] });
+  expect(await offers.run("showGraph", { graph: "cleaning", values: [999] })).toMatchObject({ shown: true });
+  expect(offers.offer.graph?.points[0].values).toEqual([3, 4]);
+  expect(read).toEqual(["getHousekeepingForecast"]);
 });

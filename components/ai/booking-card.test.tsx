@@ -7,7 +7,7 @@ import type { AttentionRole } from "@/lib/ai/attention";
 const JUAN = { id: "g1", name: "Juan Dela Cruz", email: "juan@example.com", phone: "+639171234567" };
 const TWIN = { id: "t1", name: "Garden Twin", beds: "Twin", maxGuests: 2, nights: 1, availableUnits: 2, subtotal: 5800 };
 let guests: object[], room: object, assign: () => Response, create: () => Response, sent: { url: string; body: Record<string, unknown> }[];
-const onOpen = vi.fn();
+const onOpen = vi.fn(), onOpenStay = vi.fn();
 
 beforeEach(() => {
   window.localStorage.clear(); onOpen.mockReset(); sent = []; guests = [JUAN];
@@ -27,7 +27,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 function say(text: string, role: AttentionRole = "front_desk") {
-  render(<AskBar role={role} userId="u1" login="1" page="overview" pageName={place => place === "reservations" ? "Bookings" : undefined} onOpen={onOpen} />);
+  render(<AskBar role={role} userId="u1" login="1" page="overview" pageName={place => place === "reservations" ? "Bookings" : undefined} onOpen={onOpen} onOpenStay={onOpenStay} />);
   tell(text);
 }
 function tell(text: string) {
@@ -56,8 +56,8 @@ it("books a saved guest in the room after one confirmation, and the AI never get
   tell("What should I do first?");
   await screen.findByText("Fine.");
   expect(JSON.stringify(sent[2])).not.toContain("Juan");
-  fireEvent.click(screen.getByRole("button", { name: "Open Bookings" }));
-  expect(onOpen).toHaveBeenCalledWith("reservations");
+  fireEvent.click(screen.getByRole("button", { name: "Open booking" }));
+  expect(onOpenStay).toHaveBeenCalledWith("booking", { id: "rsv1", guest: "Juan Dela Cruz" });
 });
 
 it("makes the person choose when several guests fit", async () => {
