@@ -1,11 +1,17 @@
 # Current Status
 
+## Release state (2026-12-25)
+
+Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HAVEN AI answer fixes. All tests (4,525) and the build passed on it.
+The seven waiting migrations, `20261224020000` to `20261225020000`, were applied to live and checked: no row counts changed and the new functions are server-only.
+NOT deployed yet: the deploy needs the user signed in to Vercel. Next: deploy main, then check each role signed in.
+
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 
 Branch `admin-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed. The three urgent fixes from the Admin QA (https://claude.ai/artifact/JDxipqSiqR1gryWHtc8C1Z), built as Claude's recommendation.
 Before an account loses access or changes role, the dialog names an open cash drawer, unfinished tasks and a day-close duty. It informs and does not block.
 Suspending or deactivating cancels unused setup and reset links. Admin and Owner dashboards ask before unsaved edits are lost.
-Migration `20261225020000_removed_access_cancels_links` changes one function and no rows. NOT applied. Test: `node scripts/removed-access-db-test.mjs`.
+Migration `20261225020000_removed_access_cancels_links` changes one function and no rows. Applied to live on 2026-12-25. Test: `node scripts/removed-access-db-test.mjs`.
 Not checked signed in on the live site.
 
 ## Remaining modals shaped by their job (2026-12-25)
@@ -28,7 +34,7 @@ The pickup reminder schedule (branch `pickup-reminder-schedule`) is still on hol
 ## HAVEN AI: safer and more correct answers (2026-12-25)
 
 Branch `haven-ai-answers`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Emergencies get a fixed reply, hotel rules and room prices come from records, and made-up times are never shown.
-See [[2026-12-25 - HAVEN AI Answers]]. Next: deploy when the Owner says so, after the waiting migrations below.
+See [[2026-12-25 - HAVEN AI Answers]]. Next: deploy when the Owner says so.
 
 ## Owner: send a refund again, day-close alert, one Rules page (2026-12-25)
 
@@ -36,10 +42,10 @@ Branch `owner-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-25), 
 The Owner can send a refund that Finance returned back to Finance, with a note. The same record reopens, so it is still paid once.
 The Owner dashboard warns when a day-close Manager was turned off or moved. Haven Money, Rules now holds every Owner setting that was in Day close,
 and the duplicate panels were deleted. These were Claude's recommendations.
-Migration `20261225010000_finance_resend_refund` adds three columns and one function, replaces one trigger function, changes no rows and is NOT applied.
+Migration `20261225010000_finance_resend_refund` adds three columns and one function, replaces one trigger function, changes no rows and was applied to live on 2026-12-25.
 Apply it before the app is deployed: Haven Money and Haven Cash Review read the new columns. Test: `node scripts/finance-resend-refund-db-test.mjs`.
 Full tests, build, database tests and sample-data screens on desktop and phone passed (two slow tests time out only under load). Not checked signed in on the live site.
-Next: apply the waiting migrations, deploy, then check each role signed in.
+Next: deploy, then check each role signed in.
 
 ## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
 
@@ -48,7 +54,7 @@ Compensation above the Manager limit can no longer be approved by a Manager. It 
 applies the credit in Haven Decisions, which now also lists credits a Manager approved that still wait. The limit amount did not change and is still checked per request.
 Rejecting a guest escalation closes it, shows the reason to staff, and lets them escalate again. A refund exception counts approved refund exceptions that are not paid yet.
 The Owner applies these credits from Haven Decisions, which had no money actions before. This was Claude's proposal; the Owner approved the merge.
-Migration `20261224060000_manager_approval_gaps` changes two functions and closes guest requests left "escalated" after a rejection. NOT applied. Apply it before the app is deployed.
+Migration `20261224060000_manager_approval_gaps` changes two functions and closes guest requests left "escalated" after a rejection. Applied to live on 2026-12-25.
 Test: `node scripts/manager-approval-gaps-db-test.mjs`. Known and not fixed: after a cancellation, paying the policy refund first makes a larger approved
 refund exception fail (`REFUND_EXCEEDS_FOLIO_CREDIT`), because both wait in the refund list. Next: the QA of the Owner role, then Admin, and the rest of the Manager QA list if picked.
 
@@ -56,14 +62,14 @@ refund exception fail (`REFUND_EXCEEDS_FOLIO_CREDIT`), because both wait in the 
 
 Branch `haven-ai-chat`, merged to main with the Owner's go-ahead, NOT deployed, no migration. HAVEN AI is now a chat: each reply in a card, the summary as the first message, the text box at the bottom.
 It also fixes 5 problems from the live test, such as a room number that did not exist. See [[2026-12-24 - HAVEN AI Chat]].
-Next: deploy when the Owner says so, after the waiting migrations below, then check it signed in.
+Next: deploy when the Owner says so, then check it signed in.
 
 ## Maintenance: hand over, one claim, critical first (2026-12-24)
 
 Merged to main, NOT deployed. The three urgent fixes from the Maintenance QA
 (https://claude.ai/artifact/J3qJZ6TWzTzxQ1cLTNfTU7). A technician can hand over a repair and the Manager can reassign anyone's, with a reason.
 A second claim on the same repair is refused. Critical problems come first wherever they are, and a serious problem in a shared area is red on the map.
-Migration `20261224050000_maintenance_hand_over` adds one function, changes one, changes no rows and is NOT applied. Apply it before the app is deployed.
+Migration `20261224050000_maintenance_hand_over` adds one function, changes one, changes no rows and was applied to live on 2026-12-25.
 Test: `node scripts/maintenance-hand-over-db-test.mjs`. The Owner approved the merge. Next: the QA of the Manager role, and the rest of the Maintenance QA list if picked.
 
 ## Housekeeping: hand over, Do later and lost saves (2026-12-24)
@@ -72,7 +78,7 @@ Branch `housekeeping-qa-fixes`, merged to main with the Owner's go-ahead, NOT de
 (https://claude.ai/artifact/Q9XXsYMGGukUkMWrYyej4n). A worker can hand over their own task and the Manager can reassign anyone's, with a reason.
 "Do later" puts the room back to its earlier state instead of clean, and a guest request that is put off is open again. A finish that fails after
 leaving Home now shows "Not saved" with Try again, also in Maintenance. Full tests (4,460), database tests, types and build passed. Checked on phone and desktop with sample data. How Hand over and Reassign work was Claude's proposal; the Owner approved the merge.
-Migration `20261224040000_housekeeping_hand_over` adds one column and two functions, changes two functions, changes no rows and is NOT applied.
+Migration `20261224040000_housekeeping_hand_over` adds one column and two functions, changes two functions, changes no rows and was applied to live on 2026-12-25.
 Apply it before the app is deployed. Test: `node scripts/housekeeping-hand-over-db-test.mjs`. Next: the rest of the QA list.
 
 ## New Booking policy page (2026-12-24)
@@ -95,7 +101,7 @@ Front Desk "View work order" on a blocked room opens the room's Maintenance tab 
 Branch `front-desk-qa-fixes`, merged to main with the Owner's go-ahead, NOT deployed. Cancel on the assignment note no longer assigns the room. Post charge and Edit stay contact stay open
 until the save is confirmed, and a retried charge with the same details keeps its key, so it cannot post twice. Front Desk can clear a stay's phone,
 arrival note or guest notes. Red buttons keep readable text on hover. Migration `20261224030000_clear_stay_contact` replaces one function, changes no rows
-and is NOT applied. Apply it before the app is deployed, or clearing a field will not save. The Owner said Front Desk always works on desktop.
+and was applied to live on 2026-12-25. The Owner said Front Desk always works on desktop.
 QA report: https://claude.ai/artifact/8SbQkZo5diZN9H4ZhRwRLW. Next: apply the migration, deploy, then a signed-in check.
 
 ## Guest sees the price before a booking changes (2026-12-24)
@@ -103,7 +109,7 @@ QA report: https://claude.ai/artifact/8SbQkZo5diZN9H4ZhRwRLW. Next: apply the mi
 Branch `guest-change-price-and-404`, merged to main with the Owner's go-ahead, NOT deployed. "Change reservation" now shows the current total, new total and
 difference before the guest confirms or sends the request. Wrong links say "Page not found", and a booking that is not in the account has its own message.
 Notification and reservation activity times use hotel time. Accent buttons stay readable on hover in dark mode. Migration
-`20261224020000_guest_change_price_first` adds two functions, changes no rows and is NOT applied. Apply it before the app is deployed.
+`20261224020000_guest_change_price_first` adds two functions, changes no rows and was applied to live on 2026-12-25.
 Next: apply the migration with the Owner's go-ahead, deploy, then a signed-in check.
 
 ## Guest speed and security, first part (2026-12-24)
@@ -128,7 +134,7 @@ real Gemini answer. Details: [[2026-12-24 - HAVEN AI for All Roles]].
 
 Branch `report-another-place`, merged to main with the Owner's go-ahead. The Owner chose that Maintenance, Front Desk and Housekeeping can report a problem in "A room" or
 "Another place" with a name, such as the lobby. A place never blocks a room; a room follows the same rules as before. Migration
-`20261224010000_housekeeping_reports_any_place` only adds the Housekeeping role and is NOT applied. Apply it before the app is
+`20261224010000_housekeeping_reports_any_place` only adds the Housekeeping role and was applied to live. Apply it before the app is
 deployed. Housekeeping is in its own commit. Next: apply the migration after CI, then deploy.
 
 ## Staff account menu (2026-12-24)

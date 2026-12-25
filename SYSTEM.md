@@ -361,7 +361,7 @@ unauthenticated by design — the token is the credential). An account must be `
 `recovery_required = false` to sign in. Self-service password recovery preserves account
 governance: suspended/inactive accounts need administrator assistance. An administrator-created
 onboarding token may activate an inactive recovery-required account. Suspending or deactivating an account
-cancels its unused links (migration `20261225020000_removed_access_cancels_links`, NOT applied to live yet).
+cancels its unused links (migration `20261225020000_removed_access_cancels_links`, applied to live).
 Before a status change, role change or one-time link, Haven Access reads `GET /api/admin/users/[id]/open-work`
 (Admin/Owner) and names an open cash drawer, unfinished cleaning or repair tasks, and a day-close duty. It never
 blocks the change and moves no work: tasks and drawers stay under the person until a Manager handles them.
@@ -2086,7 +2086,7 @@ and `loadCashReview`.
 - The Owner records Finance's answer. HAVEN sends no money; Paid posts the refund to the folio. A
   returned refund cannot be answered, but the Owner can send it to Finance again with a note on what was
   fixed (`POST /api/owner/finance-handoffs/[id]/resend`, function `finance_resend_refund`, migration
-  `20261225010000_finance_resend_refund`, not applied yet). The same handoff reopens, so the refund is
+  `20261225010000_finance_resend_refund`, applied to live). The same handoff reopens, so the refund is
   still paid at most once, and a new version of its message is queued. It is refused when another refund
   with Finance already covers the money. The note stays in HAVEN. Earlier answers stay in `audit_logs`.
 - Records covers guest bills, payments, drawers, statement checks and receipts. Rules is the one place for
@@ -2222,7 +2222,7 @@ conflict, compensation ≤ folio, refund exception ≤ settled deposit. **Execut
 approval**: the front desk (`front_desk_execute_manager_approval`) executes the approved operational
 exception, accounting executes the financial one (`accounting_execute_manager_financial_approval`,
 guest compensation as a credit). **Compensation above the Manager limit** (`manager_correction_limit`,
-migration `20261224060000_manager_approval_gaps`, not applied yet) cannot be approved by a Manager
+migration `20261224060000_manager_approval_gaps`, applied to live) cannot be approved by a Manager
 (`MANAGER_CORRECTION_LIMIT_EXCEEDED`). The Manager sends it to the Owner whatever its severity, and the
 Owner approves it and applies the credit in Haven Decisions. The limit is checked per request.
 Rejecting a guest escalation sets it to `resolved` and keeps the reason in `manager_resolution`, which staff
