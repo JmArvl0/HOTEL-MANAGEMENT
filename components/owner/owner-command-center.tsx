@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BedDouble, Bell, Car, ClipboardCheck, DoorOpen, FileText, LogIn, LogOut, RefreshCw, Wrench } from "lucide-react";
+import { BedDouble, Bell, Car, ClipboardCheck, DoorOpen, FileText, LogIn, LogOut, RefreshCw, UserX, Wrench } from "lucide-react";
 import type { CommandCenterData } from "@/lib/command-center";
 import type { CommandDestination, Snapshot } from "@/components/manager/hotel-command-center";
 import type { BusinessPerformance } from "@/lib/analytics/performance";
@@ -22,6 +22,20 @@ function Authorization({ data, navigate }: SectionProps) {
       <small>Manager escalations · Department teams handle execution</small>
     </div>
     <button type="button" className={"si-button" + (count ? " primary" : "")} onClick={() => navigate("approvals")}>Review exceptions</button>
+  </section>;
+}
+
+/** Says so when a day-close Manager was removed, turned off or moved, before the day needs closing. */
+function DayCloseCover({ data, navigate }: SectionProps) {
+  const cover = data.dayClose?.data;
+  if (!cover || cover.active === 2) return null;
+  return <section className="si-box he-authorization" aria-label="Day-close Managers">
+    <span className="he-seal" data-tone="warn"><UserX size={21} aria-hidden /></span>
+    <div>
+      <h2>{cover.active ? "Only one day-close Manager is left" : cover.assigned ? "No assigned Manager can close the day" : "No day-close Manager is assigned"}</h2>
+      <small>{cover.active ? "The other account was turned off or moved to another role." : "Until you assign two, only you can close the day, review cash drawers and correct bills."}</small>
+    </div>
+    <button type="button" className="si-button" onClick={() => navigate("rules")}>Assign Managers</button>
   </section>;
 }
 
@@ -139,7 +153,7 @@ export default function OwnerCommandCenter({ data, performance, error, busy, onR
         {performance.error && <p>Business performance is temporarily unavailable. {business && "Showing the last successful figures."}</p>}</div>
       <button type="button" className="si-button" disabled={busy} onClick={onRefresh}>Try again</button>
     </div>}
-    {data ? <Authorization data={data} navigate={onNavigate} /> : !error && <div className="si-box he-message">Checking owner authorizations…</div>}
+    {data ? <><Authorization data={data} navigate={onNavigate} /><DayCloseCover data={data} navigate={onNavigate} /></> : !error && <div className="si-box he-message">Checking owner authorizations…</div>}
     {business && business.today !== today && <p className="he-message" role="alert">The performance and operations dates differ. Refresh to align them.</p>}
     {business ? <BusinessPerformanceView data={business} updated={performance.at ? localTime(performance.at, zone) : undefined}
       onOpen={tab => onNavigate("forecast", tab)} /> : !performance.error && <div className="he-loading" aria-label="Loading business performance">Loading business performance…</div>}

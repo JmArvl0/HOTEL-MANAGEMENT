@@ -26,6 +26,7 @@
   width: 42px; height: 42px; display: grid; place-items: center; background: var(--si-tint);
   color: var(--si-blue); border-radius: 12px; flex: none;
 }
+.he-seal[data-tone=warn] { background: color-mix(in srgb, var(--si-red) 12%, transparent); color: var(--si-red); }
 .he-authorization > div { flex: 1 1 220px; }
 .he .he-authorization small { margin-top: 3px; }
 .he-switch { display: inline-flex; padding: 3px; background: var(--si-soft); border: var(--he-line); border-radius: 11px; gap: 2px; }

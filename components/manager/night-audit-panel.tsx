@@ -10,10 +10,6 @@ import {formatHotelDateTime} from "@/lib/format";
 import {cashMoney as formatPeso} from "@/lib/cash-shift-display";
 import {OperationsConfirm} from "./operations-confirm";
 import FinanceCloseHistory from "./finance-close-history";
-import OperatingDayCoverage from "@/components/owner/operating-day-coverage";
-import ManagerCorrectionLimit from "@/components/owner/manager-correction-limit";
-import StayTimeSettingsPanel from "@/components/owner/stay-time-settings";
-import FinanceHandoffsPanel from "@/components/owner/finance-handoffs-panel";
 
 // Plain-language close checks: what is wrong and who fixes it. Unknown codes fall back
 // to the code itself so a new server check is never hidden.
@@ -33,7 +29,7 @@ const CLOSE_CHECKS: Record<string, string> = {
 };
 const closeCheck = (code: string) => CLOSE_CHECKS[code] ?? code.replaceAll("_", " ").toLowerCase();
 // Role is imported separately to keep this panel free of server/database imports.
-export default function NightAuditPanel({role,onReservation,onCash,onFolios,readOnly=false}:{role:import("@/lib/types").Role;onReservation?:(id:string)=>void;onCash?:()=>void;onFolios?:()=>void;readOnly?:boolean}){
+export default function NightAuditPanel({role,onReservation,onCash,onFolios,onRules,readOnly=false}:{role:import("@/lib/types").Role;onReservation?:(id:string)=>void;onCash?:()=>void;onFolios?:()=>void;onRules?:()=>void;readOnly?:boolean}){
  const{data,error:loadError,loading,refresh}=useHotelResource<NightAudit>("/api/staff/night-audit");
  const[error,setError]=useState(""),[busy,setBusy]=useState(false),[reviewed,setReviewed]=useState(false),[activation,setActivation]=useState(false),[done,setDone]=useState("");
  const [confirm,setConfirm]=useState(false);
@@ -67,6 +63,6 @@ export default function NightAuditPanel({role,onReservation,onCash,onFolios,read
  {!readOnly&&role==="manager"&&data.canManage===false&&<p>Only the Owner or the assigned main and backup day-close Managers can close the day. Ask the Owner to assign you.</p>}{canManage&&<div className="ops-signoff"><label className="hotel-ops-check"><input type="checkbox" disabled={busy||!!data.blockers.length} checked={reviewed} onChange={e=>setReviewed(e.target.checked)} />I reviewed the assessment, ledger and carry-forward work.</label><button className="si-button primary" disabled={busy||!reviewed||data.blockers.length>0} onClick={()=>setConfirm(true)}>Close operating day</button></div>}
  {role==="owner"&&!readOnly ? <FinanceCloseHistory closes={data.recentCloses??[]} /> : role!=="front_desk"&&data.recentCloses?.length>0&&<><h3>Immutable close history</h3><ul className="hotel-ops-list">{data.recentCloses.map(c=><li key={c.business_date}><strong>{c.business_date} · Closed</strong><span>Booked accrual {c.snapshot.roomAccrual===null?"Unresolved":formatPeso(c.snapshot.roomAccrual)} · Receipts {formatPeso(c.snapshot.received)} · Refunds {formatPeso(c.snapshot.refunds)}</span><small>{formatHotelDateTime(c.closed_at)} PHT</small></li>)}</ul></>}
  </>:data?<><p>Operating-day tracking is not active. Existing real-time booking and security clocks continue normally.</p>{!readOnly&&role==="manager"&&data.canManage===false&&<p>Ask the Owner to assign you as a main or backup day-close Manager to start tracking.</p>}{canManage&&(activation?<><p>Start with the current hotel-local date. Historical records retain their original dates.</p><button className="btn btn-accent" disabled={busy} onClick={()=>void activate()}>Confirm tracking activation</button></>:<button className="btn btn-soft" onClick={()=>setActivation(true)}>Start operating-day tracking</button>)}</>:null}
- {role==="owner"&&!readOnly&&<><OperatingDayCoverage/><ManagerCorrectionLimit/><StayTimeSettingsPanel/><FinanceHandoffsPanel/></>}
+ {role==="owner"&&!readOnly&&onRules&&<div className="ops-signoff"><p>Day-close Managers, the correction limit, fees and early or late stay times are in Haven Money, under Rules.</p><button type="button" className="si-button" onClick={onRules}>Open Rules</button></div>}
  <div className="btn-row">{!loading&&!loadError&&data?.active&&<DownloadMenu label="Download operating-day report" actions={[printDownload]} alignStart />}</div></section>;
 }

@@ -28,6 +28,11 @@ export type OperatingDayCoverage = {
   version: number;
   candidates: { id: string; name: string }[];
 };
+/** The assigned day-close Managers who can still act: a disabled or moved account no longer counts. */
+export function activeCoverage({ primaryId, backupId, candidates }: Pick<OperatingDayCoverage, "primaryId" | "backupId" | "candidates">) {
+  const find = (id: string | null) => candidates.find(person => person.id === id) ?? null;
+  return { main: find(primaryId), backup: find(backupId), active: [primaryId, backupId].filter(id => find(id)).length, assigned: Boolean(primaryId || backupId) };
+}
 // The Owner's per-correction limit for the day-close Manager (folio adjustments and
 // charge reversals), in pesos with centavo precision. Enforced in the SQL RPCs.
 export const correctionLimitSchema = z.object({

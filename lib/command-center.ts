@@ -3,6 +3,7 @@ import { readAllRows } from "@/lib/read-all-rows";
 import type { RackReservation, RackRoom } from "@/lib/room-rack";
 import { inReservationQueue } from "@/lib/reservation-workspace";
 import type { ManagerContext } from "@/lib/manager-route";
+import { activeCoverage, type OperatingDayCoverage } from "@/lib/hotel-operations";
 import { shiftDate } from "@/lib/analytics/types";
 import { forecastInventory, FORECAST_DAYS } from "@/lib/analytics/inventory";
 import { activeApprovals, careStatuses, countOpenRequests, dueTime, isCritical, maintenanceStatuses, operatingRooms, requestStatuses } from "./operating-workload";
@@ -30,7 +31,7 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
   const today = hotelToday(zone);
   const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: zone });
   const now = Date.now();
-  const [board, work, approvals, money, stock, alerts] = await Promise.all([
+  const [board, work, approvals, money, stock, alerts, dayClose] = await Promise.all([
     source(async () => {
       const [rooms, reservations, orders] = await Promise.all([
         readAllRows<RackRoom>(() => db.from("rooms").select("id,number,floor,type,status,housekeeping,administratively_active").returns<RackRoom[]>()),
@@ -103,9 +104,16 @@ export async function loadCommandCenter({ client: db, actorId, role }: ManagerCo
       if (!estimated.length) return null;
       return estimated.filter(row => row.risk_level === "high")
         .map(row => ({ date: row.target_date, generatedAt: row.generated_at, quality: row.data_quality, occupancy: Number(row.predicted_value), issuedOn: localDay.format(new Date(row.generated_at)) }));
+    }),
+    // Only the Owner assigns these two, so only the Owner is told when one can no longer act.
+    role !== "owner" ? null : source(async () => {
+      const { data, error } = await db.rpc("hotel_operating_day_coverage", { p_actor: actorId });
+      if (error) throw error;
+      const { active, assigned } = activeCoverage(data as OperatingDayCoverage);
+      return { active, assigned };
     })
   ]);
-  return { today, zone, board, work, approvals, money, stock, alerts };
+  return { today, zone, board, work, approvals, money, stock, alerts, dayClose };
 }
 
 export type CommandCenterData = Awaited<ReturnType<typeof loadCommandCenter>>;

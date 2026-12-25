@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import StayTimeSettingsPanel from "./stay-time-settings";
+import { StayTimeRules } from "@/components/owner-money/day-rules";
 
 const unset = { standardTime: "12:00", freeMinutes: null, feeMode: null, feeCode: null, feePercent: null, feeFirstMinutes: null, feeLaterPercent: null, postToBill: false, turnoverMinutes: null, approvalAlwaysRequired: false, escalateMinutes: null, managerActionMinutes: null, ruleVersion: 1, frontDeskMinutes: null, managerMinutes: null, managerWaiver: null, limitVersion: 1 };
 const settings = { rules: { early_check_in: { ...unset, standardTime: "15:00" }, late_checkout: unset }, fees: [{ code: "LATE", name: "Late checkout", unitAmount: 500 }],
@@ -17,11 +17,12 @@ function serve(data: unknown = settings) {
 }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("StayTimeSettingsPanel", () => {
+const open = async (name: string) => { render(<StayTimeRules live />); fireEvent.click(await screen.findByRole("button", { name: `Change ${name}` })); return within(screen.getByRole("dialog")); };
+
+describe("StayTimeRules", () => {
   it("starts blank and saves limits apart from the fee rule", async () => {
     serve();
-    render(<StayTimeSettingsPanel />);
-    const late = within(await screen.findByRole("region", { name: "Late checkout" }));
+    const late = await open("Late checkout");
     const form = within(late.getByRole("form", { name: "Approval limits" }));
     const desk = form.getByLabelText(/Front Desk can approve/) as HTMLInputElement;
     expect(desk.value).toBe("");
@@ -34,22 +35,20 @@ describe("StayTimeSettingsPanel", () => {
 
   it("needs a catalog fee before it saves a price, and leaves bill posting off", async () => {
     serve();
-    render(<StayTimeSettingsPanel />);
-    const late = within(await screen.findByRole("region", { name: "Late checkout" }));
+    const late = await open("Late checkout");
     const form = within(late.getByRole("form", { name: "Fee rule" }));
     fireEvent.change(form.getByLabelText("Fee"), { target: { value: "per_hour" } });
     fireEvent.change(form.getByLabelText("Reason for change"), { target: { value: "Owner decision" } });
     const save = form.getByRole("button", { name: "Save fee rule" }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(form.getByLabelText("Fee from the catalog"), { target: { value: "LATE" } });
+    fireEvent.change(form.getByLabelText("Fee from the list"), { target: { value: "LATE" } });
     fireEvent.click(save);
     await waitFor(() => expect(puts[0]).toMatchObject({ section: "rule", feeMode: "per_hour", feeCode: "LATE", postToBill: false, freeMinutes: null, turnoverMinutes: null, feePercent: null, escalateMinutes: null }));
   });
 
   it("saves both parts of a percentage fee and both alert times together", async () => {
     serve();
-    render(<StayTimeSettingsPanel />);
-    const form = within(within(await screen.findByRole("region", { name: "Late checkout" })).getByRole("form", { name: "Fee rule" }));
+    const form = within((await open("Late checkout")).getByRole("form", { name: "Fee rule" }));
     const type = (label: string | RegExp, value: string) => fireEvent.change(form.getByLabelText(label), { target: { value } });
     const save = form.getByRole("button", { name: "Save fee rule" }) as HTMLButtonElement;
     type("Fee", "percent"); type(/Free time/, "30"); type(/First fee \(%\)/, "25"); type(/First fee covers/, "120"); type("Reason for change", "Owner decision");
@@ -64,8 +63,7 @@ describe("StayTimeSettingsPanel", () => {
 
   it("keeps a room type's cleaning time provisional until Housekeeping confirms it, and above the general time", async () => {
     serve({ ...settings, rules: { ...settings.rules, late_checkout: { ...unset, turnoverMinutes: 120 } } });
-    render(<StayTimeSettingsPanel />);
-    const form = within(await screen.findByRole("form", { name: "Cleaning time for Suite" }));
+    const form = within((await open("Suite cleaning")).getByRole("form", { name: "Cleaning time for Suite" }));
     expect(form.getByText(/Provisional/)).toBeTruthy();
     const minutes = form.getByLabelText(/Cleaning time \(minutes\)/), save = form.getByRole("button") as HTMLButtonElement;
     fireEvent.change(form.getByLabelText("Reason for change"), { target: { value: "Housekeeping timed it" } });

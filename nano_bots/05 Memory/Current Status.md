@@ -2,16 +2,27 @@
 
 ## Admin: removed access, old links, unsaved edits (2026-12-25)
 
-Branch `admin-qa-fixes`, cut from main, NOT merged and NOT deployed. The three urgent fixes from the Admin QA (https://claude.ai/artifact/JDxipqSiqR1gryWHtc8C1Z), built as Claude's recommendation; the user has not picked yet.
+Branch `admin-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed. The three urgent fixes from the Admin QA (https://claude.ai/artifact/JDxipqSiqR1gryWHtc8C1Z), built as Claude's recommendation.
 Before an account loses access or changes role, the dialog names an open cash drawer, unfinished tasks and a day-close duty. It informs and does not block.
 Suspending or deactivating cancels unused setup and reset links. Admin and Owner dashboards ask before unsaved edits are lost.
 Migration `20261225020000_removed_access_cancels_links` changes one function and no rows. NOT applied. Test: `node scripts/removed-access-db-test.mjs`.
-The Owner fixes are on another branch, `owner-qa-fixes`, which also waits for the user. Both touch this file and SYSTEM.md. Not checked signed in on the live site.
+Not checked signed in on the live site.
 
 ## HAVEN AI: safer and more correct answers (2026-12-25)
 
 Branch `haven-ai-answers`, merged to main with the Owner's go-ahead, NOT deployed, no migration. Emergencies get a fixed reply, hotel rules and room prices come from records, and made-up times are never shown.
 See [[2026-12-25 - HAVEN AI Answers]]. Next: deploy when the Owner says so, after the waiting migrations below.
+
+## Owner: send a refund again, day-close alert, one Rules page (2026-12-25)
+
+Branch `owner-qa-fixes`, merged to main with the Owner's go-ahead (2026-12-25), NOT deployed. The three urgent fixes from the Owner QA (https://claude.ai/artifact/RFdCCCm8iC6tRegdjxaMCC).
+The Owner can send a refund that Finance returned back to Finance, with a note. The same record reopens, so it is still paid once.
+The Owner dashboard warns when a day-close Manager was turned off or moved. Haven Money, Rules now holds every Owner setting that was in Day close,
+and the duplicate panels were deleted. These were Claude's recommendations.
+Migration `20261225010000_finance_resend_refund` adds three columns and one function, replaces one trigger function, changes no rows and is NOT applied.
+Apply it before the app is deployed: Haven Money and Haven Cash Review read the new columns. Test: `node scripts/finance-resend-refund-db-test.mjs`.
+Full tests, build, database tests and sample-data screens on desktop and phone passed (two slow tests time out only under load). Not checked signed in on the live site.
+Next: apply the waiting migrations, deploy, then check each role signed in.
 
 ## Manager: approvals above the limit, rejected complaints, double refunds (2026-12-24)
 

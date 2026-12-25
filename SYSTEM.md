@@ -28,8 +28,8 @@ belongs to the separate Finance subsystem, which the hotel feeds through `financ
 Inside the hotel, Front Desk keeps cashiering (payments, receipts, folios, its own drawer). The
 designated day-close Manager (`hotel_operational_policies.day_close_primary_id` /
 `day_close_backup_id`) takes folio corrections, reversals and adjustments up to the Owner's
-per-correction limit (`manager_correction_limit`, default PHP 5,000, Owner-editable in Night
-Audit), overpayment acceptance, cash drawer variance review and reconciliation (any drawer),
+per-correction limit (`manager_correction_limit`, default PHP 5,000, Owner-editable in Haven
+Money, Rules), overpayment acceptance, cash drawer variance review and reconciliation (any drawer),
 and operating-day activation and close. Over-limit Manager attempts fail with
 `MANAGER_CORRECTION_LIMIT_EXCEEDED` ("The Owner must make it"); an undesignated Manager gets
 `FINANCIAL_MANAGER_NOT_DESIGNATED`. The Owner can do all of it with no limit, and alone sets
@@ -2074,9 +2074,16 @@ and `loadCashReview`.
   Guests who have not arrived are not counted as owing. Short and over are never netted.
 - A closed-day figure that was not saved reads "Not available", never zero.
 - The Owner records Finance's answer. HAVEN sends no money; Paid posts the refund to the folio. A
-  returned refund stays visible and cannot be answered or sent again.
-- Records covers guest bills, payments, drawers, statement checks and receipts. Rules covers the
-  correction limit and hotel fees. Saves use the existing finance, accounting and owner routes.
+  returned refund cannot be answered, but the Owner can send it to Finance again with a note on what was
+  fixed (`POST /api/owner/finance-handoffs/[id]/resend`, function `finance_resend_refund`, migration
+  `20261225010000_finance_resend_refund`, not applied yet). The same handoff reopens, so the refund is
+  still paid at most once, and a new version of its message is queued. It is refused when another refund
+  with Finance already covers the money. The note stays in HAVEN. Earlier answers stay in `audit_logs`.
+- Records covers guest bills, payments, drawers, statement checks and receipts. Rules is the one place for
+  the day-close Managers, correction limit, hotel fees, and early check-in, late checkout and cleaning
+  times. Day close links to it, and the fee catalog in Hotel Operations is read only.
+- The Owner dashboard warns when fewer than two assigned day-close Managers can still act, for example
+  after an account is turned off or changes role. Turning off the account itself is not blocked.
 - If a refresh fails, the last records stay readable and changes are off.
 
 **Haven Cash Review (3N, 2026-12-23).** For the Manager the Drawer & Refund Review section renders
@@ -3611,7 +3618,7 @@ staff walkthrough that preceded it.
   transport flows make that formula ambiguous. The duplicate `/api/accounting/night-audit/close`
   route was removed; the UI uses `/api/staff/night-audit/close`. Closing a day, closing a drawer
   and creating a refund request each write a `finance_handoffs` row (§7.4). The Owner can assign
-  two active Managers as primary and backup in **Operations → Day close**.
+  two active Managers as primary and backup in **Haven Money → Rules**.
   Each assignment change records the Owner, before/after IDs and reason. The staff
   preview `/api/staff/night-audit` returns whether the caller can close. The person
   executing `/api/staff/night-audit/close` must still be the Owner or an assigned Manager
@@ -3969,7 +3976,7 @@ Accounting role): `GET ledger`;
 **Admin** (`/api/admin`): `POST users`, `POST users/[id]/action`, `PATCH policy`,
 `PATCH rooms/[id]`, `GET data`.
 
-**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `GET|PUT stay-time` (Manager read-only; rule, limits and cleaning times saved apart); `GET|POST /api/stay-time` (past checkout list; Front Desk delays, Manager and Owner decisions and waivers); `GET|PUT correction-limit`
+**Owner** (`/api/owner`): `GET data`, `POST exceptions/[id]/review`; `POST finance-handoffs/[id]/resend`; `GET|PUT stay-time` (Manager read-only; rule, limits and cleaning times saved apart); `GET|POST /api/stay-time` (past checkout list; Front Desk delays, Manager and Owner decisions and waivers); `GET|PUT correction-limit`
 (GET for Owner or Manager, PUT Owner only; versioned, reason required, audited as
 `manager_correction_limit_update`).
 

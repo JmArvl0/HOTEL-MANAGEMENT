@@ -6,11 +6,12 @@ import { dateOf, possessive } from "@/components/cash-review/review-dialog";
 import { day as dayText, peso } from "@/components/folios/folio-dialog";
 import { Choice, Figure, FinanceSteps, MoneyDialog, NoteField, PesoField, plural, recordAbout, recordName, TextField, useTask, weekday } from "@/components/owner-money/money-parts";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { hotelRequest } from "@/components/manager/hotel-operations-client";
 import { userMessage } from "@/lib/errors";
 import type { FinanceExportFormat } from "@/lib/finance-export";
 import { readAmount } from "@/lib/folios";
-import type { HotelFee } from "@/lib/hotel-operations";
-import { answersFor, FINANCE_STATE, STATEMENT_METHODS, type FinanceAnswer, type FinanceRecord, type MoneyDay, type OnlineCheck, type OwnerMoney } from "@/lib/owner-money";
+import type { HotelFee, OperatingDayCoverage } from "@/lib/hotel-operations";
+import { answersFor, canResend, FINANCE_STATE, STATEMENT_METHODS, type FinanceAnswer, type FinanceRecord, type MoneyDay, type OnlineCheck, type OwnerMoney } from "@/lib/owner-money";
 import { saveBlob } from "@/lib/receipt-image";
 
 export type Send = <T>(url: string, body: object, method?: string) => Promise<T>;
@@ -21,6 +22,8 @@ const amountOrZero = (text: string) => /^0+(\.0{1,2})?$/.test(text.trim()) ? 0 :
 
 /** Writes down what Finance said. HAVEN never sends money and never contacts Finance. */
 export function FinanceDialog({ record, live, back, send, onClose }: Base & { record: FinanceRecord; live: boolean; back?: Back }) {
+  // Kept from when the dialog opened, so the result stays on screen after the record changes.
+  const [resending] = useState(canResend(record));
   const [answer, setAnswer] = useState<FinanceAnswer>();
   const [reference, setReference] = useState("");
   const [note, setNote] = useState("");
@@ -33,9 +36,10 @@ export function FinanceDialog({ record, live, back, send, onClose }: Base & { re
   }, body);
   const options = ([["accepted", "Accepted it", refund ? "Finance will pay this" : "The amount is fine"], ["paid", "Paid it", "You have the reference"], ["rejected", "Sent it back", "Finance gave a reason"]] as [FinanceAnswer, string, string][]).filter(([key]) => choices.includes(key));
   const effect = answer && { accepted: refund ? "Nothing changes on the guest's bill yet." : "HAVEN marks this as accepted.", paid: "HAVEN adds the refund to the guest's bill. It does not send money.",
-    rejected: refund ? "This closes the record for good. HAVEN cannot send this refund again or mark it paid later." : "This closes the record for good." }[answer];
-  const line = record.state === "back" ? "Finance closed this record." : record.state === "paid" ? record.reference ? `Finance reference ${record.reference}` : "No reference was saved." : refund ? `Sent ${dateOf(record.sentAt)}, ${record.wait ? `${plural(record.wait, "day")} ago` : "today"}` : recordAbout(record);
+    rejected: refund ? "The refund comes back to you. Fix the problem, then send it to Finance again." : "This closes the record for good." }[answer];
+  const line = record.state === "back" ? refund ? "Fix the problem, then send it again." : "Finance closed this record." : record.state === "paid" ? record.reference ? `Finance reference ${record.reference}` : "No reference was saved." : refund ? `Sent ${dateOf(record.sentAt)}, ${record.wait ? `${plural(record.wait, "day")} ago` : "today"}` : recordAbout(record);
 
+  if (resending) return <ResendDialog record={record} live={live} back={back} send={send} onClose={onClose} />;
   return <MoneyDialog title={recordName(record)} about={refund ? record.about : `Business day ${dayText(record.day)}`} task={task} action={answer ? { accepted: "Save as accepted", paid: "Save as paid", rejected: "Save as returned" }[answer] : "Save answer"} back={back} onClose={onClose}
     form={live && choices.length > 0 && <>
       <Choice id="hm-answer" label="What did Finance say?" options={options} value={answer} onChange={setAnswer} task={task} />
@@ -44,8 +48,24 @@ export function FinanceDialog({ record, live, back, send, onClose }: Base & { re
       {effect && <p className="hs-note">{effect}</p>}</>}>
     <div className="hf-owed" data-key={record.state === "back" ? "bad" : undefined}><span>{FINANCE_STATE[record.state]}</span><b>{record.amount < 0 ? "-" : ""}{peso(record.amount)}</b><FinanceSteps record={record} /><small>{line}</small></div>
     {record.state === "back" && record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
-    {record.state === "back" && refund && !task.saved && <p className="hs-note">HAVEN cannot send a returned refund again yet, so settle this one with Finance directly.</p>}
+    {record.resent && <div className="hs-note hc-said"><span>Sent again {record.resent.count === 1 ? "once" : `${record.resent.count} times`}. What was fixed</span><p>{record.resent.note}</p></div>}
     {!live && choices.length > 0 && !task.saved && OFF}
+  </MoneyDialog>;
+}
+
+/** Sends a returned refund to Finance again. It stays one record, so it is still paid once. */
+function ResendDialog({ record, live, back, send, onClose }: Base & { record: FinanceRecord; live: boolean; back?: Back }) {
+  const [fixed, setFixed] = useState(""), note = fixed.trim();
+  const task = useTask(note.length < 3 && { field: "hm-fixed", text: "Write what was fixed." }, async idempotencyKey => {
+    await send(`/api/owner/finance-handoffs/${record.id}/resend`, { note, idempotencyKey });
+    return "The refund is with Finance again.";
+  }, note);
+  return <MoneyDialog title={recordName(record)} about={record.about} task={task} action="Send to Finance again" back={back} onClose={onClose}
+    form={live && <><NoteField id="hm-fixed" label="What was fixed?" value={fixed} onChange={setFixed} task={task} hint="Example: corrected the account name with the guest" />
+      <p className="hs-note">HAVEN puts the same refund back on Finance&apos;s list. Your note stays in HAVEN, so give Finance the corrected details yourself.</p></>}>
+    <div className="hf-owed" data-key={record.state === "back" ? "bad" : undefined}><span>{FINANCE_STATE[record.state]}</span><b>{peso(record.amount)}</b><FinanceSteps record={record} /></div>
+    {record.note && <div className="hs-note hc-said"><span>Finance wrote</span><p>{record.note}</p></div>}
+    {!live && OFF}
   </MoneyDialog>;
 }
 
@@ -146,6 +166,25 @@ export function LimitDialog({ limit, send, onClose }: Base & { limit: OwnerMoney
     <PesoField id="hm-limit" label="New limit" value={text} onChange={setText} task={task} />
     <NoteField id="hm-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: busy holiday weeks" />
     <p className="hs-note">Applies to the day-close Manager right away. You have no limit.</p></>} />;
+}
+
+/** The two Managers who may close the day. A removed account must be replaced before saving. */
+export function CoverageDialog({ coverage, onSaved, onClose }: { coverage: OperatingDayCoverage; onSaved: (next: OperatingDayCoverage) => void; onClose: () => void }) {
+  const { candidates } = coverage, eligible = (id: string | null) => candidates.some(person => person.id === id) ? id! : "";
+  const [main, setMain] = useState(eligible(coverage.primaryId)), [backup, setBackup] = useState(eligible(coverage.backupId)), [reason, setReason] = useState("");
+  const body = { primaryId: main || null, backupId: backup || null, reason: reason.trim() };
+  const task = useTask(!main && backup ? { field: "hm-main", text: "Choose the main Manager." } : main && !backup ? { field: "hm-backup", text: "Choose a backup Manager." } : main && main === backup ? { field: "hm-backup", text: "Choose a different Manager as backup." }
+    : main === (coverage.primaryId ?? "") && backup === (coverage.backupId ?? "") ? { field: "hm-main", text: "Nothing has changed yet." } : body.reason.length < 3 && { field: "hm-cover-why", text: "Write a short reason." }, async () => {
+    onSaved(await hotelRequest<OperatingDayCoverage>("/api/owner/operating-day-coverage", { ...body, expectedVersion: coverage.version }, "PUT"));
+    return "Day-close Managers saved.";
+  }, body);
+  const pick = (id: string, label: string, value: string, set: (value: string) => void) => <label className="hs-field">{label}<select id={id} aria-label={label} value={value} disabled={task.busy} aria-invalid={task.wrong?.field === id || undefined} aria-describedby={task.wrong?.field === id ? `${id}-error` : undefined} onChange={event => set(event.target.value)}>
+    <option value="">No one</option>{candidates.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</select>{task.wrong?.field === id && <span id={`${id}-error`} role="alert">{task.wrong.text}</span>}</label>;
+  return <MoneyDialog title="Day-close Managers" about="Who can close the day besides you" task={task} action="Save Managers" onClose={onClose} form={<>
+    {candidates.length < 2 && <p className="hs-note">Two active Manager accounts are needed. Ask the administrator to add or turn on another one.</p>}
+    <div className="hm-pair">{pick("hm-main", "Main Manager", main, setMain)}{pick("hm-backup", "Backup Manager", backup, setBackup)}</div>
+    <NoteField id="hm-cover-why" label="Why are you changing it?" value={reason} onChange={setReason} task={task} hint="Example: Mia is on leave this week" />
+    <p className="hs-note">They can close the day, review cash drawers, accept overpayments and correct bills up to your limit. You can always do these yourself.</p></>} />;
 }
 
 export function FeeDialog({ fee, fees, send, onClose }: Base & { fee?: HotelFee; fees: HotelFee[] }) {

@@ -26,6 +26,11 @@ export const financeOutcomeSchema = z.object({
 });
 export type FinanceOutcome = z.infer<typeof financeOutcomeSchema>;
 
+export const financeResendSchema = z.object({
+  note: z.string().trim().min(3, "Write what was fixed.").max(500),
+  idempotencyKey: z.string().uuid(),
+}).strict();
+
 /** Constant-time bearer check; false when the token is unset or differs. */
 export function financeTokenMatches(request: Request, token: string | null): boolean {
   if (!token) return false;
@@ -39,6 +44,10 @@ const messages: Record<string, [number, string]> = {
   FINANCE_HANDOFF_NOT_FOUND: [404, "This Finance record no longer exists. Refresh the list."],
   FINANCE_HANDOFF_CLOSED: [409, "This Finance record already has an outcome. Refresh the list."],
   FINANCE_HANDOFF_SENDING: [409, "This record is being sent to Finance right now. Wait a minute, then try again."],
+  FINANCE_RESEND_NOT_RETURNED: [409, "Finance has not returned this refund, or it was already sent again. Refresh the list."],
+  FINANCE_RESEND_ALREADY_COVERED: [409, "Another refund for this booking already covers this money. Nothing was sent."],
+  FINANCE_RESEND_REFUND_ONLY: [409, "Only a refund can be sent to Finance again."],
+  FINANCE_RESEND_NOTE_REQUIRED: [400, "Write what was fixed."],
   FINANCE_STATUS_INVALID: [409, "Only refund records can be marked as paid."],
   FINANCE_PAYOUT_REQUIRES_OWNER: [409, "Finance can accept or reject this record. The Owner records the payout."],
   FINANCE_REFERENCE_REQUIRED: [400, "Enter Finance's payout reference."],
