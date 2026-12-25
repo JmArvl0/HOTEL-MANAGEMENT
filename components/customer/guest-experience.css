@@ -167,56 +167,6 @@
 .theme-light .customer-shell [data-state=settled] .folio-indicator { color: #146249; }
 
 /* A reflective finish on the membership face, plain paper behind the benefits. */
-.customer-rewards-page .loyalty-tier-grid .loyalty-tier-option {
-  display: flex; flex-direction: column; align-items: stretch; gap: 0;
-  padding: 0; overflow: hidden; text-align: left;
-  background: var(--cp-panel); color: var(--cp-text); border: 1px solid var(--cp-line);
-  border-radius: 16px;
-}
-.customer-rewards-page .loyalty-tier-option[aria-pressed=true] {
-  outline: 2px solid var(--cp-gold); outline-offset: 2px;
-}
-.customer-rewards-page .loyalty-tier-option:focus-visible { outline: 3px solid var(--cp-text); outline-offset: 4px; }
-.tier-surface {
-  display: grid; gap: 16px; padding: 22px; color: #182638;
-  background: linear-gradient(114deg, #adb6bf, #eef1f4 36%, #c2cbd4 58%, #f9fafb 84%, #bac3cd);
-}
-.tier-gold .tier-surface {
-  color: #432b09;
-  background: linear-gradient(114deg, #cf9e49, #fff0ba 36%, #e4b75f 58%, #ffeab2 84%, #d19d4e);
-}
-.tier-platinum .tier-surface {
-  color: #101f36;
-  background: linear-gradient(114deg, #879bb4, #d3e7f3 30%, #f9faff 42%, #bcbdd7 65%, #d7f2f4 89%, #9caec7);
-}
-.customer-rewards-page .tier-surface :is(strong,span,b) { color: inherit; }
-.tier-surface .loyalty-tier-option-top { display: flex; justify-content: space-between; align-items: center; }
-.tier-surface .loyalty-tier-name-row { display: grid; gap: 4px; }
-.tier-surface .loyalty-tier-name-row strong { font: 500 32px/1.15 var(--font-display); }
-.tier-surface :is(.loyalty-tier-mark,.loyalty-active-tier,.loyalty-tier-status-hint) {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 7px 10px; background: #ffffff75; border-radius: 24px; font-size: 12px;
-}
-.customer-rewards-page .loyalty-tier-option .loyalty-tier-lead-perk {
-  margin: 18px 20px 0; color: var(--cp-text); font-size: 14px; font-weight: 600;
-}
-.customer-rewards-page .loyalty-tier-perks-list { display: grid; padding: 8px 20px 18px; margin: 0; list-style: none; }
-.customer-rewards-page .loyalty-tier-perks-list li {
-  display: flex; gap: 10px; padding: 10px 0; line-height: 1.45; align-items: start;
-  font-size: 14px; color: var(--cp-muted);
-}
-.loyalty-tier-perks-list li + li { border-top: 1px solid var(--cp-line-soft); }
-.loyalty-tier-perks-list svg { color: var(--cp-gold); flex: none; margin-top: 2px; }
-.reward-guide details { border-top: 1px solid var(--cp-line); }
-.reward-guide summary {
-  display: flex; align-items: center; gap: 14px; min-height: 60px; cursor: pointer;
-  list-style: none; font-weight: 600; color: var(--cp-text);
-}
-.reward-guide summary::-webkit-details-marker { display: none; }
-.reward-guide svg { color: var(--cp-gold); flex: none; }
-.reward-guide svg:last-child { margin-left: auto; }
-.reward-guide details[open] svg:last-child { transform: rotate(180deg); }
-.reward-guide p { margin: 0 24px 20px 34px; max-width: 64ch; line-height: 1.6; color: var(--cp-muted); }
 
 /* Guest dialog portals carry the customer-shell class, including nested pickup forms. */
 @media screen {

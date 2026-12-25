@@ -9,12 +9,37 @@ import { RoomPhoto } from "@/components/booking/room-photo";
 /** A negative amount is a reduction, such as a promo code. */
 export type StayLine = { label: string; amount: number };
 
+/** The room's cover photo, opening its gallery. */
+export function StayPhoto({ photos, roomType }: { photos: string[]; roomType: string }) {
+  // Authoritative gallery: DB photo_urls order (first = cover) with the
+  // verified stock map as fallback — the same resolver Find a Room uses, so
+  // the card always shows the same image. HAVEN fallback only when neither
+  // source has a usable photo.
+  const gallery = roomPhotosFor(photos.filter((url) => url.trim() !== ""), roomType);
+  const photo = gallery.length > 0 ? gallery[0] : undefined;
+  return (
+    <div className={`review-stay-photo${photo ? "" : " review-stay-photo--fallback"}`}>
+      {photo ? (
+        <>
+          <RoomPhoto src={photo} alt="" />
+          <small className="room-photo-source">{photos.some(url => url.trim()) ? "Room type photo" : "Illustrative photo"}</small>
+          <RoomPhotoTrigger photos={gallery} roomName={roomType} className="review-stay-photo-open" />
+        </>
+      ) : (
+        <span className="review-stay-fallback-mark" aria-hidden="true">
+          Haven
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** Shared customer booking stay-summary card (authoritative: Booking Review visual).
  *  Presentation only — every figure is passed in from the page's existing
  *  authoritative data (availability selection, hold, or reservation snapshot).
  *  Nothing here fetches, recalculates nights/rates/totals/deposits, or reads policy.
- *  Used by Guest Details, Review, Reservation Deposit (via depositDue +
- *  remainingBalance), and Confirmation. */
+ *  Used by Review and Reservation Deposit (via depositDue + remainingBalance).
+ *  Guest Details shows the live card in booking-pass.tsx. */
 export function BookingStaySummary({
   id,
   roomNumber,
@@ -53,27 +78,9 @@ export function BookingStaySummary({
   footnote?: ReactNode;
 }) {
   const varied = nightly && nightly.length > 0 && nightly.some((night) => night.rate !== nightly[0].rate);
-  // Authoritative gallery: DB photo_urls order (first = cover) with the
-  // verified stock map as fallback — the same resolver Find a Room uses, so
-  // the card always shows the same image. HAVEN fallback only when neither
-  // source has a usable photo.
-  const gallery = roomPhotosFor(photos.filter((url) => url.trim() !== ""), roomType);
-  const photo = gallery.length > 0 ? gallery[0] : undefined;
   return (
     <aside id={id} className="review-stay-card" aria-label={`Your stay in the ${roomType}`}>
-      <div className={`review-stay-photo${photo ? "" : " review-stay-photo--fallback"}`}>
-        {photo ? (
-          <>
-            <RoomPhoto src={photo} alt="" />
-            <small className="room-photo-source">{photos.some(url => url.trim()) ? "Room type photo" : "Illustrative photo"}</small>
-            <RoomPhotoTrigger photos={gallery} roomName={roomType} className="review-stay-photo-open" />
-          </>
-        ) : (
-          <span className="review-stay-fallback-mark" aria-hidden="true">
-            Haven
-          </span>
-        )}
-      </div>
+      <StayPhoto photos={photos} roomType={roomType} />
       <div className="review-stay-body">
         <p className="review-stay-eyebrow">Your stay</p>
         <h2 className="room-title">{roomType}</h2>{roomNumber&&<p><strong>Room {roomNumber}</strong></p>}

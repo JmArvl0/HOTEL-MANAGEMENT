@@ -37,12 +37,8 @@ describe("LoyaltyCardPanel", () => {
     render(<LoyaltyCardPanel />);
 
     const summary = await screen.findByLabelText("Rewards summary");
-    expect(summary.querySelector("h2")?.textContent).toBe("Silver member");
-    expect(summary.textContent).toContain("Available discount");
-    expect(summary.textContent).toContain("150 points");
-    expect(summary.textContent).toContain("₱10,000.00");
-    expect(screen.getByText("Lifetime settled spend")).toBeTruthy();
-    expect(screen.getByText("₱150.00")).toBeTruthy();
+    expect(summary.textContent).toContain("Off your next checkout₱150150 points. Each point is worth ₱1.");
+    expect(summary.textContent).toContain("Silver member. Spend ₱10,000 more to reach Gold.");
     expect(screen.getByRole("progressbar", { name: "Progress to Gold" }).getAttribute("aria-valuenow")).toBe("50");
     expect(screen.getByText("HVN-260921")).toBeTruthy();
     expect(screen.getByText("+150").classList.contains("points-positive")).toBe(true);
@@ -77,16 +73,35 @@ describe("LoyaltyCardPanel", () => {
     expect(screen.queryByText("HVN-9")).toBeNull();
   });
 
-  it("supports keyboard activation when comparing tiers", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => response }));
+  it("shows what a stay would earn, and when it moves the guest up", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(response)));
     render(<LoyaltyCardPanel />);
-    const gold = await screen.findByRole("button", { name: /Gold/ });
-    gold.focus();
-    fireEvent.click(gold);
-    expect(document.activeElement).toBe(gold);
-    expect(gold.getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/Gold privileges:/)).toBeTruthy();
-    expect(screen.getByLabelText("Rewards summary").textContent).toContain("Silver member");
+    const spend = await screen.findByLabelText(/If I spend/);
+    fireEvent.change(spend, { target: { value: "5000" } });
+    expect(screen.getByText("+50 points")).toBeTruthy();
+    expect(screen.getByText("₱5,000 more after that and you reach Gold.")).toBeTruthy();
+    fireEvent.change(spend, { target: { value: "10000" } });
+    expect(screen.getByText(/moves you to Gold\. Every stay after it earns 1\.25 times/)).toBeTruthy();
+  });
+
+  it("explains each change in plain words with the points left after it", async () => {
+    const ledger = [
+      { id: "3", points: -50, transaction_type: "redeemed", notes: "Redeemed 50 pts = PHP 50 folio credit", reservation_id: "HVN-2", created_at: "2026-10-22T08:00:00.000Z" },
+      { id: "2", points: 25, transaction_type: "adjusted", notes: "Sorry about the noise", reservation_id: null, created_at: "2026-10-01T08:00:00.000Z" },
+      { ...response.data.ledger[0], points: 175 },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { ...response.data, ledger } })));
+    render(<LoyaltyCardPanel />);
+    await screen.findByRole("table");
+    expect(screen.getAllByRole("row").slice(1).map(row => row.textContent)).toEqual([
+      "Oct 22, 2026Used on your billBooking HVN-2−50150 left", "Oct 1, 2026Sorry about the noise+25200 left", "Sep 22, 2026Completed stayBooking HVN-260921+175175 left"]);
+  });
+
+  it("names no benefit the hotel has not confirmed", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(response)));
+    const { container } = render(<LoyaltyCardPanel />);
+    await screen.findByLabelText("Rewards summary");
+    expect(container.textContent).not.toMatch(/lounge|beverage|upgrade|digital key|rate guarantee|priority/i);
   });
 
   it("reports the highest tier without promising another milestone", async () => {
@@ -100,8 +115,6 @@ describe("LoyaltyCardPanel", () => {
     expect(summary.textContent).toContain("1 point");
     expect(summary.textContent).not.toContain("1 points");
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("100");
-    fireEvent.click(screen.getByRole("button", { name: /Gold/ }));
-    expect(screen.getByText(/meets the Gold threshold/)).toBeTruthy();
   });
 
   it("renders a guided empty state when no point activity exists", async () => {

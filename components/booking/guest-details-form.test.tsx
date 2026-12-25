@@ -30,7 +30,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 function renderForm(props: Partial<Parameters<typeof GuestDetailsForm>[0]> = {}, withRide = false) {
   const view = render(<GuestDetailsForm {...base} {...props}/>);
   if (withRide) {
-    fireEvent.click(screen.getByRole("radio", { name: "Arrange transportation" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Arrange a ride" }));
   }
   return view;
 }
@@ -115,13 +115,12 @@ describe("expected arrival — simple time input", () => {
     expect(cell.querySelectorAll("svg").length).toBe(0);
   });
 
-  it("uses the same primitive as Pickup time, in the same grid", () => {
+  it("uses the same primitive as Pickup time", () => {
     const { container } = renderForm({}, true);
     for (const input of [arrival(), pickup()]) {
       expect(input.getAttribute("type")).toBe("time");
-      expect(input.closest(".booking-form-grid")).not.toBeNull();
     }
-    expect(container.querySelectorAll('.booking-form-grid input[type="time"]').length).toBe(2);
+    expect(container.querySelectorAll('input[type="time"]').length).toBe(2);
   });
 
   it("keeps the two times independent in both directions", () => {
@@ -185,6 +184,21 @@ describe("expected arrival — simple time input", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("fills the time in one tap and clears the error and the unknown choice", async () => {
+    const { container } = renderForm({ checkInFrom: "3:00 PM" });
+    submitForm(container);
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "5:00 PM" }));
+    expect(arrival().value).toBe("17:00");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox", { name: /arrival time yet/ }));
+    fireEvent.click(screen.getByRole("button", { name: "7:00 PM" }));
+    expect(arrival().disabled).toBe(false);
+    submitForm(container);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(payloadOf().expectedArrival).toBe("19:00");
+  });
+
   it("commits from the keyboard alone", () => {
     renderForm();
     const input = arrival();
@@ -193,6 +207,25 @@ describe("expected arrival — simple time input", () => {
     fireEvent.change(input, { target: { value: "18:45" } });
     fireEvent.blur(input);
     expect(input.value).toBe("18:45");
+  });
+});
+
+describe("the booking card fills in while the guest types", () => {
+  const summary = { roomType: "Garden Twin", checkIn: "2026-12-24", checkOut: "2026-12-26", guests: 2, nights: 2, rate: 2500, total: 5000, deposit: 1500, remainingBalance: 3500, photos: [] };
+  const card = () => screen.getByRole("complementary", { name: "Your booking so far" });
+
+  it("shows the name, arrival time and ride as they are answered", () => {
+    renderForm({ summary, defaults: {}, checkInFrom: "3:00 PM" });
+    expect(card().textContent).toContain("Your name goes here");
+    expect(card().textContent).toContain("Time to confirm");
+    fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Lucia" } });
+    fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Santos" } });
+    fireEvent.click(screen.getByRole("button", { name: "3:00 PM" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Arrange a ride" }));
+    expect(card().textContent).toContain("Lucia Santos");
+    expect(card().textContent).toContain("Thu, Dec 243:00 PM");
+    expect(card().textContent).toContain("RidePrice to follow");
+    expect(card().textContent).toContain("Estimated deposit today₱1,500");
   });
 });
 
@@ -211,9 +244,9 @@ describe("guest details — untouched contracts", () => {
     expect(formSource).toContain('name="pickupTime"');
   });
 
-  it("skips incomplete ride details when the guest chooses No thanks", async () => {
+  it("skips incomplete ride details when the guest will get there alone", async () => {
     const { container } = renderForm({ initialArrival: "15:00" }, true);
-    fireEvent.click(screen.getByRole("radio", { name: "No thanks" }));
+    fireEvent.click(screen.getByRole("radio", { name: "I will get there myself" }));
     expect((pickup().closest("fieldset") as HTMLFieldSetElement).disabled).toBe(true);
     submitForm(container);
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));

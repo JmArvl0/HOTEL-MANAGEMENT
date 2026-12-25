@@ -6,6 +6,13 @@ Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HA
 The seven waiting migrations, `20261224020000` to `20261225020000`, were applied to live and checked: no row counts changed and the new functions are server-only.
 The Owner deployed it on 2026-12-25. The live site was checked on 2026-12-26: this release is live, but the Key Card login merged after it was not seen there.
 
+## Six older pages redesigned (2026-12-26)
+
+Branch `page-redesign`, NOT merged, NOT deployed, no migration. The Owner picked one option per page from a prototype (https://claude.ai/artifact/1vmnzGG3YxuRHrqSrV7HXS):
+Reservations A, Guest details B, Review B, Haven Rewards A, Haven Today B, Promo codes A, plus larger text on seven staff pages. Server rules did not change.
+Tier benefits that nobody confirmed (lounge, welcome drink, upgrades, digital key, member rate, early check-in) are no longer shown on Rewards; ask the Owner which are real.
+Checked with tests and sample data on desktop, phone and dark, not signed in. Rules: `DESIGN.md` section 27. Next: the Owner's go-ahead to merge.
+
 ## Weekly Plan and wider HAVEN AI (2026-12-26)
 
 Branch `haven-ai-planner`, merged to main with the Owner's go-ahead (2026-12-26), NOT deployed, no migration. Predictive Analytics opens on a Weekly Plan with steps and what changed since the last saved forecast. HAVEN AI can read that plan, the 90-night outlook,

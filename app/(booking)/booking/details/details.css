@@ -41,7 +41,6 @@
 .guest-entry .checkout-account-link::after { content: none; }
 .guest-entry .booking-flow-navigation--public { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: none; padding: 16px var(--entry-pad); }
 .guest-entry .booking-flow-navigation .breadcrumb { margin: 0; padding: 0; font-size: 13px; }
-.guest-entry .booking-back--flow::after { display: none; }
 .guest-entry .booking-stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 402px);
@@ -76,7 +75,6 @@
 }
 .guest-entry .booking-form-card { margin: 22px 0 0; padding: clamp(18px, 2.2vw, 32px); }
 .guest-entry .booking-form-card[hidden] { display: none; }
-.guest-entry .guest-contact-title { font-size: 19px; letter-spacing: -.025em; font-weight: 600; margin: 0 0 20px; }
 .guest-entry .booking-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 .guest-entry .booking-form-grid > * { min-width: 0; }
 .guest-entry .booking-form-card .booking-form-grid label,
@@ -161,7 +159,6 @@
   .guest-entry .booking-stage { padding-top: 0; }
   .guest-entry .booking-form-card { padding: 16px; }
   .guest-entry .booking-form-grid { grid-template-columns: minmax(0,1fr); gap: 15px; }
-  .guest-entry .guest-contact-title { font-size: 17px; margin-bottom: 14px; }
   .guest-entry .review-stay-body { padding: 16px; }
   .guest-entry .review-stay-body :is(dt, dd) { font-size: 13px; }
   .guest-entry .booking-form-card .request-options-list { grid-template-columns: minmax(0, 1fr); }

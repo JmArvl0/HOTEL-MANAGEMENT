@@ -22,6 +22,10 @@ export function formatStayDate(value: string) {
   return stayDateFormatter.format(new Date(`${value}T00:00:00Z`));
 }
 
+const stayDayFormatter = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+/** "Fri, Feb 12", for a stay the guest is looking at now. */
+export const formatStayDay = (value: string) => stayDayFormatter.format(new Date(`${value}T00:00:00Z`));
+
 /** Consistent human-readable timestamp for ordinary customer and staff UI. */
 export function formatHotelDateTime(value: Date | string | number | null | undefined, timeZone = HOTEL_TIME_ZONE) {
   if (value === null || value === undefined || value === "") return "—";

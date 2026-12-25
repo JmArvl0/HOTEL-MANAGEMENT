@@ -1,106 +1,73 @@
-.customer-shell .customer-rewards-page .customer-rewards-hero { margin-bottom: 0; }
-.customer-shell .customer-rewards-page .customer-rewards-hero .customer-rewards-cta {
-  min-height: 44px;
-  border-radius: 6px;
-}
-.customer-rewards-page .loyalty-summary {
-  display: grid;
-  grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
-  border: 1px solid var(--cp-line);
-  border-radius: 12px;
-  background: var(--cp-panel);
-  overflow: hidden;
-}
-.loyalty-summary-loading .haven-skeleton { width: 100%; height: 202px; }
-.loyalty-summary .tier-surface, .loyalty-credit {
-  padding: clamp(18px, 2.2vw, 30px);
-  align-content: center;
-  min-width: 0;
-}
-.loyalty-summary .tier-surface { gap: 6px; }
-.loyalty-summary .tier-surface h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: inherit;
-  font: 500 clamp(25px, 2.35vw, 34px)/1.2 var(--font-display);
-  letter-spacing: -.025em;
-  margin: 0 0 10px;
-}
-.loyalty-summary .tier-surface strong { font-size: 15px; font-weight: 600; }
-.loyalty-summary p { margin: 0; font-size: 14px; color: inherit; line-height: 1.5; }
-.loyalty-credit {
-  display: grid;
-  gap: 18px;
-  font-variant-numeric: tabular-nums;
-  color: var(--cp-text);
-}
-.loyalty-credit dl { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; margin: 0; }
-.loyalty-credit dt, .loyalty-credit dd { margin: 0; color: var(--cp-muted); font-size: 13px; }
-.loyalty-credit dd:first-of-type {
-  color: var(--cp-text);
-  margin: 4px 0;
-  font: 600 clamp(19px, 1.75vw, 25px)/1.3 var(--font-sans);
-  letter-spacing: -.025em;
-  overflow-wrap: anywhere;
-}
-.loyalty-credit p { margin-bottom: 9px; font-size: 13px; }
-.loyalty-credit p svg { margin-right: 6px; color: var(--cp-gold); vertical-align: middle; }
-.loyalty-credit .loyalty-progress { height: 6px; margin: 0; }
-.loyalty-credit .loyalty-progress > span { background: var(--cp-gold); }
-.customer-rewards-page :is(.loyalty-comparison header p, .loyalty-ledger-card header p,
-  .loyalty-tier-detail p, .loyalty-tier-detail-meta, .loyalty-ledger-table, .loyalty-ledger-table td small) {
-  font-size: 13px;
-  line-height: 1.5;
-}
-.loyalty-ledger-card .loyalty-ledger-head-left { display: flex; align-items: center; gap: 12px; }
-.loyalty-ledger-card .loyalty-ledger-count { margin-inline-start: auto; white-space: nowrap; font-size: 13px; }
-.loyalty-ledger-card .loyalty-activity-cell { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.loyalty-ledger-card .loyalty-ledger-table th, .loyalty-ledger-card .loyalty-ledger-table td::before { font-size: 11px; }
-.loyalty-ledger-card .loyalty-ledger-table td:not(:last-child) { color: var(--cp-text); }
-.loyalty-ledger-card .loyalty-reference { overflow-wrap: anywhere; }
-.loyalty-ledger-card .table-pagination, .loyalty-ledger-card .table-pagination-controls {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  color: var(--cp-muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.loyalty-ledger-card .table-pagination-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 6px 12px;
-  color: var(--cp-text);
-  background: var(--cp-panel);
-  border: 1px solid var(--cp-line);
-  border-radius: 6px;
-  cursor: pointer;
-}
-.loyalty-ledger-card .table-pagination-button:disabled {
-  color: var(--cp-muted);
-  background: var(--cp-panel-2);
-  cursor: default;
-}
-.loyalty-ledger-card .table-pagination-button:enabled:hover { border-color: var(--cp-gold); }
-.loyalty-ledger-card .table-pagination-button:focus-visible { outline: 2px solid var(--cp-gold); outline-offset: 2px; }
-@media (max-width: 500px) {
-  .loyalty-ledger-card .loyalty-section-icon { display: none; }
-  .customer-rewards-page .loyalty-ledger-card > header { padding: 18px; align-items: baseline; flex-wrap: wrap; gap: 8px; }
-  .loyalty-ledger-card .loyalty-ledger-head-left h2 { font-size: 21px; }
-  .loyalty-ledger-card .loyalty-ledger-table td { grid-template-columns: 92px minmax(0, 1fr); }
-  .loyalty-ledger-card .table-pagination-controls { width: 100%; }
-  .loyalty-ledger-card .table-pagination-button span { display: none; }
-}
+/* Haven Rewards: what the points are worth, what the next stay earns, and where points came from. */
+.customer-shell .customer-rewards-page { display: grid; gap: 30px; color: var(--cp-text); font-size: 17px; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.customer-shell .customer-rewards-page :is(h1,h2,p,dl,dd,ol) { margin: 0; }
+.customer-shell .customer-rewards-page .customer-rewards-hero { margin: 0; }
+:root:root .customer-rewards-page .customer-rewards-hero p { font-size: 17px; line-height: 1.5; }
+.customer-shell .customer-rewards-page .btn { min-height: 48px; border-radius: 12px; font-size: 16px; }
+.customer-shell .customer-rewards-page h2 { font: 640 22px/1.3 var(--font-sans), sans-serif; letter-spacing: -.02em; }
+
+:root:root .rw-wallet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; border: 1px solid var(--cp-line); border-radius: 22px; background: var(--cp-panel); }
+:root:root .rw-wallet > section { display: grid; align-content: start; gap: 12px; padding: clamp(22px, 2.6vw, 34px); }
+:root:root .rw-credit { background: linear-gradient(125deg, #c9cfd6, #eef1f4 45%, #b4bcc6); color: #172639; }
+:root:root .rw-credit.tier-gold { background: linear-gradient(125deg, #dfc07e, #f7ebcd 45%, #d1aa5f); }
+:root:root .rw-credit.tier-platinum { background: linear-gradient(125deg, #a9b6c9, #e6ecf5 45%, #8f9fb8); }
+.customer-shell .customer-rewards-page .rw-credit :is(h2,p) { color: inherit; font-size: 18px; }
+:root:root .rw-credit strong { display: block; font-size: clamp(46px, 5.4vw, 68px); font-weight: 720; line-height: 1.05; letter-spacing: -.05em; overflow-wrap: anywhere; }
+:root:root .rw-credit .rw-next { margin-top: auto; padding-top: 14px; border-top: 1px solid color-mix(in srgb, #172639 28%, transparent); }
+:root:root .rw-bar { height: 10px; margin-top: 10px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, #172639 18%, transparent); }
+:root:root .rw-bar span { display: block; height: 100%; border-radius: inherit; background: #172639; transform-origin: left; }
+
+:root:root .rw-plan label { font-size: 17px; }
+:root:root .rw-plan output { display: block; }
+:root:root .rw-plan label b { display: block; font-size: 29px; letter-spacing: -.03em; line-height: 1.25; }
+:root:root .rw-plan input { width: 100%; height: 44px; margin: 0; accent-color: var(--cp-text); cursor: pointer; }
+:root:root .rw-plan input:focus-visible { outline: 3px solid var(--cp-gold); outline-offset: 2px; border-radius: 8px; }
+.customer-shell .customer-rewards-page .rw-earn { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+:root:root .rw-muted { color: var(--cp-muted); }
+
+:root:root .rw-history { display: grid; gap: 14px; }
+:root:root .rw-ledger { width: 100%; border: 1px solid var(--cp-line); border-radius: 18px; border-spacing: 0; border-collapse: separate; overflow: hidden; background: var(--cp-panel); font-size: 17px; }
+:root:root .rw-ledger :is(th,td) { padding: 16px 24px; border-top: 1px solid var(--cp-line); text-align: left; vertical-align: top; font-size: 17px; }
+:root:root .rw-ledger thead th { border-top: 0; color: var(--cp-muted); background: none; font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+:root:root .rw-ledger :is(th,td):nth-child(n+3) { text-align: right; white-space: nowrap; }
+:root:root .rw-ledger td b { font-size: 17px; font-weight: 620; }
+:root:root .rw-ledger td small { display: block; color: var(--cp-muted); font-size: 15px; overflow-wrap: anywhere; }
+:root:root .rw-ledger .points-positive { color: var(--cp-green); font-weight: 680; }
+:root:root .rw-ledger .points-negative { font-weight: 680; }
+:root:root .rw-empty { display: grid; justify-items: start; gap: 10px; padding: 28px; border: 1px solid var(--cp-line); border-radius: 18px; background: var(--cp-panel); }
+
+:root:root .rw-tiers { border: 1px solid var(--cp-line); border-radius: 18px; background: var(--cp-panel); }
+:root:root .rw-tiers summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 0 24px; font-weight: 620; cursor: pointer; list-style: none; }
+:root:root .rw-tiers summary::-webkit-details-marker { display: none; }
+:root:root .rw-tiers summary svg { flex: none; transition: transform 150ms ease-out; }
+:root:root .rw-tiers[open] summary svg { transform: rotate(180deg); }
+:root:root .rw-tiers ol { padding: 0 24px; list-style: none; }
+:root:root .rw-tiers li { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 4px 20px; padding: 16px 0; border-top: 1px solid var(--cp-line); }
+:root:root .rw-tiers li b { font-size: 18px; }
+:root:root .rw-tiers li[aria-current] { font-weight: 620; }
+:root:root .rw-tiers > p { padding: 16px 24px 22px; border-top: 1px solid var(--cp-line); color: var(--cp-muted); }
+
+.customer-rewards-page :is(.table-pagination,.table-pagination-controls) { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--cp-muted); font-size: 16px; }
+.customer-rewards-page .table-pagination-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 48px; min-height: 48px; padding: 6px 16px; border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-panel); color: var(--cp-text); font-size: 16px; cursor: pointer; }
+.customer-rewards-page .table-pagination-button:disabled { color: var(--cp-muted); cursor: default; }
+.customer-rewards-page :is(.table-pagination-button,summary):focus-visible { outline: 3px solid var(--cp-gold); outline-offset: 2px; }
+.loyalty-summary-loading .haven-skeleton { width: 100%; height: 300px; }
+
 @media (max-width: 760px), (min-width: 901px) and (max-width: 1050px) {
-  .customer-rewards-page .loyalty-summary { grid-template-columns: minmax(0, 1fr); }
-  .loyalty-summary-loading .haven-skeleton { height: 330px; }
-  .loyalty-credit dl { gap: 12px; }
-  .loyalty-summary .tier-surface h2 { margin-bottom: 4px; }
+  :root:root .rw-wallet { grid-template-columns: minmax(0, 1fr); }
+  .loyalty-summary-loading .haven-skeleton { height: 520px; }
+}
+@media (max-width: 600px) {
+  .customer-shell .customer-rewards-page { gap: 24px; }
+  :root:root .rw-ledger, :root:root .rw-ledger tbody { display: block; }
+  :root:root .rw-ledger thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :root:root .rw-ledger tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 14px 18px; border-top: 1px solid var(--cp-line); }
+  :root:root .rw-ledger tbody tr:first-child { border-top: 0; }
+  :root:root .rw-ledger td { padding: 0; border: 0; }
+  :root:root .rw-ledger td:nth-child(1) { grid-area: 2 / 1; color: var(--cp-muted); font-size: 15px; }
+  :root:root .rw-ledger td:nth-child(2) { grid-area: 1 / 1; }
+  :root:root .rw-ledger td:nth-child(3) { grid-area: 1 / 2; }
+  :root:root .rw-ledger td:nth-child(4) { grid-area: 2 / 2; color: var(--cp-muted); font-size: 15px; }
+  :root:root .rw-tiers li { grid-template-columns: minmax(0, 1fr) auto; }
+  :root:root .rw-tiers li > span:last-child { grid-column: 1 / -1; }
 }

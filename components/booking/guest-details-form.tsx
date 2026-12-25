@@ -6,7 +6,7 @@ import { FormFieldError, focusFirstFormError, formFieldProps, type FormFieldErro
 import { MobileNumberField, type MobileNumberDraft } from "@/components/ui/mobile-number-field";
 import { useEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CarTaxiFront, ChevronDown } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { preArrivalServices, type PreArrivalOptions } from "@/lib/inventory-request-options";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import type { BreakfastChoice } from "@/lib/breakfast";
@@ -16,9 +16,12 @@ import { FleetRideOptions } from "@/components/customer/fleet-ride-options";
 import { RideLocationField } from "@/components/customer/ride-location-field";
 import { RideScheduleField } from "@/components/customer/ride-schedule-field";
 import { editableFleetRideNotes, readFleetOptions, vehicleSeatOptions } from "@/lib/fleet-pickup-input";
-import { BookingStaySummary } from "@/components/booking/booking-stay-summary";
+import { BookingPass } from "@/components/booking/booking-pass";
+import { ChoiceCard } from "@/components/booking/choice-card";
+import { formatArrival, quickArrivals } from "@/lib/arrival-time-options";
+import "./booking-focus.css";
 import { GroupStaySummary } from "@/components/booking/group-stay-summary";
-import { groupEstimate, sumPesos, type GroupRoom } from "@/lib/group-booking";
+import { groupEstimate, guestCount, nightCount, sumPesos, type GroupRoom } from "@/lib/group-booking";
 import { PromoCodeField } from "@/components/booking/promo-code-field";
 import { promoLines, promoReason, promoReasonMessage, type AppliedPromo } from "@/lib/promo-codes";
 import { publicDepositEstimate } from "@/lib/public-booking-information";
@@ -29,7 +32,14 @@ import { LeaveBookingDialog } from "./leave-booking-dialog";
 import { BOOKING_LEAVE_EVENT, leaveBooking } from "@/lib/booking-leave";
 import { discardGuestDetailsDraft, guestDetailsEntry, readGuestDetailsDraft, saveGuestDetailsDraft, type GuestDetailsDraft } from "@/lib/guest-details-draft";
 
-type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; holdExpiresAt?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; initialPromo?: AppliedPromo | null; depositPolicy?: DepositPolicy; intro?: ReactNode; summary?: ComponentProps<typeof BookingStaySummary>;
+const stillValid = (expiresAt: string) => Date.parse(expiresAt) > Date.now();
+
+/** The chosen room, as the page priced it. */
+type StaySummary = Pick<ComponentProps<typeof BookingPass>, "id" | "roomType" | "roomNumber" | "checkIn" | "checkOut" | "guests" | "nights" | "photos"> & {
+  rate: number | null; rateVaries?: boolean; total: number; deposit?: number; remainingBalance?: number;
+};
+
+type Props = { verifyEmail?: boolean; draftScope?: string; draftExpiresAt?: string | null; roomId?: string; holdToken?: string; holdExpiresAt?: string; roomType: string; checkIn: string; checkOut: string; guests: number; checkInFrom: string; defaults: Record<string, string>; initialRequests?: string[]; initialArrival?: string; initialTransport?: TransportationPreferences | null; preArrival?: PreArrivalOptions; breakfast?: BreakfastChoice | null; initialBreakfast?: boolean; initialPromo?: AppliedPromo | null; depositPolicy?: DepositPolicy; intro?: ReactNode; summary?: StaySummary;
   /** A code from a booking whose rooms changed. It is checked again. */
   recheckPromo?: string;
   /** Several rooms booked together, instead of the one room above. */
@@ -68,13 +78,17 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
   const [noArrival, setNoArrival] = useState(values ? values.noArrival === "yes" : Boolean(holdToken && !initialArrival)); // A hold without a time was saved as "I don't know".
   const [dirty, setDirty] = useState(Boolean(draft));
   const formRef = useRef<HTMLFormElement>(null);
+  // What the booking card beside the form shows while the guest types.
+  const [live, setLive] = useState({ firstName: values?.firstName ?? defaults.firstName ?? "", lastName: values?.lastName ?? defaults.lastName ?? "", expectedArrival: values?.expectedArrival ?? initialArrival });
+  const arrivalRef = useRef<HTMLInputElement>(null);
+  const arrivalChoices = quickArrivals(checkInFrom);
   const mobileDraft = useRef(draft?.mobile);
   const pending = useRef(false);
   const attempt = useRef<{ body: string; id: string } | undefined>(undefined);
   // Booking without an account: the form stays mounted behind the code step, so going back keeps it.
   const [emailCode, setEmailCode] = useState<EmailCode>();
   const [codeStep, setCodeStep] = useState(false);
-  const emailVerified = useRef(!verifyEmail);
+  const [emailVerified, setEmailVerified] = useState(!verifyEmail);
   const checkedDetails = useRef<Record<string, unknown>>({});
   const errorRef = useRef<HTMLDivElement>(null);
   const prefix = "booking-field";
@@ -156,6 +170,18 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       }
     });
   }
+  function clearFieldError(name: string) {
+    if (!fields[name]) return;
+    setFields(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== name)));
+    if (Object.keys(fields).length === 1 && error === "Please check the highlighted details.") setError("");
+  }
+  function chooseArrival(time: string) {
+    if (arrivalRef.current) arrivalRef.current.value = time;
+    setNoArrival(false);
+    setLive(current => ({ ...current, expectedArrival: time }));
+    clearFieldError("expectedArrival");
+    recordEdit();
+  }
   function updateMobile(value: MobileNumberDraft) {
     mobileDraft.current = value;
     recordEdit();
@@ -198,14 +224,14 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
         fleetOptions: readFleetOptions(form),
       } } : {}),
     };
-    if (emailVerified.current) return placeHold(formElement, payload);
+    if (emailVerified) return placeHold(formElement, payload);
     checkedDetails.current = payload;
-    const sentCode = emailCode && emailCode.email === String(payload.email).trim().toLowerCase() && Date.parse(emailCode.expiresAt) > Date.now();
+    const sentCode = emailCode && emailCode.email === String(payload.email).trim().toLowerCase() && stillValid(emailCode.expiresAt);
     if (sentCode) { setCodeStep(true); return; }
     pending.current = true; setLoading(true);
     const result = await sendCode();
     pending.current = false; setLoading(false);
-    if (result.verified) { emailVerified.current = true; return placeHold(formElement, payload); }
+    if (result.verified) { setEmailVerified(true); return placeHold(formElement, payload); }
     if (!result.error) { setCodeStep(true); return; }
     setFields(result.fields ?? {});
     setError(result.error);
@@ -243,7 +269,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
         return userMessage(body.error, fallback);
       }
     } catch { return fallback; }
-    emailVerified.current = true;
+    setEmailVerified(true);
     if (formRef.current && !await placeHold(formRef.current, checkedDetails.current)) {
       setCodeStep(false);
       requestAnimationFrame(() => { if (!formRef.current?.contains(document.activeElement)) errorRef.current?.focus(); });
@@ -295,61 +321,51 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
     const input = event.target;
     if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement || input instanceof HTMLTextAreaElement)) return;
     if (input.name) recordEdit();
-    const name = input.dataset.errorField ?? input.name;
-    if (fields[name]) {
-      setFields(current => Object.fromEntries(Object.entries(current).filter(([key]) => key !== name)));
-      if (Object.keys(fields).length === 1 && error === "Please check the highlighted details.") setError("");
-    }
+    if (input.name in live) setLive(current => ({ ...current, [input.name]: input.value }));
+    clearFieldError(input.dataset.errorField ?? input.name);
   }}>
     {draft && <p role="status">Draft restored. Review your details before continuing.</p>}
-    {breakfast && <fieldset className="booking-form-options breakfast-choice">
-      <legend>Breakfast</legend>
-      {breakfast.mode === "optional" && <div className="request-options-list">
-        <label className="request-option"><input type="radio" name="breakfast" value="without" checked={!withBreakfast} onChange={() => setWithBreakfast(false)} />Room only</label>
-        <label className="request-option"><input type="radio" name="breakfast" value="with" checked={withBreakfast} onChange={() => setWithBreakfast(true)} />Room with breakfast · +{formatPeso(breakfast.price)}</label>
-      </div>}
-      <div aria-live="polite">
-        {withBreakfast && <p>{breakfast.mode === "included" ? "Included in this offer. " : ""}{breakfast.guests} guests × {breakfast.mornings} {breakfast.mornings === 1 ? "morning" : "mornings"} at {breakfast.venue} · {breakfast.start}–{breakfast.end} hotel time.</p>}
-        {breakfastPrice && <p><strong>Estimated total {formatPeso(breakfastPrice.total)}</strong> · Deposit {formatPeso(breakfastPrice.deposit)} · Balance {formatPeso(breakfastPrice.balance)}</p>}
-      </div>
-    </fieldset>}
     <input type="hidden" name="roomType" value={roomType}/><input type="hidden" name="checkIn" value={checkIn}/><input type="hidden" name="checkOut" value={checkOut}/><input type="hidden" name="guests" value={guests}/>
-    {verifyEmail && <h2 className="guest-contact-title">Contact information</h2>}
     <div className="booking-form-grid">
-      <label>First name<input name="firstName" defaultValue={values?.firstName ?? defaults.firstName} autoComplete="given-name" required maxLength={80} {...fieldProps("firstName")} />{fieldError("firstName")}</label>
+      <label>First name<input id="guest-name" name="firstName" defaultValue={values?.firstName ?? defaults.firstName} autoComplete="given-name" required maxLength={80} {...fieldProps("firstName")} />{fieldError("firstName")}</label>
       <label>Last name<input name="lastName" defaultValue={values?.lastName ?? defaults.lastName} autoComplete="family-name" required maxLength={80} {...fieldProps("lastName")} />{fieldError("lastName")}</label>
-      <label>Email<input name="email" type="email" defaultValue={values?.email ?? defaults.email} autoComplete="email" required maxLength={200} {...fieldProps("email")} />{fieldError("email")}</label>
-      <MobileNumberField name="mobile" defaultValue={defaults.mobile} draft={draft?.mobile} onDraftChange={updateMobile} error={fields.mobile} errorId="booking-field-mobile-error" />
-      <label className="wide">Address<input name="address" defaultValue={values?.address ?? defaults.address} autoComplete="street-address" required maxLength={300} {...fieldProps("address")} />{fieldError("address")}</label>
+      <label>Email<input id="guest-email" name="email" type="email" defaultValue={values?.email ?? defaults.email} autoComplete="email" required maxLength={200} {...fieldProps("email")} />{fieldError("email")}</label>
+      <div id="guest-mobile"><MobileNumberField name="mobile" defaultValue={defaults.mobile} draft={draft?.mobile} onDraftChange={updateMobile} error={fields.mobile} errorId="booking-field-mobile-error" /></div>
+      <label className="wide">Address<input id="guest-address" name="address" defaultValue={values?.address ?? defaults.address} autoComplete="street-address" required maxLength={300} {...fieldProps("address")} />{fieldError("address")}</label>
       <label>Nationality (optional)<input name="nationality" defaultValue={values?.nationality ?? defaults.nationality} maxLength={80} {...fieldProps("nationality")} />{fieldError("nationality")}</label>
+    </div>
+    <section className="bk-ask" aria-labelledby="arrival-title">
+      <h2 id="arrival-title">What time will you arrive?</h2>
+      {arrivalChoices.length > 0 && <div className="bk-times" role="group" aria-label="Common arrival times">
+        {arrivalChoices.map(time => <button key={time} type="button" aria-pressed={!noArrival && live.expectedArrival === time} onClick={() => chooseArrival(time)}>{formatArrival(time)}</button>)}
+      </div>}
       <div className="arrival-field">
         <label htmlFor="expected-arrival">Expected arrival</label>
-        <input id="expected-arrival" name="expectedArrival" type="time" required={!noArrival} disabled={noArrival}
+        <input ref={arrivalRef} id="expected-arrival" name="expectedArrival" type="time" required={!noArrival} disabled={noArrival}
           defaultValue={values?.expectedArrival ?? initialArrival} aria-invalid={Boolean(fields.expectedArrival) || undefined}
           aria-describedby={fields.expectedArrival ? "booking-field-expectedArrival-error arrival-note" : "arrival-note"} />
         {fieldError("expectedArrival")}
         <label className="request-option"><input type="checkbox" name="noArrival" value="yes" checked={noArrival} onChange={event => setNoArrival(event.target.checked)} />I don’t know my arrival time yet</label>
         <small id="arrival-note" className="arrival-note">Standard check-in starts at {checkInFrom}. Front Desk can confirm an earlier arrival when the room is ready.</small>
       </div>
-    </div>
-    <details className="booking-optional" open={requestOptions.length > 0}><summary>Room preferences & requests (optional){verifyEmail && <ChevronDown size={18} aria-hidden="true" />}</summary><div className="booking-form-options">
-      <span className="booking-form-option-heading">What can we prepare before you arrive? <small>Optional — choose up to 12 items and requests. Each will be filed with the right team once your stay is confirmed.</small></span>
-      {fieldError("requestOptions")}
-      <p className="request-options-subhead">Amenities &amp; items</p>
-      {amenities.length ? (
-        <div className="request-options-list">{amenities.map((option) => <label className="request-option" key={option.value}><input type="checkbox" name="requestOption" data-error-field="requestOptions" aria-invalid={Boolean(fields.requestOptions) || undefined} aria-describedby={fields.requestOptions ? "booking-field-requestOptions-error" : undefined} value={option.value} defaultChecked={requestOptions.includes(option.value)}/><span>{option.label}</span></label>)}</div>
-      ) : (
-        <p className="request-options-unavailable">Request items are temporarily unavailable.</p>
-      )}
-      <p className="request-options-subhead">Special requests</p>
-      <div className="request-options-list">{services.map((option) => <label className="request-option" key={option.value}><input type="checkbox" name="requestOption" data-error-field="requestOptions" aria-invalid={Boolean(fields.requestOptions) || undefined} aria-describedby={fields.requestOptions ? "booking-field-requestOptions-error" : undefined} value={option.value} defaultChecked={requestOptions.includes(option.value)}/><span>{option.label}</span></label>)}</div>
-    </div></details>
+    </section>
+    {breakfast && <fieldset className="breakfast-choice">
+      <legend>Breakfast</legend>
+      {breakfast.mode === "optional" && <div className="bk-choices">
+        <ChoiceCard name="breakfast" value="without" title="Room only" hint="No extra charge" checked={!withBreakfast} onChoose={() => setWithBreakfast(false)} />
+        <ChoiceCard name="breakfast" value="with" title="Room with breakfast" hint={`${guestCount(breakfast.guests)}, ${breakfast.mornings} ${breakfast.mornings === 1 ? "morning" : "mornings"}, +${formatPeso(breakfast.price)}`}
+          checked={withBreakfast} onChoose={() => setWithBreakfast(true)} />
+      </div>}
+      <div aria-live="polite">
+        {withBreakfast && <p>{breakfast.mode === "included" ? "Included in this offer. " : ""}{breakfast.guests} guests × {breakfast.mornings} {breakfast.mornings === 1 ? "morning" : "mornings"} at {breakfast.venue} · {breakfast.start}–{breakfast.end} hotel time.</p>}
+        {breakfastPrice && !summary && <p><strong>Estimated total {formatPeso(breakfastPrice.total)}</strong> · Deposit {formatPeso(breakfastPrice.deposit)} · Balance {formatPeso(breakfastPrice.balance)}</p>}
+      </div>
+    </fieldset>}
     <fieldset className="booking-ride-choice" id="booking-transportation">
-      <legend><CarTaxiFront size={16} aria-hidden="true" /> Transportation <small>Optional</small></legend>
-      <p>Need a ride to or from the hotel?</p>
-      <div className="request-options-list">
-        <label className="request-option"><input name="needRide" type="radio" value="no" checked={!needRide} onChange={() => setNeedRide(false)} />No thanks</label>
-        <label className="request-option"><input name="needRide" type="radio" value="yes" checked={needRide} onChange={() => setNeedRide(true)} />Arrange transportation</label>
+      <legend>Getting here</legend>
+      <div className="bk-choices">
+        <ChoiceCard name="needRide" value="no" title="I will get there myself" hint="You can add a ride later" checked={!needRide} onChoose={() => setNeedRide(false)} />
+        <ChoiceCard name="needRide" value="yes" title="Arrange a ride" hint="Tell us where and when to meet you" checked={needRide} onChoose={() => setNeedRide(true)} />
       </div>
       <div hidden={!needRide}>
         <p>We’ll send your ride to Fleet once your stay is confirmed, using the name and mobile number on this booking. The confirmed fare will appear on your folio.</p>
@@ -381,11 +397,23 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
         </fieldset>
       </div>
     </fieldset>
-    <label className="booking-form-other"><span>Anything else?</span><small>Optional — tell us more and we will pass it to the front desk.</small><textarea name="specialRequests" defaultValue={values?.specialRequests ?? defaults.specialRequests} maxLength={1000} rows={3} {...fieldProps("specialRequests")} />{fieldError("specialRequests")}</label>
+    <details id="guest-requests" className="booking-optional" open={requestOptions.length > 0}><summary>Room preferences & requests (optional)<ChevronDown size={20} aria-hidden="true" /></summary><div className="booking-form-options">
+      <span className="booking-form-option-heading">What can we prepare before you arrive? <small>Optional — choose up to 12 items and requests. Each will be filed with the right team once your stay is confirmed.</small></span>
+      {fieldError("requestOptions")}
+      <p className="request-options-subhead">Amenities &amp; items</p>
+      {amenities.length ? (
+        <div className="request-options-list">{amenities.map((option) => <label className="request-option" key={option.value}><input type="checkbox" name="requestOption" data-error-field="requestOptions" aria-invalid={Boolean(fields.requestOptions) || undefined} aria-describedby={fields.requestOptions ? "booking-field-requestOptions-error" : undefined} value={option.value} defaultChecked={requestOptions.includes(option.value)}/><span>{option.label}</span></label>)}</div>
+      ) : (
+        <p className="request-options-unavailable">Request items are temporarily unavailable.</p>
+      )}
+      <p className="request-options-subhead">Special requests</p>
+      <div className="request-options-list">{services.map((option) => <label className="request-option" key={option.value}><input type="checkbox" name="requestOption" data-error-field="requestOptions" aria-invalid={Boolean(fields.requestOptions) || undefined} aria-describedby={fields.requestOptions ? "booking-field-requestOptions-error" : undefined} value={option.value} defaultChecked={requestOptions.includes(option.value)}/><span>{option.label}</span></label>)}</div>
+    </div></details>
+    <label className="booking-form-other"><span>Anything else?</span><small>Optional. Tell us more and we will pass it to the Front Desk.</small><textarea id="guest-note" name="specialRequests" defaultValue={values?.specialRequests ?? defaults.specialRequests} maxLength={1000} rows={3} {...fieldProps("specialRequests")} />{fieldError("specialRequests")}</label>
     {depositPolicy && <PromoCodeField stay={{ ...(group ? { roomTypes: group.rooms.map(room => room.roomType) } : { roomType }), checkIn, checkOut, holdToken }} applied={promo} totalBefore={selectedBreakfast?.total ?? roomTotal}
       error={fields.promoCode} draftCode={keepsPromo ? recheckPromo : values?.promoCode} disabled={loading}
       onChange={setPromo} onError={setPromoError} onEdit={recordEdit} />}
-    {error && <div ref={errorRef} tabIndex={-1}><HavenErrorAlert title="Booking needs attention" body={error} variant="customer" /></div>}<button className="btn btn-accent" disabled={loading}>{verifyEmail && !emailVerified.current ? loading ? "Sending your code…" : "Email me a code" : loading ? group ? "Securing your rooms…" : "Securing your room…" : "Review booking"}<ArrowRight size={17}/></button>
+    {error && <div ref={errorRef} tabIndex={-1}><HavenErrorAlert title="Booking needs attention" body={error} variant="customer" /></div>}<button className="btn btn-accent" disabled={loading}>{verifyEmail && !emailVerified ? loading ? "Sending your code…" : "Email me a code" : loading ? group ? "Securing your rooms…" : "Securing your room…" : "Review booking"}<ArrowRight size={17}/></button>
   </form>;
   const steps = <>
     {form}
@@ -394,7 +422,7 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
     {codeStep && emailCode && <EmailCodeStep code={emailCode} onConfirm={confirmCode} onResend={async () => (await sendCode()).error} onBack={() => setCodeStep(false)} />}
   </>;
   if (!summary && !group) return steps;
-  const stayPrice = summary && (breakfastPrice ?? price(summary.total, summary.depositDue?.amount ?? 0, summary.remainingBalance ?? 0));
+  const stayPrice = summary && (breakfastPrice ?? price(summary.total, summary.deposit ?? 0, summary.remainingBalance ?? 0));
   return <>
     <div className="guest-fields">
       <BookingProgress current={codeStep ? "Verify email" : "Guest details"} verifyEmail={verifyEmail} />
@@ -405,11 +433,12 @@ function GuestDetailsFields({ verifyEmail = false, draftScope, draft, onEdit, ro
       rooms={group.summary.rooms.map((room, index) => promo?.position === index + 1
         ? { ...room, total: sumPesos([room.total, -promo.discount]), deposit: groupPrice.deposits[index], lines: [...room.lines ?? [], { label: `Promo ${promo.code}`, amount: -promo.discount }] } : room)}
       depositDue={{ label: "Estimated deposit", amount: groupPrice.deposit }} remainingBalance={groupPrice.balance} />}
-    {summary && stayPrice && <BookingStaySummary {...summary}
-      total={stayPrice.total}
-      lines={[...promoLines(promo, summary.total), ...(selectedBreakfast ? [{ label: "Breakfast", amount: selectedBreakfast.price }] : summary.lines ?? [])]}
-      depositDue={summary.depositDue && { label: "Estimated deposit", amount: stayPrice.deposit }}
-      remainingBalance={stayPrice.balance}
-    />}
+    {summary && stayPrice && <BookingPass id={summary.id} roomType={summary.roomType} roomNumber={summary.roomNumber} photos={summary.photos}
+      checkIn={summary.checkIn} checkOut={summary.checkOut} nights={summary.nights} guests={summary.guests}
+      name={`${live.firstName} ${live.lastName}`.trim()} arrival={noArrival ? "" : live.expectedArrival} ride={needRide}
+      lines={[...(promo ? promoLines(promo, summary.total) : [{ label: `Room, ${nightCount(summary.nights)}`, amount: summary.total }]),
+        ...(selectedBreakfast ? [{ label: "Breakfast", amount: selectedBreakfast.price }] : [])]}
+      note={summary.rate == null ? undefined : `${summary.rateVaries ? "From " : ""}${formatPeso(summary.rate)} a night`}
+      total={stayPrice.total} payToday={summary.deposit == null ? undefined : stayPrice.deposit} payLater={summary.remainingBalance == null ? undefined : stayPrice.balance} />}
   </>;
 }

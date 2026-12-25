@@ -2,7 +2,6 @@ import { z } from "zod";
 import { bookingCheckoutEnabled } from "@/lib/booking-checkout-policy";
 import { PaymentRecovery } from "@/components/booking/payment-recovery";
 import { getServerSession } from "next-auth";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
@@ -55,7 +54,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
   const draftScope = draftOwner ? JSON.stringify([draftOwner, returnPath, usableHold?.token, breakfast?.id]) : undefined;
  const breadcrumb=[{label:"Find a Room",href:`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({checkIn:search.data.checkIn,checkOut:search.data.checkOut,guests:String(search.data.guests)})}`},{label:"Guest details",current:true}];
  return <BookingPageFrame session={session} breadcrumb={breadcrumb} signInHref={signInPath}>
-   <section id="guest-details" className="booking-stage customer-booking-stage-inner">
+   <section id="guest-details" className="booking-stage customer-booking-stage-inner bk-focus bk-form">
      <GuestDetailsForm
        key={draftScope} draftScope={draftScope} draftExpiresAt={session?.sessionExpiresAt}
        verifyEmail={!session}
@@ -66,22 +65,14 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
        initialBreakfast={Boolean(usableHold?.breakfast_snapshot || (offerFromSearch && offerFromSearch === breakfast?.id))}
        initialPromo={usableHold && bookedPromo(usableHold)} depositPolicy={depositPolicy}
        intro={<>
-         <h1>Guest details</h1>
-         {session && selectedRoom && <p><strong>Room {selectedRoom.number} · {room.name}</strong></p>}
-         {session ? <p>{usableHold ? `Your room is held until ${clockTime.format(new Date(usableHold.expires_at))}. Select Review booking to save your changes.` : "Select Review booking to save your details and start your room hold."}</p> : <>
-           <p>Book without an account. We’ll send a verification code to your email.</p>
-           <a href="#stay-summary" className="guest-stay-jump">
-             <span>{room.name}{selectedRoom && ` · Room ${selectedRoom.number}`}</span>{" "}
-             <span>View stay <ArrowDown size={15} aria-hidden="true" /></span>
-           </a>
-         </>}
+         <h1>Who is staying?</h1>
+         {session ? <p>{usableHold ? `Your room is held until ${clockTime.format(new Date(usableHold.expires_at))}. Select Review booking to save your changes.` : "Your booking card fills in as you go. Select Review booking to hold the room."}</p> : <p>Your booking card fills in as you go. No account needed. We’ll send a verification code to your email.</p>}
          {breakfastChanged && <p role="status">The breakfast offer changed. Review the options below.</p>}
        </>}
        summary={{ id: "stay-summary", roomNumber: selectedRoom?.number, roomType: room.name, checkIn: search.data.checkIn, checkOut: search.data.checkOut,
          guests: search.data.guests, nights: room.nights, rate: room.nightlyRate, rateVaries: room.rateVaries,
-         total: room.subtotal, photos: room.photos, depositDue: { label: "Estimated deposit", amount: quote.requiredDeposit },
-         remainingBalance: Math.max(0, room.subtotal - quote.requiredDeposit),
-         footnote: !session ? <a className="guest-stay-jump" href="#guest-details">Back to guest details <ArrowUp size={15} aria-hidden="true" /></a> : undefined }}
+         total: room.subtotal, photos: room.photos, deposit: quote.requiredDeposit,
+         remainingBalance: Math.max(0, room.subtotal - quote.requiredDeposit) }}
      />
    </section>
  </BookingPageFrame>;

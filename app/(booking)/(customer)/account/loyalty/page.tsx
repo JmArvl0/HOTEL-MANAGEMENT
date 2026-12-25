@@ -12,7 +12,7 @@ export default async function LoyaltyPage() {
         <div>
           <p className="eyebrow">Haven Rewards</p>
           <h1>Haven Rewards</h1>
-          <p>Track your points, compare tiers and see what you can redeem.</p>
+          <p>See what your points are worth, and where they came from.</p>
         </div>
         <Link href="/account/find-room" className="btn btn-accent customer-rewards-cta">
           <Sparkles size={14} aria-hidden="true" />

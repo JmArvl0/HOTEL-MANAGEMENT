@@ -765,17 +765,12 @@ change. Styling is scoped in `guest-booking.css` (`.folio-*`) using `--cp-*` tok
 
 ## 9a. Customer rewards
 
-The guest Rewards page uses the customer portal's dark-teal hero, followed by
-three live KPI cards (tier/balance, tier progress, redemption value), a
-selectable three-tier comparison, and the append-only points ledger. The API
-payload remains authoritative; client code validates it before presentation.
-Tier comparison cards are real buttons with pressed state and visible focus,
-while the current membership is independently marked as Active tier. Progress
-uses a semantic progressbar, transform-only animation, and reduced-motion
-fallback. The ledger uses the shared pagination primitive on wide screens and
-reflows into labeled records on narrow screens without horizontal page scroll.
-Loading skeletons reserve the same page regions as the loaded content, and
-errors include a retry action.
+The page thinks in pesos (Owner's pick, 2026-12-26). One panel has two halves: the discount the guest has now, on
+the tier's metal color, and a slider that shows what a next stay would earn and when it moves them up. The history
+below names each change in plain words with the points left after it. Tier rules sit in one closed section.
+Do not list a benefit the hotel has not confirmed: the page shows points and multipliers only.
+The API payload stays authoritative, and the estimate uses `lib/loyalty.ts`, the same rule as checkout.
+Styles: `components/customer/loyalty-summary.css`.
 
 ## 10. Module quick-overview cards (staff dashboards)
 
@@ -1088,7 +1083,8 @@ Each role chooses the composition and queues that support its work.
   update both occupancy and scheduling. The full table stacks on phones. Finish with
   the dated financial snapshot and masked guest reviews with expandable comments.
 - **Front Desk · Haven Today (2026-12-20)** uses a personal greeting, hotel date and
-  update time, four linked workload cards and a single list ranked by urgency and time.
+  update time, one large next task with its button and Skip, a line of four linked counts, and the
+  rest of the tasks ranked by urgency and time.
   Each booking gets one row with the current blocker, the next permitted action and
   expandable notes. The adjacent schedule leads with the next hour. Room readiness
   compares clean supply with arrival demand by type. Shared drawer amounts retain
@@ -1477,3 +1473,18 @@ Log in, email code, create account, forgot password, verification and the one-ti
 - **Codes** are one real input over six drawn boxes, so paste, autofill and screen readers keep working.
 - Colors are the guest palette, declared on `.haven-vault`: ivory `#f8f6f0`, navy `#172639`, brass `#8a632d`. Light only.
   Fields and buttons use an 8px radius, at least 44px high.
+
+## 27. One main thing first (2026-12-26)
+
+The Owner's picks for seven older pages. Shared parts: `components/ui/staff-focus.tsx` for staff, `components/booking/booking-focus.css` for guests.
+
+- **Reservations (Manager):** the title says how many need attention. Each problem row names the cause, who fixes it and the button.
+- **Haven Today:** one next task in full. Skip moves it to the end until something about it changes.
+- **Promo codes and Stay rules:** each entry is a ticket. The discount is on the stub, uses left are a bar, and waiting items come first.
+- **Seven staff pages** (Guest Requests, Guest Management, Transportation, Approvals, Handover, Daily Report, Activity) use `si-large`:
+  smallest text 15px, body 16px, controls 48px, no change of layout.
+- **Guest details:** plain questions at the left and a navy booking card at the right (`booking-pass.tsx`) that fills in the name,
+  arrival time, breakfast, ride and prices while the guest types. On a phone the card comes first, without the photo.
+  Two-way choices use `choice-card.tsx`. Common arrival times are one tap; the exact time field stays.
+- **Review:** a timeline from today's payment to check-out, then "Your details" with a Change link that opens that exact answer.
+  The full price list is one closed section, open for several rooms. On a phone the first step has the Pay button too.

@@ -175,7 +175,7 @@ describe("stay-summary consolidation contracts", () => {
 
   it("wires booking steps to the shared component with no duplicate cards", () => {
     expect(read("app/(booking)/booking/details/page.tsx")).toContain("GuestDetailsForm");
-    expect(read("components/booking/guest-details-form.tsx")).toContain("BookingStaySummary");
+    expect(read("components/booking/guest-details-form.tsx")).toContain("BookingPass");
     expect(read("app/(booking)/booking/payment/[token]/page.tsx")).toContain("BookingStaySummary");
     expect(read("app/(booking)/booking/confirmation/[id]/page.tsx")).not.toContain("BookingStaySummary");
     expect(read("app/(booking)/booking/review/[token]/page.tsx")).toContain("ReviewStayCard");

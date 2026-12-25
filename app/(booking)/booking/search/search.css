@@ -74,7 +74,7 @@
 .booking-breadcrumbs > a, .booking-back { display: inline-flex; align-items: center; min-height: 44px; }
 .booking-back { border: none; background: transparent; padding: 0; gap: 6px; font: inherit; cursor: pointer; }
 .booking-back-icon { display: flex; }
-.booking-back::after { content: ""; height: 16px; border-right: 1px solid #c8c9c6; margin-inline: 10px 6px; }
+.booking-back:not(.booking-back--flow)::after { content: ""; height: 16px; border-right: 1px solid #c8c9c6; margin-inline: 10px 6px; }
 .booking-breadcrumbs :is(a, button):hover, .booking-help a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .booking-breadcrumbs [aria-current], .booking-back { color: var(--search-ink); font-weight: 550; }
 .booking-search-heading { justify-content: space-between; gap: 16px; margin-block: 9px 22px; }

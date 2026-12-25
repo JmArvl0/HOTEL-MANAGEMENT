@@ -1,33 +1,48 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
-import {
-  BedDouble,
-  CalendarDays,
-  CreditCard,
-  Mail,
-  MapPin,
-  MessageSquare,
-  PencilLine,
-  UserRound,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { formatArrival } from "@/lib/arrival-time-options";
-import { formatPeso } from "@/lib/format";
+import { formatPeso, formatStayDay } from "@/lib/format";
+import { nightCount } from "@/lib/group-booking";
 
 /** Shared stay-summary card lives in booking-stay-summary; Review renders it
  *  unchanged via this alias so existing imports keep working. */
 export { BookingStaySummary as ReviewStayCard, type StayLine } from "./booking-stay-summary";
 
-export function ReviewGuestCard({
-  firstName,
-  lastName,
-  email,
-  mobile,
-  address,
-  expectedArrival,
-  requested,
-  specialRequests,
-  detailsHref,
-}: {
+const PayLink = ({ className = "bk-pay", href, deposit }: { className?: string; href: string; deposit: number }) =>
+  <Link className={className} href={href}>Pay {formatPeso(deposit)} <ArrowRight size={18} aria-hidden="true" /></Link>;
+
+/** What the guest pays and does, in order. Every amount and rule is passed in. */
+export function ReviewTimeline({ deposit, depositLabel, remaining, remainingDue, total, email, checkIn, checkOut, checkInFrom, checkOutBy, nights, expectedArrival, pickupTime, validIdRequired, payHref }: {
+  deposit: number; depositLabel: string; remaining: number; remainingDue: string; total: number; email: string;
+  checkIn: string; checkOut: string; checkInFrom: string; checkOutBy: string; nights: number;
+  expectedArrival?: string | null; pickupTime?: string | null; validIdRequired: boolean; payHref: string;
+}) {
+  return <ol className="bk-way">
+    <li data-now>
+      <p className="bk-way-when"><b>Today</b></p>
+      <div><h2>Pay {formatPeso(deposit)} to keep your booking</h2>
+        <p>{depositLabel.endsWith("%") ? `This is ${depositLabel} of your stay total. ` : ""}Your confirmation goes to <span className="bk-break">{email}</span>.</p>
+        {/* On a phone the details card is far below, so the first step carries the button too. */}
+        <PayLink className="bk-pay bk-pay-first" href={payHref} deposit={deposit} /></div>
+    </li>
+    <li>
+      <p className="bk-way-when"><b>{formatStayDay(checkIn)}</b> {expectedArrival ? formatArrival(expectedArrival) : "Time to confirm"}</p>
+      <div><h2>Arrive and check in</h2>
+        <p>Check-in starts at {checkInFrom}.{validIdRequired && " Bring a valid government-issued ID."}{pickupTime && ` You asked to be picked up at ${formatArrival(pickupTime)}.`}</p></div>
+    </li>
+    {remaining > 0 && <li>
+      <p className="bk-way-when"><b>At the hotel</b></p>
+      <div><h2>Pay the other {formatPeso(remaining)}</h2><p>Due {remainingDue.toLowerCase()}.</p></div>
+    </li>}
+    <li>
+      <p className="bk-way-when"><b>{formatStayDay(checkOut)}</b> {checkOutBy}</p>
+      <div><h2>Check out</h2><p>{nightCount(nights)}, {formatPeso(total)} in total.</p></div>
+    </li>
+  </ol>;
+}
+
+export function ReviewGuestCard({ firstName, lastName, email, mobile, address, expectedArrival, requested, specialRequests, detailsHref, payHref, deposit }: {
   firstName: string;
   lastName: string;
   email: string;
@@ -37,160 +52,25 @@ export function ReviewGuestCard({
   requested: string[];
   specialRequests?: string | null;
   detailsHref: string;
+  payHref: string;
+  deposit: number;
 }) {
-  return (
-    <section className="review-section review-guest-section" aria-labelledby="review-guest-heading">
-      <header className="review-guest-head">
-        <div className="review-guest-titles">
-          <h2 id="review-guest-heading">Guest details</h2>
-        </div>
-        <Link className="review-edit-link" href={detailsHref}>
-          <PencilLine size={13} aria-hidden="true" />
-          Edit details
-        </Link>
-      </header>
-      <div className="review-rows">
-        <div className="review-row">
-          <div className="review-desc">
-            <span className="review-desc-icon" aria-hidden="true">
-              <UserRound size={16} />
-            </span>
-            <div>
-              <h3>Personal information</h3>
-              <p>The name on this reservation will be used for check-in.</p>
-            </div>
-          </div>
-          <dl className="review-values">
-            <div className="review-field review-info-surface">
-              <dt>Full name</dt>
-              <dd>
-                {firstName} {lastName}
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <div className="review-row">
-          <div className="review-desc">
-            <span className="review-desc-icon" aria-hidden="true">
-              <Mail size={16} />
-            </span>
-            <div>
-              <h3>Contact details</h3>
-              <p>We&rsquo;ll use this to send your confirmation and updates.</p>
-            </div>
-          </div>
-          <dl className="review-values review-values--2">
-            <div className="review-field review-info-surface">
-              <dt>Email address</dt>
-              <dd className="review-email">{email}</dd>
-            </div>
-            <div className="review-field review-info-surface">
-              <dt>Mobile number</dt>
-              <dd>{mobile}</dd>
-            </div>
-          </dl>
-        </div>
-        <div className="review-row">
-          <div className="review-desc">
-            <span className="review-desc-icon" aria-hidden="true">
-              <CalendarDays size={16} />
-            </span>
-            <div>
-              <h3>Arrival details</h3>
-              <p>Let us know when to expect you.</p>
-            </div>
-          </div>
-          <dl className="review-values review-values--2">
-            <div className="review-field review-info-surface">
-              <dt>
-                <MapPin size={11} aria-hidden="true" /> Address
-              </dt>
-              <dd>{address ? address : <span className="review-none">Not provided</span>}</dd>
-            </div>
-            <div className="review-field review-info-surface">
-              <dt>Expected arrival</dt>
-              <dd>{expectedArrival ? formatArrival(expectedArrival) : <span className="review-none">Not provided</span>}</dd>
-            </div>
-          </dl>
-        </div>
-        <div className="review-row">
-          <div className="review-desc">
-            <span className="review-desc-icon" aria-hidden="true">
-              <BedDouble size={16} />
-            </span>
-            <div>
-              <h3>Stay requests</h3>
-              <p>Requests are subject to availability and hotel confirmation.</p>
-            </div>
-          </div>
-          <div className="review-values">
-            {requested.length > 0 ? (
-              <ul className="review-chips">
-                {requested.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="review-none">No stay requests selected.</p>
-            )}
-          </div>
-        </div>
-        <div className="review-row">
-          <div className="review-desc">
-            <span className="review-desc-icon" aria-hidden="true">
-              <MessageSquare size={16} />
-            </span>
-            <div>
-              <h3>Special request</h3>
-            </div>
-          </div>
-          <div className="review-values">
-            {specialRequests ? (
-              <p className="review-request-surface">{specialRequests}</p>
-            ) : (
-              <p className="review-request-surface review-none">No additional request.</p>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-export function ReviewDepositTiles({
-  depositRequired,
-  remainingBalance,
-  depositLabel,
-  remainingNote,
-}: {
-  depositRequired: number | string;
-  remainingBalance: number | string;
-  depositLabel: string;
-  remainingNote: string;
-}) {
-  return (
-    <section className="review-section review-deposit" aria-labelledby="review-deposit-heading">
-      <header className="review-section-heading">
-        <h2 id="review-deposit-heading">Reservation deposit</h2>
-      </header>
-      <dl className="review-finance">
-        <div className="review-finance--due">
-          <dt>
-            <CreditCard size={14} aria-hidden="true" /> Required deposit
-          </dt>
-          <dd>{formatPeso(depositRequired)}</dd>
-          <small>
-            {depositLabel.endsWith("%") ? `${depositLabel} of your stay total` : "Fixed deposit"}
-          </small>
-        </div>
-        <div className="review-finance--rest">
-          <dt>
-            <Wallet size={14} aria-hidden="true" /> Remaining balance
-          </dt>
-          <dd>{formatPeso(remainingBalance)}</dd>
-          <small>{remainingNote}</small>
-        </div>
-      </dl>
-    </section>
-  );
+  // Each Change link opens the form at that answer.
+  const rows: [label: string, value: ReactNode, field: string][] = [
+    ["Name", `${firstName} ${lastName}`, "guest-name"],
+    ["Email", email, "guest-email"],
+    ["Mobile", mobile, "guest-mobile"],
+    ["Address", address || "Not provided", "guest-address"],
+    ["Arrival", expectedArrival ? formatArrival(expectedArrival) : "Not known yet", "expected-arrival"],
+    ["Requests", requested.length ? <ul>{requested.map(item => <li key={item}>{item}</li>)}</ul> : "No stay requests selected.", "guest-requests"],
+    ["Note", specialRequests || "No additional request.", "guest-note"],
+  ];
+  return <aside className="bk-details" aria-labelledby="review-guest-heading">
+    <h2 id="review-guest-heading">Your details</h2>
+    <dl>{rows.map(([label, value, field]) => <div key={label}>
+      <dt>{label}</dt><dd>{value}</dd>
+      <dd className="bk-change"><Link href={`${detailsHref}#${field}`} aria-label={`Change ${label.toLowerCase()}`}>Change</Link></dd>
+    </div>)}</dl>
+    <PayLink href={payHref} deposit={deposit} />
+  </aside>;
 }

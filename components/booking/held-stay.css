@@ -108,34 +108,6 @@
 .customer-shell .held-stay .review-stay-footnote { border: 0; margin: 0; padding: 0; }
 .held-stay .review-stay-footnote p { margin: 10px 0 0; }
 .held-stay .review-stay-footnote strong { color: var(--cp-text); }
-.held-stay .review-guest-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-.held-stay .review-guest-titles h2 { font: 600 20px/1.3 var(--font-sans); letter-spacing: -.02em; }
-.held-stay .review-edit-link { margin-left: auto; min-height: 44px; font-size: 14px; font-weight: 550; }
-.held-stay .review-rows { margin-top: 8px; }
-.held-stay .review-row { grid-template-columns: minmax(145px, 30%) minmax(0, 1fr); gap: 14px; padding-block: 16px; }
-.held-stay .review-desc h3 { font-weight: 600; }
-.held-stay .review-desc p, .held-stay .review-field dt { font-size: 13px; font-weight: 450; text-transform: none; letter-spacing: 0; }
-.held-stay .review-field dd.review-email { white-space: normal; overflow-wrap: anywhere; }
-.held-stay .review-values--2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr)); gap: 10px; }
-.held-stay .review-request-surface { min-height: 0; }
-.held-stay .review-card .customer-inline-action { min-height: 44px; font-size: 14px; }
-.held-stay .review-card .booking-amenity-snapshot h3 { font-size: 15px; }
-.held-stay .review-card .booking-amenity-snapshot p { line-height: 1.5; }
-
-.held-stay .review-deposit { border-top: 1px solid var(--cp-line); padding-top: 22px; margin-top: 22px; }
-.held-stay .review-section-heading h2 { font-size: 18px; font-weight: 600; text-transform: none; letter-spacing: -.02em; }
-.held-stay .review-finance { gap: 12px; margin-top: 14px; }
-.customer-shell .held-stay .review-card .review-finance > div { padding: 16px; border-radius: 9px; }
-.customer-shell .held-stay .review-finance dt { font-size: 14px; text-transform: none; letter-spacing: 0; color: var(--cp-text); font-weight: 550; }
-.customer-shell .held-stay .review-finance dd { font-size: 24px; font-weight: 650; white-space: nowrap; text-align: left; }
-.customer-shell .held-stay .review-finance small { font-size: 13px; }
-.held-stay .review-actions { padding: 0; margin-top: 20px; border: 0; }
-.held-stay .review-actions .btn { width: 100%; min-height: 48px; justify-content: center; font-size: 15px; }
-@container (max-width: 540px) {
-  .held-stay .review-finance, .held-stay .review-row, .held-stay .review-values--2 { grid-template-columns: 1fr; }
-  .held-stay .review-row { gap: 10px; }
-  .held-stay .review-desc-icon { display: none; }
-}
 @media (max-height: 820px) {
   .customer-shell .held-stay .review-stay-card { position: static; }
 }

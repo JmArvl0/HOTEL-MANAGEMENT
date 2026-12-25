@@ -1300,15 +1300,16 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    times, passengers — see §7.11). Pre-arrival amenities shown there are Manager-linked live
    inventory (active catalog row + `pre_arrival_requestable` + quantity > 0, revalidated at
    hold creation; quantities never shown to guests), while high floor / early check-in /
-   celebration stay structured service constants — see §7.7. The Review page's back link, breadcrumb, and "Edit details"
-   action link here with `hold=<token>`; the page then prefills the form from that hold (same
+   celebration stay structured service constants — see §7.7. The Review page's back link, breadcrumb, and "Change"
+   links open here with `hold=<token>`; the page then prefills the form from that hold (same
    room/dates/guests, active and unexpired) so entered guest info, expected arrival, preparations,
    and the transportation request survive the round-trip. A stable actor-bound booking-attempt
    key returns the same hold after a lost response. Changed details require a new attempt;
    an explicitly replaced hold is released transactionally. Flow pages share a compact back link
    (`components/booking/booking-page-frame.tsx` + `BackButton`) that pushes deterministically to
    the previous breadcrumb step (never `router.back()`), labelled "Back to <step>".
-4. **Review** (`/booking/review/[token]`) — shows the hold countdown, held stay, required deposit, remaining balance and any transportation request with fare pending.
+   The booking card beside the form shows the typed name, arrival time, breakfast, ride and the page's own estimate; it calculates no new price.
+4. **Review** (`/booking/review/[token]`) — a timeline of what the guest pays and does (deposit today, arrival, remaining balance, check-out), with the hold countdown, the held price details and any transportation request with fare pending. Each Change link opens Guest details at that answer.
 5. **Payment link** (`/booking/payment/[token]`) — Xendit sandbox GCash or Maya with deposit and full-payment options (§7.2.2). The summary and wallet action show the selected amount. New ride requests carry no checkout price.
 6. **Confirmation** (`/booking/confirmation/[id]`) — shows a copyable reference, stay times from the saved operational policy and actual folio amounts. The pending-payment watcher refreshes the page on settlement or review changes. During review, the guest sees guidance to avoid a second payment and the retry controls are hidden. It reads the filed ride and links to the reservation's transportation page. If filing failed, the guest can arrange the ride from that page.
 
@@ -1646,7 +1647,8 @@ automatic issuance fails. The migration is
 in parallel. The visible overview refreshes every 30 seconds, on return to the tab
 and after booking, check-in, payment or checkout. Failed refreshes show a warning
 and retry. The previous priority list stays readable with its primary shortcuts disabled.
-Cards open today's arrivals, today's departures, in-house stays and the available
+The first task in rank order is shown large with its action. Skip moves it to the end in this browser tab only, until its action or rank changes.
+Count buttons open today's arrivals, today's departures, in-house stays and the available
 Room Rack. Overdue departures remain in priorities and outside today's departure count.
 Each reservation has one priority row combining flags, payment, readiness, notes,
 requests and transfer legs. The schedule and priority list open the specific outbound or

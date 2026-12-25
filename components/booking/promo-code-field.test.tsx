@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: null }));
 
 const defaults = { firstName: "Ava", lastName: "Guest", email: "ava@example.invalid", mobile: "+639171234567", address: "Sample address" };
 const summary = { roomType: "King", checkIn: "2026-12-24", checkOut: "2026-12-26", guests: 2, nights: 2, rate: 2500, total: 5000, photos: [],
-  depositDue: { label: "Estimated deposit", amount: 1500 }, remainingBalance: 3500 };
+  deposit: 1500, remainingBalance: 3500 };
 const saving = { code: "SAVE20", offer: "20% off", discount: 1000 };
 let reply: Record<string, { status: number; body: object }>;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -25,7 +25,8 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const show = (props: object = {}) => render(<GuestDetailsForm roomType="King" checkIn="2026-12-24" checkOut="2026-12-26" guests={2} checkInFrom="2:00 PM"
   defaults={defaults} initialArrival="15:00" depositPolicy={DEFAULT_DEPOSIT_POLICY} summary={summary} {...props} />);
-const card = () => screen.getByRole("complementary", { name: "Your stay in the King" });
+const card = () => screen.getByRole("complementary", { name: "Your booking so far" });
+const total = () => within(card()).getByText("Total").nextElementSibling?.textContent;
 const apply = async (code = "save20") => {
   fireEvent.click(screen.getByRole("button", { name: "Have a promo code?" }));
   fireEvent.change(screen.getByLabelText(/^Promo code/), { target: { value: code } });
@@ -48,7 +49,7 @@ describe("promo code on guest details", () => {
 
   it("leaves the price and the request alone without a code", async () => {
     const view = show();
-    expect(within(card()).getByText("₱5,000")).toBeTruthy();
+    expect(total()).toBe("₱5,000");
     submit(view);
     await waitFor(() => expect(holds()).toHaveLength(1));
     expect(holds()[0]).not.toHaveProperty("promoCode");
@@ -62,7 +63,7 @@ describe("promo code on guest details", () => {
     expect(await screen.findByText("Stay at least 3 nights to use this code.")).toBeTruthy();
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(input.value).toBe("SAVE20");
-    expect(within(card()).getByText("₱5,000")).toBeTruthy();
+    expect(total()).toBe("₱5,000");
   });
 
   it("Enter applies the code instead of sending the form", async () => {
@@ -90,7 +91,7 @@ describe("promo code on guest details", () => {
     await screen.findByText("You save", { exact: false });
     submit(view);
     expect(await screen.findByText("This code has been fully used.")).toBeTruthy();
-    expect(within(card()).getByText("₱5,000")).toBeTruthy();
+    expect(total()).toBe("₱5,000");
     expect(push).not.toHaveBeenCalled();
   });
 
@@ -98,7 +99,7 @@ describe("promo code on guest details", () => {
     const view = show({ initialPromo: saving, holdToken: "05fd8571-ff9b-4368-a3a7-1419c953842e" });
     expect(within(card()).getByText("₱4,000")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Remove promo code SAVE20" }));
-    expect(within(card()).getByText("₱5,000")).toBeTruthy();
+    expect(total()).toBe("₱5,000");
     submit(view);
     await waitFor(() => expect(holds()).toHaveLength(1));
     expect(holds()[0]).not.toHaveProperty("promoCode");

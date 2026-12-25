@@ -6,7 +6,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ReviewDepositTiles, ReviewGuestCard, ReviewStayCard } from "./booking-review";
+import { ReviewGuestCard, ReviewStayCard, ReviewTimeline } from "./booking-review";
 import { roomPhotosFor } from "@/lib/room-images";
 import { HoldCountdown } from "./hold-countdown";
 
@@ -29,6 +29,8 @@ const guest = {
   requested: ["Extra towels", "Extra pillows"],
   specialRequests: "aray mooo",
   detailsHref: "/booking/details?hold=token",
+  payHref: "/booking/payment/token",
+  deposit: 2670,
 };
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
@@ -71,37 +73,40 @@ describe("ReviewGuestCard", () => {
     expect(screen.getByText("No additional request.")).toBeTruthy();
     expect(screen.getByText("No stay requests selected.")).toBeTruthy();
   });
-  it("keeps a single Edit details link to the details step", () => {
+  it("opens the form at the answer the guest wants to change", () => {
     render(<ReviewGuestCard {...guest} />);
-    const link = screen.getByRole("link", { name: "Edit details" });
-    expect(link.getAttribute("href")).toContain("/booking/details");
-    expect(link.getAttribute("href")).toContain("hold=token");
+    expect(screen.getByRole("link", { name: "Change arrival" }).getAttribute("href")).toBe("/booking/details?hold=token#expected-arrival");
+    const form = read("components/booking/guest-details-form.tsx");
+    for (const link of screen.getAllByRole("link", { name: /^Change / })) expect(form).toContain(`id="${link.getAttribute("href")!.split("#")[1]}"`);
   });
 });
 
-describe("ReviewDepositTiles + ReviewStayCard passthrough", () => {
-  it("renders the deposit due amount unchanged", () => {
-    render(
-      <ReviewDepositTiles
-        depositRequired={2670}
-        remainingBalance={6230}
-        depositLabel="30%"
-        remainingNote="Due at hotel / check-in according to hotel policy."
-      />,
-    );
-    expect(screen.getByText(byFullText("₱2,670"))).toBeTruthy();
+describe("ReviewTimeline", () => {
+  const plan = { deposit: 2670, depositLabel: "30%", remaining: 6230, remainingDue: "At hotel / check-in according to hotel policy", total: 8900, email: "johnmichael24@gmail.com",
+    checkIn: "2026-09-16", checkOut: "2026-09-17", checkInFrom: "3:00 PM", checkOutBy: "12:00 PM", nights: 1, expectedArrival: "17:00", validIdRequired: true, payHref: "/booking/payment/token" };
+  const steps = () => screen.getAllByRole("listitem").map(item => item.textContent);
+  it("shows what to pay and do, in order, with the amounts it is given", () => {
+    render(<ReviewTimeline {...plan} pickupTime="16:00" />);
+    const [today, arrive, pay, leave] = steps();
+    expect(today).toContain("Pay ₱2,670 to keep your booking");
+    expect(today).toContain("30% of your stay total");
+    expect(screen.getByRole("link", { name: "Pay ₱2,670" }).getAttribute("href")).toBe("/booking/payment/token");
+    expect(arrive).toContain("Wed, Sep 16 5:00 PM");
+    expect(arrive).toContain("Bring a valid government-issued ID.");
+    expect(arrive).toContain("picked up at 4:00 PM");
+    expect(pay).toContain("Pay the other ₱6,230");
+    expect(leave).toContain("1 night, ₱8,900 in total.");
   });
-  it("renders the remaining balance unchanged", () => {
-    render(
-      <ReviewDepositTiles
-        depositRequired={2670}
-        remainingBalance={6230}
-        depositLabel="30%"
-        remainingNote="Due at hotel / check-in according to hotel policy."
-      />,
-    );
-    expect(screen.getByText(byFullText("₱6,230"))).toBeTruthy();
+  it("leaves out what does not apply", () => {
+    render(<ReviewTimeline {...plan} remaining={0} expectedArrival={null} validIdRequired={false} depositLabel="₱2,000" />);
+    expect(steps()).toHaveLength(3);
+    expect(steps()[0]).not.toContain("of your stay total");
+    expect(steps()[1]).toContain("Time to confirm");
+    expect(steps()[1]).not.toContain("ID");
   });
+});
+
+describe("ReviewStayCard passthrough", () => {
   it("renders stay total, nightly rate, dates, guests, and nights unchanged", () => {
     render(
       <ReviewStayCard
@@ -167,7 +172,6 @@ describe("ReviewDepositTiles + ReviewStayCard passthrough", () => {
   });
   it("keeps the review grid responsive without horizontal overflow", () => {
     const css = read("app/guest-booking.css");
-    expect(css).toContain(".review-row");
     expect(css).toContain(".review-stay-card");
     expect(css).toContain("@media(max-width:680px)");
   });
@@ -184,28 +188,6 @@ describe("Review correction contracts (wide premium workspace)", () => {
     const css = read("app/guest-booking.css");
     expect(css).toContain("max-width:1320px");
     expect(css).toContain("grid-template-columns:minmax(0,1fr) 320px");
-  });
-  it("renders the name as a full-width block, never a tiny chip", () => {
-    const { container } = render(<ReviewGuestCard {...guest} />);
-    const box = container.querySelector(".review-info-surface dd");
-    expect(box?.textContent).toBe("Mark Cruz");
-    const css = read("app/guest-booking.css");
-    expect(css).toContain(".review-stage .review-card dl>.review-info-surface{display:block;min-width:0");
-  });
-  it("keeps the email address from breaking mid-word", () => {
-    render(<ReviewGuestCard {...guest} email="johnmichael24@gmail.com" />);
-    const node = screen.getByText("johnmichael24@gmail.com");
-    expect(node.className).toContain("review-email");
-    expect(read("app/guest-booking.css")).toContain(".review-field dd.review-email{min-width:0;white-space:nowrap");
-  });
-  it("styles preparations as comfortable rounded rects, not pills", () => {
-    const css = read("app/guest-booking.css");
-    expect(css).toContain("border-radius:9px");
-    expect(css).not.toContain(".review-chips li{padding:6px 11px");
-  });
-  it("gives the special request a large read-only area", () => {
-    const css = read("app/guest-booking.css");
-    expect(css).toContain("min-height:64px");
   });
   it("sets the stay photo to the approved 150–180px band", () => {
     expect(read("app/guest-booking.css")).toContain(".review-stay-photo{position:relative;height:170px");

@@ -11,3 +11,11 @@ export function formatArrival(value: string): string {
   return new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "UTC" })
     .format(new Date(Date.UTC(2026, 0, 1, Number(value.slice(0, 2)), Number(value.slice(3)))));
 }
+
+/** One-tap arrival times: check-in time and every two hours after it. Takes the shown policy time ("3:00 PM"). */
+export function quickArrivals(checkInFrom: string): string[] {
+  const time = /^(\d{1,2}):(\d{2})\s*([ap])\.?m/i.exec(checkInFrom);
+  if (!time) return [];
+  const first = Number(time[1]) % 12 + (time[3].toLowerCase() === "p" ? 12 : 0);
+  return [0, 2, 4, 6].map(later => first + later).filter(hour => hour < 24).map(hour => `${String(hour).padStart(2, "0")}:${time[2]}`);
+}
