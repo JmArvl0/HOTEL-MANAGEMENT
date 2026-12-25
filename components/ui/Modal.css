@@ -2143,6 +2143,42 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 .modal-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .modal-chips button { min-height: 44px; padding: 0 15px; border: 1px solid var(--modal-control); border-radius: 99px; background: var(--modal-paper); color: var(--modal-ink); font: 500 14px/1.2 var(--font-sans, Inter, system-ui, sans-serif); cursor: pointer; }
 .modal-chips button[aria-pressed="true"] { border-color: var(--modal-ink); background: var(--modal-ink); color: var(--modal-paper); }
+.haven-modal-portal .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.modal-label { margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--modal-ink); }
+.modal-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.modal-tiles[data-columns="1"] { grid-template-columns: minmax(0, 1fr); }
+.modal-tiles legend { padding: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--modal-ink); }
+.modal-tile { position: relative; display: grid; gap: 3px; align-content: center; min-height: 64px; padding: 12px 14px; border: 1px solid var(--modal-control); border-radius: 13px; background: var(--modal-paper); color: var(--modal-ink); cursor: pointer; }
+.modal-tile strong { font-size: 15px; }
+.modal-tile small { font-size: 13px; line-height: 1.4; color: var(--modal-muted); }
+.modal-tile:has(input:checked) { border-color: var(--modal-ink); background: var(--modal-soft); box-shadow: inset 0 0 0 1px var(--modal-ink); }
+.modal-tile:has(input:focus-visible), .modal-action:focus-visible { outline: 2px solid var(--modal-info); outline-offset: 2px; }
+.modal-tile:has(input:disabled) { opacity: .55; cursor: default; }
+.modal-check { display: flex; align-items: flex-start; gap: 12px; min-height: 48px; padding: 12px 14px; border: 1px solid var(--modal-control); border-radius: 12px; font-size: 15px; line-height: 1.45; color: var(--modal-ink); cursor: pointer; }
+.haven-modal-portal .modal-check input { flex: none; width: 20px; min-width: 20px; height: 20px; min-height: 20px; margin: 1px 0 0; accent-color: var(--modal-ink); }
+.modal-check > :last-child:not(input) { margin-left: auto; font-variant-numeric: tabular-nums; }
+.modal-timeline { display: grid; margin: 0; padding: 0; list-style: none; color: var(--modal-ink); }
+.modal-timeline li { position: relative; padding: 0 0 18px 28px; }
+.modal-timeline li:last-child { padding-bottom: 0; }
+.modal-timeline li::before { content: ""; position: absolute; left: 4px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--modal-ink); }
+.modal-timeline li[data-open]::before { background: var(--modal-paper); box-shadow: inset 0 0 0 2px var(--modal-control); }
+.modal-timeline li:not(:last-child)::after { content: ""; position: absolute; left: 9px; top: 20px; bottom: -4px; width: 1px; background: var(--modal-control); }
+.modal-timeline p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 0; font-size: 15px; }
+.modal-timeline p span { font-weight: 600; font-variant-numeric: tabular-nums; }
+.modal-timeline small { display: block; font-size: 14px; line-height: 1.5; color: var(--modal-muted); overflow-wrap: anywhere; }
+.modal-actions { display: grid; gap: 8px; }
+.modal-action { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0; padding: 10px 15px; border: 1px solid var(--modal-control); border-radius: 12px; background: var(--modal-paper); color: var(--modal-ink); font: 600 15px/1.4 var(--font-sans, Inter, system-ui, sans-serif); text-align: left; cursor: pointer; }
+.modal-action small { display: block; font-size: 14px; font-weight: 400; }
+.modal-action svg { flex: none; }
+.modal-action[data-primary] { border-color: var(--modal-ink); background: var(--modal-ink); color: var(--modal-paper); }
+.modal-action:disabled { opacity: .5; cursor: default; }
+@media (hover: hover) { .modal-action:not([data-primary], :disabled):hover, .modal-tile:not(:has(input:disabled)):hover { background: var(--modal-soft); } }
+.modal-change { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin: 0; }
+.modal-change > div { position: relative; padding: 15px; border-radius: 13px; background: var(--modal-soft); color: var(--modal-ink); }
+.modal-change > div:last-child { background: var(--modal-info-soft); }
+.modal-change > div:last-child::before { content: "\2192"; position: absolute; left: -28px; top: 50%; width: 28px; translate: 0 -50%; text-align: center; font-size: 18px; color: var(--modal-ink); }
+.modal-change dt, .modal-change .modal-change-text { font-size: 13px; font-weight: 400; color: var(--modal-muted); }
+.modal-change dd { margin: 0; font-size: 17px; font-weight: 650; overflow-wrap: anywhere; }
 .modal-more { border-top: 1px solid var(--modal-line); font-size: 14px; }
 .modal-more > summary { min-height: 44px; padding: 11px 0; font-weight: 600; cursor: pointer; }
 
@@ -2165,7 +2201,17 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 .modal-aside { display: grid; align-content: start; gap: 18px; padding: 26px 24px; background: #111827; color: #f9fafb; }
 .modal-aside h3 { margin: 0; font-size: 14px; font-weight: 600; color: #c3cad6; }
 .modal-aside .modal-rows { --modal-line: #323c4e; --modal-muted: #c3cad6; font-size: 14px; }
+.modal-aside .modal-rows { --modal-ink: #f9fafb; color: #f9fafb; }
+.modal-aside p { margin: 0; font-size: 14px; line-height: 1.5; color: #c3cad6; }
+.modal-aside .modal-aside-value { font-size: 36px; line-height: 1.08; font-weight: 700; letter-spacing: -.03em; color: #fff; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.modal-aside .modal-aside-value + p { margin-top: -10px; }
+.modal-aside [data-tone="ok"] { color: #6fdcad; }
+.modal-aside [data-tone="warn"] { color: #f5d399; }
 
+@media (max-width: 480px) {
+  .modal-change { grid-template-columns: 1fr; }
+  .modal-change > div:last-child::before { left: 50%; top: -28px; width: auto; height: 28px; translate: -50% 0; rotate: 90deg; }
+}
 @media (max-width: 700px) {
   .haven-modal-portal .dialog[role="dialog"] .modal-header { padding: 18px 16px 12px 18px; }
   .haven-modal-portal .dialog[role="dialog"] .modal-has-aside { overflow: auto; }
