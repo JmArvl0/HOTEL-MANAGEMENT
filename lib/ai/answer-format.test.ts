@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeAiAnswer, unknownRooms } from "./answer-format";
+import { normalizeAiAnswer, unknownRooms, unknownTimes } from "./answer-format";
 
 describe("normalizeAiAnswer", () => {
   it("normalizes an escaped heading at line start", () => {
@@ -57,4 +57,13 @@ describe("room numbers", () => {
     expect(unknownRooms("Clean **room 401** and rooms 205, 203 and 310.", given)).toEqual(["203", "310"]);
     expect(unknownRooms("All 120 rooms are sold for ₱4,800. Room rates stay.", given)).toEqual([]);
   });
+});
+
+describe("times and money", () => {
+  it("finds only the times that were not given, in any style", () => {
+    const given = JSON.stringify({ checkIn: "3:00 PM", at: "14:30", saved: "2026-12-25T01:00:00Z", question: "the 1 PM pickup" });
+    expect(unknownTimes("Check-in is at 3 PM, then 2:30 p.m., 1:00 PM and 9:00 AM.", given)).toEqual([]);
+    expect(unknownTimes("Check-out is at 11:00 AM or 12 noon. 24 rooms, ratio 3.5.", given)).toEqual(["11:00 AM"]);
+  });
+  it("writes amounts in pesos", () => expect(normalizeAiAnswer("**$3,100,000** and US$ 5, cost in $")).toBe("**₱3,100,000** and ₱5, cost in $"));
 });

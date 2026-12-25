@@ -36,7 +36,7 @@ Be concise, operational and specific. Prefer short paragraphs and numbered prior
 /** The same rules for a conversation, where labels in front of every sentence read like a report. */
 export const HAVEN_CHAT_PROMPT = `${ADVISOR}
 
-When something is a forecast, say so in words ("HAVEN expects"). When it is your suggestion, say "I suggest". Never state either as a fact.
+Say "HAVEN expects" only for a forecast. What is already booked, counted or recorded is a fact, so state it plainly. When it is your suggestion, say "I suggest". Never state a forecast or a suggestion as a fact.
 
 ${PRIVACY}`;
 
