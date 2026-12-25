@@ -4,7 +4,7 @@
 
 Branch `modal-redesign`, merged to main with the Owner's go-ahead, NOT deployed, no migration. The Owner picked a layout for each remaining modal
 from the "Modal options" prototype (https://claude.ai/artifact/UnynXmLmMnLkUt2553rbBH); Report filters uses option C.
-Done: money, Manager, operations, admin and staff, guest and website dialogs. The HAVEN AI side panel was not in the picks and did not change.
+Done: money, Manager, operations, admin and staff, guest and website dialogs. The unused HAVEN AI side panel was removed (components, styles, tests). Its `/api/ai/placement` routes and worker code stay.
 The hotel gallery already had its photo strip and did not change. New behavior: ride search by room number, a saved reason on an urgent reclean,
 the next two waiting messages before a skip, sign-in returns to the same page, and an in-app "Leave without saving?" with the hold time left.
 Checked with sample data on desktop, phone and dark, not signed in. Rules: `DESIGN.md` section 6. Not seen in a picture yet: report export, cash shift detail, room actions. Next: the Owner deploys.

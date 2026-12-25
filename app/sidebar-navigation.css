@@ -156,7 +156,6 @@ html:not(.theme-light) .haven-logo-mark img{filter:brightness(0) invert(1)}
 @media(max-width:1000px) {
   .app-shell:has(> .account-sidebar) { display:block; --haven-toast-offset:0px }
   .app-shell .account-sidebar:not([data-mobile]) { display:none }
-  .app-shell:has(> .account-sidebar[data-mobile]) .haven-ai-placement-preview { display:none }
 }
 @media(max-width:900px) {
   .customer-shell:has(> .account-sidebar) { display:block }

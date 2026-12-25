@@ -2509,12 +2509,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   }
 }
 
-/* The assistant's fixed peek sits above the page chrome. A modal is the active
-   focus surface, so hide the peek and its toggle while any shared dialog is open. */
-body:has(.haven-modal-portal .dialog[aria-modal="true"]) .haven-ai-placement-preview {
-  visibility: hidden;
-}
-
 /* Approved Bookings review: one at-a-glance strip, four record tabs, and a
    fixed action bar. Keep these colors on the shared modal ink/white palette. */
 .haven-modal-portal .reservation-detail-modal .modal-content {

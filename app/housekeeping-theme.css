@@ -293,7 +293,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell :is(.empty, .lf-empty, .ops-empty, .nh-empty-state) { color: var(--hk-muted); background: var(--hk-surface); border-radius: var(--hk-round); }
 .app-shell.housekeeping-shell :is(.rack-error, .hms-alert, .lf-feedback.is-error, .form-error, .field-error, .prompt-error) { color: var(--hk-urgent-text); }
 
-.app-shell.housekeeping-shell :is(.modal-content, .modal-body, .modal-footer, .haven-notification-popover, .profile-popover, .saas-cmd, .haven-ai-placement-panel) {
+.app-shell.housekeeping-shell :is(.modal-content, .modal-body, .modal-footer, .haven-notification-popover, .profile-popover, .saas-cmd) {
   color: var(--hk-text);
   background: var(--hk-surface);
   border-color: var(--hk-border);
@@ -321,7 +321,6 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell .modal-close { min-width: 44px; min-height: 44px; border-radius: var(--hk-control); }
 .app-shell.housekeeping-shell :is(.hk-mobile-more, .hk-bottom-nav, .hk-mobile-wordmark) { display: none; }
 .app-shell .hk-mobile-timing { display: none; }
-body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .haven-ai-placement-preview { display: none; }
 .app-shell.housekeeping-shell .room-photo-fallback {
   display: grid;
   place-items: center;
@@ -410,9 +409,7 @@ body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .have
   .app-shell.housekeeping-shell .app-header .hk-header-theme { display: none !important; }
   .app-shell.housekeeping-shell .notification-center .icon-button { width: 44px !important; height: 44px !important; }
   .app-shell.housekeeping-shell .app-header .profile-menu-btn { min-width: 44px; min-height: 44px; }
-  .app-shell.housekeeping-shell .sidebar > nav:not(.hk-mobile-more),
-  .app-shell.housekeeping-shell .haven-ai-placement-peek,
-  .app-shell.housekeeping-shell .haven-ai-placement-preview[data-open="false"] { display: none; }
+  .app-shell.housekeeping-shell .sidebar > nav:not(.hk-mobile-more) { display: none; }
   .app-shell.housekeeping-shell .hk-bottom-nav {
     position: fixed;
     inset-inline: 8px;

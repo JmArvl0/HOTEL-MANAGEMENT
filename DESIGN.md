@@ -656,8 +656,7 @@ the recorded financial, request and room history in
 their respective tabs. The fixed footer keeps Close, cancel and the main
 check-in or checkout decision visible; Reservation tools opens the other
 role-permitted actions above it. Tabs support arrow-key navigation and stack
-the cards on narrow screens. The HAVEN AI peek and toggle hide while a shared
-modal owns focus, so they cannot cover the review.
+the cards on narrow screens.
 
 The Deposit Verification section uses a two-pane review workspace: queue on
 the left, selected payment and proof on the right. Compact metric cards and
@@ -1308,35 +1307,10 @@ mini strip becomes the standard card at 20px gap; report cards go vertical.
 Manual browser checks required: staff dark + light, guest payments + loyalty,
 HAVEN AI skeleton, report print.
 
-## 22. Staff AI drawer and movable toggle
-UPDATE 2026-11-25 - HAVEN AI staff panel behavior. A right-edge toggle sits
-beside a dismissible summary label below the app header and the module's top
-action row when closed. Above 1000px, opening AI collapses the left navigation
-and adds a right layout column, letting module content reflow. Expanding the
-left navigation closes AI. Closing either one leaves the other as it is; an
-already collapsed navigation does not move when AI opens. At 1000px and below,
-both panels use the existing fixed overlay pattern and opening one closes the
-other. The AI panel fills the viewport height on desktop and scrolls its own
-content. The edge toggle moves only vertically by drag or keyboard arrows;
-Home and End reach the allowed limits. It stays below the visible app header
-and above the viewport bottom or visible shell footer, and its per-device
-position returns when space permits after a resize. A toggle nobody has moved
-follows the stylesheet position at every screen size. A drag does not activate
-the button. A deliberate Ask button opens the Gemini question form. The Guest
-concierge and dedicated Manager HAVEN AI page retain their separate
-presentations. Component styles live in
-`components/ai/placement-preview-drawer.css` and are shared by the sample and
-live drawer.
+## 22. Staff AI drawer (removed 2026-12-25)
 
-**HAVEN AI peek (2026-12-01).** The live `haven-ai-placement-peek` uses the
-approved deep-teal header and full-width action bar, a light or theme-aware
-message area, an amber unavailable badge, and a matching integrated tail aimed
-at the existing AI toggle. Role and module sit under the HAVEN AI title;
-guidance status, the actual recommendation, scoped fact count, and analysis time remain visible. Long guidance scrolls inside the
-card while the action stays reachable. The tab itself is unchanged. The live
-card uses only placement GET data; the earlier white-card prototype's sample
-next step is never shown as live guidance. Since 2026-12-23 the card appears
-only when there is a saved recommendation; with none, only the AI tab shows.
+The right-edge drawer, its toggle and its peek card are gone. Staff ask HAVEN AI from the header bar
+(`components/ai/ask-bar.tsx`). The Guest concierge is the only AI side panel.
 
 ## 23. Local recovery of pre-reconciliation staff designs
 

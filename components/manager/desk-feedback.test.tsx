@@ -7,7 +7,6 @@ const seen = vi.hoisted(() => ({ select: (section: string) => { void section; },
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 vi.mock("@/components/ui/account-sidebar", async original => ({ ...await original<object>(), AccountSidebar: ({ onSelect }: { onSelect: typeof seen.select }) => { seen.select = onSelect; return null; } }));
-vi.mock("@/components/ai/ai-drawer-entry", () => ({ default: () => null }));
 vi.mock("@/components/front-desk/past-checkout-panel", () => ({ PastCheckoutPanel: () => null }));
 vi.mock("@/components/front-desk/fused-room-rack-panel", () => ({ default: (props: { refreshVersion: number; onOpenReservation: typeof seen.open; onCheckIn: typeof seen.checkIn }) => {
   seen.version = props.refreshVersion; seen.open = props.onOpenReservation; seen.checkIn = props.onCheckIn; return null;

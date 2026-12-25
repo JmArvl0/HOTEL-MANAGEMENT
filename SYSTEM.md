@@ -3375,24 +3375,8 @@ example defines the AI's overall scope. Each module needs a named purpose,
 source-linked facts, and a next step that leaves decisions and operations with
 authorized staff. The seven-staff-account analysis is
 `docs/ai-placement-by-account.md`. Its 94 mapped staff account/module examples
-inform one right-edge drawer in authorized live modules. On desktop, opening it
-collapses the left navigation and gives the drawer its own layout column, so
-the module reflows into the remaining workspace. Expanding the navigation closes
-the drawer; closing either panel leaves the other in its current state. At
-1000px and below, both panels use the existing overlay pattern, with only one
-open at a time. The toggle and dismissible summary card stay below the app
-header when the drawer is closed. The card has a deep-teal header and action
-bar with a matching small tail pointing toward the unchanged toggle; its
-light or theme-aware body carries the status and detail. It identifies the
-current role and module, displays
-the real guidance state, scoped fact count, and analysis time when supplied,
-and opens the existing drawer without calling Gemini. When the placement GET
-has no stored recommendation, the card states that absence rather than using
-illustrative next-step text. Opening the drawer does not call Gemini.
-The edge toggle can be dragged only vertically (or moved with arrow, Home, and
-End keys); its per-device position is saved and clamped between the visible app
-header and the viewport bottom or a visible shell footer. A drag does not open
-or close the drawer.
+informed a right-edge drawer. Staff use the header bar instead, and the drawer's code was removed on 2026-12-25.
+Its routes and the background worker remain; no page calls the routes.
 `GET /api/ai/placement` validates the
 signed-in role and module, then returns the module purpose, supported
 role-scoped aggregate HAVEN facts, and any saved recommendation. It compares a
@@ -3404,19 +3388,8 @@ and audit path, and server validation of cited fact IDs and numbers. It cannot
 change a hotel record. Some placements have no aggregate fact source yet and
 show unavailability explicitly. `/prototypes/haven-ai-system-preview.html`
 offers the live workspace and the original fictional sample for comparison.
-The live staff drawer keeps the existing shell width, palette, and responsive
-behavior. Its top tabs are Recommendation (default), Why this?, and Ask AI.
-Recommendation leads with the stored guidance state, any actual stored action,
-and a compact path from available HAVEN facts through staff review. Why this?
-shows the scoped facts and their sources; Ask sends a Gemini request only on
-explicit submission. The small disclosure stays at the bottom. The local
-placement code reads only saved results and shows an honest absent, stale, or
-unavailable state; no priority scale or next step is invented when there is no
-result. It refreshes the read-only GET on window focus, and every 60 seconds only
-while the drawer is open. The summary card opens by itself only when there is
-a saved recommendation; otherwise only the AI tab shows.
 The Guest portal keeps its separate concierge, and the Manager HAVEN AI page
-keeps its dedicated workspace without a nested drawer. The existing general
+keeps its dedicated workspace. The existing general
 Ask route permits every staff role with its own tools; the placement route has its
 own seven-role allowlist. A local background recommendation worker and
 service-role-only result/queue SQL draft are staged, but not active in the
@@ -4028,9 +4001,9 @@ answer with tool provenance); `POST /explain` (type ∈ occupancy/housekeeping/i
 — server rebuilds the forecast context); `POST /report-summary` (AI-assisted summary of a hotel
 day's report). These endpoints return tool-specific fallback responses when Gemini is down.
 
-**Staff module assistance** uses separate authorization. No page opens this drawer since 2026-12-24; its code and routes
-remain. The drawer calls
-`GET /api/ai/placement?module=...` for the signed-in role's purpose and available
+**Staff module assistance** uses separate authorization. No page calls these routes since the side
+drawer was removed (2026-12-25).
+`GET /api/ai/placement?module=...` returns the signed-in role's purpose and available
 aggregate facts. This read makes no Gemini request. Each account can make 20 reads
 per hour across modules, counted separately from questions. `POST /api/ai/placement`
 runs only after staff choose Ask, validates the hotel question, and grounds
