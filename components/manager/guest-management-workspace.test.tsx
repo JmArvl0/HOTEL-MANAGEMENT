@@ -55,7 +55,7 @@ it("loads a profile on selection and opens existing reservations only", async ()
   const list = await screen.findByRole("region", { name: "Guest directory" });
   await within(list).findByText("Ana Reyes");
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  fireEvent.click(within(list).getByText("Arriving today"));
+  fireEvent.click(within(list).getByText("Mark Cruz"));
   expect(await screen.findByRole("heading", { name: "Mark Cruz" })).toBeTruthy();
   expect(await screen.findByRole("button", { name: "Edit guest profile" })).toBeTruthy();
   expect(within(screen.getByRole("complementary")).getByText("Silver").getAttribute("data-tier")).toBe("silver");
@@ -188,4 +188,27 @@ it("filters by arrival and room, then shows service requests without another pro
   expect(screen.getByText(/Extra towels/i)).toBeTruthy();
   expect(screen.queryByText("Management only")).toBeNull();
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it.each(["front_desk","manager","owner"] as const)("links assigned rooms and shows requests for the featured stay for %s", role => {
+  const onViewRoom = vi.fn();
+  const selected = { ...profile, stays: [{...profile.stays[0], room_id: "room-201", room_type:"King"}],
+    requests: [{...profile.requests[0],reservation_id:"s1"}, {id:"other",reservation_id:"s2",request:"Other stay"}] };
+  render(<GuestProfileModal role={role} profile={selected} onViewRoom={onViewRoom} close={vi.fn()} refresh={vi.fn()} onViewReservation={vi.fn()} />);
+  clickButton(/Room 201/);
+  expect(onViewRoom).toHaveBeenCalledWith({id:"room-201",number:"201",type:"King"});
+  expect(screen.getByText("Extra towels")).toBeTruthy();
+  expect(screen.queryByText("Other stay")).toBeNull();
+  clickButton("Requests (1)");
+  expect(screen.getByRole("tab",{name:"Requests",selected:true})).toBe(document.activeElement);
+  fireEvent.keyDown(document.activeElement!, {key:"Home"});
+  expect(screen.getByRole("tab",{name:"Overview",selected:true})).toBe(document.activeElement);
+});
+
+it("keeps an unassigned room as text and respects the financial gate", () => {
+  const selected = { ...profile, stays: [{id:"s", status:"checked_in"}] };
+  render(<GuestProfileModal role="front_desk" profile={selected} onViewRoom={vi.fn()} close={vi.fn()} refresh={vi.fn()} onViewReservation={vi.fn()} />);
+  expect(screen.getByText("Room unassigned")).toBeTruthy();
+  expect(screen.queryByRole("button", {name:/Room unassigned/})).toBeNull();
+  expect(screen.queryByText("Outstanding balance")).toBeNull();
 });

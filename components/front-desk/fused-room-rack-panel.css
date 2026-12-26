@@ -27,32 +27,6 @@
 .board-group-breakdown .breakdown-dirty::before{background:var(--fo-dirty)}
 .board-group-breakdown .breakdown-reserved::before{background:var(--fo-reserved)}
 .board-group-breakdown .breakdown-out_of_service::before{background:var(--fo-out_of_service)}
-/* Legacy board-card classes retained for any external references */
-.board-card{display:grid;gap:4px;min-height:120px;padding:12px;text-align:left;border:1px solid var(--dl);border-radius:10px;background:transparent;color:var(--dt);font-family:inherit;cursor:pointer}
-.board-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.board-card-top b{font-size:16px;font-weight:650}
-.board-card-guest{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.board-card-floor{color:var(--dm);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.board-card-range{color:var(--dm);font-size:12px;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.board-card.is-available{background:color-mix(in srgb,#10b981 7%,transparent)}
-.board-card.is-occupied{background:color-mix(in srgb,#3b82f6 9%,transparent)}
-.board-card.is-dirty{background:color-mix(in srgb,#f59e0b 10%,transparent)}
-.board-card.is-out_of_service{background:var(--ds2);opacity:.75}
-.board-card.is-reserved{background:transparent;border-style:dashed}
-.board-card:hover{border-color:var(--dg)}
-.board-card.selected{border-color:var(--dg);box-shadow:0 0 0 1px var(--dg)}
-.board-card:focus-visible{outline:2px solid var(--dg);outline-offset:2px}
-.board-state-available,.board-state-occupied,.board-state-dirty,.board-state-out_of_service,.board-state-reserved{font-size:12px;font-weight:700}
-.app-shell .room-rack .badge.board-state-available{background:color-mix(in srgb,#10b981 16%,transparent);color:#10b981;border-color:transparent}
-.app-shell .room-rack .badge.board-state-occupied{background:color-mix(in srgb,#3b82f6 16%,transparent);color:#3b82f6;border-color:transparent}
-.app-shell .room-rack .badge.board-state-dirty{background:color-mix(in srgb,#f59e0b 20%,transparent);color:#b45309;border-color:transparent}
-.app-shell .room-rack .badge.board-state-reserved{background:transparent;color:var(--dm);border-color:var(--dl)}
-.app-shell .room-rack .badge.board-state-out_of_service{background:color-mix(in srgb,#9aa4b5 18%,transparent);color:#93a0b4;border-color:transparent}
-.theme-light .app-shell .room-rack .badge.board-state-available{color:#047857}
-.theme-light .app-shell .room-rack .badge.board-state-occupied{color:#1d4ed8}
-.theme-light .app-shell .room-rack .badge.board-state-dirty{color:#b45309}
-.theme-light .app-shell .room-rack .badge.board-state-out_of_service{color:#5b6472}
-
 /* ---------- Date range picker ---------- */
 .board-range{position:relative;display:inline-flex}
 .board-range-trigger{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 12px;border:1px solid var(--dl);border-radius:12px;background:transparent;color:var(--dt);font-size:13px;font-weight:600;font-family:inherit;cursor:pointer;white-space:nowrap}
@@ -102,13 +76,6 @@
 .rack-error{display:grid;gap:10px;justify-items:start;padding:16px;border:1px solid var(--dl);border-radius:10px;color:var(--dt);font-size:13px}
 .rack-error button{min-height:36px;padding:8px 14px;border:1px solid var(--dl);border-radius:8px;background:transparent;color:var(--dt);font-size:13px;font-weight:600;cursor:pointer}
 .rack-error button:hover{border-color:var(--dg)}
-.theme-light .room-rack .board-groups,.theme-light .room-rack .ops-panel{background:#fff}
-.theme-light .room-rack .board-group-head{background:#f3f3f3}
-.theme-light .app-shell .workspace:has(.room-management-workspace) { background: #fff; }
-.theme-light .room-management-workspace .board-group-head {
-  border-block-end: 1px solid var(--dl);
-  background: #fff;
-}
 @media(max-width:1100px){.room-rack .board-layout{grid-template-columns:1fr}.room-rack .board-ops{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));position:static;max-height:none;overflow:visible}}
 @media(max-width:640px){.room-rack .board-group-head{align-items:flex-start;flex-direction:column}}
 
@@ -164,7 +131,6 @@
   text-align: left;
   background: color-mix(in srgb, var(--stay) 9%, var(--ds));
   border: 1px solid color-mix(in srgb, var(--stay) 24%, transparent);
-  border-inline-start: 3px solid var(--stay);
   border-radius: 8px;
   color: var(--dt);
   font: 500 14px/1.4 var(--font-sans, sans-serif);
@@ -189,66 +155,6 @@
 .room-rack .room-calendar-unassigned summary{min-height:44px;padding:12px 0;cursor:pointer;font-weight:600}
 .room-rack .room-calendar-unassigned ul{padding:0;list-style:none;margin:0}
 .room-rack .room-calendar-unassigned li{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--dl)}
-
-/* Front Desk triage sits above the rack, so the rooms closest to arrival are visible first. */
-.reservation-workspace .rack-attention {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 18px;
-  padding: 14px 16px;
-  background: var(--st-bg-surface);
-  border: 1px solid var(--st-border-color);
-  box-shadow: none;
-}
-.rack-attention h2 { font-size: .9375rem; letter-spacing: -.015em; margin: 0 0 4px; }
-.rack-attention p { font-size: .8125rem; margin: 0; color: var(--st-text-secondary); }
-.rack-attention-rooms { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: min(100%, 270px); }
-.rack-attention-rooms button {
-  position: relative;
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  min-width: min(100%, 142px);
-  min-height: 48px;
-  padding: 6px 14px 6px 28px;
-  text-align: start;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  color: var(--st-text-primary);
-  background: var(--st-bg-surface-subtle);
-  border: 1px solid var(--st-border-color);
-  border-radius: 9px;
-}
-.rack-attention-rooms strong { font-size: .875rem; font-weight: 650; letter-spacing: -.01em; }
-.rack-attention-rooms span { color: var(--st-text-secondary); font-size: .75rem; }
-.rack-attention-rooms strong::before {
-  content: "";
-  position: absolute;
-  inset-inline-start: 12px;
-  margin-top: .4em;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--st-text-secondary);
-}
-.rack-attention-rooms [data-tone="due"] strong::before { background: var(--ops-warning); }
-.rack-attention-rooms [data-tone="blocked"] strong::before { background: var(--ops-danger); }
-.rack-attention-rooms button:focus-visible { outline: 2px solid var(--st-text-primary); outline-offset: 2px; }
-@media (hover: hover) {
-  .rack-attention-rooms button:hover {
-    background: color-mix(in srgb, var(--st-text-primary) 6%, var(--st-bg-surface));
-    border-color: color-mix(in srgb, var(--st-text-primary) 30%, var(--st-border-color));
-  }
-  .rack-attention-rooms button:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-}
-.rack-attention-rooms button:active { background: color-mix(in srgb, var(--st-text-primary) 10%, var(--st-bg-surface)); }
-@media (prefers-reduced-motion: no-preference) {
-  .rack-attention-rooms button { transition: background-color 130ms ease, border-color 130ms ease; }
-}
-.app-shell .room-management-workspace .rack-attention > .btn { min-height: 44px; }
-
 
 /* Front Office list and calendar share one quiet frame and one row-level action. */
 .front-office-workspace .haven-toolbar-label { display: none; }
@@ -336,7 +242,6 @@
     gap: 4px 16px;
   }
   .app-shell.front-desk-shell .front-office-workspace .board-date-nav { margin: 0; }
-  .app-shell.front-desk-shell .front-office-workspace .rack-attention { padding: 10px 12px; gap: 8px; }
 
   .app-shell.front-desk-shell .room-management-workspace .board-group-head { padding-block: 8px; }
   .app-shell.front-desk-shell .room-management-workspace :is(.board-group-count, .board-group-breakdown) {
@@ -470,7 +375,7 @@
 .room-rack .room-calendar-room:hover { background: var(--ds2); }
 .calendar-restriction {
   display: grid; place-items: center; color: var(--room-red); font-size: 12px; font-weight: 600;
-  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--room-red) 7%, transparent) 0 5px, transparent 5px 10px);
+  background:color-mix(in srgb,var(--room-red) 8%,var(--ds));
 }
 .room-calendar[data-mode=agenda] .room-calendar-scroll { scroll-padding-left: 0; }
 .room-calendar[data-mode=agenda] .room-calendar-track { grid-template-columns: minmax(0,1fr); }
@@ -524,7 +429,6 @@
   .room-rack .room-calendar-scroll { max-height: 72dvh; }
   .room-rack .board-group-breakdown { padding-block: 4px; }
   .room-rack .board-ops[data-compact=true] ul { grid-template-columns: 1fr; }
-  .rack-attention-rooms button { flex: 1 1 135px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .room-popover:popover-open, .room-calendar-scroll { animation: room-show 160ms ease-out; }
@@ -569,7 +473,13 @@
 }
 @media (max-width: 390px) {
   .room-rack .board-date-nav .board-range-trigger svg { display: none; }
-  .room-rack .calendar-toolbar .room-refresh { font-size: 12px; gap: 3px; }
+  .room-rack .calendar-toolbar:has(.board-date-nav) {grid-template-columns:minmax(0,1fr) auto 42px}
+  .room-rack .calendar-toolbar .board-range {grid-column:2/-1}
+  .room-rack .calendar-toolbar [aria-label="Days in calendar"] {grid-column:1/3}
+  .room-rack .calendar-toolbar .room-refresh { min-width:42px;min-height:44px;justify-content:center;border:1px solid var(--dl);border-radius:10px }
+  .room-rack .calendar-toolbar .room-refresh svg {width:16px;height:16px}
+  .room-rack .calendar-toolbar .room-refresh span {display:none}
+  .room-rack .calendar-toolbar [role=group] button[aria-pressed] {padding-inline:7px}
   .room-rack .calendar-step button { min-width: 34px; padding: 0 6px; }
 }
 
@@ -588,7 +498,6 @@
   .room-rack .board-group-head { padding-inline: 0; }
   .room-rack .board-main { column-gap: 8px; }
   .room-rack .room-calendar-unassigned li button { min-height: 44px; }
-  .front-office-workspace .rack-attention-rooms button:not(:first-child) { display: none; }
 }
 @media (max-width: 370px) {
   .room-rack .ops-review summary small { display: block; margin: 4px 0 0; }
@@ -600,16 +509,6 @@
 .room-rack .calendar-context { flex: 1 1 280px; display: grid; gap: 4px; }
 .room-rack .calendar-context strong { color: var(--dt); font-size: 16px; }
 .room-rack .calendar-tools .calendar-context .room-calendar-note { font-size: 14px; color: color-mix(in srgb,var(--dt) 32%,var(--dm)); }
-.room-rack .calendar-tools .front-office-view button {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  min-height: 42px; font-size: 14px; padding-inline: 14px;
-}
-.room-rack .calendar-tools .front-office-view button[aria-pressed=true],
-.room-rack .room-calendar-table thead th[data-selected=true] {
-  background: var(--dt); color: var(--ds); font-weight: 650;
-}
-.room-rack .room-calendar-table thead th[data-selected=true] b { color: inherit; }
-.room-rack .room-calendar-table thead th svg { vertical-align: middle; }
 .room-rack .room-calendar-table thead th,
 .room-rack .room-calendar-room small,
 .room-rack .room-calendar-stay small,
@@ -617,4 +516,120 @@
 @media (max-width: 700px) {
   .room-rack .calendar-tools .front-office-view { width: 100%; }
   .room-rack .calendar-tools .front-office-view button { flex: 1; min-height: 44px; }
+}
+/* Rooms and the shared booking calendar */
+.room-management-workspace { container:room-workspace / inline-size; }
+.rack-turnover button {
+  display:flex; gap:14px 32px; align-items:center; justify-content:space-between;
+  width:100%; padding:19px 24px; background:#132e4d; color:white;
+  border:1px solid #335470; border-radius:16px; cursor:pointer; text-align:left;
+  font:600 15px/1.4 var(--font-sans,sans-serif);
+}
+.rack-turnover button:hover { background:#193a60 }
+.rack-turnover button:focus-visible { outline:3px solid var(--info-fg); outline-offset:3px }
+.rack-turnover button span {display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.rack-turnover .rack-priority-room:has(img) {grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:16px}
+.rack-priority-room img {grid-row:1/3;border-radius:10px;object-fit:cover;width:82px;height:64px}
+@container room-workspace (max-width:570px) {
+  .rack-turnover .rack-priority-room:has(img) {column-gap:10px}
+  .rack-priority-room img {width:54px;height:54px}
+}
+.rack-turnover strong {font-weight:630;font-size:17px;letter-spacing:-.025em}
+.rack-turnover button span:first-child strong {font-size:20px}
+.rack-turnover small,.rack-turnover button span:last-child {display:flex;align-items:center;gap:7px;font-size:14px;color:#d2e3fb}
+.rack-turnover span:first-child small {color:#9aefdb}
+.rack-turnover button span:last-child {flex:none;color:white}
+.rack-status-nav {
+  display:flex; align-items:center; gap:20px; overflow-x:auto; scrollbar-width:thin;
+  border-bottom:1px solid var(--dl); min-width:0; scrollbar-color:var(--dl) transparent;
+}
+.rack-status-nav button {
+  display:inline-flex;align-items:center;flex:none;gap:7px;margin:0;padding:4px 2px;
+  color:var(--st-text-secondary);font:570 14px/1.4 var(--font-sans,sans-serif);
+  background:none;border:0;border-bottom:3px solid transparent;min-height:45px;cursor:pointer;
+}
+.rack-status-nav button[aria-pressed=true],.rack-status-nav button:hover{color:var(--room-blue);border-bottom-color:currentColor}
+.rack-status-nav b {font-size:13px;min-width:22px;border-radius:6px;padding:1px 5px;background:var(--st-bg-surface-subtle);font-weight:650}
+.rack-status-nav span {font-size:13px}
+.rack-status-nav [data-kind=available] svg {color:var(--room-green)}
+.rack-status-nav [data-kind=reserved] svg {color:var(--room-indigo)}
+.rack-status-nav :is([data-kind=attention],[data-kind=dirty]) svg {color:var(--room-amber)}
+.rack-status-nav [data-kind=out_of_service] svg {color:var(--room-red)}
+.rack-status-nav button:focus-visible,.rack-date:focus-visible,.calendar-restriction:focus-visible {outline:2px solid var(--room-blue);outline-offset:-3px}
+.app-shell .room-management-workspace[data-room-view=true] > .page-header {
+  padding:0; margin:0; background:none; border:0; box-shadow:none; gap:10px; align-items:center;
+}
+.room-management-workspace .page-header .room-refresh {
+  display:inline-flex;gap:7px;align-items:center;justify-content:center;min-height:40px;min-width:38px;
+  font:550 14px var(--font-sans,sans-serif);border:0;color:var(--st-text-secondary);background:none;cursor:pointer;
+}
+.app-shell .room-management-workspace .page-header .page-header-title {font-size:clamp(20px,2cqi,26px);letter-spacing:-.04em}
+.app-shell .room-management-workspace .page-header-actions .btn {min-height:40px;font-size:14px}
+@container room-workspace (max-width:850px) {
+  .room-management-workspace .page-header .room-refresh span {display:none}
+  .room-management-workspace .page-header .room-refresh {border:1px solid var(--st-border-color);border-radius:10px}
+}
+@media(max-width:700px) {
+  .app-shell .room-management-workspace[data-room-view=true] > .page-header {align-items:flex-start;text-align:left}
+  .app-shell .room-management-workspace .page-header .page-header-content {text-align:left;width:auto}
+  .app-shell .room-management-workspace .board-main:not(:has(.calendar-toolbar)) > :is(.room-filters-toggle,.haven-data-toolbar.filters-compact) {grid-row:1}
+  .app-shell .room-management-workspace .page-header .page-header-actions {width:100%;gap:8px}
+  .app-shell .room-management-workspace .page-header .page-header-actions .btn {font-size:13px}
+}
+.room-management-workspace .page-header .room-refresh:focus-visible {outline:2px solid var(--st-text-primary);outline-offset:2px}
+.room-management-workspace .page-header .room-refresh svg {width:16px;height:16px}
+
+.room-rack .board-calendar-layout .room-refresh,.room-rack .room-refresh {font-size:13px;color:var(--st-text-secondary);min-height:34px}
+.room-rack .room-calendar-layout .board-groups[data-floor] .board-group {
+  padding-block:12px; border-radius:0; border-bottom:1px solid var(--dl);
+}
+.room-rack .board-groups[data-floor] .board-group-head {border:0; padding:0 0 9px; align-items:center; flex-direction:row}
+.room-rack .board-groups[data-floor] .room-group-toggle {font-size:17px}
+.room-rack .board-groups[data-floor] .room-group-toggle span {display:none}
+@container room-workspace (min-width:1120px){
+  .room-rack .board-groups[data-floor] .board-group{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;align-items:start}
+  .room-rack .board-groups[data-floor] .board-group-head{display:grid;gap:0;padding-top:6px}
+}
+.room-rack .room-calendar {display:grid;grid-template-columns:minmax(0,1fr);background:var(--ds);border:1px solid var(--dl);border-radius:16px}
+.room-rack .calendar-tools{margin:0; padding:15px 18px 6px;gap:10px}
+.room-rack .calendar-context strong{font-size:18px;letter-spacing:-.025em}
+.room-rack .room-calendar .rack-status-nav{padding:0 18px}
+.room-rack .room-calendar-unassigned{margin:10px 14px}
+.room-rack .room-calendar-scroll{border:0;border-radius:0 0 16px 16px;scroll-padding:65px 0 15px 176px;scrollbar-width:thin}
+.room-rack .room-calendar-table thead th{padding:0;background:var(--ds2);border-right:1px solid var(--dl)}
+.room-rack .room-calendar-table thead th:first-child{padding-inline:12px}
+.room-rack .room-calendar-table thead th[data-selected=true],.room-calendar-day.is-selected {background:color-mix(in srgb,var(--room-blue) 9%,var(--ds))}
+.room-rack .rack-date{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-height:52px;width:100%;padding:4px 0;cursor:pointer;color:var(--dt);background:none;border:0;font:540 13px/1.35 var(--font-sans,sans-serif)}
+.room-rack .rack-date:hover {color:var(--room-blue)}
+.room-rack .room-calendar-table thead .rack-date b{font-size:15px;font-weight:650;padding:4px 6px;border-radius:8px}
+.room-rack .room-calendar-table thead .rack-date[aria-pressed=true] b{color:white;background:#2057ce}
+.room-rack .room-calendar-table thead .rack-date[aria-pressed=true]{box-shadow:inset 0 -3px var(--room-blue)}
+.room-calendar-table .room-group-toggle {min-height:34px;font-size:14px}
+.room-rack .room-calendar-room{grid-template-columns:1fr;gap:2px;padding:7px 11px}
+.room-rack .room-calendar-room .room-condition{padding:0;background:none}
+.room-rack .room-calendar-track,.room-rack .room-calendar-day{min-height:60px}
+.room-calendar .calendar-days{padding:10px}
+.room-rack .room-calendar-stay{align-self:center;display:flex;align-items:center;gap:6px;min-height:38px;color:var(--stay);container-type:inline-size}
+.room-calendar-stay svg{flex:none}
+.room-rack .room-calendar-stay span{margin-left:auto}
+@container(max-width:215px){.room-calendar-stay span{display:none}}
+@container(max-width:92px){.room-calendar-stay svg{display:none}}
+.room-calendar[data-mode=agenda] .room-calendar-stay{flex-wrap:wrap}
+.room-calendar .calendar-restriction{
+  min-height:36px;align-self:center;display:flex;justify-content:center;align-items:center;gap:5px;flex-wrap:wrap;text-align:center;
+  margin:4px;border-radius:8px;border:1px solid currentColor;font:600 12.5px var(--font-sans,sans-serif);cursor:pointer;
+}
+.calendar-restriction[data-cleaning=true]{color:var(--room-amber);background:color-mix(in srgb,var(--room-amber) 8%,var(--ds))}
+@media(max-width:700px){
+  .room-rack .calendar-tools,.room-rack .room-calendar .rack-status-nav {padding-inline:10px}
+  .room-rack .room-calendar-scroll {scroll-padding-left:115px}
+  .room-rack .room-calendar-stay {padding:6px;min-height:42px}
+  .room-rack .room-calendar-room {padding:8px}
+  .room-rack .rack-date {flex-direction:column;gap:2px}
+  .rack-status-nav{gap:14px}
+  .rack-turnover button{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:15px}
+  .rack-turnover button span:first-child{grid-column:1/-1}
+  .rack-turnover button span:first-child strong{font-size:17px}
+  .rack-turnover button strong{font-size:15px}
+  .rack-turnover button span:last-child{grid-column:1/-1;justify-self:end}
 }

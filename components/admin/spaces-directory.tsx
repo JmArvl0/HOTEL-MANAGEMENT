@@ -15,12 +15,13 @@ const order = new Intl.Collator(undefined, { numeric: true });
 const choices = (rooms: Space[], key: "type" | "wing" | "floor") =>
   [...new Set(rooms.map(room => String(room[key] ?? "")).filter(Boolean))].sort(order.compare);
 
-export function RoomsView<T extends Space>({ rows, configure, add, refresh, openTypes }: {
+export function RoomsView<T extends Space>({ rows, configure, add, refresh, openTypes, embedded = false, initialType, roomInfo }: {
+  embedded?: boolean; initialType?: string; roomInfo?: (room: T) => React.ReactNode;
   rows: T[]; configure: (room: T) => void; add?: () => void; refresh?: () => void; openTypes?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [type, setType] = useState("");
+  const [type, setType] = useState(() => rows.some(room => room.type === initialType) ? initialType ?? "" : "");
   const [wing, setWing] = useState("");
   const [floor, setFloor] = useState("");
   const { types, wings, floors, inactive } = useMemo(() => ({
@@ -48,7 +49,7 @@ export function RoomsView<T extends Space>({ rows, configure, add, refresh, open
   const clear = () => { setStatus(""); setType(""); setWing(""); setFloor(""); setSearch(""); };
   const options = (all: string, values: string[]) => [{ value:"", label:all }, ...values.map(value => ({ value, label:label(value) }))];
   return <div className="si-workspace hs-directory">
-    <header className="si-title">
+    {!embedded && <><header className="si-title">
       <div><small>Hotel configuration · Physical rooms</small><h1>Haven Spaces</h1></div>
       <div className="si-actions">
         {refresh && <button className="si-button" onClick={refresh}><RefreshCw size={15}/>Refresh</button>}
@@ -61,7 +62,7 @@ export function RoomsView<T extends Space>({ rows, configure, add, refresh, open
       { label:"Administratively inactive", icon:DoorClosed, value:inactive, queue:"inactive", hint:"Outside sellable inventory", tone:inactive ? "attention" : "done" },
       { label:"Room types", icon:BedDouble, value:types.length, hint:"Assigned in this building" },
       { label:"Floors", icon:Layers, value:floors.length, hint:"With rooms on record", tone:"today" },
-    ]}/>
+    ]}/></>}
     <div className="si-box hs-tools">
       <HavenSearchInput value={search} onValueChange={setSearch} label="Search rooms" placeholder="Room, type, wing or designation"/>
       <HavenSelect ariaLabel="Filter by floor" value={floor} onChange={setFloor} options={options("All floors",floors)}/>
@@ -83,10 +84,10 @@ export function RoomsView<T extends Space>({ rows, configure, add, refresh, open
       <div className="hs-rooms">{list.map(room => <article key={room.id} className="si-box hs-room" aria-label={"Room " + room.number}>
         <div className="si-heading"><strong>{String(room.number)}</strong>
           <span data-active={!!room.administratively_active}>{room.administratively_active ? "Active" : "Inactive"}</span></div>
-        <b>{label(room.type)}</b>
+        {roomInfo ? roomInfo(room) : <b>{label(room.type)}</b>}
         {!!room.wing && <small>{label(room.wing)} wing</small>}
         {!!room.administrative_designation && <small>{label(room.administrative_designation)}</small>}
-        {room.deactivation_reason && <small>Retired · {room.deactivation_reason}</small>}
+        {!roomInfo && room.deactivation_reason && <small>Retired · {room.deactivation_reason}</small>}
         <dl><dt>Room status</dt><dd>{label(room.status)}</dd><dt>Housekeeping</dt><dd>{label(room.housekeeping)}</dd></dl>
         <footer>{protectedRoom(room) && <small><LockKeyhole size={14}/>Stay or hold · restricted edits</small>}
           <button className="si-button" aria-label={"Configure room " + room.number} onClick={() => configure(room)}>Configure</button></footer>

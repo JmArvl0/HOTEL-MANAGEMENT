@@ -5,7 +5,9 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, ClipboardCheck, List, LayoutGrid, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, List, LayoutGrid, Rows3, Wrench, CalendarCheck, Sparkles, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { deskTime } from "@/lib/haven-today";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { Modal } from "@/components/ui/Modal";
 import { ModalAction, ModalChips, ModalNote, ModalTiles, SideRoom, SideTicket } from "@/components/ui/modal-parts";
 import { recleanReasons, type RecleanReason } from "@/lib/reclean";
@@ -21,6 +23,8 @@ import type { BookingFilters } from "@/lib/booking-filters";
 import type { Readiness } from "@/lib/hotel-operations";
 import type { BookingDestination } from "@/lib/booking-presentation";
 import RoomBoard, { roomCardStayDates, type BoardAction } from "./room-board";
+import Image from "next/image";
+import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { roomReason } from "./room-presentation";
 import RoomBoardOps from "./room-board-ops";
 import RoomCalendar, { type CalendarSelection } from "./room-calendar";
@@ -184,7 +188,8 @@ export default function FrontOfficeRack({
 }) {
   const canViewRooms = canAccess(role, "rooms");
   const canAssign = canManageReservation(role);
-  const { from, days, setDays, setFrom, shift, goToday, snapshot, loading, error, reload } = useFrontOfficeRack(canViewRooms, workspace === "reservations" ? initialFilters?.calendar : undefined);
+  const [inlineCalendar, setInlineCalendar] = useState(false);
+  const inRoomCalendar = workspace === "rooms" && inlineCalendar;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [calendarSelection, setCalendarSelection] = useState<CalendarSelection>(initialFilters?.calendar?.selection ?? {});
   const [query, setQuery] = useState(initialFilters?.query ?? "");
@@ -192,10 +197,12 @@ export default function FrontOfficeRack({
   const [statusFilter, setStatusFilter] = useState<string>(initialRoomStatus ?? initialFilters?.status ?? "all");
   const [floorFilter, setFloorFilter] = useState(initialFilters?.floor ?? "all");
   const [cardLayout, setCardLayout] = useState(() => {
-    try { return localStorage.getItem(DENSITY) === "large" ? "large" : "compact"; }
-    catch { return "compact"; }
+    try { return localStorage.getItem(DENSITY) === "compact" ? "compact" : "large"; }
+    catch { return "large"; }
   });
   function changeLayout(value: string) {
+    setInlineCalendar(value === "calendar");
+    if (value === "calendar") return;
     setCardLayout(value);
     try { localStorage.setItem(DENSITY, value); } catch { /* Keep it for this visit. */ }
   }
@@ -220,6 +227,7 @@ export default function FrontOfficeRack({
   const [assignError, setAssignError] = useState("");
   const [dispatchRoom, setDispatchRoom] = useState<RackRoom | null>(null);
   const [recleanReason, setRecleanReason] = useState<RecleanReason>("Whole room");
+  const [failedPhoto, setFailedPhoto] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   // Toast-first feedback: parent wires the shared stack; the inline line is
@@ -229,16 +237,23 @@ export default function FrontOfficeRack({
     else setNotice(message);
   };
 
-  const reservations = useMemo(() => snapshot?.reservations ?? [], [snapshot]);
   const today = useMemo(
     () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date()),
     []
   );
   // Changing the date range must not move today's room conditions or action targets.
-  const separateWindow = canViewRooms && workspace === "reservations" && (from !== today || days !== 7);
-  const { snapshot: currentSnapshot, error: currentError, reload: reloadCurrent, loading: loadingCurrent } = useFrontOfficeRack(separateWindow);
-  const operational = separateWindow ? currentSnapshot : snapshot;
+  const primary = useFrontOfficeRack(canViewRooms, workspace === "reservations" ? initialFilters?.calendar : undefined);
+  const bookingHistoryWindow = workspace === "reservations" && (primary.from !== today || primary.days !== 7);
+  const separateWindow = canViewRooms && (bookingHistoryWindow || inRoomCalendar);
+  // The rooms workspace always keeps its operational rack. Browsing other nights
+  // must never change the candidates, blockers or actions for today.
+  const [defaultSchedule] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 700px)").matches
+    ? { from: addDays(today, -1), days: 3 } : { from: addDays(today, -2), days: 7 });
+  const secondary = useFrontOfficeRack(separateWindow, workspace === "rooms" ? initialFilters?.calendar ?? defaultSchedule : undefined);
+  const { from, days, setDays, setFrom, shift, goToday, snapshot, loading, error, reload } = inRoomCalendar ? secondary : primary;
+  const { snapshot: operational, error: currentError, reload: reloadCurrent, loading: loadingCurrent } = bookingHistoryWindow ? secondary : primary;
   const currentMissing = separateWindow && !operational;
+  const reservations = useMemo(() => snapshot?.reservations ?? [], [snapshot]);
   const rooms = useMemo(() => operational?.rooms ?? [], [operational]);
   const blockedIds = useMemo(() => new Set(operational?.blockedRoomIds ?? []), [operational]);
   const previousVersion = useRef(refreshVersion);
@@ -297,10 +312,10 @@ export default function FrontOfficeRack({
 
   function retryHistory() { setHistoryLoading(true); setHistoryVersion(v => v + 1); }
 
-  const queue = useMemo(() => unassignedArrivals(reservations), [reservations]);
+  const queue = useMemo(() => unassignedArrivals(operational?.reservations ?? []), [operational]);
   const types = useMemo(() => [...new Set(rooms.map((r) => r.type))], [rooms]);
   const floors = useMemo(() => [...new Set(rooms.map((r) => String(r.floor ?? "—")))], [rooms]);
-  const calendarView = workspace === "reservations" && view === "board";
+  const calendarView = inRoomCalendar || (workspace === "reservations" && view === "board");
   const historyAvailable = history !== null && !historyError;
   const dailyRows = historyAvailable ? history.daily : [];
   // One hotel-day snapshot drives both the cards and the unfiltered queue counts.
@@ -337,7 +352,7 @@ export default function FrontOfficeRack({
     const reason = roomReason(room, blocked) || (due && entry?.state === "occupied" ? "Guest still in house" : "");
     if (!reason) return [];
     const tone = due ? "due" : blocked || entry?.state === "out_of_service" ? "blocked" : "pending";
-    return [{ room, reason, due, tone, date: arrival?.check_in ?? "9999-12-31" }];
+    return [{ room, reason, due, tone, date: (arrival?.check_in ?? "9999-12-31") + (arrival?.expected_arrival || "99:99") }];
   }).sort((a, b) => a.date.localeCompare(b.date) || a.room.number.localeCompare(b.room.number, undefined, { numeric: true })),
   [blockedIds, rooms, states, today]);
   const attentionIds = useMemo(() => new Set(roomAttention.map(entry => entry.room.id)), [roomAttention]);
@@ -379,8 +394,8 @@ export default function FrontOfficeRack({
     }
     return byType;
   }, [queue, canAssign, workspace]);
-  const allocations = useMemo(() => candidates.size ? calendarBars(reservations, from, days, snapshot?.assignments) : null,
-    [candidates, reservations, from, days, snapshot?.assignments]);
+  const allocations = useMemo(() => candidates.size && operational ? calendarBars(operational.reservations, operational.from, operational.days, operational.assignments) : null,
+    [candidates, operational]);
   function compatible(room: RackRoom) {
     if (states.get(room.id)?.state !== "available" || blockedIds.has(room.id)) return [];
     const waiting = candidates.get(room.type) ?? [];
@@ -416,14 +431,6 @@ export default function FrontOfficeRack({
     else onOpenReservation(row.id);
   }
   function selectQueue(target: string) {
-    if (workspace === "rooms") {
-      setQuery("");
-      setTypeFilter("all");
-      setFloorFilter("all");
-      setStatusFilter(({ ready: "available", occupied: "occupied", cleaning: "dirty" } as Record<string, string>)[target] ?? "all");
-      setView("board");
-      return;
-    }
     if (target === "ready") {
       if (workspace === "reservations" && onNavigateRooms) { onNavigateRooms(); return; }
       setTypeFilter("all"); setFloorFilter("all"); setStatusFilter("available"); setView("board");
@@ -464,7 +471,8 @@ export default function FrontOfficeRack({
       if (!res.ok) throw new Error(body.error ?? "Unable to assign room.");
       setArrivalPick(null);
       setActiveRoom(null);
-      await reload();
+      await reloadCurrent();
+      if (inRoomCalendar) await reload();
       setHistoryVersion(v => v + 1);
       onCheckIn(reservation.id);
     } catch (cause) {
@@ -487,7 +495,8 @@ export default function FrontOfficeRack({
       setActiveRoom(null);
       say(body.data?.created === false ? `Room ${room.number} already has a cleaning task.` : body.data?.reasonSaved === false ? `Reclean dispatched for room ${room.number}. The reason was not saved, so tell Housekeeping.`
         : `Reclean dispatched for room ${room.number}.`, body.data?.reasonSaved === false ? "warning" : "success");
-      await reload();
+      await reloadCurrent();
+      if (inRoomCalendar) await reload();
     } catch (cause) {
       say(userMessage(cause, "Unable to dispatch housekeeping."), "error");
     } finally {
@@ -535,10 +544,21 @@ export default function FrontOfficeRack({
     setActiveRoom(room);
   }
 
-  if (canViewRooms && loading && !snapshot) return <div className="rack-skeleton" role="status" aria-label="Loading room rack"><HavenSkeleton radius={8} /><HavenSkeleton radius={8} /><HavenSkeleton radius={8} width="60%" /></div>;
-  if (canViewRooms && error && !snapshot) return <div className="rack-error" role="alert"><p>{error}</p><button type="button" onClick={() => void reload()}>Retry</button></div>;
+  if (canViewRooms && !inRoomCalendar && loading && !snapshot) return <div className="rack-skeleton" role="status" aria-label="Loading room rack"><HavenSkeleton radius={8} /><HavenSkeleton radius={8} /><HavenSkeleton radius={8} width="60%" /></div>;
+  if (canViewRooms && !inRoomCalendar && error && !snapshot) return <div className="rack-error" role="alert"><p>{error}</p><button type="button" onClick={() => void reload()}>Retry</button></div>;
 
-  const attentionCount = roomAttention.filter(entry => entry.due).length;
+  const refreshButton = <button type="button" className="room-refresh" aria-label="Refresh room data" title="Refresh room data" disabled={loading}
+              onClick={() => { void reload(); if (separateWindow) void reloadCurrent(); if (workspace === "reservations") retryHistory(); }}>
+              <RefreshCw size={14} aria-hidden="true" /><span>{loading ? "Refreshing…" : error ? "Refresh failed" : snapshot?.fetchedAt ?
+                `Updated ${new Date(snapshot.fetchedAt).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}` : "Refresh"}</span>
+            </button>;
+  const visibleIds = new Set(visibleRooms.map(room => room.id));
+  const dueRooms = roomAttention.filter(entry => entry.due && visibleIds.has(entry.room.id));
+  const attentionCount = dueRooms.length;
+  const layout = inRoomCalendar ? "calendar" : cardLayout;
+  const lead = dueRooms[0];
+  const photo = lead?.room.room_type_photo_url;
+  const arrivalDue = lead && states.get(lead.room.id)?.next;
   const switchView = () => onSwitchView?.({
     query, floor: floorFilter, type: typeFilter, status: statusFilter === "attention" ? "all" : statusFilter,
     calendar: calendarView ? { from, days, selection: calendarSelection } : initialFilters?.calendar,
@@ -546,15 +566,20 @@ export default function FrontOfficeRack({
 
   return (
     <div data-booking-list={view !== "board"} data-room-view={view === "board"} className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
-      <PageHeader variant="default" title={workspace === "rooms" ? "Room Management" : workspace === "reservations" ? "Bookings" : "Room Bookings"} subtitle={workspace === "combined" ? "Prepare arrivals, manage in-house stays, and review departures." : undefined} actions={(workspace === "reservations" || onScan || onNewReservation || onWalkIn || onManageRooms) && <>
-            {workspace === "reservations" && canViewRooms && <div className="front-office-view" role="group" aria-label="Bookings view">
+      <PageHeader variant="default" title={workspace === "rooms" ? "Room Management" : workspace === "reservations" ? "Bookings" : "Room Bookings"} subtitle={workspace === "combined" ? "Prepare arrivals, manage in-house stays, and review departures." : undefined} actions={(workspace !== "combined" || onScan || onNewReservation || onWalkIn || onManageRooms) && <>
+            {workspace === "reservations" && canViewRooms && <SlidingRail active={view} role="group" aria-label="Bookings view">
               <button type="button" aria-pressed={view !== "board"} onClick={() => setView(tab)}><List size={17} aria-hidden="true" /> List</button>
               <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><CalendarDays size={16} aria-hidden="true" /> Calendar</button>
-            </div>}
-            {onSwitchView && canViewRooms && (calendarView || workspace === "rooms") &&
+            </SlidingRail>}
+            {workspace === "rooms" && !calendarView && canViewRooms && refreshButton}
+            {workspace === "rooms" && canViewRooms && <SlidingRail data-icons active={layout} role="group" aria-label="Room view">
+              {([["large", "Detailed", LayoutGrid], ["compact", "Compact", Rows3], ["calendar", "Calendar", CalendarDays]] as const).map(([key, label, Icon]) =>
+                <button key={key} type="button" aria-label={label} title={label} aria-pressed={layout === key} onClick={() => changeLayout(key)}><Icon size={18} aria-hidden="true" /></button>)}
+            </SlidingRail>}
+            {onSwitchView && canViewRooms && calendarView &&
               <button type="button" className="btn btn-soft" onClick={switchView}>
-                {calendarView ? <LayoutGrid size={16} aria-hidden="true" /> : <CalendarDays size={16} aria-hidden="true" />}
-                {calendarView ? "Room Rack" : "Room Calendar"}
+                {inRoomCalendar ? <CalendarDays size={16} aria-hidden="true" /> : <LayoutGrid size={16} aria-hidden="true" />}
+                {inRoomCalendar ? "Bookings" : "Room Rack"}
               </button>}
             {workspace === "rooms" && onManageRooms && <button type="button" className="btn btn-soft" onClick={onManageRooms}>Manage rooms</button>}
             {onOpenOversight && role === "manager" && <button type="button" className="btn btn-soft" onClick={onOpenOversight}>Manager oversight</button>}
@@ -571,18 +596,10 @@ export default function FrontOfficeRack({
             )}
           </>} />
 
-      <ModuleSummaryCards
+      {workspace !== "rooms" && <ModuleSummaryCards
         layout="workload" ariaLabel="Front office summary"
-        activeQueue={workspace === "rooms" ? ({ available: "ready", dirty: "cleaning", occupied: "occupied" } as Record<string, string>)[statusFilter] : view === "board" ? statusFilter === "available" ? "ready" : undefined : tab}
-        onSelect={selectQueue}
-        cards={workspace === "rooms"
-          ? [
-              { label: "Total rooms", value: operational ? rooms.length : "—", queue: "total", hint: rackHint(`${roomAttention.length} needing attention`), tone: "active", icon: BedDouble },
-              { label: "Occupied", value: operational ? counts.occupied : "—", hint: rackHint(`${counts.departures} due out today`), tone: "today", icon: Users, queue: "occupied" },
-              { label: "Ready", value: operational ? counts.available : "—", hint: rackHint("Clean and available to assign"), tone: "done", icon: DoorOpen, queue: "ready" },
-              { label: "Cleaning", value: operational ? counts.dirty : "—", hint: rackHint(counts.cleaningDue ? `${counts.cleaningDue} with arrivals due` : "Awaiting turnover"), tone: "attention", icon: ClipboardCheck, queue: "cleaning" },
-            ]
-          : [
+        activeQueue={view === "board" ? statusFilter === "available" ? "ready" : undefined : tab}
+        onSelect={selectQueue} cards={[
               { label: "Arrivals today", value: historyAvailable ? daily.counts.arrivals : "—", hint: dailyHint(daily.counts.arrivals ? `${daily.unassigned} without a room` : "No arrivals pending"), tone: "today", icon: CalendarDays, queue: "arrivals" },
               { label: "Departures today", value: historyAvailable ? daily.counts.departures : "—", hint: dailyHint(daily.withBalance ? `${daily.withBalance} with balance due` : "Due to check out"), tone: "today", icon: LogOut, queue: "departures" },
               { label: "In-house", value: historyAvailable ? daily.counts.in_house : "—", hint: dailyHint(daily.overdue ? `${daily.overdue} past checkout date` : "Current stays"), tone: "active", icon: BedDouble, queue: "in_house" },
@@ -590,40 +607,31 @@ export default function FrontOfficeRack({
                 ? { label: "Rooms ready", value: operational ? counts.available : "—", hint: rackHint(`${counts.dirty} awaiting turnover`), tone: "done", icon: DoorOpen, queue: "ready" }
                 : { label: "Closed", value: historyAvailable ? history.counts.closed ?? "—" : "—", hint: "Completed, cancelled and no-show", tone: "done", icon: CalendarDays, queue: "closed" },
             ]}
-      />
+      />}
 
-      {workspace === "rooms" && roomAttention.length > 0 && <section className="data-panel rack-attention" aria-label="Rooms needing attention">
-        <div>
-          <h2>Rooms needing attention</h2>
-          <p>{attentionCount ? `${attentionCount} ${attentionCount === 1 ? "arrival" : "arrivals"} due` : "No arrivals due in these rooms"}</p>
-        </div>
-        <div className="rack-attention-rooms">
-          {roomAttention.slice(0, 3).map(({ room, reason, due, tone }) => (
-            <button type="button" key={room.id} data-tone={tone} aria-haspopup="dialog" onClick={() => openRoom(room)}>
-              <strong>Room {room.number}</strong>{" "}
-              <span>{reason}{due ? " · Arrival due" : ""}</span>
-            </button>
-          ))}
-        </div>
-        <button type="button" className="btn btn-soft" aria-pressed={statusFilter === "attention"} onClick={() => {
-          setStatusFilter(statusFilter === "attention" ? "all" : "attention");
-          setFloorFilter("all");
-          setTypeFilter("all");
-          setQuery("");
-        }}>
-          {statusFilter === "attention" ? "Show all rooms" : `Show ${roomAttention.length} ${roomAttention.length === 1 ? "room" : "rooms"}`}
-        </button>
-      </section>}
+      {workspace === "rooms" && !calendarView && cardLayout === "large" && lead && arrivalDue &&
+        <section className="rack-turnover" aria-label="Rooms needing attention">
+          <button type="button" aria-haspopup="dialog" data-tone={lead.tone} onClick={() => openRoom(lead.room)}>
+            <span className="rack-priority-room">
+              {photo && photo !== failedPhoto && <Image src={photo} width={82} height={64} alt="" unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={() => setFailedPhoto(photo)} />}
+              <small><Sparkles size={15} aria-hidden="true" /> {attentionCount} {attentionCount === 1 ? "arrival" : "arrivals"} due</small>
+              <strong>Room {lead.room.number} · {arrivalDue.guest_name || arrivalDue.confirmation_number || "Arrival"}</strong>
+            </span>
+            <span><small>Condition now</small><strong>{lead.reason}</strong></span>
+            <span><small>Check-in</small><strong>{arrivalDue.check_in.slice(0, 10) === today ? "Today" : fullDay(arrivalDue.check_in.slice(0, 10))}{/^\d{2}:\d{2}/.test(arrivalDue.expected_arrival ?? "") ? " · " + deskTime(String(arrivalDue.expected_arrival)) : ""}</strong></span>
+            <span>View room <ChevronRight size={17} aria-hidden="true" /></span>
+          </button>
+        </section>}
     <section aria-label={workspace === "rooms" ? "Room management" : canViewRooms ? "Room reservations" : "Booking list and filters"} className="data-panel room-rack">
       {workspace === "combined" && <div className="board-viewtabs" role="group" aria-label="Room bookings views">
         <button type="button" className={view === "board" ? "active" : ""} aria-pressed={view === "board"} onClick={() => setView("board")}>Board</button>
         <button type="button" className={view !== "board" ? "active" : ""} aria-pressed={view !== "board"} onClick={() => { setView("all"); setTab("all"); }}>Booking List</button>
       </div>}
       {notice && !notify && <p role="status" className="rack-notice">{notice}</p>}
-      {error && snapshot && <div role="alert" className="rack-notice">{error} Displayed room data may be out of date. <button type="button" className="btn btn-soft" onClick={() => void reload()}>Retry room board</button></div>}
+      {error && (snapshot || inRoomCalendar) && <div role="alert" className="rack-notice">{error} {snapshot && "Displayed room data may be out of date."} <button type="button" className="btn btn-soft" onClick={() => void reload()}>Retry room board</button></div>}
       <div className={`board-layout${view === "board" ? " room-calendar-layout" : ""}`}>
         <div className="board-main" data-filters-open={filtersOpen}>
-          {view === "board" && <div className="calendar-toolbar">
+          {view === "board" && (calendarView || workspace !== "rooms") && <div className="calendar-toolbar">
             {calendarView ? <div className="board-date-nav" role="group" aria-label="Calendar date navigation">
               <div className="calendar-step">
                 <button type="button" className="board-nav-btn" onClick={() => shift(-days)} aria-label="Previous dates"><ChevronLeft size={16} /></button>
@@ -631,18 +639,14 @@ export default function FrontOfficeRack({
                 <button type="button" className="board-nav-btn" onClick={() => shift(days)} aria-label="Next dates"><ChevronRight size={16} /></button>
               </div>
               <BoardDateRange from={from} days={days} notify={message => say(message, "warning")} onRange={(nextFrom, nextDays) => { setFrom(nextFrom); setDays(nextDays); }} />
-              <div className="front-office-view" role="group" aria-label="Days in calendar">
+              <SlidingRail active={String(days)} role="group" aria-label="Days in calendar">
                 {[3, 7, 14].map(n => <button key={n} type="button" aria-pressed={days === n} onClick={() => setDays(n)}>{n} days</button>)}
-              </div>
+              </SlidingRail>
             </div> : <div className="front-office-view" role="group" aria-label="Room card layout">
               <button type="button" aria-pressed={cardLayout === "compact"} onClick={() => changeLayout("compact")}><LayoutGrid size={15} aria-hidden="true" />Compact</button>
               <button type="button" aria-pressed={cardLayout === "large"} onClick={() => changeLayout("large")}><List size={16} aria-hidden="true" />Detailed</button>
             </div>}
-            <button type="button" className="room-refresh" aria-label="Refresh room data" disabled={loading}
-              onClick={() => { void reload(); if (separateWindow) void reloadCurrent(); if (calendarView) retryHistory(); }}>
-              <RefreshCw size={14} aria-hidden="true" />{loading ? "Refreshing…" : error ? "Refresh failed" : snapshot?.fetchedAt ?
-                `Updated ${new Date(snapshot.fetchedAt).toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}` : "Refresh"}
-            </button>
+            {refreshButton}
           </div>}
           {view === "board" && <button type="button" className="room-filters-toggle" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
             Filters{[typeFilter, floorFilter, statusFilter].some(value => value !== "all") ? " · Active" : ""}
@@ -651,10 +655,10 @@ export default function FrontOfficeRack({
             label={calendarView ? "Booking search and filters" : "Room search and filters"}
             filtersLayout="compact"
             search={<HavenSearchInput value={query} onValueChange={setQuery}
-              label={calendarView ? "Search bookings" : "Search rooms"} placeholder="Room, guest or reference" />}
+              label={calendarView && workspace === "reservations" ? "Search bookings" : "Search rooms"} placeholder="Room, guest or reference" />}
             advancedFilters={<>
                 <div className="haven-filter"><HavenSelect value={typeFilter} onChange={setTypeFilter} ariaLabel="Filter by room type" options={[{ value: "all", label: "All room types" }, ...types.map(t => ({ value: t, label: t }))]} /></div>
-                <div className="haven-filter"><HavenSelect value={statusFilter} onChange={setStatusFilter} ariaLabel="Filter by room status" options={[{ value: "all", label: "All statuses" }, ...(workspace === "rooms" ? [{ value: "attention", label: "Needs attention" }] : []), { value: "available", label: "Ready" }, { value: "occupied", label: "Occupied" }, { value: "dirty", label: "Turnover due" }, { value: "reserved", label: "Reserved" }, { value: "out_of_service", label: "Out of service" }]} /></div>
+                {(workspace !== "rooms" || calendarView) && <div className="haven-filter"><HavenSelect value={statusFilter} onChange={setStatusFilter} ariaLabel="Filter by room status" options={[{ value: "all", label: "All statuses" }, ...(workspace === "rooms" ? [{ value: "attention", label: "Needs attention" }] : []), { value: "available", label: "Ready" }, { value: "occupied", label: "Occupied" }, { value: "dirty", label: "Turnover due" }, { value: "reserved", label: "Reserved" }, { value: "out_of_service", label: "Out of service" }]} /></div>}
                 <div className="haven-filter"><HavenSelect value={floorFilter} onChange={setFloorFilter} ariaLabel="Filter by floor" options={[{ value: "all", label: "All floors" }, ...floors.map(f => ({ value: f, label: `Floor ${f}` }))]} /></div>
             </>}
             onClearFilters={() => { setQuery(""); setTypeFilter("all"); setStatusFilter("all"); setFloorFilter("all"); }}
@@ -670,12 +674,26 @@ export default function FrontOfficeRack({
             note={isDailyQueue(tab) && workspace === "reservations" ? "Hotel day · All stay dates"
               : scope === "history" ? "Full booking history · All dates" : `${fullDay(from)} – ${fullDay(addDays(from, days - 1))} · Overlapping stays`}
           />}
+          {workspace === "rooms" && !calendarView && <div className="rack-status-nav" role="group" aria-label="Front office summary">
+            {([
+              ["all", "All rooms", rooms.length, BedDouble], ["available", "Ready", counts.available, DoorOpen],
+              ["occupied", "Occupied", counts.occupied, Users], ["reserved", "Reserved", counts.reserved, CalendarCheck],
+              ["dirty", "Cleaning", counts.dirty, Sparkles], ["out_of_service", "Out of service", counts.out_of_service, Wrench],
+              ["attention", "Needs attention", roomAttention.length, AlertCircle],
+            ] as const).map(([key, label, amount, Icon]) => <button key={key} type="button" data-kind={key}
+              aria-pressed={statusFilter === key} onClick={() => setStatusFilter(statusFilter === key ? "all" : key)}>
+              <Icon size={16} aria-hidden="true" />{label}<b>{amount}</b>
+              {key === "occupied" && counts.departures > 0 && <span> · {counts.departures} due out</span>}
+              {key === "dirty" && counts.cleaningDue > 0 && <span> · {counts.cleaningDue} due in</span>}
+            </button>)}
+          </div>}
           {separateWindow && currentError && <div role="alert" className="rack-notice">
             Current room conditions {currentMissing ? "unavailable" : "may be outdated"}. <button type="button" className="btn btn-soft" onClick={() => void reloadCurrent()}>Retry current rooms</button>
           </div>}
-          {calendarView && <RoomBoardOps compact reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenReservation} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
-          {view === "board" ? workspace === "reservations" ? (snapshot?.from !== from || snapshot?.days !== days || currentMissing) ? <p role="status">{loading || loadingCurrent && currentMissing ? "Loading assignments for selected dates…" : "Booking allocations unavailable for selected dates. Retry the calendar."}</p> : <RoomCalendar states={states} rooms={visibleRooms} reservations={reservations} assignments={snapshot?.assignments} from={from} days={days} today={today} blockedRoomIds={blockedIds} selection={calendarSelection} onSelection={setCalendarSelection} onSelectRoom={openRoom} onOpenReservation={onOpenReservation} /> : (
+          {workspace === "reservations" && calendarView && <RoomBoardOps compact reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenReservation} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
+          {view === "board" ? calendarView ? (snapshot?.from !== from || snapshot?.days !== days || currentMissing) ? <p role="status">{loading || loadingCurrent && currentMissing ? "Loading assignments for selected dates…" : "Booking allocations unavailable for selected dates. Retry the calendar."}</p> : <RoomCalendar byFloor={workspace === "rooms"} states={states} rooms={visibleRooms} reservations={reservations} assignments={snapshot?.assignments} from={from} days={days} today={today} blockedRoomIds={blockedIds} selection={calendarSelection} onSelection={setCalendarSelection} onSelectRoom={openRoom} onOpenReservation={onOpenReservation} /> : (
             <RoomBoard
+              byFloor={workspace === "rooms"}
               rooms={visibleRooms}
               entries={states}
               today={today}
@@ -704,7 +722,7 @@ export default function FrontOfficeRack({
         </div>
         {view === "board" && workspace === "combined" && canViewRooms && <RoomBoardOps reservations={dailyRows} rooms={rooms} blockedRoomIds={blockedIds} today={today} onOpenFolio={onOpenFolio} onCheckIn={canAssign ? onCheckIn : undefined} error={historyError} loading={historyLoading} onRetry={retryHistory} />}
       </div>
-      {activeRoom && <Modal isOpen size="sm" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}
+      {activeRoom && <Modal isOpen className="room-task-dialog" size="sm" title={`Room ${activeRoom.number}`} onClose={() => setActiveRoom(null)}
         aside={<><h3>The room now</h3><SideRoom top={`Floor ${activeRoom.floor ?? "—"}`} room={activeRoom.number} line={activeRoom.type} status={roomReason(activeRoom, blockedIds.has(activeRoom.id)) || activeRoom.housekeeping} /></>}>
         <div className="modal-stack">
           <div className="modal-actions">{roomActions(activeRoom).sort((a, b) => Number(!!b.primary) - Number(!!a.primary)).map((action, index) =>
@@ -712,7 +730,7 @@ export default function FrontOfficeRack({
         </div>
       </Modal>}
 
-      {arrivalPick && <Modal isOpen portal title={`Who goes in room ${arrivalPick.number}?`}
+      {arrivalPick && <Modal isOpen className="room-task-dialog" portal title={`Who goes in room ${arrivalPick.number}?`}
         description={`${arrivalPick.type} · Floor ${arrivalPick.floor ?? "—"}. Only arrivals that fit this room are listed.`}
         onClose={() => setArrivalPick(null)}
         aside={<><h3>The guest&apos;s room</h3><SideRoom card top={arrival?.guest_name ?? "Choose a guest"} room={arrivalPick.number} line={arrivalPick.type} />{arrival && <p>{roomCardStayDates(arrival)}</p>}</>}
@@ -731,7 +749,7 @@ export default function FrontOfficeRack({
         </div>
       </Modal>}
 
-      {dispatchRoom && <Modal isOpen portal size="sm" title={`What needs cleaning in ${dispatchRoom.number}?`}
+      {dispatchRoom && <Modal isOpen className="room-task-dialog" portal size="sm" title={`What needs cleaning in ${dispatchRoom.number}?`}
         description="Creates an urgent task. Housekeeping marks it done." onClose={() => setDispatchRoom(null)}
         aside={<><h3>What Housekeeping will see</h3><SideTicket to="Housekeeping" level="Urgent" tone="bad" text={recleanReason} empty="Choose a reason" from={`Room ${dispatchRoom.number}`} /></>}
         closeOnEscape={!busy} closeOnOverlayClick={!busy} showCloseButton={!busy}

@@ -182,15 +182,15 @@ describe("FrontOfficeRack", () => {
       render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={onViewRoom} />);
       const attention = within(screen.getByRole("region", { name: "Rooms needing attention" }));
       expect(attention.getByText("1 arrival due")).toBeTruthy();
-      const due = attention.getByRole("button", { name: "Room 102 Dirty · Arrival due" });
+      const due = attention.getByRole("button", { name: /Room 102.*Dirty/i });
       expect(due.dataset.tone).toBe("due");
       expect(due.getAttribute("aria-haspopup")).toBe("dialog");
-      expect(attention.getByRole("button", { name: /Room 103 Maintenance/ }).dataset.tone).toBe("blocked");
+      expect(screen.getByRole("button", { name: /Room 103,.*Out of service/i })).toBeTruthy();
       fireEvent.click(due);
       expect(onViewRoom).toHaveBeenCalledWith(expect.objectContaining({ id: "RM-102" }), expect.any(Array));
-      fireEvent.click(attention.getByRole("button", { name: "Show 2 rooms" }));
+      fireEvent.click(screen.getByRole("button", { name: /Needs attention.*2/ }));
       expect(screen.queryByRole("heading", { name: "Room 101" })).toBeNull();
-      fireEvent.click(attention.getByRole("button", { name: "Show all rooms" }));
+      fireEvent.click(screen.getByRole("button", { name: /^All rooms/ }));
       expect(screen.getByRole("heading", { name: "Room 101" })).toBeTruthy();
     });
 
@@ -607,16 +607,14 @@ describe("FrontOfficeRack", () => {
     } finally { visibility.mockRestore(); clock.mockRestore(); }
   });
 
-  it("defaults Room Management to cards view with room summary cards", () => {
+  it("groups the detailed board by floor with selectable room totals", () => {
     render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} onNewReservation={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Room Management" })).toBeTruthy();
-    expect(screen.getByRole("list", { name: "Rooms by type" })).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Rooms by floor" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Booking List" })).toBeNull();
-    expect(screen.getByText("Total rooms")).toBeTruthy();
-    const summary = screen.getByRole("group", { name: "Front office summary" });
-    expect(summary.dataset.layout).toBe("workload");
-    expect(summary.textContent).toContain("needing attention");
-    expect(summary.textContent).toContain("due out today");
+    const summary = within(screen.getByRole("group", { name: "Front office summary" }));
+    expect(summary.getByRole("button", {name:/All rooms.*4/, pressed:true})).toBeTruthy();
+    expect(summary.getByRole("button", {name:/Needs attention/})).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Occupied/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Ready/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Cleaning/ })).toBeTruthy();
@@ -624,6 +622,8 @@ describe("FrontOfficeRack", () => {
 
   it("keeps density stable when filtering and remembers a detailed grid", async () => {
     render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Detailed", pressed: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Compact" }));
     expect(screen.getByRole("heading", { name: "Room 101" }).closest("article")?.dataset.variant).toBe("compact");
     const search = screen.getByRole("searchbox", { name: "Search rooms" });
     fireEvent.change(search, { target: { value: "101" } });
@@ -633,12 +633,30 @@ describe("FrontOfficeRack", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear search rooms" }));
     expect(screen.getByText("Showing 4 rooms")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Detailed" }));
-    expect(screen.getAllByText("Housekeeping")).toHaveLength(4);
+    expect(screen.getByRole("heading", { name: "Room 104" }).closest("article")?.dataset.variant).toBe("large");
     cleanup();
     render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Detailed" }).getAttribute("aria-pressed")).toBe("true");
     localStorage.removeItem("haven-room-rack-density");
     expect(screen.getByRole("heading", { name: "Room 104" }).closest("article")?.dataset.variant).toBe("large");
+  });
+
+  it.each(["manager","front_desk"] as const)("switches Rooms inline without changing the section for %s", role => {
+    const onSwitchView = vi.fn();
+    render(<FrontOfficeRack role={role} workspace="rooms" onSwitchView={onSwitchView} onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
+    const views = within(screen.getByRole("group", {name:"Room view"}));
+    fireEvent.keyDown(views.getByRole("button", {name:"Detailed"}), {key:"End"});
+    expect(views.getByRole("button", {name:"Calendar",pressed:true})).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const timeline = within(screen.getByRole("region", {name:"Booking calendar"}));
+    const dates = timeline.getAllByRole("button", {name:/^Select /});
+    fireEvent.keyDown(dates[0], {key:"ArrowRight"});
+    expect(dates[1].getAttribute("aria-pressed")).toBe("true");
+    expect(document.activeElement).toBe(dates[1]);
+    fireEvent.click(timeline.getByRole("button", {name:"Agenda"}));
+    fireEvent.click(views.getByRole("button", {name:"Detailed"}));
+    expect(screen.getByRole("list", {name:"Rooms by floor"})).toBeTruthy();
+    expect(onSwitchView).not.toHaveBeenCalled();
   });
 
   it("retains the range, selected agenda day and room filters when jumping to the rack", async () => {
@@ -661,7 +679,7 @@ describe("FrontOfficeRack", () => {
     fireEvent.click(occupied);
     expect(screen.getByRole("heading", { name: "Room 101" })).toBeTruthy();
     expect(screen.getAllByRole("article")).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: /^Total rooms/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^All rooms/ }));
     expect(screen.getAllByRole("article")).toHaveLength(4);
   });
 

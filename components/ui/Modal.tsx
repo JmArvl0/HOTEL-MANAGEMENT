@@ -203,9 +203,11 @@ export function Modal({
     const modal = modalRef.current;
     const focusableElements = Array.from(
       modal.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        'button:not([disabled]), summary, [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
-    ).filter((el) => !el.closest("[hidden], details:not([open])") && el.getAttribute("aria-hidden") !== "true" && el.style.display !== "none" && el.style.visibility !== "hidden");
+    ).filter((el) => !el.matches('[tabindex="-1"]') &&
+      !el.closest("[hidden], details:not([open]) > :not(summary)") &&
+      el.getAttribute("aria-hidden") !== "true" && el.style.display !== "none" && el.style.visibility !== "hidden");
 
     if (focusableElements.length === 0) {
       event.preventDefault();

@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Room Board and Guest Concierge (2026-12-26, local)
+
+[[2026-12-26 - Room Board and Guest Concierge]] covers the floor board,
+inline calendar, guest directory, shared details and room configuration.
+Existing access and actions remain role-specific. Edge checks used sample
+records. Typecheck, scoped ESLint, build and 4,663 tests passed. No deployment.
+
 ## Admin sign-out and occupancy week (2026-12-26)
 
 [[2026-12-26 - Admin history and occupancy week]] covers the two follow-ups to the seven-role production check. The Admin menu and command palette share the history fix. The graph and its prose use the same seven dates. No migration or setting changes.

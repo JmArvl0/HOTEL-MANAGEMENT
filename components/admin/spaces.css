@@ -3,6 +3,18 @@
 .hs-tools { display:grid; padding:14px; gap:10px; grid-template-columns:minmax(190px,1.5fr) repeat(4,minmax(0,1fr)); align-items:center; }
 .hs-tools :is(.haven-search-input,.haven-select) { width:100%; min-width:0; margin:0; }
 .hs-floor { display:grid; gap:12px; margin-bottom:12px; }
+.haven-modal-portal .dialog.rooms-config.is-editing .modal-content.modal-xl {display:none}
+.hs-room > .room-type {align-self:flex-start}
+.rooms-config .hs-directory {--si-paper:var(--modal-paper,#fff);--si-fg:var(--modal-ink,#192f4c);--si-line:var(--modal-line,#d6e0ed);--si-muted:var(--modal-muted);--si-soft:var(--modal-soft);--si-blue:var(--modal-info);--si-green:var(--modal-ok)}
+.rooms-config .hs-tools {padding:0;border:0;box-shadow:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+@container staff-inbox (min-width:700px) {
+  .rooms-config .hs-tools {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.hs-tools .haven-select-trigger {width:100%}
+.rooms-config .hs-tools .haven-search-input {grid-column:1/-1}
+.rooms-config .hs-rooms {grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr))}
+.room-config-edit .hs-edit fieldset.hs-amenities {border-radius:13px;background:var(--modal-soft,#f3f7fb)}
+.room-config-edit .hs-review:not(.dialog) > div {background:var(--modal-soft,#f3f7fb);padding:16px;border-radius:12px;border:0}
 .hs-rooms { display:grid; gap:12px; grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr)); }
 .hs-room { display:flex; flex-direction:column; gap:6px; padding:18px; color:var(--si-fg); }
 .hs-room strong { font-size:24px; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
@@ -10,7 +22,7 @@
 .hs-room .si-heading [data-active=true] { color:var(--si-green); background:color-mix(in srgb,var(--si-green) 9%,var(--si-paper)); }
 .hs-room dl { display:grid; grid-template-columns:auto 1fr; gap:8px; padding-block:14px; border-block:1px solid var(--si-line); margin:10px 0 6px; }
 .hs-room dd { margin:0; text-align:right; text-transform:capitalize; font-weight:550; }
-.hs-room :is(small,dt) { color:var(--si-muted); font-size:13px; }
+.hs-room :is(small,dt) { color:var(--si-muted); font-size:14px; }
 .hs-room footer { margin-top:auto; display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
 .hs-room footer small { display:flex; gap:6px; align-items:center; color:var(--si-blue); flex:1 1 120px; }
 .hs-room footer button { margin-inline-start:auto; }

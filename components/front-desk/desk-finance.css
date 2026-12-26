@@ -308,14 +308,6 @@
   .desk-sheet .desk-baseline { margin-inline: 16px; }
   .desk-actions .btn svg { display: none; }
 }
-@media (max-width: 440px) {
-  .haven-modal-portal.app-shell .reservation-detail-modal:has(.desk-folio) .rd-tabs {
-    gap: 4px;
-    padding-inline: 5px;
-    justify-content: space-between;
-  }
-  .haven-modal-portal.app-shell .desk-reservation .rd-tabs button { padding-inline: 0; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .front-desk-shell .toast-stack .toast-card.success .toast-icon svg, .desk-success > svg { animation: desk-confirm .35s ease-out; }
   @keyframes desk-confirm { from { opacity: .45; transform: scale(.75); } 65% { transform: scale(1.06); } }

@@ -69,3 +69,17 @@ describe("Modal input focus", () => {
     expect(input.value).toBe("Garden Wing");
   });
 });
+
+it("keeps the last closed disclosure reachable and skips its hidden actions", async () => {
+  render(<Modal isOpen title="Room details" onClose={() => {}}>
+    <button type="button">View room</button>
+    <details><summary>Room amenities</summary><button type="button">Hidden action</button></details>
+  </Modal>);
+  await act(async () => {});
+  const close = screen.getByRole("button", { name: "Close dialog" });
+  close.focus();
+  fireEvent.keyDown(close, {key:"Tab",shiftKey:true});
+  expect(document.activeElement).toBe(screen.getByText("Room amenities"));
+  fireEvent.keyDown(document.activeElement!, {key:"Tab"});
+  expect(document.activeElement).toBe(close);
+});

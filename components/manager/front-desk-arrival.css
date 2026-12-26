@@ -301,7 +301,7 @@ html:not(.theme-light) .haven-modal-portal.app-shell :is(.front-desk-arrival-dia
   --arr-link: #99c6ff;
   --arr-hover: #29394f;
 
-  :is(.modal-body, .modal-footer, .rd-tabs, .rd-party-rows, .rd-tools-actions, .desk-summary, .desk-fees, .desk-ledger) {
+  :is(.modal-body, .modal-footer, .rd-party-rows, .rd-tools-actions, .desk-summary, .desk-fees, .desk-ledger) {
     background: var(--arr-bg);
     color: var(--arr-ink);
     border-color: var(--arr-line);
@@ -316,7 +316,7 @@ html:not(.theme-light) .haven-modal-portal.app-shell :is(.front-desk-arrival-dia
       .rd-empty, .rd-readiness-body li, .desk-entry, .desk-baseline, .desk-document, .desk-fees summary) {
     border-color: var(--arr-line);
   }
-  :is(.rd-tabs button, .rd-empty, .rd-party-head p, .rd-party-tally small, .rd-party-row-note,
+  :is(.rd-empty, .rd-party-head p, .rd-party-tally small, .rd-party-row-note,
       .rd-party-bottom p, .rd-party-verify-form > small, .arrival-task .arrival-section-copy,
       .rd-party-person small, .rd-party-list small, .rd-readiness-foot small, .rd-card dt,
       .desk-summary dt, .desk-baseline, .desk-entry-detail, .desk-entry small, .desk-no-entries) {
@@ -325,10 +325,9 @@ html:not(.theme-light) .haven-modal-portal.app-shell :is(.front-desk-arrival-dia
   :is(.rd-readiness-heading h3, .rd-readiness-body li, .rd-readiness-body p, .desk-ledger-heading h3,
       .rd-card h3, .rd-card dd, .rd-card strong, .rd-party-head h3, .rd-party-person strong,
       .rd-party-row-title, .rd-party-list strong, .rd-party-panel label, .rd-party-confirm,
-      .rd-tabs button:is(:hover, [aria-selected=true]), .desk-entry strong, .desk-summary dd) {
+      .desk-entry strong, .desk-summary dd) {
     color: var(--arr-ink);
   }
-  .rd-tabs button[aria-selected=true] { border-bottom-color: var(--arr-ink); }
   :is(.rd-party-step, .rd-party-row-status, .rd-party-companion-action:disabled) {
     background: var(--arr-hover); color: var(--arr-muted); border-color: var(--arr-line);
   }

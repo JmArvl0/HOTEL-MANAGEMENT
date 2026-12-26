@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       .order("number", { ascending: true })),
     readAllRows(() => supabase!
       .from("reservations")
-      .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,status,payment_status,identity_status,source,total")
+      .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,expected_arrival,status,payment_status,identity_status,source,total")
       .lt("check_in", to)
       .or(stayFilter)
       .not("status", "in", "(cancelled,no_show)")

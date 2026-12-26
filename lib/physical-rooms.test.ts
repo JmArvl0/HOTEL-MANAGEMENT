@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {createPhysicalRoomSchema,updatePhysicalRoomSchema} from "./room-configuration";
 const sharedRoute = readFileSync("lib/room-configuration-route.ts", "utf8");
 const lifecycle = readFileSync("supabase/migrations/20261111020000_room_type_lifecycle_amenities.sql", "utf8");
+const spaces = readFileSync("components/admin/spaces-directory.tsx", "utf8");
 const roster = readFileSync("components/manager/room-roster-panel.tsx", "utf8");
 const migration = readFileSync("supabase/migrations/20260916010000_physical_room_management.sql", "utf8");
 const createReasonMigration = readFileSync("supabase/migrations/20261002010000_room_create_reason_optional.sql", "utf8");
@@ -15,14 +16,15 @@ const adminRoute = readFileSync("lib/admin-route.ts", "utf8");
 const dashboard = managerDashboardSource();
 
 describe("physical room roster surface", () => {
-  it("is a floor-grouped row list, not a CRUD table", () => {
-    expect(roster).toContain("room-roster-row");
-    expect(roster).toContain("Floor {floor}");
+  it("uses the shared floor-grouped configuration board", () => {
+    expect(roster).toContain("<RoomsView");
+    expect(spaces).toContain("Floor {level}");
+    expect(spaces).toContain("Configure room ");
     expect(roster).not.toContain("<table");
   });
   it("states the administrative fact and the workflow-owned fact separately", () => {
     expect(roster).toContain("Inactive — retired");
-    expect(roster).toContain("workflow-owned");
+    expect(spaces).toContain("Occupancy and housekeeping are read-only.");
     expect(roster).toContain("Not editable here.");
   });
   it("never writes operational state", () => {
