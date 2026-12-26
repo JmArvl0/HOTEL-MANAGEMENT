@@ -1,5 +1,12 @@
 # Current Status
 
+## Owner Financial Overview (2026-12-26, local)
+
+The Owner workspace highlights net collections and groups drawer, reconciliation,
+and refund metrics above compact transaction, refund, and cash shift previews.
+Every preview leads to a paginated full table within the same workspace.
+See [[2026-12-26 - Owner Financial Overview UI]].
+
 ## Dashboard render performance (2026-12-08, local, not committed)
 
 The slow render was diagnosed and the top fixes applied: background tabs no longer reload the four 30-second manager pollers, and the follow-up reads run in parallel with the main dashboard read, removing a sequential wait on every load. Verified: typecheck passes and the full suite passes (316 files, 2,981 tests). Three causes remain and need a decision: session revalidation on every request, invoice totals read in full, and the manager bundle size. See [[KI-023]] and [[2026-12-08 - Dashboard Render Performance]].

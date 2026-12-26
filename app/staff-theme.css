@@ -1889,7 +1889,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 @media(max-width:1200px){.app-shell.owner-workspace .owner-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:1200px){.app-shell.owner-workspace .owner-insight-grid{grid-template-columns:1fr}}
 @media(max-width:1200px){.app-shell.owner-workspace .owner-dual-grid{grid-template-columns:1fr}}
-@media(max-width:1200px){.app-shell.owner-workspace .owner-finance-grid{grid-template-columns:1fr}}
 @media(max-width:1200px){.app-shell.owner-workspace .owner-chart-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.app-shell.owner-workspace .owner-module{gap:14px}}
 @media(max-width:760px){.app-shell.owner-workspace .owner-title-action{align-items:stretch;width:100%}}
@@ -1972,7 +1971,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell.owner-workspace .owner-policy-groups dd{margin:0;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .app-shell.owner-workspace .owner-change-line{display:block;padding:2px 0;overflow-wrap:anywhere}
 @media(max-width:1000px){.app-shell.owner-workspace .owner-policy-groups{grid-template-columns:1fr}}
-.app-shell.owner-workspace .owner-finance-grid{grid-template-columns:minmax(0,1.9fr) minmax(0,1.1fr)}
 .app-shell.owner-workspace .owner-chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .app-shell.owner-workspace .owner-record-id{font-variant-numeric:tabular-nums;color:#93a0b4;overflow-wrap:anywhere}
 .app-shell.owner-workspace .owner-protected{color:#93a0b4;font-size:10px}
@@ -2791,4 +2789,8 @@ tbody tr:hover{background: var(--surface-hover)}
 @media (max-width: 640px) {
   .app-shell .room-detail .room-operational-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .app-shell .room-detail .room-live-stays { grid-template-columns: minmax(0, 1fr); }
+}
+
+.app-shell.owner-workspace[data-owner-section="financial"] > .haven-ai-placement-preview .haven-ai-placement-peek {
+  display: none;
 }

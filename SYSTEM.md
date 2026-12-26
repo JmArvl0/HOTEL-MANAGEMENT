@@ -73,8 +73,11 @@ change or deployment accompanies this UI work. See
 The 2026-12-05 staff integration expands a selected cash shift directly beneath
 its history row, while keeping full record and Accounting reconciliation actions.
 Operational Handover highlights an authorized unresolved follow-up for each
-operational role. Owner Financial Overview shows read-only drawer status and
-shift history from its existing ledger response; Admin gains no cash access.
+operational role. Owner Financial Overview shows read-only collections, drawer
+and reconciliation totals, and refund counts. Compact previews open into
+paginated transaction, refund, and cash shift views using the same Owner ledger
+response. Cash shift search, status filtering, and row details remain available
+in the full history. System Administrator cash permissions are unchanged.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
 the open drawer shown in Refunds. The payout and drawer close share a lock, so

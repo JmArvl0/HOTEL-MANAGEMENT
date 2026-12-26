@@ -17,6 +17,43 @@ vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Owner dashboard section loading", () => {
+  it.each([
+    ["Recent transactions", "transactions", "Payment"],
+    ["Refund attention", "refunds", "Refund"],
+    ["Cash shift history", "cash shifts", "Cashier"],
+  ])("opens the complete %s ledger and returns to its preview", async (title, noun, prefix) => {
+    const rows = (name: string) => Array.from({ length: 11 }, (_, index) => ({
+      id: `${name}-${index + 1}`,
+      reservation_id: `${name} ${index + 1}`,
+      staff_name: `${name} ${index + 1}`,
+      status: "pending",
+    }));
+    const fetch = vi.fn(async () => Response.json({ data: {
+      metrics: { netCollections: 850 },
+      transactions: rows("Payment"), refunds: rows("Refund"), cashShifts: rows("Cashier"),
+    } }));
+    vi.stubGlobal("fetch", fetch);
+    render(<OwnerDashboardClient user={{ id: "owner-1", name: "Owner", role: "owner" }} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Financial Overview" }));
+    const seeAll = await screen.findByRole("button", { name: `See all ${title.toLowerCase()}` });
+    expect(screen.queryByText(`${prefix} 4`, { exact: false })).toBeNull();
+
+    fireEvent.click(seeAll);
+    const back = screen.getByRole("button", { name: "Back to Financial Overview" });
+    expect(document.activeElement).toBe(back);
+    expect(screen.queryByText("Net collections")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Modules" })).toBeTruthy();
+    expect(screen.getByText(`${prefix} 4`, { exact: false })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: `Next page of ${noun}` }));
+    expect(screen.getByText(`${prefix} 11`, { exact: false })).toBeTruthy();
+
+    fireEvent.click(back);
+    expect(screen.getByText("Net collections")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: `See all ${title.toLowerCase()}` }));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("waits for Executive Operations data before rendering its metrics", async () => {
     let finishRequest!: (response: Response) => void;
     const request = new Promise<Response>((resolve) => { finishRequest = resolve; });

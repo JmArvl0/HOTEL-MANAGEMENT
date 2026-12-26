@@ -316,10 +316,18 @@ or Owner theme tokens in light and dark modes. Cash permissions are unchanged.
 Each Shift history control names its action (View details or Hide details); the
 expanded information sits in a labeled, inset surface with a border and brand
 accent so the clickable row and its contents remain visually distinct.
-The Shift history rows behave as a single-open disclosure: details slide open
+Front Desk and Accounting shift history rows use a single-open disclosure. Details slide open
 beneath the selected row and slide closed on repeat activation or a different
 selection. Escape closes an open row, and reduced-motion users get an immediate
 state change. Collapsed details stay outside keyboard and screen reader access.
+
+**Owner Financial Overview (2026-12-26):** The overview leads with net collections
+and groups drawer, reconciliation, and refund indicators above compact ledger
+previews. Each **See all** action opens its read-only full table within the
+Owner shell. **Back to Financial Overview** returns focus to the originating
+action. The full cash history includes search, status filtering, pagination,
+and an inset detail row. The layout uses the staff theme in both modes, stacks
+panel pairs on smaller workspaces, and lets wide tables scroll within their panels.
 
 **Front Desk age verification (2026-11-22):** The Staying guests panel shows the
 scheduled check-in date and the primary guest's current age requirement. The

@@ -1,0 +1,194 @@
+.overview,
+.detail {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.overview :global(.page-header) {
+  margin: 0;
+}
+
+:global(.owner-workspace .owner-module) .kpis:global(.owner-metric-grid) {
+  grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+
+:global(.owner-workspace .owner-module) .kpis :global(.metric-card) {
+  justify-content: center;
+  gap: 12px;
+}
+
+.kpis :global(.metric-card) b {
+  font-size: clamp(18px, 3.6cqi, 27px);
+}
+
+:global(.app-shell.owner-workspace) .kpis :global(.metric-card) small {
+  color: var(--st-text-secondary);
+}
+
+:global(.owner-workspace .owner-module) .kpis .net {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  background: color-mix(in srgb, var(--success) 8%, var(--st-bg-surface));
+  border-color: color-mix(in srgb, var(--success) 24%, var(--st-border-color));
+}
+
+:global(.owner-workspace .owner-module) .kpis .net b {
+  color: var(--success-fg);
+}
+
+:global(.owner-workspace .owner-module) .kpis .net i {
+  flex: none;
+  margin: 0;
+  color: var(--success-fg);
+  border-color: color-mix(in srgb, var(--success) 24%, var(--st-border-color));
+  background: color-mix(in srgb, var(--success) 12%, var(--st-bg-surface));
+}
+
+:global(.app-shell.owner-workspace) .columns:global(.owner-dual-grid) {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1.1fr);
+  margin: 0;
+}
+
+:global(.owner-workspace) .summary {
+  margin: 0;
+  padding: 16px 18px;
+}
+
+.summary h2,
+.table h2 {
+  margin: 0;
+  color: var(--st-text-primary);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.summary dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 0;
+  margin: 12px 0 0;
+}
+
+.summary .cashMetrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.summary dl > div {
+  min-width: 0;
+}
+
+.summary dl > div + div {
+  border-inline-start: 1px solid var(--st-border-color);
+  padding-inline-start: 12px;
+}
+
+.summary dt {
+  padding-inline-end: 8px;
+  color: var(--st-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.summary dd {
+  margin: 5px 0 0;
+  color: var(--st-text-primary);
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.pending,
+.failed {
+  display: inline-block;
+  padding: 0 8px;
+  border-radius: var(--st-radius-sm);
+}
+
+.pending {
+  color: var(--warning-fg);
+  background: color-mix(in srgb, var(--warning) 14%, var(--st-bg-surface));
+}
+
+.failed {
+  color: var(--danger-fg);
+  background: color-mix(in srgb, var(--danger) 14%, var(--st-bg-surface));
+}
+
+:global(.app-shell.owner-workspace) .table > :global(.panel-heading) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.table h1 {
+  margin: 0;
+  color: var(--st-text-primary);
+  font-size: clamp(22px, 3vw, 28px);
+  line-height: 1.25;
+}
+
+:global(.app-shell) .table :global(.table-scroll) table {
+  min-width: 0;
+}
+
+.table :is(th, td):nth-last-child(2) {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+:global(.app-shell) .navigationButton:global(.btn) {
+  display: inline-flex;
+  min-height: 44px;
+  flex: none;
+  justify-self: start;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.navigationButton:focus-visible,
+.table :global(.table-scroll):focus-visible {
+  outline: 2px solid var(--haven-brand-500);
+  outline-offset: -2px;
+}
+
+@container (max-width: 960px) {
+  :global(.app-shell.owner-workspace) .columns:global(.owner-dual-grid) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :global(.owner-workspace .owner-module) .kpis:global(.owner-metric-grid) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 510px) {
+  .summary .cashMetrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .summary .cashMetrics > div:nth-child(odd) {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+  }
+
+  :global(.owner-workspace .owner-module) .kpis .net i {
+    display: none;
+  }
+}
+
+@container (max-width: 360px) {
+  :global(.owner-workspace .owner-module) .kpis :global(.metric-card) {
+    min-height: 96px;
+    padding: 12px;
+  }
+}

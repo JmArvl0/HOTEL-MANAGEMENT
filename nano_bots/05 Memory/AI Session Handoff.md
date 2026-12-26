@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Owner Financial Overview (2026-12-26)
+
+The approved finance layout is in the live Owner workspace. Three compact
+ledger previews open into full paginated views, with Back restoring focus to
+the matching preview action. Cash shift search, status filters, and read-only
+details use the existing ledger. Edge checked the flow in light and dark
+themes at four desktop, tablet, and mobile widths with sample data.
+See [[2026-12-26 - Owner Financial Overview UI]].
+
 ## Housekeeping dashboard prototype (verified 2026-12-12)
 
 The development-only `/prototypes/housekeeping-dashboard` is committed in

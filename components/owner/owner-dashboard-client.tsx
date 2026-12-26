@@ -12,6 +12,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import { Activity, BarChart3, BedDouble, Bell, Building2, CalendarDays, CarTaxiFront, ChevronDown, ChevronRight, CircleDollarSign, CircleDot, ClipboardCheck, Clock, Eye, FileText, Globe, Image, KeyRound, LogOut, Mail, MapPin, PanelLeftClose, Percent, Pencil, QrCode, Receipt, Search, Settings, ShieldCheck, Star, Tag, Timer, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Wallet } from "lucide-react";
 import { CommandPalette, type CommandItem } from "@/components/ui/command-palette";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SessionExpiryGuard } from "@/components/auth/session-expiry-guard";
@@ -48,6 +49,8 @@ import PredictiveInsightsPanel from "@/components/manager/predictive-insights-pa
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { TablePagination, sortTableRows, useTablePagination } from "@/components/ui/table-pagination";
 import type { FormField } from "@/components/ui/FormDialog";
+import type { AccountingLedger } from "@/lib/accounting";
+import financeStyles from "./owner-financial-overview.module.css";
 
 type Section = "overview" | "insights" | "operations" | "financial" | "departments" | "admins" | "roles" | "policy" | "payments" | "exceptions" | "audit" | "security" | "reports" | "website_content" | "website_location" | "room_types" | "transport_services" | "transportation";
 type User = { id: string; name?: string | null; email?: string | null; role: "owner" };
@@ -298,7 +301,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [soundOn, setSoundOn] = useNotificationSound();
   const profileBtn = useRef<HTMLButtonElement>(null);
-  return <div className={`app-shell owner-workspace${collapsed ? " sidebar-collapsed" : ""}`}>
+  return <div className={`app-shell owner-workspace${collapsed ? " sidebar-collapsed" : ""}`} data-owner-section={section}>
     <aside id="owner-navigation" className={`sidebar${menu ? " open" : ""}${collapsed ? " collapsed" : ""}`}>
       <div className="sidebar-top"><div className="brand"><button className="brand-mark sidebar-brand-toggle" onClick={toggleSidebar} aria-label={collapsed ? "Expand navigation" : "Collapse navigation"} aria-controls="owner-navigation" aria-expanded={!collapsed} title={collapsed ? "Expand navigation" : "Collapse navigation"}><HavenLogo size={48} small /></button><Link href="/" className="brand-copy" aria-label="Hotel homepage" title="Hotel homepage">HAVEN<small>OWNER GOVERNANCE</small></Link><button className="sidebar-collapse-button" onClick={toggleSidebar} aria-label="Collapse navigation" aria-controls="owner-navigation" aria-expanded={!collapsed} title="Collapse navigation"><PanelLeftClose size={16} /></button></div></div>
       <nav aria-label="Modules">{NAV_GROUPS.map((group) => {
@@ -309,7 +312,7 @@ export default function OwnerDashboardClient({ user, sessionExpiresAt }: { user:
       })}</nav>
     </aside>
     <main className="workspace"><header className="app-header"><button className="menu-btn brand-menu-btn" onClick={() => { setAiOpen(false); setMenu(true); }} aria-label="Open navigation"><span className="brand-mark"><HavenLogo size={31} small /></span></button><div><p>{nav.find((item) => item[0] === section)?.[1]}</p><small>Provisional Owner / Super Admin Governance Baseline</small></div><div className="header-actions"><button type="button" className="saas-header-search-btn" onClick={() => setCmdOpen(true)} aria-label="Search or jump to... (Press Cmd+K)" title="Search or jump to... (Cmd+K)"><Search size={14} /><span suppressHydrationWarning>Search...</span><kbd className="saas-kbd">⌘K</kbd></button><SessionExpiryGuard expiresAt={sessionExpiresAt} /><ThemeToggle /><div className="profile-menu-wrap"><button ref={profileBtn} type="button" className="profile-menu-btn" onClick={() => setProfileOpen((value) => !value)} aria-expanded={profileOpen} aria-haspopup="menu" aria-label="Account menu"><b>{(user.name ?? "OW").slice(0, 2).toUpperCase()}</b><span>{user.name}</span><ChevronDown size={14} /></button><ProfilePopover variant="staff" user={user} roleLabel="Owner / Super Admin" triggerRef={profileBtn} open={profileOpen} onClose={() => setProfileOpen(false)} onSignOut={() => signOut({ callbackUrl: "/" })} onSettings={() => setSettingsOpen(true)} soundEnabled={soundOn} onSoundToggle={setSoundOn} /></div></div></header><OperatingDateBanner /><ToastStack controller={toastController} />
-      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "insights" ? <PredictiveInsightsPanel role="owner" /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "operations" ? <><Operations data={data as { metrics: Record<string, number>; departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]>; trend: Row[] }} /><HotelOperationsPanel role="owner" /></> : section === "financial" ? <Financial data={data as Row} /> : section === "departments" ? <Departments data={data as { departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]> }} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "exceptions" ? <Exceptions rows={rows} review={reviewException} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
+      <div className={`workspace-body owner-module${section === "transportation" ? " transportation-body" : ""}`}>{section === "insights" ? <PredictiveInsightsPanel role="owner" /> : section === "website_content" ? <WebsiteContentPanel /> : section === "website_location" ? <LocationContentPanel /> : section === "room_types" ? <RoomCatalogPanel role="owner" /> : section === "transport_services" ? <TransportServicesPanel /> : section === "transportation" ? <TransportationPanel role="owner" initialQueue={commandTransport ? "today" : "all"} /> : section === "payments" ? <PaymentSettingsPanel notify={notify} /> : section === "overview" ? <HotelCommandCenter role="owner" onNavigate={commandNavigate} /> : section === "reports" ? <HotelReports role="owner" /> : contentLoading ? <div className="empty"><Activity /><h3>Loading executive records…</h3></div> : loadError ? <OwnerEmpty icon={<Activity size={22} />} title="Executive data unavailable" body={loadError} action={<button type="button" className="btn btn-accent" onClick={() => void load()}>Try again</button>} /> : section === "operations" ? <><Operations data={data as { metrics: Record<string, number>; departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]>; trend: Row[] }} /><HotelOperationsPanel role="owner" /></> : section === "financial" ? <Financial data={data as AccountingLedger | null} /> : section === "departments" ? <Departments data={data as { departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]> }} /> : section === "admins" ? <Admins rows={rows} currentId={user.id} createAdmin={createAdmin} action={adminAction} /> : section === "roles" ? <Roles data={data as { catalogue: Record<string, string[]>; ownerPrinciples: string[] }} /> : section === "policy" ? <Policy item={((data as { policy?: Row } | null)?.policy ?? data) as Row} trail={((data as { trail?: Row[] } | null)?.trail ?? []) as Row[]} edit={editPolicy} /> : section === "exceptions" ? <Exceptions rows={rows} review={reviewException} /> : section === "audit" || section === "security" ? <Audit rows={rows} security={section === "security"} /> : null}</div>
     </main><AiDrawerEntry role="owner" module={nav.find(([key]) => key === section)?.[1] ?? "Dashboard"} open={aiOpen} onOpenChange={changeAiOpen} />{settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}{dialogs.view}<CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={ownerCommandItems} />
   </div>;
 }
@@ -318,7 +321,131 @@ function Title({ eyebrow, title, subtitle, action }: { eyebrow: string; title: s
 function Cards({ items }: { items: [string, string | number, string, ("good" | "warn" | "bad")?][] }) { return <div className="metric-grid owner-metric-grid" role="list">{items.map(([name, value, hint, tone]) => <article className={`metric-card${tone ? ` tone-${tone}` : ""}`} key={name} role="listitem"><div><span>{name}</span><b>{value}</b><small>{hint}</small></div><i><ShieldCheck size={21} aria-hidden="true" /></i></article>)}</div>; }
 function Operations({ data }: { data: { metrics: Record<string, number>; departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]>; trend: Row[] } }) { return <><Title eyebrow="Cross-department visibility" title="Executive operations" subtitle="Read-only operational truth. Front Desk, Housekeeping, Maintenance, Accounting, and Manager retain execution ownership." /><Cards items={[["Current occupancy", `${data.metrics.occupancy ?? 0}%`, "Live room rack · serviceable rooms"], ["Blocked rooms", data.metrics.blockedRooms ?? 0, "Maintenance technical truth", (data.metrics.blockedRooms ?? 0) > 0 ? "bad" : "good"], ["Overdue room care", data.metrics.overdueHousekeeping ?? 0, "Housekeeping remains responsible", (data.metrics.overdueHousekeeping ?? 0) > 0 ? "warn" : "good"], ["Critical repairs", data.metrics.criticalMaintenance ?? 0, "Maintenance remains responsible", (data.metrics.criticalMaintenance ?? 0) > 0 ? "bad" : "good"]]} /><div className="dashboard-grid owner-insight-grid"><SummaryPanel title="Department workload" values={data.departmentSummary} /><section className="data-panel owner-panel" aria-label="Attention required"><div className="panel-heading"><div><h3>Attention required</h3><p>Grouped risk queues — expand a group for detail</p></div></div><RiskPanels risks={data.risks} /></section></div></>; }
 function Departments({ data }: { data: { departmentSummary: Record<string, Record<string, number>>; risks: Record<string, Row[]> } }) { const tabs: { key: string; label: string; count: number }[] = RISK_GROUPS.map(([key, title]) => ({ key, label: title, count: (data.risks?.[key] ?? []).length })); const [active, setActive] = useState(() => tabs.find((tab) => tab.count > 0)?.key ?? tabs[0].key); const activeTitle = tabs.find((tab) => tab.key === active)?.label ?? tabs[0].label; return <><Title eyebrow="Performance and risk" title="Department oversight" subtitle="Authoritative queue counts and high-risk drilldowns without duplicate operational task managers." /><SummaryPanel title="Department status" values={data.departmentSummary} /><OwnerSectionHead title="Operational issues" note="One queue at a time — counts update live, no refetch on switch" /><OwnerTabs tabs={tabs} active={active} onChange={setActive} label="Operational issue queues" /><Table title={activeTitle} rows={data.risks?.[active] ?? []} columns={riskColumns(active)} noun="records" note="Executive source order retained." /></>; }
-function Financial({ data }: { data: Row }) { const metrics = (data?.metrics ?? {}) as Record<string, number>, transactions = (data?.transactions ?? []) as Row[], refunds = (data?.refunds ?? []) as Row[]; const txn = [{ key: "created_at", header: "Time", render: (row: Row) => formatOwnerDate(row.created_at) }, { key: "reservation_id", header: "Reservation", render: (row: Row) => <span className="owner-record-id">{shortId(row.reservation_id)}</span> }, { key: "purpose", header: "Purpose", render: (row: Row) => label(row.purpose) }, { key: "method", header: "Method", render: (row: Row) => badge(row.method) }, { key: "amount", header: "Amount", render: (row: Row) => money(row.amount) }, { key: "status", header: "Status", render: (row: Row) => badge(row.status) }]; return <><Title eyebrow="Executive financial visibility" title="Financial overview" subtitle="Read-only Accounting ledger. Corrections, refunds, shifts, and reconciliation remain Accounting workflows." /><Cards items={[["Gross collected", money(metrics.grossCollected), "Settled non-refund payments", "good"], ["Refunds issued", money(metrics.refundsIssued), "Separate immutable transactions"], ["Net collections", money(metrics.netCollections), "Collected less refunded", "good"], ["Outstanding", money(metrics.outstandingBalance), "Open folio balances", (metrics.outstandingBalance ?? 0) > 0 ? "warn" : "good"], ["Open cash shifts", metrics.openCashShifts ?? 0, "Shared drawer status", (metrics.openCashShifts ?? 0) > 0 ? "warn" : "good"], ["Awaiting Accounting", metrics.unreconciledShifts ?? 0, "Closed shifts pending review", (metrics.unreconciledShifts ?? 0) > 0 ? "warn" : "good"], ["Cash variance", money(metrics.cashVariance), "Closed shifts", (metrics.cashVariance ?? 0) !== 0 ? "warn" : "good"], ["Reconciliation variance", money(metrics.openReconciliationVariance), "Unresolved statement variance", (metrics.openReconciliationVariance ?? 0) !== 0 ? "warn" : "good"], ["Pending refunds", metrics.pendingRefunds ?? 0, "Accounting queue", (metrics.pendingRefunds ?? 0) > 0 ? "warn" : "good"], ["Failed refunds", metrics.failedRefunds ?? 0, "Accounting retry queue", (metrics.failedRefunds ?? 0) > 0 ? "bad" : "good"]]} /><OwnerCashShiftHistory shifts={(data?.cashShifts ?? []) as Row[]} transactions={transactions} /><div className="dashboard-grid owner-dual-grid owner-finance-grid"><Table title="Recent transactions" rows={transactions} columns={txn} noun="transactions" note="Settled and pending ledger entries, newest first." /><Table title="Refund attention" rows={refunds} columns={[{ key: "created_at", header: "Time", render: (row: Row) => formatOwnerDate(row.created_at) }, { key: "reservation_id", header: "Reservation", render: (row: Row) => <span className="owner-record-id">{shortId(row.reservation_id)}</span> }, { key: "eligible_amount", header: "Amount", render: (row: Row) => money(row.eligible_amount) }, { key: "status", header: "Status", render: (row: Row) => badge(row.status) }]} noun="refunds" note="Accounting owns settlement — visibility only." /></div></>; }
+const FINANCIAL_TITLES = {
+  transactions: "Recent transactions",
+  refunds: "Refund attention",
+  cashShifts: "Cash shift history",
+} as const;
+
+type FinancialView = keyof typeof FINANCIAL_TITLES;
+
+const financeReservationColumn = { key: "reservation_id", header: "Reservation", render: (row: Row) => <span className="owner-record-id" title={String(row.reservation_id ?? "")}>{shortId(row.reservation_id)}</span> };
+const financeTimeColumn = { key: "created_at", header: "Time", render: (row: Row) => formatOwnerDate(row.created_at) };
+const financeStatusColumn = { key: "status", header: "Status", render: (row: Row) => badge(row.status) };
+
+const FINANCIAL_COLUMNS = {
+  transactions: [
+    financeTimeColumn, financeReservationColumn,
+    { key: "purpose", header: "Purpose", render: (row: Row) => label(row.purpose) },
+    { key: "method", header: "Method", render: (row: Row) => badge(row.method) },
+    { key: "amount", header: "Amount", render: (row: Row) => money(row.amount) },
+    financeStatusColumn,
+  ],
+  refunds: [
+    financeTimeColumn, financeReservationColumn,
+    { key: "eligible_amount", header: "Amount", render: (row: Row) => money(row.eligible_amount) },
+    financeStatusColumn,
+  ],
+};
+
+function Financial({ data }: { data: AccountingLedger | null }) {
+  const [view, setView] = useState<FinancialView | null>(null);
+  const returnTo = useRef<FinancialView | null>(null);
+  const focusBack = useCallback((button: HTMLButtonElement | null) => { button?.focus(); }, []);
+  const {
+    netCollections = 0, grossCollected = 0, refundsIssued = 0, outstandingBalance = 0,
+    openCashShifts = 0, unreconciledShifts = 0, cashVariance = 0, openReconciliationVariance = 0,
+    pendingRefunds = 0, failedRefunds = 0,
+  } = data?.metrics ?? {};
+  const transactions = data?.transactions ?? [];
+  const refunds = data?.refunds ?? [];
+  const cashShifts = data?.cashShifts ?? [];
+
+  const seeAll = (target: FinancialView) => (
+    <button
+      type="button"
+      className={`btn btn-soft ${financeStyles.navigationButton}`}
+      aria-label={`See all ${FINANCIAL_TITLES[target].toLowerCase()}`}
+      onClick={() => setView(target)}
+      ref={(button) => {
+        if (button && returnTo.current === target) {
+          button.focus();
+          returnTo.current = null;
+        }
+      }}
+    >
+      See all <ArrowRight size={15} aria-hidden="true" />
+    </button>
+  );
+
+  if (view) {
+    return (
+      <div className={financeStyles.detail}>
+        <button
+          ref={focusBack}
+          type="button"
+          className={`btn btn-soft ${financeStyles.navigationButton}`}
+          onClick={() => {
+            returnTo.current = view;
+            setView(null);
+          }}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Back to Financial Overview
+        </button>
+        {view === "cashShifts" ? (
+          <OwnerCashShiftHistory shifts={cashShifts} transactions={transactions} />
+        ) : (
+          <Table
+            heading="h1"
+            title={FINANCIAL_TITLES[view]}
+            rows={view === "transactions" ? transactions : refunds}
+            columns={FINANCIAL_COLUMNS[view]}
+            noun={view}
+            note={view === "transactions" ? "Settled and pending ledger entries, newest first." : "Accounting owns settlement."}
+          />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className={financeStyles.overview}>
+      <PageHeader title="Financial overview" subtitle="Read-only view of the Accounting ledger." />
+      <div className={`metric-grid owner-metric-grid ${financeStyles.kpis}`} role="list" aria-label="Collections and balances">
+        <article className={`metric-card ${financeStyles.net}`} role="listitem">
+          <i><Wallet size={22} aria-hidden="true" /></i>
+          <div><span>Net collections</span><b>{money(netCollections)}</b><small>Collected less refunded</small></div>
+        </article>
+        <article className="metric-card" role="listitem"><div><span>Gross collected</span><b>{money(grossCollected)}</b><small>Settled non-refund payments</small></div></article>
+        <article className="metric-card" role="listitem"><div><span>Refunds issued</span><b>{money(refundsIssued)}</b><small>Refunded to guests</small></div></article>
+        <article className="metric-card" role="listitem"><div><span>Outstanding</span><b>{money(outstandingBalance)}</b><small>Open folio balances</small></div></article>
+      </div>
+      <div className={`dashboard-grid owner-dual-grid ${financeStyles.columns}`}>
+        <section className={`data-panel ${financeStyles.summary}`} aria-labelledby="owner-cash-reconciliation">
+          <h2 id="owner-cash-reconciliation">Cash &amp; reconciliation</h2>
+          <dl className={financeStyles.cashMetrics}>
+            <div><dt>Open cash shifts</dt><dd>{openCashShifts}</dd></div>
+            <div><dt>Awaiting Accounting</dt><dd>{unreconciledShifts}</dd></div>
+            <div><dt>Cash variance</dt><dd>{money(cashVariance)}</dd></div>
+            <div><dt>Reconciliation variance</dt><dd>{money(openReconciliationVariance)}</dd></div>
+          </dl>
+        </section>
+        <section className={`data-panel ${financeStyles.summary}`} aria-labelledby="owner-refund-status">
+          <h2 id="owner-refund-status">Refund status</h2>
+          <dl>
+            <div><dt>Pending refunds</dt><dd>{pendingRefunds > 0 ? <span className={financeStyles.pending}>{pendingRefunds}</span> : pendingRefunds}</dd></div>
+            <div><dt>Failed refunds</dt><dd>{failedRefunds > 0 ? <span className={financeStyles.failed}>{failedRefunds}</span> : failedRefunds}</dd></div>
+          </dl>
+        </section>
+      </div>
+      <div className={`dashboard-grid owner-dual-grid ${financeStyles.columns}`}>
+        <Table heading="h2" title={FINANCIAL_TITLES.transactions} rows={transactions} columns={FINANCIAL_COLUMNS.transactions} preview={{ limit: 3, action: seeAll("transactions") }} />
+        <Table heading="h2" title={FINANCIAL_TITLES.refunds} rows={refunds} columns={FINANCIAL_COLUMNS.refunds.slice(1)} preview={{ limit: 2, action: seeAll("refunds") }} />
+      </div>
+      <OwnerCashShiftHistory shifts={cashShifts} transactions={transactions} previewAction={seeAll("cashShifts")} />
+    </div>
+  );
+}
 function Admins({ rows, currentId, createAdmin, action }: { rows: Row[]; currentId: string; createAdmin: () => void; action: (item: Row, action: "status" | "recovery") => void }) {
   const [search, setSearch] = useState("");
   const [role, setRole] = useState("all");
@@ -403,10 +530,44 @@ function riskColumns(key: string): OwnerTableColumn[] {
   return ["room_number", "task", { key: "priority", header: "Priority", render: (row) => badge(row.priority) }, { key: "status", header: "Status", render: (row) => badge(row.status) }, { key: "created_at", header: "Reported", render: (row) => formatOwnerDate(row.created_at) }];
 }
 function RiskPanels({ risks }: { risks: Record<string, Row[]> }) { const firstOpen = RISK_GROUPS.find(([key]) => (risks?.[key] ?? []).length > 0)?.[0]; return <div className="owner-risk-stack">{RISK_GROUPS.map(([key, title]) => { const rows = risks?.[key] ?? []; return <OwnerCollapse key={key} title={title} count={rows.length} defaultOpen={key === firstOpen}>{rows.length === 0 ? <p className="owner-collapse-note">Nothing in this queue.</p> : <Table title={title} rows={rows} columns={riskColumns(key)} bare pageSize={8} noun="records" note="Executive source order retained." />}</OwnerCollapse>; })}</div>; }
-function Table({ title, rows, columns, noun = "records", note = "Executive source order retained.", pageSize = 10, empty, bare = false }: { title: string; rows: Row[]; columns: OwnerTableColumn[]; noun?: string; note?: string; pageSize?: number; empty?: ReactNode; bare?: boolean }) {
-  const page = useTablePagination(rows, pageSize);
+function Table({
+  title, rows, columns, noun = "records", note = "Executive source order retained.",
+  pageSize = 10, empty, bare = false, heading: Heading = "h3", preview,
+}: {
+  title: string;
+  rows: Row[];
+  columns: OwnerTableColumn[];
+  noun?: string;
+  note?: string;
+  pageSize?: number;
+  empty?: ReactNode;
+  bare?: boolean;
+  heading?: "h1" | "h2" | "h3";
+  preview?: { limit: number; action: ReactNode };
+}) {
+  const page = useTablePagination(rows, preview?.limit ?? pageSize);
+  const ledgerTable = Heading !== "h3";
   const cols = columns.map((column) => typeof column === "string" ? { key: column, header: label(column), render: (row: Row) => formatValue(column, row[column]) } : { key: column.key, header: column.header ?? label(column.key), render: column.render });
-  const body = <>{rows.length === 0 ? (empty ?? <div className="empty"><p>No matching records.</p></div>) : <div className="table-scroll"><table aria-label={title}><thead><tr>{cols.map((column) => <th key={column.key} scope="col">{column.header}</th>)}</tr></thead><tbody>{page.rows.map((row, index) => <tr key={String(row.id ?? `${title}-${index}`)}>{cols.map((column) => <td key={column.key}>{column.render(row)}</td>)}</tr>)}</tbody></table></div>}{rows.length > 0 && <TablePagination {...page} onPageChange={page.setPage} noun={noun} note={note} />}</>;
+  const body = <>
+    {rows.length === 0 ? (empty ?? <div className="empty"><p>No matching records.</p></div>) : (
+      <div className="table-scroll" tabIndex={ledgerTable ? 0 : undefined} role={ledgerTable ? "region" : undefined} aria-label={ledgerTable ? `${title} table` : undefined}>
+        <table aria-label={title}>
+          <thead><tr>{cols.map((column) => <th key={column.key} scope="col">{column.header}</th>)}</tr></thead>
+          <tbody>{page.rows.map((row, index) => <tr key={String(row.id ?? `${title}-${index}`)}>{cols.map((column) => <td key={column.key}>{column.render(row)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    )}
+    {!preview && rows.length > 0 && <TablePagination {...page} onPageChange={page.setPage} noun={noun} note={note} />}
+  </>;
   if (bare) return <div className="owner-bare-table">{body}</div>;
-  return <article className="data-panel owner-table"><div className="panel-heading"><div><h3>{title}</h3><p>{rows.length} authoritative {rows.length === 1 ? noun.replace(/s$/, "") : noun}</p></div></div>{body}</article>;
+  return <article className={`data-panel owner-table${ledgerTable ? ` ${financeStyles.table}` : ""}`}>
+    <div className="panel-heading">
+      <div>
+        <Heading>{title}</Heading>
+        {!preview && <p>{rows.length} authoritative {rows.length === 1 ? noun.replace(/s$/, "") : noun}</p>}
+      </div>
+      {preview?.action}
+    </div>
+    {body}
+  </article>;
 }
