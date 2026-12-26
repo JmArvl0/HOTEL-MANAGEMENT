@@ -1121,6 +1121,12 @@ Each role chooses the composition and queues that support its work.
 
 ## 19. Predictive Analytics workspace (2026-11-22)
 
+- The Owner view uses a compact white title band with an unboxed forecast
+  status, calculation and saved times, and the forecast period. Its occupancy
+  view shows seven selectable hotel nights as paired booked and expected bars
+  on a shared 0–100% scale. Selecting a night updates the connected detail.
+  Other roles retain the standard workspace header and charts. The Owner's
+  longer forecast horizons retain their existing outlook presentation.
 - **Analytics "How to read this" (2026-12-19):** a 44px disclosure under every forecast header,
   closed by default (summary ends in Show / Hide). Three columns (What it shows, How to read it,
   What to do with it) that stack at ≤860px. Shell tokens only, no motion.

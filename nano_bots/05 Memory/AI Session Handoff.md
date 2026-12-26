@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Owner Predictive Analytics UI (2026-12-26)
+
+[[2026-12-26 - Owner Predictive Analytics UI]] records the approved compact
+Owner header, development-only prototype, and seven-night occupancy bars.
+The local integration preserves main's Weekly Plan and longer-range views.
+No migration or deployment accompanies this change. Focused forecast and
+prototype tests passed (39); signed-in Owner browser QA remains to be done.
+
 ## Staff dashboard branch reconciliation (2026-12-26)
 
 [[2026-12-26 - Staff Dashboard Branch Merge]] records the merge of

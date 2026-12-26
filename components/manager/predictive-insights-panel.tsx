@@ -37,6 +37,7 @@ import WeekPlanView from "./week-plan-view";
 import type { PlanStep, WeekPlan } from "@/lib/analytics/week-plan";
 import frame from "./forecast-evaluation-panel.module.css";
 import styles from "./forecast-workspace.module.css";
+import ownerStyles from "./owner-predictive-insights.module.css";
 
 /**
  * Predictive Insights — the analytics engine's storefront. Every number on
@@ -295,6 +296,10 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
     .reduce<OutlookDay | undefined>((best, day) => !best || day.roomsAvailableToSell < best.roomsAvailableToSell ? day : best, undefined);
   const priorityNight = overbookedDay ?? tightest;
   const occupancyPeriod = forecastPeriod(outlookDays[0]?.date, outlookDays.at(-1)?.date);
+  const ownerNights = outlookDays.filter(day => day.date > data.occupancy.today).slice(0, 7);
+  const ownerPeriod = horizon === null
+    ? forecastPeriod(ownerNights[0]?.date, ownerNights.at(-1)?.date)
+    : occupancyPeriod;
   const nightCount = `${outlookDays.length} ${outlookDays.length === 1 ? "night" : "nights"}`;
   const explainButton = (focus?: string) => canExplain ? <button type="button" className={styles.textButton} onClick={() => explain(activeForecastTab, focus)} disabled={explaining}>
     <Sparkles size={14} aria-hidden="true" /> {explaining ? "Preparing explanation…" : "Explain with Gemini"}
@@ -328,8 +333,22 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
   const maxCleans = Math.max(0, ...housekeepingRows.map(day => day.checkoutCleans));
   const maxHours = Math.max(0, ...housekeepingRows.map(day => day.estimatedLaborHours ?? 0));
   return (
-    <div className={`predictive-insights ${styles.workspace}`} data-view={activeForecastTab}>
-      <header className={`insights-title ${styles.mast}`}>
+    <div className={`predictive-insights ${styles.workspace}${role === "owner" ? ` ${ownerStyles.ownerWorkspace}` : ""}`} data-view={activeForecastTab}>
+      {role === "owner" ? <header className={ownerStyles.hero} aria-label="Predictive Analytics overview">
+        <div className={ownerStyles.heroCopy}>
+          <span className={ownerStyles.eyebrow}>Executive analytics</span>
+          <h1>Predictive Analytics</h1>
+          <p>Demand, workload, and risk forecasts for the owner.</p>
+        </div>
+        <div className={ownerStyles.heroRight}>
+          <section className={ownerStyles.status} aria-label="Forecast status">
+            <strong className={ownerStyles.statusHeadline}><i aria-hidden="true" />{data.databaseMode === "demo" ? "Demo outlook" : "Current outlook"}</strong>
+            <dl><div><dt>Calculated</dt><dd>{fmtStamp(data.generatedAt)} Manila</dd></div>
+              <div><dt>Last saved</dt><dd>{data.snapshotUnavailable ? "Unavailable" : data.lastSnapshotAt ? `${fmtStamp(data.lastSnapshotAt)} Manila` : "No saved forecast"}</dd></div></dl>
+          </section>
+          <span className={ownerStyles.period}><CalendarDays size={16} aria-hidden="true" />{ownerPeriod}</span>
+        </div>
+      </header> : <header className={`insights-title ${styles.mast}`}>
         <h1>Predictive Analytics</h1>
         <div className={`page-header-actions ${styles.freshness}`}>
           <small>{data.databaseMode === "demo" ? "Demo outlook" : data.databaseMode === "supabase" ? "Live forecast calculated" : "Calculated"} · {fmtStamp(data.generatedAt)}
@@ -338,7 +357,7 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
             <RefreshCw size={15} aria-hidden="true" />{refreshing ? "Refreshing…" : "Refresh predictions"}
           </button>}
         </div>
-      </header>
+      </header>}
       <div className={styles.utilityBar}>
         <label className={`${styles.control} ${styles.viewSwitcher}`}>Forecast view
           <select aria-label="Forecast view" value={activeForecastTab} onChange={event => setActiveForecastTab(event.target.value as ForecastTab)}>
@@ -348,9 +367,9 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
       </div>
       {toast && <p className="insights-toast" role="status">{toast}</p>}
 
-      <div className={styles.tabs} role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
+      <div className={`${styles.tabs}${role === "owner" ? ` ${ownerStyles.tabs}` : ""}`} role="tablist" aria-label="Forecast views" onKeyDown={handleTabKeys}>
         {allowedTabs.map(({ key, label: tabLabel, short, icon: TabIcon }) => (
-          <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" aria-label={tabLabel} id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} className={activeForecastTab === key ? "active" : ""} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{short}</button>
+          <button key={key} ref={(element) => { tabRefs.current[key] = element; }} type="button" role="tab" aria-label={tabLabel} id={`forecast-tab-${key}`} aria-selected={activeForecastTab === key} aria-controls={`forecast-panel-${key}`} tabIndex={activeForecastTab === key ? 0 : -1} className={`${activeForecastTab === key ? "active" : ""}${role === "owner" ? ` ${ownerStyles.tabButton}` : ""}`} onClick={() => setActiveForecastTab(key)}><TabIcon size={14} aria-hidden="true" />{short}</button>
         ))}
       </div>
 
@@ -360,9 +379,14 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
         : <p role="status" className={styles.unavailable}>The plan could not be read. The other views still work.</p>)}
       {activeForecastTab === "occupancy" && (
         <article className={styles.view} role="tabpanel" id="forecast-panel-occupancy" aria-labelledby="forecast-tab-occupancy" tabIndex={0}>
-          <ForecastHeader title="Occupancy Forecast" period={outlookDays.length ? `${occupancyPeriod} · ${nightCount}${outlookDays[0].date === data.occupancy.today ? " including today" : ""}` : occupancyPeriod}>
+          {role === "owner" ? <header className={ownerStyles.sectionHeader}>
+            <span className={ownerStyles.sectionIcon}><BedDouble size={21} aria-hidden="true" /></span>
+            <div className={ownerStyles.sectionTitle}><small>Forecast view / 01</small><h2>Occupancy forecast</h2><p>Booked rooms and expected occupancy for the coming hotel nights.</p></div>
+            <div className={ownerStyles.sectionActions}><span><CalendarDays size={15} aria-hidden="true" />{horizon === null ? "Next 7 nights" : `${nightCount} including today`}</span>
+              {selectedOccupancy?.confidence === "standard" && explainButton(selectedOccupancy.date)}</div>
+          </header> : <ForecastHeader title="Occupancy Forecast" period={outlookDays.length ? `${occupancyPeriod} · ${nightCount}${outlookDays[0].date === data.occupancy.today ? " including today" : ""}` : occupancyPeriod}>
             {selectedOccupancy?.confidence === "standard" && explainButton(selectedOccupancy.date)}
-          </ForecastHeader>
+          </ForecastHeader>}
           {outlookDays.length === 0 ? <p role="status" className={styles.unavailable}>No hotel nights were returned for this outlook.</p> :
             !outlookDays.some(day => day.totalRooms > 0) ? <p role="status" className={styles.unavailable}>No active room capacity is available for this outlook.</p> : <>
           <div className={styles.brief}>
@@ -397,7 +421,18 @@ export default function PredictiveInsightsPanel({ role, view, onViewChange, onOp
           <div className={styles.split}>
           <div className={styles.view}>
           {selectedOccupancy && <section className={styles.nightReview} aria-label="Hotel night availability">
-            <OutlookNights days={outlookDays} today={data.occupancy.today} selected={selectedOccupancy.date} onSelect={setOccupancyDate} />
+            {role === "owner" && horizon === null ? <section className={ownerStyles.outlook} aria-label="Seven-night outlook">
+              <div className={ownerStyles.cardHead}><div><h3>Seven-night outlook</h3><p>Each bar uses the full 0–100% room capacity scale.</p></div>
+                <div className={ownerStyles.legend}><span><i />Expected</span><span><i />Booked</span></div></div>
+              {ownerNights.length ? <>
+                <div className={ownerStyles.scale} aria-hidden="true"><div className={ownerStyles.scaleTicks}><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div></div>
+                <div className={ownerStyles.nights}>{ownerNights.map(day => <button key={day.date} type="button" className={day.date === selectedOccupancy.date ? ownerStyles.selectedNight : ""} aria-pressed={day.date === selectedOccupancy.date} aria-label={`${fmtDay(day.date)}: ${day.knownOccupancyPct}% booked, ${day.predictedOccupancyPct === undefined ? "No estimate" : `${day.predictedOccupancyPct}% expected occupancy`}`} onClick={() => setOccupancyDate(day.date)}>
+                  <span className={ownerStyles.nightDate}><strong>{fmtDay(day.date)}</strong><small>{new Intl.DateTimeFormat("en-PH", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day.date}T00:00:00Z`))}</small></span>
+                  <span className={ownerStyles.track} aria-hidden="true"><i className={ownerStyles.expectedBar} style={{ width: `${Math.min(100, day.predictedOccupancyPct ?? 0)}%` }} /><i className={ownerStyles.bookedBar} style={{ width: `${Math.min(100, day.knownOccupancyPct)}%` }} /></span>
+                  <strong className={ownerStyles.nightValue}>{percent(day.predictedOccupancyPct)}</strong>
+                </button>)}</div>
+              </> : <p>No upcoming hotel nights are available.</p>}
+            </section> : <OutlookNights days={outlookDays} today={data.occupancy.today} selected={selectedOccupancy.date} onSelect={setOccupancyDate} />}
             <div className={styles.selectedNight}>
               <div aria-live="polite" aria-atomic="true">
                 <h3 ref={selectedSummary} tabIndex={-1}>

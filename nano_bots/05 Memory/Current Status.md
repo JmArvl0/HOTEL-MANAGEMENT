@@ -1,5 +1,13 @@
 # Current Status
 
+## Owner Predictive Analytics UI (2026-12-26)
+
+The approved prototype's compact header and seven-night booked/expected bars
+are integrated into the local Owner forecast view. Main's Weekly Plan,
+longer-range forecast, and other role views remain available. No migration or
+deployment. Focused forecast and prototype tests passed (39); signed-in Owner
+browser QA remains. Details: [[2026-12-26 - Owner Predictive Analytics UI]].
+
 ## Live release (2026-12-26)
 
 GitHub main and Vercel production were verified at `179d54e9`, including the page redesign, Weekly Plan, Key Card login, earlier QA fixes and HAVEN AI booking. All seven roles signed in. All three previous AI cases passed. Details in [[2026-12-26 - HAVEN AI Production QA]]. This supersedes the older release labels below.
