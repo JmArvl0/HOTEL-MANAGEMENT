@@ -2715,40 +2715,14 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   margin-top: 12px;
 }
 
-.haven-modal-portal .reservation-detail-modal .rd-tabs {
-  display: flex;
-  gap: 25px;
+.haven-modal-portal .reservation-detail-modal .modal-body > [role=tablist] {
   position: sticky;
   top: 0;
-  z-index: 1;
-  padding: 0 28px;
-  border-bottom: 1px solid var(--modal-line);
-  background: var(--modal-paper);
-  overflow-x: auto;
-  scrollbar-width: thin;
+  z-index: 2;
+  flex-shrink: 0;
+  margin: 0 clamp(10px, 3vw, 28px);
 }
 
-.haven-modal-portal .reservation-detail-modal .rd-tabs button {
-  flex: none;
-  padding: 14px 2px 12px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: transparent;
-  color: var(--modal-muted);
-  font: 600 13px/1.3 var(--font-sans, system-ui, sans-serif);
-  cursor: pointer;
-}
-
-.haven-modal-portal .reservation-detail-modal .rd-tabs button[aria-selected="true"] {
-  border-bottom-color: #111827;
-  color: var(--modal-ink);
-}
-
-.haven-modal-portal .reservation-detail-modal .rd-tabs button:hover {
-  color: var(--modal-ink);
-}
-
-.haven-modal-portal .reservation-detail-modal .rd-tabs button:focus-visible,
 .haven-modal-portal .reservation-detail-modal .rd-tools-toggle:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;
@@ -3756,11 +3730,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
     padding: 14px 16px;
   }
 
-  .haven-modal-portal .reservation-detail-modal .rd-tabs {
-    gap: 18px;
-    padding: 0 16px;
-  }
-
   .haven-modal-portal .reservation-detail-modal .modal-title {
     font-size: 18px;
   }
@@ -3816,15 +3785,6 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 }
 
 @media (max-width: 360px) {
-  .haven-modal-portal .reservation-detail-modal .rd-tabs {
-    gap: 8px;
-    padding-inline: 8px;
-  }
-
-  .haven-modal-portal .reservation-detail-modal .rd-tabs button {
-    font-size: 12px;
-  }
-
   .haven-modal-portal .reservation-detail-modal .reservation-detail-actions .rd-footer-tools,
   .haven-modal-portal .reservation-detail-modal .reservation-detail-actions .rd-action-primary {
     flex-basis: 100%;
@@ -3844,7 +3804,7 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
 .haven-modal-portal .modal-content .modal-body :is(.room-roster-fixed) { font-size: 20px; }
 .haven-modal-portal .modal-content:has(.hs-impact) .modal-body :is(td, p, strong) { font-size: 16px; }
 .haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body :is(dt, dd, p, li, small, th, td, time, .rd-stay-strip span, .badge) { font-size: 15px; }
-.haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body :is(.rd-tabs button, .rd-card h3, .rd-card dd, .rd-stay-strip strong, .rd-readiness-body p) { font-size: 16px; }
+.haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body :is(.rd-card h3, .rd-card dd, .rd-stay-strip strong, .rd-readiness-body p) { font-size: 16px; }
 .haven-modal-portal .dialog[role="dialog"] .modal-content .modal-body :is(.prompt-label, .modal-tiles > legend, .pickup-profile label, .pickup-profile textarea, .pickup-profile label b) { font-size: 16px; }
 .haven-modal-portal .dialog[role="dialog"] .modal-content .modal-body :is(.pickup-profile-consent span, .rd-readiness-foot button, .room-roster .badge, .room-type-color .room-type, .muted .room-type) { font-size: 15px; }
 .location-edit-dialog .le-fields > label { min-width: 0; overflow-wrap: anywhere; }

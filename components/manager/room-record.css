@@ -1,0 +1,38 @@
+.room-record .room-detail {display:grid;grid-template-columns:minmax(0,1fr);gap:16px;overflow-wrap:anywhere}
+.room-record .room-snapshot {display:grid;gap:14px;background:#102d4b;color:#fff;padding:18px 20px;border-radius:14px}
+.room-record .room-snapshot > div,.room-snapshot dl {display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px}
+.room-record .room-snapshot [data-status] {color:white;border-color:#95b7d7;background:#183e60}
+.room-record .room-snapshot [data-status="dirty"] {color:#ffdb98;border-color:#c09d5e}
+.room-record .room-snapshot [data-status="available"] {color:#a2f3da;border-color:#5db3a0}
+.room-record .room-snapshot :is([data-status="maintenance"],[data-status="out_of_service"]) {color:#ffbdb6;border-color:#db948e}
+.room-snapshot strong {font-size:17px;line-height:1.4;color:white}
+.room-record .room-snapshot dl {margin:0;padding-top:14px;border-top:1px solid #3c5773;gap:12px 28px}
+.room-record .room-snapshot dt {font-size:14px;color:#c3d6ed}
+.room-record .room-snapshot dd {font-size:16px;margin:3px 0 0;color:white;font-weight:650}
+.room-record .room-operational-actions:empty {display:none}
+.room-record .room-operational-actions:not(:empty) {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.room-record .room-detail-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:14px}
+.room-record .room-detail-grid section {border-radius:13px;background:var(--modal-paper,#fff);padding:16px}
+.room-record .room-live-stays section {display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.room-record .room-live-stays:has(section:only-child) {grid-template-columns:1fr}
+.room-record .room-live-stays section:only-child dl {grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:16px}
+.room-record .room-live-stays section:only-child dl > div {display:grid;align-content:start;gap:4px}
+.room-record .room-live-stays section:only-child dd {text-align:left}
+.room-record .room-live-stays h3 {margin:0;font-size:17px}
+.room-record .room-live-stays .btn {align-self:start;margin-top:auto;min-height:40px}
+.room-record .room-live-stays dd {min-width:0}
+.room-record .room-guest-link {background:none;border:0;color:var(--modal-info);display:inline-flex;gap:5px;align-items:center;text-align:right;cursor:pointer;font:inherit;padding:3px 0}
+.room-guest-link svg {flex:none}
+.room-guest-link:hover {text-decoration:underline}
+.room-record .room-specs {margin-top:16px;border-top:1px solid var(--modal-line,#d6e1ed)}
+.room-specs summary {padding:16px 0;cursor:pointer;font-size:16px;font-weight:650}
+.room-record :is(summary,.room-guest-link):focus-visible {outline:2px solid var(--modal-info);outline-offset:3px}
+.room-record .room-detail-row {flex-wrap:wrap;gap:10px}
+.room-record .room-detail-row > div {min-width:0}
+.room-record .room-detail-photo {max-height:220px;border-radius:12px}
+.room-task-dialog .modal-content .modal-body {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+@media(max-width:620px) {
+  .room-record .room-snapshot {padding:15px}
+  .room-record .room-snapshot dl {gap:10px 16px}
+  .room-record .room-detail-grid dl > div {flex-wrap:wrap;gap:4px 10px}
+}

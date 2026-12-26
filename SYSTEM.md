@@ -190,7 +190,7 @@ components/
   landing/  auth/  booking/  customer/  account/     per-surface components
   manager/    manager-dashboard-client  (operational workspace shell for 5 staff roles; split
               2026-12-19 into manager-overview, manager-resource-view, reservation-detail-modal,
-              manager-approvals, accounting-view, guest-profile-modal and manager-dashboard-shared;
+              manager-approvals, accounting-view, guest-profile and manager-dashboard-shared;
               source-contract tests read them together via lib/testing/manager-dashboard-source),
               transportation-panel, front-desk-reports-panel, guest-requests-panel,
               room-roster-panel            (physical-room configuration)
@@ -2406,18 +2406,22 @@ Workspaces offered per role:
 
 **Front Office modules (2026-11-04).** Staff navigation separates Room Management
 (`room_rack`), Reservations (`reservations`), and Guest Management (`guests`).
-Room Management uses `FrontOfficeRack` in rooms mode and shows live room cards.
-The rack keeps the browser's Compact or Detailed choice across searches.
-Both show room condition, linked guest, stay dates and a contextual action.
+Room Management uses `FrontOfficeRack` in rooms mode. The Room Board groups
+rooms by floor and remembers Detailed or Compact density across searches.
+Both show room condition, linked guest and stay dates. Calendar switches in
+place and shares search, filters and booking allocation logic with the board.
+The room calendar initially shows seven days around today, or three days
+on small screens. A separate current snapshot drives operational actions.
 When a stay ends on the first day of the rack window and is still checked
 in, the rack keeps the guest and folio balance available for checkout.
 This does not add a night to room assignments or the calendar.
-Detailed adds housekeeping, booking and next-arrival information and a
-catalog photo when available. The room opens its dossier and the actions
+Detailed adds room type, next arrival, blockers and the priority action.
+The room opens its dossier, including available photos, and the actions
 button opens a popover. Assignment requires a compatible confirmed arrival
 and still uses the existing server validation. Summary counts and filters
-use the same room states as the cards. Workload cards show rooms needing
-attention, departures today and dirty rooms with arrivals due. Booking List
+use the same room states as the cards. Filters show rooms needing attention,
+departures today and dirty rooms with arrivals due. The priority strip links
+to a blocked arrival and shows the expected time when recorded. Booking List
 and Room Calendar share hotel-day counts and hints for room assignment,
 positive balances on stays due out and overdue checkouts. The same card
 presentation covers Approvals and the transactions, folios, reconciliation
@@ -2436,10 +2440,16 @@ to the reservation. Front Desk and Manager can switch between the views
 with the shared search, applicable room filters and calendar selection.
 Front Desk Reservations uses the same shared workspace in ledger mode, while
 Manager/Accounting retain their existing role-specific reservation surfaces.
-Guest Management retains existing profiles and history. Its paginated
+Guest Management uses the Guest Concierge directory and shared keycard
+for current and upcoming stays. The directory groups guests by stay stage
+and sorts today's arrivals by recorded expected time, with unknown times last.
+The stay plan links to the existing reservation, the assigned room and related
+requests when available. The room dossier links back to the guest only with
+booking visibility and guest contact access. The paginated
 directory supports name, room number, guest ID, email, alias and phone search, including
 local and international Philippine mobile prefixes. Search and loyalty
-filters narrow stay and VIP counts. The selected guest remains identified
+filters narrow stay, VIP and attention counts. Attention includes unassigned
+in-house guests, unassigned arrivals today and active non-VIP flags. The selected guest remains identified
 across filters and pagination. Narrow layouts wait for selection before
 loading details. Selecting any part of a guest row opens the inline profile.
 The guest button also supports keyboard selection. The profile shows current

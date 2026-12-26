@@ -1371,15 +1371,20 @@ Inbox pairs five submissions per page with a selected detail. Below that,
 Focus shows one submission, a jump menu, Previous, Next and an Up next
 preview. Keep one page scroll without fixed-height list or detail panes.
 
-**Front Desk 2G (2026-12-20, local)** keeps the guest directory beside
-a wider selected profile in a 36/64 split when the workspace has at least
-760px available. Smaller workspaces open a single profile on selection.
-Search (including room) and loyalty narrow the workload cards. The selected row, guest ID
-and phone suffix help distinguish namesakes. The overview prioritizes
-the current or next stay with a copyable booking reference and one
-Open booking action. A dedicated Requests tab shows service requests. Stays
-retains the complete activity history. The guest editor shares the booking dialog, phone field and
-theme. It confirms before discarding edits or reloading a changed profile.
+**Room Board and Guest Concierge (2026-12-26, local)** use flat surfaces,
+navy for the selected guest and arrival priority, and labelled status icons.
+Detailed, Compact and Calendar share a sliding view control. Calendar stays
+inside Rooms with a pinned room column, date selection and a daily agenda.
+An empty night still requires an availability check. Rooms and guests link
+through their shared details where the current role has access.
+
+At 800px of workspace width the grouped guest directory sits beside the
+selected keycard. Smaller workspaces open one guest with Back to directory.
+The stay plan shows the current or next stay, a copyable booking reference
+and Open booking. Contact, identity, preferences and permitted finances
+expand on demand. Requests shows service requests and Stays keeps complete
+activity history. The editor confirms before discarding edits or reloading
+a changed profile. All view switches support keyboard use and reduced motion.
 
 **Front Desk 2F (2026-12-20, local)** uses a single dialog for
 Walk-in and New Booking. Keep Guest, Stay & room and Review visible above

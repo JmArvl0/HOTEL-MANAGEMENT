@@ -4,6 +4,9 @@ export type GuestDirectoryRow = {
   guest: RecordItem;
   currentRoom: string | null;
   inHouse: boolean;
+  currentCheckout?: string | null;
+  roomType?: string | null;
+  arrivalTime?: string | null;
   arrivingToday: boolean;
   nextArrival: string | null;
   nextRoom: string | null;

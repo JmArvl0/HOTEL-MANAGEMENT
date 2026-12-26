@@ -637,10 +637,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .theme-light .app-shell .room-card[role="button"]:hover{box-shadow:0 6px 18px rgba(30,52,41,.12),inset 0 0 0 1px #0000001f}
 .theme-light .app-shell .room-card[role="button"]:focus-visible{outline-color:#3b82f640}
 .room-detail{display:grid;gap:14px}
-.room-detail-tabs{display:flex;gap:6px;flex-wrap:wrap}
-.room-detail-tabs button{display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border:1px solid var(--cp-line);border-radius:999px;background:var(--cp-panel-2);color:var(--cp-muted);font:700 15px var(--font-sans);cursor:pointer}
-.room-detail-tabs button.active{background:#e8edf4;border-color:#e8edf4;color:#111827}
-.room-detail-tabs button:focus-visible{outline:2px solid var(--cp-green);outline-offset:2px}
 .room-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
 .room-detail-grid section{padding:13px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-panel-2)}
 .room-detail-grid h3{margin:0 0 10px;color:var(--cp-text);font:600 15px var(--font-sans)}
@@ -687,33 +683,13 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .room-skeleton{display:grid;gap:14px}
 .room-skeleton-tabs{display:flex;gap:6px}
 .room-skeleton-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-@media(max-width:680px){.room-detail-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}}
-@media(max-width:680px){.room-detail-tabs button{flex:none}}
 @media(max-width:680px){.room-detail-row{flex-direction:column;gap:8px}}
 @media(max-width:680px){.room-detail-row-side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .reservation-filters .btn.btn-accent{border-radius:4px;font-size:12px;font-weight:700}
 .app-shell .reservation-filters .btn.btn-accent{border-radius:4px;font-size:12px;font-weight:700}
-.room-roster{display:grid;gap:16px}
-.room-roster-floor{margin:0 0 6px;color:var(--cp-muted);font:700 12px var(--font-sans);letter-spacing:1.2px;text-transform:uppercase}
-.room-roster-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-panel-2);transition:border-color .18s ease}
-.room-roster-row+.room-roster-row{margin-top:6px}
-.room-roster-row:hover{border-color:var(--cp-muted)}
-.room-roster-row.retired{opacity:.72;border-style:dashed}
-.room-roster-id{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;min-width:180px;flex:1}
-.room-roster-id b{color:var(--cp-text);font:700 13px var(--font-sans)}
-.room-roster-id span{color:var(--cp-muted);font-size:12px;font-weight:600}
-.room-roster-id small{padding:2px 7px;border:1px solid var(--cp-line);border-radius:999px;color:var(--cp-muted);font-size:12px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
-.room-roster-state{display:grid;gap:3px;min-width:150px}
-.room-roster-ops{display:grid;gap:3px;min-width:150px}
-.room-roster-state small{color:var(--cp-muted);font-size:12px;line-height:1.5}
-.room-roster-ops small{color:var(--cp-muted);font-size:12px;line-height:1.5}
-.room-roster-row .table-action{margin-left:auto;cursor:pointer}
 .room-roster-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%}
 .room-roster-fixed{margin:0;padding:9px 11px;border:1px dashed var(--cp-line);border-radius:6px;background:var(--cp-panel-2);color:var(--cp-text);font:700 12px var(--font-sans)}
 .room-roster-ops-note{margin:0;padding:9px 11px;border:1px dashed var(--cp-line);border-radius:6px;background:var(--cp-panel-2);color:var(--cp-muted);font-size:12px;line-height:1.6}
-@media(prefers-reduced-motion:reduce){.room-roster-row{transition:none}}
-@media(max-width:680px){.room-roster-row{flex-direction:column;align-items:stretch;gap:8px}}
-@media(max-width:680px){.room-roster-row .table-action{margin-left:0}}
 /* .mod-kpis/.mod-kpi moved to app/ui-primitives.css 2026-10-19 (Stage 2 C1).
    Only context spacing + print chrome remain here. */
 .app-shell .tp-toolbar{flex-wrap:wrap;margin-bottom:8px}

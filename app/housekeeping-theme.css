@@ -205,13 +205,13 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   border-color: var(--hk-border);
   border-radius: var(--hk-control);
 }
-.app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger, .table-action, .btn-secondary, .btn-soft, .room-detail-tabs button, .lf-action, .nh-filter-btn) {
+.app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger, .table-action, .btn-secondary, .btn-soft, .lf-action, .nh-filter-btn) {
   background: var(--hk-surface);
   border-color: var(--hk-boundary);
   color: var(--hk-text);
   border-radius: var(--hk-control);
 }
-.app-shell.housekeeping-shell :is(.haven-filter-badge, .room-detail-tabs button)[aria-selected="true"],
+.app-shell.housekeeping-shell .haven-filter-badge[aria-selected="true"],
 .app-shell.housekeeping-shell :is(.haven-filter-badge, .nh-filter-btn)[aria-pressed="true"] {
   background: var(--hk-surface-soft);
   color: var(--hk-primary);

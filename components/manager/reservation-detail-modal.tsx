@@ -11,6 +11,7 @@ import { requestLabel } from "@/lib/request-options";
 import { parseFrozenRates } from "@/lib/rate-plans";
 import { bookedPromo } from "@/lib/promo-codes";
 import { formatPaymentSubmittedAt } from "@/lib/payment-display";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { Modal } from "@/components/ui/Modal";
 import type { StayTimeKind } from "@/lib/stay-time";
 import type { RecordItem } from "@/lib/types";
@@ -68,17 +69,6 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
   const closeTools = () => { setToolsOpen(false); toolsToggle.current?.focus(); };
   const tabs = ["overview", "payments", "requests", "history"] as const;
   const hasTools = Boolean((viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canCollect && !primaryCollection) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
-  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let next = index;
-    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
-    else return;
-    event.preventDefault();
-    setActiveTab(tabs[next]);
-    event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("[role=tab]")[next]?.focus();
-  };
   const reference = label(reservation.confirmation_number || reservation.id);
   const source = `${label(reservation.source)} reservation`;
   return <Modal isOpen onClose={toolsOpen ? closeTools : close}
@@ -148,9 +138,9 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
       <div><span>Guests</span><strong>{label(reservation.guests)}</strong></div>
       {(arrivalToday || departureToday) && <div className="rd-stay-alerts">{arrivalToday && <span className="arrival-chip warn">Arrival today</span>}{departureToday && <span className="arrival-chip warn">Departure today</span>}</div>}
     </div>}
-    <div className="rd-tabs" role="tablist" aria-label="Reservation details">
-      {tabs.map((tab, index) => <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)} onKeyDown={event => onTabKeyDown(event, index)}>{tab === "overview" ? "Overview" : tab === "payments" ? (canManage ? "Billing & folio" : "Payments") : tab === "requests" ? "Requests" : "History"}</button>)}
-    </div>
+    <SlidingRail active={activeTab} role="tablist" aria-label="Reservation details">
+      {tabs.map(tab => <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)}>{tab === "overview" ? "Overview" : tab === "payments" ? (canManage ? "Billing & folio" : "Payments") : tab === "requests" ? "Requests" : "History"}</button>)}
+    </SlidingRail>
     <div role="tabpanel" id={`${tabId}-panel-overview`} aria-labelledby={`${tabId}-tab-overview`} hidden={activeTab !== "overview"} className="rd-tab-panel">
     {justCreated && <div role="status" className="desk-success"><CheckCircle2 size={19} aria-hidden="true" /> {detail.group ? `${detail.group.rooms.length} reservations created` : "Reservation created"}</div>}
     {detail.group && openRoom && <RoomsBookedTogether group={detail.group} currentId={String(reservation.id)} today={today} onOpen={openRoom}

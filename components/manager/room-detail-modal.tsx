@@ -6,9 +6,12 @@ import Image from "next/image";
 import { userMessage } from "@/lib/errors";
 import { useEffect, useRef, useState } from "react";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucide-react";
+import { ArrowUpRight, BedDouble, CalendarDays, ClipboardCheck, DoorOpen, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { ModalRows, SideRoom } from "@/components/ui/modal-parts";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { canViewGuestContact } from "@/lib/permissions";
+import { deskTime } from "@/lib/haven-today";
+import "./room-record.css";
 import { HavenSkeleton } from "@/components/ui/haven-skeleton";
 import { formatPeso, formatStayDate } from "@/lib/format";
 import { hotelToday } from "@/lib/booking";
@@ -39,26 +42,22 @@ const when = (value: unknown) => {
 
 // Readiness explained from current authoritative state only — no recreated
 // state machine, no synthetic history.
-function readiness(room: RecordItem, blocked: boolean): string[] {
-  const notes: string[] = [];
-  switch (String(room.status)) {
-    case "available": notes.push(blocked
-      ? "An open work order prevents assignment."
-      : "No current occupancy is recorded. Front Desk checks room eligibility before assigning a guest."); break;
-    case "reserved": notes.push("Held for a confirmed upcoming arrival; it cannot be assigned to another reservation."); break;
-    case "occupied": notes.push("A guest is in house. Checkout moves it to dirty for turnover cleaning."); break;
-    case "dirty": notes.push("Awaiting housekeeping turnover. It is ready once Housekeeping finishes the cleaning checklist."); break;
-    case "maintenance": notes.push(blocked ? "Held out of service while a maintenance work order is open." : "Held for maintenance; it is not assignable right now."); break;
-    default: notes.push(`Current recorded status: ${label(room.status)}.`);
-  }
-  if (String(room.housekeeping) === "dirty") notes.push("Housekeeping state is dirty — the room needs a full clean before the next arrival.");
-  else if (String(room.housekeeping) === "inspection" || String(room.housekeeping) === "reclean_required") notes.push(`Housekeeping state is ${label(room.housekeeping)}. ${String(room.housekeeping) === "inspection" ? "The Manager inspects it before it is ready." : "It must be cleaned again."}`);
-  return notes;
+function readiness(room: RecordItem, blocked: boolean) {
+  if (blocked) return "Maintenance must close the repair before this room can be assigned.";
+  if (room.administratively_active === false) return "Inactive in inventory.";
+  if (["maintenance", "out_of_service"].includes(String(room.status))) return "Out of service.";
+  if (room.status === "occupied") return "Occupied until checkout.";
+  if (room.housekeeping === "inspection") return "Waiting for manager inspection.";
+  if (room.housekeeping === "reclean_required") return "A second clean is required.";
+  if (room.status === "dirty" || room.housekeeping === "dirty") return "Turnover cleaning required.";
+  if (room.status === "reserved") return "Held for an upcoming arrival.";
+  if (room.status === "available" && room.housekeeping === "clean") return "Ready for assignment checks.";
+  return sentence(room.status);
 }
 
 export type RoomDetailAction = { primary?: boolean; label: string; hint?: string; onSelect: () => void };
 
-export default function RoomDetailModal({ sheet, room, role, onClose, onViewReservation, initialTab = "overview", actions = [], onSendBack }: { room: RecordItem; role?:Role; onClose: () => void; onViewReservation: (reservationId: string) => void; sheet?: boolean; initialTab?: "overview" | "maintenance" | "housekeeping"; actions?: RoomDetailAction[]; /** Manager only: a Ready room can go back for cleaning. */ onSendBack?: (room: RecordItem) => void }) {
+export default function RoomDetailModal({ sheet, room, role, onClose, onViewReservation, onViewGuest, initialTab = "overview", actions = [], onSendBack }: { room: RecordItem; role?: Role; onViewGuest?: (guestId: string) => void; onClose: () => void; onViewReservation: (reservationId: string) => void; sheet?: boolean; initialTab?: "overview" | "maintenance" | "housekeeping"; actions?: RoomDetailAction[]; /** Manager only: a Ready room can go back for cleaning. */ onSendBack?: (room: RecordItem) => void }) {
   const [detail, setDetail] = useState<RoomDetail | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<string>(initialTab);
@@ -84,48 +83,13 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
     ? ([["overview", "Overview", BedDouble], ...(detail.bookingVisible ? [["booking", "Booking activity", CalendarDays]] : []), ["housekeeping", "Housekeeping", ClipboardCheck], ["maintenance", "Maintenance", Wrench]] as [string, string, React.ElementType][])
     : [];
 
-  const handleTabKeys = (event: React.KeyboardEvent) => {
-    if (!tabs.length) return;
-    const index = tabs.findIndex(([key]) => key === tab);
-    let next: number | null = null;
-    if (event.key === "ArrowRight") next = (index + 1) % tabs.length;
-    else if (event.key === "ArrowLeft") next = (index - 1 + tabs.length) % tabs.length;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = tabs.length - 1;
-    if (next === null) return;
-    event.preventDefault();
-    setTab(tabs[next][0]);
-    tabRefs.current[tabs[next][0]]?.focus();
-  };
-
   const shown = (key: string, count = 6) => expanded[key] ?? count;
   const current = detail?.room;
   const canSendBack = Boolean(onSendBack && current && !detail.blocked && !detail.currentStay && current.housekeeping === "clean" && ["available", "reserved"].includes(String(current.status)));
 
   const info = current ?? room;
-  const stay = detail?.bookingVisible ? detail.currentStay : null;
-  const next = detail?.bookingVisible ? detail.nextReservation : null;
-  const outOfUse = Boolean(detail?.blocked) || ["maintenance", "out_of_service"].includes(String(info.status));
-  const aside = <>
-    <h3>The room now</h3>
-    <SideRoom room={label(info.number)} top="Room" line={label(info.type)}
-      status={outOfUse ? "Not in use" : detail?.currentStay || info.status === "occupied" ? "Occupied" : info.status === "reserved" ? "Reserved" : "Vacant"}
-      tone={outOfUse ? "bad" : info.housekeeping === "clean" ? "ok" : "warn"} />
-    <ModalRows rows={[
-      info.housekeeping ? ["Cleaning", info.housekeeping === "inspection" ? "Waiting for inspection" : sentence(info.housekeeping)] : null,
-      ["Repairs", detail?.blocked ? "Open repair" : outOfUse ? "Out of service" : "None blocking"],
-      stay && ["Guest", label(stay.guest_name)],
-      stay && ["Leaves", day(stay.check_out)],
-      next && ["Next arrival", `${label(next.guest_name)}, ${day(next.check_in)}`],
-      info.wing ? ["Wing", label(info.wing)] : null,
-      role !== "housekeeping" && info.rate != null && ["Nightly rate", formatPeso(Number(info.rate))],
-      info.administratively_active === false && ["Inventory", "Inactive"],
-    ]} />
-    {detail?.blocked && <p data-tone="warn">Maintenance must close the repair before this room can be assigned.</p>}
-  </>;
-
   return (
-    <Modal isOpen aside={aside} className={sheet ? "room-dossier-sheet" : undefined} onClose={onClose} title={`Room ${label(room.number)}`} description={`${label(room.type)}${room.floor ? ` · Floor ${label(room.floor)}` : ""}`} size="xl" footer={
+    <Modal isOpen className={sheet ? "room-record room-dossier-sheet" : "room-record"} onClose={onClose} title={`Room ${label(info.number)}`} description={`${label(info.type)}${info.floor != null ? ` · Floor ${label(info.floor)}` : ""}${info.wing ? ` · ${label(info.wing)} wing` : ""}`} size="xl" footer={
       actions.length > 0 || canSendBack ? <div className="reservation-detail-actions">
         {canSendBack && <button type="button" className="btn btn-soft" onClick={() => onSendBack?.(current!)}>Send back for cleaning</button>}
         {actions.map((action) => <button key={action.label} type="button" className={action.primary ? "btn btn-accent" : "btn btn-soft"} title={action.hint} onClick={action.onSelect}>{action.label}</button>)}
@@ -142,13 +106,24 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
 
         {detail && (
           <>
-            <div className="room-detail-tabs" role="tablist" aria-label="Room detail sections" onKeyDown={handleTabKeys}>
+            <header className="room-snapshot">
+              <div><StatusBadge status={String(info.status)} label={sentence(info.status)} />
+                <strong>{readiness(info, detail.blocked)}</strong>
+              </div>
+              <dl>
+                <div><dt>Housekeeping</dt><dd>{sentence(info.housekeeping || "Unknown")}</dd></div>
+                <div><dt>Repairs</dt><dd>{detail.blocked ? "Open repair" : "None blocking"}</dd></div>
+                {role !== "housekeeping" && info.rate != null && <div><dt>Nightly rate</dt><dd>{formatPeso(Number(info.rate))}</dd></div>}
+                {info.administratively_active === false && <div><dt>Inventory</dt><dd>Inactive</dd></div>}
+              </dl>
+            </header>
+            <SlidingRail active={tab} role="tablist" aria-label="Room detail sections">
               {tabs.map(([key, text, Icon]) => (
                 <button key={key} ref={(element) => { tabRefs.current[key] = element; }} role="tab" id={`room-tab-${key}`} aria-selected={tab === key} aria-controls={`room-panel-${key}`} tabIndex={tab === key ? 0 : -1} className={tab === key ? "active" : ""} onClick={() => setTab(key)}><Icon size={14} aria-hidden="true" />{text}</button>
               ))}
-            </div>
+            </SlidingRail>
 
-            {tab === "overview" && <OverviewPanel detail={detail} housekeeping={role === "housekeeping"} onViewReservation={onViewReservation} onReview={(section) => { setTab(section); requestAnimationFrame(() => tabRefs.current[section]?.focus()); }} />}
+            {tab === "overview" && <OverviewPanel detail={detail} onViewGuest={role && canViewGuestContact(role) ? onViewGuest : undefined} housekeeping={role === "housekeeping"} onViewReservation={onViewReservation} onReview={(section) => { setTab(section); requestAnimationFrame(() => tabRefs.current[section]?.focus()); }} />}
             {tab === "booking" && <BookingPanel detail={detail} onViewReservation={onViewReservation} shown={shown("booking")} onShowMore={() => setExpanded((state) => ({ ...state, booking: (state.booking ?? 6) + 9 }))} />}
             {tab === "housekeeping" && <HousekeepingPanel detail={detail} shown={shown("housekeeping")} onShowMore={() => setExpanded((state) => ({ ...state, housekeeping: (state.housekeeping ?? 6) + 9 }))} />}
             {tab === "maintenance" && <MaintenancePanel detail={detail} shown={shown("maintenance")} onShowMore={() => setExpanded((state) => ({ ...state, maintenance: (state.maintenance ?? 6) + 9 }))} />}
@@ -160,12 +135,16 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
   );
 }
 
-function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { detail: RoomDetail; housekeeping: boolean; onViewReservation: (reservationId: string) => void; onReview: (section: "housekeeping" | "maintenance") => void }) {
+function OverviewPanel({ detail, housekeeping, onViewReservation, onViewGuest, onReview }: { onViewGuest?: (guestId: string) => void; detail: RoomDetail; housekeeping: boolean; onViewReservation: (reservationId: string) => void; onReview: (section: "housekeeping" | "maintenance") => void }) {
   const { room, roomType, currentStay, nextReservation, blocked } = detail;
   const [failedPhoto, setFailedPhoto] = useState<string>();
   const photos = roomType?.photo_urls as string[] | undefined;
   const photo = housekeeping ? photos?.find(url => url.trim()) : roomPrimary(photos, String(room.type));
   const amenities = (roomType?.amenities ?? room.amenities) as unknown as string[] | null;
+  const guest = (stay: RecordItem) => onViewGuest && stay.guest_id ?
+    <button className="room-guest-link" type="button" onClick={() => onViewGuest(String(stay.guest_id))}>
+      {label(stay.guest_name)} <ArrowUpRight size={15} aria-hidden="true" />
+    </button> : label(stay.guest_name);
   return (
     <div id="room-panel-overview" role="tabpanel" aria-labelledby="room-tab-overview">
       <div className="room-operational-actions">
@@ -173,34 +152,36 @@ function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { 
         {Boolean(room.housekeeping && room.housekeeping !== "clean") && <button type="button" className="btn btn-soft" onClick={() => onReview("housekeeping")}>Review turnover</button>}
       </div>
       {detail.bookingVisible && <div className="room-detail-grid room-live-stays">
-        <section>
+        {(currentStay || !nextReservation) && <section>
           <h3>Current stay</h3>
           {currentStay ? <>
             <dl>
-              <div><dt>Guest</dt><dd>{label(currentStay.guest_name)}</dd></div>
+              <div><dt>Guest</dt><dd>{guest(currentStay)}</dd></div>
               <div><dt>Reference</dt><dd>{label(currentStay.confirmation_number || currentStay.id)}</dd></div>
               <div><dt>Dates</dt><dd>{day(currentStay.check_in)} to {day(currentStay.check_out)}</dd></div>
               {currentStay.checked_in_at ? <div><dt>Checked in</dt><dd>{when(currentStay.checked_in_at)}</dd></div> : null}
             </dl>
             <button className="btn btn-soft" onClick={() => onViewReservation(String(currentStay.id))}><DoorOpen size={14} /> View reservation</button>
-          </> : <p className="room-detail-note">No active reservation is in house.</p>}
-        </section>
-        <section>
+          </> : <p className="room-detail-note">No guest in house.</p>}
+        </section>}
+        {(nextReservation || !currentStay) && <section>
           <h3>Next arrival</h3>
           {nextReservation ? <>
             <dl>
-              <div><dt>Next reservation</dt><dd>{label(nextReservation.guest_name)}</dd></div>
+              <div><dt>Guest</dt><dd>{guest(nextReservation)}</dd></div>
               <div><dt>Reference</dt><dd>{label(nextReservation.confirmation_number || nextReservation.id)}</dd></div>
               <div><dt>Arrival</dt><dd>{day(nextReservation.check_in)}</dd></div>
-              {Boolean(nextReservation.expected_arrival) && <div><dt>Expected time</dt><dd>{label(nextReservation.expected_arrival)}</dd></div>}
+              {Boolean(nextReservation.expected_arrival) && <div><dt>Expected time</dt><dd>{/^\d{2}:\d{2}/.test(String(nextReservation.expected_arrival)) ? deskTime(String(nextReservation.expected_arrival)) : label(nextReservation.expected_arrival)}</dd></div>}
               <div><dt>Departure</dt><dd>{day(nextReservation.check_out)}</dd></div>
               <div><dt>Status</dt><dd><StatusBadge status={String(nextReservation.status)} label={label(nextReservation.status)} /></dd></div>
             </dl>
             <button className="btn btn-soft" onClick={() => onViewReservation(String(nextReservation.id))}><DoorOpen size={14} /> View next reservation</button>
-          </> : <p className="room-detail-note">No incoming reservation is assigned.</p>}
-        </section>
+          </> : <p className="room-detail-note">No arrival assigned.</p>}
+        </section>}
       </div>}
-      <div className="room-detail-grid">
+      <details className="room-specs" open={housekeeping || undefined}>
+        <summary>Room details &amp; amenities</summary>
+        <div className="room-detail-grid">
         {photo && photo !== failedPhoto
           ? <Image className="room-detail-photo" src={photo} alt={`${label(room.type)} room type`}
             width={900} height={450} sizes="(max-width: 640px) 90vw, 780px" style={{ height: "auto" }}
@@ -217,11 +198,8 @@ function OverviewPanel({ detail, housekeeping, onViewReservation, onReview }: { 
           {roomType?.description ? <p className="room-detail-note">{label(roomType.description)}</p> : null}
           {Array.isArray(amenities) && amenities.length > 0 && <p className="room-detail-note"><strong>Amenities:</strong> {amenities.map(label).join(", ")}</p>}
         </section>
-        <section>
-          <h3>Readiness</h3>
-          {readiness(room, blocked).map((note) => <p key={note} className="room-detail-note">{note}</p>)}
-        </section>
-      </div>
+        </div>
+      </details>
     </div>
   );
 }

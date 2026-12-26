@@ -45,12 +45,13 @@ describe("fused room rack style contract", () => {
     expect(css).not.toContain(".board-tabs-search{");
   });
 
-  it("tones every board state above the shared badge base, per theme", () => {
-    for (const state of ["available", "occupied", "dirty", "out_of_service", "reserved"])
-      expect(css).toContain(`.app-shell .room-rack .badge.board-state-${state}`);
-    // Reserved reuses the adaptive muted token, so it needs no light override.
-    for (const state of ["available", "occupied", "dirty", "out_of_service"])
-      expect(css).toContain(`.theme-light .app-shell .room-rack .badge.board-state-${state}`);
+  it("uses labelled status icons and adaptive colors on the board", () => {
+    const presentation = readFileSync(new URL("./room-presentation.tsx", import.meta.url), "utf8");
+    for (const state of ["available", "occupied", "dirty", "out_of_service", "reserved"]) {
+      expect(css).toContain(`.room-condition[data-state=${state}]`);
+      expect(presentation).toContain(state);
+    }
+    expect(css).not.toContain(".board-card");
     const route = readFileSync(new URL("../../app/api/rack/route.ts", import.meta.url), "utf8");
     expect(route).toContain("badge_color_key");
     expect(route).toContain("room_type_color");

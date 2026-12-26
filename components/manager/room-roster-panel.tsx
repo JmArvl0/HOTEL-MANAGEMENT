@@ -6,7 +6,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
 import { useEffect, useState } from "react";
-import { DoorClosed, Loader2, Pencil, Plus } from "lucide-react";
+import { Loader2, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RoomTypeBadge } from "@/components/ui/RoomTypeBadge";
 import { HavenSkeletonCard, HavenErrorAlert } from "@/components/ui/haven-data-controls";
@@ -94,10 +94,6 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
 
   // Floors ascending, room number ascending inside a floor — the order someone
   // walking the building would use.
-  const floors = Array.from(new Set(rooms.map((room) => Number(room.floor)))).sort((a, b) => a - b);
-  const onFloor = (floor: number) => rooms.filter((room) => Number(room.floor) === floor)
-    .sort((a, b) => String(a.number).localeCompare(String(b.number), undefined, { numeric: true }));
-
   const locked = !!editing && protectedRoom(editing);
   const creating = !editing;
   const changes = draft ? [
@@ -162,70 +158,41 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
     } catch { setSaveError("Save could not be verified. Reload the roster before retrying."); setReloadRequired(true); } finally { setBusy(false); }
   };
 
+  const directory = error ? <div><HavenErrorAlert title="Roster unavailable" body={error} variant="internal"/>
+      <button className="btn btn-soft" onClick={() => void load()} disabled={loading}>Retry</button></div> :
+    loading && !rooms.length ? <div role="status" aria-label="Loading rooms"><HavenSkeletonCard hasHeader/></div> :
+    <RoomsView rows={rooms} configure={openEditor} add={selectable.length && !loading ? openCreate : undefined}
+      refresh={loading ? undefined : load} openTypes={onOpenTypes} embedded={!onOpenTypes} initialType={initialType}
+      roomInfo={room => <>
+        <RoomTypeBadge name={label(room.type)} colorKey={colorOf(room.type)}/>
+        <small>{room.amenityDetails?.effective.length ?? 0} {room.amenityDetails?.effective.length === 1 ? "amenity" : "amenities"}{room.amenity_additions?.length || room.amenity_exclusions?.length ? " · Room overrides" : " · Inherited"}</small>
+        {!room.administratively_active && <small>{adminLine(room)}</small>}
+      </>} />;
+
   return (
     <>
-      {onOpenTypes ? (
-        error ? <div><HavenErrorAlert title="Roster unavailable" body={error} variant="internal"/>
-          <button className="btn btn-soft" onClick={() => void load()} disabled={loading}>Retry</button></div> :
-        loading && !rooms.length ? <div role="status" aria-label="Loading rooms"><HavenSkeletonCard hasHeader/></div> :
-        <RoomsView rows={rooms} configure={openEditor} add={selectable.length && !loading ? openCreate : undefined}
-          refresh={loading ? undefined : load} openTypes={onOpenTypes}/>
-      ) : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl"
-        description="Configuration only — occupancy, housekeeping, and maintenance state are owned by their workflows and shown here read-only."
+      {onOpenTypes ? directory : <Modal isOpen onClose={onClose} title="Manage physical rooms" size="xl" className={draft ? "rooms-config is-editing" : "rooms-config"}
+        description="Configuration changes are audited."
         footer={<div className="room-roster-foot">
           <button type="button" className="btn btn-accent" onClick={openCreate} disabled={loading || selectable.length === 0}><Plus size={15}/> Add physical room</button>
-          <small className="muted">{rooms.length} room{rooms.length !== 1 ? "s" : ""} · changes are audited</small>
         </div>}>
-        {loading ? (
-          <div role="status" aria-label="Loading room roster"><HavenSkeletonCard hasHeader /></div>
-        ) : error ? (
-          <HavenErrorAlert title="Roster unavailable" body={error} variant="internal" />
-        ) : rooms.length === 0 ? (
-          <div className="empty"><DoorClosed/><h3>No physical rooms yet</h3><p>Add the building&rsquo;s rooms to make its room types bookable.</p></div>
-        ) : (
-          <div className="room-roster">
-            {floors.map((floor) => (
-              <section key={floor}>
-                <h3 className="room-roster-floor">Floor {floor}</h3>
-                {onFloor(floor).map((room) => (
-                  <div className={`room-roster-row${room.administratively_active ? "" : " retired"}`} key={room.id}>
-                    <div className="room-roster-id">
-                      <b>{label(room.number)}</b>
-                      <RoomTypeBadge name={label(room.type)} colorKey={colorOf(room.type)}/>
-                      {room.administrative_designation && <small>{label(room.administrative_designation)}</small>}
-                      <small>{room.amenityDetails?.effective.length ?? 0} effective amenities{room.amenity_additions?.length || room.amenity_exclusions?.length ? " · room overrides" : " · inherited"}</small>
-                    </div>
-                    <div className="room-roster-state">
-                      <span className={`badge ${room.administratively_active ? "active" : "inactive"}`}>{room.administratively_active ? "Active" : "Inactive"}</span>
-                      <small>{adminLine(room)}</small>
-                    </div>
-                    <div className="room-roster-ops">
-                      <span className={`badge ${room.status}`}>{label(room.status)}</span>
-                      <small>{label(room.housekeeping)} · workflow-owned</small>
-                    </div>
-                    <button type="button" className="table-action" onClick={() => openEditor(room)}><Pencil size={13}/> Edit</button>
-                  </div>
-                ))}
-              </section>
-            ))}
-          </div>
-        )}
+        {directory}
       </Modal>}
 
       <ToastStack controller={feedback} />
 
       {draft && (
-        <Modal isOpen onClose={() => { if (!busy) closeEditor(); }} size="lg"
+        <Modal isOpen className="room-config-edit" onClose={() => { if (!busy) closeEditor(); }} size="lg"
           aside={<>
-            <h3>The room after this</h3>
+            <h3>Proposed configuration</h3>
             <SideRoom top="Room" room={draft.number.trim()} line={draft.type} status={draft.active ? "Can be sold" : "Not for sale"} tone={draft.active ? "ok" : "bad"} />
             <ModalRows rows={[["Floor", draft.floor || "Not set"], draft.wing.trim() && ["Wing", draft.wing.trim()], draft.designation.trim() && ["Designation", draft.designation.trim()],
               ["Amenities", amenityView?.effective.length ?? 0]]} />
           </>}
           title={reviewing ? "Review room " + draft.number : editing ? `Edit Room ${editing.number}` : "Add physical room"}
           description={reviewing ? "Confirm the configuration before saving." : editing
-            ? "Floor, wing, designation, room type, and the administrative switch. Room number is fixed."
-            : "A new room joins inventory ready for housekeeping — its operational state is set by the workflows, not here."}
+            ? "Changes apply after review."
+            : "New rooms enter the housekeeping workflow."}
           footer={<div className="form-actions">
             <button type="button" className="btn btn-soft" disabled={busy} onClick={() => {
               if (reviewing && !reloadRequired) { setReviewing(false); setSaveError(""); }
@@ -247,7 +214,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
               <div className="form-field-wrapper">
                 <label htmlFor="pr-number" className="form-label">Room number {!editing && <span className="required">*</span>}</label>
                 {editing
-                  ? <><p className="room-roster-fixed">{editing.number}</p><small className="muted">Room numbers are permanent — reservation, housekeeping, and maintenance history reference them.</small></>
+                  ? <><p className="room-roster-fixed">{editing.number}</p><small className="muted">Room numbers are permanent.</small></>
                   : <><input id="pr-number" maxLength={20} className="form-input" type="text" value={draft.number} onChange={(event) => set("number", event.target.value)} placeholder="101"/><small className="muted">Room numbers are permanent — choose carefully.</small></>}
               </div>
               <div className="form-field-wrapper">
@@ -297,7 +264,7 @@ export default function RoomRosterPanel({ onClose, initialType, onOpenTypes }: R
             </fieldset>
             {editing && (
               <p className="room-roster-ops-note">
-                Operational state: {label(editing.status)} · {label(editing.housekeeping)} — set by the Front Desk, Housekeeping, and Maintenance workflows. Not editable here.
+                Room · {label(editing.status)} · Housekeeping · {label(editing.housekeeping)}. Not editable here.
               </p>
             )}
             {editing && (

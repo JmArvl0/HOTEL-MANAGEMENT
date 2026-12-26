@@ -22,8 +22,8 @@ export default function GuestProfileEditor({ guest, onSaved }: { guest: RecordIt
   const [editing, setEditing] = useState(false);
   const [saved, setSaved] = useState(false);
   return <>
-    <button type="button" className="btn btn-soft guest-edit" aria-label="Edit guest profile"
-      onClick={() => { setEditing(true); setSaved(false); }}><Pencil size={14} aria-hidden="true" /> Edit</button>
+    <button type="button" className="guest-edit" title="Edit guest profile" aria-label="Edit guest profile"
+      onClick={() => { setEditing(true); setSaved(false); }}><Pencil size={17} aria-hidden="true" /></button>
     {saved && <p role="status" className="guest-saved"><CheckCircle2 size={15} aria-hidden="true" /> Guest profile saved.</p>}
     {editing && <EditDialog guest={guest} onClose={() => setEditing(false)}
       onRefresh={success => { setEditing(false); setSaved(success); onSaved(); }} />}

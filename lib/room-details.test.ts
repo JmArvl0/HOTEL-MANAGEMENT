@@ -59,7 +59,8 @@ describe("room details modal", () => {
     expect(modal).toContain('role="tablist"');
     expect(modal).toContain('role="tab"');
     expect(modal).toContain('role="tabpanel"');
-    expect(modal).toContain("ArrowRight");
+    expect(modal).toContain("<SlidingRail");
+    expect(readFileSync("components/ui/sliding-rail.tsx", "utf8")).toContain("ArrowRight");
     expect(modal).toContain("Maintenance must close the repair before this room can be assigned.");
   });
   it("reuses room_types facts instead of duplicating them on the physical room", () => {

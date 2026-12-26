@@ -63,11 +63,13 @@ export function RoomDiscrepancyReporter({roomId,roomNumber,taskId,role}:{roomId:
   catch(e){setError(userMessage(e, "Unable to report room discrepancy."));}
   finally{setBusy(false);}
  }
- return <form className="hotel-ops room-discrepancy-report" onSubmit={submit}>
-  <h3>Report occupancy discrepancy</h3><p>Use this when the physical room appears occupied, vacant or uncertain compared with the room assignment. Do not include guest names or private details in the report.</p>
+ return <details className="room-specs">
+  <summary>Report occupancy discrepancy</summary>
+  <form className="hotel-ops room-discrepancy-report" onSubmit={submit}>
+  <p>Use this when the physical room appears occupied, vacant or uncertain compared with the room assignment. Do not include guest names or private details in the report.</p>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <label>What did you observe?<select value={observed} onChange={event=>setObserved(event.target.value as typeof observed)}><option value="uncertain">Uncertain</option><option value="occupied">Occupied</option><option value="vacant">Vacant</option></select></label>
   <label>What did you see?<textarea required minLength={3} maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/></label>
   <button className="btn btn-soft" type="submit" disabled={busy||reason.trim().length<3}>{busy?"Sending…":"Send to Front Desk"}</button>
- </form>;
+ </form></details>;
 }

@@ -31,6 +31,7 @@ export interface RackReservation {
   check_in: string;
   check_out: string;
   status: string;
+  expected_arrival?: string | null;
   payment_status?: string | null;
   identity_status?: string | null;
   folio_balance?: number | null;
@@ -263,6 +264,21 @@ const LIST_STATUS: Record<RackBoardState, { status: string; label: string }> = {
 /** How a room list names a room: its board state when loaded, the stored status otherwise. */
 export function roomListStatus(room: RecordItem): { status: string; label?: string } {
   return LIST_STATUS[room.board_state as RackBoardState] ?? { status: String(room.status) };
+}
+
+/** Use the physical floor order without changing inventory or assignment order. */
+export function groupRoomsByFloor(rooms: RackRoom[]) {
+  const groups = new Map<string, RackRoom[]>();
+  for (const room of rooms) {
+    const floor = String(room.floor ?? "").trim() || "—";
+    if (!groups.has(floor)) groups.set(floor, []);
+    groups.get(floor)!.push(room);
+  }
+  const compare = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+  return [...groups].sort(([a], [b]) => compare.compare(a, b)).map(([floor, list]) => ({
+    type: floor === "—" ? "No floor set" : `Floor ${floor}`,
+    rooms: list.sort((a, b) => compare.compare(a.number, b.number)),
+  }));
 }
 
 /** Board grouping: live room types in first-seen order (never hardcoded). */

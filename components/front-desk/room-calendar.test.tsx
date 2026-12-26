@@ -31,6 +31,16 @@ describe("room assignment calendar", () => {
     ]} />);
     expect(screen.getByRole("button", { name: /Mariel Santos.*room 101/ }).style.gridColumn).toBe("1 / span 1");
     expect(screen.getByRole("button", { name: /Mariel Santos.*room 102/ }).style.gridColumn).toBe("2 / span 2");
+    fireEvent.click(screen.getByRole("button", { name: /Arrivals.*1/ }));
+    expect(screen.queryByRole("button", { name: /Mariel Santos.*room 102/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /All rooms.*2/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Select Nov 5/ }));
+    expect(screen.getByRole("button", { name: /Arrivals.*0/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Departures.*0/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Select Nov 7/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Departures.*1/ }));
+    expect(screen.getByRole("button", { name: /Mariel Santos.*room 102/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Mariel Santos.*room 101/ })).toBeNull();
   });
 
   it("keeps overlapping allocations visible in separate lanes", () => {
