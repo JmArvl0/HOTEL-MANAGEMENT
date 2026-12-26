@@ -75,6 +75,7 @@ describe("hotel operation screens",()=>{
   vi.stubGlobal("fetch",request);
   render(<ReservationPartyPanel reservationId="sample" editable />);
   fireEvent.click(await screen.findByRole("button",{name:"Verify age again"}));
+  expect(screen.queryByText(/Age verified/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Evidence type"),{target:{value:"age"}});
   fireEvent.change(screen.getByLabelText("Age on the check-in date"),{target:{value:"18"}});
   const save=screen.getByRole("button",{name:"Save age verification"}) as HTMLButtonElement;
@@ -82,9 +83,29 @@ describe("hotel operation screens",()=>{
   fireEvent.click(screen.getByRole("checkbox",{name:/checked this guest’s government-issued ID/}));
   fireEvent.click(save);
   await screen.findByText("ID and age evidence recorded.");
+  expect(screen.getByText(/Age verified/)).toBeTruthy();
   expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({
    verifiedAgeYears:18,expectedCheckIn:"2026-11-22",expectedVersion:4,idChecked:true,
   });
+ });
+ it.each(["review","default"] as const)("separates verified age from list confirmation in %s",async variant=>{
+  const member={occupantId:"11111111-1111-4111-8111-111111111111",guestId:"g",name:"QA E2e Maple",role:"primary",occupantType:"unknown",attendanceStatus:"expected",idVerified:true,ageVerified:true};
+  const party={version:5,status:"confirmed",capacity:1,declaredCount:1,complete:false,members:[member]};
+  const request=vi.fn().mockResolvedValueOnce(Response.json({data:party})).mockResolvedValueOnce(Response.json({data:{...party,complete:true,version:6}}));
+  vi.stubGlobal("fetch",request);
+  render(<ReservationPartyPanel reservationId="qa" editable variant={variant}/>);
+  await screen.findByText(/Age verified/);
+  expect(screen.queryByText(/Age group not provided/)).toBeNull();
+  expect(screen.getByText(/Guest list awaiting confirmation/)).toBeTruthy();
+  expect(request).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button",{name:"Edit staying guests"}));
+  fireEvent.click(screen.getByRole("checkbox",{name:/I confirmed this list/}));
+  fireEvent.click(screen.getByRole("button",{name:"Save staying guests"}));
+  await screen.findByText("Staying guests saved.");
+  expect(screen.queryByText(/Guest list awaiting confirmation/)).toBeNull();
+  expect(screen.getByText(/Age verified/)).toBeTruthy();
+  if(variant==="review")expect(screen.getByText("Register complete")).toBeTruthy();
+  expect(JSON.parse(request.mock.calls[1][1].body)).toMatchObject({completeRegister:true,expectedVersion:5,members:[{occupantType:"unknown"}]});
  });
  it("guides an empty Bookings review register to the primary guest first",async()=>{
   const party={version:0,status:"confirmed",capacity:2,declaredCount:2,complete:false,primaryGuestId:"g",primaryGuestName:"Primary Guest",members:[]};

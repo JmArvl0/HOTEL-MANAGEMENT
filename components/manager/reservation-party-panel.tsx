@@ -9,6 +9,10 @@ type DraftOccupant=Omit<Occupant,"occupantId"|"guestId"> & {occupantId?:string;g
 type Verification = { occupantId: string; checkInDate: string; version: number };
 const arrivalDate = new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeZone: "UTC" });
 const ageGroupLabel:Record<Occupant["occupantType"],string>={adult:"Adult",child:"Child",infant:"Infant",unknown:"Age group not provided"};
+function ageLabel(member:DraftOccupant){
+ if(!member.ageVerified)return ageGroupLabel[member.occupantType];
+ return member.occupantType==="unknown"?"Age verified":`${ageGroupLabel[member.occupantType]} · Age verified`;
+}
 const attendanceLabel:Record<Occupant["attendanceStatus"],string>={expected:"Expected arrival",present:"Present",departed:"Departed",unknown:"Presence not recorded",removed:"Removed"};
 export default function ReservationPartyPanel({reservationId,editable=false,canSetDnd=false,variant="default",onChanged,onEditState}:{reservationId:string;editable?:boolean;canSetDnd?:boolean;variant?:"default"|"review";onChanged?:()=>void;onEditState?:(state:"idle"|"editing"|"saving")=>void}){
  const url=`/api/staff/reservations/${encodeURIComponent(reservationId)}/guests`;
@@ -26,6 +30,13 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
  const members:DraftOccupant[]=draft??(data?.members??[]);
  const canVerify = editable && Boolean(data?.checkInDate) && (data?.status === "confirmed" || data?.status === "checked_in");
  const ageIssue = data?.status === "confirmed" ? data.primaryAgeIssue : null;
+ const listReady = data && data.members.length === data.declaredCount &&
+  data.members.some(member=>member.role==="primary") && data.members.every(member=>member.name?.trim());
+ const activeStay = data?.status==="confirmed" || data?.status==="checked_in";
+ const registerStatus = data?.complete ? "Register complete" : !listReady ? "Register incomplete"
+  : !activeStay ? "Guest list was not confirmed" : "Guest list awaiting confirmation";
+ const confirmationHint = listReady && !data?.complete && activeStay && editable && !draft
+  ? "Choose Edit staying guests to confirm the list." : null;
  async function save(){
   if(!data)return;setBusy(true);setError("");
   const payload=members.map(member=>({
@@ -103,8 +114,9 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
    {editable&&data?.status==="checked_in"&&<ReservationDndControl reservationId={reservationId} checkedIn canSet={canSetDnd}/>}
    {data&&<p role="status" className={`rd-party-warning${data.complete?" is-complete":""}`}>
     {data.complete?<CheckCircle2 size={19} aria-hidden="true"/>:<AlertTriangle size={19} aria-hidden="true"/>}
-    <strong>{data.complete?"Register complete":"Register incomplete"}</strong>
+    <strong>{registerStatus}</strong>
    </p>}
+   {confirmationHint&&<p className="rd-party-message">{confirmationHint}</p>}
    {(error||loadError)&&<p role="alert" className="rd-party-message">{error||loadError}</p>}
    {notice&&<p role="status" className="rd-party-message">{notice}</p>}
    {loading?<p className="rd-party-message">Loading staying guests…</p>:data?<ul className="rd-party-rows">
@@ -116,7 +128,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
     </li>}
     {orderedMembers.map(({member,index},order)=><li className="rd-party-row" key={member.occupantId||member.clientKey||index}>
      <span className="rd-party-step" aria-hidden="true">{order+1+(primary?0:1)}</span>
-     <div className="rd-party-person"><strong>{member.role==="primary"?"Primary guest":"Companion"}</strong><small>{member.name||"Name needed"} · {ageGroupLabel[member.occupantType]} · {attendanceLabel[member.attendanceStatus]}</small></div>
+     <div className="rd-party-person"><strong>{member.role==="primary"?"Primary guest":"Companion"}</strong><small>{member.name||"Name needed"} · {ageLabel(member)} · {attendanceLabel[member.attendanceStatus]}</small></div>
      <span className={`rd-party-row-status${member.idVerified?" is-verified":""}`}>{member.occupantId?member.idVerified?"ID verified":"ID not verified":"Pending save"}</span>
      <div className="rd-party-row-actions">
       {canVerify&&!draft&&member.occupantId&&(!member.idVerified || (member.role==="primary" && Boolean(ageIssue)))&&<button type="button" className="btn btn-soft" disabled={busy||editing} onClick={()=>{openVerification(member.occupantId!);}}>{member.idVerified?"Verify age again":"Verify ID"}</button>}
@@ -170,10 +182,10 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
  return <section className="hotel-ops" aria-label="Staying guests">
   <h3>Staying guests</h3><p>Companions are recorded on this stay and do not need permanent guest profiles. {data&&`${members.filter(member=>member.occupantId||member.name.trim()).length} of ${data.declaredCount} declared guests · room capacity ${data.capacity}.`}</p>
   {editable&&data?.status==="checked_in"&&<ReservationDndControl reservationId={reservationId} checkedIn canSet={canSetDnd}/>}
-  {data&&!data.complete&&<p role="status" className="rd-party-warning">The staying guest list is incomplete and must match the declared count before check-in when the register policy takes effect.</p>}
+  {data&&!data.complete&&<p role="status" className="rd-party-warning">{registerStatus}. {confirmationHint}</p>}
   {(error||loadError)&&<p role="alert">{error||loadError}</p>}{notice&&<p role="status">{notice}</p>}
   {loading?<p>Loading staying guests…</p>:members.length?<ul className="hotel-ops-list rd-party-list">{members.map((member,index)=><li key={member.occupantId||member.clientKey||index}>
-   <span><strong>{member.name}</strong><br/><small>{member.role==="primary"?"Primary staying guest":"Accompanying guest"} · {ageGroupLabel[member.occupantType]} · {attendanceLabel[member.attendanceStatus]}</small></span>
+   <span><strong>{member.name}</strong><br/><small>{member.role==="primary"?"Primary staying guest":"Accompanying guest"} · {ageLabel(member)} · {attendanceLabel[member.attendanceStatus]}</small></span>
    {member.idVerified&&<span className="rd-party-verified">ID verified</span>}{canVerify&&member.occupantId&&(!member.idVerified||(member.role==="primary"&&Boolean(ageIssue)))&&<button type="button" className="btn btn-soft" disabled={busy||Boolean(draft)} onClick={()=>openVerification(member.occupantId!)}>{member.idVerified?"Verify age again":"Verify ID"}</button>}
    {editable&&draft&&<div className="hotel-ops-fields">
     <label>Occupant name<input value={member.name} maxLength={160} onChange={e=>setDraft(members.map((item,i)=>i===index?{...item,name:e.target.value}:item))}/></label>
