@@ -29,7 +29,7 @@ const plusDays = (date: string, days: number) => new Date(Date.parse(`${date}T00
 /** Words around a name that are not part of it. */
 const FILLER = new Set("please pls paki can could you i want to wanna need would like gusto ko kong mo nga po na ng ang siya sya at and with for para kay si sina a an the guest guests named name pangalan is in into sa on from room new walk-in walkin walk check check-in checkin stay staying night nights booking reservation haven hi hello hey ok okay under kwarto kuwarto number by phone call caller tumawag si- mr mr. ms ms. mrs mrs.".split(" "));
 function trimName(part: string): string {
-  const words = part.replace(/[^\p{L}\p{M}'’. -]/gu, " ").trim().split(/\s+/).filter(Boolean);
+  const words = part.replace(/[^\p{L}\p{M}\d'’. -]/gu, " ").trim().split(/\s+/).filter(Boolean);
   // A capital letter keeps a surname such as Ng or Po, except in the first word of a sentence.
   const filler = (word: string, index: number) => FILLER.has(word.toLowerCase()) && (index === 0 || word === word.toLowerCase());
   while (words.length && filler(words[0], 0)) words.shift();
@@ -83,6 +83,8 @@ export function readBooking(text: string, today: string): BookingDraft | null {
   const checkOut = second ?? plusDays(checkIn, stay || 1);
   const words = rest.replace(NOUN, " | ").replace(VERB, " | ");
   const bare = room ? null : words.match(/\b(?:in|sa)\s+#?(\d{2,4}[a-z]?)\b/i);
-  const name = words.replace(/\b(?:until|till|hanggang|through|to|from)\b/gi, " | ").split(/[|,;:!?\n]|\d+/).map(trimName).find(part => part.length > 1) ?? "";
+  // Keep digits inside a word like E2e. A number starting a new token can be a room or count.
+  const name = words.replace(/\b(?:until|till|hanggang|through|to|from)\b/gi, " | ")
+    .split(/[|,;:!?\n]|(?<![\p{L}\p{M}\d])\d+/u).map(trimName).find(part => part.length > 1) ?? "";
   return { name, email, phone, room: room?.[1] ?? bare?.[1] ?? "", checkIn, checkOut, guests: party ? Math.min(20, Math.max(1, numberOf(party[1]))) : 1, byPhone };
 }

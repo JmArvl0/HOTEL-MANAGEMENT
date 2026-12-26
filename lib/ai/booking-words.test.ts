@@ -6,6 +6,10 @@ const read = (text: string) => readBooking(text, TODAY);
 
 describe("reading a booking from a message", () => {
   it.each([
+    ["Book QA E2e Maple in room 123", "QA E2e Maple", "123", TODAY, "2026-12-27", 1],
+    ["I-book si QA E12E Cruz sa 123A bukas, 2 guests", "QA E12E Cruz", "123A", "2026-12-27", "2026-12-28", 2],
+    ["Book QA Team7 Rivera in room 205 for 2 nights", "QA Team7 Rivera", "205", TODAY, "2026-12-28", 1],
+    ["Book QA Cruz 123 for 2 guests", "QA Cruz", "", TODAY, "2026-12-27", 2],
     ["Book Juan Dela Cruz in room 203", "Juan Dela Cruz", "203", "2026-12-26", "2026-12-27", 1],
     ["book juan dela cruz sa room 203 bukas", "juan dela cruz", "203", "2026-12-27", "2026-12-28", 1],
     ["ibook mo si Maria Santos sa room 105 bukas hanggang December 30", "Maria Santos", "105", "2026-12-27", "2026-12-30", 1],
