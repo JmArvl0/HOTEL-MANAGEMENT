@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Staff dashboard branch reconciliation (2026-12-26)
+
+[[2026-12-26 - Staff Dashboard Branch Merge]] records the merge of
+`feature/staff-dashboards-2026-12-08` into main. Fourteen content conflicts were
+resolved in favor of main's newer role workflows. The retained addition is a
+development-only Housekeeping prototype and archived session notes; no migration
+or deployment accompanies it. Typecheck, 49 focused tests, scoped lint, all
+4,628 tests, and the production build passed. The full suite needed Node 26's
+`--localstorage-file` option for its test workers. No signed-in browser QA was run.
+
 ## Admin sign-out and occupancy week (2026-12-26)
 
 [[2026-12-26 - Admin history and occupancy week]] covers the two follow-ups to the seven-role production check. The Admin menu and command palette share the history fix. The graph and its prose use the same seven dates. No migration or setting changes.
