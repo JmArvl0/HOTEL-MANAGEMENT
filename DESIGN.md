@@ -953,6 +953,13 @@ room-mix donut — only composition differs:
 
 ## 19. Predictive Analytics workspace (2026-11-22)
 
+- **Owner local view (2026-12-26):** The approved prototype's compact title band
+  shows forecast calculation, saved status, and the upcoming date range. The
+  seven forecast tabs remain connected to their live views. Occupancy uses a
+  seven-night horizontal bar list with a fixed 0–100% scale; booked fact and
+  expected occupancy share each row, and selecting a night updates its detail.
+  Missing estimates display a dash. The daily figures and model explanation
+  remain available below. Other staff roles keep the existing forecast layout.
 - Occupancy Forecast, Demand & Rate Forecast, Housekeeping Workload,
   Inventory Consumption and Recurring Maintenance Risk share the Manager
   shell, staff theme tokens and workspace tabs. Seasonal Outlook and

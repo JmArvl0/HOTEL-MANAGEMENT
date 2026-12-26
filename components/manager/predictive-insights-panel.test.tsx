@@ -80,6 +80,39 @@ function mockFetch(responses: Record<string, unknown>) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("PredictiveInsightsPanel", () => {
+  it("shows the approved Owner header and a selectable seven-night capacity scale", async () => {
+    mockFetch({ "/api/analytics/insights": { data: { ...insights, occupancy: { ...insights.occupancy, days: [
+      insights.occupancy.days[0],
+      ...Array.from({ length: 7 }, (_, index) => ({
+        ...insights.occupancy.days[1],
+        date: `2026-09-${String(index + 9).padStart(2, "0")}`,
+        knownOccupancyPct: index * 10,
+        predictedOccupancyPct: index === 2 ? undefined : 30 + index * 10,
+        predictedOccupied: index === 2 ? undefined : 6 + index * 2,
+      }))
+    ] } } } });
+    const { container } = render(<PredictiveInsightsPanel role="owner" />);
+    expect(await screen.findByRole("heading", { name: "Predictive Analytics" })).toBeTruthy();
+    const header = screen.getByRole("banner", { name: "Predictive Analytics overview" });
+    expect(within(header).getByText("Executive analytics")).toBeTruthy();
+    expect(within(header).getByText("Current outlook")).toBeTruthy();
+    expect(within(header).getByText("Sep 9 – Sep 15")).toBeTruthy();
+    expect(container.querySelector(".insights-title")).toBeNull();
+    const outlook = screen.getByRole("region", { name: "Seven-night outlook" });
+    expect(within(outlook).getByText("Each bar uses the full 0–100% room capacity scale.")).toBeTruthy();
+    expect(within(outlook).getAllByRole("button")).toHaveLength(7);
+    expect(within(outlook).getByText("100%")).toBeTruthy();
+    expect(within(outlook).getByRole("button", { name: /Sep 11.*No estimate/ })).toBeTruthy();
+    const sep10 = within(outlook).getByRole("button", { name: /Sep 10/ });
+    expect((sep10.querySelectorAll("i")[0] as HTMLElement).style.width).toBe("40%");
+    expect((sep10.querySelectorAll("i")[1] as HTMLElement).style.width).toBe("10%");
+    fireEvent.click(sep10);
+    expect(sep10.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("complementary", { name: "Selected hotel night" }).textContent).toContain("Sep 10");
+    fireEvent.click(screen.getByRole("tab", { name: "Housekeeping" }));
+    expect(screen.getByRole("heading", { name: "Housekeeping Workload Forecast" })).toBeTruthy();
+  });
+
   it("opens the seasonal outlook and requests a specific date with an earlier reference year", async () => {
     const coldStart = {
       today: "2026-09-08", activeRooms: 20, databaseMode: "supabase",

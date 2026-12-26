@@ -1,5 +1,17 @@
 # AI Session Handoff
 
+## Owner Predictive Analytics prototype (2026-12-26)
+
+The user approved the development-only sample preview at
+`/prototypes/predictive-analytics`. The compact header, seven-view tab strip,
+and selectable seven-night occupancy bars are now integrated into the live
+Owner forecast panel with real insights data. Other forecast roles retain their
+existing layouts. Focused forecast and prototype tests pass (17), as do scoped
+ESLint and diff whitespace checks. The isolated Next build compiled but stopped
+at an unrelated Hotel Operations test type error; repository typecheck reports
+that same error. Signed-in browser QA is pending because browser access became
+unavailable. See [[2026-12-26 - Owner Predictive Analytics UI]].
+
 ## Owner Financial Overview (2026-12-26)
 
 The approved finance layout is in the live Owner workspace. Three compact

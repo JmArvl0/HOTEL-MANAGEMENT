@@ -1,5 +1,18 @@
 # Current Status
 
+## Owner Predictive Analytics local integration (2026-12-26)
+
+The user approved the development-only `/prototypes/predictive-analytics`.
+Its compact header, seven-view tab strip, and selected-night occupancy bars
+now use the live Owner forecast response in `PredictiveInsightsPanel`. Each
+bar shares a 0–100% scale; booked and expected values remain distinct, and
+missing estimates stay unlabeled as a number. Other forecast roles retain
+their existing layout. The prototype remains available for comparison.
+Focused forecast and prototype tests pass (17). Signed-in browser QA is
+pending because local browser access became unavailable in this chat;
+repository-wide verification is recorded in the session note. See
+[[2026-12-26 - Owner Predictive Analytics UI]].
+
 ## Owner Financial Overview (2026-12-26, local)
 
 The Owner workspace highlights net collections and groups drawer, reconciliation,
