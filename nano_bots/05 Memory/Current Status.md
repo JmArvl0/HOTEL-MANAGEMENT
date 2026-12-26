@@ -1,5 +1,9 @@
 # Current Status
 
+## Live release (2026-12-26)
+
+GitHub main and Vercel production were verified at `179d54e9`, including the page redesign, Weekly Plan, Key Card login, earlier QA fixes and HAVEN AI booking. All seven roles signed in. All three previous AI cases passed. Details in [[2026-12-26 - HAVEN AI Production QA]]. This supersedes the older release labels below.
+
 ## Release state (2026-12-25)
 
 Main `fc25c6fc` holds the QA fixes of all seven roles, the new modals and the HAVEN AI answer fixes. All tests (4,525) and the build passed on it.

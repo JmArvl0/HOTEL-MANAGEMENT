@@ -2,7 +2,7 @@
 
 ## HAVEN AI booking release (2026-12-26)
 
-[[2026-12-26 - HAVEN AI Production QA]] records the signed-in comparison of `f8ff6c3d` and `57982c66`. All three AI cases passed in preview. The Owner authorized the merge, production deployment and follow-up across seven roles. There is no migration. Check the deployment commit in Vercel because Git auto-deploy is disabled for main.
+[[2026-12-26 - HAVEN AI Production QA]] records the Owner-authorized release of `179d54e9` to main and Vercel production. All seven accounts signed in, and the three AI fixes passed on live. No migration. Check [[Known Issues]] for the chart range and an intermittent Admin Back observation. Older deployment notes below predate this release.
 
 ## Key Card login (merged, not deployed)
 

@@ -1,5 +1,11 @@
 # Known Issues
 
+## Occupancy chart and post-sign-out observation (2026-12-26)
+
+On production `179d54e9`, Owner chat described seven nights and showed eight dates. The shared forecast intentionally includes tonight plus seven future nights. Align the chart range with its wording and cover the eight-row input in a test.
+
+On one of two Admin runs, Chrome Back after sign-out from System Health exposed the previous dashboard text in the accessibility tree. A reload, a direct link and the second Back test returned to login. Check whether the old view is visible during history restoration on a shared terminal. Continued server access was not established. See [[2026-12-26 - HAVEN AI Production QA]].
+
 ## Abandoned online checkouts leave their folio unpaid
 
 Found 2026-12-23 (`INV-03171583`, ₱96,000). When an online checkout is cancelled or its hold expires, the database cancels the
