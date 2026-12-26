@@ -29,7 +29,8 @@ import { nightlyRates, type RatePlan } from "@/lib/rate-plans";
 import { listForRole } from "@/lib/staff-data";
 import { canReadMaintenanceHome, loadMaintenanceHome } from "@/lib/maintenance-home";
 import { hasAttention } from "./attention";
-import { loadAccounts, loadAttention, loadConnections, loadDesk, loadFailedSignIns, loadForecastRun } from "./attention-data";
+import { BLOCKING_REPAIR, whyRoomNotReady, type RoomState } from "@/lib/room-readiness";
+import { loadAccounts, loadAttention, loadConnections, loadDecisions, loadDesk, loadFailedSignIns, loadForecastRun } from "./attention-data";
 import { careGroups, repairGroups } from "./attention-staff";
 import { canReadRecentActivity, lastYearComparison, longOutlook, recentActivity, weekPlan } from "./outlook-records";
 
@@ -155,18 +156,22 @@ export async function openRepairCount(): Promise<number> {
 /** Every room by number. A guest is in a room only when a stay is checked in, whatever its cleaning or repair state says. */
 async function roomStatus() {
   const db = database();
-  const [rooms, stays, orders] = await Promise.all([
-    readAllRows<{ id: string; number: string; type: string; status: string; housekeeping: string | null; administratively_active: boolean | null }>(() => db.from("rooms").select("id,number,type,status,housekeeping,administratively_active").order("number")),
+  const today = hotelToday();
+  const [rooms, stays, orders, kept] = await Promise.all([
+    readAllRows<RoomState & { id: string; number: string; type: string }>(() => db.from("rooms").select("id,number,type,status,housekeeping,administratively_active").order("number")),
     readAllRows<{ room_id: string | null; check_out: string }>(() => db.from("reservations").select("room_id,check_out").eq("status", "checked_in").order("id")),
-    readAllRows<{ room_id: string | null }>(() => db.from("maintenance_orders").select("room_id").in("status", maintenanceStatuses).order("id")),
+    readAllRows<{ room_id: string | null; status: string; serviceability_impact: string | null }>(() => db.from("maintenance_orders").select("room_id,status,serviceability_impact").in("status", maintenanceStatuses).order("id")),
+    readAllRows<{ room_id: string }>(() => db.from("reservation_room_assignments").select("room_id").eq("status", "active").lt("check_in", shiftDate(today, 1)).gt("check_out", today).order("id")),
   ]);
+  const blocked = new Set(orders.filter(order => BLOCKING_REPAIR.statuses.includes(order.status) && BLOCKING_REPAIR.impacts.includes(order.serviceability_impact ?? "")).map(order => order.room_id));
+  const taken = new Set(kept.map(row => row.room_id));
   const leaves = new Map(stays.map(stay => [stay.room_id, stay.check_out]));
   return {
-    rooms: rooms.filter(room => room.administratively_active !== false).map(room => ({
-      room: room.number, type: room.type, guestInRoom: leaves.has(room.id), guestLeavesOn: leaves.get(room.id) ?? null,
+    rooms: rooms.filter(room => room.administratively_active !== false).map(room => { const why = whyRoomNotReady(room, blocked.has(room.id)) ?? (taken.has(room.id) ? "is kept for another booking tonight" : null); return {
+      room: room.number, type: room.type, canGiveToAGuestNow: why ? `No, it ${why}` : "Yes", guestInRoom: leaves.has(room.id), guestLeavesOn: leaves.get(room.id) ?? null,
       cleaning: room.housekeeping ?? "not recorded", roomStatus: room.status.replaceAll("_", " "), openRepairs: orders.filter(order => order.room_id === room.id).length,
-    })),
-    note: "guestInRoom is the only sign that a room is occupied. A dirty room or one waiting for inspection can be empty.",
+    }; }),
+    note: "canGiveToAGuestNow is the only answer to whether a room can be assigned, sold to a walk-in or used for check-in now. Never say yes when it says no, even if the room is empty with no repair: give its reason. guestInRoom is the only sign that a room is occupied. A dirty room or one waiting for inspection can be empty.",
   };
 }
 
@@ -256,8 +261,25 @@ async function roomPrices() {
   ]);
   if (types.error || plans.error || saved.error || !saved.data) throw new Error("Room prices could not be read.");
   return {
-    tonight: today, roomTypes: types.data.map(type => ({ roomType: type.name, pricePerNight: nightlyRates(type.base_rate, (plans.data as RatePlan[]).filter(plan => plan.room_type_id === type.id), today, end) })),
-    note: `Philippine pesos per room for a new booking, before any promo code. ${roomPriceTerms(operationalPolicyFromSnapshot(saved.data), undefined, today).taxes ?? ""}`.trim(),
+    tonight: today, publishedRoomTypes: types.data.map(type => ({ roomType: type.name, pricePerNight: nightlyRates(type.base_rate, (plans.data as RatePlan[]).filter(plan => plan.room_type_id === type.id), today, end) })),
+    note: `Only the room types that guests can book. Names are exact: Garden Twin and Garden Twin Deluxe are different. When the name the person gave is not here, say it is not published and never give the price of another one. Philippine pesos per room for a new booking, before any promo code. ${roomPriceTerms(operationalPolicyFromSnapshot(saved.data), undefined, today).taxes ?? ""}`.trim(),
+  };
+}
+
+/** Every room type by its exact name, with the ones guests cannot book yet and the rates that wait for a decision. */
+async function roomTypes() {
+  const db = database();
+  const [types, rooms, { rates }] = await Promise.all([
+    readAllRows<{ id: string; name: string; base_rate: number | string; active: boolean | null }>(() => db.from("room_types").select("id,name,base_rate,active").order("name")),
+    readAllRows<{ type: string; administratively_active: boolean | null }>(() => db.from("rooms").select("type,administratively_active").order("id")),
+    loadDecisions(db),
+  ]);
+  return {
+    roomTypes: types.map(type => ({
+      exactName: type.name, published: type.active === true, standardRate: Number(type.base_rate), activeRooms: rooms.filter(room => room.type === type.name && room.administratively_active !== false).length,
+      ratesWaitingForApproval: rates.filter(rate => rate.roomType === type.name).map(rate => ({ proposedRate: rate.rate, rateNow: rate.now, nights: rate.from ? `${rate.from} to ${rate.to ?? rate.from}` : "standard rate, every night" })),
+    })),
+    note: "Philippine pesos per night. Use only the entry whose exactName is the full name the person means. Names can start with the same words, such as Garden Twin and Garden Twin Deluxe. Never answer with another entry. A rate of 0 or a type that is not published is unfinished: say to check it before deciding.",
   };
 }
 
@@ -279,8 +301,13 @@ async function systemConnections() {
 
 async function accountSummary() {
   const db = database();
-  const [accounts, failedSignInsInTheLast24Hours, forecast] = await Promise.all([loadAccounts(db), loadFailedSignIns(db), loadForecastRun(db)]);
-  return { ...accounts, failedSignInsInTheLast24Hours, lastForecastUpdate: !forecast.at ? "none recorded" : { result: forecast.failed ? "failed" : "worked", at: hotelTime.format(new Date(forecast.at)) } };
+  const [accounts, failedSignInsInTheLast24Hours] = await Promise.all([loadAccounts(db), loadFailedSignIns(db)]);
+  return { ...accounts, failedSignInsInTheLast24Hours };
+}
+
+async function forecastUpdate() {
+  const { failed, at } = await loadForecastRun(database());
+  return { lastForecastUpdate: !at ? "none recorded" : { result: failed ? "failed" : "worked", at: hotelTime.format(new Date(at)) } };
 }
 
 /** Front Desk's day by room number. No guest names, notes or contact details. */
@@ -330,7 +357,7 @@ export const AI_TOOLS: Record<string, AiTool> = {
     execute: operationalSummary
   },
   getRoomStatus: {
-    declaration: { name: "getRoomStatus", description: "Each room by number right now: whether a guest is in it, its cleaning state, its room status and its open repairs. Use it for any question about one room. No guest names.", parameters: noParams },
+    declaration: { name: "getRoomStatus", description: "Each room by number right now: whether it can be given to a guest now and why not, whether a guest is in it, its cleaning state, its room status and its open repairs. Use it for any question about one room, and always before you say a room can be used. No guest names.", parameters: noParams },
     allow: canReadStays,
     execute: roomStatus
   },
@@ -445,9 +472,19 @@ export const AI_TOOLS: Record<string, AiTool> = {
     execute: systemConnections
   },
   getAccountSummary: {
-    declaration: { name: "getAccountSummary", description: "User accounts by role and state, failed sign-ins in the last 24 hours, and whether the last forecast update worked. Counts only, no names.", parameters: noParams },
+    declaration: { name: "getAccountSummary", description: "User accounts by role and state, and failed sign-ins in the last 24 hours. Counts only, no names.", parameters: noParams },
     allow: only("admin"),
     execute: accountSummary
+  },
+  getForecastUpdate: {
+    declaration: { name: "getForecastUpdate", description: "When the last forecast update ran and whether it worked.", parameters: noParams },
+    allow: only("admin"),
+    execute: forecastUpdate
+  },
+  getRoomTypes: {
+    declaration: { name: "getRoomTypes", description: "Every room type by its exact name, also the ones not published yet: standard rate, published or not, number of active rooms, and rates that wait for approval. Use it for any question about one room type, its rate, its publication or a proposed rate.", parameters: noParams },
+    allow: role => role === "owner" || role === "manager",
+    execute: roomTypes
   },
   getFrontDeskDay: {
     declaration: { name: "getFrontDeskDay", description: "Front Desk's work for today by room number: arrivals with room readiness and lateness, departures with the amount owed, bookings that need another room, today's rides with time and whether a driver is assigned, guest requests and the cash shift. No guest names.", parameters: noParams },

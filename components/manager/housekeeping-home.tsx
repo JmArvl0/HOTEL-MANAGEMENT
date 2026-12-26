@@ -2,7 +2,8 @@
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, BedDouble, Check, DoorOpen, Handshake, List, QrCode, Search, Sparkles, Wrench, type LucideIcon } from "lucide-react";
-import { queueTaskOrder, roomChecklist, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
+import { finishedChecklist, roomChecklist } from "@/lib/room-checklist";
+import { queueTaskOrder, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
@@ -101,11 +102,10 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
   const check = (task: RecordItem, key: keyof CleaningDraft, on: boolean) => setChecks(old => ({ ...old, [task.id]: { ...old[task.id], [key]: on } }));
   const save = (text: string, run: () => Promise<void>, done?: string) => { setSheet(null); void steps.save(text, run, done); };
   const checked = (task: RecordItem) => roomChecklist.every(({ key }) => checks[task.id]?.[key]);
-  const checklistOf = (damage: boolean) => ({ checklist: { ...Object.fromEntries(roomChecklist.map(({ key }) => [key, true])), damage_found: damage } });
   function finish(task: RecordItem) {
     setSheet(null);
     // Only the server knows if the room is ready or the Manager checks it first, so the room itself waits for the saved answer.
-    void steps.hold(`${place(task)} finished`, { apply: show(task, { status: "completed", completed_at: new Date().toISOString() }), run: () => send(task, "complete", checklistOf(false)) }, `${place(task)} is clean`);
+    void steps.hold(`${place(task)} finished`, { apply: show(task, { status: "completed", completed_at: new Date().toISOString() }), run: () => send(task, "complete", finishedChecklist(false)) }, `${place(task)} is clean`);
   }
   const canHandOver = (task: RecordItem) => Boolean(onHandOver) && mine(task) && task.task_type !== "inspection" && (isOpen(task) || task.status === "in_progress");
   async function handOver(task: RecordItem) {
@@ -223,7 +223,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
       if (sheet.kind === "defer") await send(opened, "defer", { reason: payload.text });
       else await send(opened, "maintenance", { description: payload.text, category: payload.area, priority: payload.level, idempotencyKey: key });
       // The room stays in cleaning until its damage is reported, so it is never ready in between.
-      if (sheet.kind === "damage") await send(opened, "complete", checklistOf(true));
+      if (sheet.kind === "damage") await send(opened, "complete", finishedChecklist(true));
       steps.say(sheet.kind === "damage" ? `${place(opened)} finished, and the damage was sent to Maintenance` : sheet.kind === "defer" ? `${place(opened)} moved to later` : `Problem in ${place(opened).toLowerCase()} sent to Maintenance`);
       setSheet(null);
     }} />}

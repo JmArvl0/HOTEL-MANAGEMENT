@@ -1,5 +1,9 @@
 # AI Session Handoff
 
+## HAVEN AI booking release (2026-12-26)
+
+[[2026-12-26 - HAVEN AI Production QA]] records the signed-in comparison of `f8ff6c3d` and `57982c66`. All three AI cases passed in preview. The Owner authorized the merge, production deployment and follow-up across seven roles. There is no migration. Check the deployment commit in Vercel because Git auto-deploy is disabled for main.
+
 ## Key Card login (merged, not deployed)
 
 [[2026-12-26 - Key Card Login]]: branch `claude/project-thread-a1sxvt`, no migration, merged to main. Next: deploy with the Owner's go-ahead, then a real login of one guest and one staff account.

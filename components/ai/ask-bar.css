@@ -122,10 +122,11 @@
 .app-shell .app-header .ab .ab-question{justify-self:end;max-width:88%;background:var(--ab-btn);color:var(--ab-btn-ink);padding:10px 17px;border-radius:22px 22px 6px 22px;overflow-wrap:anywhere}
 .app-shell .app-header .ab .ab-bubble :is(ul,ol){padding-left:20px;display:grid;gap:4px}
 .app-shell .app-header .ab .ab-bubble ul{list-style:disc}.app-shell .app-header .ab .ab-bubble ol{list-style:decimal}
+.ab-confirm dl{margin:0;border-top:1px solid var(--ab-line);border-bottom:1px solid var(--ab-line)}
 .app-shell .app-header .ab .ab-bubble dl{padding:4px 16px;border-radius:18px;background:var(--ab-soft)}
-.ab-bubble dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0}
-.ab-bubble dl>div+div{border-top:1px solid var(--ab-line)}
-.ab-bubble dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
+.ab-bubble dl>div,.ab-confirm dl>div{display:flex;justify-content:space-between;gap:16px;padding:10px 0}
+.ab-bubble dl>div+div,.ab-confirm dl>div+div{border-top:1px solid var(--ab-line)}
+.ab-bubble dt,.ab-confirm dt{color:var(--ab-mute);flex:0 1 auto;max-width:50%;min-width:88px}.ab-bubble dd,.ab-confirm dd{text-align:right;font-weight:500;overflow-wrap:anywhere}
 .ab-actions,.ab-suggest{display:flex;flex-wrap:wrap;gap:8px}
 .ab :is(.ab-actions,.ab-suggest) button{min-height:44px;padding:8px 16px;border:1px solid transparent;border-radius:22px;background:var(--ab-soft);font-size:14px;font-weight:500}
 .ab .ab-actions .ab-main{background:var(--ab-btn);color:var(--ab-btn-ink);border-color:var(--ab-btn)}
@@ -139,6 +140,30 @@
 .ab-confirm>label{display:grid;gap:6px;font-size:14px;font-weight:500}
 .ab .ab-confirm :is(input:not([type=radio]),textarea){width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--ab-line);border-radius:12px;background:var(--ab-card);font-size:16px;font-weight:400;line-height:1.45;resize:vertical}
 .ab-confirm fieldset{display:flex;flex-wrap:wrap;gap:0 18px;margin:0;padding:0;border:0}
+/* A graph from HAVEN's own records. The two colors were checked for color blindness on both card colors. */
+.ab{--ab-one:#2f9a7c;--ab-two:#c77f1a}.theme-light .ab{--ab-one:#00866a;--ab-two:#cf7d10}
+.ab-graph{display:grid;gap:14px;width:100%;margin:0;padding:18px;border-radius:16px;background:var(--ab-card)}
+.ab-graph figcaption{display:grid;gap:6px;color:var(--ab-ink)}.ab-graph figcaption>b{font-size:16px;font-weight:600;line-height:1.35}
+.ab-graph figcaption>span{display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--ab-mute);font-size:14px}.ab-graph figcaption>span>span{display:inline-flex;align-items:center;gap:6px}
+.ab-graph figcaption i{width:10px;height:10px;border-radius:3px}
+.ab-graph i{display:block;background:var(--ab-one)}.ab-graph i[data-series="1"]{background:var(--ab-two)}
+.ab-columns{display:flex;gap:2px}
+.ab .ab-columns button{flex:1 1 0;display:grid;gap:6px;justify-items:center;padding:4px 0;border:0;border-radius:10px;background:none;color:var(--ab-mute);font-size:13px}
+.ab .ab-columns button[aria-pressed=true]{background:var(--ab-soft);color:var(--ab-ink);font-weight:600}
+/* A bar is a share of the height left after its number and the gaps, so its length is never squeezed. */
+.ab-column{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;width:100%;height:150px;border-bottom:1px solid var(--ab-line)}
+.ab-column i{width:min(24px,60%);flex:none;min-height:2px}.ab-column small+i{border-radius:4px 4px 0 0}
+.app-shell .app-header .ab .ab-graph small{color:var(--ab-ink);font-size:13px;font-weight:600;line-height:1.2}
+.app-shell .app-header .ab .ab-graph p{font-size:15px}.app-shell .app-header .ab .ab-graph p>small{color:var(--ab-mute);font-weight:400;font-size:14px;line-height:1.4}
+.ab-rows{display:grid;gap:14px}.ab-rows>div{display:grid;gap:4px}.ab-rows>div>span{font-size:14px;overflow-wrap:anywhere}
+.ab-rows>div>div{display:flex;align-items:center;gap:8px}.ab-rows i{height:14px;min-width:2px;border-radius:0 4px 4px 0}.ab-rows small{white-space:nowrap}
+.ab-checks{display:grid;gap:8px;margin:0;padding:0;list-style:none}.ab-checks li{display:flex;gap:8px;align-items:center;font-size:15px}.ab-checks svg{flex:none;color:var(--ab-teal)}
+/* A booking from the chat. */
+.ab-confirm small{display:block;color:var(--ab-mute);font-size:14px;font-weight:400;line-height:1.4;overflow-wrap:anywhere}
+.ab-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ab-fields label{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:500}.ab-fields [data-wide]{grid-column:1/-1}
+.ab .ab-confirm .ab-fields input{min-width:0;padding-inline:12px}
+.ab-confirm .ab-guests{display:grid;gap:4px}.ab-confirm .ab-guests label{align-items:flex-start;padding:10px 0}.ab-confirm .ab-guests span{min-width:0}
+.app-shell .app-header .ab .ab-total{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.ab-total strong{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
 .ab-confirm legend{padding:0;font-size:14px;font-weight:500}
 .ab-confirm fieldset label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
 .ab-confirm input[type=radio]{width:20px;height:20px;margin:0;accent-color:var(--ab-teal)}
@@ -166,6 +191,6 @@
 @media(max-width:767px){.app-shell.housekeeping-shell .app-header:has(> .ab)>.menu-btn+div>small{display:none}}
 .ab[data-compact] .ab-foot{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
 /* On a phone the arrow is enough, so the text keeps its room. */
-@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
+@media(max-width:480px){.ab .ab-list button{grid-template-columns:8px minmax(0,1fr) 18px;padding-left:16px}.ab-list em{display:none}.ab-log .ab-says{gap:8px}.ab-log .ab-says>div{padding:12px 12px 14px}.ab-log .ab-says .ab-actions button{flex:1 1 100%}.ab-log .ab-says .ab-confirm .ab-actions button{flex:1 1 0}.ab-log .ab-says .ab-confirm .ab-actions .ab-main{flex-basis:100%}.ab-fields label:has(input[type=date]){grid-column:1/-1}.app-shell .app-header .ab .ab-bubble>h2{font-size:20px}}
 @media(prefers-reduced-motion:reduce){.ab-panel,.ab-wait i,.ab-listen i,.ab-log article>*{animation:none}}
 @media print{.ab{display:none}}

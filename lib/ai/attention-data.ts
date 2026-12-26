@@ -1,6 +1,7 @@
 import { countAccountReviews } from "@/lib/admin-overview";
 import { hotelToday } from "@/lib/booking";
 import { shiftDate } from "@/lib/analytics/types";
+import { inspectionWaitsForGuest, isAwaitingInspection } from "@/lib/housekeeping-queue";
 import { isoDayBit } from "@/lib/days-of-week";
 import { loadCashReview } from "@/lib/cash-review-read";
 import { loadCommandCenter } from "@/lib/command-center";
@@ -136,6 +137,12 @@ export async function loadForecastRun(db: Client) {
   return { failed: data?.status === "failed", at: data?.generated_at ?? null };
 }
 
+/** Rooms the Manager can pass or send back now. A room with a guest or a serious repair must wait. */
+async function loadInspections() {
+  const waiting = (await listForRole("housekeeping_tasks", "manager")).filter(task => isAwaitingInspection(task) && !inspectionWaitsForGuest(task.room_status) && task.maintenance_blocked !== true && task.room_number);
+  return waiting.map(task => ({ id: task.id, room: String(task.room_number) }));
+}
+
 /** The staff lists. Each reads only what that role's own pages already show. */
 async function staffAttention(client: Client, actorId: string, role: Exclude<AttentionRole, LeaderRole>) {
   if (role === "front_desk") return frontDeskItems(await loadDesk(client, actorId));
@@ -161,10 +168,11 @@ async function staffAttention(client: Client, actorId: string, role: Exclude<Att
 export async function loadAttention(context: ManagerContext & { role: AttentionRole }): Promise<Attention> {
   const { client, actorId, role } = context;
   if (role !== "owner" && role !== "manager") return { ...await staffAttention(client, actorId, role), at: new Date().toISOString() };
-  const [overview, cash, decisions] = await Promise.all([
+  const [overview, cash, decisions, inspections] = await Promise.all([
     read("overview", () => loadCommandCenter({ ...context, role })),
     read("cash", () => loadCashReview(context.client, context.actorId)),
     canSetRoomTypeRate(role) ? read("decisions", () => loadDecisions(context.client)) : null,
+    role === "manager" ? read("inspections", loadInspections) : null,
   ]);
-  return buildAttention(role, { overview, cash, decisions });
+  return buildAttention(role, { overview, cash, decisions, inspections });
 }

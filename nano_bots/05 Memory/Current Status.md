@@ -13,6 +13,11 @@ Reservations A, Guest details B, Review B, Haven Rewards A, Haven Today B, Promo
 Tier benefits that nobody confirmed (lounge, welcome drink, upgrades, digital key, member rate, early check-in) are no longer shown on Rewards; ask the Owner which are real.
 Checked with tests and sample data on desktop, phone and dark, not signed in. Rules: `DESIGN.md` section 27. Next: deploy main, then look at the six pages while signed in.
 
+## HAVEN AI: booking by chat, and three QA fixes (2026-12-26)
+
+Integrated from `haven-ai-booking` at `57982c66` on top of `f8ff6c3d`, no migration. See [[2026-12-26 - HAVEN AI Production QA]] for release verification. Front Desk can type or say "Book QA Walkin in room 203" and confirm. The preview passed three AI retests:
+a room waiting for inspection offered to a walk-in, two room types mixed up, and the forecast answer opening the wrong page. The same branch adds steps confirmed in the chat (extend, change room, guest request, finish cleaning, inspection), buttons to check-in, checkout and payment, and four graphs. Details: [[2026-12-26 - HAVEN AI Booking]].
+
 ## Weekly Plan and wider HAVEN AI (2026-12-26)
 
 Branch `haven-ai-planner`, merged to main with the Owner's go-ahead (2026-12-26), NOT deployed, no migration. Predictive Analytics opens on a Weekly Plan with steps and what changed since the last saved forecast. HAVEN AI can read that plan, the 90-night outlook,

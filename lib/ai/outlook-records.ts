@@ -8,7 +8,6 @@ import { loadLongRange } from "@/lib/analytics/long-range-data";
 import { insightsForRole, weekPlanForRole } from "@/lib/analytics/role-insights";
 import { loadSeasonalOccupancy } from "@/lib/analytics/seasonal-data";
 import { nextHotelMonth, seasonalRange } from "@/lib/analytics/seasonal-occupancy";
-import { shiftDate } from "@/lib/analytics/types";
 import { planDay } from "@/lib/analytics/week-plan";
 import { canAccess } from "@/lib/permissions";
 import { readAllRows } from "@/lib/read-all-rows";

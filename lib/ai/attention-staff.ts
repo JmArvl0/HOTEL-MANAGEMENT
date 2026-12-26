@@ -162,14 +162,15 @@ const OPEN_CARE = ["pending", "assigned", "deferred", "in_progress"];
 const room = (task: RecordItem) => task.room_number ? `Room ${task.room_number}` : "Hotel area";
 const named = (place: string) => place.charAt(0).toLowerCase() + place.slice(1);
 
-/** The next step of a task that needs nothing but a yes. Finishing a room needs the checklist, so that stays on its page. */
+/** The next step of a task. Finishing a room shows its checklist, and confirming says that every item is done. */
 function careAction(task: RecordItem): HavenAction[] {
   const at = named(room(task)), started = task.status === "in_progress", request = String(task.guest_request_id ?? "");
   if (task.task_type === "guest_request") return !request ? [] : [started
     ? { kind: "request-done", id: request, label: `Mark the request for ${at} as done`, effect: "The guest request closes." }
     : { kind: "request-start", id: request, label: `Start the request for ${at}`, effect: "Your team sees that you are on it." }];
   if (!task.assigned_user_id) return [{ kind: "task-take", id: task.id, label: `Take ${at}`, effect: "It goes on your list, so nobody else takes it." }];
-  return started ? [] : [{ kind: "task-start", id: task.id, label: `Start cleaning ${at}`, effect: "The room shows as being cleaned by you." }];
+  if (started) return [{ kind: "task-finish", id: task.id, label: `Finish cleaning ${at}`, effect: "Confirm only if all of these are done. Report any damage first." }];
+  return [{ kind: "task-start", id: task.id, label: `Start cleaning ${at}`, effect: "The room shows as being cleaned by you." }];
 }
 function repairAction(order: HomeOrder): HavenAction[] {
   const at = named(where(order));

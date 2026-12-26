@@ -6,6 +6,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
+import { roomChecklist } from "@/lib/room-checklist";
 import { groupQueueTask as classifyTask, inspectionHint, inspectionWaitsForGuest, type QueueGroup } from "@/lib/housekeeping-queue";
 import type { AssignmentSuggestion } from "@/lib/housekeeping-suggestions";
 import { canHandOverHousekeeping } from "@/lib/permissions";
@@ -44,12 +45,6 @@ export const queueTaskOrder = (a: RecordItem, b: RecordItem): number =>
   || String(a.next_arrival_time ?? "99:99").localeCompare(String(b.next_arrival_time ?? "99:99"))
   || String(a.created_at ?? "").localeCompare(String(b.created_at ?? ""));
 
-export const roomChecklist = [
-  { key: "bed_and_linen", label: "Bed made with clean linen" },
-  { key: "bathroom", label: "Bathroom clean" },
-  { key: "trash", label: "Trash removed" },
-  { key: "amenities", label: "Towels and amenities restocked" },
-] as const;
 export type CleaningDraft = Partial<Record<typeof roomChecklist[number]["key"], boolean>>;
 
 type QueueProps = {

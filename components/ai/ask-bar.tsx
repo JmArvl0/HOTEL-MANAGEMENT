@@ -1,22 +1,28 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
-import { ArrowUp, ChevronRight, Mic, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, Check, ChevronRight, Mic, Sparkles, Square, X } from "lucide-react";
 import { AI_SAVED_EVENT } from "@/lib/client-errors";
 import { askHaven, type Answer } from "@/components/haven-ai/use-haven-ai";
 import { timeOf } from "@/components/haven-ai/figure-dialog";
 import AiMarkdown from "@/components/manager/ai-markdown";
 import { ASK_ANSWER_MAX, ASK_EVENT, ASK_QUESTION_MAX, ASK_RECORDS, followUps } from "@/lib/ai/ask";
+import { readBooking } from "@/lib/ai/booking-words";
+import { isEmergency } from "@/lib/ai/emergency";
+import { hotelTodayKey } from "@/lib/notification-display";
 import type { Attention, AttentionItem, AttentionRole, Place } from "@/lib/ai/attention";
 import { firstTimeThisLogin, useAttention } from "./use-attention";
 import { SPEECH_LANGUAGES, useDictation } from "./use-dictation";
 import { ActionButtons, ReportCard } from "./confirm-action";
+import { BookingCard, newBooking, type BookingState } from "./booking-card";
+import { GraphCard } from "./graph-card";
+import { StayCard, type OpenStay } from "./stay-card";
 import "./ask-bar.css";
 
 const SUGGESTIONS: Record<AttentionRole, string[]> = {
   owner: ["What is the plan for this week?", "How is revenue this month?", "How accurate are the forecasts?"],
   manager: ["What should I do first?", "What is the plan for this week?", "Which supplies will run short?"],
-  front_desk: ["What should I do first?", "What happened in the last 12 hours?", "Which arrivals still need a room?"],
+  front_desk: ["What should I do first?", "Book a guest", "What happened in the last 12 hours?", "Which arrivals still need a room?"],
   housekeeping: ["Which room should I clean next?", "What happened in the last 12 hours?", "What is the plan for this week?"],
   maintenance: ["Which repair should I do next?", "What happened in the last 12 hours?", "Which rooms keep having the same problem?"],
   admin: ["What should I check first?", "Are all connections working?", "How many accounts need attention?"],
@@ -30,7 +36,9 @@ const COMPACT_WIDTH = 700;
 
 /** The header has a one-line field. The conversation has a box that grows. */
 type Field = HTMLInputElement | HTMLTextAreaElement;
-type Entry = { id: number } & ({ kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer } | { kind: "failed"; question: string; problem: string });
+type Entry = { id: number } & ({ kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer; /** What came of the card for a guest's stay. Empty when it was cancelled. */ outcome?: string } | { kind: "failed"; question: string; problem: string } | { kind: "booking"; question: string; state: BookingState } | { kind: "note"; question: string; text: string });
+type NewEntry = Entry extends infer One ? One extends Entry ? Omit<One, "id"> : never : never;
+const DESK_BOOKS = "Only Front Desk can make a booking. Please ask them to book this guest.";
 
 const hello = () => {
   const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Manila", hour: "numeric", hourCycle: "h23" }).format(new Date()));
@@ -68,7 +76,7 @@ function AskForm({ field, value, busy, placeholder, onType, onSend, className }:
 }
 
 /** The text box under the conversation. The person can speak instead of typing, then checks the words and sends them. */
-function Composer({ field, value, busy, onType, onSend }: { field: RefObject<Field | null>; value: string; busy: boolean; onType: (value: string) => void; onSend: () => void }) {
+function Composer({ field, value, busy, voiceNote, onType, onSend }: { field: RefObject<Field | null>; value: string; busy: boolean; voiceNote: string; onType: (value: string) => void; onSend: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const speech = useDictation(onType, ASK_QUESTION_MAX);
   const { listening, guess } = speech, Icon = listening ? Square : Mic;
@@ -88,14 +96,14 @@ function Composer({ field, value, busy, onType, onSend }: { field: RefObject<Fie
           onChange={event => { speech.cancel(); onType(event.target.value); }} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(); } }} /></div>
       {speech.supported && <button type="button" className="ab-mic" aria-label={listening ? "Stop listening" : "Speak your message"} aria-pressed={listening} onClick={() => listening ? speech.stop() : speech.start(value)}><Icon size={18} aria-hidden="true" /></button>}
       <button type="submit" className="ab-send" aria-label="Send" disabled={!canSend}><ArrowUp size={18} aria-hidden="true" /></button></form>
-    <small>{listening ? "Tap the square when you are done. Your browser turns your voice into text, so do not say guest names or card details." : "AI can make mistakes. Check important decisions in HAVEN."}</small></div>;
+    <small>{listening ? `Tap the square when you are done. ${voiceNote}` : "AI can make mistakes. Check important decisions in HAVEN."}</small></div>;
 }
 
 /**
  * HAVEN AI for one role, in the header, so it stays while the person moves between pages.
  * The list and the item details are records with fixed rules. Only a typed or suggested question uses AI.
  */
-export default function AskBar({ role, userId, login, page, pageName, onOpen, onSaved }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void; /** After a step was confirmed here. */ onSaved?: () => void }) {
+export default function AskBar({ role, userId, login, page, pageName, onOpen, onOpenStay, onSaved }: { role: AttentionRole; userId: string; login: string; /** The page on screen. */ page: string; pageName: (place: Place) => string | undefined; onOpen: (place: Place) => void; /** Opens one guest's booking, check-in, checkout or payment. */ onOpenStay?: OpenStay; /** After a step was confirmed here. */ onSaved?: () => void }) {
   const attention = useAttention(userId, page);
   const [open, setOpen] = useState(false), [greeting, setGreeting] = useState(false), [compact, setCompact] = useState(false), [all, setAll] = useState(false);
   const [log, setLog] = useState<Entry[]>([]), [pending, setPending] = useState(""), [text, setText] = useState("");
@@ -142,10 +150,11 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
 
   // Show the start of the newest message, because a long answer is taller than the panel.
   // Only the conversation scrolls. scrollIntoView would move the page behind it too.
-  useEffect(() => {
+  function showNewest() {
     const box = talk.current, newest = last.current;
-    if (open && box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
-  }, [open, log.length, pending]);
+    if (box && newest) box.scrollTop += newest.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+  }
+  useEffect(() => { if (open) showNewest(); }, [open, log.length, pending]);
 
   // The person types where the newest message is. A phone waits for a tap, so its keyboard does not cover the list.
   useLayoutEffect(() => {
@@ -159,15 +168,20 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
     setGreeting(false); setOpen(true); attention.notice(); attention.refresh();
   }
   function close() { setOpen(false); setGreeting(false); }
-  const add = (entry: { kind: "item"; item: AttentionItem } | { kind: "answer"; answer: Answer } | { kind: "failed"; question: string; problem: string }) => {
+  const add = (entry: NewEntry) => {
     const id = nextId.current++;
-    setLog(list => [...list, { ...entry, id }]);
+    setLog(list => [...list, { ...entry, id } as Entry]);
   };
+  const changeBooking = (id: number, change: Partial<BookingState>) => setLog(list => list.map(entry => entry.id === id && entry.kind === "booking" ? { ...entry, state: { ...entry.state, ...change } } : entry));
   function pick(item: AttentionItem) { show(); attention.open(item); add({ kind: "item", item }); }
   async function ask(value: string) {
     const question = value.trim();
     if (pending || question.length < 3) return;
-    show(); setText(""); setPending(question);
+    show(); setText("");
+    // A booking holds a guest's name, so it is read on this device and never goes to the AI, now or as an earlier message.
+    const booking = isEmergency(question) ? null : readBooking(question, hotelTodayKey());
+    if (booking) return add(role === "front_desk" ? { kind: "booking", question, state: newBooking(booking) } : { kind: "note", question, text: DESK_BOOKS });
+    setPending(question);
     const earlier = log.flatMap(entry => entry.kind === "answer" ? [entry.answer] : entry.kind === "item" ? [asTurn(entry.item)] : []);
     const result = await askHaven(question, earlier, page);
     setPending("");
@@ -197,21 +211,30 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
       {finished ? <p role="status">Done. This is no longer on your list.</p> : <p>{item.next}</p>}
       {until && <p role="status">Hidden until {timeOf(new Date(until).toISOString())}. <button type="button" className="ab-text" onClick={() => attention.undoLater(item)}>Undo</button></p>}</Says>;
   }
-  function answerEntry({ answer }: { answer: Answer }) {
+  const openStay: OpenStay = (step, stay) => { close(); if (onOpenStay) onOpenStay(step, stay); else onOpen("reservations"); };
+  const setOutcome = (id: number, outcome: string) => setLog(list => list.map(entry => entry.id === id && entry.kind === "answer" ? { ...entry, outcome } : entry));
+  function answerEntry({ id, answer, outcome }: { id: number; answer: Answer; outcome?: string }) {
     const names = answer.read.flatMap(tool => ASK_RECORDS[tool]?.name ?? []), failed = answer.failed.flatMap(tool => ASK_RECORDS[tool]?.name ?? []);
     const offer = answer.offer, places = [...new Set([...offer?.pages ?? [], ...answer.read.flatMap(tool => ASK_RECORDS[tool]?.[role] ?? [])])].filter(place => place !== page).slice(0, 2);
-    const below = <>{offer?.report && <ReportCard report={offer.report} />}
+    const below = <>{offer?.graph && <GraphCard graph={offer.graph} />}
+      {offer?.stay && (outcome === undefined ? <StayCard step={offer.stay} today={hotelTodayKey()} onDone={text => setOutcome(id, text)} onOpen={openStay} /> : <p className={outcome ? "ab-done" : undefined} role="status">{outcome ? <><Check size={18} aria-hidden="true" />{outcome}</> : "Nothing was changed."}</p>)}
+      {offer?.report && <ReportCard report={offer.report} />}
       {(places.length > 0 || Boolean(offer?.actions.length)) && <ActionButtons actions={offer?.actions ?? []}>{places.length > 0 && places.map(place => openButton(place))}</ActionButtons>}</>;
-    const offered = offer?.report || offer?.actions.length || offer?.pages.length;
+    const offered = offer?.report || offer?.stay || offer?.actions.length || offer?.pages.length;
     return <Says ai={!answer.fixed} below={below} note={answer.fixed ? undefined : names.length ? `${names.join(", ")}, ${timeOf(answer.at)}` : offered ? undefined : "No hotel records were read for this answer."}>
       <AiMarkdown text={answer.text} />
       {failed.length > 0 && <p role="note"><b>I could not read: {failed.join(", ")}.</b> This answer may be missing them.</p>}</Says>;
   }
 
+  function bookingEntry({ id, state }: { id: number; state: BookingState }) {
+    const words = state.step === "done" ? "Done." : state.step === "closed" ? "Okay." : !state.draft.name || !state.draft.room ? "Tell me who and which room." : "Please check this. Nothing is saved until you confirm.";
+    return <Says below={<BookingCard state={state} today={hotelTodayKey()} onChange={change => changeBooking(id, change)} onLoaded={() => { if (id === log.at(-1)?.id) showNewest(); }} bookings={pageName("reservations") ?? "Reservations"} onOpen={openStay} />}><p>{words}</p></Says>;
+  }
+
   const asked = new Set(log.map(entry => entry.kind === "answer" ? entry.answer.question : ""));
   const newest = log.at(-1), next = newest?.kind === "answer" ? followUps(role, newest.answer.read) : [];
   // After an item, its own buttons are the next step.
-  const suggestions = pending || newest?.kind === "item" ? [] : [...new Set([...next, ...SUGGESTIONS[role]])].filter(question => !asked.has(question)).slice(0, MAX_SUGGESTIONS);
+  const suggestions = pending || newest?.kind === "item" || (newest?.kind === "booking" && !["done", "closed"].includes(newest.state.step)) ? [] : [...new Set([...next, ...SUGGESTIONS[role]])].filter(question => !asked.has(question)).slice(0, MAX_SUGGESTIONS);
   const first = (onMore: () => void) => <FirstMessage data={data} items={items} all={all} isOpened={attention.isOpened} onPick={pick} onMore={onMore} onRetry={attention.refresh} />;
   const mark = <span className="ab-mark" data-new={(hasNew && !open) || undefined}><Sparkles size={18} aria-hidden="true" /></span>;
   const label = open ? "Close HAVEN AI" : hasNew ? `Open HAVEN AI. ${heading(waiting)}` : "Open HAVEN AI";
@@ -236,11 +259,11 @@ export default function AskBar({ role, userId, login, page, pageName, onOpen, on
         {first(() => setAll(true))}
         {log.map((entry, index) => <article key={entry.id} ref={!pending && index === log.length - 1 ? last : undefined}>
           <p className="ab-question">{entry.kind === "item" ? `Help me with this: ${entry.item.fact}` : entry.kind === "answer" ? entry.answer.question : entry.question}</p>
-          {entry.kind === "item" ? itemEntry(entry) : entry.kind === "answer" ? answerEntry(entry)
+          {entry.kind === "item" ? itemEntry(entry) : entry.kind === "answer" ? answerEntry(entry) : entry.kind === "booking" ? bookingEntry(entry) : entry.kind === "note" ? <Says><p>{entry.text}</p></Says>
             : <Says below={<div className="ab-actions"><button type="button" disabled={Boolean(pending)} onClick={() => void ask(entry.question)}>Ask again</button></div>}><p role="alert">{entry.problem} Your list and all hotel pages still work.</p></Says>}</article>)}
         {pending && <article ref={last}><p className="ab-question">{pending}</p><Says><p className="ab-wait"><i /><i /><i /><span className="sr-only">Checking HAVEN&apos;s records</span></p></Says></article>}
         {suggestions.length > 0 && <div className="ab-suggest">{suggestions.map(question => <button key={question} type="button" onClick={() => void ask(question)}>{question}</button>)}</div>}</div>
-      <Composer field={field} value={text} busy={Boolean(pending)} onType={setText} onSend={() => void ask(text)} /></section>}
+      <Composer field={field} value={text} busy={Boolean(pending)} voiceNote={role === "front_desk" ? "Your browser may send your voice to Google or Apple. Never say card details." : "Your browser turns your voice into text, so do not say guest names or card details."} onType={setText} onSend={() => void ask(text)} /></section>}
     </div>
   </div>;
 }

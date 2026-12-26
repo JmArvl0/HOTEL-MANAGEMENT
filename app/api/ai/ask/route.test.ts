@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), limited: vi.fn(), record: vi.fn(), run: vi.fn(), guard: vi.fn() }));
 vi.mock("@/lib/ai/guard", () => ({ guardAiSession: mocks.guard, aiGuardFailed: (value: unknown) => value instanceof Response }));
 vi.mock("@/lib/ai/audit", () => ({ aiRateLimited: mocks.limited, recordAiInteraction: mocks.record }));
-vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: { allow: () => true }, getOccupancyForecast: { allow: () => true }, getBusinessPerformance: { allow: (role: string) => role === "owner" } }, aiToolDeclarations: (role: string) => [{ name: `tools for ${role}` }], executeAiTool: mocks.run }));
+vi.mock("@/lib/ai/tools", () => ({ AI_TOOLS: { getGuestRequestSummary: { allow: () => true }, getHousekeepingForecast: { allow: () => false }, getInventoryRiskSummary: { allow: () => false }, getOccupancyForecast: { allow: () => true }, getBusinessPerformance: { allow: (role: string) => role === "owner" } }, aiToolDeclarations: (role: string) => [{ name: `tools for ${role}` }], executeAiTool: mocks.run }));
 vi.mock("@/lib/ai/gemini-client", () => ({
   aiConfigured: () => true, geminiModel: () => "test-model", askModels: () => ["fast-model", "test-model"], canTryOtherModel: ({ reason }: { reason: string }) => reason === "timeout" || reason === "rate_limited" || reason === "unavailable", generateWithTools: mocks.generate,
   extractText: (data: { text?: string }) => data.text ?? "", getModelContentForToolHistory: () => ({ role: "model", parts: [] }),
@@ -69,9 +69,9 @@ it("tells the model whom it helps, and gives it only that role's tools", async (
   await post({ question: "How are we?" });
   const [[manager], [owner]] = mocks.generate.mock.calls;
   expect(manager.systemInstruction).toContain("helping the hotel Manager");
-  expect(manager.tools.map((tool: { name: string }) => tool.name)).toEqual(["tools for manager", "getPossibleActions", "offerActions"]);
+  expect(manager.tools.map((tool: { name: string }) => tool.name)).toEqual(["tools for manager", "getPossibleActions", "offerActions", "showGraph"]);
   expect(owner.systemInstruction).toContain("helping the hotel Owner");
-  expect(owner.tools.map((tool: { name: string }) => tool.name)).toEqual(["tools for owner", "getPossibleActions", "offerActions"]);
+  expect(owner.tools.map((tool: { name: string }) => tool.name)).toEqual(["tools for owner", "getPossibleActions", "offerActions", "showGraph"]);
 });
 
 it("asks the other model once, from the start, when the quick one is overloaded", async () => {
