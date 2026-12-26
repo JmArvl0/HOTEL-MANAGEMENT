@@ -5,6 +5,7 @@ their outcome is captured in [[Current Status]], [[Decisions]], or a session not
 
 ## Immediate
 
+- [ ] **Decide the deferred dashboard performance items (KI-023)** — session revalidation trade-off (a security call), invoice SQL aggregates (needs approval for a production migration), and the manager bundle split. Nothing started on these; each needs your decision first.
 - [ ] **Occupancy labelling visual QA (KI-005)** — needs an Accounting **and** a Manager
       session on `:3000`, plus the Owner workspace. Reports: the chart is titled *Seven-day booked
       occupancy*, its sub-copy says the basis and that the last point is today, and the Room status

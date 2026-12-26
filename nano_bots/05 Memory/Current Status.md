@@ -1,5 +1,14 @@
 # Current Status
 
+## Dashboard render performance (2026-12-08, local, not committed)
+
+The slow render was diagnosed and the top fixes applied: background tabs no longer reload the four 30-second manager pollers, and the follow-up reads run in parallel with the main dashboard read, removing a sequential wait on every load. Verified: typecheck passes and the full suite passes (316 files, 2,981 tests). Three causes remain and need a decision: session revalidation on every request, invoice totals read in full, and the manager bundle size. See [[KI-023]] and [[2026-12-08 - Dashboard Render Performance]].
+## Workspace-body dashboards (2026-12-08, local, not committed)
+
+The housekeeping and maintenance Overview is applied to the live workspace-body. `Overview` in `components/manager/manager-dashboard-client.tsx` hands those two roles to `components/manager/workspace-overview.tsx`: pipeline stage cards, a "Next up" list ordered by what unblocks the shift, and the room status donut. Phase 2 (same day) adds `workItems` to the payload for these two roles only: item lists that name the first rows behind each count (rooms, overdue tasks, urgent orders, approved guest requests), built in `lib/data.ts` from each role's own rows. It also fixes two cards that read zeroed metrics (KI-022 in Known Issues). Other roles are unchanged. Dev-only preview at `/prototypes/workspace-dashboards` (synthetic data). The earlier standalone prototype was removed on request. See [[2026-12-08 - Housekeeping Maintenance Dashboard Prototype]].
+## Housekeeping and Maintenance dashboard prototype (2026-12-08, removed)
+
+The standalone preview at `/prototypes/hk-maintenance-dashboard` was removed on request the same day. Its ideas now live in the applied workspace overview (see the entry above). The session note stays for history: [[2026-12-08 - Housekeeping Maintenance Dashboard Prototype]].
 ## Shared Bookings across staff roles (2026-12-08, local)
 
 Front Desk and Manager use the same Bookings list/calendar; Manager's oversight

@@ -97,14 +97,14 @@ describe("Overview role composition", () => {
 
   it("housekeeping gets a task-first panel and no occupancy chart", () => {
     show("housekeeping", ["overview", "rooms", "housekeeping_tasks", "guest_requests"]);
-    expect(screen.getByText("Priority tasks this shift")).toBeTruthy();
+    expect(screen.getByText("Next up")).toBeTruthy();
     expect(screen.queryByText("Booked occupancy this week")).toBeNull();
     expect(screen.queryByText("Recent reservations")).toBeNull();
   });
 
   it("maintenance gets a work-order panel, no chart, and no room creation", () => {
     const { container } = show("maintenance", ["overview", "rooms", "maintenance_orders", "guest_requests"]);
-    expect(screen.getByText("Work orders needing attention")).toBeTruthy();
+    expect(screen.getByText("Next up")).toBeTruthy();
     expect(screen.queryByText("Booked occupancy this week")).toBeNull();
     expect(container.textContent).not.toMatch(/add rooms|create room|new room/i);
   });
@@ -164,7 +164,7 @@ describe("Overview role composition", () => {
     render(
       <Overview data={data} setSection={setSection} allowed={["overview", "rooms", "housekeeping_tasks"] as never} role="housekeeping" onScan={() => {}} onOpenRack={onOpenRack} onNewReservation={vi.fn()} />
     );
-    fireEvent.click(screen.getByText(/technically blocked room/));
+    fireEvent.click(screen.getByRole("button", { name: /^Rooms ready/ }));
     expect(setSection).toHaveBeenCalledWith("rooms");
   });
 });

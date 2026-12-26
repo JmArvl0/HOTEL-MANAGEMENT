@@ -1,5 +1,17 @@
 # Known Issues
 
+## KI-023 — Dashboard render cost: three causes need a decision
+
+Status: partly fixed locally 2026-12-08, not committed. Fixed: the four 30-second manager pollers pause while the tab is hidden (`lib/use-visible-interval.ts`), and the follow-up reads run concurrently with the main dashboard read (`loadFollowUps` in `lib/data.ts`). Session: [[2026-12-08 - Dashboard Render Performance]].
+Open, each needs an explicit decision:
+- Session revalidation runs a `user_accounts` query on every session read (JWT callback in `lib/auth.ts`, used by `getAuthenticatedSession` and `requirePermission`). Dropping or caching it changes how quickly a disabled account loses access.
+- Manager and accounting read every `invoices` row to compute totals. SQL aggregates need an RPC migration applied to the hosted production database.
+- The manager route ships about 2.89 MB uncompressed across 33 chunks. Owner and Admin code sits in the page chunk; `next/dynamic` in a server component did not split it. A real split needs a client wrapper with `ssr:false` imports, which also changes the governance tests that read `page.tsx`.
+Not measured on a signed-in account; the gains are shown by test and code path, not timings.
+## KI-022 — Housekeeping and Maintenance overview cards read zeroed metrics
+
+Status: Fixed locally 2026-12-08, not committed. The housekeeping and maintenance Overview now lives in `components/manager/workspace-overview.tsx`, which reads only `departmentRequests` and `outOfServiceRooms` for the two cards that used to read zeroed fields. Not yet checked on live housekeeping or maintenance accounts.
+Original finding: `lib/data.ts` zeroes role-forbidden metrics before the payload reaches the client, but two live cards still read them for these roles. Maintenance "Maintenance guest requests" read `openRequests`, which is zeroed for `maintenance`, so it always showed 0 while the panel beside it read `departmentRequests`. Housekeeping "Rooms ready" hint read `openMaintenance`, which is zeroed for `housekeeping`, so it always said "0 maintenance blocks" while the panel read `outOfServiceRooms`. Reproduced on `/prototypes/workspace-dashboards` with a fixture that mirrors `forbiddenByRole`.
 ## Validation audit repairs await production rollout
 
 The remaining 20 validation findings are implemented and verified locally on 2026-11-15. Production still requires the coordinated application release and six migrations `20261115020000` through `20261115070000`, plus hosted Xendit checks. F01/F02 and PayMongo/manual guest-payment retirement are already deployed at `d95d14b`. Existing contact normalization collisions were identified read-only and were not automatically merged. See [[2026-11-15 - Remaining Validation Audit Repairs]].

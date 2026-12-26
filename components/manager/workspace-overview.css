@@ -1,0 +1,30 @@
+/* Housekeeping and maintenance overview (components/manager/workspace-overview.tsx).
+   Layout only. Colour, type and card treatment come from the live staff tokens. */
+
+.app-shell .wo-stages {
+  margin-bottom: 18px;
+}
+
+/* Four pipeline stages: one row when there is room, two on mid widths. The shared
+   metric grid drops to three columns at laptop widths and orphans the last card. */
+@media (min-width: 1100px) {
+  .app-shell .wo-stages {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1099px) {
+  .app-shell .wo-stages {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.app-shell .wo-grid {
+  grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr);
+}
+
+@media (max-width: 900px) {
+  .app-shell .wo-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

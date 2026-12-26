@@ -161,7 +161,7 @@ components/
               Performance, DataTable (unused), action-dialogs (promise-based dialog bridge),
               haven-loader, index
   landing/  auth/  booking/  customer/  account/     per-surface components
-  manager/    manager-dashboard-client  (operational workspace for 5 staff roles),
+  manager/    manager-dashboard-client  (operational workspace for 5 staff roles; its Overview hands housekeeping and maintenance to workspace-overview.tsx, which names the rows behind each count from `workItems`),
               transportation-panel, front-desk-reports-panel, guest-requests-panel,
               room-roster-panel            (physical-room configuration)
               predictive-insights-panel    (Predictive Analytics workspace, §7.13)
@@ -275,7 +275,7 @@ Key properties:
 - **Dashboard numbers are computed, not literal.** `getDashboard(role)` derives role-scoped metrics
   (occupancy %, arrivals/departures, dirty/ready/out-of-service rooms, open housekeeping/maintenance
   counts, collections, balances, manager alert policy thresholds) from the reservations/room rows;
-  occupancy history and room-mix are aggregated, not canned. The trailing seven-day occupancy series
+  occupancy history and room-mix are aggregated, not canned. Housekeeping and Maintenance also get `workItems`, item-level lists (room numbers, overdue tasks, urgent orders, approved guest requests) built by `buildWorkItems` in `lib/data.ts` only from rows that role's own query returns. Other roles get no `workItems`, and each list is capped at 8. The follow-up reads (refunds, approvals, alert policy, report notifications, pending trips, cash shift, shift float) run in `loadFollowUps` concurrently with the main dashboard read, in one `Promise.all`, not after it. The trailing seven-day occupancy series
   is **booked** occupancy — `bookedOccupancyTrend` in `lib/analytics/occupancy.ts`, the same
   night-covering basis as the forecast (confirmed/checked_in covering the night, plus checked_out for
   nights already past), measured from reservation stay dates. The live figure in
@@ -1592,8 +1592,8 @@ are unchanged. Workspaces offered per role:
 |---|---|
 | Manager | Dashboard (risk command centre), reservations, rooms (+ **Manage rooms** roster, §6), guests, guest requests, **Transportation**, **Room Types & Photos**, **Transfer Vehicles**, housekeeping, maintenance, inventory, **Lost & Found**, **Approvals & Escalations**, **Reports** (performance center + daily-report review, §7.12) |
 | Front Desk | Dashboard (arrivals/departures/in-house/rooms ready), reservations with stay-level billing, rooms, guests, guest requests, **Transportation**, housekeeping, **Lost & Found**, **Cash & Shifts**, Approvals, **Reports** (daily operations report, §7.12) |
-| Housekeeping | Dashboard, rooms, guest requests, housekeeping tasks, **Lost & Found**, inventory, Approvals |
-| Maintenance | Dashboard, rooms, guest requests, maintenance orders, inventory, Approvals |
+| Housekeeping | Dashboard (room readiness, Next up with named rooms and tasks), rooms, guest requests, housekeeping tasks, **Lost & Found**, inventory, Approvals |
+| Maintenance | Dashboard (serviceability, Next up with named orders and rooms), rooms, guest requests, maintenance orders, inventory, Approvals |
 | Accounting | Dashboard, reservations, billing, **Payment History**, Refunds, **Transactions · Folios · Cash & shifts · Reconciliation · Documents**, Reports, Approvals |
 
 **Front Office modules (2026-11-04).** Staff navigation separates Room Management
@@ -1730,7 +1730,7 @@ Refresh architecture: no Supabase Realtime exists anywhere (the browser never ta
 service-role-only, §13 — and realtime would require anon-key policies). Instead the operational
 client polls `/api/manager_dashboard` every 30 s even on non-Dashboard sections (a dedicated
    `refreshAlerts` interval) so badges, bell, and toasts stay live everywhere — the same cadence as the
-   section-data poll, never faster. Contract tests: `lib/staff-notification-badges.test.ts` (count
+   section-data poll, never faster. The four 30-second manager dashboard pollers (the dashboard load, Overview suggestions, shift status, and alerts) use `useVisibleInterval` (`lib/use-visible-interval.ts`): they skip ticks while the tab is hidden and refresh once when it becomes visible again. Other per-panel refreshes elsewhere in the app do not use this hook yet. Contract tests: `lib/staff-notification-badges.test.ts` (count
    definitions, role gating, silent seed, id dedup); history tests: `lib/notification-history.test.ts`
    (Manila day bucketing, day resolution, unread-first grouping, guest read scoping),
    `components/customer/notification-history-modal.test.tsx` (filtering, sorting, counts, empty

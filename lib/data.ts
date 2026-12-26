@@ -14,6 +14,49 @@ export const databaseMode = env.databaseMode;
 const activeMaintenanceStatuses = new Set(["open", "assigned", "in_progress", "waiting_parts", "deferred"]);
 const recentStayFields = "id,confirmation_number,guest_name,room_type,check_in,status,source,payment_status,created_at";
 
+// Item-level lists behind the housekeeping and maintenance counts (DashboardData.workItems). Each list is
+// built only from rows that role's own query already returned, and only for that role, so a list never
+// reveals another department's work. Labels are short and capped to keep the payload small.
+const WORK_ITEM_LIMIT = 8;
+const clipText = (value: unknown, max = 48) => {
+  const text = String(value ?? "").trim();
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+};
+const roomName = (number: unknown) => `Room ${String(number ?? "").trim()}`;
+function buildWorkItems(role: "housekeeping" | "maintenance", input: {
+  rooms: RecordItem[];
+  blockedRoomIds: ReadonlySet<string>;
+  overdueTasks: RecordItem[];
+  maintenance: RecordItem[];
+  departmentRequests: RecordItem[];
+}): NonNullable<DashboardData["workItems"]> {
+  const cap = <T>(rows: T[]): T[] => rows.slice(0, WORK_ITEM_LIMIT);
+  const roomRows = (rooms: RecordItem[]) => cap(rooms.map((room) => ({ id: String(room.id), label: roomName(room.number) })));
+  const approvedRequests = cap(input.departmentRequests.map((item) => ({ id: String(item.id), label: clipText(item.request) })));
+  // Technically blocked rooms are listed by number only: housekeeping may see the count, not the repair detail.
+  const blockedRooms = roomRows(input.rooms.filter((room) => input.blockedRoomIds.has(String(room.id))));
+  if (role === "housekeeping") {
+    const inState = (...states: string[]) => input.rooms.filter((room) => states.includes(String(room.housekeeping)));
+    return {
+      dirtyRooms: roomRows(inState("dirty", "reclean_required")),
+      cleaningRooms: roomRows(inState("cleaning")),
+      awaitingInspection: roomRows(inState("inspection")),
+      overdueTasks: cap(input.overdueTasks.map((task) => ({ id: String(task.id), label: `${clipText(task.task)} (${roomName(task.room_number)})` }))),
+      blockedRooms,
+      approvedRequests,
+    };
+  }
+  const active = input.maintenance.filter((order) => activeMaintenanceStatuses.has(String(order.status)));
+  const urgent = (order: RecordItem) => ["urgent", "critical"].includes(String(order.priority));
+  const orderRows = (rows: RecordItem[]) => cap(rows.map((order) => ({ id: String(order.id), label: `${clipText(order.issue)} (${roomName(order.room_number)})` })));
+  return {
+    urgentOrders: orderRows(active.filter(urgent).sort((a, b) => Number(b.priority === "critical") - Number(a.priority === "critical"))),
+    otherOrders: orderRows(active.filter((order) => !urgent(order))),
+    blockedRooms,
+    approvedRequests,
+  };
+}
+
 async function getDashboardRows(role: Role, today: string) {
   const operational = role === "manager" || role === "front_desk";
   const department = role === "housekeeping" || role === "maintenance" ? role : null;
@@ -38,7 +81,7 @@ async function getDashboardRows(role: Role, today: string) {
   const [reservations, rooms, tasks, invoices, payments, requests, maintenance, recent] = await Promise.all([
     readAllRows(() => orderField("reservations", `${recentStayFields},check_out,room_id`).or(reservationScope.join(",")).returns<RecordItem[]>()),
     readAllRows(() => orderField("rooms", "id,number,status,housekeeping,administratively_active").returns<RecordItem[]>()),
-    role === "guest" ? [] : readAllRows(() => orderField("housekeeping_tasks", "id,status,created_at").or("status.neq.completed,status.is.null").returns<RecordItem[]>()),
+    role === "guest" ? [] : readAllRows(() => orderField("housekeeping_tasks", "id,room_number,task,status,created_at").or("status.neq.completed,status.is.null").returns<RecordItem[]>()),
     role === "manager" || role === "accounting"
       ? readAllRows(() => orderField("invoices", "id,reservation_id,paid,balance").returns<RecordItem[]>())
       : role === "front_desk"
@@ -65,9 +108,72 @@ async function getDashboardRows(role: Role, today: string) {
   return { reservations, rooms, tasks, invoices, payments, requests, maintenance, recent };
 }
 
+// Reads that depend on the role alone, not on the main batch. getDashboard starts them with the main
+// reads so they overlap, instead of queuing one round trip after another as the old inline code did.
+type AlertPolicy = Record<string, unknown>;
+type FollowUps = {
+  refunds: RecordItem[];
+  approvals: RecordItem[];
+  alertPolicy: AlertPolicy;
+  reportNotifications: RecordItem[];
+  pendingTrips: RecordItem[];
+  cashThisShift: number;
+  shiftFloat: number;
+  shiftOpen: boolean;
+};
+const defaultAlertPolicy: AlertPolicy = { manager_arrival_risk_minutes: 120, guest_request_overdue_minutes: 60, housekeeping_turnover_overdue_minutes: 180 };
+
+async function loadFollowUps(role: Role, userId?: string): Promise<FollowUps> {
+  const client = supabase;
+  const operationalRole = ["manager", "front_desk"].includes(role);
+  const managerRole = role === "manager";
+  const refundRead = async (): Promise<RecordItem[]> => {
+    if (role !== "accounting") return [];
+    if (!client) return demoStore.refunds;
+    const { data } = await client.from("refund_requests").select("id,reservation_id,eligible_amount,status,created_at").in("status", ["pending", "failed"]).order("created_at", { ascending: false });
+    return (data ?? []) as RecordItem[];
+  };
+  // Manager approvals and the overdue thresholds. Other roles and demo mode keep the defaults.
+  const approvalRead = async (): Promise<{ approvals: RecordItem[]; alertPolicy: AlertPolicy }> => {
+    if (!client || !managerRole) return { approvals: [], alertPolicy: defaultAlertPolicy };
+    const [approvalResult, policyResult] = await Promise.all([
+      client.from("manager_approval_requests").select("id,request_type,related_entity_id,reservation_id,severity,reason,status,requested_at").order("requested_at", { ascending: false }),
+      client.from("hotel_operational_policies").select("manager_arrival_risk_minutes,guest_request_overdue_minutes,housekeeping_turnover_overdue_minutes").eq("key", "default").maybeSingle(),
+    ]);
+    return { approvals: (approvalResult.data ?? []) as RecordItem[], alertPolicy: (policyResult.data ?? defaultAlertPolicy) as AlertPolicy };
+  };
+  // Daily front desk operations reports: the Manager reviews submissions,
+  // Front Desk sees manager returns that need resubmission.
+  const reportRead = async (): Promise<RecordItem[]> => {
+    if (!client || !operationalRole) return [];
+    const { data } = await client.from("front_desk_reports").select("id,report_date,submitted_at,review_note").eq("status", managerRole ? "submitted" : "returned").order("submitted_at", { ascending: false }).limit(5);
+    return (data ?? []) as RecordItem[];
+  };
+  // Single shared drawer: cash accountability reads the property-wide open shift
+  // (not the caller's own), derived from recorded payments so no stored total
+  // can drift. cashThisShift/shiftFloat are drawer totals while it is open.
+  const cashRead = async () => {
+    const closed = { cashThisShift: 0, shiftFloat: 0, shiftOpen: false };
+    if (role !== "front_desk" || !client || !userId) return closed;
+    const shift = ((await client.from("cash_shifts").select("id,opening_amount").eq("status","open").order("opened_at",{ascending:true}).limit(1).maybeSingle()).data ?? null) as RecordItem | null;
+    if (!shift) return closed;
+    const collected = ((await client.from("payments").select("amount").eq("cash_shift_id", shift.id).eq("status", "paid").neq("purpose", "refund")).data ?? []) as { amount?: unknown }[];
+    return { cashThisShift: Math.round(collected.reduce((sum, row) => sum + Number(row.amount || 0), 0) * 100) / 100, shiftFloat: Number(shift.opening_amount || 0), shiftOpen: true };
+  };
+  // Standalone Transportation Service: new guest requests surface for the roles that work them.
+  const tripRead = async (): Promise<RecordItem[]> => {
+    if (!operationalRole || !client) return [];
+    const { data } = await client.from("transportation_requests").select("id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,created_at").eq("status", "REQUESTED").order("created_at", { ascending: false });
+    return (data ?? []) as RecordItem[];
+  };
+  const [refunds, approval, reportNotifications, cash, pendingTrips] = await Promise.all([refundRead(), approvalRead(), reportRead(), cashRead(), tripRead()]);
+  return { refunds, approvals: approval.approvals, alertPolicy: approval.alertPolicy, reportNotifications, pendingTrips, ...cash };
+}
+
 export async function getDashboard(role: Role, userId?: string): Promise<DashboardData> {
   const today = hotelToday();
-  const { reservations, rooms, tasks, invoices, payments, requests, maintenance, recent } = await getDashboardRows(role, today);
+  // The follow-up reads run beside the main batch, not after it, so they cost no extra round trips.
+  const [{ reservations, rooms, tasks, invoices, payments, requests, maintenance, recent }, followUps] = await Promise.all([getDashboardRows(role, today), loadFollowUps(role, userId)]);
   const occupied = rooms.filter((record) => record.status === "occupied").length;
   // MGR-002: one shared blocked-room derivation (room_id link with a room
   // number fallback), so metrics, board, and gates can never disagree.
@@ -106,18 +212,11 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
       }))
     : [];
   const refundRole = ["accounting"].includes(role);
-  const refunds: RecordItem[] = refundRole ? (!supabase ? demoStore.refunds : (((await supabase.from("refund_requests").select("id,reservation_id,eligible_amount,status,created_at").in("status",["pending","failed"]).order("created_at",{ascending:false})).data ?? []) as RecordItem[])) : [];
-  const managerRole=["manager"].includes(role);
-  const [approvalResult,policyResult]=supabase&&managerRole?await Promise.all([supabase.from("manager_approval_requests").select("id,request_type,related_entity_id,reservation_id,severity,reason,status,requested_at").order("requested_at",{ascending:false}),supabase.from("hotel_operational_policies").select("manager_arrival_risk_minutes,guest_request_overdue_minutes,housekeeping_turnover_overdue_minutes").eq("key","default").maybeSingle()]):[{data:[]},{data:null}];
-  const approvals=(approvalResult.data??[])as RecordItem[];const alertPolicy=policyResult.data??{manager_arrival_risk_minutes:120,guest_request_overdue_minutes:60,housekeeping_turnover_overdue_minutes:180};const now=Date.now();
+  const { refunds, approvals, alertPolicy, reportNotifications, pendingTrips, cashThisShift, shiftFloat, shiftOpen } = followUps;
+  const now=Date.now();
   const ageMinutes=(value:unknown)=>value?Math.max((now-new Date(String(value)).getTime())/60000,0):0;
   const overdueGuestRequests=requests.filter(item=>item.status!=="completed"&&((item.due_at&&new Date(String(item.due_at)).getTime()<now)||ageMinutes(item.created_at)>Number(alertPolicy.guest_request_overdue_minutes)));
   const overdueHousekeeping=tasks.filter(item=>item.status!=="completed"&&ageMinutes(item.created_at)>Number(alertPolicy.housekeeping_turnover_overdue_minutes));
-  // Daily front desk operations reports: the Manager reviews submissions,
-  // Front Desk sees manager returns that need resubmission.
-  const reportRoles=["manager","front_desk"].includes(role);
-  const reportResult=supabase&&reportRoles?await supabase.from("front_desk_reports").select("id,report_date,submitted_at,review_note").eq("status",managerRole?"submitted":"returned").order("submitted_at",{ascending:false}).limit(5):{data:[]};
-  const reportNotifications=(reportResult.data??[])as RecordItem[];
   const localDate=(value:unknown)=>value?new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Manila"}).format(new Date(String(value))):"";
   const settledToday=payments.filter(item=>item.status==="paid"&&localDate(item.verified_at||item.created_at)===today);
   const collectionsToday=financialRole?settledToday.filter(item=>item.purpose!=="refund").reduce((sum,item)=>sum+Number(item.amount||0),0):0;
@@ -126,13 +225,6 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   // Single shared drawer: cash accountability reads the property-wide open shift
   // (not the caller's own), derived from recorded payments so no stored total
   // can drift. cashThisShift/shiftFloat are drawer totals while it is open.
-  let cashThisShift=0;let shiftFloat=0;let shiftOpen=false;
-  if(role==="front_desk"&&supabase&&userId){
-    const shift=((await supabase.from("cash_shifts").select("id,opening_amount").eq("status","open").order("opened_at",{ascending:true}).limit(1).maybeSingle()).data??null)as RecordItem|null;
-    if(shift){shiftOpen=true;shiftFloat=Number(shift.opening_amount||0);
-      const collected=((await supabase.from("payments").select("amount").eq("cash_shift_id",shift.id).eq("status","paid").neq("purpose","refund")).data??[])as {amount?:unknown}[];
-      cashThisShift=Math.round(collected.reduce((sum,row)=>sum+Number(row.amount||0),0)*100)/100;}
-  }
   const notifications: DashboardData["notifications"] = [];
   if (operationalRole) {
     for (const reservation of online.filter((record) => record.status === "confirmed").slice(0, 5)) {
@@ -145,10 +237,6 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
       });
     }
   }
-  // Standalone Transportation Service: new guest requests surface for the roles that work them.
-  const pendingTrips = operationalRole && supabase
-    ? ((await supabase.from("transportation_requests").select("id,reservation_id,service_type,pickup_location,dropoff_location,pickup_date,created_at").eq("status", "REQUESTED").order("created_at", { ascending: false })).data ?? []) as RecordItem[]
-    : [];
   if (operationalRole && supabase) {
     for (const trip of pendingTrips.slice(0, 5)) notifications.push({ id: `transportation-${trip.id}`, title: "New transportation request", detail: `${String(trip.service_type).replaceAll("_", " ")} - ${trip.pickup_location} → ${trip.dropoff_location} - ${trip.pickup_date}`, section: "transportation", createdAt: typeof trip.created_at === "string" ? trip.created_at : undefined });
   }
@@ -172,9 +260,10 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
   // domain predicates the module queues use. Counts exist only where the role
   // can act on them; the bell above stays a separate live-alert concept.
   const pendingRequestBatches = operationalRole ? new Set(requests.filter((item) => String(item.approval_status) === "pending" && item.batch_id).map((item) => String(item.batch_id))).size : 0;
-  const departmentRequests = role === "housekeeping" || role === "maintenance"
-    ? requests.filter((item) => String(item.approval_status) === "approved" && String(item.department) === role && ["open", "in_progress"].includes(String(item.status))).length
-    : 0;
+  const departmentOpen = role === "housekeeping" || role === "maintenance"
+    ? requests.filter((item) => String(item.approval_status) === "approved" && String(item.department) === role && ["open", "in_progress"].includes(String(item.status)))
+    : [];
+  const departmentRequests = departmentOpen.length;
   const transportationRequested = operationalRole && supabase ? pendingTrips.length : 0;
   const pendingRefundCount = refundRole ? refunds.length : 0;
   if (refundRole) {
@@ -216,11 +305,17 @@ export async function getDashboard(role: Role, userId?: string): Promise<Dashboa
     if (key in metrics) (metrics as unknown as Record<string, unknown>)[key] = 0;
   }
 
+  const workItemRole = role === "housekeeping" || role === "maintenance" ? role : null;
+  const workItems = workItemRole
+    ? buildWorkItems(workItemRole, { rooms, blockedRoomIds: blockedMaintenanceRoomIds, overdueTasks: overdueHousekeeping, maintenance, departmentRequests: departmentOpen })
+    : null;
+
   return {
     metrics,
     occupancyTrend,
     roomMix: [{ name: "Occupied", value: countBoardState("occupied"), color: "#084b55" }, { name: "Available", value: countBoardState("available"), color: "#85cbd0" }, { name: "Reserved", value: countBoardState("reserved"), color: "#dfa062" }, { name: "Service", value: countBoardState("dirty") + countBoardState("out_of_service"), color: "#d7d4cb" }],
     recentReservations,
-    notifications
+    notifications,
+    ...(workItems ? { workItems } : {})
   };
 }

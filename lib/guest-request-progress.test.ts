@@ -80,7 +80,7 @@ describe("guest request fulfillment presentation", () => {
     expect(dashboard).toContain('progressGuestRequest(item,"complete")');
   });
   it("drops completed items from the workload badge by construction", () => {
-    const badge = metrics.slice(metrics.indexOf("const departmentRequests"), metrics.indexOf("const transportationRequested"));
+    const badge = metrics.slice(metrics.indexOf("const departmentOpen"), metrics.indexOf("const transportationRequested"));
     expect(badge).toContain('"approved"');
     expect(badge).toContain('"open", "in_progress"');
     expect(badge).not.toContain('"completed"');

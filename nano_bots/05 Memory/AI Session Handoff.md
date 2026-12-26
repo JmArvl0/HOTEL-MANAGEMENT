@@ -1,5 +1,19 @@
 # AI Session Handoff
 
+## Housekeeping dashboard prototype (verified 2026-12-12)
+
+The development-only `/prototypes/housekeeping-dashboard` is committed in
+`a5bc2ce`. It previews a Housekeeping worker shift with priority arrivals,
+searchable room queue, selected handoff, local room-state actions, reclean
+reason, stayover completion, dark mode, and narrow layout. It uses sample data;
+the separate live Housekeeping worker dashboard also exists. On Dec 12,
+typecheck, scoped lint, and 26 focused prototype/live tests passed. Dec 8
+desktop, phone, and dark browser review and isolated build passed. A Dec 12
+preview-server attempt reported ready but did not open a reachable listener, so
+current browser QA was unavailable. The Dec 12 full suite had 2,978 passes and
+three unrelated booking availability test failures (`rooms.reduce` on undefined).
+See [[2026-12-08 - Housekeeping Dashboard Prototype]].
+
 ## Shared Bookings role views (2026-12-08)
 
 Manager now opens the Front Desk Bookings list/calendar by default and retains
