@@ -460,6 +460,11 @@ apply role and action permissions to that validated session. `guardAdmin`, `guar
 and `guardOwner` perform an additional account read. Privileged workflow RPCs recheck the
 actor and their action authority at the database write boundary.
 
+**Admin sign-out (2026-12-26).** The profile menu and command palette both wait for NextAuth to sign out
+and replace the current dashboard history entry with the public home page. Before the browser caches an
+Admin document for Back or Forward, the dashboard hides it, including dialogs. A restored document stays
+hidden while a full reload runs the dashboard route's session check again.
+
 **Session security policy** (System Administration → Security Configuration, D-021,
 migration `20261009010000`, cookie policy + extended ranges in `20261023010000`). One authoritative `security_policies` row: the **cookie-policy toggle is the
 single session-policy switch** (inactivity timeout 1–480 min — 1–59 min plus
@@ -3387,7 +3392,7 @@ search and Ctrl K stay.
 - **Finishing a room and inspections (2026-12-26).** Housekeeping can finish a started cleaning task from the chat or the list. The card shows the room checklist (`lib/room-checklist.ts`), and confirming says all of it is done with no damage. The Manager can pass
   a room or send it back with a reason. Rooms with a guest or a serious repair are not offered.
 - **Graphs in the chat (2026-12-26).** `showGraph` draws room income (Owner), how full the next 7 nights are, rooms to clean each day, or supplies left beside the next 3 days (`lib/ai/graph.ts`, `components/ai/graph-card.tsx`). HAVEN draws them from the record
-  it just read, and whoever may read that record may see its graph. Gemini only picks the graph and writes a sentence. A night without a forecast shows its bookings only.
+  it just read, and whoever may read that record may see its graph. The occupancy graph and its explanation use tonight and the following six nights. The shared forecast keeps its eighth row for the seven-day lead. Gemini only picks the graph and writes a sentence. A night without a forecast shows its bookings only.
 - **Rules and prices (2026-12-25).** `getHotelRules` (every role) reads the saved hotel policy and the published breakfast offers. `getRoomPrices`
   (Owner, Manager, Front Desk) gives the price per night for 7 nights by the booking page's rules. A failed read is an error, never a default rule.
 - **Answers that are never shown.** A clock time that is in no record (`unknownTimes`), the name of a tool, or an answer without words is treated

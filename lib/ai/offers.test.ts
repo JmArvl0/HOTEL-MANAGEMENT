@@ -68,6 +68,21 @@ it("lets only Front Desk prepare a step for a guest, and never tells the AI who 
   expect(offers.offer.stay).toMatchObject({ guest: "Ana Reyes", reservationId: "rsv1" });
 });
 
+it("shows and explains the same seven nights from tonight without changing the eight-day forecast", async () => {
+  const days = ["2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02"]
+    .map((date, index) => ({ date, knownOccupancyPct: index === 7 ? 120 : 40, predictedOccupancyPct: index === 7 ? undefined : 50 }));
+  mocks.tool.mockResolvedValue({ today: days[0].date, days });
+  const offers = createOffers({ userId: "o", role: "owner" });
+  const result = await offers.run("showGraph", { graph: "occupancy" });
+  expect(result).toMatchObject({ shown: true, figures: { days: days.slice(0, 7) } });
+  expect(offers.offer.graph?.points.map(point => point.name)).toEqual([
+    "Sat, Dec 26", "Sun, Dec 27", "Mon, Dec 28", "Tue, Dec 29", "Wed, Dec 30", "Thu, Dec 31", "Fri, Jan 1",
+  ]);
+  expect(offers.offer.graph?.max).toBe(100);
+  expect(offers.offer.graph?.note).toBeUndefined();
+  expect(days).toHaveLength(8);
+});
+
 it("draws only the graphs of this role, from HAVEN's record and not from the AI", async () => {
   const names = (role: "owner" | "manager" | "admin" | "front_desk" | "housekeeping" | "maintenance") => {
     const tool = createOffers({ userId: "u", role }).declarations.find(item => item.name === "showGraph");

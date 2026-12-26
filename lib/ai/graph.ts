@@ -34,6 +34,12 @@ function income({ today, monthToDate }: Pick<BusinessPerformance, "today" | "mon
   };
 }
 
+/** The forecast includes a separate day-seven lead. The chat week starts tonight. */
+export function occupancyWeek(data: unknown) {
+  const forecast = data as OccupancyForecast;
+  return forecast.days.length <= 7 ? forecast : { ...forecast, days: forecast.days.slice(0, 7) };
+}
+
 function occupancy({ days }: Pick<OccupancyForecast, "days">): Graph {
   const unsure = days.some(row => row.predictedOccupancyPct === undefined);
   return {
@@ -67,7 +73,7 @@ function supplies({ items }: Pick<InventoryForecast, "items">): Graph | null {
 /** Each graph with the record it is drawn from. Whoever may read the record may see the graph. */
 export const GRAPHS = {
   income: { record: "getBusinessPerformance", about: "room income this month beside earlier months", draw: (data: unknown) => income(data as BusinessPerformance) },
-  occupancy: { record: "getOccupancyForecast", about: "how full each of the next 7 nights is, booked and expected", draw: (data: unknown) => occupancy(data as OccupancyForecast) },
+  occupancy: { record: "getOccupancyForecast", about: "how full each of the next 7 nights is starting tonight, booked and expected", draw: (data: unknown) => occupancy(occupancyWeek(data)) },
   cleaning: { record: "getHousekeepingForecast", about: "rooms to clean each day", draw: (data: unknown) => cleaning(data as HousekeepingForecast) },
   supplies: { record: "getInventoryRiskSummary", about: "supplies left beside what the next 3 days need", draw: (data: unknown) => supplies(data as InventoryForecast) },
 } as const;

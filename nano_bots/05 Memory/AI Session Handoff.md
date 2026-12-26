@@ -1,8 +1,12 @@
 # AI Session Handoff
 
+## Admin sign-out and occupancy week (2026-12-26)
+
+[[2026-12-26 - Admin history and occupancy week]] covers the two follow-ups to the seven-role production check. The Admin menu and command palette share the history fix. The graph and its prose use the same seven dates. No migration or setting changes.
+
 ## HAVEN AI booking release (2026-12-26)
 
-[[2026-12-26 - HAVEN AI Production QA]] records the Owner-authorized release of `179d54e9` to main and Vercel production. All seven accounts signed in, and the three AI fixes passed on live. No migration. Check [[Known Issues]] for the chart range and an intermittent Admin Back observation. Older deployment notes below predate this release.
+[[2026-12-26 - HAVEN AI Production QA]] records the Owner-authorized release of `179d54e9` to main and Vercel production. All seven accounts signed in, and the three AI fixes passed on live. No migration. Older deployment notes below predate this release.
 
 ## Key Card login (merged, not deployed)
 

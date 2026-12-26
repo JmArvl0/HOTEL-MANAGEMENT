@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { shiftDate } from "@/lib/analytics/types";
 import { hotelToday } from "@/lib/booking";
 import { AI_TOOLS, executeAiTool, type AiActor } from "./tools";
-import { GRAPHS, type GraphName } from "./graph";
+import { GRAPHS, occupancyWeek, type GraphName } from "./graph";
 import { draftStayStep } from "./stay-step";
 import { ACTION_ROLES, REPORT_MAX, REQUEST_TEAMS, STAY_STEPS, type HavenAction, type Offer, type ProblemReport } from "./actions";
 import { ASK_RECORDS } from "./ask";
@@ -111,7 +111,9 @@ export function createOffers(actor: AiActor, onRead: (record: string) => void = 
     },
     async showGraph({ graph: name }) {
       if (!graphs.includes(name as GraphName)) return { shown: false, note: "This graph is not available to this person." };
-      const { record, draw } = GRAPHS[name as GraphName], data = await executeAiTool(record, actor);
+      const { record, draw } = GRAPHS[name as GraphName];
+      const forecast = await executeAiTool(record, actor);
+      const data = name === "occupancy" ? occupancyWeek(forecast) : forecast;
       offer.graph = draw(data);
       onRead(record);
       return { shown: Boolean(offer.graph), figures: data, note: offer.graph ? "The graph is under your answer. Say in one or two short sentences what stands out in it. Do not list its figures or mention a button." : "There are no figures to draw yet. Say so." };
