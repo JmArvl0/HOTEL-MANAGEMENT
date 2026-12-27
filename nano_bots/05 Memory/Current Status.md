@@ -612,7 +612,7 @@ See [[2026-12-05 - Staff Cash and Shifts Prototype]].
 
 ## Housekeeping readiness prototype (2026-12-05, local)
 
-A development-only `/prototypes/housekeeping` preview shows a shared synthetic
+The retired development preview showed a shared synthetic
 room state across Housekeeping, Front Desk, Manager, Maintenance and Owner.
 Inspection gates room release; repair resolution hands work back for cleanup.
 The detail pane now emphasizes readiness, arrival timing, ownership and service

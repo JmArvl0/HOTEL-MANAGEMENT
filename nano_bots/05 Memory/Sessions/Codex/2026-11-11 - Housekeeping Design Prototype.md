@@ -1,7 +1,6 @@
 # Housekeeping Design Prototype
 
-The [interactive preview](../../../../public/prototypes/housekeeping-preview.html)
-uses sample records for the Housekeeping attendant role. The room queue
+The retired interactive preview used sample records for the Housekeeping attendant role. The room queue
 orders active work by priority, next arrival, and task age. Stage counts
 filter the list. The selected room keeps its arrival, recorded sample state,
 service notes, activity, and next action in one place.

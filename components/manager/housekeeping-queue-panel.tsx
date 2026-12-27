@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BedDouble, Bell, BellRing, CalendarClock, Check, ClipboardCheck, ClipboardList, Clock3, Flag, Sparkles, SlidersHorizontal, UserRound, Wand2 } from "lucide-react";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
+import Image from "next/image";
+import { ArrowUpRight, BedDouble, Bell, CalendarClock, Check, ChevronDown, ClipboardCheck, Clock3, Flag, History, NotepadText, SlidersHorizontal, UserRound, UsersRound, UserRoundPlus, Wrench } from "lucide-react";
+import { roomPhotosFor } from "@/lib/room-images";
+import { Modal } from "@/components/ui/Modal";
+import { CareSwitch, CareTasks, RoomSignal, careArrival, careDue, floorName, roomName, taskName, useCarePhone, type CareView } from "./housekeeping-views";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { roomChecklist } from "@/lib/room-checklist";
@@ -13,10 +15,8 @@ import { canHandOverHousekeeping } from "@/lib/permissions";
 import type { RecordItem, Role } from "@/lib/types";
 import WorkforcePanel from "@/components/manager/workforce-panel";
 import "./housekeeping-queue.css";
-import { InboxEntry, StaffInbox } from "./staff-inbox";
 
 const manilaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" });
-const manilaDate = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: "Asia/Manila" });
 const label = (value: unknown) => String(value ?? " ").replaceAll("_", " ");
 const day = (value: unknown) => {
   if (!value) return null;
@@ -77,24 +77,6 @@ type QueueProps = {
   onRefresh?: () => void;
 };
 
-function arrival(item: RecordItem, today: string) {
-  const key = day(item.next_arrival);
-  if (!key) return "No arrival scheduled";
-  const at = typeof item.next_arrival_time === "string" && /^([01]\d|2[0-3]):[0-5]\d/.test(item.next_arrival_time) ? item.next_arrival_time.slice(0, 5) : "";
-  const date = key === today ? "today" : manilaDate.format(new Date(String(item.next_arrival)));
-  return `Arrival ${date}${at ? " · " + at : ""}`;
-}
-
-const taskLabel = (item: RecordItem) => `Room ${label(item.room_number)} · ${label(item.task_type)}`;
-function taskSignal(item: RecordItem) {
-  if (item.maintenance_blocked) return { status: "maintenance", label: "Maintenance hold" };
-  if (item.dnd_active) return { status: "pending", label: "Do Not Disturb" };
-  if (item.inspection_status === "pending") return { status: "pending", label: "Inspection" };
-  if (item.inspection_status === "failed") return { status: "failed", label: "Reclean" };
-  if (item.status !== "completed" && ["high", "urgent"].includes(String(item.priority))) return { status: "urgent", label: "Urgent" };
-  return { status: String(item.status), label: label(item.status).replace(/^./, first => first.toUpperCase()) };
-}
-
 function taskInfo(item: RecordItem, mine: string, today: string) {
   const group = groupQueueTask(item, mine, today);
   const active = group !== null && group !== "completed_today";
@@ -110,6 +92,11 @@ function taskInfo(item: RecordItem, mine: string, today: string) {
 export default function HousekeepingQueuePanel(props: QueueProps) {
   const { role, userId, items, allItems = items, search, setSearch, applySuggestion, suggestions = [],
     guestRequestOpen = 0, blockedRooms, onOpenGuestRequests, stale = false, onRefresh } = props;
+  const mobile = useCarePhone();
+  const [selectedView,setView] = useState<CareView | null>(null);
+  const view = selectedView ?? (mobile ? "focus" : "split");
+  const [plan,setPlan] = useState(false);
+  const canCoordinate = role === "manager";
   const [workType, setWorkType] = useState("all");
   const [workStatus, setWorkStatus] = useState("all");
   const [floor, setFloor] = useState("all");
@@ -131,7 +118,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
   }, [canSeeSuggestions, suggestions, items]);
   const taskTypes = useMemo(() => Array.from(new Set(allItems.map((item) => String(item.task_type ?? "")).filter(Boolean))).sort(), [allItems]);
   const workStatuses = useMemo(() => Array.from(new Set(allItems.map((item) => String(item.status ?? "")).filter(Boolean))).sort(), [allItems]);
-  const floors = useMemo(() => [...new Set(allItems.flatMap(item => item.room_floor == null ? [] : [Number(item.room_floor)]))].sort((a, b) => a - b), [allItems]);
+  const floors = useMemo(() => [...new Set(allItems.flatMap(item => item.room_floor == null ? [] : [String(item.room_floor).trim()]).filter(Boolean))].sort((a, b) => a.localeCompare(b, "en", { numeric: true })), [allItems]);
 
   // All cards and menu counts share the same classification. Search is applied by the parent.
   const workload = useMemo(() => {
@@ -159,7 +146,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
     return items.filter(item => {
       const info = byId.get(item.id);
       return info?.group && active.matches(info)
-        && (floor === "all" || String(item.room_floor) === floor)
+        && (floor === "all" || String(item.room_floor).trim() === floor)
         && (workType === "all" || item.task_type === workType)
         && (workStatus === "all" || item.status === workStatus);
     }).sort((a, b) => byId.get(a.id)!.rank - byId.get(b.id)!.rank || queueTaskOrder(a, b));
@@ -167,6 +154,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
   const { totals, options } = workload;
   const advanced = workType !== "all" || workStatus !== "all" || floor !== "all";
   const showGuestStrip = canHousekeep && onOpenGuestRequests;
+  const filtered = search || queue !== "all" || advanced;
   function clear() {
     setSearch(""); setQueue("all"); setFloor("all"); setWorkType("all"); setWorkStatus("all");
   }
@@ -175,59 +163,71 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
     <div className="haven-filter"><HavenSelect value={workType} onChange={setWorkType} ariaLabel="Filter by work type" options={[{ value: "all", label: "All work types" }, ...taskTypes.map((type) => ({ value: type, label: label(type) }))]} /></div>
     <div className="haven-filter"><HavenSelect value={workStatus} onChange={setWorkStatus} ariaLabel="Filter by task status" options={[{ value: "all", label: "All task statuses" }, ...workStatuses.map((status) => ({ value: status, label: label(status) }))]} /></div>
   </>;
-  return <div className="si-workspace room-care">
-    <header className="si-title">
-      <div><small>Hotel operations</small><h1>{canHousekeep ? "Tasks" : "Housekeeping"}</h1></div>
-      <span className="si-result">{blockedRooms !== undefined && `${blockedRooms} ${blockedRooms === 1 ? "room" : "rooms"} on maintenance hold · `}{totals.completed} completed today</span>
+  return <div className="care-surface care-workspace">
+    <header className="care-heading">
+      <div><h1>{canHousekeep ? "Tasks" : "Housekeeping"}</h1>
+        <p>{blockedRooms !== undefined && (mobile ? `${blockedRooms} on hold · ` : `${blockedRooms} ${blockedRooms === 1 ? "room" : "rooms"} on maintenance hold · `)}{totals.completed} completed today</p>
+      </div>
+      <CareSwitch value={view} onChange={setView}/>
     </header>
-    {stale && <div role="status" className="hk-shift-status">Couldn’t refresh this queue. The tasks shown are from the last successful load. {onRefresh && <button type="button" onClick={onRefresh}>Refresh tasks</button>}</div>}
-    <ModuleSummaryCards layout="workload" ariaLabel="Housekeeping summary" activeQueue={queue}
-      onSelect={value => setQueue(queue === value ? "all" : value)} cards={[
-        { label: "Urgent", queue: "urgent", value: totals.urgent, hint: "High and urgent priority", icon: BellRing, tone: "attention" },
-        { label: "Arrivals due", queue: "due", value: totals.due, hint: workload.early ? `${workload.early} with early arrivals` : "Tasks for today’s arrivals", icon: CalendarClock, tone: "today" },
-        { label: "In progress", queue: "working", value: totals.working, hint: "Cleaning underway", icon: Sparkles, tone: "active" },
-        { label: "Inspections", queue: "inspection", value: totals.inspection, hint: inspectionHint(workload.guestHeld, "Waiting for the Manager"), icon: ClipboardCheck, tone: "done" },
-      ]} />
-    <div className="si-tools">
-      <HavenSearchInput value={search} onValueChange={setSearch} label="Search the room-care queue" placeholder="Room, attendant or task" />
-      <HavenSelect value={queue} onChange={setQueue} ariaLabel="Room care filter" options={options} />
-      <button type="button" className="si-button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
-        <SlidersHorizontal size={15} />Filters{advanced && " (active)"}
-      </button>
-      {(search || queue !== "all" || advanced) && <button type="button" className="si-link" onClick={clear}>Clear filters</button>}
-      <span className="si-result">{rows.length} of {totals.all} tasks</span>
-      {filtersOpen && <div className="si-options">{filters}</div>}
+    {stale && <div role="status" className="care-warning">Refresh failed. Showing the last loaded tasks.
+      {onRefresh && <button type="button" className="care-btn" onClick={onRefresh}>Refresh tasks</button>}</div>}
+    <div className="care-tools">
+      {(!mobile || filtersOpen) && <div className="care-summary" role="group" aria-label="Housekeeping summary">
+        {[
+          { value: "urgent", title: "Urgent", hint: "High and urgent priority" },
+          { value: "due", title: "Arrivals due", hint: workload.early ? `${workload.early} with early arrivals` : "Today’s arrivals" },
+          { value: "working", title: "In progress", hint: "Work underway" },
+          { value: "inspection", title: "Inspections", hint: inspectionHint(workload.guestHeld, "Waiting for the Manager") },
+        ].map(({value, title, hint}) => <button type="button" key={value} aria-pressed={queue === value}
+          title={hint} onClick={() => setQueue(queue === value ? "all" : value)}>
+          <span>{title}</span><b>{totals[value]}</b>
+        </button>)}
+      </div>}
+      <div className="care-find">
+        <HavenSearchInput value={search} onValueChange={setSearch} label="Search the room-care queue" placeholder="Room, attendant or task" />
+        {(!mobile || filtersOpen || queue !== "all") && <HavenSelect value={queue} onChange={setQueue} ariaLabel="Room care filter" options={options} />}
+        <button type="button" className="care-btn" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}>
+          <SlidersHorizontal size={16}/>Filters{advanced && " (active)"}
+        </button>
+      </div>
+      {filtersOpen && <div className="care-filters">{filters}</div>}
     </div>
-    {!rows.length && <div className="si-box si-empty"><h3>No current room work</h3><p>No matching room-care tasks are in this queue.</p></div>}
-    <StaffInbox rows={rows} title="Room care queue" icon={ClipboardList} hint={canHousekeep ? "My tasks first" : "Priority first"}
-      name="task" noun="tasks" label={taskLabel} renderEntry={(item, selected, select) =>
-        <InboxEntry selected={selected} onSelect={select} icon={<BedDouble aria-hidden="true" />}
-          title={`Room ${label(item.room_number)}`}
-          subtitle={<>{arrival(item, today)} · <span>{label(item.task_type)}</span></>}
-          status={<StatusBadge {...taskSignal(item)} showIcon={false} size="sm" />} />}>
-      {item => <RoomHandoff item={item} today={today} controls={props} draft={drafts[item.id] ?? {}}
+    <div className="care-strip">
+      {(!mobile || filtered) && <span role="status">{rows.length} of {totals.all} tasks</span>}
+      {filtered && <button type="button" className="care-link" onClick={clear}>Clear filters</button>}
+      {liveSuggestions.length > 0 && <button type="button" className="care-link" onClick={() => setPlan(true)}><UserRoundPlus size={16}/>{mobile ? "Suggestions" : "Suggested assignments"} ({liveSuggestions.length})</button>}
+      {showGuestStrip && <section aria-label="Guest service requests"><button type="button" className="care-link" aria-label="Open Guest Requests" onClick={onOpenGuestRequests}>
+        <Bell size={16}/>Guest requests · {guestRequestOpen}{!mobile && " open"}</button></section>}
+    </div>
+    {!rows.length && <div className="care-empty"><BedDouble size={26}/><h3>{search || advanced || queue !== "all" ? "No matching tasks" : "No current room work"}</h3></div>}
+    <CareTasks view={view} mobile={mobile} rows={rows} today={today}>
+      {(item, dialog) => <RoomHandoff item={item} dialog={dialog} today={today} controls={props} draft={drafts[item.id] ?? {}}
         onCheck={(key, checked) => setDrafts(prev => ({ ...prev, [item.id]: { ...prev[item.id], [key]: checked } }))} />}
-    </StaffInbox>
-    <small className="si-result">Summary counts cover all loaded tasks. Search and filters narrow the queue.</small>
-    {liveSuggestions.length > 0 && <details className="si-box room-extra">
-      <summary><Wand2 size={16} /> Suggested assignments ({liveSuggestions.length})</summary>
-      <p>Review the suggested workload balance. Until you confirm, nothing is assigned automatically.</p>
-      {liveSuggestions.map(suggestion => <article key={suggestion.taskId}>
-        <strong>Room {suggestion.roomNumber} · {suggestion.taskType} · {suggestion.priority}</strong>
-        <p>{suggestion.staffName} · {suggestion.reason}</p>
-        {canApplySuggestion && applySuggestion && <button className="si-button" onClick={() => applySuggestion(suggestion)}>{canHousekeep ? "Assign to me" : `Assign to ${suggestion.staffName}`}</button>}
-        {!canApplySuggestion && <small>Suggestion only — coordinate via Prioritize</small>}
-      </article>)}
-    </details>}
-    {showGuestStrip && <section className="si-box room-requests" aria-label="Guest service requests">
-      <Bell size={16} /><span>Guest service requests · {guestRequestOpen} open</span>
-      <button type="button" className="si-button" onClick={onOpenGuestRequests}>Open Guest Requests</button>
-    </section>}
-    <details className="si-box room-extra"><summary>Workforce availability</summary><WorkforcePanel compact /></details>
+    </CareTasks>
+    {plan && <Modal isOpen title="Suggested assignments" className="care-sheet" onClose={() => setPlan(false)}>
+      <div className="care-surface care-plan">
+        <p>Review the workload first. Nothing is assigned automatically.</p>
+        {!liveSuggestions.length && <p role="status">No open suggestions.</p>}
+        {liveSuggestions.map(suggestion => <article key={suggestion.taskId}>
+          <div><strong>Room {suggestion.roomNumber} · {label(suggestion.taskType)}</strong>
+            <p>{suggestion.priority} priority · {suggestion.staffName}</p>
+            <small>{suggestion.reason}</small>
+          </div>
+          {canApplySuggestion && applySuggestion && <button className="care-btn" onClick={() => { setPlan(false); applySuggestion(suggestion); }}>{canHousekeep ? "Assign to me" : `Assign to ${suggestion.staffName}`}</button>}
+          {canCoordinate && <button type="button" className="care-btn" onClick={() => {
+            const item = items.find(i => i.id === suggestion.taskId);
+            if (item) { setPlan(false); props.coordinate(item); }
+          }}>Prioritize</button>}
+        </article>)}
+      </div>
+    </Modal>}
+    <details className="care-staff"><summary><UsersRound size={18}/>Workforce availability</summary><WorkforcePanel compact /></details>
   </div>;
 }
 
-function RoomHandoff({ item, today, controls, draft, onCheck }: {
+function RoomHandoff({ item, today, controls, draft, onCheck, dialog }: {
+  dialog: boolean;
   item: RecordItem;
   today: string;
   controls: QueueProps;
@@ -257,83 +257,119 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
     : ready ? { label: "Ready", title: "Ready for Front Desk", detail: "", owner: "Front Desk", tone: "ready" }
     : completed ? { label: "Task complete", title: "Room care recorded", detail: "Check the room state before assigning an arrival.", owner: "Housekeeping", tone: "pending" }
     : status === "in_progress" ? { label: "In progress", title: type === "guest_request" ? "Guest request" : "Cleaning in progress", detail: type === "guest_request" ? "Complete the request when it is delivered." : "", owner: "Housekeeping", tone: "pending" }
-    : { label: taskSignal(item).label, title: openTaskStatuses.includes(status) && type === "checkout_cleaning" ? "Turnover cleaning" : label(type), detail: "Check service notes before starting this task.", owner: "Housekeeping", tone: "pending" };
+    : { label: label(status), title: openTaskStatuses.includes(status) && type === "checkout_cleaning" ? "Turnover cleaning" : label(type), detail: "Check service notes before starting this task.", owner: "Housekeeping", tone: "pending" };
   // Only a room that is waiting for the Manager, or was inspected, has the inspection step.
   const steps = ["pending", "passed"].includes(inspection) ? ["Pending", "Cleaning", "Inspection", "Ready"] : ["Pending", "Cleaning", "Ready"];
   const progress = ready ? steps.length + 1 : inspection === "passed" ? 4 : completed || inspection === "pending" ? 3 : status === "in_progress" ? 2 : 1;
   const events: { date: unknown; text: string }[] = [];
   if (item.inspected_at) events.push({ date: item.inspected_at, text: `Inspection ${inspection}` });
-  if (item.completed_at) events.push({ date: item.completed_at, text: "Cleaning completed" });
-  if (item.started_at) events.push({ date: item.started_at, text: "Cleaning started" });
+  if (item.completed_at) events.push({ date: item.completed_at, text: type === "guest_request" ? "Request completed" : "Cleaning completed" });
+  if (item.started_at) events.push({ date: item.started_at, text: type === "guest_request" ? "Request started" : "Cleaning started" });
   if (item.created_at) events.push({ date: item.created_at, text: "Room-care task opened" });
+  if (item.deferred_at) events.push({ date: item.deferred_at, text: "Service deferred" });
+  if (item.service_outcome_at) events.push({ date: item.service_outcome_at, text: label(item.service_outcome) });
+  events.sort((a,b) => Date.parse(String(b.date)) - Date.parse(String(a.date)));
   const checklist = canWork && type !== "guest_request" && type !== "inspection" && !completed && !maintenanceHold && !dndHold;
   const checked = roomChecklist.filter(field => draft[field.key]).length;
-  const checks = checklist && <fieldset className="room-checklist">
-    <legend>Room checklist <span aria-live="polite">{checked} of {roomChecklist.length}</span></legend>
+  const checks = checklist && <fieldset className="care-checklist">
+    <legend>Cleaning checklist <span aria-live="polite">{checked} of {roomChecklist.length}</span></legend>
     {roomChecklist.map(({ key, label }) => <label key={key}>
       <input type="checkbox" checked={Boolean(draft[key])} disabled={status !== "in_progress"} onChange={event => onCheck(key, event.target.checked)} />
       {label}
     </label>)}
   </fieldset>;
-  const roomFacts = [item.room_floor != null ? `Floor ${item.room_floor}` : null, item.room_type && label(item.room_type), label(type)].filter(Boolean).join(" · ");
-  return <section className="si-box si-body" aria-label="Selected room handoff">
-    <header className="si-record">
-      <div><small>{roomFacts}</small><h2 tabIndex={-1}>Room {label(item.room_number)}</h2></div>
-      <StatusBadge status={ready ? "completed" : state.tone === "hold" ? "maintenance" : "pending"} label={state.label} size="sm" />
-    </header>
-    <dl className="si-facts">
-      <div><dt><Clock3 size={14} />Next arrival</dt><dd>{arrival(item, today).replace(/^Arrival /, "")}</dd></div>
-      <div><dt><UserRound size={14} />Attendant</dt><dd>{label(item.assigned_to ?? item.assignee ?? "Unassigned")}</dd></div>
-      <div><dt><Flag size={14} />Priority</dt><dd className="room-priority">{label(item.priority ?? "normal")}</dd></div>
-    </dl>
-    <section className="si-prompt" data-state={state.tone} aria-label="Room readiness">
-      <h3><ClipboardCheck size={18} />{state.title}</h3>
-      {state.detail && <p>{state.detail}</p>}
-      {inspection === "failed" && item.inspection_reason && <p>{label(item.inspection_reason)}</p>}
-      {Boolean(item.notes || item.task) && <p className="room-note">{label(item.notes || item.task)}</p>}
-      {item.service_outcome && <p>Service outcome · {label(item.service_outcome)}{item.service_outcome_note ? ` · ${item.service_outcome_note}` : ""}</p>}
-      {status === "in_progress" && checks}
-      <div className="si-actions">
-        {canCoordinate && inspection === "pending" && !maintenanceHold && <>
-          <button type="button" className="si-button primary" onClick={() => housekeepingAction(item, "inspect", "passed")}>Pass inspection</button>
-          <button type="button" className="si-button" onClick={() => housekeepingAction(item, "inspect", "failed")}>Fail / reclean</button>
+  const roomType = String(item.room_type ?? "");
+  const photo = roomType && roomPhotosFor(undefined, roomType, { localSamples: true })[0];
+  const due = careDue(item);
+  const arrives = careArrival(item, today);
+  const att = canHousekeep && item.assigned_user_id === userId ? "You" : String(item.assigned_to || item.assignee || "Unassigned");
+  const waitForGuest = inspectionWaitsForGuest(item.room_status);
+  const hasStep = ["checkout_cleaning", "maintenance_cleanup", "inspection", "reclean"].includes(type) && !maintenanceHold && !dndHold && inspection !== "failed" && (!completed || ready || inspection === "pending");
+  const task = String(item.task || "").trim();
+  const notes = String(item.notes || "").trim();
+  const genericTask = type === "checkout_cleaning" && /^(turnover|checkout) clean(ing)?$/i.test(task);
+  const showTask = task && !genericTask && task.toLowerCase() !== taskName(item).toLowerCase() && task !== notes;
+  const history = <details key={item.id} className="care-history">
+    <summary><History size={16}/>Recorded activity</summary>
+    <div className="care-state">
+      {genericTask && <span>{task}</span>}
+      {item.room_housekeeping && <span>Room state · {label(item.room_housekeeping)}</span>}
+      <span>Task · {label(status)}</span>
+      {inspection !== "none" && <span>Inspection · {label(inspection)}</span>}
+      <span>Team · {state.owner}</span>
+      {item.dnd_active && !!item.dnd_set_at && <span>Do Not Disturb · {time(item.dnd_set_at)}</span>}
+    </div>
+    <ol>{events.map(event => <li key={event.text}>{time(event.date) ?? label(event.date)} · {event.text}</li>)}</ol>
+  </details>;
+  return <section className="care-detail" aria-label="Selected room handoff">
+    <div className="care-context">
+      <header className="care-header">
+        <div>
+          {!dialog && <div className="care-name"><h2 tabIndex={-1}>{roomName(item)}</h2>
+            {ready ? <span className="care-signal" data-tone="green"><Check size={15}/>Ready</span> : <RoomSignal item={item}/>}
+          </div>}
+          <p>{[roomType, item.room_floor != null && floorName(item)].filter(Boolean).join(" · ")}</p>
+          {!!item.room_id && <button type="button" className="care-link" onClick={() => onViewRoom(item)}>Room Details <ArrowUpRight size={16}/></button>}
+        </div>
+        {photo && <figure><Image src={photo} width={240} height={130} alt="" unoptimized/><figcaption>Illustrative photo</figcaption></figure>}
+      </header>
+      <dl className="care-facts">
+        <div><dt>{due ? <Clock3 size={15}/> : <Flag size={15}/>}{due ? "Due by" : "Priority"}</dt><dd>{due || label(item.priority || "normal")}</dd></div>
+        <div><dt><CalendarClock size={15}/>{item.next_arrival_early ? "Early arrival" : "Next arrival"}</dt><dd>{arrives || "None scheduled"}</dd></div>
+        <div><dt><UserRound size={15}/>Attendant</dt><dd>{att}</dd></div>
+      </dl>
+    </div>
+    <section className="care-work" aria-label="Room readiness">
+      <div className="care-work-title"><h3>{taskName(item)}</h3>{due && <span>{label(item.priority || "normal")} priority</span>}</div>
+      {showTask && <p>{task}</p>}
+      {notes && notes !== "Created from authoritative Guest Request" && <p className="care-note"><NotepadText size={17}/>{notes}</p>}
+      {(maintenanceHold || dndHold || completed || inspection === "pending" || inspection === "failed" || type === "guest_request" && status === "in_progress") &&
+        <div className="care-notice" data-tone={state.tone}>
+          <ClipboardCheck size={19}/><div><strong>{state.title}</strong>
+          {state.detail && <p>{state.detail}</p>}
+          {inspection === "failed" && !!item.inspection_reason && <p>{String(item.inspection_reason)}</p>}
+          {inspection === "pending" && waitForGuest && <p>Wait until the room is vacant before inspecting.</p>}
+          {maintenanceHold && dndHold && <p>Do Not Disturb is active.</p>}
+          </div>
+        </div>}
+      {!!item.service_outcome && <p>Service outcome · {label(item.service_outcome)}{item.service_outcome_note ? ` · ${item.service_outcome_note}` : ""}</p>}
+      {status === "deferred" && !!item.deferred_reason && <p>Deferred · {String(item.deferred_reason)}</p>}
+      {status === "in_progress" ? checks : checks && <details key={item.id + "-checks"} className="care-preview">
+        <summary>Preview cleaning checklist</summary>{checks}
+      </details>}
+      {hasStep && <ol className="care-progress" aria-label="Room turnover progress">
+        {steps.map((step, index) => <li key={step} aria-current={index + 1 === progress ? "step" : undefined}
+          data-state={index + 1 < progress ? "done" : index + 1 === progress ? "current" : "upcoming"}>
+          {index + 1 < progress && <Check size={14} aria-label="Completed" />}{step}
+        </li>)}
+      </ol>}
+      {canHousekeep && assignedElsewhere && !completed && <p>Assigned to another Housekeeping worker</p>}
+      {!canHousekeep && !canCoordinate && !canMove && <p>View only</p>}
+      {history}
+      <div className="care-actions">
+        {canCoordinate && inspection === "pending" && !waitForGuest && <>
+          {!maintenanceHold && <button type="button" className="care-btn main" onClick={() => housekeepingAction(item, "inspect", "passed")}>Pass inspection</button>}
+          <button type="button" className="care-btn" onClick={() => housekeepingAction(item, "inspect", "failed")}>Fail / reclean</button>
         </>}
-        {canWork && status === "in_progress" && <button className="si-button primary" onClick={() => housekeepingAction(item, "complete", checklist ? draft : undefined)}>{type === "guest_request" ? "Complete request" : "Complete cleaning"}</button>}
-        {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !(dndHold && type === "stayover_cleaning") && <button className="si-button primary" onClick={() => housekeepingAction(item, "start")}>{type === "guest_request" ? "Start request" : "Start cleaning"}</button>}
-        {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !item.assigned_user_id && <button className="si-button" onClick={() => housekeepingAction(item, "assign")}>Claim</button>}
-        {canMove && <button className="si-button" onClick={() => onHandOver(item)}>{canHousekeep ? "Hand over" : "Reassign"}</button>}
-        {canWork && stayServiceTask && openTaskStatuses.includes(status) && !dndHold && item.active_reservation_id && onSetDnd && <button className="si-button" onClick={() => onSetDnd(item)}>Set DND</button>}
-        {canWork && stayServiceTask && openTaskStatuses.includes(status) && !item.service_outcome && onServiceOutcome && <button className="si-button" onClick={() => onServiceOutcome(item, "service_declined")}>Guest declined</button>}
-        {canWork && stayServiceTask && openTaskStatuses.includes(status) && !item.service_outcome && onServiceOutcome && <button className="si-button" onClick={() => onServiceOutcome(item, "late_service")}>Mark late</button>}
-        {canWork && status === "in_progress" && ["stayover_cleaning", "guest_request"].includes(type) && <button className="si-button" onClick={() => housekeepingAction(item, "defer")}>Defer</button>}
-        {canHousekeep && status !== "cancelled" && <button className="si-button" onClick={() => housekeepingAction(item, "maintenance")}>Report issue</button>}
-        {item.maintenance_blocked === true && <button className="si-button" onClick={() => onViewMaintenance(item)}>View work order</button>}
-        {canCoordinate && status !== "completed" && inspection !== "pending" && <button className="si-button" onClick={() => coordinate(item)}>Prioritize</button>}
-        <button className="si-button" onClick={() => onViewRoom(item)}>Room Details</button>
-        {canHousekeep && assignedElsewhere && ["pending", "assigned", "deferred", "in_progress"].includes(status) && <span>Assigned to another Housekeeping worker</span>}
-        {!canHousekeep && !canCoordinate && !canMove && <span>View only</span>}
+        {canWork && status === "in_progress" && type !== "inspection" && <button type="button" className="care-btn main" onClick={() => housekeepingAction(item, "complete", checklist ? draft : undefined)}>{type === "guest_request" ? "Complete request" : "Complete cleaning"}</button>}
+        {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !(dndHold && type === "stayover_cleaning") && <button type="button" className="care-btn main" onClick={() => housekeepingAction(item, "start")}>{type === "guest_request" ? "Start request" : "Start cleaning"}</button>}
+        {canWork && openTaskStatuses.includes(status) && type !== "inspection" && !item.assigned_user_id && <button type="button" className="care-btn" onClick={() => housekeepingAction(item, "assign")}>Claim</button>}
+        {canMove && <button type="button" className="care-btn" onClick={() => onHandOver(item)}>{canHousekeep ? "Hand over" : "Reassign"}</button>}
+        {canHousekeep && status !== "cancelled" && <button type="button" className="care-btn" onClick={() => housekeepingAction(item, "maintenance")}><Wrench size={16}/>Report issue</button>}
+        {maintenanceHold && <button type="button" className="care-btn" onClick={() => onViewMaintenance(item)}>View work order</button>}
+        {canCoordinate && !completed && inspection !== "pending" && <button type="button" className="care-btn main" onClick={() => coordinate(item)}>Prioritize</button>}
+        {canWork && stayServiceTask && openTaskStatuses.includes(status) && ((!dndHold && item.active_reservation_id && onSetDnd) || (!item.service_outcome && onServiceOutcome)) &&
+          <details className="care-service" key={item.id}><summary className="care-btn">Service options <ChevronDown size={16}/></summary>
+            <div>
+              {!dndHold && item.active_reservation_id && onSetDnd && <button type="button" className="care-btn" onClick={() => onSetDnd(item)}>Set DND</button>}
+              {!item.service_outcome && onServiceOutcome && <>
+                <button type="button" className="care-btn" onClick={() => onServiceOutcome(item, "service_declined")}>Guest declined</button>
+                <button type="button" className="care-btn" onClick={() => onServiceOutcome(item, "late_service")}>Mark late</button>
+              </>}
+            </div>
+          </details>}
+        {canWork && status === "in_progress" && stayServiceTask && <button type="button" className="care-btn" onClick={() => housekeepingAction(item, "defer")}>Defer</button>}
       </div>
     </section>
-    {checks && status !== "in_progress" && <details key={item.id + "-checks"} className="room-extra">
-      <summary>Preview cleaning checklist</summary>
-      {checks}
-    </details>}
-    {["checkout_cleaning", "maintenance_cleanup", "inspection"].includes(type) && !maintenanceHold && !dndHold && inspection !== "failed" && (!completed || ready || inspection === "pending") &&
-      <ol className="room-progress" aria-label="Room turnover progress">
-        {steps.map((step, index) =>
-          <li key={step} aria-current={index + 1 === progress ? "step" : undefined} data-state={index + 1 < progress ? "done" : index + 1 === progress ? "current" : "upcoming"}>
-            {index + 1 < progress && <Check size={14} aria-label="Completed" />}{step}
-          </li>)}
-      </ol>}
-    <details key={item.id} className="room-extra">
-      <summary>Recorded activity</summary>
-      <div className="room-state">
-        {item.room_housekeeping && <span>Room state · {label(item.room_housekeeping)}</span>}
-        <span>Task · {label(status)}</span>
-        {inspection !== "none" && <span>Inspection · {label(inspection)}</span>}
-        <span>Team · {state.owner}</span>
-      </div>
-      <ol>{events.map(event => <li key={event.text}>{time(event.date) ?? label(event.date)} · {event.text}</li>)}</ol>
-    </details>
   </section>;
 }

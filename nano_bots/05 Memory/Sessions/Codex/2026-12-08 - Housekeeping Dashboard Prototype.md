@@ -1,7 +1,7 @@
 # Housekeeping Dashboard Prototype — 2026-12-08
 
 The user requested an improved dashboard prototype for the Housekeeping account.
-Added a development-only `/prototypes/housekeeping-dashboard` with sample worker
+The retired dashboard prototype used sample worker
 shift data and local-only actions. The page includes priority arrivals, shift
 counts, search and queue filters, selected room handoff details, room progress
 through inspection, a reclean reason on failed inspection, and separate stayover

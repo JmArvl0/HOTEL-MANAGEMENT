@@ -56,7 +56,8 @@ describe("Housekeeping home", () => {
     const now = within(await section("Do this now"));
     expect(now.getByText("101")).toBeTruthy();
     expect(now.getByText("Guest arrives 2:00 PM, in 4 hr")).toBeTruthy();
-    expect(now.getByText("room 102")).toBeTruthy();
+    click(/Open Room 102/i, within(await section("Up next")));
+    expect(await screen.findByRole("dialog", { name: /Room 102/ })).toBeTruthy();
   });
 
   it("starts at once, then holds a finished room until the undo time or the next step", async () => {
@@ -152,8 +153,9 @@ describe("Housekeeping home", () => {
   it("counts readiness from the room, for every arrival, even without a task", async () => {
     await show({ tasks: [task()], rooms: [room("101"), room("102", { housekeeping: "clean", board_state: "available" }), room("103", { housekeeping: "clean", board_state: "out_of_service" })],
       arrivals: { arrivals: [{ room: "102", time: "14:00" }, { room: "101", time: "15:00" }, { room: "103", time: null }], withoutRoom: 2 } });
-    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("1 of 3 arriving rooms ready");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("My shift");
     const rooms = await section("Rooms today");
+    expect(rooms.textContent).toContain("1 of 3 arriving rooms ready");
     expect(rooms.textContent).toContain("With Maintenance");
     expect(rooms.textContent).toContain("2 more arrivals have no room yet");
     expect(screen.getByText("Next guest 3:00 PM")).toBeTruthy();
@@ -213,7 +215,7 @@ describe("Housekeeping home", () => {
 
   it("keeps Do Not Disturb stayovers for later, with the time it was set", async () => {
     await show({ tasks: [task({ task_type: "stayover_cleaning", dnd_active: true, dnd_set_at: "2026-12-12T01:12:00Z" }), task({ id: "t2", room_number: "102", dnd_active: true })] });
-    const region = await section("Keep in mind");
+    const region = await section("Holds and recleans");
     expect(region.textContent).toContain("Do Not Disturb since 9:12 AM");
     expect(region.textContent).not.toContain("Room 102"); // checkout cleaning is not held by DND
     expect(screen.getByRole("button", { name: "Start room 102" })).toBeTruthy();
@@ -222,9 +224,21 @@ describe("Housekeeping home", () => {
   it("shows the Manager's reason for unclaimed re-cleans, not a teammate's", async () => {
     const failed = { task_type: "reclean", notes: "Inspection failed: Hair in the shower drain" };
     await show({ tasks: [task({ status: "in_progress" }), task({ ...failed, id: "t2", room_number: "102", assigned_user_id: null }), task({ ...failed, id: "t3", room_number: "103", assigned_user_id: "other" })] });
-    const region = await section("Keep in mind");
-    expect(region.textContent).toContain("Hair in the shower drain. Nobody has it yet");
+    const region = await section("Up next");
+    expect(region.textContent).toContain("Hair in the shower drain");
+    expect(region.textContent).toContain("Unassigned");
     expect(region.textContent).not.toContain("Room 103");
+  });
+
+  it("surfaces a held repair without allowing a start, and keeps missing arrival data explicit", async () => {
+    await show({ tasks: [task({ maintenance_blocked: true })], arrivals: { arrivals: [{ room: "502", time: "11:00" }], withoutRoom: 0 } });
+    expect((await section("Rooms today")).textContent).toContain("Status unavailable");
+    const held = within(await section("Holds and recleans"));
+    expect(held.getByText(/Room 101 · Repair hold/)).toBeTruthy();
+    click("Details", held);
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText(/Maintenance must finish/)).toBeTruthy();
+    expect(dialog.queryByRole("button", { name: /Start room/ })).toBeNull();
   });
 
   it("lists housekeeping supplies at or below reorder point, lowest first", async () => {

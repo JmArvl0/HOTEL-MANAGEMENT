@@ -206,7 +206,7 @@ dialog .subject { padding-top: 6px; } .grab { display: flex; justify-content: fl
 <div class="demo" role="group" aria-label="Sample data"><span id="demo"></span></div>
 <script>const I = name => `<svg aria-hidden="true"><use href="#i-${name}"/></svg>`;
 const P = new URLSearchParams(location.search);
-const D = { hk: ["Housekeeping", "sparkles", "Housekeeping"], mt: ["Maintenance", "wrench", "Maintenance"], fd: ["Front Desk", "concierge-bell", "Cash & Shifts"], op: ["Operations", "briefcase-business", ""] };
+const D = { hk: ["Housekeeping", "bed-double", "Housekeeping"], mt: ["Maintenance", "wrench", "Maintenance"], fd: ["Front Desk", "concierge-bell", "Cash & Shifts"], op: ["Operations", "briefcase-business", ""] };
 const LIMIT = { fd: "Only open cash drawers are recorded here", op: "Approvals and rounds are not recorded as work" };
 const ST = { now: ["Working now", "active", "activity"], wait: ["Not started", "pending", "clock-3"], none: ["No recorded work", "inactive", "user-round"] };
 const team = [["Mira Santos", "hk", 5], ["Carla Dizon", "hk", 2], ["Jonas Abad", "hk", 4], ["Elena Cruz", "hk", 3], ["Karla Hizon", "hk", 0], ["Lito Galang", "hk", 1], ["Hector Javier", "mt", 1], ["Dennis Ilagan", "mt", 2], ["Paolo Yu", "mt", 0], ["Alma Reyes", "fd", 0], ["Benjie Corpuz", "fd", 0], ["Grace Estrada", "fd", 0], ["Nestor Lim", "op", 0]].map(([name, d, done], id) => ({ id, name, d, done }));

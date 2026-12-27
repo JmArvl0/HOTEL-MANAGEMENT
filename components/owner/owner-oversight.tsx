@@ -3,12 +3,14 @@
 import { useMemo, useState } from "react";
 import { BedDouble, Bell, Boxes, Brush, Building2, Clock3, DoorClosed, RefreshCw, SlidersHorizontal, Wrench } from "lucide-react";
 import { ModuleSummaryCards } from "@/components/manager/module-summary-cards";
+import { CareSwitch, useCarePhone, type CareView } from "@/components/manager/housekeeping-views";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { Modal } from "@/components/ui/Modal";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { departments, type Department, type OversightData, type ReviewItem } from "@/lib/owner-oversight";
 import { hotelDate, pesos } from "./executive-display";
+import { OwnerCareDetail, OwnerRoomCare } from "./owner-room-care";
 import "./owner-oversight.css";
 
 const icons = { frontDesk: BedDouble, housekeeping: Brush, maintenance: Wrench, requests: Bell, stock: Boxes };
@@ -125,12 +127,12 @@ function RiskExplorer({ rows, scope, linked, format, reset }: {
     {page.pageCount > 1 && <TablePagination {...page} noun="records" onPageChange={page.setPage} />}
     {selected && <Modal isOpen className="desk-sheet ho-dialog" onClose={() => setId("")}
       title={selected.room ? "Room " + selected.room : departments[selected.department]} description={scopes[scope] + " · Read-only"}>
-      <div className="ho-details">
+      {selected.queue === "housekeeping" ? <OwnerCareDetail row={selected} linked={linked} format={format} /> : <div className="ho-details">
         <ReviewLine row={selected} format={format} />
         {group?.some(item => item.blocked) && <strong>Unavailable for assignment</strong>}
         {group && group.length > 1 && <><h3>Linked to this room</h3>
           {group.filter(item => item.id !== selected.id).map(item => <ReviewLine key={item.id} row={item} format={format} />)}</>}
-      </div>
+      </div>}
     </Modal>}
   </>;
 }
@@ -144,6 +146,10 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
   const [urgency, setUrgency] = useState("");
   const [filters, showFilters] = useState(false);
   const [sort, setSort] = useState("priority");
+  const mobile = useCarePhone();
+  const [selectedLayout, setCareView] = useState<CareView | null>(null);
+  const careView = selectedLayout ?? (mobile ? "focus" : "split");
+  const care = scope === "overdue" || (department === "housekeeping" && (scope === "all" || scope === "attention"));
   const { items = [], metrics: m, timeZone, accounting, management } = data;
   const format = useMemo(() => new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone }), [timeZone]);
   const linked = useMemo(() => roomIndex(items), [items]);
@@ -183,7 +189,7 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
     setScope(next); setDepartment(dept); setSearch(""); setUrgency(""); setStatus(""); setSort("priority");
   }
   const reset = () => choose(scope, matrix ? department : "");
-  return <div className="si-workspace he ho" aria-busy={busy}>
+  return <div className="si-workspace si-large he ho" aria-busy={busy}>
     <header className="si-title">
       <div><small>Haven Oversight</small>
         <h1>{matrix ? "Department oversight" : "Executive operations"}</h1>
@@ -198,7 +204,7 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
       { label: "Overdue room care", value: m.overdueHousekeeping, hint: "Past turnover deadline", icon: Clock3, queue: "overdue", tone: "today" },
       { label: "Critical repairs", value: m.criticalMaintenance, hint: "Critical or urgent orders", icon: Wrench, queue: "critical", tone: "danger" },
     ]} />}
-    <div className={matrix ? "ho-grid" : undefined}>
+    <div className={matrix ? care ? "ho-grid ho-care-grid" : "ho-grid" : undefined}>
       {matrix && <DepartmentMatrix items={items} selected={department} choose={key => choose("all", key)} />}
       <section className="si-box">
         <div className="si-heading">
@@ -211,6 +217,7 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
           </div>}
         </div>
         <div className="ho-tools">
+          {care && <CareSwitch value={careView} onChange={setCareView} />}
           <HavenSearchInput label="Search records" placeholder="Search room, issue or reference" value={search} onValueChange={setSearch} debounceMs={140} />
           <HavenSelect ariaLabel="Sort records" options={options({ priority: "Priority first", oldest: "Oldest first", recent: "Newest first" })} value={sort} onChange={setSort} />
           <button className="si-button" aria-expanded={filters} onClick={() => showFilters(!filters)}>
@@ -226,7 +233,8 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
             <HavenSelect ariaLabel="Status" options={[{ value: "", label: "All statuses" }, ...statuses.map(value => ({ value, label: readable(value) }))]} value={status} onChange={setStatus} />
           </div>}
         </div>
-        <RiskExplorer key={JSON.stringify([scope, department, search, status, urgency, sort])} rows={rows} scope={scope} linked={linked} format={format} reset={() => choose("all", matrix ? department : "")} />
+        {care && rows.length ? <OwnerRoomCare view={careView} rows={rows} linked={linked} format={format} today={data.today} />
+          : <RiskExplorer key={JSON.stringify([scope, department, search, status, urgency, sort])} rows={rows} scope={scope} linked={linked} format={format} reset={() => choose("all", matrix ? department : "")} />}
       </section>
     </div>
     {matrix && <section className="si-box ho-governance">

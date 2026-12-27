@@ -3,7 +3,7 @@ import { FormFieldError, formFieldProps } from "@/components/ui/form-field-error
 import { FormEvent, useId, useState } from "react";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
-import { Bed, CalendarPlus, Clock, ConciergeBell, DoorOpen, Droplets, Layers, Send, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { Bed, CalendarPlus, Clock, ConciergeBell, DoorOpen, Droplets, Layers, Send, Brush, Wrench, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { SideTicket } from "@/components/ui/modal-parts";
 import { RequestQuantity } from "./request-quantity";
@@ -14,7 +14,7 @@ import type { RequestOption } from "@/lib/request-options";
 // Catalog keys stay manager-controlled. Unknown services use a neutral bell.
 const serviceIcons: Record<string, LucideIcon> = {
   extra_towels: Layers, extra_pillows: Bed, toiletries: Droplets,
-  housekeeping: Sparkles, maintenance: Wrench, room_change: DoorOpen,
+  housekeeping: Brush, maintenance: Wrench, room_change: DoorOpen,
   stay_extension: CalendarPlus, late_check_out: Clock,
 };
 

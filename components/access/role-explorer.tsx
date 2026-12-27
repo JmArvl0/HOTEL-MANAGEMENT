@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CircleDollarSign, ClipboardCheck, Crown, ShieldCheck, Sparkles, User, Users, Wrench, Check, ArrowLeftRight, LockKeyhole } from "lucide-react";
+import { CircleDollarSign, ClipboardCheck, Crown, ShieldCheck, Brush, User, Users, Wrench, Check, ArrowLeftRight, LockKeyhole } from "lucide-react";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { roleName } from "@/lib/access";
 import "@/components/manager/staff-inbox.css";
@@ -14,7 +14,7 @@ const ROLE_META: Record<string, { summary: string; Icon: React.ElementType }> = 
   admin: { summary: "Governance of accounts, configuration, and policy", Icon: ShieldCheck },
   manager: { summary: "Operational oversight, approvals, and escalations", Icon: ClipboardCheck },
   front_desk: { summary: "Reservations, arrival, and departure coordination", Icon: Users },
-  housekeeping: { summary: "Room care, inspection, and maintenance reporting", Icon: Sparkles },
+  housekeeping: { summary: "Room care, inspection, and maintenance reporting", Icon: Brush },
   maintenance: { summary: "Work orders and technical serviceability", Icon: Wrench },
   accounting: { summary: "Retired role: duties moved to the Manager and Owner; refunds to Finance", Icon: CircleDollarSign },
   guest: { summary: "Self-service access to own reservations and requests", Icon: User },

@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type CSSProperties } from "react";
 import { Activity, BriefcaseBusiness, ChevronRight, CircleCheck, Clock3, ConciergeBell, ReceiptText, RefreshCw,
-  Sparkles, UserRoundX, Users, Wrench, type LucideIcon } from "lucide-react";
+  Brush, UserRoundX, Users, Wrench, type LucideIcon } from "lucide-react";
 import { currentStatus, default as WorkforcePanel } from "@/components/manager/workforce-panel";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
@@ -28,7 +28,7 @@ const kinds: Record<Kind, { label: string; tone: string; icon: LucideIcon }> = {
 };
 const kindList = Object.keys(kinds) as Kind[];
 const departments: Record<string, { icon: LucideIcon; note?: string }> = {
-  Housekeeping: { icon: Sparkles }, Maintenance: { icon: Wrench },
+  Housekeeping: { icon: Brush }, Maintenance: { icon: Wrench },
   "Front Desk": { icon: ConciergeBell, note: "Only open cash drawers are recorded here" },
   Operations: { icon: BriefcaseBusiness, note: "Approvals and rounds are not recorded as work" },
   Accounting: { icon: ReceiptText, note: "Only open cash drawers are recorded here" },

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, CalendarCheck, Clock3, ChartGantt, ChevronDown, List, Hotel, LogIn, LogOut, DoorOpen, KeyRound, History, Wrench, Sparkles } from "lucide-react";
+import { CalendarDays, CalendarCheck, Clock3, ChartGantt, ChevronDown, List, Hotel, LogIn, LogOut, DoorOpen, KeyRound, History, Wrench, Brush } from "lucide-react";
 import { deskTime } from "@/lib/haven-today";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { HavenEmptyState } from "@/components/ui";
@@ -117,7 +117,7 @@ function CalendarGroup({ group, dates, bars, agendaIndex, calendar }: {
             {(restricted || state === "dirty") && currentDay !== -1 && !stays.some(b => b.start <= (agendaIndex ?? currentDay) && b.start + b.span > (agendaIndex ?? currentDay)) && <button type="button" className="calendar-restriction" data-cleaning={!restricted}
               onClick={() => onSelectRoom(room, restricted ? "maintenance" : "housekeeping")}
               style={agenda ? undefined : { gridColumn: currentDay + 1, gridRow: "1 / -1" }}>
-              {restricted ? <><Wrench size={14} aria-hidden="true" />Blocked now</> : <><Sparkles size={14} aria-hidden="true" />Turnover</>}
+              {restricted ? <><Wrench size={14} aria-hidden="true" />Blocked now</> : <><Brush size={14} aria-hidden="true" />Turnover</>}
             </button>}
             {agenda && !stays.length && !((restricted || state === "dirty") && currentDay === 0) && <span className="calendar-empty-day">No allocation</span>}
             {stays.map(bar => <StayButton today={today} key={bar.segmentId ?? bar.reservation.id} bar={bar} room={room} agenda={agenda} onOpen={onOpenReservation} />)}

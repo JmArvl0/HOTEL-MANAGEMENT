@@ -5,7 +5,8 @@ import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 import AskBar from "@/components/ai/ask-bar";
 import type { OpenStay } from "@/components/ai/stay-card";
-import { roomChecklist } from "@/lib/room-checklist";
+import { acceptTaskForm, completeTaskForm, completionPayload, handoverForm, inspectRoomForm, priorityForm, problemReportForm, serviceForm } from "./housekeeping-forms";
+import "./housekeeping-forms.css";
 import { hasAttention } from "@/lib/ai/attention";
 import { formatStayDate } from "@/lib/format";
 import "./staff-workspaces.css";
@@ -713,79 +714,141 @@ const required = (message = "This field is required.") => (v: string | number | 
     }
     await load(true);
   }
-  async function askProblemReport(item: RecordItem) {
-    const data = await dialogs.askForm({ className: "hk-action-dialog", title: "What is broken?", aside: values => ticketSide({ to: "Maintenance", level: values.priority, message: values.description, empty: "The problem shows here as you type.", from: roomFrom(item), note: ["high", "urgent"].includes(String(values.priority)) ? "The room is blocked until Maintenance fixes or checks it." : "The room stays open." }), fields: [{ key: "category", label: "Type of problem", type: "text", required: true, defaultValue: "General", validation: required("Category is required.") }, { key: "description", label: "What did you see?", type: "textarea", required: true, validation: required("Describe the maintenance issue.") }, { key: "priority", label: "Priority", type: "select", required: true, defaultValue: "normal", options: [{ value: "normal", label: "Normal" }, { value: "high", label: "High" }, { value: "urgent", label: "Urgent" }], validation: required("Choose a valid priority.") }], submitText: "Send to Maintenance" });
-    return data ? { category: String(data.category), description: String(data.description), priority: String(data.priority), idempotencyKey: crypto.randomUUID() } : null;
+  async function askProblemReport(item: RecordItem, finishing = false) {
+    const data = await dialogs.askForm(problemReportForm(item, finishing));
+    return data ? {
+      category: String(data.category), description: String(data.description),
+      priority: String(data.priority), idempotencyKey: crypto.randomUUID(),
+    } : null;
   }
+
   async function sendRoomBack(room: RecordItem) {
-    const reason = await dialogs.askPrompt({ title: `Send room ${room.number} back for cleaning?`, submitText: "Send back for cleaning", aside: () => doorSide({ item: room, status: "Needs cleaning", tone: "warn", note: "It cannot be given to a guest until it is clean again. Your name and reason are saved." }), label: "What needs cleaning?", multiline: true, rows: 3, required: true, validation: required("Enter what needs cleaning.") });
-    if (!reason) return;
-    const { ok, body } = await post(`/api/manager/rooms/${encodeURIComponent(String(room.id))}/send-back`, { reason: reason.trim(), idempotencyKey: crypto.randomUUID() });
+    const data = await dialogs.askForm(serviceForm(room, "sendBack"));
+    if (!data) return;
+    const { ok, body } = await post(`/api/manager/rooms/${encodeURIComponent(String(room.id))}/send-back`, {
+      reason: String(data.reason).trim(), idempotencyKey: crypto.randomUUID(),
+    });
     if (!ok) { notify(body.error ?? "Unable to send this room back.", body.outcome === "unknown" ? "warning" : "error"); return; }
     notify(`Room ${room.number} sent back for cleaning.`);
     await load(true);
   }
-  async function coordinateHousekeeping(item: RecordItem) { const data = await dialogs.askForm({ title: "How soon is this needed?", aside: values => ticketSide({ to: "Housekeeping", level: values.priority, message: values.reason, empty: "Your reason shows here as you type.", from: roomFrom(item) }), fields: [{ key: "priority", label: "Priority", type: "select", required: true, defaultValue: "high", options: [{ value: "normal", label: "Normal" }, { value: "high", label: "High" }, { value: "urgent", label: "Urgent" }], validation: required("Choose a priority.") }, { key: "reason", label: "Why?", type: "textarea", required: true, validation: required("Explain the reason.") }], submitText: "Change priority" }); if (!data) return; const priority = String(data.priority); const reason = String(data.reason); const { ok, body } = await post(`/api/manager/housekeeping/${item.id}/prioritize`, { priority, reason }); if (!ok) { notify(body.error ?? "Unable to reprioritize this task.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Housekeeping priority updated; Housekeeping remains responsible for completion."); await load(true); } async function operateHousekeeping(item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance", choice?: "passed" | "failed" | CleaningDraft) {
-  const taskId = String(item.id);
-  if (pendingRoomActions.current.has(taskId)) return;
-  pendingRoomActions.current.add(taskId);
-  const retryKey = `${taskId}:${action}`;
-  try {
-  const retry = retryRoomActions.current.get(retryKey);
-  let payload: Record<string, unknown> = retry ?? {};
-  const delivery = item.task_type === "guest_request";
-  if (!retry) { if (action === "assign") payload = { reason: "Self-claimed from Housekeeping queue" }; if (action === "complete") { const data = await dialogs.askForm({ className: "hk-action-dialog", title: delivery ? "Complete guest request" : "Complete housekeeping task", description: delivery ? "Confirm that the guest received this request." : "Every item must be done before you finish this room.", aside: values => { const left = delivery ? 0 : roomChecklist.filter(({ key }) => !values[key]).length; return delivery ? ticketSide({ to: "the guest record", level: "Done", message: values.notes, empty: "Request completed", from: roomFrom(item) }) : doorSide({ item, status: left ? `${left} left to check` : "All checked", tone: left ? "warn" : "ok", note: values.damage === "yes" ? "The damage report comes next." : undefined }); }, fields: [...(delivery ? [] : [...roomChecklist.map(({ key, label }) => ({ key, label, type: "checkbox" as const, defaultValue: typeof choice === "object" && Boolean(choice[key]), validation: (value: string | number | boolean) => value === true ? null : "Finish this first, then check it." })), { key: "damage", label: "Did you find any damage?", type: "radio" as const, options: [{ value: "no", label: "No damage" }, { value: "yes", label: "Yes, report it next" }], validation: required("Choose yes or no.") }]), { key: "notes", label: "Completion notes (optional)", type: "textarea", rows: 2 }], submitText: "Complete task" }); if (!data) return; payload = { checklist: delivery ? {} : { ...Object.fromEntries(roomChecklist.map(({ key }) => [key, Boolean(data[key])])), damage_found: data.damage === "yes" }, notes: String(data.notes ?? "") }; } if (action === "inspect") { const data = await dialogs.askForm({ className: "hk-action-dialog", title: item.room_number ? `Is room ${item.room_number} ready?` : "Is the room ready?", aside: values => doorSide({ item, ...(values.result === "passed" ? { status: "Ready", tone: "ok" as const } : values.result === "failed" ? { status: "Needs cleaning", tone: "warn" as const, note: "A new cleaning task is made for Housekeeping." } : { status: "Waiting for inspection" }) }), fields: [{ key: "result", label: "Your answer", type: "select", required: true, defaultValue: typeof choice === "string" ? choice : "", options: [{ value: "passed", label: "Pass" }, { value: "failed", label: "Needs another clean" }], validation: required("Choose an inspection result.") }, { key: "reason", label: "What needs cleaning?", type: "textarea", dependsOn: "result", showWhen: (v: string | number | boolean) => v === "failed", required: true, validation: required("Enter the reason the inspection failed.") }], submitText: values => values.result === "failed" ? "Send back for cleaning" : values.result === "passed" ? "Pass room" : "Save" }); if (!data) return; payload = { result: String(data.result), reason: String(data.reason ?? "").trim() || undefined, idempotencyKey: crypto.randomUUID() }; } if (action === "defer") { const reason = await dialogs.askPrompt({ className: "hk-action-dialog", title: "Why do it later?", submitText: "Do it later", aside: () => doorSide({ item, status: "Cleaning moved to later", tone: "warn" }), placeholder: "Example: Do Not Disturb sign, or the guest said no", label: "Reason", multiline: true, rows: 3, required: true, validation: required("Enter a deferral reason.") }); if (!reason) return; payload = { reason }; } if (action === "maintenance") { const report = await askProblemReport(item); if (!report) return; payload = report; } }
-  let { ok, body } = await post(`/api/housekeeping/tasks/${item.id}/${action}`, payload);
-  if (!ok && body.code === "DAMAGE_REPORT_REQUIRED") {
-    // The room stays in cleaning until the damage is reported, so it is never ready in between.
-    const report = await askProblemReport(item);
-    if (!report) { notify("This room is not finished yet. Report the damage to complete it.", "warning"); return; }
-    ({ ok, body } = await post(`/api/housekeeping/tasks/${item.id}/maintenance`, report));
-    if (ok) ({ ok, body } = await post(`/api/housekeeping/tasks/${item.id}/complete`, payload));
+
+  async function coordinateHousekeeping(item: RecordItem) {
+    const data = await dialogs.askForm(priorityForm(item));
+    if (!data) return;
+    const { ok, body } = await post(`/api/manager/housekeeping/${item.id}/prioritize`, {
+      priority: String(data.priority), reason: String(data.reason).trim(),
+    });
+    if (!ok) { notify(body.error ?? "Unable to reprioritize this task.", body.outcome === "unknown" ? "warning" : "error"); return; }
+    notify("Housekeeping priority updated.");
+    await load(true);
   }
-  if (!ok) {
-    if (body.outcome === "unknown") {
-      retryRoomActions.current.set(retryKey, payload);
-      notify("We couldn’t confirm the room update. Check the task’s current status, then try the same action again if needed.", "warning");
-      void load(true);
-    } else {
+
+  async function operateHousekeeping(
+    item: RecordItem, action: "assign" | "start" | "complete" | "inspect" | "defer" | "maintenance",
+    choice?: "passed" | "failed" | CleaningDraft,
+  ) {
+    const taskId = String(item.id);
+    if (pendingRoomActions.current.has(taskId)) return;
+    pendingRoomActions.current.add(taskId);
+    const retryKey = `${taskId}:${action}`;
+    try {
+      const retry = retryRoomActions.current.get(retryKey);
+      let payload: Record<string, unknown> = retry ?? {};
+      if (!retry) {
+        if (action === "assign" || action === "start") {
+          if (!await dialogs.askForm(acceptTaskForm(item, action))) return;
+          if (action === "assign") payload = { reason: "Self-claimed from Housekeeping queue" };
+        } else if (action === "complete") {
+          const data = await dialogs.askForm(completeTaskForm(item, typeof choice === "object" ? choice : undefined));
+          if (!data) return;
+          payload = completionPayload(item, data);
+        } else if (action === "inspect") {
+          const data = await dialogs.askForm(inspectRoomForm(item, typeof choice === "string" ? choice : undefined));
+          if (!data) return;
+          payload = {
+            result: String(data.result), reason: data.result === "failed" ? String(data.reason).trim() : undefined,
+            idempotencyKey: crypto.randomUUID(),
+          };
+        } else if (action === "defer") {
+          const data = await dialogs.askForm(serviceForm(item, "defer"));
+          if (!data) return;
+          payload = { reason: String(data.reason).trim() };
+        } else if (action === "maintenance") {
+          const report = await askProblemReport(item);
+          if (!report) return;
+          payload = report;
+        }
+      }
+      let { ok, body } = await post(`/api/housekeeping/tasks/${item.id}/${action}`, payload);
+      if (!ok && body.code === "DAMAGE_REPORT_REQUIRED") {
+        // Only the server knows whether this task already has a report.
+        const report = await askProblemReport(item, true);
+        if (!report) { notify("Report the damage before finishing this room.", "warning"); return; }
+        ({ ok, body } = await post(`/api/housekeeping/tasks/${item.id}/maintenance`, report));
+        if (ok) ({ ok, body } = await post(`/api/housekeeping/tasks/${item.id}/complete`, payload));
+      }
+      if (!ok) {
+        if (body.outcome === "unknown") {
+          retryRoomActions.current.set(retryKey, payload);
+          notify("We couldn’t confirm the room update. Check the task’s current status, then try the same action again if needed.", "warning");
+          void load(true);
+        } else {
+          retryRoomActions.current.delete(retryKey);
+          notify(body.error ?? "The room update was declined. Refresh the task and try again.", "error");
+        }
+        return;
+      }
       retryRoomActions.current.delete(retryKey);
-      notify(body.error ?? "The room update was declined. Refresh the task and try again.", "error");
-    }
-    return;
+      const room = item.room_number ? `Room ${item.room_number}` : "This task";
+      const feedback = {
+        assign: `${room} assigned to you.`,
+        start: item.task_type === "guest_request" ? "Guest request started." : `${room} cleaning started.`,
+        defer: `${room} service deferred.`,
+        complete: item.task_type === "guest_request" ? "Guest request fulfilled."
+          : body.data?.roomState === "inspection" ? `${room} cleaned. The Manager inspects it next.`
+          : body.data?.maintenanceBlocked ? `${room} cleaned. Maintenance still holds the room.`
+          : item.task_type !== "stayover_cleaning" && body.data?.roomStateChanged ? `${room} is ready.` : `${room} cleaning recorded.`,
+        inspect: payload.result === "failed" ? `${room} needs another clean.` : `${room} passed inspection.`,
+        maintenance: `${room} issue sent to Maintenance.`,
+      };
+      notify(feedback[action]);
+      await Promise.all([load(true), refreshAlerts()]);
+    } finally { pendingRoomActions.current.delete(taskId); }
   }
-  retryRoomActions.current.delete(retryKey); const room = item.room_number ? `Room ${item.room_number}` : "This task";
-  const feedback = {
-    assign: `${room} assigned to you.`,
-    start: item.task_type === "guest_request" ? "Guest request started." : `${room} cleaning started.`,
-    defer: `${room} service deferred.`,
-    complete: item.task_type === "guest_request" ? "Guest request fulfilled."
-      : body.data?.roomState === "inspection" ? `${room} cleaned. The Manager inspects it next.`
-      : body.data?.maintenanceBlocked ? `${room} cleaned. Maintenance still holds the room.`
-      : item.task_type !== "stayover_cleaning" && body.data?.roomStateChanged ? `${room} is ready.` : `${room} cleaning recorded.`,
-    inspect: payload.result === "failed" ? `${room} needs another clean.`
-      : `${room} passed inspection.`,
-    maintenance: `${room} issue sent to Maintenance.`,
-  };
-  notify(feedback[action]); await Promise.all([load(true), refreshAlerts()]);
-  } finally { pendingRoomActions.current.delete(taskId); }
-  } async function recordHousekeepingOutcome(item: RecordItem, outcome: "service_declined" | "late_service") { const note = await dialogs.askPrompt({ title: outcome === "service_declined" ? "Why did the guest say no?" : "Why is this late?", submitText: outcome === "service_declined" ? "Save the guest's answer" : "Mark as late", aside: () => doorSide({ item, tone: "warn", ...(outcome === "service_declined" ? { status: "Service declined", note: "The task stays open for follow-up." } : { status: "High priority", note: "The task moves up for follow-up." }) }), label: "Note", multiline: true, rows: 3, required: true, validation: required("Enter a service note.") }); if (!note) return; const { ok, body } = await post("/api/housekeeping/tasks/" + item.id + "/service-outcome", { outcome, note: note.trim(), expectedVersion: Number(item.version), idempotencyKey: crypto.randomUUID() }); if (!ok) { notify(body.error ?? "Unable to record the service outcome.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(outcome === "service_declined" ? "Guest service decline recorded; the task remains available for follow-up." : "Service marked late and raised for follow-up."); await load(true); } async function setHousekeepingDnd(item: RecordItem) { const reservationId = String(item.active_reservation_id ?? ""); if (!reservationId) { notify("No in-house reservation is linked to this room-care task.", "warning"); return; } const reason = await dialogs.askPrompt({ title: "Set Do Not Disturb?", submitText: "Set Do Not Disturb", aside: () => doorSide({ item, status: "Do Not Disturb", tone: "warn", note: "No daily cleaning until Front Desk clears it or the stay ends." }), label: "What did the guest ask for?", multiline: true, rows: 3, required: true, validation: required("Enter a service note.") }); if (!reason) return; const { ok, body } = await post("/api/housekeeping/reservations/" + encodeURIComponent(reservationId) + "/service-condition", { taskId: String(item.id), reason: reason.trim(), idempotencyKey: crypto.randomUUID() }); if (!ok) { notify(body.error ?? "Unable to set Do Not Disturb.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Do Not Disturb recorded for this stay."); await load(true); } // Roadmap Phase 7 — turn a forecast shortage into a DRAFT purchase order.
+
+  async function recordHousekeepingOutcome(item: RecordItem, outcome: "service_declined" | "late_service") {
+    const data = await dialogs.askForm(serviceForm(item, outcome));
+    if (!data) return;
+    const { ok, body } = await post("/api/housekeeping/tasks/" + item.id + "/service-outcome", {
+      outcome, note: String(data.reason).trim(), expectedVersion: Number(item.version), idempotencyKey: crypto.randomUUID(),
+    });
+    if (!ok) { notify(body.error ?? "Unable to record the service outcome.", body.outcome === "unknown" ? "warning" : "error"); return; }
+    notify(outcome === "service_declined" ? "Guest declined service. Task deferred." : "Service marked late and raised for follow-up.");
+    await load(true);
+  }
+
+  async function setHousekeepingDnd(item: RecordItem) {
+    const reservationId = String(item.active_reservation_id ?? "");
+    if (!reservationId) { notify("No in-house reservation is linked to this room-care task.", "warning"); return; }
+    const data = await dialogs.askForm(serviceForm(item, "dnd"));
+    if (!data) return;
+    const { ok, body } = await post("/api/housekeeping/reservations/" + encodeURIComponent(reservationId) + "/service-condition", {
+      taskId: String(item.id), reason: String(data.reason).trim(), idempotencyKey: crypto.randomUUID(),
+    });
+    if (!ok) { notify(body.error ?? "Unable to set Do Not Disturb.", body.outcome === "unknown" ? "warning" : "error"); return; }
+    notify("Do Not Disturb recorded for this stay.");
+    await load(true);
+  }
+
   // One dialog for Housekeeping's "Hand over" and the Manager's or Owner's "Reassign". It stays open until the change is saved.
   async function handOverTask(item: RecordItem): Promise<string | undefined> {
     const own = user.role === "housekeeping", place = item.room_number ? `room ${item.room_number}` : "this task";
     const response = await fetchPublic("/api/staff/handover/assignees", { cache: "no-store" });
     const listed = await readResponse(response);
     const team = response.ok ? (listed.data as { id: string; name: string; role: string }[]).filter(person => person.role === "housekeeping" && person.id !== item.assigned_user_id) : [];
-    const notes = [
-      item.status === "in_progress" && "This goes back to not started. The next person starts it again and checks every item.",
-      !response.ok && "The list of teammates could not be loaded, so you can only leave it for anyone.",
-    ].filter(Boolean).join(" ");
-    const data = await dialogs.askForm({ className: "hk-action-dialog", title: `${own ? "Hand over" : "Reassign"} ${place}`, description: notes || undefined,
-      aside: values => doorSide({ item, status: values.to === "anyone" ? "Open for anyone" : `With ${team.find(person => person.id === values.to)?.name ?? "a teammate"}`, note: String(values.reason).trim() || undefined }),
-      fields: [
-        { key: "to", label: "Who takes it?", type: "select", required: true, defaultValue: "anyone", options: [{ value: "anyone", label: "Anyone on the team" }, ...team.map(person => ({ value: person.id, label: person.name }))] },
-        { key: "reason", label: own ? "Why, and what is left to do?" : "Why is it moving?", type: "textarea", rows: 3, required: true, placeholder: "Example: shift ended, bathroom is done", validation: value => String(value ?? "").trim().length < 3 ? "Write a short reason." : null },
-      ], submitText: own ? "Hand over" : "Reassign",
+    const data = await dialogs.askForm({
+      ...handoverForm(item, own, team, !response.ok),
       submit: async values => {
         const { ok, body } = await post(`/api/housekeeping/tasks/${item.id}/hand-over`, { assignedUserId: values.to === "anyone" ? null : values.to, reason: String(values.reason).trim(), expectedVersion: Number(item.version) });
         if (!ok) return body.error ?? "Unable to hand over this task.";
@@ -801,6 +864,8 @@ const required = (message = "This field is required.") => (v: string | number | 
   }
   async function applySuggestion(suggestion: AssignmentSuggestion) {
     const self = user.role === "housekeeping";
+    const item = { id: suggestion.taskId, room_number: suggestion.roomNumber, task_type: suggestion.taskType };
+    if (!await dialogs.askForm(acceptTaskForm(item, "assign", self ? undefined : suggestion.staffName))) return;
     const payload = self ? { reason: "Self-assigned from the suggested plan" } : { assignedUserId: suggestion.staffId, reason: `Assigned from the suggested plan — ${suggestion.reason}` };
     const { ok, body } = await post(`/api/housekeeping/tasks/${suggestion.taskId}/assign`, payload);
     if (!ok) { notify(body.error ?? "Unable to assign this task.", body.outcome === "unknown" ? "warning" : "error"); return; }

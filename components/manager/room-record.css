@@ -29,6 +29,11 @@
 .room-record :is(summary,.room-guest-link):focus-visible {outline:2px solid var(--modal-info);outline-offset:3px}
 .room-record .room-detail-row {flex-wrap:wrap;gap:10px}
 .room-record .room-detail-row > div {min-width:0}
+.room-record .room-care-record {align-items:flex-start;padding-block:16px;gap:8px 16px}
+.room-record .room-care-record > div {flex:1 1 220px}
+.room-record .room-care-record b {font-size:16px}
+.room-record .room-care-record small {display:block;font-size:14px;line-height:1.5;margin-top:4px}
+.room-record .room-care-record summary {cursor:pointer;font-size:14px;font-weight:600;padding:9px 0 4px;color:var(--modal-info)}
 .room-record .room-detail-photo {max-height:220px;border-radius:12px}
 .room-task-dialog .modal-content .modal-body {display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
 @media(max-width:620px) {

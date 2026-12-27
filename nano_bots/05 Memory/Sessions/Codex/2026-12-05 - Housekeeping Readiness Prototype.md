@@ -1,6 +1,6 @@
 # Housekeeping Readiness Prototype
 
-The user selected room readiness across teams as the first Housekeeping improvement. A development-only preview is available at `/prototypes/housekeeping`. It uses six synthetic rooms, a shared in-page state and account switcher for Housekeeping, Front Desk, Manager, Maintenance and Owner. Arrival watch, inspection, blocked and ready counts lead to a room queue and role-specific next step.
+The user selected room readiness across teams as the first Housekeeping improvement. The retired development preview used six synthetic rooms, a shared in-page state and account switcher for Housekeeping, Front Desk, Manager, Maintenance and Owner. Arrival watch, inspection, blocked and ready counts lead to a room queue and role-specific next step.
 
 Housekeeping can claim, start, complete, pass inspection or fail with a required reclean reason. Manager can adjust priority, Maintenance can preview repair resolution into a cleanup task, and Front Desk/Owner view handoffs. Switching accounts preserves sample changes. Cleaning does not mark a turnover ready; passing inspection does. Repair resolution still requires Housekeeping cleanup and inspection. Do Not Disturb remains a hold. The preview makes no API, database, permission or live module change.
 

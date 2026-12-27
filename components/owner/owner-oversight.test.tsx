@@ -39,7 +39,7 @@ describe("Haven Oversight", () => {
     const view = render(<OwnerOversight {...props} mode="departments" start={{ department: "housekeeping" }} />);
     expect(screen.getByRole("status").textContent).toContain("24 of 24");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "423" } });
-    await screen.findByText(/Room 423/);
+    await screen.findByRole("heading", { name: "Room 423" });
     fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
     expect(props.refresh).toHaveBeenCalledOnce();
     view.rerender(<OwnerOversight {...props} mode="departments" error="Offline" />);
@@ -48,6 +48,44 @@ describe("Haven Oversight", () => {
     fireEvent.click(screen.getByRole("button", { name: /Supplies/ }));
     expect(screen.getByText("Bath towels")).toBeTruthy();
     expect(screen.getByText(/Reorder at 6 pcs/)).toBeTruthy();
+  });
+
+  it("uses verified floors, preserves the selected task in Focus and never offers owner task actions", () => {
+    const snapshot = oversightSnapshot({ ...input, rooms: [{ ...input.rooms[0], floor: "Mezzanine" }] });
+    render(<OwnerOversight {...props} data={{ ...data, ...snapshot }} mode="departments" start={{ department: "housekeeping" }} />);
+    expect(screen.getByRole("button", { name: "Split" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Room 305" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Floors" }));
+    expect(screen.getByText("Floor Mezzanine", { selector: "summary" })).toBeTruthy();
+    expect(screen.getByText("No floor set", { selector: "summary" })).toBeTruthy();
+    expect(screen.queryByText("Floor 3", { selector: "summary" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Room 305/ }));
+    const detail = within(screen.getByRole("dialog"));
+    for (const term of [/Air conditioning/, /H-201/, /Unavailable for assignment/, /Overdue since/]) {
+      expect(detail.getByText(term)).toBeTruthy();
+    }
+    expect(detail.queryByRole("button", { name: /claim|start cleaning|pass inspection|reassign/i })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: /Room 423/ }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Focus" }));
+    expect(screen.getByRole("heading", { name: "Room 423" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Previous task" }));
+    expect(screen.getByRole("heading", { name: "Room 422" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Split" }));
+    expect(screen.getByRole("heading", { name: "Room 422" })).toBeTruthy();
+  });
+
+  it("opens room care from Executive Operations while preserving mixed review queues", () => {
+    render(<OwnerOversight {...props} mode="operations" />);
+    fireEvent.click(screen.getByRole("button", { name: /Overdue room care/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Review room" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/Read-only/)).toBeTruthy();
+    expect(dialog.getByText(/Air conditioning/)).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.queryByRole("group", { name: "Housekeeping layout" })).toBeNull();
   });
 
   it("finds rooms by linked department and issue without counting the same room twice", async () => {

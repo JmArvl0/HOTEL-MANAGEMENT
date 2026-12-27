@@ -1873,7 +1873,8 @@ Staff operations (each a named RPC with row locks + audit, §10):
 
 ### 7.5 Housekeeping workflow
 
-The staff queue uses the shared Inbox and mobile Focus controls. Urgent tasks,
+Housekeeping opens in Split on desktop and Focus on phones. Staff can switch
+between Split, Floors and Focus without losing the selected task or its draft. Urgent tasks,
 work for today’s arrivals, in-progress tasks and inspections filter the loaded
 queue. These counts may overlap. Room checklist drafts stay in the mounted
 queue by task ID and prefill the completion form. Pass and reclean choices
@@ -1925,19 +1926,20 @@ Only a Manager records a result (`HOUSEKEEPING_INSPECTION_FORBIDDEN` for every o
 (`manager_send_room_back`, `POST /api/manager/rooms/[id]/send-back`). The reason is required and audited;
 Housekeeping gets a high-priority `reclean`. It needs no inspection afterwards.
 
-**Operational queue.** All roles see the Housekeeping section as a grouped card queue
-(`components/manager/housekeeping-queue-panel.tsx`). For Housekeeping, room search and **My Tasks**
-come first, with active assigned work ahead of assignments waiting to start. On phones, **Tasks**
-in the bottom navigation goes straight to this queue. The remaining groups are Needs attention
-(unassigned or urgent/high), Cleaning in progress, Waiting for inspection, Blocked by Maintenance,
-Scheduled open work, and Completed today (collapsed). The Housekeeping view places the queue overview
-and assignment suggestions in expandable sections after the room cards. The overview's In progress
-metric counts every loaded task with that status, including active work grouped under My Tasks or a
-maintenance hold. The header counts the rooms on maintenance hold with the dashboard metric
-`outOfServiceRooms`, so a blocked room without an open task counts too. Within each stage, cards sort by stored priority, next arrival, then age. They show
-the room's recorded state. Actions
-reuse the exact RPC handlers and role gates as before: housekeeping acts, manager Prioritizes,
-front desk views. Readiness is decided by the audited workflow, not by the view.
+**Operational queue.** Housekeeping, Manager and Front Desk use
+`components/manager/housekeeping-queue-panel.tsx`. Split shows five tasks beside
+the selected handoff. Floors groups by the recorded floor and opens each room
+in a dialog. Missing floors stay in “No floor set”. Focus shows one task with
+Previous, Next, a task picker and Up next. The Owner department and overdue
+room-care reviews use the same layouts with the read-only oversight snapshot.
+
+The worker’s current assignment comes first, followed by other personal work.
+Priority, next arrival and task age order comparable tasks. Search and task,
+floor, type and status filters narrow the list. Completed work from today stays
+below active work. Earlier history lives in Room Details. In progress includes
+work under maintenance hold. The dashboard’s `outOfServiceRooms` total counts
+rooms even without an open task. Suggested assignments and Workforce stay
+available on demand. Staff actions use the existing permission checks and RPCs.
 The live queue also exposes a selected Room Handoff pane to Housekeeping, Manager, and Front Desk.
 It reads the current task and room state, arrival date, assignee, service notes, and recorded
 timestamps. Inspection Pass and Fail open the existing guarded form with the chosen result;

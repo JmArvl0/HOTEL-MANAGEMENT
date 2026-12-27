@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { ArrowDown, ArrowDownWideNarrow, ArrowRight, ArrowUp, Baby, Bed, CalendarPlus, Check, ChevronRight, Clock, ConciergeBell, DoorOpen,
-  Droplets, GripVertical, Layers, Package, Plus, RefreshCw, Sparkles, Trash2, Wrench, type LucideIcon } from "lucide-react";
+  Droplets, GripVertical, Layers, Package, Plus, RefreshCw, Brush, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
 import { ModalRows } from "@/components/ui/modal-parts";
@@ -19,7 +19,7 @@ import "@/components/admin/haven-governance.css";
 import "./haven-services.css";
 
 const url = "/api/catalog/request-types";
-const departmentIcons: Record<ServiceDepartment, LucideIcon> = { housekeeping: Sparkles, front_desk: ConciergeBell, maintenance: Wrench };
+const departmentIcons: Record<ServiceDepartment, LucideIcon> = { housekeeping: Brush, front_desk: ConciergeBell, maintenance: Wrench };
 const departmentKeys = Object.keys(serviceDepartments) as ServiceDepartment[];
 const serviceIcons: Record<string, LucideIcon> = { extra_towels: Layers, extra_pillows: Bed, toiletries: Droplets, baby_crib: Baby,
   room_change: DoorOpen, stay_extension: CalendarPlus, late_check_out: Clock };
