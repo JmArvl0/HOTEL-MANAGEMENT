@@ -22,7 +22,13 @@ keyboard navigation, bill and review dialogs, graph selection, refund details
 and review cancellation. No signed-in database, real payment, close, PDF or
 report submission was exercised. No schema, permission or deployment changes.
 
-Outside the repository, Haven-Cash-Shifts-Review.html contains 32 verified
-screenshots. The approved graph placement is saved in the existing Premium
-UI/UX skill. The workspace contains unrelated work in progress including login
-and operations. No commit or push in this session.
+The approved graph placement is saved in the existing Premium UI/UX skill.
+The isolated main merge revealed a dependency on a pending Operations sort.
+Cash now orders its own notes oldest first within priority. All 118 targeted
+tests passed on the corrected merge, along with typecheck and scoped ESLint.
+
+Per the Owner's ongoing preference, AGENTS.md now requires removal of
+implemented prototypes and their review screenshots. Removed the Cash
+prototype routes, sample previews and proposal images, plus the local
+comparison files, review gallery and 90 temporary screenshots. Kept the
+implementation, regression tests and written design rationale.

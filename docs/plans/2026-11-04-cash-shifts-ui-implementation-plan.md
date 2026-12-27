@@ -24,23 +24,11 @@ The user subsequently explicitly authorized application implementation. The exis
 
 **Naming recommendation:** “Cash Drawer” is clearer for staff. Until explicitly accepted, retain the existing “Cash & Shifts” label. If accepted, change display text only; retain `cash_shifts`, existing URLs, permission keys and database names. Renaming is not a dependency of the UI work.
 
-## 2. Proposed UI included with this plan
+## 2. Design rationale
 
-- [Interactive design proposal](assets/cash-shifts/proposal.html): screen-size, shift-state and viewer-role controls; sample-only count/close/reconciliation interactions.
-- [Editable visual source](assets/cash-shifts/proposal.fragment.html).
-- [Phase 1 analysis and rationale](assets/cash-shifts/phase-1-design-review.md).
-
-The HTML files are documentation assets. Do not import them, their sample transactions, preview controls or simulated writes into application code. The standalone preview uses the bundled visualization wrapper and external font/runtime resources; it is not a production application or a network-independent build.
-
-### Proposed desktop
-
-![Proposed Cash & Shifts desktop layout with current shift, cash comparison and handover](assets/cash-shifts/proposed-desktop.jpg)
-
-### Proposed mobile
-
-![Proposed mobile layout prioritizing owner, expected cash, counted cash, shortage and the close action](assets/cash-shifts/proposed-mobile.jpg)
-
-The screenshots show the first operational viewport. The interactive proposal also includes movement rows, secondary shift history, closed/reconciled/no-drawer states and permission differences. All proposed people, IDs, amounts and dates are illustrative.
+The [phase 1 analysis](assets/cash-shifts/phase-1-design-review.md) records
+the original proposal. See [DESIGN.md](../../DESIGN.md) for the implemented
+Cash & Shifts layout.
 
 ### Visual specification
 
