@@ -1,0 +1,58 @@
+/* Keep the department selector above the task and room, even with the sidebar open. */
+.ho .ho-care-grid { grid-template-columns: minmax(0, 1fr); }
+@container staff-inbox (min-width: 811px) {
+  .ho-care-grid .ho-desktop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .ho .ho-care-grid .ho-desktop button {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px;
+    padding: 10px;
+  }
+  .ho-care-grid .ho-desktop svg { display: none; }
+  .ho .ho-care-grid .ho-desktop small { font-size: 14px; }
+}
+.ohk {
+  border-top: var(--he-line);
+  padding: var(--he-pad);
+}
+:is(.ho-dialog, .care-sheet) .ohk-detail {
+  --si-fg: var(--modal-ink);
+  --si-soft: var(--modal-soft);
+  --si-paper: var(--modal-paper);
+  --si-line: var(--modal-line);
+  --si-blue: var(--modal-info);
+  --si-red: var(--modal-bad);
+  --si-muted: var(--modal-muted);
+  --he-muted: var(--modal-muted);
+}
+.ohk-panel {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: var(--he-pad);
+  border-radius: 15px;
+  border: var(--he-line);
+  background: var(--si-paper);
+}
+.ohk-panel > .si-button { justify-self: start; }
+.ohk-title { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.ohk-title h2 { font-size: clamp(22px, 2.4cqi, 29px); }
+.ohk-detail h3 { color: var(--si-fg); font-size: 18px; margin: 0; font-weight: 650; line-height: 1.3; letter-spacing: -.03em; }
+.ohk-block {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  border-radius: 10px;
+  color: var(--si-red);
+  background: color-mix(in srgb, var(--si-red) 8%, var(--si-paper));
+  font-weight: 570;
+}
+.ohk-block { padding: 11px 14px; font-size: 15px; }
+.ohk-detail { display: grid; gap: 16px; color: var(--si-fg); font-size: 15px; overflow-wrap: anywhere; }
+.ohk-detail .ohk-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 134px), 1fr)); gap: 12px; border-radius: 12px; background: var(--si-soft); padding: 15px; margin: 0; }
+.ohk-detail .ohk-facts dd { margin: 3px 0 0; font-weight: 600; }
+.ohk-detail small, .ohk-facts dt { display: block; font-size: 14px; color: var(--he-muted); line-height: 1.5; }
+.ohk-detail svg { flex: none; }
+.ohk-work h4 { font-size: 16px; font-weight: 630; margin: 0 0 8px; }
+.ohk-work > div, .ohk-room-state { display: flex; align-items: flex-start; gap: 12px; }
+.ohk-work > div { padding-block: 12px; border-top: 1px solid var(--si-line); }
+.ohk-work > div svg, .ohk-room-state svg { color: var(--si-blue); margin-top: 2px; }

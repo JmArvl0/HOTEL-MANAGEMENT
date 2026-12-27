@@ -10,7 +10,7 @@ export type Department = keyof typeof departments;
 export type Queue = "rooms" | "arrivals" | "departures" | "housekeeping" | "maintenance" | "requests" | "stock";
 export type ReviewItem = {
   id: string; queue: Queue; department: Department; title: string; status: string; detail: string;
-  roomId?: string; room?: string; created?: string; due?: number; critical?: boolean; overdue?: boolean;
+  roomId?: string; room?: string; floor?: RackRoom["floor"]; priority?: string | null; created?: string; due?: number; critical?: boolean; overdue?: boolean;
   blocked?: boolean; occupied?: boolean; ready?: boolean; attention: boolean;
 };
 type Work = { id: string; status: string; priority: string | null; created_at: string };
@@ -38,7 +38,7 @@ export function oversightSnapshot(input: OperatingInput) {
   for (const room of board.active) {
     const blocked = board.isBlocked(room);
     const state = board.states.get(room.id);
-    items.push({ id: "room-" + room.id, room: room.number, roomId: room.id, queue: "rooms", department: "frontDesk",
+    items.push({ id: "room-" + room.id, room: room.number, roomId: room.id, floor: room.floor, queue: "rooms", department: "frontDesk",
       title: room.type, status: blocked ? "Blocked" : state ?? room.status, occupied: !blocked && room.status === "occupied",
       ready: state === "available", blocked, attention: blocked,
       detail: [room.floor != null && "Floor " + room.floor, room.housekeeping].filter(Boolean).join(" · ") });
@@ -58,7 +58,7 @@ export function oversightSnapshot(input: OperatingInput) {
   for (const task of tasks) {
     const due = dueTime(task, input.careMinutes);
     items.push({ ...location(task), id: "task-" + task.id, queue: "housekeeping", department: "housekeeping",
-      title: task.task, detail: task.priority ? task.priority + " priority" : "No priority", status: task.status, created: task.created_at,
+      title: task.task, priority: task.priority, detail: task.priority ? task.priority + " priority" : "No priority", status: task.status, created: task.created_at,
       due, overdue: now > due, attention: now > due });
   }
   for (const order of orders) {

@@ -2,7 +2,7 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { BriefcaseBusiness, ChevronRight, CircleCheck, CirclePause, Clock3, ConciergeBell, Crown, KeyRound, Link2Off,
-  LockKeyhole, ReceiptText, RefreshCw, ShieldCheck, Sparkles, UserRound, UserRoundX, Wrench, type LucideIcon } from "lucide-react";
+  LockKeyhole, ReceiptText, RefreshCw, ShieldCheck, Brush, UserRound, UserRoundX, Wrench, type LucideIcon } from "lucide-react";
 import { AccessDialog, type AccessTask } from "@/components/access/access-task";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
@@ -21,7 +21,7 @@ import "./haven-governance.css";
 
 const roleIcons: Record<Role, LucideIcon> = {
   owner: Crown, admin: ShieldCheck, manager: BriefcaseBusiness, front_desk: ConciergeBell,
-  housekeeping: Sparkles, maintenance: Wrench, accounting: ReceiptText, guest: UserRound,
+  housekeeping: Brush, maintenance: Wrench, accounting: ReceiptText, guest: UserRound,
 };
 const stateIcons: Record<AccountState, LucideIcon> = {
   Active: CircleCheck, "Setup pending": Clock3, "Recovery required": KeyRound, Suspended: CirclePause, Inactive: UserRoundX,

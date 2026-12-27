@@ -5,7 +5,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { WalletCards, BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, List, NotebookTabs, LayoutGrid, Rows3, Wrench, CalendarCheck, Sparkles, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { WalletCards, BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, List, NotebookTabs, LayoutGrid, Rows3, Wrench, CalendarCheck, Brush, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { deskTime } from "@/lib/haven-today";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { Modal } from "@/components/ui/Modal";
@@ -689,7 +689,7 @@ export default function FrontOfficeRack({
           <button type="button" aria-haspopup="dialog" data-tone={lead.tone} onClick={() => openRoom(lead.room)}>
             <span className="rack-priority-room">
               {photo && photo !== failedPhoto && <Image src={photo} width={82} height={64} alt="" unoptimized={roomPhotoNeedsDirectUrl(photo)} onError={() => setFailedPhoto(photo)} />}
-              <small><Sparkles size={15} aria-hidden="true" /> {attentionCount} {attentionCount === 1 ? "arrival" : "arrivals"} due</small>
+              <small><CalendarCheck size={15} aria-hidden="true" /> {attentionCount} {attentionCount === 1 ? "arrival" : "arrivals"} due</small>
               <strong>Room {lead.room.number} · {arrivalDue.guest_name || arrivalDue.confirmation_number || "Arrival"}</strong>
             </span>
             <span><small>Condition now</small><strong>{lead.reason}</strong></span>
@@ -755,7 +755,7 @@ export default function FrontOfficeRack({
             {([
               ["all", "All rooms", rooms.length, BedDouble], ["available", "Ready", counts.available, DoorOpen],
               ["occupied", "Occupied", counts.occupied, Users], ["reserved", "Reserved", counts.reserved, CalendarCheck],
-              ["dirty", "Cleaning", counts.dirty, Sparkles], ["out_of_service", "Out of service", counts.out_of_service, Wrench],
+              ["dirty", "Cleaning", counts.dirty, Brush], ["out_of_service", "Out of service", counts.out_of_service, Wrench],
               ["attention", "Needs attention", roomAttention.length, AlertCircle],
             ] as const).map(([key, label, amount, Icon]) => <button key={key} type="button" data-kind={key}
               aria-pressed={statusFilter === key} onClick={() => setStatusFilter(statusFilter === key ? "all" : key)}>

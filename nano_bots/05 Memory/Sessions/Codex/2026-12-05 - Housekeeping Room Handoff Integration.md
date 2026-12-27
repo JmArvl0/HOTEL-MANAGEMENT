@@ -3,8 +3,8 @@
 The user clarified that the approved image was to be implemented in the
 prototype first. The local live Housekeeping changes described below were
 removed by targeted patches in this continuation. The live queue and role
-access are back to their previous state; the approved detail now lives only
-in `/prototypes/housekeeping` for review. The original record is retained as
+access are back to their previous state; the approved detail was kept in the
+now-retired development preview for review. The original record is retained as
 history, not as current implementation status.
 
 The user approved the Room Handoff detail image and asked to implement it in the system. The live Housekeeping queue now has a selectable room detail panel alongside the existing task groups. It shows the recorded room readiness, arrival date, turnover progress, responsible team, assignee, notes and available activity timestamps. The same component is visible to Housekeeping, Front Desk and Manager, the accounts that reach this live queue. Owner has a separate executive dashboard with its existing department risk summary; Maintenance keeps its current Rooms and work-order access. No new Housekeeping permission was granted.

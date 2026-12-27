@@ -1,0 +1,137 @@
+.haven-modal-portal .dialog.hk-task-form {
+  --care-pad: 26px;
+}
+.haven-modal-portal .dialog.hk-task-form .modal-content .modal-header {
+  padding: var(--care-pad) var(--care-pad) 16px;
+}
+.haven-modal-portal .dialog.hk-task-form .modal-content .modal-title {
+  font-size: 24px;
+  letter-spacing: -.035em;
+}
+.haven-modal-portal .dialog.hk-task-form .modal-content .modal-description {
+  margin-top: 7px;
+  white-space: pre-line;
+  line-height: 1.6;
+  font-size: 15px;
+}
+.hk-task-form .modal-description::first-line { font-weight: 570; }
+.haven-modal-portal .dialog.hk-task-form .modal-content .modal-body {
+  padding: 4px var(--care-pad) 20px;
+  scroll-padding-block: 14px;
+  min-height: 0;
+}
+.haven-modal-portal .dialog.hk-task-form .modal-body:has(.form-dialog:empty) { padding-block: 0; }
+.haven-modal-portal .hk-task-form .modal-content .form-dialog { gap: 17px; }
+.haven-modal-portal .hk-task-form .modal-content .form-field { gap: 6px; }
+.haven-modal-portal .hk-task-form .form-field:has(.checkbox-option) + .form-field:has(.checkbox-option) {
+  margin-top: -12px;
+}
+.haven-modal-portal .hk-task-form .modal-content .checkbox-option {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 46px;
+  padding: 10px 13px;
+  background: var(--modal-soft);
+  border: 1px solid transparent;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+.haven-modal-portal .dialog.hk-task-form .modal-content .form-field .checkbox-option span { color: var(--modal-ink); }
+.haven-modal-portal .hk-task-form .modal-content .checkbox-option input {
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  accent-color: var(--modal-ok);
+}
+.haven-modal-portal .hk-task-form .modal-content .checkbox-option:hover { border-color: var(--modal-control); }
+.haven-modal-portal .hk-task-form .modal-content .checkbox-option:has(:checked) { background: var(--modal-ok-soft); }
+.haven-modal-portal .dialog.hk-task-form .modal-content .form-field .form-label {
+  color: var(--modal-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+.haven-modal-portal .dialog.hk-task-form .modal-content .form-field .form-input {
+  color: var(--modal-ink);
+  background-color: var(--modal-soft);
+  color-scheme: var(--modal-scheme);
+  font-size: 16px;
+  padding: 11px 13px;
+  border-radius: 10px;
+}
+.haven-modal-portal .dialog.hk-task-form .form-input::placeholder { color: var(--modal-muted); }
+.haven-modal-portal .dialog.hk-task-form .modal-content .form-field :is(.form-error,.required) { color: var(--modal-bad); }
+.haven-modal-portal .hk-task-form .modal-content textarea.form-input { min-height: 70px; resize: vertical; }
+.haven-modal-portal .hk-task-form .modal-content .form-help {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--modal-muted);
+  line-height: 1.45;
+}
+.haven-modal-portal .hk-task-form .form-chips {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 7px;
+}
+.haven-modal-portal .hk-task-form .form-fieldset:has([name=to]) .form-chips {
+  grid-auto-flow: row;
+}
+.haven-modal-portal .hk-task-form .form-chip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  border-radius: 10px;
+  padding: 9px 7px;
+  font-size: 15px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.haven-modal-portal .hk-task-form .form-chip:has(:checked) {
+  color: var(--modal-info);
+  background: var(--modal-info-soft);
+  border-color: var(--modal-info);
+  font-weight: 620;
+}
+.haven-modal-portal .hk-task-form .form-chip input:checked + span::before { content: "✓ "; }
+.haven-modal-portal .dialog.hk-task-form .modal-content .modal-footer {
+  padding: 15px var(--care-pad) max(17px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--modal-line);
+}
+.haven-modal-portal .hk-task-form .modal-footer .form-actions .btn {
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 11px;
+  font-size: 15px;
+  font-weight: 590;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.haven-modal-portal .dialog.hk-task-form .form-actions {
+  --btn-primary-bg: #2454c6;
+  --btn-primary-fg: white;
+  --btn-primary-hover: #153f9e;
+  --btn-secondary-bg: var(--modal-paper);
+  --btn-secondary-fg: var(--modal-ink);
+  --btn-secondary-border: var(--modal-control);
+  --btn-secondary-hover-bg: var(--modal-soft);
+  --btn-secondary-hover-fg: var(--modal-ink);
+  --btn-secondary-hover-border: var(--modal-info);
+}
+@media(max-width: 700px) {
+  .haven-modal-portal .dialog.hk-task-form { --care-pad: 18px; }
+  .haven-modal-portal .dialog.hk-task-form .modal-content .modal-title { font-size: 22px; }
+  .haven-modal-portal .hk-task-form .modal-footer .form-actions {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    width: 100%;
+    gap: 9px;
+  }
+  .haven-modal-portal .hk-task-form .modal-footer .form-actions .btn { padding-inline: 12px; }
+}
+@media(max-width: 390px) {
+  .haven-modal-portal .hk-task-form .form-chip { font-size: 14px; padding-inline: 2px; }
+}

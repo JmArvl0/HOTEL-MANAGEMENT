@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowRight, BedDouble, Check, DoorOpen, Handshake, List, QrCode, Search, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowRight, BedDouble, Check, ChevronRight, Clock3, DoorOpen, Handshake, Layers, List, QrCode, Search, Brush, Wrench, type LucideIcon } from "lucide-react";
 import { finishedChecklist, roomChecklist } from "@/lib/room-checklist";
 import { queueTaskOrder, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
-import { SideTicket, SideRoom } from "@/components/ui/modal-parts";
+import { SideTicket } from "@/components/ui/modal-parts";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
@@ -23,8 +23,10 @@ import "@/components/catalog/haven-services.css";
 import "@/components/maintenance/haven-repairs.css";
 import "./housekeeping-home.css";
 
-const LOOK: Record<RoomLook, { text: string; icon: LucideIcon }> = {
-  dirty: { text: "Needs cleaning", icon: BedDouble }, cleaning: { text: "Being cleaned", icon: Sparkles }, inspect: { text: "Manager checks it", icon: Search },
+type RoomState = RoomLook | "unknown";
+const LOOK: Record<RoomState, { text: string; icon: LucideIcon }> = {
+  unknown: { text: "Status unavailable", icon: Search },
+  dirty: { text: "Needs cleaning", icon: BedDouble }, cleaning: { text: "Being cleaned", icon: Brush }, inspect: { text: "Manager checks it", icon: Search },
   ready: { text: "Ready", icon: Check }, held: { text: "With Maintenance", icon: Wrench }, guest: { text: "Guest staying", icon: DoorOpen },
 };
 const TONE = { overdue: "bad", attention: "warn", info: undefined } as const;
@@ -38,7 +40,8 @@ const isStay = (task: RecordItem) => task.task_type === "stayover_cleaning";
 const resting = (task: RecordItem) => task.dnd_active === true && isStay(task);
 const workable = (task: RecordItem) => task.task_type !== "inspection" && !task.maintenance_blocked && !resting(task);
 const jobText = (task: RecordItem, request?: RecordItem) => isRequest(task) ? String(request?.request ?? "Guest request") : isAwaitingInspection(task) ? "The Manager checks the room"
-  : task.task_type === "reclean" ? "Clean it again" : isStay(task) ? "Clean while the guest stays" : task.task_type === "checkout_cleaning" ? "Clean after checkout"
+  : task.task_type === "reclean" ? "Reclean" : isStay(task) ? "Stayover clean" : task.task_type === "checkout_cleaning" ? "Checkout clean"
+    : task.task_type === "maintenance_cleanup" ? "Repair cleanup"
     : String(task.task || task.task_type || "Room care").replaceAll("_", " ").replace(/^./, first => first.toUpperCase());
 const onHold = (task: RecordItem) => task.maintenance_blocked ? "Maintenance must finish the repair before this room can be released."
   : isAwaitingInspection(task) ? "It had a serious repair, so the Manager checks it before a guest stays."
@@ -55,7 +58,7 @@ async function post(url: string, body: Record<string, unknown>) {
 }
 
 /** Housekeeping's home: the one room to do now, then which rooms must be ready before a guest arrives. */
-export default function HousekeepingHome({ userId, staffName, onOpenTasks, onScan, onReport, onHandOver, onChanged, onLostStep }: {
+export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport, onHandOver, onChanged, onLostStep }: {
   userId: string; staffName?: string | null; onOpenTasks: (room?: string) => void; onScan: () => void;
   /** Reports a problem that is not in one of my rooms, such as the lobby. */
   onReport?: () => void;
@@ -132,7 +135,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
   // The rooms a guest is coming to today. The room record says how ready each one is.
   const byNumber = new Map(steps.rows.rooms.map(room => [String(room.number), room]));
   const taskFor = (number: string) => { const here = list.filter(task => roomOf(task) === number); return here.find(task => task.status === "in_progress") ?? here.filter(isOpen).sort(order)[0] ?? here.find(isAwaitingInspection); };
-  const lookOf = (number: string): RoomLook => { const room = byNumber.get(number); return room ? roomLook(room) : "dirty"; };
+  const lookOf = (number: string): RoomState => { const room = byNumber.get(number); return room ? roomLook(room) : "unknown"; };
   const who = (number: string) => { const look = lookOf(number), task = taskFor(number);
     if (look === "cleaning" && task?.status === "in_progress") return mine(task) ? "You are cleaning" : `${String(task.assigned_to ?? "Someone").split(" ")[0]} is cleaning`;
     if (look === "dirty" && task && isOpen(task)) return mine(task) ? "On your list" : task.assigned_user_id ? `With ${String(task.assigned_to ?? "a teammate").split(" ")[0]}` : "Nobody yet";
@@ -142,70 +145,99 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
   const nextSlot = slots.find(slot => slot.time && slot.list.some(item => lookOf(item.room) !== "ready"));
 
   const heading = useFollow(!tasks.data ? "" : current?.id ?? "clear");
-  const first = staffName?.trim().split(/\s+/)[0];
-  const title = (count?: ReactNode) => <header className="shift-top"><div><h1>{race.length ? `${ready} of ${race.length} arriving rooms ready` : !tasks.data || current ? "Your rooms today" : `All done${first ? `, ${first}` : ""}`}</h1>{count}</div>
+  const title = (count?: ReactNode) => <header className="shift-top"><div><h1>My shift</h1>{count}</div>
     <div className="shift-links"><button type="button" className="shift-btn" onClick={onScan}><QrCode size={17} aria-hidden />Scan QR</button><button type="button" className="shift-btn" onClick={() => onOpenTasks("")}><List size={17} aria-hidden />All tasks</button>{onReport && <button type="button" className="shift-btn" onClick={onReport}><Wrench size={17} aria-hidden />Report another place</button>}</div></header>;
   if (!tasks.data) return <div className="shift-kit hk-home">{title()}{tasks.failed
     ? <Stale text="Your rooms could not be loaded." retry={() => void reload()} /> : <div role="status" aria-label="Loading your rooms"><HavenSkeletonCard hasHeader /></div>}</div>;
 
   const finished = list.filter(task => mine(task) && task.status === "completed" && task.completed_at && hotelDay(new Date(String(task.completed_at))) === today).length;
-  const others = queue.filter(task => task !== current && mine(task)), later = comeBackLater(list.filter(mine));
-  const recleans = failedInspections(list, userId).filter(item => item.task !== current && !others.includes(item.task)), supplies = lowSupplies(inventory.data ?? NONE);
+  const later = comeBackLater(list.filter(mine));
+  const held = list.filter(task => mine(task) && task.maintenance_blocked && !later.includes(task) && (isOpen(task) || task.status === "in_progress"));
+  const managerChecks = failedInspections(list, userId);
+  const recleans = managerChecks.filter(item => item.task !== current && item.task !== next && !held.includes(item.task)), supplies = lowSupplies(inventory.data ?? NONE);
+  const others = line.slice(2).filter(task => !recleans.some(item => item.task === task));
   const opened = sheet && list.find(task => task.id === sheet.id), action = current && main(current), reasons = current ? reasonsOf(current) : [];
   const cleaning = current?.status === "in_progress" && !isRequest(current), draft = current ? checks[current.id] ?? {} : {}, ticked = roomChecklist.filter(item => draft[item.key]).length;
   const failed = (["tasks", "rooms", "arrivals", "requests", "inventory"] as const).filter(name => feeds[name].failed).map(name => ({ tasks: "your rooms", rooms: "room status", arrivals: "arrivals", requests: "guest requests", inventory: "supplies" })[name]);
-  const floors = [...new Set(steps.rows.rooms.filter(room => room.administratively_active !== false).map(room => Number(room.floor)))].sort((a, b) => b - a);
+  const activeRooms = steps.rows.rooms.filter(room => room.administratively_active !== false);
+  const floorOf = (room: RecordItem) => room.floor != null && String(room.floor).trim() ? String(room.floor) : "Unlisted";
+  const floors = [...new Set(activeRooms.map(floorOf))].sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 
   const roomButton = (number: string, className?: string) => { const look = lookOf(number), Icon = LOOK[look].icon, task = taskFor(number), text = who(number);
-    const inside = className ? <><Icon size={18} aria-hidden /><b>{number}</b><small>{text}</small></> : <><Icon size={15} aria-hidden /><b>{number}</b></>;
+    const inside = className ? <><Icon size={18} aria-hidden /><b>Room {number}</b><small>{text}</small></> : <><Icon size={15} aria-hidden /><b>{number}</b></>;
     return task ? <button type="button" className={className} data-look={look} data-mine={className && mine(task) && (look === "cleaning" || look === "dirty") || undefined} aria-label={`Room ${number}: ${text}`} onClick={() => setSheet({ kind: "room", id: task.id })}>{inside}</button>
       : <span className={className} data-look={look}>{inside}{!className && <span className="sr-only">, {text}</span>}</span>; };
 
+  const nextButton = (task: RecordItem) => <button key={task.id} type="button" className="hk-home-next" aria-label={`Open ${place(task)} · ${jobText(task, requestFor(task))}`}
+    onClick={() => setSheet({ kind: "room", id: task.id })}>
+    <span><b>{place(task)}</b><small>{jobText(task, requestFor(task))}</small>
+      {task.task_type === "reclean" && <small>{managerChecks.find(item => item.task === task)?.reason}</small>}</span>
+    <span>{!task.assigned_user_id ? "Unassigned" : task.status === "in_progress" ? "In progress" : task.priority === "urgent" ? "Urgent" : "Assigned to you"}
+      {task.next_arrival === today && timeOf(task.next_arrival_time) && <small>Arrival {clockText(timeOf(task.next_arrival_time)!, now)}</small>}
+      {isRequest(task) && homeTime(requestFor(task)?.due_at, now) && <small>Due {homeTime(requestFor(task)?.due_at, now)}</small>}</span>
+    <ChevronRight size={18} aria-hidden />
+  </button>;
+
   return <div className="shift-kit hk-home">
-    {title(<p>{nextSlot && <><b>Next guest {clockText(nextSlot.time!, now)}</b>, {untilText(nextSlot.time!, now)}. </>}You finished {finished} today</p>)}
-    {race.length > 0 && <ol className="hk-home-track" aria-hidden="true">{race.map(item => <li key={item.room} data-look={lookOf(item.room)} />)}</ol>}
+    {title(<p>{finished} finished today{nextSlot && <> · <b>Next guest {clockText(nextSlot.time!, now)}</b>, {untilText(nextSlot.time!, now)}</>}</p>)}
     {failed.length > 0 && <Stale text={`Could not refresh ${failed.join(", ")}.`} retry={() => { void reload(); void inventory.reload(); }} />}
 
+    <div className="hk-home-grid"><div className="shift-side">
     <section className="shift-now" aria-label="Do this now" data-clear={!current || undefined}>
       {current && action ? <div className="shift-now-body" key={current.id}>
-        <div className="shift-plate"><b>{current.room_number ? roomOf(current) : <BedDouble size={38} aria-hidden />}</b><small>{current.room_floor != null ? `Floor ${current.room_floor}` : "Room"}</small></div>
-        <div><h2 ref={heading} tabIndex={-1}>{jobText(current, requestFor(current))}</h2><p className="shift-why" data-tone={TONE[reasons[0].tone]}>{reasons[0].text}</p>
-          <p className="shift-sub">{[current.room_type, ...reasons.slice(1).map(reason => reason.text)].filter(Boolean).join(". ")}</p></div>
-        {cleaning && <Checks legend={ticked === roomChecklist.length ? "All four checked" : `Tick as you go, ${ticked} of ${roomChecklist.length}`} disabled={steps.busy} draft={draft} onCheck={(key, on) => check(current, key, on)} />}
+        <div className="hk-home-lead">
+          <div className="hk-home-label">{current.status === "in_progress" ? "In progress" : mine(current) ? "Assigned to you" : "Available to claim"}</div>
+          <h2 ref={heading} tabIndex={-1}>{current.room_number ? <>Room <b>{roomOf(current)}</b></> : "Room care"}</h2>
+          <p>{[current.room_type, current.room_floor != null && `Floor ${current.room_floor}`].filter(Boolean).join(" · ")}</p>
+          <button type="button" className="hk-home-open" onClick={() => setSheet({ kind: "room", id: current.id })}>Room details <ChevronRight size={16} aria-hidden /></button>
+        </div>
+        <div className="hk-home-job"><h3>{jobText(current, requestFor(current))}</h3>
+          {reasons.filter(reason => !["Already started", "Next in your assigned work"].includes(reason.text)).map(reason =>
+            <p key={reason.text} className="hk-home-reason" data-tone={TONE[reason.tone]}>{reason.text}</p>)}
+        </div>
+        {cleaning && <Checks legend={`Cleaning checklist · ${ticked} of ${roomChecklist.length}`} disabled={steps.busy} draft={draft} onCheck={(key, on) => check(current, key, on)} />}
         <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={action.run}>{steps.busy ? "Saving…" : action.text}{current.status === "in_progress" ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
           <button type="button" className="shift-more" onClick={() => setSheet({ kind: "report", id: current.id })}><Wrench size={17} aria-hidden />Report a problem</button>
           {(isStay(current) || isRequest(current)) && current.status === "in_progress" && mine(current) && <button type="button" className="shift-more" onClick={() => setSheet({ kind: "defer", id: current.id })}>Do later</button>}
           {canHandOver(current) && <button type="button" className="shift-more" onClick={() => void handOver(current)}><Handshake size={17} aria-hidden />Hand over</button>}</div>
-        {next && <p className="hk-home-next shift-wide">Then <b>{place(next).toLowerCase()}</b>, {jobText(next, requestFor(next)).toLowerCase()}{next.next_arrival === today && timeOf(next.next_arrival_time) && `, guest at ${clockText(timeOf(next.next_arrival_time)!, now)}`}</p>}
       </div> : <div className="shift-now-body"><div className="shift-plate"><Check size={52} strokeWidth={2.6} aria-hidden /></div><div><h2 ref={heading} tabIndex={-1}>Nothing left for you right now</h2><p className="shift-sub">{later.length ? `${place(later[0])} still asks not to be disturbed. New rooms will show here first.` : "New rooms will show here first."}</p></div></div>}
       <DoneMoment moment={steps.moment} />
     </section>
     <ShiftNote steps={steps} />
-
-    <div className="shift-cols">
+    {next && <section className="shift-panel hk-home-up" aria-label="Up next"><h2>Up next</h2>{nextButton(next)}
+      {others.length > 0 && <details><summary>More tasks ({others.length})</summary>{others.map(nextButton)}</details>}</section>}
+    </div>
+      <div className="shift-side">
       <section className="shift-panel" aria-label="Rooms today">
-        <header className="hk-home-head"><div><h2>{view === "time" ? "Ready before the guest" : "The hotel by floor"}</h2><p>{view === "time" ? "Rooms with a guest arriving today" : "Tap a room with work to open it"}</p></div>
-          <div className="hk-home-switch" role="group" aria-label="Show rooms">{([["time", "By time"], ["floor", "By floor"]] as const).map(([key, text]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)}>{text}</button>)}</div></header>
+        <header className="hk-home-head"><div><h2>{view === "time" ? "Today’s arrivals" : "Rooms by floor"}</h2>
+          {race.length > 0 && <p>{ready} of {race.length} arriving rooms ready</p>}</div>
+          <div className="hk-home-switch" role="group" aria-label="Show rooms">
+            <button type="button" aria-pressed={view === "time"} onClick={() => setView("time")}><Clock3 size={16} aria-hidden />By time</button>
+            <button type="button" aria-pressed={view === "floor"} onClick={() => setView("floor")}><Layers size={16} aria-hidden />By floor</button>
+          </div></header>
         {!rooms.data || view === "time" && !arrivals.data ? <p className="hk-home-empty" role="status">{rooms.failed || arrivals.failed ? "Not available right now. Try again above." : "Loading rooms…"}</p>
           : view === "time" ? <>{slots.length ? <ol className="hk-home-slots">{slots.map(slot => { const left = slot.list.filter(item => lookOf(item.room) !== "ready").length;
             return <li key={slot.time ?? "none"} data-clear={!left || undefined}><div><strong>{slot.time ? clockText(slot.time, now) : "Any time"}</strong><small>{!left ? "All ready" : slot.time ? untilText(slot.time, now) : "No time given"}</small></div><ul>{slot.list.map(item => <li key={item.room}>{roomButton(item.room, "hk-home-chip")}</li>)}</ul></li>; })}</ol> : <p className="hk-home-empty">No assigned room has a guest arriving today.</p>}
             {arrivals.data!.withoutRoom > 0 && <p className="hk-home-empty">{arrivals.data!.withoutRoom} more {arrivals.data!.withoutRoom === 1 ? "arrival has" : "arrivals have"} no room yet. Front Desk chooses it.</p>}</>
-          : <><ol className="hk-home-floors">{floors.map(floor => { const here = steps.rows.rooms.filter(room => Number(room.floor) === floor && room.administratively_active !== false).map(room => String(room.number)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+          : <><ol className="hk-home-floors">{floors.map(floor => { const here = activeRooms.filter(room => floorOf(room) === floor).map(room => String(room.number)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
             const left = here.filter(number => !["ready", "guest"].includes(lookOf(number))).length;
             return <li key={floor}><div><strong>Floor {floor}</strong><small>{left ? `${left} not ready` : "Clear"}</small></div><ul>{here.map(number => <li key={number}>{roomButton(number)}</li>)}</ul></li>; })}</ol>
-            <ul className="hk-home-key" aria-label="Colors">{(Object.keys(LOOK) as RoomLook[]).map(key => <li key={key} data-look={key}>{LOOK[key].text}</li>)}</ul></>}
+            <ul className="hk-home-key" aria-label="Room status">{(Object.keys(LOOK) as RoomState[]).filter(key => activeRooms.some(room => roomLook(room) === key)).map(key => {
+              const Icon = LOOK[key].icon;
+              return <li key={key} data-look={key}><Icon size={16} aria-hidden />{LOOK[key].text}</li>;
+            })}</ul></>}
       </section>
-      <div className="shift-side">
-        {others.length > 0 && <Panel title="Also on your list"><ul className="shift-lines">{others.map(task => <li key={task.id}><div><strong>{place(task)}, {jobText(task, requestFor(task)).toLowerCase()}</strong><small data-tone={TONE[reasonsOf(task)[0].tone]}>{reasonsOf(task)[0].text}</small></div><button type="button" className="shift-btn" onClick={() => setSheet({ kind: "room", id: task.id })} aria-label={`Open ${place(task).toLowerCase()}`}>Open</button></li>)}</ul></Panel>}
-        {(later.length > 0 || recleans.length > 0) && <Panel title="Keep in mind"><ul className="shift-lines">
+        {(later.length > 0 || held.length > 0 || recleans.length > 0) && <Panel title="Holds and recleans"><ul className="shift-lines">
+          {held.map(task => <li key={task.id}><div><strong>{place(task)} · Repair hold</strong><small>{onHold(task)}</small></div>
+            <button type="button" className="shift-btn" onClick={() => setSheet({ kind: "room", id: task.id })}>Details</button></li>)}
           {recleans.map(({ task, reason, mine: own }) => <li key={task.id}><div><strong>{place(task)} needs another clean</strong><small>{reason}. {own ? "It is on your list" : "Nobody has it yet"}</small></div><button type="button" className="shift-btn" onClick={() => setSheet({ kind: "room", id: task.id })} aria-label={`Open ${place(task).toLowerCase()}`}>Open</button></li>)}
-          {later.map(task => <li key={task.id}><div><strong>{place(task)}, come back later</strong><small>{reasonsOf(task)[0].text}</small></div></li>)}</ul></Panel>}
+          {later.map(task => <li key={task.id}><div><strong>{place(task)}</strong><small>{reasonsOf(task)[0].text}</small></div><button type="button" className="shift-btn" onClick={() => setSheet({ kind: "room", id: task.id })}>Details</button></li>)}</ul></Panel>}
         {supplies.length > 0 && <Panel title="Running low"><ul className="shift-lines">{supplies.slice(0, SUPPLY_LIMIT).map(item => <li key={item.id}><div><strong>{String(item.name)}</strong></div><b data-tone={Number(item.quantity) <= 0 ? "bad" : "warn"}>{Number(item.quantity) <= 0 ? "Out of stock" : `${Number(item.quantity)} ${String(item.unit ?? "")} left`}</b></li>)}
           {supplies.length > SUPPLY_LIMIT && <li><small>{supplies.length - SUPPLY_LIMIT} more in Hotel Supplies</small></li>}</ul></Panel>}
       </div>
     </div>
 
-    {opened && sheet.kind === "room" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={place(opened)} description={[opened.room_floor != null && `Floor ${opened.room_floor}`, opened.room_type].filter(Boolean).join(", ")} aside={opened.room_number ? <><h3>The room now</h3><SideRoom top="Room" room={roomOf(opened)} line={opened.room_type ? String(opened.room_type) : undefined} status={who(roomOf(opened))} /></> : undefined} className="staff-task-dialog hk-home-dialog"
+    {opened && sheet.kind === "room" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={place(opened)} description={[opened.room_floor != null && `Floor ${opened.room_floor}`, opened.room_type].filter(Boolean).join(", ")} className="staff-task-dialog hk-home-dialog"
       footer={<div className="staff-task-actions">{main(opened) ? <button type="button" className="btn btn-accent" disabled={steps.busy} onClick={main(opened)!.run}>{main(opened)!.text}</button> : <button type="button" className="btn btn-soft" onClick={() => setSheet(null)}>Close</button>}</div>}>
       <div className="shift-form"><dl className="hk-home-facts"><div><dt>Now</dt><dd>{isRequest(opened) ? opened.status === "in_progress" ? "Started" : "Not started" : who(roomOf(opened))}</dd></div><div><dt>Job</dt><dd>{jobText(opened, requestFor(opened))}</dd></div>
         {opened.assigned_user_id && <div><dt>{opened.status === "completed" ? "Cleaned by" : "Assigned to"}</dt><dd>{mine(opened) ? "You" : String(opened.assigned_to ?? "A teammate")}</dd></div>}
@@ -214,7 +246,7 @@ export default function HousekeepingHome({ userId, staffName, onOpenTasks, onSca
         <div className="hk-home-links"><button type="button" className="hk-home-link" onClick={() => setSheet({ kind: "report", id: opened.id })}><Wrench size={16} aria-hidden />Report a problem in this room</button>
           {canHandOver(opened) && <button type="button" className="hk-home-link" onClick={() => void handOver(opened)}><Handshake size={16} aria-hidden />Hand over to a teammate</button>}
           <button type="button" className="hk-home-link" onClick={() => onOpenTasks(roomOf(opened))}><List size={16} aria-hidden />Open in Tasks</button></div></div></Modal>}
-    {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={`Finish ${place(opened).toLowerCase()}`} aside={opened.room_number ? <><h3>The room after this</h3><SideRoom top="Room" room={roomOf(opened)} line={opened.room_type ? String(opened.room_type) : undefined} status={checked(opened) ? "Cleaned" : "Not finished"} tone={checked(opened) ? "ok" : "warn"} /></> : undefined} className="staff-task-dialog hk-home-dialog"
+    {opened && sheet.kind === "finish" && <Modal isOpen onClose={() => setSheet(null)} confirmDiscard={false} title={`Finish ${place(opened).toLowerCase()}`} className="staff-task-dialog hk-home-dialog"
       footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={!checked(opened)} onClick={() => setSheet({ kind: "damage", id: opened.id })}>Yes, report it</button><button type="button" className="btn btn-accent" disabled={!checked(opened)} onClick={() => finish(opened)}>No damage, finish</button></div>}>
       <div className="shift-form hk-home-finish"><Checks legend={checked(opened) ? "All four checked" : "Tick every item first"} draft={checks[opened.id] ?? {}} onCheck={(key, on) => check(opened, key, on)} />
         <p role="status">{checked(opened) ? "Did you find any damage in the room?" : "Then say if you found any damage."}</p></div></Modal>}
@@ -263,12 +295,14 @@ function NoteSheet({ kind, room, onClose, onSave }: { kind: keyof typeof ASK; ro
     aside={<>
       <h3>{kind === "defer" ? "What the team will see" : "What Maintenance will see"}</h3>
       <SideTicket to={kind === "defer" ? "Housekeeping" : "Maintenance"} level={kind === "defer" ? "Later" : LEVEL_WORD[level]} tone={kind === "defer" || level === "high" ? "warn" : level === "urgent" ? "bad" : "ok"} text={text.trim()} empty="Your note shows here" from={room} />
-      {kind !== "defer" && <p data-tone={level === "normal" ? undefined : "warn"}>{level === "normal" ? "The room is not blocked." : "The room is blocked until Maintenance fixes or checks it."}</p>}
     </>}
     footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="hk-home-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : ask.save}</button></div>}>
     <form id="hk-home-form" className="hs-form hr-form shift-form" noValidate onSubmit={event => void submit(event)}>
       <label className="hs-field">{ask.label}<textarea id="hk-home-note" rows={3} maxLength={ask.max} placeholder={ask.hint} value={text} disabled={busy} aria-invalid={tried && bad || undefined} aria-describedby="hk-home-note-error" onChange={event => setText(event.target.value)} />{tried && bad && <span id="hk-home-note-error" role="alert">Write a short note first.</span>}</label>
       {kind !== "defer" && <>{pick("What kind?", [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air conditioning", "Aircon"], ["General", "Something else"]], area, setArea)}{pick("How soon?", [["normal", "Normal"], ["high", "Soon"], ["urgent", "Right away"]], level, setLevel)}</>}
+      {kind !== "defer" && <p role="status" className={level !== "normal" ? "hk-home-hold" : undefined}>
+        {level === "normal" ? "This report won’t block the room." : "Blocks this room until Maintenance checks or repairs it."}
+      </p>}
       {error && <p className="hs-note hr-error" role="alert">{error}</p>}
     </form></Modal>;
 }

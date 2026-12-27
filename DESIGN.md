@@ -4,6 +4,10 @@ The source-of-truth reference for the shipped UI. **Do not apply
 `design-system/haven-hotel/MASTER.md`** — it is superseded (see `DESIGN-STATUS.md` F2).
 This doc and `app/ui-primitives.css` are the current system.
 
+**Icons.** Reserve sparkles for AI features. Use a brush for cleaning and turnover,
+a check for clean rooms, and a calendar for arrivals and booking. Pair status
+icons with text so staff can read the state without relying on color.
+
 **Forecast Accuracy.** Each Predictive Insights tab starts with the result for the
 selected task. The room outlook gives the booked room count and expected occupancy
 for tomorrow, with exact daily figures available below the chart. Forecast Accuracy
@@ -782,14 +786,15 @@ buttons with a distinct pressed state. Guest Requests has its own filters
 and read-only summary. Other overview and reporting components retain
 their existing layout.
 
-**Housekeeping live workspace (2026-12-20, local).** Front Desk, Manager, Owner
-and Housekeeping share the staff Inbox and phone Focus layout. The shift cards
-filter high-priority work, arrivals due today, active cleaning and inspections.
-Keep personal work first for workers. Show assignment, arrival, holds and actions
-in one handoff. Room checks are drafts until the existing completion form is
-confirmed. Preserve assignment suggestions, workforce details and Guest Requests
-navigation. Keep completed-today work below active work, with its own filter.
-Older completed history remains in the room record.
+**Housekeeping (2026-12-28).** Split opens a short task list beside the room
+handoff. Floors groups rooms by their saved floor and opens details on demand.
+Focus is the phone default with one room, a task picker and a short Up next
+list. Keep all three layouts switchable and preserve the selected task and
+checklist draft. Show the room, one status with an icon, arrival, attendant
+and next permitted action first. Put times and secondary facts in activity.
+Keep high-priority, arrival, active work and inspection filters, suggestions,
+workforce details and Guest Requests accessible. Owner uses the same layouts
+for read-only oversight. Show older work under Room Details → Housekeeping.
 
 `ModuleSummaryCards` (`components/manager/module-summary-cards.tsx`, styled by the
 `.mod-kpis` / `.mod-kpi` block in `app/staff-theme.css` — dark and `.theme-light`

@@ -248,16 +248,26 @@ function HousekeepingPanel({ detail, shown, onShowMore }: { detail: RoomDetail; 
     <div id="room-panel-housekeeping" role="tabpanel" aria-labelledby="room-tab-housekeeping">
       {detail.tasks.length === 0 ? <div className="empty"><h3>No housekeeping history</h3><p>No room-care tasks have been recorded for this room.</p></div> :
         <section className="room-detail-section">
-          {detail.tasks.slice(0, shown).map((task) => <div className="room-detail-row" key={String(task.id)}>
-            <div>
-              <b>{label(task.task_type)}</b>
-              <small>{label(task.task)}</small>
-              <small>{label(task.assigned_to)}{task.started_at ? ` · started ${when(task.started_at)}` : ""}{task.completed_at ? ` · completed ${when(task.completed_at)}${task.completed_by_name ? ` by ${label(task.completed_by_name)}` : ""}` : ""}</small>
-              {task.deferred_reason ? <small>Deferred: {label(task.deferred_reason)}</small> : null}
-              {task.inspection_status && task.inspection_status !== "not_required" ? <small>Inspection {label(task.inspection_status)}{task.inspected_by_name ? ` by ${label(task.inspected_by_name)}` : ""}</small> : null}
-            </div>
-            <div className="room-detail-row-side"><StatusBadge status={String(task.priority)} label={label(task.priority)} /><StatusBadge status={String(task.status)} label={label(task.status)} /></div>
-          </div>)}
+          {detail.tasks.slice(0, shown).map(task => {
+            const inspection = task.inspection_status && !["none", "not_required"].includes(String(task.inspection_status));
+            const name = sentence(task.task_type || task.task || "Room care");
+            const description = label(task.task).trim();
+            return <article className="room-detail-row room-care-record" key={String(task.id)}>
+              <div>
+                <b>{name}</b>
+                {description && description.toLowerCase() !== name.toLowerCase() && <small>{description}</small>}
+                <small>{task.assigned_to ? label(task.assigned_to) : "Unassigned"}{task.priority ? " · " + label(task.priority) + " priority" : ""}</small>
+                {!!task.deferred_reason && <small>Deferred · {label(task.deferred_reason)}</small>}
+                {!!inspection && <small>Inspection {label(task.inspection_status)}{task.inspected_by_name ? " by " + label(task.inspected_by_name) : ""}</small>}
+                {!!(task.started_at || task.completed_at) && <details>
+                  <summary>Activity</summary>
+                  {!!task.started_at && <small>Started · {when(task.started_at)}</small>}
+                  {!!task.completed_at && <small>Completed · {when(task.completed_at)}{task.completed_by_name ? " by " + label(task.completed_by_name) : ""}</small>}
+                </details>}
+              </div>
+              <StatusBadge status={String(task.status)} label={sentence(task.status)} />
+            </article>;
+          })}
           {detail.tasks.length > shown && <button className="room-detail-more" onClick={onShowMore}>Show more ({detail.tasks.length - shown} remaining)</button>}
         </section>}
     </div>

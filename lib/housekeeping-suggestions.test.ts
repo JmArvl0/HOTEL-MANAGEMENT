@@ -85,7 +85,7 @@ describe("advisory surface contracts", () => {
   it("the queue panel labels the plan as a suggestion and never assigns on its own", () => {
     const panel = read("components/manager/housekeeping-queue-panel.tsx");
     expect(panel).toContain("Suggested assignments");
-    expect(panel).toContain("nothing is assigned automatically");
+    expect(panel).toMatch(/nothing is assigned automatically/i);
     expect(panel).toMatch(/applySuggestion\?\.\(suggestion\)|applySuggestion\(suggestion\)/);
     // Applying routes through the audited assign endpoint — no direct write here.
     const dashboard = managerDashboardSource();
@@ -98,7 +98,8 @@ describe("advisory surface contracts", () => {
     expect(dashboard).toContain("const self = user.role === \"housekeeping\"");
     expect(dashboard).toMatch(/assignedUserId: suggestion\.staffId/);
     const panel = read("components/manager/housekeeping-queue-panel.tsx");
-    expect(panel).toContain("Suggestion only — coordinate via Prioritize");
+    expect(panel).toContain("props.coordinate(item)");
+    expect(panel).toContain("const canApplySuggestion = canHousekeep || role === \"owner\"");
     expect(panel).toContain("\"Assign to me\"");
   });
 });

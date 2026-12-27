@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Housekeeping Split and icons (2026-12-28)
+
+[[2026-12-28 - Housekeeping Prototype Study]] now includes implementation.
+Split, Floors and phone Focus share task selection. The shift home, dialogs,
+room history and read-only Owner reviews are updated. Reserve sparkles for AI
+across Haven. Prototypes and temporary review screenshots removed.
+Offline Edge and axe used sample data. The isolated branch based on main
+passed typecheck, scoped lint, all 4,769 tests and production build.
+Vercel Git deployment for main is disabled. No deployment requested.
+
 ## Check-in and Check-out Split (2026-12-27)
 
 [[2026-12-27 - Check-in and Check-out Split]] covers the searchable queue,
@@ -861,7 +871,7 @@ Housekeeping work.
 ## Housekeeping Room Handoff prototype review (2026-12-05)
 
 The user clarified that the approved Room Handoff image must appear in the
-prototype before any live integration. `/prototypes/housekeeping` now opens
+prototype before any live integration. The retired preview opened
 Room 205's redesigned detail: inspection decision, sample arrival watch,
 four-step turnover progress, team and assignee, notes, activity timeline, and
 inspection actions. It stays a local sample across the five account previews.
@@ -893,7 +903,7 @@ Housekeeping prototype work.
 ## Housekeeping readiness preview (2026-12-05)
 
 The user chose cross-team room readiness as the Housekeeping prototype focus.
-The development-only `/prototypes/housekeeping` route demonstrates one sample
+The retired development preview demonstrated one sample
 room state across Housekeeping, Front Desk, Manager, Maintenance and Owner,
 with role-specific actions and handoff guidance. The user-requested detail
 refinement makes readiness, arrival timing, ownership and service notes easier

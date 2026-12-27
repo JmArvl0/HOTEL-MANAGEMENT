@@ -49,8 +49,9 @@ describe("housekeeping queue grouping", () => {
 });
 
 describe("housekeeping queue surface", () => {
-  it("shows the priority Inbox with group filters", () => {
-    expect(panel).toContain("<StaffInbox");
+  it("shows the shared room care views with priority filters", () => {
+    expect(panel).toContain("<CareTasks");
+    expect(panel).toContain("<CareSwitch");
     expect(panel).not.toContain("<table");
     for (const group of ["Needs attention", "My tasks", "Inspections", "Maintenance holds", "Completed today"]) expect(panel).toContain(group);
   });
@@ -64,8 +65,8 @@ describe("housekeeping queue surface", () => {
     expect(panel).toContain('housekeepingAction(item, "start")');
     expect(panel).toContain('housekeepingAction(item, "inspect", "passed")');
     expect(panel).toContain('housekeepingAction(item, "inspect", "failed")');
-    expect(dashboard).toContain('defaultValue: typeof choice === "string" ? choice : ""');
-    expect(dashboard).toContain('typeof choice === "object" && Boolean(choice[key])');
+    expect(dashboard).toContain('inspectRoomForm(item, typeof choice === "string" ? choice : undefined)');
+    expect(dashboard).toContain('completeTaskForm(item, typeof choice === "object" ? choice : undefined)');
   });
   it("keeps role authority: housekeeping acts, manager prioritizes, front desk views", () => {
     expect(panel).toContain("View only");

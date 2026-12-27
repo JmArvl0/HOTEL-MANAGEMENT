@@ -321,7 +321,7 @@ describe("HousekeepingQueuePanel workspace", () => {
     const cards = Array.from(queueSummary().querySelectorAll("button")).map((card) => card.querySelector("b")?.textContent);
     expect(cards).toEqual(["0", "0", "0", "1"]);
     expect(within(screen.getByRole("region", { name: "Room care queue" })).getByText(/Showing 1 of 1 task/)).toBeTruthy();
-    expect(screen.getByText(/Summary counts cover all loaded tasks/)).toBeTruthy();
+    expect(screen.getByText("1 of 2 tasks")).toBeTruthy();
   });
 
   it("uses only active tasks in the arrivals and priority filters", () => {
@@ -398,5 +398,51 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(action).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Complete cleaning" }));
     expect(action).toHaveBeenCalledWith(items[0], "complete", { bathroom: true });
+  });
+});
+
+describe("Room care layouts", () => {
+  it("keeps the selected room and its own checks through Floors, Focus and Split", () => {
+    renderPanel([
+      task({ id:"a", room_number:"101", status:"in_progress", room_floor:null }),
+      task({ id:"b", room_number:"214", status:"in_progress", room_floor:2 }),
+    ]);
+    const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+    expect(screen.getByRole("button", { name:"Split", pressed:true })).toBeTruthy();
+    press(/Room 214/);
+    fireEvent.click(screen.getAllByRole("checkbox")[0]);
+    press("Floors");
+    expect(screen.getByText("No floor set")).toBeTruthy();
+    expect(screen.getByText("Floor 2")).toBeTruthy();
+    press(/Room 101/);
+    expect((within(screen.getByRole("dialog")).getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(false);
+    fireEvent.keyDown(document, { key:"Escape" });
+    press(/Room 214/);
+    expect((within(screen.getByRole("dialog")).getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true);
+    fireEvent.keyDown(document, { key:"Escape" });
+    press("Focus");
+    expect(screen.getByRole("heading", { name:"Room 214" })).toBeTruthy();
+    press("Split");
+    expect((screen.getAllByRole("checkbox")[0] as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("opens Focus on phones, with the same room available in the Split sheet", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches:true, addEventListener:noop, removeEventListener:noop }));
+    try {
+      renderPanel([task()]);
+      expect(screen.getByRole("button", { name:"Focus", pressed:true })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name:"Split" }));
+      fireEvent.click(screen.getByRole("button", { name:/Room 101/ }));
+      expect(within(screen.getByRole("dialog")).getByRole("button", { name:"Start cleaning" })).toBeTruthy();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("keeps a manager from inspecting an occupied room in Floors", () => {
+    renderPanel([task({ room_status:"occupied", status:"completed", inspection_status:"pending" })], "manager");
+    fireEvent.click(screen.getByRole("button", { name:"Floors" }));
+    fireEvent.click(screen.getByRole("button", { name:/Room 101/ }));
+    const detail = within(screen.getByRole("dialog"));
+    expect(detail.getByText(/Wait until the room is vacant/)).toBeTruthy();
+    expect(detail.queryByRole("button", { name:/Pass inspection|Fail \/ reclean/ })).toBeNull();
   });
 });

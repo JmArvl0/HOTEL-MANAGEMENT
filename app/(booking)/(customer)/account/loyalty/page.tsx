@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { CalendarPlus } from "lucide-react";
 import LoyaltyCardPanel from "@/components/customer/loyalty-card-panel";
 import { requireCustomerSession } from "@/lib/customer-auth";
 
@@ -15,7 +15,7 @@ export default async function LoyaltyPage() {
           <p>See what your points are worth, and where they came from.</p>
         </div>
         <Link href="/account/find-room" className="btn btn-accent customer-rewards-cta">
-          <Sparkles size={14} aria-hidden="true" />
+          <CalendarPlus size={14} aria-hidden="true" />
           <span>Book a stay</span>
         </Link>
       </section>

@@ -253,13 +253,13 @@ body:has(.savebar) .demo { display: none; }
 <div id="toast" role="status"></div>
 <div class="demo" role="group" aria-label="Sample data"><span id="demo"></span></div>
 <script>const I = n => `<svg aria-hidden="true"><use href="#i-${n}"/></svg>`, P = new URLSearchParams(location.search);
-const D = { housekeeping: ["Housekeeping", "sparkles", "active"], front_desk: ["Front Desk", "concierge-bell", "pending"], maintenance: ["Maintenance", "wrench", "recovery"] };
+const D = { housekeeping: ["Housekeeping", "bed-double", "active"], front_desk: ["Front Desk", "concierge-bell", "pending"], maintenance: ["Maintenance", "wrench", "recovery"] };
 const STOCK = { towel: ["Bath towels", 84], pillow: ["Pillows", 26], kit: ["Toiletry kits", 140], crib: ["Baby cribs", 0], blanket: ["Blankets", 31] };
-const FIXED = [["High floor / quiet room", "building-2"], ["Early check-in", "clock"], ["Celebration arrangement", "sparkles"]];
+const FIXED = [["High floor / quiet room", "building-2"], ["Early check-in", "clock"], ["Celebration arrangement", "concierge-bell"]];
 const T = (id, name, dept, icon, asks, more) => ({ id, name, dept, icon, asks, on: true, item: "", book: false, ...more });
 const base = () => [T("blankets", "Extra blankets", "housekeeping", "layers", 0, { isNew: true }), T("towels", "Extra towels", "housekeeping", "layers", 42, { item: "towel", book: true }), T("pillows", "Extra pillows", "housekeeping", "bed", 27, { item: "pillow", book: true }), T("kits", "Toiletries", "housekeeping", "droplets", 31, { item: "kit" }),
-  T("crib", "Baby crib", "housekeeping", "baby", 6, { item: "crib", book: true }), T("clean", "Housekeeping request", "housekeeping", "sparkles", 38), T("fix", "Maintenance concern", "maintenance", "wrench", 19), T("assist", "Room assistance", "front_desk", "concierge-bell", 11), T("change", "Room change request", "front_desk", "door-open", 4),
-  T("extend", "Stay extension request", "front_desk", "calendar-plus", 9), T("late", "Late check-out request", "front_desk", "clock", 23), T("general", "General hotel assistance", "front_desk", "concierge-bell", 8, { on: false }), T("shoe", "Shoe cleaning", "housekeeping", "sparkles", 0, { on: false })];
+  T("crib", "Baby crib", "housekeeping", "baby", 6, { item: "crib", book: true }), T("clean", "Housekeeping request", "housekeeping", "bed-double", 38), T("fix", "Maintenance concern", "maintenance", "wrench", 19), T("assist", "Room assistance", "front_desk", "concierge-bell", 11), T("change", "Room change request", "front_desk", "door-open", 4),
+  T("extend", "Stay extension request", "front_desk", "calendar-plus", 9), T("late", "Late check-out request", "front_desk", "clock", 23), T("general", "General hotel assistance", "front_desk", "concierge-bell", 8, { on: false }), T("shoe", "Shoe cleaning", "housekeeping", "bed-double", 0, { on: false })];
 const clean = () => { const l = base(); const b = l.shift(); b.isNew = false; l.splice(4, 0, b); l.find(t => t.id === "crib").book = false; return l; };
 let option = P.get("option") || "a", sample = P.get("sample") || "normal", saved, now, sel, q, show, tab, sheetOpen, opener, timer, view;
 const app = document.getElementById("app"), sheet = document.getElementById("sheet"), phone = matchMedia("(max-width: 860px)");

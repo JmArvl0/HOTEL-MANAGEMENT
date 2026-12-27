@@ -181,7 +181,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell .page-header::before,
 .app-shell.housekeeping-shell .page-header::after,
 .app-shell.housekeeping-shell .page-header-eyebrow { display: none; }
-.app-shell.housekeeping-shell .workspace :is(.page-header .page-header-title, .hk-hero h1, .ops-heading h1, .ops-heading h2) {
+.app-shell.housekeeping-shell .workspace :is(.page-header .page-header-title, .ops-heading h1, .ops-heading h2) {
   color: var(--hk-text);
   font: 700 clamp(1.5rem, 4vw, 1.75rem)/1.2 var(--font-sans);
   letter-spacing: -.025em;
@@ -192,14 +192,14 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   font-size: .875rem;
   line-height: 1.5;
 }
-.app-shell.housekeeping-shell .workspace :is(.data-panel, .panel, .hk-queue-card, .grp-batch, .grp-inventory, .lf-panel, .lf-metric, .ops-card, .metric-card, .mod-kpi) {
+.app-shell.housekeeping-shell .workspace :is(.data-panel, .panel, .grp-batch, .grp-inventory, .lf-panel, .lf-metric, .ops-card, .metric-card, .mod-kpi) {
   background: var(--hk-surface);
   color: var(--hk-text);
   border: 1px solid var(--hk-border);
   border-radius: var(--hk-round);
   box-shadow: var(--hk-shadow);
 }
-.app-shell.housekeeping-shell :is(.pane, .hk-disclosure, .ops-week, .workforce-own, .lf-facts, .room-detail-grid section, .room-detail-row) {
+.app-shell.housekeeping-shell :is(.pane, .ops-week, .workforce-own, .lf-facts, .room-detail-grid section, .room-detail-row) {
   background: var(--hk-surface-soft);
   color: var(--hk-text);
   border-color: var(--hk-border);
@@ -320,7 +320,6 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell :is(.haven-notification-row, .profile-popover-item, .saas-cmd-item):hover { background: var(--hk-surface-soft); }
 .app-shell.housekeeping-shell .modal-close { min-width: 44px; min-height: 44px; border-radius: var(--hk-control); }
 .app-shell.housekeeping-shell :is(.hk-mobile-more, .hk-bottom-nav, .hk-mobile-wordmark) { display: none; }
-.app-shell .hk-mobile-timing { display: none; }
 .app-shell.housekeeping-shell .room-photo-fallback {
   display: grid;
   place-items: center;
@@ -348,12 +347,6 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell .hk-shift-status { margin: 0; padding: 12px; }
 .app-shell.housekeeping-shell .hk-shift-status button { min-height: 44px; color: inherit; }
 .app-shell.housekeeping-shell :is(.hk-room-open) { color: var(--hk-primary); font-weight: 650; }
-.app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .action-primary {
-  color: var(--hk-action-text);
-  background: var(--hk-action-bg);
-  border-color: transparent;
-}
-
 .app-shell.housekeeping-shell .hk-room-index {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
@@ -445,21 +438,6 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   .app-shell.housekeeping-shell .hk-bottom-nav :is(a, button):focus-visible { outline-offset: -2px; }
   .app-shell.housekeeping-shell:has(#staff-navigation.open, input[type="search"]:focus) .hk-bottom-nav,
   body:has([role="dialog"][aria-modal="true"]) .app-shell.housekeeping-shell .hk-bottom-nav { visibility: hidden; }
-  .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-hero, .hk-queue) {
-    padding-inline: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-  }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-hero { padding-block: 4px; }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-hero h1 { margin: 0; }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue { padding-block: 10px; gap: 12px; }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-card { padding: 12px; gap: 8px; box-shadow: none; }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions { gap: 6px; }
-  .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-queue-group > header p, .hk-queue-main small) { font-size: .75rem; }
-  .app-shell.housekeeping-shell .hk-worker-queue :is(.hk-routine-priority, .hk-task-timing) { display: none; }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-mobile-timing { display: block; }
   .app-shell.housekeeping-shell .account-sidebar[data-mobile] .hk-mobile-more {
     display: grid;
     overflow-y: auto;
@@ -523,22 +501,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 }
 .app-shell.housekeeping-shell .workspace .guest-requests .grp-list .grp-row[aria-pressed="true"] { box-shadow: none; }
 
-/* Phone task cards (≤680, DESIGN.md §4a): one full-width next step, then the
-   supporting actions as a compact three-up grid so a card stays short enough
-   to scan the queue with a thumb. Every target keeps the 44px touch floor. */
 @media (max-width: 680px) {
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .table-action:not(.action-primary) {
-    min-height: 44px;
-    padding: 4px 6px;
-    font-size: .75rem;
-    line-height: 1.2;
-  }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-actions .action-primary { min-height: 48px; font-size: .875rem; }
-  .app-shell.housekeeping-shell .hk-worker-queue .hk-queue-main { gap: 4px; }
   .app-shell.housekeeping-shell :is(.table-pagination-button, .lf-text-action, .lf-panel .btn, .haven-clear-filters) { min-height: 44px; min-width: 44px; }
   .app-shell.housekeeping-shell .hms-table-wrap td b { overflow-wrap: normal; word-break: normal; hyphens: auto; }
   .app-shell.housekeeping-shell .hms-workflow .hms-table-wrap td:first-child small { display: none; }
@@ -572,20 +535,4 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
     border-color: var(--hk-text);
     color: var(--hk-text);
   }
-}
-/* Guest request strip: the shared 11px/9px text is too small to read on a cart. */
-.app-shell.housekeeping-shell .hk-guest-strip b { color: var(--hk-text); font-size: .875rem; line-height: 1.35; }
-.app-shell.housekeeping-shell .hk-guest-strip small { color: var(--hk-muted); font-size: .8125rem; line-height: 1.4; }
-.app-shell.housekeeping-shell .hk-guest-icon { background: var(--hk-surface-soft); color: var(--hk-text); }
-/* The open handoff is marked by state, not by a longer label that wraps. Only
-   where the handoff sits beside the queue (above 1100px) is the state visible. */
-@media (min-width: 1101px) {
-  .app-shell.housekeeping-shell .hk-queue-open[aria-pressed="true"] { background: var(--hk-surface-soft); border-color: var(--hk-text); }
-}
-@media (max-width: 680px) {
-  .app-shell.housekeeping-shell .hk-guest-strip > .table-action { flex: 1 1 100%; min-height: 44px; }
-  /* Open filters take the full row and the menu lines up under its trigger. */
-  .app-shell.housekeeping-shell .hk-filters[open] { flex: 1 1 100%; }
-  .app-shell.housekeeping-shell .housekeeping-workspace .hk-filters > div { left: 0; right: 0; width: auto; }
-  .app-shell.housekeeping-shell .hk-filters > summary { min-height: 44px; }
 }

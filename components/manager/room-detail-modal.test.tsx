@@ -28,3 +28,17 @@ it.each(["manager","front_desk","owner","maintenance","housekeeping"] as const)(
   expect(screen.getByRole("tab",{name:"Maintenance",selected:true})).toBe(document.activeElement);
   expect(read).toHaveBeenCalledOnce();
 });
+
+it("keeps room-care outcomes visible with recorded times one click away", async () => {
+  const room = { id:"room1", number:"214", status:"available", housekeeping:"clean", type:"King" };
+  const tasks = [{ id:"work", task_type:"checkout_cleaning", status:"completed", assigned_to:"Eva", priority:"normal",
+    completed_at:"2026-12-24T06:00:00Z", completed_by_name:"Eva", inspection_status:"passed", inspected_by_name:"Nora" }];
+  vi.stubGlobal("fetch", async () => Response.json({data:{room, tasks, bookingVisible:false, blocked:false, assignments:[], orders:[]}}));
+  render(<RoomDetailModal room={room} role="housekeeping" initialTab="housekeeping" onClose={vi.fn()} onViewReservation={vi.fn()} />);
+  expect(await screen.findByText("Inspection passed by Nora")).toBeTruthy();
+  const activity = screen.getByText("Activity");
+  expect(activity.closest("details")?.open).toBe(false);
+  fireEvent.click(activity);
+  expect(activity.closest("details")?.open).toBe(true);
+  expect(screen.getByText(/Completed · .* by Eva/)).toBeTruthy();
+});
