@@ -28,7 +28,9 @@ const dialog = () => within(screen.getByRole("dialog"));
 
 it("asks for a reason, saves the review and offers the next drawer", async () => {
   show();
-  expect(await screen.findByText("Carla Mendoza's drawer is ₱350 short")).toBeTruthy();
+  const priority = within(await screen.findByRole("region", { name: "Next drawer" }));
+  expect(priority.getByRole("heading", { name: "Carla Mendoza" })).toBeTruthy();
+  expect(priority.getByText("₱350 short")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Review drawer" }));
   expect(dialog().getByText("₱22,250")).toBeTruthy();
   fireEvent.click(dialog().getByRole("button", { name: "Finish review" }));
@@ -43,6 +45,22 @@ it("asks for a reason, saves the review and offers the next drawer", async () =>
   fireEvent.click(dialog().getByRole("button", { name: "Finish review" }));
   await waitFor(() => expect(sent[1]?.body).toEqual({ action: "reconcile" }));
   expect(await screen.findByText("Every closed drawer is reviewed")).toBeTruthy();
+});
+it("keeps the recorded total when payments differ and never submits a suggested reason on selection", async () => {
+  desk = { ...desk!, drawers: [{ ...short, received: 18500, other: -50 }] };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Review drawer" }));
+  expect(dialog().getByText("Cash breakdown").closest("details")?.open).toBe(true);
+  expect(dialog().getByText("−₱50")).toBeTruthy();
+  expect(dialog().getByText("₱22,250")).toBeTruthy();
+  const note = dialog().getByLabelText("What did you find?") as HTMLTextAreaElement;
+  fireEvent.change(note, { target: { value: "Verified." } });
+  fireEvent.click(dialog().getByRole("button", { name: "Missing receipt" }));
+  expect(note.value).toBe("Verified. Missing receipt");
+  expect(document.activeElement).toBe(note);
+  fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+  fireEvent.click(dialog().getByRole("button", { name: "Discard" }));
+  expect(sent).toHaveLength(0);
 });
 it("keeps the note after a failed save", async () => {
   refuse = true; show();

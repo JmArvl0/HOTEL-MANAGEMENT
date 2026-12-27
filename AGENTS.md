@@ -76,6 +76,15 @@ whole vault, all sessions, or unrelated modules.
 Report browser QA honestly (no headless runner exists — jsdom + manual list).
 Never claim a check passed without running it.
 
+### UI cleanup after implementation
+
+Once the selected design is implemented and verified, remove that module's
+temporary prototypes, alternate options, preview routes, prototype-only code
+and tests, review galleries and review screenshots. Include local review
+artifacts created for the task. Remove stale links and verify the live UI
+still works. Keep the implementation, shared assets, regression tests and
+written decisions. Leave other modules and pending design choices alone.
+
 ## 6. Session end (substantial work only)
 
 Record verified outcomes (never plans as done) in the session file, refresh

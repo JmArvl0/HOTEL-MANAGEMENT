@@ -343,14 +343,18 @@ retain their existing full-width borders.
 **Approved HMS workflows (2026-11-03):** `app/hms-workflows.css` follows
 `staff-theme.css` and precedes the final shared sidebar layer. Inventory uses
 the approved table/history plus adjacent issue/count form. Cash & Shifts uses
-staff tokens and the shared amount cards for expected cash, physical count,
-difference and shifts awaiting review. Put the permitted drawer action above
-the figures. Use the shared Modal for count entry and a final review, centered
-on desktop and bottom-aligned on phones. Keep history and activity full width.
-Use Inbox on desktop and Focus on phones for the Shift handover tab. Financial
-comparison precedes supporting cash basis in both DOM and visual order. Count
-drafts remain owned by `CashCountPanel`; filters and same-drawer refresh preserve
-them. Unavailable counts never imply agreement. Operational Handover uses
+Split with a navy drawer summary beside the physical count or the permitted
+next action. Stack at 850px of available width. Collapse opening cash, cash
+received and payouts under Breakdown at that width. Keep expected cash and
+the entered count and difference visible. Use the shared Modal for bill
+counting and final review, centered on desktop and bottom-aligned on phones.
+Keep recent transactions and follow-up below the count. The sliding rail
+switches between Drawer, Activity, History and Handover. Use Inbox on desktop
+and Focus on phones for Handover.
+`CashCountPanel` keeps the draft across filters, resizing and same-drawer
+refresh. Unavailable counts never imply agreement.
+
+Operational Handover uses
 the shared workload cards and a five-record Inbox beside one selected concern.
 On phones, keep that selection in Focus with a jump control, Previous, Next and
 Up next. The four cards reflect the authorized feed before filtering. Assigned
@@ -381,22 +385,18 @@ previous/next controls. Retain search, date range and pagination. Show Manager
 notes and revision history with the saved version. Use the shared staff task
 dialog for submissions and review decisions. Owner has read-only access.
 
-**Staff Cash & Shifts integration (2026-12-05, local):** Front Desk and
-Accounting Shift history expands the selected ledger row in place, with its
-recorded count, variance and close note; the full record, movement list and
-Accounting reconciliation remain available through their existing controls.
-Search, status and page changes close the expansion. Cash links select the
-exact authorized follow-up across Inbox pages. Explain an unavailable link
-before showing actions for another record. Haven Money lists every drawer for the Owner
-in its Records tab. These views use the existing Cash & Shifts ivory/forest tokens and staff
-or Owner theme tokens in light and dark modes. Cash permissions are unchanged.
-Each Shift history control names its action (View details or Hide details); the
-expanded information sits in a labeled, inset surface with a border and brand
-accent so the clickable row and its contents remain visually distinct.
-The Shift history rows behave as a single-open disclosure: details slide open
-beneath the selected row and slide closed on repeat activation or a different
-selection. Escape closes an open row, and reduced-motion users get an immediate
-state change. Collapsed details stay outside keyboard and screen reader access.
+**Staff Cash & Shifts integration (2026-12-27, local).** Activity uses the
+Register step graph next to the transaction list. Plot up to six points at
+once, with arrow controls and keyboard navigation through the shift. Mark
+refunds with a minus sign and show the selected transaction, time and balance.
+History prioritizes the cashier, opening time, difference and review status.
+A single row expands in place for the amounts, note, full record, linked
+activity and permitted review action. Search, filters, page changes and Escape
+close the disclosure. Keep hidden details out of keyboard navigation.
+Cash links select the authorized follow-up. Show an unavailable state if a
+selected record leaves the ledger. Manager Cash Review and Owner Haven Money
+reuse the navy summary and review layout with their own authorized data and
+light and dark themes.
 
 **Front Desk age verification (2026-11-22):** The Staying guests panel shows the
 scheduled check-in date and the primary guest's current age requirement. The

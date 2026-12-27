@@ -48,6 +48,7 @@ export const canCloseDrawer = (shift: CashRecord, actorId: string, role: Role) =
 export function shiftCashBasis(shift: CashRecord, transactions: readonly CashRecord[]) {
   const linked = transactions.filter(row => String(row.cash_shift_id ?? "") === String(shift.id));
   const paid = linked.filter(row => row.status === "paid");
+  const refunds = paid.filter(row => row.purpose === "refund").length;
   let incoming = 0, outgoing = 0;
   const amountsKnown = paid.every(row => cashNumber(row.amount) !== null);
   for (const row of paid) {
@@ -61,7 +62,8 @@ export function shiftCashBasis(shift: CashRecord, transactions: readonly CashRec
   const agrees = amountsKnown && opening !== null && (shift.status === "open"
     ? net !== null && incoming - outgoing === toCentavos(net)
     : expected !== null && toCentavos(opening) + incoming - outgoing === toCentavos(expected));
-  return { linked, expected, incoming: amountsKnown ? fromCentavos(incoming) : null, outgoing: amountsKnown ? fromCentavos(outgoing) : null, agrees };
+  return { linked, expected, payments: paid.length - refunds, refunds,
+    incoming: amountsKnown ? fromCentavos(incoming) : null, outgoing: amountsKnown ? fromCentavos(outgoing) : null, agrees };
 }
 export function cashDifference(value: unknown) {
   const amount = cashNumber(value);

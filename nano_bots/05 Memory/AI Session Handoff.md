@@ -1,5 +1,15 @@
 # AI Session Handoff
 
+## Cash & Shifts (2026-12-27, local)
+
+[[2026-12-27 - Cash and Shifts Split]] covers Split, the interactive Register
+graph in Activity, count and follow-up flows, Manager review and Owner drawers.
+The latter two summary feeds have no transaction links for a graph. Typecheck,
+scoped ESLint, all 4,748 tests and build passed with homepage cache warnings
+before cleanup. The isolated main merge passed 118 focused tests after the
+cash-only ordering fix. Prototypes and review screenshots were removed per
+AGENTS.md. No deployment.
+
 ## Billing Desk (2026-12-27, local)
 
 [[2026-12-27 - Billing Desk]] covers the Desk with Ledger overview across
