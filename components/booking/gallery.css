@@ -1,0 +1,98 @@
+/* Booking-only tokens keep the public palette and respect the guest portal theme. */
+.booking-page {
+  --gallery-ink: #192d36;
+  --gallery-muted: #57676e;
+  --gallery-accent: #154f42;
+  --gallery-line: #daddda;
+  --gallery-paper: #faf9f6;
+  --gallery-surface: #fff;
+}
+.customer-booking-flow, .customer-shell .rooms-list {
+  --gallery-ink: var(--cp-text, #192d36);
+  --gallery-muted: var(--cp-muted, #57676e);
+  --gallery-accent: var(--cp-green, #154f42);
+  --gallery-line: var(--cp-line, #daddda);
+  --gallery-paper: var(--cp-bg, #faf9f6);
+  --gallery-surface: var(--cp-panel, white);
+}
+:is(.booking-page,.customer-booking-flow) .booking-flow-navigation {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:6px 16px;
+  width:100%;
+  min-width:0;
+  max-width:1158px;
+  margin-inline:auto;
+}
+.customer-booking-flow .booking-flow-navigation .breadcrumb { flex:1; min-width:0; padding-block:8px; }
+.booking-page .booking-flow-navigation .booking-back--flow, .customer-booking-flow .booking-flow-navigation .booking-back--flow {
+  margin-left:auto;
+  min-height:44px;
+  background:var(--gallery-surface);
+  color:var(--gallery-accent);
+  border:1px solid var(--gallery-line);
+  border-radius:10px;
+  padding-inline:14px;
+}
+:is(.booking-page,.customer-booking-flow) .booking-progress {
+  display:flex;
+  gap:clamp(12px,2vw,28px);
+  list-style:none;
+  padding:0;
+  margin:0;
+  max-width:100%;
+  overflow:auto;
+}
+:is(.booking-page,.customer-booking-flow) .booking-progress li {
+  display:inline-flex;
+  flex:none;
+  align-items:center;
+  gap:6px;
+  padding-block:10px;
+  font:530 14px/1.4 var(--font-sans),sans-serif;
+  color:var(--gallery-muted);
+  border-bottom:2px solid transparent;
+}
+:is(.booking-page,.customer-booking-flow) .booking-progress li::before,
+:is(.booking-page,.customer-booking-flow) .booking-progress li::after { content:none; }
+:is(.booking-page,.customer-booking-flow) .booking-progress li[aria-current] {
+  color:var(--gallery-accent);
+  font-weight:660;
+  border-color:currentColor;
+}
+:is(.booking-page,.customer-booking-flow) .booking-progress li b {
+  display:grid;
+  place-items:center;
+  width:23px;
+  height:23px;
+  font-size:12px;
+  font-weight:600;
+  border:1px solid var(--gallery-line);
+  border-radius:50%;
+}
+:is(.booking-page,.customer-booking-flow) .booking-progress li[aria-current] b {
+  background:var(--gallery-accent);
+  color:var(--gallery-surface);
+  border-color:transparent;
+}
+@media(max-width:680px) {
+  :is(.booking-page,.customer-booking-flow) .booking-progress { gap:6px 12px; flex-wrap:wrap; }
+  :is(.booking-page,.customer-booking-flow) .booking-progress li { padding-block:5px; font-size:13px; }
+  :is(.booking-page,.customer-booking-flow) .booking-progress li b { display:none; }
+  :is(.booking-page,.customer-booking-flow) .booking-flow-navigation .booking-back--flow {
+    margin-left:0;
+    background:transparent;
+    padding-inline:0;
+    border:none;
+  }
+  .customer-booking-flow .booking-flow-navigation .breadcrumb { display:none; }
+}
+/* Keep the current step readable even in a narrow phone or portal pane. */
+@media (max-width: 375px) {
+  :is(.booking-page,.customer-booking-flow) .booking-progress { gap: 10px; align-items:center; }
+  :is(.booking-page,.customer-booking-flow) .booking-progress li b { display:grid; }
+  :is(.booking-page,.customer-booking-flow) .booking-progress li:not([aria-current]) span {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
+}

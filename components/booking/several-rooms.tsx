@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowRight, Minus, Plus } from "lucide-react";
+import { ArrowRight, Check, Minus, Plus } from "lucide-react";
 import { GuestSeats } from "@/components/booking/guest-seats";
 import { RoomPhoto } from "@/components/booking/room-photo";
 import { formatPeso, formatStayDate } from "@/lib/format";
@@ -13,9 +13,9 @@ import "./several-rooms.css";
 
 const pesos = (amount: number) => formatPeso(amount).replace(/\.00$/, "");
 const nightly = (type: GroupRoomType) => `${type.rateVaries ? "From " : ""}${pesos(type.nightlyRate)}`;
-const photoOf = (type: GroupRoomType) => roomPhotosFor(type.photos, type.name)[0];
-const altOf = (type: GroupRoomType) => type.photos.length ? `${type.name} room type` : `Illustrative ${type.name}`;
-const windowId = (roomId: string) => `window-${roomId}`;
+const photoOf = (type: GroupRoomType) => roomPhotosFor(type.photos, type.name, { localSamples: true })[0];
+const isSample = (type: GroupRoomType) => !type.photos.some(photo => photo.trim());
+const roomIdFor = (roomId: string) => `group-room-${roomId}`;
 
 /** Choosing 2 to 4 rooms for the same dates, on the floors where they really are. useSeveralRooms keeps the choice. */
 export function SeveralRooms({ nights, today, notice, taxNote, ...options }: SeveralRoomsOptions & {
@@ -25,7 +25,12 @@ export function SeveralRooms({ nights, today, notice, taxNote, ...options }: Sev
   const { party, minParty, maxParty, setParty, rooms, chosen, choices, floors, problem, opening, price, toggle, choose, seat, setBreakfast, next } = useSeveralRooms(options);
   const [dates, setDates] = useState(stay);
   const [only, setOnly] = useState<string | null>(null);
-  const house = useRef<HTMLDivElement>(null);
+  const grid = useRef<HTMLElement>(null);
+  const visibleFloors = floors.map(({ floor, rooms }) => ({
+    floor, rooms: rooms.filter(room => !only || room.type.name === only),
+  })).filter(({ rooms }) => rooms.length);
+  const available = types.reduce((count, type) => count + (type.closed ? 0 : type.units), 0);
+  const roomLimit = Math.min(party, MAX_GROUP_ROOMS, available);
 
   const singleRoom = `/booking/search?${new URLSearchParams({ ...stay, guests: String(Math.max(1, party)) })}`;
   const state = problem ?? `All ${party} guests have a place`;
@@ -33,18 +38,23 @@ export function SeveralRooms({ nights, today, notice, taxNote, ...options }: Sev
   const proceed = (label: string) => <button type="button" className="btn btn-accent several-next" disabled={Boolean(problem) || opening} onClick={next}>
     {opening ? "Opening…" : label} <ArrowRight size={17} aria-hidden="true" />
   </button>;
-  /** The Remove button goes away with its card, so focus returns to the room's window. */
+  /** Restore keyboard focus even if the removed room is outside the current filter. */
   const remove = (type: GroupRoomType, roomId: string) => {
     toggle(type, roomId);
-    house.current?.querySelector<HTMLElement>(`#${CSS.escape(windowId(roomId))}`)?.focus({ preventScroll: true });
+    const tile = document.getElementById(roomIdFor(roomId));
+    (tile ?? grid.current)?.focus();
   };
 
   return <div className="several-rooms">
-    <h1>We are <span className="several-party" role="group" aria-label="Number of guests">
-      <button type="button" aria-label="Fewer guests" disabled={party <= minParty} onClick={() => setParty(party - 1)}><Minus size={20} aria-hidden="true" /></button>
-      <output aria-live="polite">{party}</output>
-      <button type="button" aria-label="More guests" disabled={party >= maxParty} onClick={() => setParty(party + 1)}><Plus size={20} aria-hidden="true" /></button>
-    </span> guests and need a few rooms.</h1>
+    <div className="several-title">
+      <h1>Book several rooms</h1>
+      <div className="several-party" role="group" aria-label="Number of guests">
+        Guests
+        <button type="button" aria-label="Fewer guests" disabled={party <= minParty} onClick={() => setParty(party - 1)}><Minus size={20} aria-hidden="true" /></button>
+        <output aria-live="polite">{party}</output>
+        <button type="button" aria-label="More guests" disabled={party >= maxParty} onClick={() => setParty(party + 1)}><Plus size={20} aria-hidden="true" /></button>
+      </div>
+    </div>
     <details className="several-when">
       <summary><span>{formatStayDate(stay.checkIn)} to {formatStayDate(stay.checkOut)}, {nightCount(nights)}</span> <b>Edit dates</b></summary>
       <form action={SEVERAL_ROOMS_PATH}>
@@ -57,51 +67,49 @@ export function SeveralRooms({ nights, today, notice, taxNote, ...options }: Sev
       </form>
     </details>
     {notice && <p className="several-notice" role="status">{notice}</p>}
-    {maxParty < 2 && <p className="several-notice">Fewer than two rooms are free for these dates. Try other dates, or <a href={singleRoom}>search for one room</a>.</p>}
+    {available < 2 && <p className="several-notice">Fewer than two rooms are free for these dates. Try other dates, or <a href={singleRoom}>search for one room</a>.</p>}
 
     {choices.length > 0 && <section aria-label="Ready-made choices" className="several-fits">
-      {choices.map(choice => <button key={choice.labels[0]} type="button" aria-pressed={choice.rooms.map(room => room.id).join() === current} onClick={() => choose(choice)}>
+      {choices.map(choice => <button key={choice.labels[0]} type="button" aria-pressed={choice.rooms.map(room => room.id).join() === current} onClick={() => { setOnly(null); choose(choice); }}>
         <strong>{choice.labels.length === 3 ? "Best for price and distance" : choice.labels.map((label, index) => index ? label.toLowerCase() : label).join(", ")}</strong>
-        <span className="several-number">{pesos(choice.total)}</span>
-        <small>{choice.rooms.map(room => room.number).join(" + ")}, {choice.floors.length === 1 ? `floor ${choice.floors[0]}` : `${choice.floors.length} floors`}</small>
+        <span className="several-number">{pesos(choice.total)} total</span>
+        <small>Rooms {choice.rooms.map(room => room.number).join(" + ")}, {choice.floors.length === 1 ? `floor ${choice.floors[0]}` : `${choice.floors.length} floors`}</small>
       </button>)}
     </section>}
 
     <div className="several-plan">
-      <div>
+      <section className="several-grid" aria-labelledby="several-by-floor" ref={grid} tabIndex={-1}>
+        <header>
+          <h2 id="several-by-floor">Choose rooms by floor</h2>
+          <span>Nightly rates</span>
+        </header>
         <div className="several-types" role="group" aria-label="Show one room type">
+          <button type="button" aria-pressed={only === null} onClick={() => setOnly(null)}>All types</button>
           {types.map(type => <button key={type.name} type="button" aria-pressed={only === type.name} onClick={() => setOnly(only === type.name ? null : type.name)}>
-            {photoOf(type) && <span className="several-type-photo"><RoomPhoto src={photoOf(type)} alt="" fill sizes="(max-width: 700px) 60px, 260px" /></span>}
-            <span><strong>{type.name}</strong><small>{type.beds}</small><small>{type.closed ?? `Sleeps ${type.maxGuests}, ${type.units} free`}</small></span>
+            <strong>{type.name}</strong><small>{type.beds}</small><small>{type.closed ?? `Sleeps ${type.maxGuests}, ${type.units} available`}</small>
           </button>)}
         </div>
-        <section className="several-house" aria-labelledby="several-house" ref={house}>
-          <header>
-            <h2 id="several-house">Pick your windows</h2>
-            <p className="several-key" aria-hidden="true"><span><i />Free</span><span><i data-key="yours" />Yours</span><span><i data-key="taken" />Taken</span></p>
-          </header>
-          {floors.map(({ floor, rooms }) => <div key={floor} className="several-floor">
-            <h3><span className="sr-only">Floor </span>{floor}</h3>
-            <div>{rooms.map(room => <RoomWindow key={room.id} room={room} dim={Boolean(only) && room.type.name !== only && room.guests === null} onToggle={() => toggle(room.type, room.id)} />)}</div>
-          </div>)}
-          <p className="several-street">Rooms on one row are on the same floor. Prices are per night.</p>
-        </section>
-      </div>
+        {visibleFloors.map(({ floor, rooms: floorRooms }) => <div key={floor} className="several-floor">
+          <h3>Floor {floor}</h3>
+          <div>{floorRooms.map(room => <RoomTile key={room.id} room={room} atLimit={rooms.length >= roomLimit} onToggle={() => toggle(room.type, room.id)} />)}</div>
+        </div>)}
+        {only && !visibleFloors.length && <p role="status">No rooms of this type. Choose another type or edit your dates.</p>}
+      </section>
 
       <aside className="several-side" aria-labelledby="your-rooms-title" id="your-rooms">
-        <header><h2 id="your-rooms-title">Your rooms</h2><span>{rooms.length} of {MAX_GROUP_ROOMS}</span></header>
-        {!rooms.length && <p className="several-empty">Tap a window to turn on its light{choices.length > 0 && ", or start with a ready-made choice"}.</p>}
+        <header><h2 id="your-rooms-title">Your rooms</h2>{available >= 2 && <span>{rooms.length} of {roomLimit}</span>}</header>
+        {!rooms.length && available >= 2 && <p className="several-empty">Choose {roomLimit > 2 ? `2 to ${roomLimit}` : "2"} rooms for your group.</p>}
         <ol>{chosen.map(({ room, type, number, floor, estimate, canAddGuest, canRemoveGuest }, index) => <li key={room.roomId}>
-          <span className="several-side-photo">{photoOf(type) && <RoomPhoto src={photoOf(type)} alt={altOf(type)} fill sizes="92px" />}</span>
+          <span className="several-side-photo"><RoomPhoto src={photoOf(type)} alt="" fill sizes="92px" />{isSample(type) && <small>Sample</small>}</span>
           <div>
-            <h3><span className="sr-only">Room </span>{number}<span className="several-number">{pesos(estimate)}</span></h3>
+            <h3 aria-label={`Room ${number}, ${pesos(estimate)}`}>{number}<span className="several-number">{pesos(estimate)}</span></h3>
             <p>{type.name}, floor {floor}, {guestCount(room.guests)}</p>
             {type.breakfast && (type.breakfast.mode === "included" ? <p>Breakfast included</p>
               : <label><input type="checkbox" checked={Boolean(room.breakfastOfferId)} onChange={event => setBreakfast(index, event.target.checked ? type.breakfast!.id : undefined)} />
                 <span>Breakfast, {pesos(type.breakfast.pricePerGuest * room.guests)}<span className="sr-only"> for room {number}</span></span></label>)}
             <div className="several-side-foot">
               <GuestSeats label={`room ${number}`} guests={room.guests} capacity={type.maxGuests} canAdd={canAddGuest} canRemove={canRemoveGuest} onMove={step => seat(index, step)} />
-              <button type="button" onClick={() => remove(type, room.roomId)}>Remove<span className="sr-only"> room {number}</span></button>
+              <button type="button" aria-label={`Remove room ${number}`} onClick={() => remove(type, room.roomId)}>Remove</button>
             </div>
           </div>
         </li>)}</ol>
@@ -124,16 +132,23 @@ export function SeveralRooms({ nights, today, notice, taxNote, ...options }: Sev
   </div>;
 }
 
-/** One numbered room. Choosing it opens the curtains on the room photo; a room that can't be had is shuttered. */
-function RoomWindow({ room, dim, onToggle }: { room: HouseRoom; dim: boolean; onToggle: () => void }) {
+function RoomTile({ room, atLimit, onToggle }: { room: HouseRoom; atLimit: boolean; onToggle: () => void }) {
   const { type, number, state, guests } = room;
   const chosen = guests !== null;
-  const shut = state === "taken" ? "Taken" : state === "closed" ? "Closed" : null;
-  return <button id={windowId(room.id)} type="button" className="several-window" data-shut={shut ? true : undefined} data-dim={dim || undefined}
-    disabled={!room.canPick} onClick={onToggle} aria-pressed={shut ? undefined : chosen}
-    aria-label={`Room ${number}, ${type.name}, ${shut ? shut.toLowerCase() : `sleeps ${type.maxGuests}, ${nightly(type)} a night`}${chosen ? `, ${guestCount(guests)}` : ""}`}>
-    {!shut && photoOf(type) && <span className="several-view"><RoomPhoto src={photoOf(type)} alt="" fill sizes="180px" /></span>}
-    {chosen && <span className="several-who">{guestCount(guests)}</span>}
-    <span className="several-window-text"><b>{number}</b><small>{type.name}</small><small className="several-number">{shut ?? nightly(type)}</small></span>
+  const status = state === "taken" ? "Taken" : state === "closed" ? "Closed"
+    : chosen ? guestCount(guests) : room.canPick ? "Available" : atLimit ? "Room limit reached" : "No more of this type";
+  return <button id={roomIdFor(room.id)} type="button" className="several-tile"
+    disabled={!room.canPick} onClick={onToggle} aria-pressed={state === "free" ? chosen : undefined}
+    aria-label={`Room ${number}, ${type.name}, ${status}${state === "free" ? `, sleeps ${type.maxGuests}, ${nightly(type)} a night` : ""}`}>
+    <span className="several-view">
+      <RoomPhoto src={photoOf(type)} alt="" fill sizes="(max-width: 480px) 50vw, 215px" />
+      {isSample(type) && <small>Sample</small>}
+    </span>
+    <span className="several-tile-copy">
+      <b>{number}</b>
+      <span className="several-status">{chosen && <Check size={15} aria-hidden="true" />}{status}</span>
+      <span>{type.name}</span>
+      {state === "free" && <strong className="several-number">{nightly(type)}</strong>}
+    </span>
   </button>;
 }

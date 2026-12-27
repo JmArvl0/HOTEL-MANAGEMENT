@@ -24,7 +24,7 @@
   color: var(--fg);
   color-scheme: inherit;
 }
-/* The booking steps keep one height. A decision with a side panel uses the shared layout. */
+/* Guest profile and decision dialogs also use these shared fields. */
 :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content.modal-md:not(.modal-has-aside)) {
   width: min(100%, 724px);
   height: min(94dvh, 684px);
@@ -40,18 +40,10 @@
   flex: none; border-color: var(--rule); background: var(--paper);
 }
 
-.steps, .matches { margin: 0; padding: 0; list-style: none; }
-.steps { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--rule); padding: 6px var(--gutter); }
-.steps li, .steps button { display: flex; align-items: center; gap: 8px; font: 580 15px/1.3 var(--font-sans,sans-serif); color: var(--secondary); min-height: 44px; }
-.steps li:not(:last-child) { flex: 1; }
-.steps li:not(:last-child)::after { content: ""; height: 1px; flex: 1; background: var(--rule); margin-inline-start: 5px; }
-.steps span { display: grid; place-items: center; width: 23px; height: 23px; font-size: 15px; border-radius: 50%; border: 1px solid var(--rule); }
-.steps li[aria-current] { color: var(--fg); font-weight: 680; }
-.steps li[aria-current] span { background: var(--fg); color: var(--paper); border-color: transparent; }
-.dialog .steps button, .dialog .form button {
+.matches { margin: 0; padding: 0; list-style: none; }
+.dialog .form button {
   color: inherit; font-family: inherit; padding: 0; background: transparent; border: 0; cursor: pointer;
 }
-.dialog .steps button span { background: var(--soft); border-color: transparent; color: var(--accent); }
 .dialog button:disabled { opacity: .55; cursor: default; }
 .dialog :is(button,summary,input,select,textarea):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .dialog .form {
@@ -65,7 +57,7 @@
   border-radius: 9px; background: color-mix(in srgb,var(--danger) 7%,var(--paper));
   color: var(--danger); font-size: 16px; padding: 12px 14px;
 }
-.dialog .form .link, .dialog .form .reviewItem button, .dialog .form .select {
+.dialog .form .link, .dialog .form .reviewItem button {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; color: var(--focus);
   font-size: 15px; font-weight: 620; align-self: flex-start;
 }
@@ -84,7 +76,6 @@
 .dialog .form .fields > :first-child:nth-last-child(3),
 .dialog .form .options .fields > .field:last-child { grid-column: 1/-1; }
 .dialog .form .dates { display: grid; grid-template-columns: 1fr 1fr minmax(138px,.83fr); gap: 12px; }
-.dialog .form .dates:has(select) { grid-template-columns: 1fr 1fr .82fr .92fr; }
 .dialog .form .field :is(input,textarea,select), .dialog .form .phone input[type=search] {
   box-sizing: border-box; width: 100%; min-width: 0; height: 46px; margin: 0; padding: 8px 11px;
   font: 500 16px/1.4 var(--font-sans,sans-serif); border-radius: 9px; box-shadow: none;
@@ -112,8 +103,7 @@
 .search { position: relative; }
 .search svg { position: absolute; left: 14px; top: 15px; color: var(--secondary); pointer-events: none; }
 .dialog .form .search input[type=search] { padding-inline-start: 42px; height: 48px; }
-/* Keep the first match from displacing the new-guest option. */
-.lookup { margin-top: -6px; min-height: 66px; }
+.lookup { margin-top: -6px; }
 .dialog .form .matches button, .profile {
   width: 100%; display: flex; gap: 12px; align-items: center; text-align: start;
   min-height: 64px; border-bottom: 1px solid var(--rule); padding: 12px 8px; font-size: 16px;
@@ -126,7 +116,7 @@
 .details, .price { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; flex: 1; }
 .dialog .form .details strong, .dialog .form .price strong { font-size: 15px; color: var(--fg); font-weight: 640; }
 .dialog .form .details :is(small,span), .dialog .form .price small {
-  color: var(--secondary); font-size: 15px; font-weight: 450; line-height: 1.4;
+  color: var(--secondary); font-size: 14px; font-weight: 450; line-height: 1.4;
 }
 
 .stepper { display: grid; grid-template-columns: 40px minmax(0,1fr) 40px; border: 1px solid var(--rule); border-radius: 9px; }
@@ -141,14 +131,14 @@
 .dialog .form .rooms p { margin-bottom: 3px; }
 .dialog .form .room {
   display: grid; position: relative; gap: 12px; align-items: center; padding: 10px 14px;
-  grid-template-columns: auto minmax(0,1fr) auto auto; min-width: 0; border-radius: 12px;
-  border: 1px solid var(--rule); cursor: pointer; background: var(--paper);
+  grid-template-columns: auto minmax(0,1fr); min-width: 0; border-radius: 12px;
+  border: 1px solid var(--rule); background: var(--paper);
 }
 .room input[type=radio] { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .room:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
 .thumb { display: grid; width: 66px; height: 54px; overflow: hidden; place-items: center; border-radius: 8px; color: var(--secondary); background: var(--quiet); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
-.dialog .form .details .stock { color: var(--accent); font-size: 15px; font-weight: 580; }
+.dialog .form .price .stock { color: var(--secondary); font-weight: 470; }
 .price { text-align: end; font-variant-numeric: tabular-nums; }
 .marker { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--secondary); }
 .dialog .form .room[data-selected=true] { border-color: var(--accent); background: var(--soft); }
@@ -181,7 +171,7 @@
 @media (hover:hover) {
   .dialog .form :is(.matches button,.stepper button:not(:disabled),.link):hover,
   .dialog .form .room[data-selected=false]:hover { background: var(--quiet); }
-  .dialog .steps button:hover, .dialog .form .reviewItem button:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .dialog .form .reviewItem button:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (prefers-reduced-motion:no-preference) {
   .dialog .form :is(button,.room) { transition: background-color .16s ease, border-color .16s ease; }
@@ -194,12 +184,8 @@
   :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-header) { padding-block: 14px 12px; }
   :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-header .modal-title) { font-size: 26px; }
   :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog :global(.modal-content .modal-footer) { padding-block: 10px max(12px,env(safe-area-inset-bottom)); }
-  .steps { padding-block: 3px; gap: 6px; }
-  .steps li, .dialog .steps button { gap: 5px; font-size: 15px; }
-  .steps li:not(:last-child)::after { margin: 0; }
-  .steps span { width: 21px; height: 21px; }
   .dialog .form { padding-block: 14px 18px; gap: 14px; }
-  .dialog .form .dates, .dialog .form .dates:has(select) { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+  .dialog .form .dates { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
   .dialog .form .fields { grid-template-columns: minmax(0,1fr); gap: 12px; }
   .dialog .form .field :is(input, select, textarea), .dialog .form .phone input[type=tel] { font-size: 16px; padding-inline: 8px; }
   .dialog .form .field input[type=date] { font-size: 16px; }
@@ -209,7 +195,7 @@
   .profile .link { margin-inline-start: 50px; }
   .dialog .form .room { padding: 10px; gap: 9px; }
   .dialog .form .room .details strong, .dialog .form .price strong { font-size: 16px; }
-  .dialog .form .room small { font-size: 15px; }
+  .dialog .form .room small { font-size: 14px; }
   .thumb { width: 44px; height: 46px; }
   .price { max-width: 100px; }
   .reviewItem { gap: 10px; }
@@ -221,10 +207,7 @@
   .dialog .quote strong { font-size: 15px; }
 }
 @media (max-width: 360px) {
-  .dialog .form .room { grid-template-columns: minmax(0,1fr) auto auto; }
-  .thumb { display: none; }
   .dialog { --gutter: 12px; }
-  .steps span { width: 18px; height: 18px; }
   .dialog .form .field input[type=date] { padding-inline: 4px; font-size: 15px; }
 }
 
@@ -269,3 +252,116 @@
 .reviewRooms { display: grid; gap: 8px; margin-bottom: 4px; }
 .reviewRooms li { display: grid; gap: 2px; }
 @media (max-width: 680px) { .allocation { grid-template-columns: minmax(0,1fr); } }
+
+/* Compare keeps the live quote beside the guest while editing. */
+.dialog:is(.compare,.summary,.roomModal) {
+  --accent: #2658c4;
+  --focus: #214fae;
+  --on-accent: #fff;
+  --quiet: color-mix(in srgb, var(--accent) 3%, var(--paper));
+}
+:global(html:not(.theme-light)) .dialog:is(.compare,.summary,.roomModal) {
+  --accent: #9cc1ff;
+  --focus: #a8c9ff;
+  --on-accent: #112544;
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.compare :global(.modal-content.modal-md:not(.modal-has-aside)) {
+  width: min(100%, 1200px);
+  height: min(92dvh, 705px);
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog:is(.summary,.roomModal) :global(.modal-content.modal-md:not(.modal-has-aside)) {
+  width: min(100%, 670px);
+  height: auto;
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog:is(.summary,.roomModal) :global(.modal-content .modal-body) {
+  flex: 1 1 auto;
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog:is(.compare,.summary,.roomModal) :global(.modal-content .modal-header) {
+  padding: 17px var(--gutter); gap: 14px; align-items: center;
+  background: var(--paper); border-bottom: 1px solid var(--rule);
+}
+:global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog:is(.compare,.summary,.roomModal) :global(.modal-header .modal-title) {
+  font-size: 24px; letter-spacing: -.036em; line-height: 1.2; color: var(--fg);
+}
+.brand { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 12px; color: var(--accent); background: var(--soft); }
+.dialog.compare .form { padding: 0; gap: 0; }
+.dialog.compare .form > .error { margin: 12px var(--gutter) 0; }
+.workspace { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); min-height: 100%; }
+.panel { display: flex; flex-direction: column; align-items: stretch; min-width: 0; gap: 17px; padding: 22px var(--gutter); }
+.panel + .panel { background: var(--quiet); border-inline-start: 1px solid var(--rule); }
+.panelHeader { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.sources { display: flex; gap: 3px; padding: 4px; border-radius: 11px; background: var(--quiet); }
+.dialog .form .sources button { min-height: 36px; padding: 0 13px; font-size: 14px; font-weight: 590; color: var(--secondary); border-radius: 8px; }
+.dialog .form .sources button[aria-pressed=true] { background: var(--paper); color: var(--accent); box-shadow: 0 1px 4px #07193426; }
+.dialog .form .sources button:hover { color: var(--accent); }
+.dialog.compare .form .newGuest { padding: 14px; border-style: dashed; background: var(--paper); }
+.dialog.compare .form .newGuest strong { color: var(--accent); }
+.dialog.compare .form .newGuest .initials { background: var(--soft); }
+.dialog.compare .form .matches button { border: 1px solid transparent; border-radius: 10px; padding-inline: 10px; }
+.dialog.compare .form .matches button:hover { border-color: var(--rule); background: var(--quiet); }
+.dialog.compare .form .profile { background: var(--paper); }
+.compare .initials { color: var(--accent); background: var(--soft); }
+.dialog.compare .form .fields { grid-template-columns: minmax(0,1fr); gap: 12px; }
+.dialog.compare .form .dates { grid-template-columns: repeat(2,minmax(0,1fr)) 136px; gap: 10px; }
+.dialog.compare .form .field input[type=date] { padding-inline: 8px; font-size: 15px; }
+.dialog.compare .stepper { background: var(--paper); }
+.dialog .form .room:has(.choice) { padding: 0 13px; }
+.choice { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 13px; min-height: 78px; padding-block: 10px; cursor: pointer; }
+.dialog .form .room[data-selected=true] .marker { color: var(--on-accent); }
+.dialog .form .room .preview { position: relative; border-radius: 8px; }
+.dialog .form .room .preview > svg {
+  position: absolute; inset: auto 4px 4px auto; background: var(--paper);
+  color: var(--fg); padding: 2px; width: 20px; height: 20px; border-radius: 50%;
+}
+.dialog .form .room .preview:hover { outline: 2px solid var(--accent); }
+.dialog .form .empty, .dialog .form .checking {
+  border: 1px dashed var(--rule); border-radius: 12px; padding: 15px; background: var(--paper);
+}
+.dialog .form .rooms p { margin: 4px 0; font-size: 14px; }
+.dialog .form .rooms legend { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+.dialog:is(.compare,.summary) .footer .footerActions > :global(button.btn.desk-primary) { background: var(--accent); color: var(--on-accent); }
+.dialog:is(.compare,.summary) .footer .footerActions > :global(button.btn.desk-primary):hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 85%, var(--fg)); }
+.dialog.compare .form .count button[aria-pressed=true] { color: var(--on-accent); background: var(--accent); }
+.dialog .form .options summary { display: flex; align-items: center; gap: 8px; min-height: 46px; }
+.dialog .form .options summary::after { content: "+"; margin-inline-start: auto; }
+.dialog .form .options[open] summary::after { content: "−"; }
+.dialog.summary .form { flex: 1 1 auto; }
+.reviewBody { display: grid; gap: 14px; outline: 0; }
+.reviewItem:last-child { border-bottom: 0; padding-bottom: 0; }
+.roomDetails { display: grid; gap: 15px; overflow-y: auto; padding: var(--gutter); align-content: start; }
+.roomDetails figure, .roomDetails p { margin: 0; }
+.roomDetails figure .thumb { width: 100%; height: min(34dvh,295px); }
+.roomDetails figure figcaption { display: flex; justify-content: center; gap: 8px; align-items: center; padding-top: 8px; }
+.roomDetails figure figcaption button { width: 42px; height: 42px; cursor: pointer; color: var(--fg); background: var(--paper); border-radius: 50%; border: 1px solid var(--rule); display: grid; place-items: center; }
+.roomDetails ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(170px,1fr)); margin: 0; gap: 8px; padding-left: 20px; }
+.roomDetails p, .roomDetails small { color: var(--secondary); font-size: 15px; line-height: 1.5; }
+.roomSummary { display: flex; gap: 14px; justify-content: space-between; }
+.roomSummary strong { font-size: 19px; }
+@media (max-width: 1060px) {
+  .dialog.compare { --gutter: 18px; }
+  .dialog .form .sources button { padding-inline: 9px; }
+  .dialog .form .choice { gap: 9px; }
+}
+@media (max-width: 945px) {
+  :global(.haven-modal-portal.app-shell .dialog.desk-sheet).dialog.compare :global(.modal-content.modal-md:not(.modal-has-aside)) { width: min(100%,680px); }
+  .workspace { display: flex; flex-direction: column; }
+  .panel + .panel { border-inline-start: none; border-top: 1px solid var(--rule); flex: 1; }
+}
+@media (max-width: 610px) {
+  .dialog.compare { --gutter: 15px; }
+  .panel { padding-block: 16px; gap: 14px; }
+  .dialog.compare .form .dates { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .dialog.compare .form .dates .field:last-child { display: flex; align-items: center; justify-content: space-between; grid-column: 1/-1; }
+  .stepper { width: 138px; }
+  .dialog .form .sources button { font-size: 13px; padding-inline: 8px; }
+  .dialog .form .room:has(.choice) { padding: 0 9px; gap: 8px; }
+  .dialog .form .room .details strong, .dialog .form .room .price strong { font-size: 14px; }
+  .dialog .form .room .details small, .dialog .form .room .price small { font-size: 13px; }
+  .dialog .form .room .thumb { width: 48px; height: 50px; }
+  .dialog .form .room .choice { gap: 6px; }
+  .dialog .form .room.countedRoom { gap: 8px; }
+  .dialog .form .count button { min-width: 0; }
+  .dialog .form .options summary { font-size: 15px; }
+  .dialog .form .options summary span { font-size: 14px; }
+  .price { max-width: 98px; }
+}

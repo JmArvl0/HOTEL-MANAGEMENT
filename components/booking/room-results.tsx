@@ -1,3 +1,4 @@
+import "@/components/booking/gallery.css";
 import Link from "next/link";
 import { ArrowRight, BedDouble } from "lucide-react";
 import { publicDepositEstimate, type RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
@@ -43,8 +44,7 @@ export function RoomResults({ rooms, stay = null, error, retryHref, hrefFor, sea
   if (rooms.length === 0) return <div className="booking-empty"><BedDouble aria-hidden="true" /><h2>No rooms available</h2><p>Front Desk can tell you when rooms open.</p><div className="room-actions"><Link className="btn btn-soft" href={contactHref}>Contact Front Desk</Link></div></div>;
   return <>
     {stay && !checkoutOpen && <p className="booking-checkout-notice" role="status">Online checkout is unavailable. <Link href={contactHref}>Contact Front Desk to book an available room.</Link></p>}
-    <RoomList options={rooms.map(room => ({ room, href: hrefFor(room.name), rating: ratings?.[room.name], deposit: "availableUnits" in room && depositPolicy ? publicDepositEstimate(room.subtotal, depositPolicy) : null }))}
+    <RoomList key={JSON.stringify([stay, focusRoomType])} severalRoomsHref={checkoutOpen ? severalRoomsHref : undefined} options={rooms.map(room => ({ room, href: hrefFor(room.name), rating: ratings?.[room.name], deposit: "availableUnits" in room && depositPolicy ? publicDepositEstimate(room.subtotal, depositPolicy) : null }))}
       stay={stay} terms={priceTerms} focusRoomType={focusRoomType} summary={resultSummary} searchHref={searchHref} inPortal={inPortal} />
-    {severalRooms}
   </>;
 }

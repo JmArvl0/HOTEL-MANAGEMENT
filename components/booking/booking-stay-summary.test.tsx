@@ -53,7 +53,7 @@ describe("BookingStaySummary base card (Details + Review shape)", () => {
   it("renders the type stock photo (never a broken image) when DB photos are empty", () => {
     const { container } = render(<BookingStaySummary {...garden} photos={[]} />);
     expect(container.querySelector(".review-stay-photo img")?.getAttribute("src")).toBe(
-      roomPhotosFor([], "Garden Twin")[0],
+      roomPhotosFor([], "Garden Twin", { localSamples: true })[0],
     );
     expect(container.querySelector(".review-stay-photo--fallback")).toBeNull();
   });
@@ -98,15 +98,15 @@ describe("photo resolution (authoritative Find-a-Room chain)", () => {
   it("falls back to the Garden Twin stock photo when the DB has none", () => {
     const { container } = render(<BookingStaySummary {...garden} photos={[]} />);
     expect(container.querySelector(".review-stay-photo img")?.getAttribute("src")).toBe(
-      roomPhotosFor([], "Garden Twin")[0],
+      roomPhotosFor([], "Garden Twin", { localSamples: true })[0],
     );
     expect(container.querySelector(".review-stay-photo--fallback")).toBeNull();
   });
 
   it("resolves each room type to its own illustrative photo, including generated room samples", () => {
-    const deluxe = roomPhotosFor([], "Deluxe King")[0];
-    const ocean = roomPhotosFor([], "Ocean Suite")[0];
-    const gardenStock = roomPhotosFor([], "Garden Twin")[0];
+    const deluxe = roomPhotosFor([], "Deluxe King", { localSamples: true })[0];
+    const ocean = roomPhotosFor([], "Ocean Suite", { localSamples: true })[0];
+    const gardenStock = roomPhotosFor([], "Garden Twin", { localSamples: true })[0];
     expect(deluxe).toBe("/room-samples/deluxe-king-room.webp");
     expect(new Set([deluxe, ocean, gardenStock]).size).toBe(3);
     const { container } = render(
@@ -120,7 +120,7 @@ describe("photo resolution (authoritative Find-a-Room chain)", () => {
       <BookingStaySummary {...garden} roomType="Mystery Loft" photos={[]} />,
     );
     expect(container.querySelector(".review-stay-photo img")?.getAttribute("src")).toBe(
-      roomPhotosFor([], "Mystery Loft")[0],
+      roomPhotosFor([], "Mystery Loft", { localSamples: true })[0],
     );
     expect(container.querySelector(".review-stay-photo--fallback")).toBeNull();
   });
@@ -131,7 +131,7 @@ describe("photo resolution (authoritative Find-a-Room chain)", () => {
     );
     const src = container.querySelector(".review-stay-photo img")?.getAttribute("src") ?? "";
     expect(src.trim()).not.toBe("");
-    expect(src).toBe(roomPhotosFor([], "Mystery Loft")[0]);
+    expect(src).toBe(roomPhotosFor([], "Mystery Loft", { localSamples: true })[0]);
   });
 
   it("resolves through the shared helper, never its own fetch", () => {

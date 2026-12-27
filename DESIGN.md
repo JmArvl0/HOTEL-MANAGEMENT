@@ -76,11 +76,14 @@ is loaded by every booking page; it stops motion under reduced motion and keeps
 header/breadcrumb links at 44px. Re-check with `scripts/booking-a11y-qa.mjs`
 (axe WCAG 2.2 AA, 44px targets, focus rings, reduced motion; first pass found
 no axe violations).
-Room search results on phones use compact cards (108px photo beside the
-name and facts) under a sticky results bar with 44px bed and availability
-filter chips. Narrow layouts stack the room/photo, use a two-column booking timeline and
-stack the next action and supporting sections. Guest detail forms stack their
-summary below the form at 1100px and optional requests/transport use disclosures.
+**Guest Gallery (2026-12-27, local).** Public search and Find a Room use
+one featured type with a photo viewer, a short list of facts, a stay price
+and estimated deposit. The thumbnail chooser marks the current type and
+shows prices or availability. Keep sorting, bed filters and a two-room
+comparison within reach. Multi-room stays use photo tiles by floor.
+Details and email verification share the same estimate. Narrow screens put
+the amount above the form with an expandable breakdown. Optional requests
+and transportation keep their own controls.
 Unsaved guest details use a confirmation on in-app departure and the browser
 warning for reload or close. Returning to a history entry with a valid draft
 restores the form and displays a status above the fields. Payments & Folio
@@ -96,7 +99,8 @@ control became unavailable.
 **Reservation checkout (2026-12-15, local).** Review and payment show the hold
 timer by the heading. At desktop widths, the stay summary alongside the main
 panel shows the room photo, dates, guests, total, deposit and remaining balance.
-At 1060px and below, View stay and return links connect the stacked panels.
+When the checkout pane is 820px or narrower, the stay and amount due today
+open the same breakdown above the guest or payment controls.
 Xendit shows the deposit and full-payment choices when both are available.
 The stay summary and wallet action reflect the selected amount. GCash and
 Maya sit side by side when the container has room, and stack on smaller screens.
@@ -1382,9 +1386,10 @@ expand on demand. Requests shows service requests and Stays keeps complete
 activity history. The editor confirms before discarding edits or reloading
 a changed profile. All view switches support keyboard use and reduced motion.
 
-**Front Desk 2F (2026-12-20, local)** uses a single dialog for
-Walk-in and New Booking. Keep Guest, Stay & room and Review visible above
-the scrolling form. The quote and primary action stay at the bottom.
+**Front Desk Compare (2026-12-27, local)** uses a single dialog for
+Walk-in and New Booking. Show Guest beside Stay & room when they fit,
+with a separate review before creation. Keep the quoted total and action
+in the footer. Room photos open details and return focus to the same row.
 Search saved guests first, reuse the shared country and phone field, and
 show validation at the field. Offer only available room types and keep
 physical assignment and readiness separate. Allow edits from review

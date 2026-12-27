@@ -116,7 +116,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <aside className="booking-help" aria-label="Booking help">
           <div>
             <h2>Before you book</h2>
-            <p>{availability ? "Your room is held only after you submit guest details. You’ll see the deposit and payment terms before you submit." : "Choose your dates and guest count to see available rooms, stay totals and estimated deposits."}</p>
+            <p>{availability ? "Your room is held after you complete guest details." : "Choose dates to see availability and the deposit for your stay."}</p>
             <PaymentMethods online={depositPolicy.enabled} />
           </div>
           <div>

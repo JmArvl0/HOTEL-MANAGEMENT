@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { BadgePercent, CreditCard, LogIn, LogOut, Moon, ReceiptText, Tag, Users, Wallet } from "lucide-react";
+import { BadgePercent, CreditCard, ReceiptText, Tag, Wallet } from "lucide-react";
+import { guestCount, nightCount } from "@/lib/group-booking";
 import { formatPeso, formatStayDate } from "@/lib/format";
 import { roomPhotosFor } from "@/lib/room-images";
 import type { NightlyRate } from "@/lib/rate-plans";
@@ -15,7 +16,7 @@ export function StayPhoto({ photos, roomType }: { photos: string[]; roomType: st
   // verified stock map as fallback — the same resolver Find a Room uses, so
   // the card always shows the same image. HAVEN fallback only when neither
   // source has a usable photo.
-  const gallery = roomPhotosFor(photos.filter((url) => url.trim() !== ""), roomType);
+  const gallery = roomPhotosFor(photos.filter((url) => url.trim() !== ""), roomType, { localSamples: true });
   const photo = gallery.length > 0 ? gallery[0] : undefined;
   return (
     <div className={`review-stay-photo${photo ? "" : " review-stay-photo--fallback"}`}>
@@ -81,34 +82,17 @@ export function BookingStaySummary({
   return (
     <aside id={id} className="review-stay-card" aria-label={`Your stay in the ${roomType}`}>
       <StayPhoto photos={photos} roomType={roomType} />
-      <div className="review-stay-body">
-        <p className="review-stay-eyebrow">Your stay</p>
-        <h2 className="room-title">{roomType}</h2>{roomNumber&&<p><strong>Room {roomNumber}</strong></p>}
+      <div className="held-room-head">
+        <p>{roomNumber ? `Room ${roomNumber}` : "Your stay"}</p>
+        <h2>{roomType}</h2>
         <dl>
-          <div>
-            <dt>
-              <LogIn size={14} aria-hidden="true" /> Check-in
-            </dt>
-            <dd>{formatStayDate(checkIn)}</dd>
-          </div>
-          <div>
-            <dt>
-              <LogOut size={14} aria-hidden="true" /> Check-out
-            </dt>
-            <dd>{formatStayDate(checkOut)}</dd>
-          </div>
-          <div>
-            <dt>
-              <Users size={14} aria-hidden="true" /> Guests
-            </dt>
-            <dd>{guests}</dd>
-          </div>
-          <div>
-            <dt>
-              <Moon size={14} aria-hidden="true" /> Nights
-            </dt>
-            <dd>{nights}</dd>
-          </div>
+          <div><dt>Check-in</dt><dd>{formatStayDate(checkIn)}</dd></div>
+          <div><dt>Check-out</dt><dd>{formatStayDate(checkOut)}</dd></div>
+        </dl>
+      </div>
+      <div className="review-stay-body">
+        <p className="held-party">{nightCount(nights)} · {guestCount(guests)}</p>
+        <dl>
           {varied
             ? nightly!.map((night) => (
                 <div key={night.date}>
@@ -156,7 +140,7 @@ export function BookingStaySummary({
           )}
           {paymentBreakdown}
         </dl>
-        <small>Rates include applicable taxes and service charges under the hotel policy.</small>
+        <small>Includes taxes and service charges.</small>
         {footnote && <div className="review-stay-footnote">{footnote}</div>}
       </div>
     </aside>

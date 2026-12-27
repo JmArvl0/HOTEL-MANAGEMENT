@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Booking Gallery and Compare (2026-12-27, local)
+
+[[2026-12-27 - Booking Gallery and Front Desk Compare]] covers guest search
+through confirmation, group stays and the Front Desk New Booking and Walk-in
+dialog. Prototypes and review images removed. Typecheck, scoped lint, 4,757
+tests and build passed with homepage cache refresh warnings. Edge and axe
+used isolated sample data. The isolated Booking branch passed 318 targeted
+tests, scoped lint and typecheck against origin/main. No live checkout or deployment.
+
 ## Walk login (2026-12-27, local)
 
 [[2026-12-27 - Haven Login Prototypes]] records the selected Walk transition.

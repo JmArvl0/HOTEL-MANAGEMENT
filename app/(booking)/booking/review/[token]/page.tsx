@@ -1,19 +1,19 @@
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
 import { GroupStaySummary } from "@/components/booking/group-stay-summary";
 import { getHeldGroup, heldGroupStay } from "@/lib/booking-groups";
-import { guestCount, roomCount } from "@/lib/group-booking";
+import { roomCount } from "@/lib/group-booking";
 import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
-import { formatPeso, formatStayDay } from "@/lib/format";
+import { formatStayDay } from "@/lib/format";
 import { formatArrival } from "@/lib/arrival-time-options";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ChevronDown, Clock3 } from "lucide-react";
+import { CarFront, Plus } from "lucide-react";
 import { getAuthenticatedSession } from "@/lib/authorization";
 import { supabase } from "@/lib/supabase";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
 import { ReviewGuestCard, ReviewStayCard, ReviewTimeline } from "@/components/booking/booking-review";
-import "@/components/booking/booking-focus.css";
-import { HeldStayHeader } from "@/components/booking/held-stay-header";
+import { ExpiredStay, HeldStayHeader } from "@/components/booking/held-stay-header";
+import { HeldStaySummary } from "@/components/booking/held-stay-summary";
 import { calculateNights, depositPolicyLabel, getOwnedHold, policyFromSnapshot, transportTotal } from "@/lib/booking";
 import { parseFrozenRates } from "@/lib/rate-plans";
 import { requestLabel } from "@/lib/request-options";
@@ -32,7 +32,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
   if (hold.status === "payment_submitted" && hold.reservation_id) redirect(`/booking/confirmation/${hold.reservation_id}`);
   if (hold.status === "completed") redirect("/my-reservations");
   const recovery = group?.againHref ?? `/booking/rooms/${encodeURIComponent(hold.room_type)}?${new URLSearchParams({ checkIn: hold.check_in, checkOut: hold.check_out, guests: String(hold.guest_count), expired: "1" })}`;
-  if (hold.status !== "active" || new Date(hold.expires_at) <= new Date()) return <BookingPageFrame session={session}><div className="booking-empty"><Clock3/><h1>Your reservation hold expired</h1><p>Your reservation hold expired before payment was completed. Please choose from the currently available rooms.</p><Link className="btn btn-accent" href={recovery}>Search rooms</Link></div></BookingPageFrame>;
+  if (hold.status !== "active" || new Date(hold.expires_at) <= new Date()) return <BookingPageFrame session={session}><ExpiredStay recoveryUrl={recovery} /></BookingPageFrame>;
   const nights = calculateNights(hold.check_in, hold.check_out);
   const policy = policyFromSnapshot(hold.deposit_policy_snapshot);
   const hotel = await getOperationalPolicy();
@@ -55,36 +55,36 @@ export default async function ReviewPage({ params }: { params: Promise<{ token: 
     if (Array.isArray(urls)) stayPhotos = urls.map(String).filter((url) => url.trim() !== "");
   }
   return <BookingPageFrame session={session} step="Review" breadcrumb={breadcrumb}>
-    <section className="booking-stage customer-booking-stage-inner review-stage held-stay bk-focus bk-review">
-      <div id="review-details">
-        <HeldStayHeader title="Here is what happens next" expiresAt={hold.expires_at} recoveryUrl={recovery}
-          text={`${hold.first_name} ${hold.last_name}, ${group?.title ?? `${hold.room_type}${hold.selected_room_number ? `, room ${hold.selected_room_number}` : ""} for ${guestCount(hold.guest_count)}`}`} />
-        <ReviewTimeline deposit={deposit} depositLabel={depositPolicyLabel(policy)} remaining={total - deposit} remainingDue={policy.remainingBalanceDue} total={total}
-          email={hold.email} checkIn={hold.check_in} checkOut={hold.check_out} nights={nights} checkInFrom={displayTime(hotel.checkInTime)} checkOutBy={displayTime(hotel.checkOutTime)}
-          expectedArrival={hold.expected_arrival} pickupTime={ride && ride.serviceType !== "DROPOFF" ? ride.pickupTime : null} validIdRequired={hotel.validIdRequired} payHref={payHref} />
-        <div className="bk-more">
+    <section className="held-stay">
+      <HeldStayHeader title="Review your stay" expiresAt={hold.expires_at} recoveryUrl={recovery} />
+      <div className="held-stay-work">
+        <ReviewGuestCard firstName={hold.first_name} lastName={hold.last_name} email={hold.email} mobile={hold.mobile} address={hold.address} expectedArrival={hold.expected_arrival} requested={requested} specialRequests={hold.special_requests} detailsHref={detailsHref} />
+        <div className="stay-review-extras">
           {ride && <section>
-            <h2>Your ride</h2>
+            <div className="stay-review-heading"><h2><CarFront size={18} aria-hidden="true" /> Transportation</h2>
+              <Link href={`${detailsHref}#booking-transportation`}>Edit ride</Link>
+            </div>
             <p><strong>{SERVICE_TYPE_LABELS[ride.serviceType]}</strong> · {ride.passengerCount} passenger{ride.passengerCount === 1 ? "" : "s"}</p>
             <p>{ride.serviceType === "DROPOFF" ? `Hotel → ${ride.dropoffLocation}` : `${ride.pickupLocation} → Hotel`} · {formatStayDay(ride.pickupDate)} at {formatArrival(ride.pickupTime)}</p>
             {ride.returnDate && <p>Hotel → {ride.returnLocation} · {formatStayDay(ride.returnDate)} at {formatArrival(ride.returnTime ?? "")}</p>}
             {ride.specialInstructions && <p>{ride.specialInstructions}</p>}
-            <p>Fare to be confirmed. Front Desk will review your request after payment and add the confirmed fare to your folio.</p>
+            <p>Front Desk will review your request after payment. The fare is separate from this total.</p>
           </section>}
-          {!ride && <Link className="bk-link" href={`${detailsHref}#booking-transportation`}>Add a ride</Link>}
+          {!ride && <Link href={`${detailsHref}#booking-transportation`}><Plus size={16} aria-hidden="true" /> Add a ride</Link>}
           {!group && <AmenitySnapshot value={hold.amenity_snapshot} />}
-          <details className="bk-price" open={Boolean(group)}>
-            <summary>Room and price details <b>{formatPeso(total)}</b><ChevronDown size={20} aria-hidden="true" /></summary>
+        </div>
+        <ReviewTimeline deposit={deposit} depositLabel={depositPolicyLabel(policy)} remaining={total - deposit} remainingDue={policy.remainingBalanceDue}
+          checkIn={hold.check_in} checkOut={hold.check_out} checkInFrom={displayTime(hotel.checkInTime)} checkOutBy={displayTime(hotel.checkOutTime)}
+          validIdRequired={hotel.validIdRequired} payHref={payHref} />
+      </div>
+      <HeldStaySummary title={group?.title ?? hold.room_type} deposit={deposit}>
       {group ? <GroupStaySummary id="stay-summary" {...group} depositDue={{ label: `Deposit for ${roomCount(group.rooms.length)}`, amount: deposit }} remainingBalance={group.balance}
         footnote={<Link className="group-stay-edit" href={group.roomsHref}>Change rooms</Link>} />
       : <ReviewStayCard id="stay-summary"
         depositDue={{ label: "Required deposit", amount: deposit }}
         remainingBalance={total - deposit}
         roomNumber={hold.selected_room_number??undefined} roomType={hold.room_type} checkIn={hold.check_in} checkOut={hold.check_out} guests={hold.guest_count} nights={nights} rate={hold.nightly_rate==null?null:Number(hold.nightly_rate)} total={total} nightly={parseFrozenRates(hold.nightly_rates)} lines={[...promoLines(bookedPromo(hold), Number(hold.subtotal)), ...breakfastLine(hold.breakfast_snapshot), ...(transport.length > 0 ? [{ label: "Hotel transfer", amount: transportTotal(transport) }] : [])]} photos={stayPhotos}/>}
-          </details>
-        </div>
-      </div>
-      <ReviewGuestCard firstName={hold.first_name} lastName={hold.last_name} email={hold.email} mobile={hold.mobile} address={hold.address} expectedArrival={hold.expected_arrival} requested={requested} specialRequests={hold.special_requests} detailsHref={detailsHref} payHref={payHref} deposit={deposit} />
+      </HeldStaySummary>
     </section>
   </BookingPageFrame>;
 }

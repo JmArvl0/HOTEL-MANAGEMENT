@@ -1,14 +1,14 @@
+import "@/components/booking/gallery.css";
 import { bookingCheckoutEnabled } from "@/lib/booking-checkout-policy";
 import { ArrowLeft, ArrowRight, BedDouble, Check, ChevronDown, Clock3, Layers, Ruler, Users } from "lucide-react";
 import { BookingProgress } from "@/components/booking/booking-progress";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { publicDepositEstimate, publicDepositLabel, roomPriceTerms } from "@/lib/public-booking-information";
-import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import { getPublicBookingInformation } from "@/lib/public-booking-information-server";
 import Link from 'next/link';
 import {notFound} from 'next/navigation';
-import {calculateNights, getRoomCatalog,getRoomType,parseSearchIntent, hotelToday} from '@/lib/booking';
+import {getRoomCatalog,getRoomType,parseSearchIntent, hotelToday} from '@/lib/booking';
 import {getExactRooms,type ExactRoom} from '@/lib/exact-rooms';
 import {resolveRoomAmenities} from '@/lib/room-amenities';
 import {roomPhotosFor} from '@/lib/room-images';
@@ -38,7 +38,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  const priceTerms=roomPriceTerms(information.operations,stay?.checkIn,today);
  let choices:ExactRoom[]=[];let error=false;let priced=null;
  try{if(stay){[choices,priced]=await Promise.all([getExactRooms(type,stay),getRoomType(type,stay)]);}else{const {supabase}=await import('@/lib/supabase');if(supabase){const result=await supabase.from('rooms').select('id,number,floor,amenity_additions,amenity_exclusions').eq('type',type).eq('administratively_active',true).order('number');if(result.error)throw result.error;choices=(result.data??[]).map(r=>({...r,available:false,amenities:resolveRoomAmenities(room.amenities,r.amenity_additions,r.amenity_exclusions).effective}));}}}catch{error=true;}
- const photos=roomPhotosFor(room.photos,room.name);const capacity=!!stay&&stay.guests<=room.maxGuests;
+ const photos=roomPhotosFor(room.photos,room.name,{localSamples:true});const capacity=!!stay&&stay.guests<=room.maxGuests;
  const checkoutOpen=stay ? await bookingCheckoutEnabled() : false;
  const breakfast=stay&&capacity&&priced ? await getBreakfastChoice(room.id,stay.checkIn,stay.checkOut,stay.guests,priced.subtotal) : null;
  const ruleText = priced?.stayBlock ? stayBlockMessage(priced.stayBlock) : "";
@@ -48,7 +48,6 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
  const compareHref = stay ? `/booking/search?${new URLSearchParams({ ...stay, guests: String(stay.guests) })}` : "/booking/search";
  const deposit = priced ? publicDepositEstimate(priced.subtotal, information.deposit) : null;
  const canPay = checkoutOpen && Number(deposit) > 0;
- const nights = stay ? calculateNights(stay.checkIn, stay.checkOut) : undefined;
  const roomPath = `/booking/rooms/${encodeURIComponent(type)}`;
  const { operations, deposit: policy } = information;
  const commonAmenities = room.amenities.filter(item => choices.every(choice => choice.amenities.includes(item)));
@@ -76,7 +75,7 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
        <div className="exact-type-info">
          <h1 id="type-name">{room.name}</h1>
          <RatingBadge summary={reviews.byType[room.name]} />
-         <p>{room.description}</p>
+         {room.description && <p>{room.description}</p>}
          <div className="room-facts">
            <span><Users size={16} aria-hidden="true" />Up to {room.maxGuests} guests</span>
            <span><BedDouble size={16} aria-hidden="true" />{room.beds}</span>
@@ -99,7 +98,6 @@ export default async function RoomsPage({params,searchParams}:{params:Promise<{t
            <span>Starting rate</span><strong>{formatPeso(room.nightlyRate)} <span>/ night</span></strong>
            {!stay && <small>Choose dates for your stay total.</small>}
          </>}
-         <RoomPriceTerms terms={priceTerms} />
        </div>
      </section>
 

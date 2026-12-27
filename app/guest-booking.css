@@ -124,18 +124,7 @@
 /* Structured guest-request options — checkbox list shared by booking checkout and the portal Requests module */
 .request-options-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px;margin-top:10px}.request-options-list .request-option{display:flex;align-items:flex-start;gap:10px;margin:0!important;padding:11px 12px;border:1px solid var(--cp-line,var(--line));border-radius:8px;background:var(--cp-panel-2,#fff);font-size:12px!important;font-weight:700!important;letter-spacing:0;text-transform:none!important;color:var(--cp-text,var(--ink));cursor:pointer;line-height:1.4}.request-option input{width:15px;height:15px;flex:0 0 15px;margin:1px 0 0!important;accent-color:var(--cp-green,var(--green))}.request-options-list .request-option:hover{border-color:var(--cp-accent,var(--green))}.customer-request-options{border:0;padding:0;margin:0 0 14px}.customer-request-options legend{font-size:9px;font-weight:800;color:var(--cp-muted);padding:0;margin-bottom:4px}.customer-request-options legend .customer-data-note{display:block;text-transform:none;font-weight:600;margin-top:3px}
 .booking-form-options{margin-top:22px;border-top:1px solid var(--cp-line,var(--line));padding-top:18px}.booking-form-option-heading{display:block;font-size:10px;font-weight:800;text-transform:uppercase;color:var(--cp-text,var(--ink));letter-spacing:.4px}.booking-form-option-heading small{display:block;text-transform:none;font-weight:600;letter-spacing:0;color:var(--cp-muted,#5b6472);margin-top:4px}.request-options-subhead{margin:14px 0 0;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--cp-muted,#5b6472)}.request-options-unavailable{margin:10px 0 0;font-size:12px;color:var(--cp-muted,#5b6472)}.booking-form-option-heading .transport-title{display:flex;align-items:center;gap:6px;margin-bottom:2px}.request-options-list.transport-options-list{grid-template-columns:1fr}.transport-option{padding:4px}.transport-option .request-option{width:100%;justify-content:space-between}.transport-option .request-option span:first-of-type{flex:1}.transport-price{font-weight:600!important;color:var(--cp-muted,#5b6472);white-space:nowrap}.transport-option.picked .request-option{border-color:var(--cp-green,var(--green))}.transport-note{display:block;width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--cp-line,var(--line));border-radius:0;background:var(--cp-panel-2,#fff);color:var(--cp-text,var(--ink));font-size:12px}
-/* ---- Booking review page (2026-09-09 polish) — one cohesive review card + tighter stage ---- */
-.review-stage{gap:26px;grid-template-columns:minmax(0,1fr) 320px;max-width:1320px}
-.customer-booking-stage-inner.review-stage{max-width:1320px}
 .customer-booking-flow .booking-flow-navigation,.customer-booking-flow .breadcrumb{max-width:1320px}
-.review-stage>div{min-width:0}
-.review-stage>div>h1{max-width:760px;font-size:clamp(42px,4vw,58px);line-height:1.02;text-wrap:balance}
-.review-stage .booking-summary{border-radius:14px;overflow:hidden}
-@media(max-width:1100px){
-  .review-stage .booking-summary{position:static}
-  .review-stage .review-stay-card{position:static}
-  .review-stage{grid-template-columns:1fr;gap:24px}
-}
 @media(max-width:900px){
   .booking-flow-navigation{margin-inline:0}
 }
@@ -145,10 +134,10 @@
   .booking-back.booking-back--flow{min-height:44px}
 }
 .summary-note{display:block;color:var(--cp-muted,var(--muted));font-size:10px;font-weight:500;line-height:1.5;margin-top:3px}.deposit-summary p small{display:block;color:#93a0b4;margin-top:2px}
-/* ---- Booking review redesign (reference hierarchy) — descriptor/value rows, deposit tints, teal stay card ---- */
+/* Shared photo and stay-summary defaults. */
 .review-stay-card{border-radius:14px;overflow:hidden;background:#111827;color:#f3f3f3;border:1px solid #111827;box-shadow:var(--cp-shadow,var(--shadow));align-self:start;position:sticky;top:92px}
 .theme-light .review-stay-card{background:#111827;border-color:#111827;color:#e8edf4}
-.review-stay-photo{position:relative;height:170px;background:linear-gradient(135deg,#2a3442,#111827);overflow:hidden}
+.review-stay-photo{position:relative;height:170px;background:#162d3c;overflow:hidden}
 .review-stay-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .review-stay-photo--fallback{display:grid;place-items:center}
 .review-stay-fallback-mark{font:500 30px var(--font-display);letter-spacing:4px;color:#ffffff59;text-transform:uppercase}
@@ -1192,13 +1181,6 @@ body:has(.booking-page) .toast-layer{top:96px}
 /* Guest details: booking steps and the emailed code for guests booking without an account. */
 .booking-page .customer-booking-stage-inner{max-width:1160px;padding:24px 24px 50px}
 @media(max-width:680px){.booking-page .customer-booking-stage-inner{padding-inline:20px}}
-.booking-stage .booking-progress{display:flex;min-width:0;margin:0 0 26px;padding:0;list-style:none}
-.booking-stage .booking-progress li{position:relative;display:grid;flex:1;min-width:0;justify-items:center;align-content:start;gap:7px;color:var(--cp-muted,var(--muted));font-size:12px;line-height:1.3;text-align:center}
-.booking-stage .booking-progress li:not(:last-child):after{content:"";position:absolute;top:14px;left:calc(50% + 18px);width:calc(100% - 36px);height:1px;background:var(--cp-line,var(--line))}
-.booking-stage .booking-progress b{display:grid;place-items:center;width:29px;height:29px;border:1px solid currentColor;border-radius:50%;background:transparent;font-size:12px}
-.booking-stage .booking-progress li[data-done]{color:var(--cp-text,var(--ink))}
-.booking-stage .booking-progress li[aria-current="step"]{color:var(--cp-text,var(--ink));font-weight:700}
-.booking-stage .booking-progress li[aria-current="step"] b{border-color:var(--cp-text,var(--ink));background:var(--cp-text,var(--ink));color:var(--cp-panel,#fff)}
 .booking-stage .booking-sign-in{margin:0 0 12px}
 .booking-stage .booking-sign-in a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .booking-form-card[hidden]{display:none}
