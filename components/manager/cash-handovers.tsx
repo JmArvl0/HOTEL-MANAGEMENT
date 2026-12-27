@@ -127,9 +127,13 @@ function CashFollowUp({ actorId, role, shifts, now, preview, onOpen, onOpenRepor
     return () => controller.abort();
   }, [retry]);
 
-  const groups = useMemo(() => handoverQueues(
-    feed?.handovers.filter(row => row.source_type === "cash_shift") ?? [], actorId,
-  ), [feed, actorId]);
+  const groups = useMemo(() => {
+    // The feed is newest first. Within each priority, surface the oldest cash concern first.
+    const notes = (feed?.handovers ?? []).filter(row => row.source_type === "cash_shift")
+      .sort((a, b) => Date.parse(a.submitted_at) - Date.parse(b.submitted_at) || a.id.localeCompare(b.id));
+    const queues = handoverQueues(notes, actorId);
+    return { ...queues, all: [...queues.open, ...queues.resolved] };
+  }, [feed, actorId]);
   const names = useMemo(() => new Map(feed?.staff.map(person => [person.id, person.name])), [feed]);
   const { active, latestClosed } = useMemo(() => selectCashShifts(shifts), [shifts]);
   const source = latestClosed ?? active;
