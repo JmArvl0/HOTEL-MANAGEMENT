@@ -170,6 +170,7 @@ describe("HousekeepingQueuePanel workspace", () => {
     const handoff = screen.getByRole("region", { name: "Selected room handoff" });
     expect(within(handoff).getByRole("region", { name: "Room readiness" }).textContent).toContain("Repair blocks room release");
     expect(handoff.textContent).not.toContain("Ready for Front Desk");
+    expect(within(handoff).queryByRole("list", { name: "Room turnover progress" })).toBeNull();
   });
 
   it("lets the Manager inspect whoever cleaned, without offering the cleaning", () => {
@@ -267,8 +268,11 @@ describe("HousekeepingQueuePanel workspace", () => {
     const flow = screen.getByRole("list", { name: "Room turnover progress" });
     expect(flow.textContent).toContain("Pending");
     expect(flow.textContent).toContain("Ready");
+    expect(flow.querySelector('[aria-current="step"]')?.textContent).toBe("Cleaning");
     const detail = screen.getByRole("region", { name: "Room readiness" });
     expect(within(detail).getAllByRole("button")[0].textContent).toBe("Complete cleaning");
+    const check = within(detail).getByRole("checkbox", { name: "Bathroom clean" });
+    expect(check.compareDocumentPosition(within(detail).getByRole("button", { name: "Complete cleaning" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("puts active owned rooms first, ahead of urgent assigned and unclaimed work", () => {

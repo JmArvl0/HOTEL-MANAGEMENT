@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Step 3 (Room) exception flow: when the reserved room type has no eligible rooms,
+// Room exception flow: when the reserved room type has no eligible rooms,
 // the alternative room type and physical room selects are populated exclusively from
 // the server's eligible-inventory endpoint — never free text. All fetches are stubbed.
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -101,26 +101,69 @@ const renderDialog = (props: { resume?: ArrivalProgress | null; onProgress?: (p:
   <FrontDeskArrivalDialog reservationId="res-1" guestName="Ana Cruz" askForm={askForm} onClose={() => {}} onCheckedIn={() => {}} {...props} />
 );
 
-// Identity (verified) and financial (zero balance) are ready, so two Continues reach Step 3.
-const advanceToRoomStep = async () => {
-  await screen.findByText("Guest identity");
-  fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-  await screen.findByText("Financial readiness");
-  fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
-  await screen.findByText("Choose the physical room");
+// Inventory and guest checks now share the split view.
+const openSplit = async () => {
+  await screen.findByRole("heading", { name: "Garden Twin" });
+  await screen.findByRole("group", { name: "Arrival checklist" });
 };
 
 describe("FrontDeskArrivalDialog — arrival checklist", () => {
+  it("falls back to a labeled local photo and keeps room choices usable when images fail", async () => {
+    serve([
+      { match: url => url.endsWith("/res-1"), respond: () => jsonResponse({
+        data: { ...detailBody.data, reservation: { ...detailBody.data.reservation, photo_urls: ["/managed/garden.webp"] } },
+      }) },
+      ...standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101")] }))),
+    ]);
+    renderDialog();
+    const photo = await screen.findByRole("button", { name: "View room type details" });
+    fireEvent.error(photo.querySelector("img")!);
+    expect(photo.querySelector("img")?.getAttribute("src")).toMatch(/^\/room-samples\//);
+    expect(within(photo).getByText("Illustrative photo")).toBeTruthy();
+    fireEvent.error(photo.querySelector("img")!);
+    expect(screen.queryByRole("button", { name: "View room type details" })).toBeNull();
+    expect(screen.getByRole("radio", { name: /Room 101/ })).toBeTruthy();
+  });
+
+  it("shows guest checks and rooms together and requires explicit on-site verification", async () => {
+    let verified = false;
+    const requests = serve([
+      { match: url => url.endsWith("/identity"), respond: () => {
+        verified = true;
+        return jsonResponse({ data: {} });
+      } },
+      { match: url => url.includes("/readiness"), respond: () => jsonResponse({ data: { checkIn: verified ? [] : ["IDENTITY_REQUIRED"] } }) },
+      { match: url => url.endsWith("/res-1"), respond: () => jsonResponse({
+        data: { ...detailBody.data, reservation: { ...detailBody.data.reservation, identity_status: verified ? "verified" : "pending" } },
+      }) },
+      ...standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101")] }))),
+    ]);
+    renderDialog();
+    const room = await screen.findByRole("radio", { name: /Room 101/ });
+    fireEvent.click(room);
+    expect(screen.getByText("Registration")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Verify ID" }));
+    const sheet = within(screen.getByRole("dialog", { name: "On-site ID check" }));
+    expect((sheet.getByRole("button", { name: "Verify ID" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(verified).toBe(false);
+    fireEvent.click(sheet.getByRole("checkbox"));
+    fireEvent.click(sheet.getByRole("button", { name: "Verify ID" }));
+    await screen.findByText("Verified in person");
+    expect((screen.getByRole("radio", { name: /Room 101/ }) as HTMLInputElement).checked).toBe(true);
+    expect(requests.mock.calls.filter(([url]) => String(url).endsWith("/identity"))).toHaveLength(1);
+    expect(requests.mock.calls.some(([url]) => String(url).endsWith("/check-in"))).toBe(false);
+  });
+
   it("starts at the missing room when the server has already cleared guest and payment checks", async () => {
     serve([
       { match: url => url.includes("/readiness"), respond: () => jsonResponse({ data: { checkIn: ["ROOM_REQUIRED"] } }) },
       ...standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101")] }))),
     ]);
     renderDialog();
-    expect(await screen.findByText("Choose the physical room")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Garden Twin" })).toBeTruthy();
     const checklist = screen.getByRole("group", { name: "Arrival checklist" });
-    expect(within(checklist).getByRole("button", { name: /Guest.*checks complete/i }).classList.contains("done")).toBe(true);
-    expect(within(checklist).getByRole("button", { name: /Payment.*No amount due/i }).classList.contains("done")).toBe(true);
+    expect(within(checklist).getByRole("button", { name: /Registration.*checks complete/i }).dataset.status).toBe("done");
+    expect(within(checklist).getByRole("button", { name: /Guest folio.*Settled/i }).dataset.status).toBe("done");
   });
 
   it("opens the folio blocker and pre-fills the existing amount due for staff confirmation", async () => {
@@ -148,7 +191,7 @@ describe("FrontDeskArrivalDialog — arrival checklist", () => {
     ]);
     renderDialog();
     expect(await screen.findByRole("button", { name: "Refresh folio" })).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Continue" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: "Review & check in" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Collect/ })).toBeNull();
   });
 });
@@ -158,7 +201,8 @@ describe("FrontDeskArrivalDialog — arrival checklist", () => {
 // name is the stable field label; the menu itself is labeled "<field> options".
 const triggerFor = (label: string | RegExp) => screen.getByRole("button", { name: label });
 const openHaven = async (label: string | RegExp) => {
-  fireEvent.click(triggerFor(label));
+  // The split renders guest checks while the eligible inventory is still loading.
+  fireEvent.click(await screen.findByRole("button", { name: label }));
   return screen.findByRole("listbox");
 };
 const chooseHaven = async (label: string | RegExp, option: string | RegExp) => {
@@ -168,11 +212,11 @@ const chooseHaven = async (label: string | RegExp, option: string | RegExp) => {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
+describe("FrontDeskArrivalDialog — room assignment", () => {
   it("shows the normal radio-card flow and no exception UI when the reserved type has rooms", async () => {
     serve(standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101"), reservedRoom("104")], reservedRoomTypeId: "gt-id", alternativeRoomTypes: [] }))));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     const group = await screen.findByRole("radiogroup", { name: "Eligible rooms" });
     expect(within(group).getByText("Room 101")).toBeTruthy();
     expect(screen.queryByText("Alternative room assignment")).toBeNull();
@@ -182,7 +226,7 @@ describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
   it("lists only alternative room types with eligible rooms — never the reserved type", async () => {
     serve(standardRoutes(baseRoute(() => jsonResponse({ data: [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: alternatives }))));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     expect(await screen.findByText(/No eligible rooms of the reserved type Garden Twin are available right now\./i)).toBeTruthy();
     const menu = await openHaven("Target room type");
     expect(within(menu).getByRole("option", { name: "Deluxe King — 3 rooms available" })).toBeTruthy();
@@ -199,7 +243,7 @@ describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
       [roomTypeRoute(jsonResponse({ data: deluxeRooms, selectedRoomType: { roomTypeId: "dk-id", roomTypeName: "Deluxe King", eligibleRoomCount: 3 } }))]
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     await chooseHaven("Target room type", "Deluxe King — 3 rooms available");
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("roomTypeId=dk-id"))).toBe(true);
     // Physical rooms load async from the server — the trigger renders once they arrive.
@@ -215,7 +259,7 @@ describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
       [roomTypeRoute(jsonResponse({ data: deluxeRooms }))]
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     await chooseHaven("Target room type", "Deluxe King — 3 rooms available");
     await screen.findByRole("button", { name: "Physical room" });
     await chooseHaven("Physical room", /Room 205/);
@@ -234,7 +278,7 @@ describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
   it("shows an explicit empty state and no approval request when no alternative type has rooms", async () => {
     serve(standardRoutes(baseRoute(() => jsonResponse({ data: [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: [] }))));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     expect(await screen.findByText(/No alternative room types currently have eligible rooms\./i)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /request manager approval/i })).toBeNull();
     expect(screen.queryByLabelText("Target room type")).toBeNull();
@@ -246,7 +290,7 @@ describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
       ? jsonResponse({ data: [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: alternatives })
       : jsonResponse({ data: [reservedRoom("101")], reservedRoomTypeId: "gt-id", alternativeRoomTypes: [] }))));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     expect(await screen.findByText("Alternative room assignment")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /refresh eligible rooms/i }));
     const group = await screen.findByRole("radiogroup", { name: "Eligible rooms" });
@@ -260,7 +304,7 @@ describe("FrontDeskArrivalDialog — Step 3 room assignment", () => {
       [roomTypeRoute(jsonResponse({ error: "Room inventory changed. No eligible rooms remain for that room type." }, false))]
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     await chooseHaven("Target room type", "Deluxe King — 3 rooms available");
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toMatch(/Room inventory changed/i);
@@ -276,7 +320,7 @@ describe("FrontDeskArrivalDialog — approved exception callout", () => {
       jsonResponse({ data: [approvedExceptionRow] })
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     // Status lives in a role="status" block, the room type is its own element,
     // and the next action is a real accent button — not an inline text link.
     const title = await screen.findByText("Room-type exception approved");
@@ -293,7 +337,7 @@ describe("FrontDeskArrivalDialog — approved exception callout", () => {
       jsonResponse({ data: [approvedExceptionRow] })
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     fireEvent.click(await screen.findByRole("button", { name: "Load Deluxe King rooms" }));
     // The staff member still chooses the physical room — the CTA only loads the list.
     const group = await screen.findByRole("radiogroup", { name: "Eligible rooms" });
@@ -303,6 +347,22 @@ describe("FrontDeskArrivalDialog — approved exception callout", () => {
     expect(screen.getByRole("button", { name: /use reserved-type rooms instead/i })).toBeTruthy();
   });
 
+  it("drops exception inventory if the approval expires before room selection", async () => {
+    serve(standardRoutes(
+      baseRoute(() => jsonResponse({ data: [reservedRoom("104")] })),
+      [exceptionRoute(jsonResponse({ data: deluxeRooms, exceptionApproved: false }))],
+      jsonResponse({ data: [approvedExceptionRow] })
+    ));
+    renderDialog();
+    await screen.findByRole("radio", { name: /Room 104/ });
+    const load = await screen.findByRole("button", { name: "Load Deluxe King rooms" }) as HTMLButtonElement;
+    await waitFor(() => expect(load.disabled).toBe(false));
+    fireEvent.click(load);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/no longer valid/);
+    expect(screen.queryByRole("radio", { name: /Room 201/ })).toBeNull();
+    expect(await screen.findByRole("radio", { name: /Room 104/ })).toBeTruthy();
+  });
+
   it("keeps the request form for different types only — the approved type is never a duplicate option", async () => {
     serve(standardRoutes(
       baseRoute(() => jsonResponse({ data: [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: alternatives })),
@@ -310,7 +370,7 @@ describe("FrontDeskArrivalDialog — approved exception callout", () => {
       jsonResponse({ data: [approvedExceptionRow] })
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     expect(await screen.findByText(/Need a different room type than the approved Deluxe King\?/i)).toBeTruthy();
     const typeMenu = await openHaven("Target room type");
     expect(within(typeMenu).queryByRole("option", { name: /Deluxe King/i })).toBeNull();
@@ -324,7 +384,7 @@ describe("FrontDeskArrivalDialog — approved exception callout", () => {
       jsonResponse({ data: [approvedExceptionRow] })
     ));
     renderDialog();
-    await advanceToRoomStep();
+    await openSplit();
     expect(await screen.findByRole("button", { name: "Load Deluxe King rooms" })).toBeTruthy();
     expect(screen.queryByLabelText("Target room type")).toBeNull();
     expect(screen.queryByRole("button", { name: /request manager approval/i })).toBeNull();
@@ -336,9 +396,8 @@ describe("FrontDeskArrivalDialog — resume across close/reopen", () => {
   it("resumes at the Room step with the saved room selected", async () => {
     serve(standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101"), reservedRoom("104")], reservedRoomTypeId: "gt-id", alternativeRoomTypes: [] }))));
     renderDialog({ resume: { step: 2, selected: "101", exceptionMode: null } });
-    // No Continue clicks: the wizard reopens directly on the Room step.
-    expect(await screen.findByText("Choose the physical room")).toBeTruthy();
-    expect(screen.queryByText("Guest identity")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "Garden Twin" })).toBeTruthy();
+    expect(screen.getByText("On-site ID")).toBeTruthy();
     const group = await screen.findByRole("radiogroup", { name: "Eligible rooms" });
     const radio = within(group).getByRole("radio", { name: /Room 101/ }) as HTMLInputElement;
     expect(radio.checked).toBe(true);
@@ -356,7 +415,7 @@ describe("FrontDeskArrivalDialog — resume across close/reopen", () => {
   it("clamps to the Room step when the saved room is no longer eligible", async () => {
     serve(standardRoutes(baseRoute(() => jsonResponse({ data: [reservedRoom("101")], reservedRoomTypeId: "gt-id", alternativeRoomTypes: [] }))));
     renderDialog({ resume: { step: 3, selected: "999", exceptionMode: null } });
-    expect(await screen.findByText("Choose the physical room")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Garden Twin" })).toBeTruthy();
     expect(screen.queryByText("Review and check in")).toBeNull();
   });
 
@@ -393,6 +452,7 @@ describe("Front Desk check-in decisions", () => {
     ]);
     renderDialog();
     const room = await screen.findByRole("radio", { name: /Room 101.*Assigned room.*Needs cleaning/ });
+    expect(screen.getByRole("button", { name: /Awaiting room care/ }).getAttribute("aria-expanded")).toBe("true");
     expect((room as HTMLInputElement).checked).toBe(true);
     expect(screen.getAllByRole("radio")[0].getAttribute("value")).toBe("104");
     expect(await screen.findByText(/Complete room preparation.*Choose another room/)).toBeTruthy();
@@ -404,7 +464,7 @@ describe("Front Desk check-in decisions", () => {
     expect(await screen.findByText("Ready for check-in")).toBeTruthy();
     expect(screen.getByText("Room 104", { selector: "dd" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Edit room" }));
-    expect(await screen.findByText("Choose the physical room")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Garden Twin" })).toBeTruthy();
   });
 
   it("preserves unsaved guest edits between steps and requires explicit discard before closing", async () => {
@@ -424,19 +484,20 @@ describe("Front Desk check-in decisions", () => {
     ]);
     const close = vi.fn();
     render(<FrontDeskArrivalDialog reservationId="res-1" guestName="Ana Cruz" askForm={askForm} onClose={close} onCheckedIn={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Registration/ }));
     fireEvent.click(await screen.findByText("Edit staying guests"));
     fireEvent.change(screen.getByLabelText("Occupant name"), { target: { value: "Revised name" } });
-    fireEvent.click(screen.getByRole("button", { name: /^Payment/ }));
-    expect(screen.getByText("Financial readiness")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^Guest folio/ }));
+    expect(screen.getByRole("button", { name: /^Guest folio/ }).getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByText("Refresh folio"));
     await screen.findByRole("alert");
     fireEvent.click(screen.getByText("Review guest edits"));
     expect(screen.getByDisplayValue("Revised name")).toBeTruthy();
-    fireEvent.click(screen.getByText("Close"));
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
     expect(close).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText("Return to edits"));
     expect(screen.getByDisplayValue("Revised name")).toBeTruthy();
-    fireEvent.click(screen.getByText("Close"));
+    fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
     fireEvent.click(screen.getByText("Discard and close"));
     expect(close).toHaveBeenCalledOnce();
   });

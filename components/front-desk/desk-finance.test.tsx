@@ -28,17 +28,55 @@ it("only offers checkout for a verified zero, including after a partial collecti
   expect(screen.queryByText("Confirm checkout")).toBeNull();
   view.rerender(<DepartureReview {...props} invoice={{ ...invoice, balance: "700.25" }} />);
   expect(screen.getByText("₱700.25")).toBeTruthy();
+  expect(screen.getByText(/₱700.25 due/)).toBeTruthy();
   fireEvent.click(screen.getByText("Collect payment"));
   expect(actions.onCollect).toHaveBeenCalledOnce();
   view.rerender(<DepartureReview {...props} invoice={{ ...invoice, balance: "0.25" }} />);
   expect(screen.queryByText("Confirm checkout")).toBeNull();
   view.rerender(<DepartureReview {...props} invoice={{ ...invoice, balance: "0.00" }} />);
+  expect(screen.queryByText(/₱[\d.]+ due/)).toBeNull();
   expect(actions.onConfirm).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Confirm checkout"));
+  expect(actions.onConfirm).not.toHaveBeenCalled();
+  expect((screen.getByRole("button", { name: "Release room 305" }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByRole("checkbox", { name: "The guest has left room 305." }));
+  fireEvent.click(screen.getByRole("button", { name: "Release room 305" }));
   expect(actions.onConfirm).toHaveBeenCalledOnce();
   view.rerender(<DepartureReview {...props} busy invoice={{ ...invoice, balance: 0 }} />);
   fireEvent.click(screen.getByText("Please wait…"));
   expect(actions.onConfirm).toHaveBeenCalledOnce();
+});
+
+it("drops a prepared release when the folio changes, or when switching guests", () => {
+  const paid = { ...invoice, balance: 0 };
+  const view = render(<DepartureReview {...props} invoice={paid} />);
+  fireEvent.click(screen.getByText("Confirm checkout"));
+  fireEvent.click(screen.getByRole("checkbox"));
+  view.rerender(<DepartureReview {...props} invoice={{ ...paid, balance: "5" }} />);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  view.rerender(<DepartureReview {...props} invoice={paid} reservation={{ ...reservation, id: "other", guest_name: "Grace Lee" }} />);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  expect(actions.onConfirm).not.toHaveBeenCalled();
+});
+
+it("keeps authoritative totals, reversed entries and role-provided actions accessible in Split", () => {
+  const post = vi.fn(), statement = vi.fn(), detail = vi.fn(), late = vi.fn();
+  const stay = { ...reservation, check_in: "2026-12-25", check_out: "2026-12-27", room_type: "Deluxe King", guests: 2 };
+  const charges = ["Breakfast", "Laundry", "Tea", "Shuttle"].map((description, i) => ({
+    id: String(i), description, amount: 250, status: i === 3 ? "reversed" : "posted",
+  }));
+  render(<DepartureReview {...props} reservation={stay} invoice={{ ...invoice, balance: "700.25" }} charges={charges}
+    queue={<button>Departures</button>} tools={<button>Tools</button>}
+    onPostCharge={post} onDetails={detail} onStatement={statement} onLateCheckout={late} />);
+  expect(screen.getByText("₱700.25")).toBeTruthy();
+  expect(screen.getByText("2 nights")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Departures" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Tools" })).toBeTruthy();
+  fireEvent.click(screen.getByText(/more charges/));
+  expect(screen.getByText("Shuttle · Reversed")).toBeTruthy();
+  for (const label of ["Statement", "Post charge", "Check-out time", "Stay details", "View folio"]) fireEvent.click(screen.getByText(label));
+  for (const action of [post, statement, late, detail, actions.onClose]) expect(action).toHaveBeenCalledOnce();
+  expect(actions.onConfirm).not.toHaveBeenCalled();
 });
 
 it("requires a reference for GCash and only shows a receipt after recording succeeds", async () => {

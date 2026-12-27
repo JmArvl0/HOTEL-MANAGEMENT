@@ -137,7 +137,7 @@
   display: grid; grid-template-columns: 34px minmax(0,1fr) auto 16px; gap: 12px; align-items: center; padding: 10px 2px;
   cursor: pointer; list-style: none; min-height: 58px;
 }
-.desk-entry > summary::-webkit-details-marker, .desk-checks summary::-webkit-details-marker { display: none; }
+.desk-entry > summary::-webkit-details-marker, .departure-extra summary::-webkit-details-marker { display: none; }
 .desk-entry > summary:focus-visible { outline-offset: -2px; }
 .desk-entry-title { overflow-wrap: anywhere; font-weight: 610; }
 .desk-entry-title small { display: block; font-weight: 465; color: var(--modal-muted, #546273); margin-top: 2px; font-size: 13px; }
@@ -176,14 +176,17 @@
 }
 /* Keep the decision and editable amount together in a single laptop dialog. */
 @media (min-width:701px) {
-  .haven-modal-portal.app-shell .dialog.desk-sheet.desk-transaction .modal-content.modal-md:not(.modal-has-aside) { width: min(100%,548px); }
+  .haven-modal-portal.app-shell .dialog.desk-sheet.desk-transaction .modal-content.modal-md:not(.modal-has-aside) { width: min(100%,600px); }
 }
 .haven-modal-portal.app-shell .dialog.desk-transaction .modal-content .modal-header { padding: 17px 22px; border-bottom: 1px solid var(--modal-line); }
 .haven-modal-portal.app-shell .dialog.desk-transaction .modal-content .modal-title { font-size: 20px; }
-.haven-modal-portal.app-shell .dialog.desk-transaction .modal-content .modal-body { padding: 20px 22px 6px; }
-.haven-modal-portal.app-shell .dialog.desk-transaction .modal-content .modal-footer { padding: 12px 22px max(20px,env(safe-area-inset-bottom)); border-top: 0; }
-.haven-modal-portal .desk-transaction .desk-actions .btn { flex: 0 1 auto; min-height: 42px; }
-.desk-departure,.desk-payment,.desk-receipt { display: grid; gap: 16px; color: var(--modal-ink,#14243a); font-variant-numeric: tabular-nums; }
+.haven-modal-portal.app-shell .dialog.desk-transaction .modal-content .modal-body { padding: 19px 22px; }
+.haven-modal-portal.app-shell .dialog.desk-transaction .modal-content .modal-footer { padding: 15px 22px max(16px,env(safe-area-inset-bottom)); border-top: 1px solid var(--modal-line); }
+.haven-modal-portal .dialog.desk-transaction .modal-footer .desk-actions .btn { flex: 0 1 auto; min-height: 44px; font-size: 15px; border-radius: 10px; }
+.haven-modal-portal .dialog.desk-sheet .modal-footer .btn.desk-primary { background: #2359bf; color: #fff; }
+.haven-modal-portal .dialog.desk-sheet .modal-footer .btn.desk-primary:hover:not(:disabled) { background: #1749a2; }
+.desk-payment,.desk-receipt,.departure-release { display: grid; gap: 16px; color: var(--modal-ink,#14243a); font-variant-numeric: tabular-nums; }
+.desk-payment .desk-identity, .departure-release .desk-identity { padding-bottom: 15px; border-bottom: 1px solid var(--modal-line); }
 .desk-identity, .desk-stay, .desk-payment p, .desk-receipt p { font-size: 14px; margin: 0; line-height: 1.5; color: var(--modal-muted,#526072); overflow-wrap: anywhere; }
 .desk-identity strong { color: var(--modal-ink); font-size: 16px; font-weight: 655; }
 .desk-payment h3 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; }
@@ -194,7 +197,7 @@
 .desk-methods > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 7px; }
 .haven-modal-portal .desk-methods label {
   position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px;
-  min-height: 68px; text-align: center; padding: 6px 2px; font-size: 13px;
+  min-height: 74px; text-align: center; padding: 6px 2px; font-size: 14px;
   border: 1px solid var(--modal-line,#c8d1db); border-radius: 11px; cursor: pointer;
 }
 .desk-methods label input[type=radio] { position: absolute; opacity: 0; height: 1px; width: 1px; }
@@ -220,9 +223,7 @@
 .desk-totals > div:last-child { border-top: 1px dashed var(--modal-line); padding-top: 10px; }
 .desk-totals > div:last-child dt { color: var(--modal-ink); font-weight: 640; }
 .desk-totals > div:last-child dd { font-size: 21px; font-weight: 700; letter-spacing: -.03em; }
-.desk-checks summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; min-height: 34px; font-size: 14px; font-weight: 600; }
-.desk-checks[open] summary svg { transform: rotate(180deg); }
-.desk-checks .desk-stay { padding-block: 5px; }
+.desk-payment .desk-totals { background: var(--modal-soft); border-color: transparent; }
 .desk-transaction .desk-guidance { margin: 0; border-radius: 12px; padding: 13px 15px; font-size: 14px; line-height: 1.45; color: var(--modal-ink); background: var(--modal-warn-soft,#fff4df); }
 .desk-guidance .btn { margin-top: 8px; }
 .desk-transaction .desk-guidance[data-clear=true] { background: var(--modal-soft,#f1f5fa); }
@@ -246,7 +247,7 @@
   .haven-modal-portal .desk-sheet .desk-actions .btn { min-width: 0; padding-inline: 10px; }
   .desk-actions .btn:only-child { grid-column: 1/-1; }
   .desk-actions .btn svg { display: none; }
-  .desk-departure,.desk-payment { gap: 13px; }
+  .desk-payment { gap: 13px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .front-desk-shell .toast-stack .toast-card.success .toast-icon svg, .desk-success > svg { animation: desk-confirm .35s ease-out; }
@@ -254,7 +255,7 @@
   .desk-success { animation: desk-rise .35s ease-out; }
   .haven-modal-portal.app-shell .desk-sheet.dialog .modal-content.modal-md { animation: desk-rise .24s cubic-bezier(.22,.7,.3,1); }
   .desk-entry summary, .desk-methods label { transition: background-color .15s ease, border-color .15s ease; }
-  .desk-entry summary > svg, .desk-breakdown svg, .desk-checks summary svg { transition: transform .18s ease; }
+  .desk-entry summary > svg, .desk-breakdown svg, .departure-extra summary svg { transition: transform .18s ease; }
   .haven-modal-portal .dialog:is(.desk-sheet, .desk-reservation, .front-desk-arrival-dialog) .modal-footer .btn {
     transition: transform .1s ease, background-color .15s ease;
   }

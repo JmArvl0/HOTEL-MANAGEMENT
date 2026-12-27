@@ -5,23 +5,27 @@
 .room-care .si-prompt[data-state=hold] h3 svg { color: var(--si-red); }
 .room-care .si-prompt[data-state=ready] { background: color-mix(in srgb,var(--si-green) 6%,var(--si-paper)); }
 .room-care .si-prompt[data-state=ready] h3 svg { color: var(--si-green); }
-.room-care .room-checklist { border: 0; margin: 18px 0 0; padding: 0; min-width: 0; }
-.room-checklist legend { color: var(--si-fg); font-size: 14px; font-weight: 640; padding: 0; }
-.room-checklist small { display: block; margin: 4px 0 6px; }
+.room-care .room-checklist { border: 0; margin: 12px 0; padding: 0; min-width: 0; }
+.room-checklist legend { color: var(--si-fg); font-size: 14px; font-weight: 640; padding: 0 0 6px; width: 100%; }
+.room-checklist legend span { float: right; color: var(--si-muted); font-variant-numeric: tabular-nums; }
 .app-shell .room-checklist label {
-  display: flex; align-items: center; gap: 10px; color: var(--si-fg); min-height: 39px;
-  font-weight: 480; font-size: 13px; cursor: pointer; margin: 0; padding: 6px 0;
+  display: flex; align-items: center; gap: 12px; color: var(--si-fg); min-height: 44px;
+  font-weight: 500; font-size: 14px; cursor: pointer; margin: 0; padding: 8px 10px;
+  background: var(--si-paper); overflow-wrap: anywhere;
 }
+.room-care .room-checklist label:first-of-type { border-radius: 10px 10px 0 0; }
+.room-care .room-checklist label:last-of-type { border-radius: 0 0 10px 10px; }
+.room-care .room-checklist label:has(:focus-visible) { outline: 2px solid var(--si-blue); outline-offset: 1px; position: relative; }
 .room-checklist label:has(:disabled) { cursor: default; }
 .room-checklist label + label, .room-extra article { border-top: 1px solid var(--si-line); }
 .app-shell .room-checklist input[type=checkbox] {
-  width: 17px; height: 17px; min-height: 0; margin: 0; accent-color: var(--si-green); flex: none;
+  width: 19px; height: 19px; min-height: 0; margin: 0; accent-color: var(--si-green); flex: none;
 }
 .room-state, .room-requests, .room-care .room-progress { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
-.room-state { font-size: 12px; color: var(--si-muted); margin: 14px 0 8px; }
+.room-state { font-size: 14px; color: var(--si-muted); margin: 4px 0 14px; }
 .room-care .room-progress {
-  list-style: none; padding: 12px 0; border-block: 1px solid var(--si-line); margin: 0;
-  justify-content: space-between; font-size: 12px; color: var(--si-muted);
+  list-style: none; padding: 12px 0; border-bottom: 1px solid var(--si-line); margin: 6px 0 0;
+  justify-content: space-between; font-size: 14px; color: var(--si-muted);
 }
 .room-progress li { display: inline-flex; gap: 4px; align-items: center; }
 .room-progress [data-state=done] { color: var(--si-green); }
@@ -32,12 +36,14 @@
 .room-extra summary svg { vertical-align: middle; margin: 0 4px; }
 .room-extra article { padding: 12px 0; }
 .room-extra article p { margin: 4px 0 10px; }
-.room-extra ol { margin: 0 0 10px; padding-left: 18px; font-size: 12px; color: var(--si-muted); }
+.room-extra ol { margin: 0 0 10px; padding-left: 18px; font-size: 14px; color: var(--si-muted); }
 .room-extra li + li { margin-top: 6px; }
 .room-requests { padding-block: 10px; }
 .room-requests button { margin-left: auto; }
 @container staff-inbox (max-width: 759px) {
-  .app-shell .room-checklist label { min-height: 44px; }
-  .room-care .room-progress { gap: 5px; font-size: 12px; }
+  .room-care .room-progress { gap: 8px; font-size: 13px; }
+  .room-care .si-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-care .si-facts div:first-child { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+  .room-care .si-facts dd { overflow-wrap: anywhere; }
   .room-requests button { width: 100%; }
 }

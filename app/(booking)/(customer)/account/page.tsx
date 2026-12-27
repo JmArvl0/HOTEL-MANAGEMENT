@@ -49,7 +49,7 @@ export default async function CustomerOverviewPage() {
       arrivalTime: displayTime(times.checkInTime), departureTime: displayTime(times.checkOutTime),
       arrivalDays: inHouse ? undefined : calculateNights(hotelToday(), stay.check_in),
       nights: calculateNights(stay.check_in, stay.check_out),
-      detailsHref: detailHref, requestsHref,
+      reservationId: stay.id, detailsHref: detailHref, requestsHref,
     } : verification ? {
       stage: "verification", status: "Payment needs review",
       nextTitle: "Check with Front Desk about your deposit",
@@ -84,7 +84,7 @@ export default async function CustomerOverviewPage() {
     };
   });
   return <div className="my-stay-overview">
-    <header className="my-stay-greeting"><div><h1>My Stay</h1><p>Welcome back, {(session.user.name ?? "Guest").split(" ")[0]}.</p></div><Link href="/my-reservations">All reservations <ArrowRight size={16} aria-hidden="true" /></Link></header>
+    <header className="my-stay-greeting"><h1>My Stay</h1><Link href="/my-reservations">All reservations <ArrowRight size={16} aria-hidden="true" /></Link></header>
     {primary && <MyStayCard stay={primary} />}
     {activeHolds.length > 0 && <ActiveBookingHolds holds={activeHolds} featured={!primary} />}
     {!primary && !activeHolds.length && (receipt ? (

@@ -2514,7 +2514,7 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   .walk-in-price small
 ) { color: var(--modal-muted); }
 
-.haven-modal-portal.app-shell .modal-content :is(.arrival-step.done, .arrival-step.done .arrival-step-badge, .arrival-option-ready, .arrival-approval-title, .arrival-approval-detail, .arrival-approval-detail b, .arrival-approval-title svg, .account-success) {
+.haven-modal-portal.app-shell .modal-content :is(.arrival-option-ready, .arrival-approval-title, .arrival-approval-detail, .arrival-approval-detail b, .arrival-approval-title svg, .account-success) {
   color: var(--modal-ok);
 }
 
@@ -2533,7 +2533,7 @@ html:not(.theme-light) .haven-modal-portal:is(.app-shell, .customer-shell) .dial
   color: var(--modal-warn);
 }
 
-.haven-modal-portal.app-shell .modal-content :is(.arrival-approval, .arrival-step.done .arrival-step-badge) {
+.haven-modal-portal.app-shell .modal-content .arrival-approval {
   background: var(--modal-ok-soft);
   border-color: transparent;
 }

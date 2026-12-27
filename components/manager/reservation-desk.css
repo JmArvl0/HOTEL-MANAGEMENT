@@ -83,6 +83,24 @@
   padding:8px 14px;font-size:13px;font-weight:630;cursor:pointer
 }
 .app-shell .stay-desk .rd-action-primary:hover {background:#1647bf}
+.stay-overview-split .stay-next>div button {font-size:13px;min-height:32px}
+.stay-overview-split .stay-next .sq-trigger {color:var(--modal-ink)}
+.stay-overview-split:has(.stay-next) {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:14px;padding:14px 0;border-bottom:1px solid var(--modal-line)}
+.stay-desk .stay-overview-split .stay-next {margin:0;align-content:center;padding:18px}
+.stay-overview-split .stay-next + .stay-links {flex-direction:column;padding:0;border:0}
+.stay-desk .stay-overview-split .stay-next + .stay-links button {padding:11px 14px;border:1px solid var(--modal-line);border-radius:11px;font-size:15px}
+.stay-overview-split .stay-links button:focus-visible {outline:3px solid var(--modal-info);outline-offset:2px}
+.stay-overview-split .stay-links button > svg:first-child {color:var(--modal-info)}
+.stay-desk .rd-tab-panel {container-type:inline-size}
+@container(max-width:600px) {
+  .stay-overview-split:has(.stay-next) {grid-template-columns:minmax(0,1fr);gap:10px}
+  .stay-desk .stay-overview-split .stay-next {padding:12px}
+  .stay-overview-split .stay-next + .stay-links {flex-direction:row}
+  .stay-desk .stay-overview-split .stay-next + .stay-links button {padding:10px 8px}
+}
+@container(max-width:400px) {
+  .stay-overview-split .stay-next + .stay-links {flex-direction:column}
+}
 .stay-links {display:flex;align-items:stretch;gap:5px;padding:8px 0 13px;border-bottom:1px solid var(--modal-line)}
 .stay-desk .stay-links button {
   display:flex;align-items:center;gap:10px;flex:1;min-width:0;overflow-wrap:anywhere;text-align:left;color:var(--modal-ink);

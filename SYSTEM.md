@@ -1683,9 +1683,17 @@ balances, cash, Front Desk follow-ups or the additional in-house lookup list.
 
 **Arrival room suggestions (2026-12-06, local):** For a confirmed stay that has no room, `GET /api/front-desk/reservations/[id]/arrival-rooms` (Front Desk only) calls `front_desk_arrival_room_suggestions` (migration `20261201040000`). It lists active rooms that `room_is_sellable` accepts for the arrival night and that no other active assignment occupies during any night of the stay. The reserved type is listed first, then ready-now rooms. A room that is dirty today but will be cleaned before arrival is listed as "Ready by arrival". The arrival dialog uses this list, falling back to the ready-now list when it is empty. Physical readiness is rechecked at check-in (`ROOM_NOT_READY`, `ROOM_UNDER_MAINTENANCE`, `ROOM_ALREADY_ASSIGNED`), and the in-house move picker keeps its ready-now rule. Verified by `scripts/arrival-room-suggestions-db-test.mjs` (9 checks) and `lib/arrival-room-suggestions.test.ts`.
 
-**Front Desk arrival checklist (2026-12-01, local):** The guided arrival
-dialog shows server-assessed guest, payment, room, and final review status.
-Staff can jump to the relevant section, see the assigned or selected room,
+**Check-in and check-out Split (2026-12-27).** The guest queue
+reads the daily rows of `GET /api/staff/bookings?scope=board` on demand.
+Staff search due and overdue confirmed arrivals or checked-in departures
+by guest, room or reference. Queue signals are advisory. Front Desk opens
+the selected stay for check-in or departure review. Manager and Owner
+can review stays and readiness without gaining cashier or release access.
+Payment and room release remain separate. Ordinary checkout and execution
+of a checkout exception both require confirmation that the guest has left.
+
+The check-in dialog pairs guest and folio requirements with room selection.
+Staff can review each requirement, see the assigned or selected room,
 and refresh the assessment after changing guest details, collecting
 payment, or selecting a room. The arrival payment dialog starts with the
 recorded amount due and retains explicit tender confirmation. A missing

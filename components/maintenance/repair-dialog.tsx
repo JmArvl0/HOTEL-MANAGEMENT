@@ -8,7 +8,7 @@ import { userMessage } from "@/lib/errors";
 import { ageText, blocksRoom, isRoom, isUnchecked, managerInspects, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
 
-const STEPS = [["Claimed", Hand], ["Started", Wrench], ["Cause found", Stethoscope], ["Fixed", Check], ["Closed", BadgeCheck]] as const;
+const STEPS = [["Claim", Hand], ["Start", Wrench], ["Cause", Stethoscope], ["Fix", Check], ["Close", BadgeCheck]] as const;
 const SAVE: Record<RepairAction, string> = { assign: "Claim repair", start: "Start repair", diagnose: "Save cause", resolve: "Mark fixed", close: "Close order", defer: "Put on hold", progress: "Save update", cancel: "Cancel repair", escalate: "Raise priority", handover: "Hand over" };
 const OTHER: Partial<Record<RepairAction, string>> = { defer: "Put on hold", progress: "Add an update", diagnose: "Change the cause", cancel: "Cancel repair", handover: "Hand over" };
 const PARTS = [["none", "Not needed"], ["required", "Needed"], ["ordered", "Ordered"], ["available", "Here already"]] as const;
@@ -32,6 +32,8 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
   const step = `${order.id}-${order.status}-${next}`;
   const action = other?.step === step ? other.action : next;
   const hasNotes = Boolean(order.diagnosis || order.waiting_reason || order.external_service_required || order.notes?.trim() || order.resolution);
+  const room = isRoom(order);
+  const releaseHold = room && blocksRoom(order);
   const done = stepsDone(order), why = whyNow(order, impact);
   // After a step is saved the dialog stays open on the next one, so move the keyboard there too.
   const form = useRef<HTMLFormElement>(null), last = useRef(`${step}-${action}`);
@@ -44,25 +46,32 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
 
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} className="staff-task-dialog ax-dialog hs-dialog"
     aside={<>
-      <h3>Where it stands</h3>
+      <h3>{room ? placeOf(order) : "Where it stands"}</h3>
       <dl className="hr-facts">
-        <div data-wide><dt>Guest</dt><dd data-tone={why.tone}>{why.text}</dd></div>
+        {!room && <div data-wide><dt>Guest</dt><dd data-tone={why.tone}>{why.text}</dd></div>}
         <div><dt>Priority</dt><dd>{cap(priorityOf(order))}</dd></div>
         <div><dt>Technician</dt><dd>{order.assigned_user_id === actorId ? "You" : order.assignee || "Nobody yet"}</dd></div>
-        {blocksRoom(order) && <div data-wide><dt>{isRoom(order) ? "Room cannot be sold because" : "Cannot be used because"}</dt><dd>{order.serviceability_reason || "No reason recorded"}</dd></div>}
+        {releaseHold && <div data-wide><dt>Before check-in</dt><dd>{managerInspects(order) ? "Clean room and Manager inspection" : "Room clean and holds cleared"}</dd></div>}
+        {!room && blocksRoom(order) && <div data-wide><dt>Cannot be used because</dt><dd>{order.serviceability_reason || "No reason recorded"}</dd></div>}
         {PARTS_TEXT[order.parts_status ?? ""] && <div data-wide><dt>Parts</dt><dd>{PARTS_TEXT[order.parts_status!]}</dd></div>}
       </dl>
     </>}
     footer={action ? <div className="staff-task-actions hr-foot">{action !== next && <button type="button" className="btn btn-soft" disabled={busy} onClick={() => setOther(undefined)}>Back</button>}
       <button id="hr-save" type="submit" form="hr-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : action === "start" && order.status !== "assigned" ? "Resume repair" : action === "handover" && role === "manager" ? "Reassign" : SAVE[action]}</button></div> : undefined}>
     <div className="hs-form hr-form">
+      {room && <section className="hr-room-impact" data-tone={why.tone} aria-label="Room availability">
+        <strong>{why.text}</strong>
+        {releaseHold && <span>{impact?.arrivalToday || impact?.occupied ? "Room blocked · " : ""}{order.serviceability_reason || "No reason recorded"}</span>}
+      </section>}
       {order.status !== "cancelled" && <ol className="hr-steps" aria-label="Repair progress">{STEPS.map(([label, Icon], index) => { const state = index < done ? "done" : index === done ? "now" : undefined, Mark = state === "done" ? Check : Icon;
         return <li key={label} data-state={state} aria-current={state === "now" ? "step" : undefined}><span><Mark size={19} aria-hidden /></span><b>{label}</b>{state === "done" && <i className="sr-only">, done</i>}</li>; })}</ol>}
       {hasNotes && <dl className="hr-facts">
         {order.diagnosis && <div data-wide><dt>Cause</dt><dd>{order.diagnosis}</dd></div>}
         {order.waiting_reason && <div data-wide><dt>Waiting for</dt><dd>{order.waiting_reason}</dd></div>}
         {order.external_service_required && <div data-wide><dt>Outside help</dt><dd>An outside company is needed</dd></div>}
-        {order.notes?.trim() && <div data-wide><dt>Notes</dt><dd className="hr-notes">{order.notes.trim()}</dd></div>}
+        {order.notes?.trim() && <div data-wide><dt>Notes</dt><dd className="hr-notes">{room && order.notes.trim().length > 200
+          ? <details key={order.id}><summary>Read repair notes</summary>{order.notes.trim()}</details>
+          : order.notes.trim()}</dd></div>}
         {order.resolution && <div data-wide><dt>What was done</dt><dd>{order.resolution}</dd></div>}
       </dl>}
       {action ? <StepForm key={`${step}-${action}`} {...shared} action={action} formRef={form} busy={busy} setBusy={setBusy} />
@@ -143,8 +152,8 @@ function StepForm({ order, role, action, save, formRef, busy, setBusy }: Shared 
     {action === "diagnose" && <label className="hs-switch"><span>An outside company is needed</span><input type="checkbox" role="switch" checked={outside} disabled={busy} onChange={event => setOutside(event.target.checked)} /></label>}
     {action === "resolve" && <>{room && pick("clean", "Does the room need cleaning?", [["no", "No"], ["yes", "Yes, send Housekeeping"]], clean, setClean)}
       {room && blocksRoom(order) && <p className="hs-note">{managerInspects(order)
-        ? "This was a serious repair. The Manager inspects the room once it is clean. It can be sold again after it passes and nothing else blocks it."
-        : "The room can be sold again after this, once it is clean and nothing else blocks it."}</p>}</>}
+        ? "The Manager inspects the room once it is clean. It can be sold again after it passes and all holds clear."
+        : "The room can be sold again once it is clean and all holds clear."}</p>}</>}
     {error && <p className="hs-note hr-error" role="alert">{error}</p>}
   </form>;
 }

@@ -14,7 +14,7 @@ const held: MyStayCardData = {
 describe("My Stay booking summary", () => {
   const active: MyStayCardData = {
     ...held, stage: "checked_in", status: "Checked in", checkIn: "2026-11-20", checkOut: "2026-11-22",
-    nights: 2, arrivalTime: "15:00", departureTime: "11:30", reference: "HVN & 1", detailsHref: "/my-reservations/one",
+    nights: 2, arrivalTime: "15:00", departureTime: "11:30", reference: "HVN & 1", reservationId: "one", detailsHref: "/my-reservations/one",
     requestsHref: "/account/requests?reservation=one", paid: 3840, balance: 8960, due: "Contact Front Desk.",
   };
 

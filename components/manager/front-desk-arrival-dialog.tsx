@@ -3,14 +3,11 @@ import { EarlyDelay } from "@/components/front-desk/early-delay";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
 import { userMessage } from "@/lib/errors";
-// Guided Front Desk arrival → room assignment → check-in.
-// Self-sufficient: fetches the reservation detail, eligible rooms, and any
-// approved room-type exception itself, so both the Reservations row action and
-// the Approvals "execute room-type exception" entry open the same flow. Every
-// step is presentational; the server (front_desk_check_in) remains the arbiter
-// and its friendly gate errors are surfaced inline on the final step.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { BedDouble, Check, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ClipboardCheck, Clock3, KeyRound, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+// One active stay. The server rechecks the selected room and every gate at confirmation.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import Image from "next/image";
+import { ArrowRight, BedDouble, CheckCircle2, ChevronLeft, ChevronRight, CircleAlert, ClipboardCheck, Clock3, IdCard, Info, LogIn, RefreshCw, ShieldCheck, Wallet } from "lucide-react";
+import { roomPhotosFor, roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { FolioSummary, deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
 import { formatStayDate } from "@/lib/format";
 import "./front-desk-arrival.css";
@@ -40,36 +37,38 @@ const DAY = 86400000;
 const nightsBetween = (a: unknown, b: unknown) => { const from = Date.parse(String(a ?? "").slice(0, 10)); const to = Date.parse(String(b ?? "").slice(0, 10)); return Number.isFinite(from) && Number.isFinite(to) ? Math.max(0, Math.round((to - from) / DAY)) : 0; };
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-const STEPS = [
-  { key: "identity", label: "Guest & ID", icon: ShieldCheck },
-  { key: "financial", label: "Payment", icon: Wallet },
-  { key: "room", label: "Room", icon: BedDouble },
-  { key: "checkin", label: "Review", icon: ClipboardCheck },
-];
-
-function ArrivalChecklist({ checklist, step, busy, hasRoom, onSelect }: {
-  checklist: { done: boolean; detail: string; attention?: boolean }[];
-  step: number;
-  busy: boolean;
-  hasRoom: boolean;
-  onSelect: (step: number) => void;
+function CheckRow({ icon, label, detail, onClick, amount, expanded, disabled, status }: {
+  icon: ReactNode;
+  label: string;
+  detail: string;
+  onClick: () => void;
+  amount?: string;
+  expanded?: boolean;
+  disabled: boolean;
+  status?: "done" | "attention";
 }) {
-  return (
-    <aside className="arrival-rail">
-      <div className="arrival-rail-title">Arrival checklist</div>
-      <div className="arrival-track" role="group" aria-label="Arrival checklist">
-        {STEPS.map(({ key, label, icon: Icon }, index) => {
-          const { done, detail } = checklist[index];
-          return <button key={key} type="button" aria-current={index === step ? "step" : undefined}
-            className={done ? "done" : checklist[index].attention ? "attention" : undefined} disabled={busy || (index === 3 && !hasRoom)}
-            onClick={() => onSelect(index)}>
-            <span className="arrival-marker" aria-hidden="true">{done ? <Check size={18} /> : checklist[index].attention ? <CircleAlert size={18} /> : <Icon size={18} />}</span>
-            <span>{label}<small>{detail}</small></span>
-          </button>;
-        })}
-      </div>
-    </aside>
-  );
+  return <button className="arrival-row" type="button" data-status={status}
+    aria-expanded={expanded} disabled={disabled} onClick={onClick}>
+    <span className="arrival-icon" aria-hidden="true">{icon}</span>
+    <span><b>{label}</b><small>{detail}</small></span>
+    {amount && <strong>{amount}</strong>}
+    {status === "done" && <CheckCircle2 size={17} aria-hidden="true" />}
+    <ChevronRight size={16} aria-hidden="true" />
+  </button>;
+}
+
+function RoomPhoto({ name, photos, onDetails }: { name: string; photos: unknown; onDetails: () => void }) {
+  const managed = Array.isArray(photos) ? photos.filter((url): url is string => typeof url === "string" && !!url.trim()) : [];
+  const [failed, setFailed] = useState<string[]>([]);
+  const original = managed[0];
+  const illustrative = !original || failed.includes(original);
+  const src = illustrative ? roomPhotosFor(undefined, name, { localSamples: true })[0] : original;
+  if (!src || failed.includes(src)) return null;
+  return <button type="button" className="arrival-photo" aria-label="View room type details" onClick={onDetails}>
+    <Image src={src} fill sizes="(max-width: 780px) 92vw, 540px" alt=""
+      unoptimized={illustrative || roomPhotoNeedsDirectUrl(src)} onError={() => setFailed(previous => [...previous, src])} />
+    <span><BedDouble size={16}/>{illustrative ? "Illustrative photo" : "Room type"}</span>
+  </button>;
 }
 
 function RoomChoices({ rooms, selected, preferredRoom, reservation, busy, roomIssue, onSelect }: {
@@ -111,7 +110,7 @@ function RoomChoices({ rooms, selected, preferredRoom, reservation, busy, roomIs
         <button className="arrival-other" type="button" aria-expanded={showWaiting}
           disabled={busy || !readyRooms.length || waiting.some(room => room.number === selected)}
           onClick={() => setExpanded(!expanded)}>
-          Other rooms ({waiting.length}) <ChevronRight size={16} aria-hidden="true" />
+          <Clock3 size={16} aria-hidden="true" /> Awaiting room care ({waiting.length}) <ChevronRight size={16} aria-hidden="true" />
         </button>
         {showWaiting && waiting.map(renderRoom)}
       </>}
@@ -119,15 +118,16 @@ function RoomChoices({ rooms, selected, preferredRoom, reservation, busy, roomIs
   );
 }
 
-// Wizard progress lifted to the parent so a closed-and-reopened dialog resumes where
-// the front desk left off (step + chosen room + active exception mode). In-memory only:
-// the server re-validates everything on room-step entry and at check-in.
+// The parent caches open details (0 register, 1 folio, 2 split, 3 review), room
+// selection and exception mode per stay. Fresh server checks run on every open.
 export type ArrivalProgress = { step: number; selected: string; exceptionMode: string | null };
 
-export default function FrontDeskArrivalDialog({ reservationId, guestName, justCreated, exceptionType, resume, onProgress, onClose, onCheckedIn }: {
+export default function FrontDeskArrivalDialog({ reservationId, guestName, justCreated, queue, tools, exceptionType, resume, onProgress, onClose, onCheckedIn }: {
   reservationId: string;
   guestName: string;
   justCreated?: boolean;
+  queue?: ReactNode;
+  tools?: ReactNode;
   exceptionType?: string | null;
   askForm: (options: AskFormOptions) => Promise<AskFormData | null>;
   resume?: ArrivalProgress | null;
@@ -136,7 +136,9 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   onCheckedIn: () => void;
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(2);
+  const [sheet, setSheet] = useState<"identity" | "stay" | "room" | null>(null);
+  const [idChecked, setIdChecked] = useState(false);
   const [rooms, setRooms] = useState<EligibleRoom[]>([]);
   const [exceptionMode, setExceptionMode] = useState<string | null>(exceptionType ?? null);
   const [exceptionFinancials, setExceptionFinancials] = useState<RoomTypeChangeFinancials | null>(null);
@@ -166,7 +168,6 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   const [requestedReason, setRequestedReason] = useState("");
   const [targetRate, setTargetRate] = useState<number | null>(null);
   const [targetNightlyRates, setTargetNightlyRates] = useState<{ night: string; rate: number }[]>([]);
-  const [requestSent, setRequestSent] = useState(false);
   const [exceptionStatus, setExceptionStatus] = useState<"" | "pending" | "rejected">("");
   // Voluntary reassignment while reserved-type rooms remain: the form is reachable
   // through this toggle (guest-requested reasons are legitimate upgrades).
@@ -174,6 +175,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   const loadingRef = useRef(false);
   const [roomsLoading, setRoomsLoading] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const register = useRef<HTMLDivElement>(null);
   const [refreshing, setRefreshing] = useState(false);
   // Mount-time capture of the resume payload: the parent keys this dialog per open,
   // so the ref is read exactly once per open and later prop changes are ignored.
@@ -226,17 +228,14 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
         return;
       }
       const result = await assessmentRequest;
-      if (initial && !exceptionType && body.data?.reservation?.status === "confirmed" && result) {
-          const current = resumeRef.current;
-          const required = arrivalReadinessAction(result.checkIn).step;
-          const start = current ? Math.min(required, current.step) : required;
-          if (current) resumeRef.current = { ...current, step: start };
-          setStep(start);
+      if (initial && resumeRef.current?.step === 3 && result) {
+        const blocker = arrivalReadinessAction(result.checkIn).step;
+        if (blocker < 2) setStep(blocker);
       }
       setDetail(body.data as Detail);
       return folioAmount(body.data.invoice?.balance);
     } finally { setBusy(false); }
-  }, [exceptionType, refreshAssessment, reservationId]);
+  }, [refreshAssessment, reservationId]);
 
   // Returns the mapped rooms so the caller can validate a resumed selection.
   const loadRooms = useCallback(async (mode: string | null): Promise<EligibleRoom[]> => {
@@ -254,13 +253,19 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
         mapped = (arrivalBody.data as EligibleRoom[]).map((room) => ({ ...room, number: String(room.number) }));
       }
     }
+    if (mode && !body.exceptionApproved) {
+      setError(`The approved room-type exception for ${human(mode)} is no longer valid.`);
+      setRooms([]);
+      setSelected("");
+      setExceptionMode(null);
+      setExceptionFinancials(null);
+      setApprovedException(null);
+      return [];
+    }
     setRooms(mapped);
     setAlternatives(((body.alternativeRoomTypes ?? []) as AlternativeRoomType[]));
     setReservedRoomTypeId(String(body.reservedRoomTypeId ?? ""));
-    if (mode) {
-      if (body.exceptionApproved) { setExceptionFinancials((body.financials ?? null) as RoomTypeChangeFinancials | null); }
-      else { setError(`The approved room-type exception for ${human(mode)} is no longer valid.`); setExceptionMode(null); setExceptionFinancials(null); return mapped; }
-    } else { setExceptionFinancials(null); }
+    setExceptionFinancials(mode ? (body.financials ?? null) as RoomTypeChangeFinancials | null : null);
     return mapped;
   }, [reservationId]);
 
@@ -272,15 +277,14 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     const latest = rows
       .filter((row) => String(row.reservation_id) === reservationId && row.request_type === "room_type_exception")
       .sort((a, b) => String(b.requested_at ?? "").localeCompare(String(a.requested_at ?? "")))[0];
-    if (!latest) return;
+    if (!latest) { setApprovedException(null); return; }
     if (latest.status === "approved" && latest.execution_status === "awaiting_execution") {
       const action = (latest.requested_action ?? {}) as Record<string, unknown>;
       const target = String(action.roomType || "");
       if (target) { setApprovedException({ type: target, id: String(latest.id), financials: (action.financials ?? null) as RoomTypeChangeFinancials | null, guestAcceptedAt: latest.guest_accepted_at ? String(latest.guest_accepted_at) : null }); setExceptionStatus(""); }
-    } else if (latest.status === "pending") {
-      setExceptionStatus("pending");
-    } else if (latest.status === "rejected") {
-      setExceptionStatus("rejected");
+    } else {
+      setApprovedException(null);
+      setExceptionStatus(latest.status === "pending" ? "pending" : latest.status === "rejected" ? "rejected" : "");
     }
   }, [reservationId]);
 
@@ -312,36 +316,26 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   };
   const clearAlternativeSelection = () => { setTargetTypeId(""); setTargetRooms([]); setRequestedRoomId(""); setTargetRate(null); setTargetNightlyRates([]); };
 
-  // Open: reset and pull fresh server state. A resume (the wizard was previously left
-  // mid-flow for this reservation) restores the step, chosen room, and active exception
-  // mode — everything else reloads from the server. checkApprovals runs here too so the
-  // Financial step can itemize an accepted upgrade charge before the Room step.
+  // Keep the selected room scoped to the active stay. Never reuse cached readiness.
   useEffect(() => {
     const saved = resumeRef.current;
-    setStep(saved?.step ?? 0); setRooms([]);
+    setStep(saved?.step ?? 2); setRooms([]);
     setRoomHoldMessage("");
     setExceptionMode(saved ? saved.exceptionMode : exceptionType ?? null);
     setExceptionFinancials(null); setApprovedException(null); setSelected(saved?.selected ?? ""); setError(""); setNotice("");
-    setAlternatives([]); setTargetTypeId(""); setTargetRooms([]); setRequestedRoomId(""); setRequestedReasonCode(""); setRequestedReason(""); setTargetRate(null); setTargetNightlyRates([]); setRequestSent(false); setExceptionStatus(""); setShowAlternativeForm(false);
+    setAlternatives([]); setTargetTypeId(""); setTargetRooms([]); setRequestedRoomId(""); setRequestedReasonCode(""); setRequestedReason(""); setTargetRate(null); setTargetNightlyRates([]); setExceptionStatus(""); setShowAlternativeForm(false);
     setPreferredRoom("");
     void fetchDetail(true);
     void checkApprovals();
   }, [exceptionType, fetchDetail, checkApprovals]);
 
-  // Room step entry: load rooms for the active mode and scan for an approved exception.
-  // A resumed flow re-validates the saved room selection against live inventory on the
-  // first entry — restored when still eligible, or clamped back to this step when not
-  // (the server rejects stale rooms at check-in regardless). The resume survives the
-  // detail fetch (reservation is null on the first run) and is consumed only when the
-  // load actually runs.
-  const showRooms = step >= 2;
+  // The split loads inventory immediately, independently of the expanded detail.
   useEffect(() => {
     const saved = resumeRef.current;
-    if (!showRooms || !reservation || loadingRef.current) return;
+    if (!reservation || reservation.status !== 'confirmed' || loadingRef.current) return;
     resumeRef.current = null; // one-shot: only the first load after (re)open restores
     loadingRef.current = true;
     setRoomsLoading(true);
-    setError(""); setNotice("");
     (async () => {
       const loaded = await loadRooms(exceptionMode);
       if (!exceptionMode) await checkApprovals();
@@ -351,9 +345,9 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
       setSelected(current => loaded.some(room => room.number === current) ? current : restored ?? "");
       if (saved?.step === 3 && !restored) setStep(current => current === 3 ? 2 : current);
     })().finally(() => { loadingRef.current = false; setRoomsLoading(false); });
-  }, [showRooms, exceptionMode, reservation, loadRooms, checkApprovals, roomsRevision]);
+  }, [exceptionMode, reservation, loadRooms, checkApprovals, roomsRevision]);
 
-  // Report wizard progress upward so the parent can resume the flow after close.
+  // Report progress for close/reopen and guest switching.
   // The transient mount-time report (pre-restore values) is harmless: resume is read
   // through the mount-time ref only, and this converges to the true state in-mount.
   useEffect(() => { onProgress?.({ step, selected, exceptionMode }); }, [step, selected, exceptionMode, onProgress]);
@@ -362,11 +356,11 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     if (selected) void refreshAssessment(selected);
   }, [selected, roomsRevision, refreshAssessment]);
 
-  // A new task always opens at the top, even after a long guest register.
   useEffect(() => {
     const body = panel.current?.closest(".modal-body");
     if (body) body.scrollTop = 0;
-    panel.current?.querySelector<HTMLElement>(".arrival-kicker")?.focus({ preventScroll: true });
+    const target = step === 3 ? ".arrival-review-title" : step === 2 ? ".arrival-guest-name" : ".arrival-row[aria-expanded=true]";
+    panel.current?.querySelector<HTMLElement>(target)?.focus({ preventScroll: true });
   }, [step]);
 
   // Escape / overlay / close-button all route through the shared Modal — this
@@ -419,29 +413,20 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   const stepOk = (index: number) => index === 0 ? identityReady && !guestIssue && !editing
     : index === 1 ? financialReady && !paymentIssue
     : index === 2 ? selectedRoomIsEligible && !roomIssue && chosenRoom?.readyNow !== false : false;
-  const checklist = [
-    { done: Boolean(assessment && stepOk(0)), attention: editing || !!guestIssue || !identityReady, detail: editing ? "Unsaved changes" : guestIssue ? labelIssue(guestIssue) : identityReady && assessment ? "Guest checks complete" : "Review staying guests and ID" },
-    { done: Boolean(assessment && stepOk(1)), attention: !!paymentIssue || !financialReady, detail: paymentIssue && paymentIssue !== "BALANCE_DUE" ? labelIssue(paymentIssue) : balance === null ? "Balance unavailable" : balance > 0 ? `${moneyExact(balance)} due` : depositReady ? "No amount due" : "Review deposit" },
-    { done: Boolean(candidateAssessment && stepOk(2)), attention: !!roomIssue || chosenRoom?.readyNow === false, detail: roomIssue ? labelIssue(roomIssue) : chosenRoom?.readyNow === false ? waitingLabel(chosenRoom) : selectedRoomIsEligible ? `Room ${selected}` : reservation.room_number ? `Assigned room ${human(reservation.room_number)}` : "Choose an eligible room" },
-    { done: false, attention: !!candidateAssessment?.checkIn.some(code => arrivalReadinessAction([code]).step === 3), detail: !candidateAssessment ? "Check readiness" : candidateAssessment.checkIn.length || chosenRoom?.readyNow === false ? "Review remaining requirements" : selectedRoomIsEligible ? "Confirm guest arrival" : "Confirm the room first" },
-  ];
-
-  const next = () => {
-    setError("");
-    setRoomHoldMessage("");
-    if (step === 0 && !stepOk(0)) { setError(guestIssue ? labelIssue(guestIssue) : "Verify the guest's valid ID before continuing."); return; }
-    if (step === 1 && !stepOk(1)) { setError(checklist[1].detail); return; }
-    if (step === 2 && !stepOk(2)) { setError(roomIssue ? labelIssue(roomIssue) : "Choose one of the eligible rooms."); return; }
-    setNotice("");
-    setStep(step === 0 && assessment && financialReady && !paymentIssue ? 2 : step + 1);
-  };
+  const guestListIssue = knownBlockers.find(code => arrivalReadinessAction([code]).step === 0 && !code.startsWith("IDENTITY"));
+  const idIssue = knownBlockers.find(code => code.startsWith("IDENTITY"));
+  const balanceLabel = balance === null ? "Balance unavailable" : balance > 0 ? "Balance due" : paymentIssue
+    ? labelIssue(paymentIssue) : depositReady ? "Settled" : "Deposit pending";
+  const needsAcceptance = exceptionResponsibility === "guest" && exceptionDiff > 0 && !approvedException?.guestAcceptedAt;
+  const showIdentity = () => { setIdChecked(false); setSheet("identity"); };
 
   const doVerify = async () => {
     setBusy(true); setError("");
     try {
       const res = await fetchPublic(`/api/front-desk/reservations/${reservationId}/identity`, { method: "POST" });
       const body = await readResponse(res).catch(() => ({}));
-      if (!res.ok) { setError(userMessage(body.error, "Identity verification is not permitted for this reservation.")); return; }
+      if (!res.ok) { setSheet(null); setError(userMessage(body.error, "Identity verification is not permitted for this reservation.")); return; }
+      setSheet(null);
       setNotice("Guest identity verified.");
       await fetchDetail(false, selected);
     } finally { setBusy(false); }
@@ -465,7 +450,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
       const res = await fetchPublic("/api/manager/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room_type_exception", relatedEntityType: "reservation", relatedEntityId: reservationId, reservationId, department: "front_desk", severity: "normal", reason: requestedReason.trim(), requestedAction: { reasonCode: requestedReasonCode, roomType: alternative.roomTypeName, requestedRoomTypeId: alternative.roomTypeId, requestedRoomId: room.id, requestedRoomNumber: String(room.number), originalRoomTypeId: reservedRoomTypeId, originalRoomType: reservation?.room_type ?? "" } }) });
       const body = await readResponse(res).catch(() => ({}));
       if (!res.ok) { setError(userMessage(body.error, "Unable to request the Manager exception.")); return; }
-      setRequestSent(true); setExceptionStatus("pending"); clearAlternativeSelection(); setRequestedReason(""); setRequestedReasonCode(""); setShowAlternativeForm(false);
+      setExceptionStatus("pending"); clearAlternativeSelection(); setRequestedReason(""); setRequestedReasonCode(""); setShowAlternativeForm(false);
     } finally { setBusy(false); }
   };
 
@@ -508,8 +493,12 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   };
 
   const firstIncomplete = [0, 1, 2].find(index => !stepOk(index));
-  const clearToConfirm = !checking && !roomsLoading && candidateAssessment?.checkIn.length === 0 && firstIncomplete === undefined;
+  const clearToConfirm = !needsAcceptance && !checking && !roomsLoading && candidateAssessment?.checkIn.length === 0 && firstIncomplete === undefined;
   const stay = `${stayDate(reservation.check_in)} – ${stayDate(reservation.check_out)}`;
+  const name = human(reservation.guest_name || guestName);
+  const initials = name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+  const reference = human(reservation.confirmation_number || reservation.id);
+  const assigned = chosenRoom && (chosenRoom.id === reservation.room_id || selected === reservation.room_number);
   const roomLabel = human(exceptionMode || reservation.room_type);
   const guestCount = reservation.guests == null ? "" : ` · ${human(reservation.guests)} guest${Number(reservation.guests) === 1 ? "" : "s"}`;
   const eligibleLabel = exceptionMode ? `rooms of the approved type ${human(exceptionMode)}` : `rooms of the reserved type ${human(reservation.room_type)}`;
@@ -528,7 +517,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
       <b>Alternative room assignment</b>
       {approvedTypeName && <small className="arrival-exception-hint">Need a different room type than the approved {approvedTypeName}? Request another exception below.</small>}
       <div className="arrival-field haven-field"><span>Target room type</span>
-        <HavenSelect value={targetTypeId} onChange={selectTargetType} ariaLabel="Target room type" disabled={busy} placeholder="Select an available room type" options={requestableAlternatives.map((type) => ({ value: type.roomTypeId, label: `${type.roomTypeName} — ${type.eligibleRoomCount} room${type.eligibleRoomCount === 1 ? "" : "s"} available` }))} />
+        <HavenSelect value={targetTypeId} onChange={selectTargetType} ariaLabel="Target room type" disabled={busy || targetRoomsLoading} placeholder="Select an available room type" options={requestableAlternatives.map((type) => ({ value: type.roomTypeId, label: `${type.roomTypeName} — ${type.eligibleRoomCount} room${type.eligibleRoomCount === 1 ? "" : "s"} available` }))} />
       </div>
       {targetTypeId && (
         <div className="arrival-field haven-field"><span>Physical room</span>
@@ -558,12 +547,12 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
           <small className="arrival-exception-hint">
             {uniform
               ? <>Target rate {moneyExact(rates[0])} × {nights} night{nights === 1 ? "" : "s"} = {moneyExact(roomCharge)}</>
-              : <>{nights} night{nights === 1 ? "" : "s"} at varying rates ({moneyExact(Math.min(...rates))}–{moneyExact(Math.max(...rates))}) = {moneyExact(roomCharge)}</>}{discount > 0 && <>, {moneyExact(previewTotal)} after the promo discount</>}{" "}
+              : <>{nights} night{nights === 1 ? "" : "s"}{rates.length ? ` at varying rates (${moneyExact(Math.min(...rates))}–${moneyExact(Math.max(...rates))})` : ""} = {moneyExact(roomCharge)}</>}{discount > 0 && <>, {moneyExact(previewTotal)} after the promo discount</>}{" "}
             vs the agreed total {moneyExact(reservation.total)} —{" "}
             {payer === "hotel"
-              ? previewDiff > 0 ? `the hotel absorbs ${moneyExact(previewDiff)}; the guest keeps the agreed price.` : "no guest charge; the guest keeps the agreed price."
+              ? previewDiff > 0 ? `the hotel absorbs ${moneyExact(previewDiff)}. The guest keeps the agreed price.` : "no guest charge. The guest keeps the agreed price."
               : previewDiff > 0 ? `the guest pays ${moneyExact(previewDiff)} on acceptance.` : "no additional guest charge."}
-            {" "}(The server derives the final amounts — this is a preview.)
+            {" "}Estimate only.
           </small>
         );
       })()}
@@ -578,69 +567,88 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     </div>
   );
 
+  const draft = Boolean(requestedReason || requestedRoomId || targetTypeId || requestedReasonCode);
+  const locked = busy || editState === "saving";
+  const showInformation = sheet === "stay" || sheet === "room";
   const primaryAction = () => {
     if (editing) {
-      return step === 0 ? <button className="btn desk-primary" disabled={busy || editState === "saving"}
-        onClick={() => panel.current?.querySelector<HTMLElement>(".rd-party-inline-form input, .hotel-ops-age-form input, .rd-party-edit-actions button")?.focus()}>
+      return step === 0 ? <button className="btn desk-primary" disabled={locked}
+        onClick={() => register.current?.querySelector<HTMLElement>(".rd-party-inline-form input, .hotel-ops-age-form input, .rd-party-edit-actions button")?.focus()}>
         Review edits
-      </button> : <button className="btn desk-primary" disabled={busy} onClick={() => goTo(0)}>Review guest edits</button>;
-    }
-    if (step === 0 && !identityReady) {
-      return <button className="btn desk-primary" onClick={doVerify} disabled={busy}><KeyRound size={16} /> Verify ID checked on site</button>;
-    }
-    if (step === 1 && balance !== null && balance > 0) {
-      return <button className="btn desk-primary" onClick={() => setPaymentOpen(true)} disabled={busy}><Wallet size={16} /> Collect {deskMoney(balance)}</button>;
+      </button> : <button className="btn desk-primary" disabled={locked} onClick={() => goTo(0)}>Review guest edits</button>;
     }
     if (step === 3) {
-      if (firstIncomplete !== undefined) {
-        return <button className="btn desk-primary" onClick={() => goTo(firstIncomplete)} disabled={busy || roomsLoading}>
-          {["Review guest & ID", "Review payment", "Choose a room"][firstIncomplete]} <ChevronRight size={16} />
+      const fix = needsAcceptance ? 2 : firstIncomplete;
+      if (fix !== undefined) {
+        return <button className="btn desk-primary" onClick={() => goTo(fix)} disabled={busy || roomsLoading}>
+          {["Review guest & ID", "Review payment", needsAcceptance ? "Review upgrade" : "Choose a room"][fix]} <ChevronRight size={16} />
         </button>;
       }
       return <button className="btn desk-primary" onClick={doCheckIn} disabled={busy || !clearToConfirm}>
         <ClipboardCheck size={16} /> {busy ? "Checking in…" : "Confirm check-in"}
       </button>;
     }
-    return <button className="btn desk-primary" onClick={next} disabled={busy || refreshing || !stepOk(step) || (step === 2 && (roomsLoading || checking))}>
-      {step === 2 ? "Review & check in" : "Continue"} <ChevronRight size={16} />
+    if (guestListIssue) {
+      return <button className="btn desk-primary" disabled={busy || refreshing} onClick={() => {
+        if (step !== 0) goTo(0);
+        else register.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+      }}>Review registration <ArrowRight size={17}/></button>;
+    }
+    if (!identityReady || idIssue) {
+      return <button className="btn desk-primary" onClick={showIdentity} disabled={busy}>Verify ID <ArrowRight size={17}/></button>;
+    }
+    if (needsAcceptance && approvedException) {
+      return <button className="btn desk-primary" disabled={busy || roomsLoading} onClick={doRecordAcceptance}>Record guest acceptance of {moneyExact(exceptionDiff)}</button>;
+    }
+    if (balance !== null && balance > 0) {
+      return <button className="btn desk-primary" onClick={() => setPaymentOpen(true)} disabled={busy}>Collect {deskMoney(balance)} <ArrowRight size={17}/></button>;
+    }
+    if (!financialReady || paymentIssue) {
+      return <button className="btn desk-primary" onClick={() => void fetchDetail(false, selected)} disabled={busy}><RefreshCw size={16} /> Refresh folio</button>;
+    }
+    return <button className="btn desk-primary" onClick={() => goTo(3)} disabled={busy || roomsLoading || checking || !stepOk(2)}>
+      Review &amp; check in <ArrowRight size={17}/>
     </button>;
   };
 
   return (
     <>
-    {paymentOpen && reservation && <PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={balance ?? undefined} onClose={() => setPaymentOpen(false)} onSaved={() => fetchDetail(false, selected, true)} />}
+    {paymentOpen && <PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={balance ?? undefined} onClose={() => setPaymentOpen(false)} onSaved={() => fetchDetail(false, selected, true)} />}
     <Modal
       isOpen={!paymentOpen}
-      confirmDiscard={editState === "idle"}
+      confirmDiscard={!editing && draft}
+      unsaved={draft}
       className="front-desk-arrival-dialog reservation-detail-modal"
       onClose={guardedClose}
-      title={human(reservation.guest_name || guestName)}
-      description={`Check-in · ${human(reservation.confirmation_number || reservation.id)}`}
-      headerBrand={<div className="arrival-stay">
-        <strong>{selected && selectedRoomIsEligible
-          ? `${chosenRoom?.id === reservation.room_id || selected === reservation.room_number ? "Assigned" : "Selected"} · Room ${selected} · `
-          : reservation.room_number ? `Assigned · Room ${reservation.room_number} · ` : ""}{roomLabel}</strong>
-        <span>{stay}<span className="arrival-length"> · {nights} night{nights === 1 ? "" : "s"}</span>{guestCount}</span>
-      </div>}
+      title="Check-in"
+      headerBrand={<>
+        <span className="arrival-symbol"><LogIn size={21} aria-hidden /></span>
+        <div className="arrival-tools" inert={locked || editing || draft}>
+          <span className="arrival-reference">{reference}</span>{queue}{tools}
+        </div>
+      </>}
       size="xl"
       footer={!notConfirmed && (
         <div className="arrival-controls">
           {roomHoldMessage && <HavenErrorAlert title={roomHoldMessage} />}
-          {step === 2 && selected && !roomsLoading && (roomIssue || chosenRoom?.readyNow === false) &&
+          {step !== 3 && selected && !roomsLoading && (roomIssue || chosenRoom?.readyNow === false) &&
             <div className="arrival-blocker" role="status">
               <Clock3 size={16} aria-hidden="true" />
               Room {selected} · {roomIssue ? labelIssue(roomIssue) : chosenRoom && waitingLabel(chosenRoom)}. Choose another room or refresh.
             </div>}
           {editing && <div className="arrival-blocker" role="status"><CircleAlert size={16} aria-hidden="true" />
-            {editState === "saving" ? "Saving guest changes…" : confirmExit ? "Unsaved changes. Return to the guest register to save, or discard and close." : "Unsaved changes · Save or cancel the guest edits before continuing."}
+            {editState === "saving" ? "Saving guest changes…" : confirmExit ? "Unsaved changes. Save your edits or discard and close." : "Save or cancel guest edits to continue."}
           </div>}
           {editing && confirmExit ? <div className="arrival-actions-row">
-            <button type="button" className="btn btn-soft" disabled={editState === "saving"} onClick={onClose}>Discard and close</button>
+            <button type="button" className="btn btn-soft" disabled={locked} onClick={onClose}>Discard and close</button>
             <button type="button" className="btn desk-primary" onClick={() => { setConfirmExit(false); goTo(0); }}>Return to edits</button>
           </div> : <div className="arrival-actions-row">
-            {step > 0
-              ? <button className="btn btn-soft" onClick={() => goTo(step - 1)} disabled={busy}><ChevronLeft size={16} /> Back</button>
-              : <button className="btn btn-soft" onClick={guardedClose} disabled={busy}>Close</button>}
+            {step === 3
+              ? <button className="btn btn-soft" onClick={() => goTo(2)} disabled={busy}><ChevronLeft size={16} /> Back</button>
+              : <div className="arrival-selection" role="status">
+                  <span>{selectedRoomIsEligible ? `${assigned ? "Assigned" : "Selected"} · Room ${selected}` : reservation.room_number ? `Assigned · Room ${human(reservation.room_number)}` : "Choose a ready room"}</span>
+                  <b>{roomLabel}</b>
+                </div>}
             {primaryAction()}
           </div>}
         </div>
@@ -648,68 +656,63 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     >
       {notConfirmed ? <p className="arrival-error" role="alert">This reservation is no longer confirmed and cannot be checked in.</p> : (
       <div className="arrival-workspace" ref={panel}>
-        <ArrivalChecklist checklist={checklist} step={step} busy={busy} hasRoom={selectedRoomIsEligible} onSelect={goTo} />
         <div className="arrival-task">
           {justCreated && <div role="status" className="desk-success"><CheckCircle2 size={19} aria-hidden="true" /> Walk-in created</div>}
-          <div className="arrival-kicker" tabIndex={-1} role="status">Step {step + 1} of {STEPS.length}<span className="arrival-sr"> · {STEPS[step].label}</span></div>
           {error && <p className="arrival-error" role="alert">{error}</p>}
           {notice && !error && <p role="status" className="arrival-notice">{notice}</p>}
-
-          {(step === 0 || editing) && (
-            <section className="arrival-section" hidden={step !== 0}>
-              <h3>Guest identity</h3>
-              <div className="arrival-identity" data-clear={identityReady}>
-                {identityReady ? <ShieldCheck size={22} /> : <KeyRound size={22} />}
-                <div>
-                  <strong>{reservation.identity_status === "verified" ? "On-site ID verified" : idRequired ? "Check the primary guest’s ID on site" : "ID optional for this stay"}</strong>
-                  <p>{idRequired ? "This reservation check is separate from each occupant’s ID in the register." : "Hotel policy allows this arrival without an ID check."}</p>
-                </div>
-                {!idRequired && reservation.identity_status !== "verified" && <button className="btn btn-soft" onClick={doVerify} disabled={busy}>Verify ID checked on site</button>}
-              </div>
-              {guestIssue && identityReady && <p className="arrival-notice warn">{labelIssue(guestIssue)}</p>}
-              {Boolean(reservation.special_requests) && <p className="arrival-notes"><strong>Stay notes</strong> {String(reservation.special_requests)}</p>}
+          <div className="arrival-person">
+            <span className="arrival-avatar" aria-hidden="true">{initials}</span>
+            <div><h3 className="arrival-guest-name" tabIndex={-1}>{name}</h3><p>{stay}{guestCount}</p></div>
+            <button type="button" className="arrival-info" aria-label="Stay details" onClick={() => setSheet("stay")}><Info size={18}/></button>
+          </div>
+          {Boolean(reservation.special_requests) && <p className="arrival-notes"><strong>Stay notes</strong> {String(reservation.special_requests)}</p>}
+          <div role="group" aria-label="Arrival checklist" className="arrival-list">
+            <CheckRow icon={<ClipboardCheck size={20}/>} label="Registration" disabled={locked}
+              detail={editing ? "Unsaved changes" : guestListIssue ? labelIssue(guestListIssue) : assessment ? "Guest checks complete" : "Review staying guests"}
+              status={editing || guestListIssue ? "attention" : assessment ? "done" : undefined}
+              expanded={step === 0} onClick={() => goTo(step === 0 ? 2 : 0)} />
+            {(step === 0 || editing) && <div className="arrival-section arrival-register" ref={register} hidden={step !== 0}>
               <ReservationPartyPanel key={reservationId} reservationId={reservationId} editable variant="review"
                 onChanged={recheck} onEditState={handleEditState} />
-            </section>
-          )}
-
-          {step === 1 && (
-            <section className="arrival-section">
-              <h3>Financial readiness</h3>
-              <p className="arrival-section-copy">{financialReady && !paymentIssue
-                ? "The folio is settled. You can continue to room selection."
-                : balance === null ? "Check the folio before taking payment."
-                : balance > 0 ? "Confirm the amount and payment method with the guest before collecting."
-                : "Verify the deposit and payment status before continuing."}</p>
+            </div>}
+            <CheckRow icon={<IdCard size={20}/>} label="On-site ID" disabled={locked}
+              detail={idIssue ? labelIssue(idIssue) : reservation.identity_status === "verified" ? "Verified in person" : idRequired ? "Check the original ID" : "Optional for this stay"}
+              status={idIssue || !identityReady ? "attention" : reservation.identity_status === "verified" ? "done" : undefined}
+              onClick={showIdentity}/>
+            <CheckRow icon={<Clock3 size={20}/>} label="Arrival time" disabled={locked}
+              detail={reservation.expected_arrival ? human(reservation.expected_arrival) : "See stay details"} onClick={() => setSheet("stay")}/>
+            <CheckRow icon={<Wallet size={20}/>} label="Guest folio" detail={balanceLabel}
+              amount={balance && balance > 0 ? moneyExact(balance) : undefined} disabled={locked}
+              status={financialReady && !paymentIssue ? "done" : undefined} expanded={step === 1} onClick={() => goTo(step === 1 ? 2 : 1)}/>
+            {step === 1 && <div className="arrival-section arrival-finance">
               <FolioSummary invoice={invoice} reservation={reservation} />
               {approvedException?.guestAcceptedAt && approvedException.financials?.responsibility === "guest" && financialDifference(approvedException.financials) > 0 &&
                 <p className="arrival-notes">Upgrade charge of {moneyExact(financialDifference(approvedException.financials))} included in the folio total.</p>}
-              {websiteDepositRequired && !depositReady && <p className="arrival-notice warn">This website booking needs a settled deposit before check-in. Check the deposit in Payment history.</p>}
-              {depositReady && paymentIssue && balance === 0 && <p className="arrival-notice warn">{labelIssue(paymentIssue)}</p>}
-              {balance === null && <p className="arrival-notes">Refresh the folio to confirm the amount before collecting payment.</p>}
-              {(balance === null || !depositReady || (paymentIssue && balance === 0)) &&
-                <button className="btn btn-soft" onClick={() => void fetchDetail(false, selected)} disabled={busy}><RefreshCw size={15} /> Refresh folio</button>}
-            </section>
-          )}
-
-          {step === 2 && (
+              {websiteDepositRequired && !depositReady && <p className="arrival-notice warn">Check the required website deposit in Payment history.</p>}
+              {balance === null && <p className="arrival-notes">Refresh the folio before collecting payment.</p>}
+              {(editing || !identityReady || guestListIssue) && <button className="btn btn-soft" onClick={() => void fetchDetail(false, selected)} disabled={busy}><RefreshCw size={15} /> Refresh folio</button>}
+            </div>}
+          </div>
+        </div>
+        <div className="arrival-task arrival-inventory">
+          {step !== 3 && (
             <section className="arrival-section">
               <div className="arrival-heading">
-                <h3>Choose the physical room</h3>
-                <button className="btn btn-soft" title="Refresh eligible rooms" disabled={busy || roomsLoading} onClick={() => {
+                <h3>{roomLabel}</h3>
+                <button className="btn btn-soft" title="Refresh eligible rooms" aria-label="Refresh eligible rooms" disabled={busy || roomsLoading || targetRoomsLoading} onClick={() => {
                   clearAlternativeSelection();
                   setRoomHoldMessage("");
+                  setError("");
                   setRoomsRevision(value => value + 1);
-                }}><RefreshCw size={15} aria-hidden="true" /> <span>Refresh eligible rooms</span></button>
+                }}><RefreshCw size={16} aria-hidden="true" /></button>
               </div>
-              <p className="arrival-section-copy">Ready rooms first. Confirm the assignment at check-in.</p>
               {roomsLoading && <p className="arrival-notes" role="status">Checking room availability…</p>}
-
+              {!!rooms.length && <RoomPhoto key={roomLabel} name={roomLabel} photos={exceptionMode ? undefined : reservation.photo_urls} onDetails={() => setSheet("room")}/>}
               {approvedException && !exceptionMode && (
                 <div className="arrival-approval" role="status">
                   <div className="arrival-approval-body">
                     <p className="arrival-approval-title"><CheckCircle2 size={14} aria-hidden="true" /> Room-type exception approved</p>
-                    <p className="arrival-approval-detail">A Manager approved <b>{human(approvedException.type)}</b> as the alternative room type for this reservation. Load those rooms to continue check-in.</p>
+                    <p className="arrival-approval-detail"><b>{human(approvedException.type)}</b> is available as an alternative.</p>
                     {approvedException.financials && (() => {
                       const fin = approvedException.financials;
                       const diff = financialDifference(fin);
@@ -734,42 +737,44 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
                       );
                     })()}
                   </div>
-                  <button className="btn btn-accent arrival-approval-cta" disabled={busy} onClick={() => { setError(""); setExceptionMode(approvedException.type); }}>Load {human(approvedException.type)} rooms</button>
+                  <button className="btn btn-accent arrival-approval-cta" disabled={busy || roomsLoading || editing} onClick={() => { setError(""); setExceptionMode(approvedException.type); }}>Load {human(approvedException.type)} rooms</button>
                 </div>
               )}
               {exceptionMode && (
-                <p className="arrival-notice approved">
+                <div className="arrival-notice approved">
                   <CheckCircle2 size={13} aria-hidden="true" /> Approved exception active — checking in to <b>{human(exceptionMode)}</b>{" "}
                   {exceptionResponsibility === "hotel"
-                    ? "keeps the original agreed total; the hotel absorbs any rate difference."
+                    ? "keeps the agreed price. The hotel covers the difference."
                     : exceptionDiff > 0
                       ? `adds a ${moneyExact(exceptionDiff)} guest charge (${approvedException?.guestAcceptedAt ? "acceptance recorded" : "guest acceptance required"}).`
                       : "keeps the original agreed total."}{" "}
-                  <button className="table-action" disabled={busy} onClick={() => { setError(""); setExceptionMode(null); }}>Use reserved-type rooms instead</button>
-                </p>
+
+                  <button className="table-action" disabled={busy || roomsLoading} onClick={() => { setError(""); setExceptionMode(null); }}>Use reserved-type rooms instead</button>
+                </div>
               )}
 
               {rooms.length > 0 && (
                 <RoomChoices rooms={rooms} selected={selected} preferredRoom={preferredRoom}
-                  reservation={reservation} busy={busy || roomsLoading} roomIssue={roomIssue} onSelect={setSelected} />
+                  reservation={reservation} busy={busy || roomsLoading} roomIssue={roomIssue} onSelect={room => { setSelected(room); setRoomHoldMessage(""); }} />
               )}
 
-              {!exceptionMode && rooms.length > 0 && requestableAlternatives.length > 0 && (showAlternativeForm ? exceptionForm : (
+              {!exceptionMode && rooms.length > 0 && exceptionStatus === "pending" && <p className="arrival-notice">Room-type exception requested. Refresh rooms after approval.</p>}
+              {!exceptionMode && rooms.length > 0 && exceptionStatus !== "pending" && requestableAlternatives.length > 0 && (showAlternativeForm ? exceptionForm : (
                 // Reserved-type rooms exist, but a guest-requested upgrade is a legitimate
                 // exception — the server gates decide (hotel-caused reasons are rejected
                 // as unnecessary while reserved-type rooms remain).
-                <button className="btn btn-soft" disabled={busy} onClick={() => { setError(""); setShowAlternativeForm(true); }}>Request a different room type</button>
+                <button className="btn btn-soft" disabled={busy || editing} onClick={() => { setError(""); setShowAlternativeForm(true); }}>Change room type</button>
               ))}
 
               {rooms.length === 0 && !busy && !roomsLoading && (!error || requestableAlternatives.length > 0) && (
                 <div className="arrival-empty">
                   <p>No eligible {eligibleLabel} are available right now.</p>
                   {!exceptionMode && (
-                    requestSent || exceptionStatus === "pending" ? (
+                    exceptionStatus === "pending" ? (
                       <p className="arrival-notice">Room-type exception requested. Once a Manager approves it, refresh to load the approved type&apos;s rooms.</p>
                     ) : exceptionStatus === "rejected" ? (
                       <>
-                        <p className="arrival-notice warn">A Manager rejected the room-type exception request. Choose another eligible room type and room below, or refresh to re-check inventory.</p>
+                        <p className="arrival-notice warn">Manager declined the change. Choose another room or refresh availability.</p>
                         {exceptionForm}
                       </>
                     ) : requestableAlternatives.length === 0 ? (
@@ -785,10 +790,9 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
               )}
             </section>
           )}
-
           {step === 3 && (
-            <section className="arrival-section">
-              <h3>Review and check in</h3>
+            <section className="arrival-section arrival-review-pane">
+              <h3 className="arrival-review-title" tabIndex={-1}>Review and check in</h3>
               <section className="arrival-assessment" aria-label="Arrival readiness"
                 data-clear={clearToConfirm}>
                 <div role="status">
@@ -799,7 +803,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
                       <strong><CircleAlert size={17} /> Review required</strong>
                       {candidateAssessment.checkIn.length > 0
                         ? <ul>{candidateAssessment.checkIn.map(code => <li key={code}>{labelIssue(code)}</li>)}</ul>
-                        : firstIncomplete !== undefined && <p>{checklist[firstIncomplete].detail}</p>}
+                        : firstIncomplete !== undefined && <p>{firstIncomplete === 1 ? balanceLabel : firstIncomplete === 2 ? "Review room readiness" : "Review guest and ID"}</p>}
                     </> : <strong><CheckCircle2 size={17} /> Ready for check-in</strong>}
                 </div>
                 <button type="button" className="btn btn-soft" disabled={busy || checking || roomsLoading} onClick={recheck}>
@@ -814,7 +818,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
                 <div><dt>Stay</dt><dd>{stay} ({nights} night{nights === 1 ? "" : "s"})</dd></div>
                 <div><dt>Folio balance <button type="button" disabled={busy} onClick={() => goTo(1)}>Edit payment</button></dt>
                   <dd>{balance === null ? "Unavailable" : deskMoney(balance)}{invoice && !exceptionMode && <small>Applied payments · {deskMoney(invoice.paid)}</small>}</dd></div>
-                {String(reservation.expected_arrival ?? "").trim() !== "" && <div><dt>Expected arrival</dt><dd>{human(reservation.expected_arrival)} · check-in opens at this time once the room is ready, unless the hotel requires approval for early check-in</dd></div>}
+                {String(reservation.expected_arrival ?? "").trim() !== "" && <div><dt>Expected arrival</dt><dd>{human(reservation.expected_arrival)} · check-in opens at this time once the room is ready, subject to early arrival approval</dd></div>}
                 {exceptionMode && exceptionFinancialsActive && <>
                   {exceptionResponsibility === "hotel"
                     ? <>
@@ -834,7 +838,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
               {exceptionMode && exceptionFinancialsActive && (() => {
                 const effectiveTotal = exceptionResponsibility === "guest" && exceptionDiff > 0 ? Number(exceptionFinancialsActive.targetTotal) : Number(exceptionFinancialsActive.originalTotal ?? reservation.total);
                 return paid >= effectiveTotal
-                  ? <p className="arrival-notice">Paid funds fully cover the stay total — check-in will proceed.</p>
+                  ? <p className="arrival-notice">Stay total covered.</p>
                   : <p className="arrival-notice warn">The stay total {moneyExact(effectiveTotal)} exceeds the {moneyExact(paid)} already paid. Collect {moneyExact(effectiveTotal - paid)} first, then return here.</p>;
               })()}
             </section>
@@ -842,6 +846,37 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
         </div>
       </div>)}
     </Modal>
+    {sheet === "identity" && <Modal isOpen size="sm" className="front-desk-arrival-dialog arrival-sheet"
+      title="On-site ID check" description={name} confirmDiscard={false}
+      onClose={() => { if (!busy) setSheet(null); }}
+      footer={<div className="arrival-actions-row">
+        <button className="btn btn-soft" onClick={() => setSheet(null)} disabled={busy}>Close</button>
+        {(reservation.identity_status !== "verified" || idIssue) && <button className="btn desk-primary" disabled={!idChecked || busy} onClick={doVerify}>
+          <ShieldCheck size={17}/> Verify ID
+        </button>}
+      </div>}>
+      {reservation.identity_status === "verified" && !idIssue
+        ? <p className="arrival-notice">On-site ID verified.</p>
+        : <>
+          <p>Match the name and photo on the original ID to the guest at the desk.</p>
+          {!idRequired && <p className="arrival-notes">This check is optional for this stay.</p>}
+          <label className="arrival-id-check"><input type="checkbox" checked={idChecked} onChange={event => setIdChecked(event.target.checked)} disabled={busy}/>I checked {name}’s ID in person.</label>
+        </>}
+      <p className="arrival-notes">Verify each staying guest separately in Registration.</p>
+    </Modal>}
+    {showInformation && <Modal isOpen size="md" className="front-desk-arrival-dialog arrival-sheet"
+      title={sheet === "stay" ? "Stay details" : "Room type details"} description={name} onClose={() => setSheet(null)}
+      footer={<button className="btn desk-primary" onClick={() => setSheet(null)}>Done</button>}>
+      <dl className="arrival-review">
+        <div><dt>Reservation</dt><dd>{reference}</dd></div>
+        <div><dt>Room type</dt><dd>{roomLabel}</dd></div>
+        {Boolean(reservation.room_number) && <div><dt>Assigned</dt><dd>Room {human(reservation.room_number)}</dd></div>}
+        {chosenRoom && <div><dt>Selected</dt><dd>Room {selected}{chosenRoom.floor != null && ` · Floor ${human(chosenRoom.floor)}`}</dd></div>}
+        <div><dt>Stay</dt><dd>{stay} · {nights} night{nights === 1 ? "" : "s"}{guestCount}</dd></div>
+        <div><dt>Expected arrival</dt><dd>{reservation.expected_arrival ? human(reservation.expected_arrival) : "Not provided"}</dd></div>
+        {Boolean(reservation.special_requests) && <div><dt>Stay notes</dt><dd>{String(reservation.special_requests)}</dd></div>}
+      </dl>
+    </Modal>}
     </>
   );
 }

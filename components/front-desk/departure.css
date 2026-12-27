@@ -1,0 +1,181 @@
+.haven-modal-portal .dialog.departure-sheet { width: auto; }
+.haven-modal-portal.app-shell .dialog.desk-sheet.departure-sheet .modal-content.modal-md:not(.modal-has-aside) {
+  width: min(1136px, 100%);
+  max-height: calc(100dvh - 48px);
+  border-radius: 21px;
+}
+.haven-modal-portal .dialog.departure-sheet .modal-content .modal-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 25px;
+  border-bottom: 1px solid var(--modal-line);
+}
+.departure-symbol, .departure-person > span, .departure-task > svg:first-child {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  color: var(--modal-info);
+  background: var(--modal-info-soft);
+}
+.departure-sheet .modal-header .modal-header-text { grid-area: 1 / 2; }
+.haven-modal-portal .dialog.departure-sheet .modal-header .modal-title { font-size: 23px; }
+.departure-tools {
+  grid-area: 1 / 3;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: var(--modal-muted);
+  font-size: 14px;
+}
+.departure-tools > span:first-child { max-width: 23vw; overflow-wrap: anywhere; }
+.haven-modal-portal .dialog.departure-sheet .modal-content .modal-body { padding: 0; }
+.departure-split {
+  display: grid;
+  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
+  color: var(--modal-ink);
+  font-size: 15px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.departure-split > section { padding: 24px 30px; min-width: 0; }
+.departure-person, .departure-line, .departure-row, .departure-room,
+.departure-foot, .departure-totals > div, .departure-totals dt,
+.departure-release label, .departure-task, .departure-link, .departure-extra summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.departure-person { gap: 15px; margin: 5px 0 20px; }
+.departure-person > span { flex: none; border-radius: 50%; width: 49px; height: 49px; font-weight: 650; font-size: 17px; }
+.departure-split h3 { margin: 0; font-size: 20px; font-weight: 660; line-height: 1.25; letter-spacing: -.03em; }
+.departure-person h3 { font-size: 24px; }
+.departure-split p, .departure-task small, .departure-release p, .departure-foot span {
+  display: block;
+  margin: 4px 0 0;
+  color: var(--modal-muted);
+  font-size: 14px;
+  font-weight: 450;
+}
+.departure-room {
+  gap: 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--modal-line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.departure-room > div { padding-block: 15px; padding-right: 12px; }
+.departure-room > div:only-child { padding-left: 15px; }
+.departure-room strong { display: block; margin-block: 4px; font-weight: 550; }
+.departure-room img { width: 40%; min-height: 124px; align-self: stretch; object-fit: cover; }
+.departure-tasks { padding: 0; margin: 0; border: 0; min-width: 0; }
+.departure-task, .departure-link {
+  margin: 0;
+  background: transparent;
+  text-align: left;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  cursor: pointer;
+}
+.departure-task {
+  width: 100%;
+  gap: 13px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--modal-line);
+  color: var(--modal-ink);
+}
+.departure-task > svg:first-child { flex: none; padding: 10px; color: var(--modal-muted); background: var(--modal-soft); }
+.departure-task > svg:last-child { margin-left: auto; color: var(--modal-muted); }
+.departure-task:hover:not(:disabled) { color: var(--modal-info); }
+.departure-link { min-height: 40px; color: var(--modal-info); font-size: 14px; padding: 4px 0; gap: 7px; }
+.departure-link:hover:not(:disabled), .departure-extra summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.departure-link:disabled, .departure-task:disabled { opacity: .55; cursor: wait; }
+.departure-split :is(button,summary):focus-visible, .departure-release input:focus-visible {
+  outline: 3px solid var(--modal-info); outline-offset: 2px;
+}
+.departure-bill { background: var(--modal-soft); border-left: 1px solid var(--modal-line); }
+.departure-line { padding-block: 8px; }
+.departure-line > span { flex: 1; }
+.departure-line > svg, .departure-extra { color: var(--modal-muted); }
+.departure-line[data-reversed=true] { color: var(--modal-muted); }
+.departure-line[data-reversed=true] strong { text-decoration: line-through; }
+.departure-row, .departure-line, .departure-totals > div, .departure-foot { justify-content: space-between; }
+.departure-row strong, .departure-line strong, .departure-totals dd { font-weight: 640; text-align: right; }
+.departure-items { margin: 14px 0 17px; padding-bottom: 11px; border-bottom: 1px solid var(--modal-line); }
+.departure-extra { font-size: 14px; }
+.departure-extra summary { list-style: none; cursor: pointer; min-height: 39px; font-weight: 550; }
+.departure-extra[open] summary svg { transform: rotate(180deg); }
+.departure-extra .departure-row { padding-block: 5px; }
+.departure-bill .departure-totals { display: grid; gap: 13px; margin: 0 0 7px; }
+.departure-totals dd { margin: 0; }
+.departure-totals > div:first-child, .departure-totals > div:last-child { font-weight: 640; }
+.departure-totals > div:nth-child(2) dt { color: var(--modal-muted); }
+.departure-totals > div:nth-child(2) dd { color: var(--modal-ok); }
+.departure-totals > div:last-child {
+  background: #12263f;
+  color: #fff;
+  border-radius: 12px;
+  padding: 15px 18px;
+  margin-top: 5px;
+  flex-wrap: wrap;
+}
+.departure-totals > div[data-clear=true] { color: var(--modal-ok); background: var(--modal-ok-soft); }
+.departure-totals > div:last-child dd { font-size: clamp(23px, 2vw, 29px); letter-spacing: -.035em; }
+.haven-modal-portal .dialog.departure-sheet .modal-content .modal-footer {
+  border-top: 1px solid var(--modal-line);
+  padding: 15px 26px max(15px,env(safe-area-inset-bottom));
+}
+.departure-foot { width: 100%; font-size: 16px; overflow-wrap: anywhere; }
+.departure-foot span { margin-top: 0; }
+.departure-mobile-due { display: none; }
+.haven-modal-portal .dialog.departure-sheet .modal-footer .departure-foot .btn {
+  min-height: 50px;
+  min-width: 194px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+.departure-release { font-size: 15px; }
+.departure-release label { padding-block: 8px; font-weight: 600; cursor: pointer; }
+.departure-release input[type=checkbox] { width: 19px; min-height: 19px; height: 19px; margin: 0; accent-color: #2359bf; }
+.departure-release .desk-settled { justify-content: flex-start; }
+@media (max-height: 800px), (max-width: 990px) {
+  .departure-split > section { padding: 17px 20px; }
+  .departure-person { margin: 0 0 15px; }
+  .departure-room img { min-height: 103px; height: 104px; }
+  .departure-room { margin-bottom: 11px; }
+  .departure-items { margin: 7px 0 12px; padding-bottom: 6px; }
+  .departure-totals > div:last-child { padding-block: 12px; }
+  .departure-bill .departure-totals { gap: 9px; }
+  .departure-task { padding-block: 9px; }
+  .haven-modal-portal .dialog.departure-sheet .modal-content :is(.modal-header,.modal-footer) { padding-block: 13px; }
+}
+@media (max-width: 900px) {
+  .departure-tools > span:first-child { display: none; }
+}
+@media (max-width: 760px) {
+  .departure-mobile-due { display: inline; font-weight: 600; color: var(--modal-ink); }
+  .departure-split { display: block; }
+  .departure-bill { border-left: 0; border-top: 1px solid var(--modal-line); }
+  .haven-modal-portal.app-shell .dialog.desk-sheet.departure-sheet .modal-content.modal-md:not(.modal-has-aside) { max-height: 95dvh; }
+  .haven-modal-portal .dialog.departure-sheet .modal-content :is(.modal-header,.modal-footer) { padding-inline: 16px; }
+  .haven-modal-portal .dialog.departure-sheet .modal-header .modal-title { font-size: 20px; }
+  .departure-person h3 { font-size: 21px; }
+  .departure-foot { flex-wrap: wrap; }
+  .departure-foot .btn { flex: 1 1 auto; }
+}
+@media (max-width: 580px) {
+  .departure-tools { grid-area: 2 / 1 / auto / -1; }
+  .departure-tools:empty { display: none; }
+  .departure-sheet .modal-header .modal-close { grid-area: 1 / 4; }
+  .departure-foot > div { display: flex; flex: 1 0 100%; align-items: center; justify-content: space-between; gap: 8px; }
+  .departure-split > section { padding: 16px; }
+  .departure-foot strong { font-size: 14px; text-align: right; }
+  .departure-person { gap: 10px; }
+  .departure-room { gap: 11px; }
+}
