@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } 
 import type { BookingGroup } from "@/lib/booking-groups";
 import type { AvailableRoomType } from "@/lib/booking";
 import { RoomsBookedTogether } from "@/components/front-desk/rooms-booked-together";
-import PaymentCollectionDialog from "./payment-collection-dialog";
+import PaymentCollectionDialog, { currentGroupBalance } from "./payment-collection-dialog";
 import { useSeveralDeskRooms } from "./use-several-desk-rooms";
 import WalkInDialog from "./walk-in-dialog";
 
@@ -92,11 +92,24 @@ it("collects once for the open rooms and shows a receipt for each", async () => 
   const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => Response.json({ data: { amount: 300.3, balance: 0, payments: [
     { position: 1, amount: 100.1, receipt: { documentNumber: "OR-1" } }, { position: 2, amount: 200.2, receipt: { documentNumber: "OR-2" } }] } }));
   vi.stubGlobal("fetch", request);
-  // The dashboard answers with the opened room's own balance, which is not the group's.
+  // The refreshed group has a newer charge than the receipt.
   render(<PaymentCollectionDialog reservation={{ id: "R1", guest_name: "Maria" }} role="front_desk" group={group} onClose={vi.fn()} onSaved={async () => 55} />);
+  fireEvent.click(screen.getByRole("button", { name: "Review payment" }));
+  expect(request).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: /Record .*300\.30 via Cash/ }));
   expect(await screen.findByText("OR-2")).toBeTruthy();
-  expect(await screen.findByText(/All rooms settled/)).toBeTruthy();
+  expect(await screen.findByText(/₱55.00 still due/)).toBeTruthy();
   expect(request.mock.calls[0][0]).toBe("/api/front-desk/booking-groups/g/payment");
   expect(JSON.parse(String(request.mock.calls[0][1].body))).toMatchObject({ amount: 300.3, method: "cash" });
+});
+
+it("only confirms refreshed group balances for the same rooms with known invoices", () => {
+  const fresh = { ...group, rooms: group.rooms.map(room => ({ ...room, balance: 0, balanceAvailable: true })) };
+  expect(currentGroupBalance(group, fresh)).toBe(0);
+  expect(currentGroupBalance(group, { ...fresh, id: "other" })).toBeNull();
+  expect(currentGroupBalance(group, { ...fresh, rooms: fresh.rooms.slice(1) })).toBeNull();
+  fresh.rooms[0].balance = 200;
+  expect(currentGroupBalance(group, fresh)).toBe(200);
+  fresh.rooms[0].balanceAvailable = false;
+  expect(currentGroupBalance(group, fresh)).toBeNull();
 });

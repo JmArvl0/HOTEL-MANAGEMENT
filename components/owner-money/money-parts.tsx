@@ -46,12 +46,12 @@ export function MoneyDialog({ title, about, task, action, form, back, blocked, a
   // The form goes away after saving, so the keyboard moves to the result.
   useEffect(() => { if (saved) top.current?.focus(); }, [saved]);
   const leave = back && <button type="button" className="btn btn-soft" disabled={busy} onClick={back.go}>{back.name}</button>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog" aside={aside}
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog hc-dialog" aside={aside}
     footer={open || saved || back ? <div className="staff-task-actions hr-foot">{leave}{open ? <button type="submit" form={id} className="btn btn-accent" disabled={busy}>{task?.busy ? "Saving…" : action}</button> : saved && <button type="button" className="btn btn-accent" onClick={onClose}>Done</button>}</div> : undefined}>
     <div className="hs-form hr-form hf-form hc-form hm-form" ref={top} tabIndex={-1}>
       {saved && <p className="hs-note hf-saved" role="status"><CheckCircle2 size={19} aria-hidden />{saved}</p>}
       {children}
-      {open && <form id={id} onSubmit={event => void task?.submit(event)} noValidate>{form}{task?.error && <p className="hs-note hr-error" role="alert">{task.error}</p>}</form>}
+      {open && <form id={id} onSubmit={event => { if (busy) event.preventDefault(); else void task?.submit(event); }} noValidate>{form}{task?.error && <p className="hs-note hr-error" role="alert">{task.error}</p>}</form>}
     </div></Modal>;
 }
 

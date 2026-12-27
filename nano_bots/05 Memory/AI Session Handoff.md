@@ -1,5 +1,12 @@
 # AI Session Handoff
 
+## Billing Desk (2026-12-27, local)
+
+[[2026-12-27 - Billing Desk]] covers the Desk with Ledger overview across
+Front Desk, Manager, Owner and Guest. Typecheck, scoped ESLint and build passed
+with homepage revalidation warnings. A fresh 253-test run covered both suites
+that failed during the full run. Edge checks used isolated records. No deploy.
+
 ## Reservation Desk (2026-12-26, local)
 
 [[2026-12-26 - Reservation Desk]] covers the shared Front Desk and Manager

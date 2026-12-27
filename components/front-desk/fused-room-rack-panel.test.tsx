@@ -88,6 +88,88 @@ function renderRack(role: "front_desk" | "manager" | "owner" = "front_desk") {
 }
 
 describe("FrontOfficeRack", () => {
+  it("opens daily Billing from the Front Desk rail and selects a folio without opening a reservation", async () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const daily = [
+      { ...reservations[1], check_out: today, folio_balance: 1750.5, folio_credit: 0 },
+      { ...reservations[0], check_in: today, check_out: "2099-09-25", folio_balance: 950, folio_credit: 0 },
+      { ...reservations[1], id: "RSV-C", guest_name: "Lim", check_out: today, folio_balance: 0, folio_credit: 620 },
+    ];
+    const fetchRows = vi.fn(async (url: string) => url.includes("billing=1")
+      ? Response.json({ data: { rows: [], daily, total: 0, counts: {} } })
+      : bookingResponse(url));
+    vi.stubGlobal("fetch", fetchRows);
+    const change = vi.fn(), cash = vi.fn(), select = vi.fn();
+    const props = { role: "front_desk" as const, workspace: "reservations" as const, onOpenFolio: vi.fn(), onCheckIn: vi.fn(), onOpenReservation: vi.fn() };
+    const screenAt = (active: boolean, selected?: string) => <FrontOfficeRack {...props}
+      billing={{ active, change, cash, drawerOpen: true }} desk={{ selected, select, content: selected && <strong>Selected daily bill</strong> }} />;
+    const rack = render(screenAt(false));
+    await screen.findByRole("region", { name: "Bookings" });
+    const rail = () => within(screen.getByRole("group", { name: "Bookings view" }));
+    expect(fetchRows.mock.calls.some(([url]) => url.includes("billing=1"))).toBe(false);
+    fireEvent.click(rail().getByRole("button", { name: "Billing" }));
+    expect(change).toHaveBeenCalledWith(true);
+    rack.rerender(screenAt(true));
+    const summary = within(await screen.findByRole("region", { name: "Financial overview" }));
+    expect(fetchRows.mock.calls.some(([url]) => {
+      const params = new URL(url, "https://hotel.example.invalid").searchParams;
+      return params.get("billing") === "1" && params.get("scope") === "board";
+    })).toBe(true);
+    expect(rail().getByRole("button", { name: "Billing" }).getAttribute("aria-pressed")).toBe("true");
+    // An arrival's balance belongs on the row, not in the in-house amount to collect.
+    expect(summary.getByRole("button", { name: /To collect/ }).textContent).toContain("₱1,750.50");
+    expect(summary.getByRole("button", { name: /Guest credit/ }).textContent).toContain("₱620.00");
+    expect(screen.getByRole("button", { name: /Reyes/ }).textContent).toContain("₱950");
+    fireEvent.click(screen.getByRole("button", { name: /Lim/ }));
+    expect(select).toHaveBeenLastCalledWith("RSV-C");
+    rack.rerender(screenAt(true, "RSV-C"));
+    expect(within(screen.getByRole("region", { name: "Selected folio" })).getByText("Selected daily bill")).toBeTruthy();
+    expect(props.onOpenReservation).not.toHaveBeenCalled();
+    expect(props.onOpenFolio).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Cash drawer.*Open/ }));
+    expect(cash).toHaveBeenCalledOnce();
+    fireEvent.click(rail().getByRole("button", { name: "Desk" }));
+    expect(change).toHaveBeenLastCalledWith(false);
+  });
+
+  it("keeps unavailable balances distinct from settled bills and retries the failed daily and selected reads", async () => {
+    const select = vi.fn();
+    const daily = [{ ...reservations[1], folio_balance: null, folio_credit: null }];
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { rows: [], daily, total: 0, counts: {} } }))
+      .mockResolvedValueOnce(Response.json({ error: "Unavailable" }, { status: 503 })));
+    render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()}
+      billing={{ active: true, change: vi.fn() }} desk={{ selected: "RSV-B", select, content: null, error: true }} />);
+    const failed = await screen.findByRole("alert");
+    expect(failed.textContent).toContain("Balances unavailable");
+    expect(screen.queryByRole("region", { name: "Financial overview" })).toBeNull();
+    fireEvent.click(within(failed).getByRole("button", { name: "Retry" }));
+    const summary = within(await screen.findByRole("region", { name: "Financial overview" }));
+    expect(summary.getByRole("button", { name: /To collect/ }).textContent).toContain("Unavailable");
+    expect(summary.getByRole("button", { name: /Guest credit/ }).textContent).toContain("Unavailable");
+    expect(screen.getByRole("button", { name: /Cruz.*Unavailable/ }).textContent).not.toContain("₱0");
+    select.mockClear();
+    const selected = within(screen.getByRole("region", { name: "Selected folio" }));
+    expect(selected.getByRole("alert").textContent).toContain("Unable to load this folio");
+    fireEvent.click(selected.getByRole("button", { name: "Retry" }));
+    expect(select).toHaveBeenCalledWith("RSV-B");
+  });
+
+  it("routes Manager Billing through the parent without requesting the Front Desk daily queue", async () => {
+    const change = vi.fn(), fetchRows = vi.fn(async (url: string) => bookingResponse(url));
+    vi.stubGlobal("fetch", fetchRows);
+    const rack = (active: boolean) => <FrontOfficeRack role="manager" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()}
+      billing={{ active, change }} desk={{ select: vi.fn(), content: null }} />;
+    const view = render(rack(false));
+    await screen.findByRole("region", { name: "Bookings" });
+    fireEvent.click(within(screen.getByRole("group", { name: "Bookings view" })).getByRole("button", { name: "Billing" }));
+    expect(change).toHaveBeenCalledWith(true);
+    view.rerender(rack(true));
+    await waitFor(() => expect(fetchRows).toHaveBeenCalled());
+    expect(fetchRows.mock.calls.some(([url]) => url.includes("billing=1"))).toBe(false);
+    expect(screen.queryByRole("region", { name: "Financial overview" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Billing" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
   it("shows the shared Bookings Desk and calendar to Manager without Front Desk actions", async () => {
     const create = vi.fn();
     const checkout = vi.fn();

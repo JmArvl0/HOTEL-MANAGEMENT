@@ -4,7 +4,7 @@
    Fonts: --font-sans (Inter) and --font-display (Playfair) arrive from next/font on <body>.
 
    Sections: 1 tokens · 2 type floors · 3 sidebar rail · 4 header · 5 status pills
-   (customer-status / customer-folio-status / StatusBadge subset) · 6 card family ·
+   (customer-status / StatusBadge subset) · 6 card family ·
    7 restrained motion. */
 
 /* ============ 1. Tokens ============ */
@@ -79,12 +79,6 @@
 .customer-shell .customer-quick-actions a{font-size:12px;font-weight:600}
 .customer-shell .customer-empty p{font-size:12px}
 .customer-shell .customer-empty-note,.customer-shell .customer-data-note{font-size:11px}
-.customer-shell .customer-financial-list p,.customer-shell .customer-financial-list small{font-size:11px}
-.customer-shell .folio-summary span{font-size:10px;letter-spacing:.6px;text-transform:uppercase}
-.customer-shell .folio-summary strong{font-size:14px;font-variant-numeric:tabular-nums}
-.customer-shell .payment-history h3{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
-.customer-shell .payment-transaction small{font-size:10px}
-.customer-shell .payment-transaction>span{font-variant-numeric:tabular-nums}
 .customer-shell .customer-request-form label{font-size:11px}
 .customer-shell .customer-request-heading{font-size:12px;font-weight:700}
 .customer-shell .customer-request-list p,.customer-shell .customer-request-list time{font-size:11px}
@@ -167,7 +161,6 @@
 .customer-shell .customer-checkin-qr-note{font-size:10px}
 .customer-shell .customer-checkin-qr .btn{min-height:44px}
 /* misc */
-.customer-shell .customer-receipt-link{font-size:11px}
 .customer-shell .customer-payment-submit>p{font-size:11px}
 .customer-shell .reservation-payment-list h3{font-size:11px;font-weight:700}
 .customer-shell .reservation-payment-list p{font-size:11px}
@@ -260,24 +253,6 @@
   background:var(--st-info-bg);color:var(--st-info-fg);border-color:var(--st-info-bd);
 }
 
-/* 5b. .customer-folio-status — same tokens (fixes the missing light-theme variants). */
-.customer-shell .customer-folio-status{
-  border-color:var(--st-neutral-bd);background:var(--st-neutral-bg);color:var(--st-neutral-fg);
-}
-.customer-shell .customer-folio-status.paid{background:var(--st-pos-bg);color:var(--st-pos-fg);border-color:var(--st-pos-bd)}
-.customer-shell .customer-folio-status.deposit,.customer-shell .customer-folio-status.partial,
-.customer-shell .customer-folio-status.pending_verification,.customer-shell .customer-folio-status.refund_pending{
-  background:var(--st-warn-bg);color:var(--st-warn-fg);border-color:var(--st-warn-bd);
-}
-.customer-shell .customer-folio-status.unpaid,.customer-shell .customer-folio-status.failed,
-.customer-shell .customer-folio-status.expired,.customer-shell .customer-folio-status.cancelled{
-  background:var(--st-neg-bg);color:var(--st-neg-fg);border-color:var(--st-neg-bd);
-}
-.customer-shell .customer-folio-status.refunded,.customer-shell .customer-folio-status.partial_refund{
-  background:var(--st-info-bg);color:var(--st-info-fg);border-color:var(--st-info-bd);
-}
-.customer-shell .customer-folio-status.credit{background:var(--st-info-bg);color:var(--st-info-fg);border-color:var(--st-info-bd)}
-
 /* 5c. StatusBadge (components/ui) emits Tailwind utilities this Tailwind-less app never
    styled. Scope the minimal subset it uses to the customer shell so its icon pills render
    in the portal status system. Staff dashboards are untouched. */
@@ -314,7 +289,6 @@
 .customer-shell .customer-feature-card{border-radius:var(--cp-card-radius)}
 .customer-shell .customer-reservation-card,.customer-shell .cgr-batch,
 .customer-shell .ctr-card{border-radius:12px}
-.customer-shell .customer-financial-list>article{border-radius:var(--cp-card-radius);overflow:hidden;box-shadow:var(--cp-shadow)}
 .customer-shell .crd-folio-strip,.customer-shell .customer-reservation-hero,
 .customer-shell .customer-checkin-qr{border-radius:var(--cp-card-radius)}
 .customer-shell .customer-empty{border-radius:var(--cp-card-radius);padding:48px}
@@ -379,15 +353,6 @@
  .customer-shell .customer-page-title.split{align-items:stretch;gap:18px}
  .customer-shell .customer-page-title>.btn{justify-content:center;width:100%}
 }
-
-/* ============ 11. Payments — guest-first folio summary ============ */
-.customer-shell .folio-summary{grid-template-columns:repeat(3,1fr)}
-.customer-shell .folio-summary strong{font-size:16px;font-weight:600}
-.customer-shell .folio-balance strong{color:var(--cp-gold)}
-.customer-shell .folio-note{margin:0;padding:10px 20px;border-bottom:1px solid var(--cp-line);color:var(--cp-muted);font-size:11px}
-.customer-shell .payment-transaction b,.customer-shell .payment-transaction>span:last-child{font-variant-numeric:tabular-nums}
-@media(max-width:900px){.customer-shell .folio-summary{grid-template-columns:repeat(3,1fr)}}
-@media(max-width:600px){.customer-shell .folio-summary{grid-template-columns:1fr 1fr}.customer-shell .folio-balance{grid-column:1/-1}}
 
 /* ============ 12. Transportation & Requests — feature-card invitation + floors ============ */
 /* The twin invitation banners (ctr/cgr) move off the hardcoded #111827 block onto the
@@ -630,27 +595,29 @@
    printable artefact it carries its own surface, so it reads as a document in
    either theme and on either entry point. */
 .receipt-sheet{
-  max-width:720px;margin:0 auto;padding:28px;
-  background:var(--cp-panel,#fff);border:1px solid var(--cp-line,#d1d5db);
-  border-radius:var(--cp-card-radius,14px);
-  color:var(--cp-text,#111827);
+  --receipt-gutter:clamp(14px,4vw,26px);
+  max-width:650px; margin:0 auto; overflow:hidden; background:#fffdf6; color:#1d3832;
+  border:1px solid #c5c6b9; border-radius:13px; print-color-adjust:exact;
 }
-.receipt-sheet h1{margin:6px 0 2px;font:500 30px/1.15 var(--font-display,Georgia,serif);color:var(--cp-text,#111827)}
-.receipt-sheet>p{margin:0;color:var(--cp-muted,#5b6472);font-size:12px}
-.receipt-sheet dl{margin:20px 0 0}
-.receipt-sheet dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:18px;padding:10px 0;border-bottom:1px solid var(--cp-line,#d1d5db)}
-.receipt-sheet dt{color:var(--cp-muted,#5b6472);font-size:12px}
-.receipt-sheet dd{margin:0;max-width:65%;text-align:right;font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.receipt-sheet .detail-balance{margin-top:12px;padding:14px 12px;background:var(--cp-panel-2,#f3f3f3);border-bottom:0;border-radius:8px}
-.receipt-sheet .detail-balance dt{font-weight:700;color:var(--cp-text,#111827)}
-.receipt-sheet .detail-balance dd{font-size:18px;font-weight:700;color:var(--cp-green,#047857)}
-.receipt-sheet>p:last-child{margin-top:20px;font-size:12px;line-height:1.6}
-/* Inside the modal the panel already supplies the surface — the sheet drops its
-   own chrome so it doesn't nest a card within a card. */
-.modal-body .receipt-sheet{background:transparent;border:0;border-radius:0;padding:0;box-shadow:none}
-
-.receipt-page{max-width:720px;margin:0 auto}
-.receipt-page .receipt-sheet{max-width:none}
+.receipt-hotel{position:relative;display:flex;align-items:center;gap:11px;overflow:hidden;padding:18px var(--receipt-gutter);background:#154f43;color:#fff}
+.receipt-hotel .haven-logo-mark{background:none;border:0;box-shadow:none;flex:none}
+.receipt-hotel img{filter:brightness(0) invert(1);width:100%;height:100%;object-fit:contain}
+.receipt-hotel strong{display:block;color:inherit;font-size:19px;line-height:1;letter-spacing:.18em}
+.receipt-hotel div span{color:inherit;font-size:12px;letter-spacing:.035em}
+.receipt-hotel>svg{position:absolute;right:0;top:0;height:100%;width:auto;opacity:.16;pointer-events:none}
+.receipt-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:18px var(--receipt-gutter) 0}
+.receipt-sheet .receipt-heading h1{margin:0;font:500 clamp(23px,4vw,30px)/1.2 var(--font-display,Georgia,serif);letter-spacing:-.025em;color:#1d3832}
+.receipt-heading span{display:inline-flex;align-items:center;gap:5px;color:#1d5740;background:#e1efdf;padding:4px 9px;border-radius:6px;font-size:13px;font-weight:600}
+.receipt-sheet dl{margin:12px var(--receipt-gutter) 0}
+.receipt-sheet dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 0;border-bottom:1px dotted #c5c6b9}
+.receipt-sheet dt{color:#5d655e;font-size:13px}
+.receipt-sheet dd{margin:0 0 0 auto;text-align:right;font-size:14px;font-weight:560;line-height:1.45;color:#1d3832;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.receipt-sheet dl .detail-balance{margin-top:10px;padding:10px 12px;background:#f2edda;border-bottom:0;border-radius:8px}
+.receipt-sheet .detail-balance dt{font-weight:600;color:#204137}
+.receipt-sheet .detail-balance dd{font-size:20px;font-weight:660;letter-spacing:-.025em}
+.receipt-sheet>p:last-child{margin:16px var(--receipt-gutter);font-size:13px;line-height:1.5;color:#5d655e}
+.guest-receipt-dialog .modal-body{padding:clamp(10px,2vw,18px)}
+.receipt-page{max-width:650px;margin:0 auto}
 .receipt-page-back{margin-top:22px}
 
 /* Receipt actions in the modal footer: the email-unavailable note takes the
@@ -662,32 +629,15 @@
 .receipt-spin{animation:receiptSpin 1s linear infinite}
 @keyframes receiptSpin{to{transform:rotate(360deg)}}
 
-/* The row action is a real button now, not the 9px underline it replaced. It
-   keeps HavenButton's 44px customer touch floor and only adopts the portal's
-   pill radius. */
-.customer-shell .payment-transaction-controls{flex-wrap:wrap;gap:10px}
-.customer-shell .payment-transaction-controls .receipt-trigger{border-radius:999px;padding:10px 16px;font-size:12px}
-.customer-shell .payment-transaction-note{color:var(--cp-accent);font-weight:600}
-/* "View reservation" became a bordered secondary button — give it the same
-   touch floor the rest of the portal uses. */
-.customer-shell .customer-financial-list>article>footer .btn{min-height:44px}
-.customer-shell .customer-financial-list>article>footer{align-items:center;gap:12px;flex-wrap:wrap}
-
-/* Print: the receipt is the only thing on the paper. Printing from the preview
-   modal keeps the portaled .dialog — a direct <body> child, which is what makes
-   `body:has(> .dialog) > *` a complete isolation rule. Printing
-   /account/receipts/[id] directly takes the second branch instead. */
+/* Both the portaled preview and the standalone receipt print only the paper. */
 @media print{
-  body:has(> .dialog)>*:not(.dialog){display:none!important}
-  .dialog{display:flex!important;position:static;inset:auto;padding:0;animation:none}
-  .dialog-backdrop,.modal-header,.modal-footer,.modal-close,
-  .customer-sidebar,.customer-content-header,.customer-mobile-menu,
-  .customer-drawer-backdrop,.toast-stack,.toast-layer,.receipt-page-back{display:none!important}
-  .modal-content{box-shadow:none;border:0;border-radius:0;max-height:none;overflow:visible}
-  .modal-body{padding:0;overflow:visible}
-  .customer-shell,.customer-main,.customer-content{display:block!important;background:#fff!important}
-  .customer-main{margin-left:0!important;padding:0!important}
-  .receipt-sheet{max-width:none;margin:0;padding:0;border:0;background:#fff;color:#111827}
+  html:has(.receipt-sheet), body:has(.receipt-sheet), body:has(.receipt-sheet) :has(.receipt-sheet){
+    display:block!important;position:static!important;overflow:visible!important;transform:none!important;
+    width:100%!important;max-width:none!important;height:auto!important;max-height:none!important;
+    background:white!important;border:none!important;box-shadow:none!important;margin:0!important;padding:0!important;
+  }
+  body:has(.receipt-sheet) :not(.receipt-sheet,.receipt-sheet *,:has(.receipt-sheet)){display:none!important}
+  .receipt-sheet{max-width:165mm;margin:auto;border:0}
   .receipt-sheet dl>div{break-inside:avoid}
 }
 @page{margin:14mm}

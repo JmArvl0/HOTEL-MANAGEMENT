@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type KeyboardEvent, type ReactNode } from "react";
-import { RefreshCw } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { ArrowRight, BookOpen, CircleCheck, Clock, Files, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { dateOf, ReviewDialog, Tile } from "@/components/cash-review/review-dialog";
-import { day as dayText, FolioDialog, peso, standing, stayText } from "@/components/folios/folio-dialog";
+import { correctionSummary, day as dayText, FolioDialog, peso, stayText } from "@/components/folios/folio-dialog";
 import { hotelRequest, useHotelResource } from "@/components/manager/hotel-operations-client";
 import { DayDialog, FeeDialog, FinanceDialog, LimitDialog, OnlineDialog, StatementDialog, type Send } from "@/components/owner-money/money-dialogs";
 import { Figure, plural, weekday } from "@/components/owner-money/money-parts";
@@ -24,7 +25,7 @@ import "@/components/folios/haven-folios.css";
 import "@/components/cash-review/haven-cash-review.css";
 import "./haven-money.css";
 
-const TABS = ["Now", "Records", "Rules"], ROW = 8, DAYS = 7;
+const TABS = [["Now", Clock], ["Records", Files], ["Rules", SlidersHorizontal]] as const, ROW = 8, DAYS = 7;
 export type Opened = { kind: "record"; row: FinanceRecord; from?: MoneyDay } | { kind: "online"; row: OnlineCheck } | { kind: "drawer"; row: Drawer } | { kind: "bill"; row: Folio } | { kind: "day"; row: MoneyDay } | { kind: "fee"; row?: HotelFee } | { kind: "limit" } | { kind: "check" };
 const lateText = (item: OnlineCheck) => item.late ? `${item.guest} paid ${peso(item.amount)} after the room was released` : `${item.guest}'s ${peso(item.amount)} checkout may not have finished`;
 
@@ -44,18 +45,22 @@ function Answered({ records }: { records: FinanceRecord[] }) {
     <small>{back ? `${plural(back, "record")} came back` : done === records.length ? "All answered" : `${done} of ${records.length} answered`}</small></>;
 }
 
-function Now({ money, live, onOpen }: { money: OwnerMoney; live: boolean; onOpen: (next: Opened) => void }) {
+function Now({ money, live, onOpen, bills }: { money: OwnerMoney; live: boolean; onOpen: (next: Opened) => void; bills: () => void }) {
   const [wide, setWide] = useState<string[]>([]);
   const [shownDays, setShownDays] = useState(DAYS);
   const { online, records, unsent, drawers, folios, days } = money, top = lead(money, live);
   const back = records.filter(record => record.kind === "refund" && record.state === "back"), out = records.filter(withFinance), waiting = drawers.filter(drawer => !drawer.reviewed), due = folios.filter(isDue), extra = extraPaid(folios, records);
   const mine = online.length + back.length + unsent.length;
   const group = (name: string, small: string, tiles: ReactNode[], none: string) => { const shown = wide.includes(name) ? tiles : tiles.slice(0, ROW);
-    return <li><div className="hr-floor"><strong>{name}</strong><small>{small}</small></div>{tiles.length ? <div className="hf-tiles">{shown}{tiles.length > shown.length && <button className="hf-more" onClick={() => setWide([...wide, name])}>Show {tiles.length - shown.length} more</button>}</div> : <p className="gv-muted">{none}</p>}</li>; };
+    return <li><div className="hr-floor"><strong>{name}</strong><small>{small}</small></div>{tiles.length ? <div className="hc-items">{shown}{tiles.length > shown.length && <button className="si-button" onClick={() => setWide([...wide, name])}>Show {tiles.length - shown.length} more</button>}</div> : <p className="gv-muted">{none}</p>}</li>; };
   return <>
-    {top ? <section className="gv-hero hr-hero" aria-label="Look at this first"><span className="hr-room" aria-hidden="true">{top.mark}</span><div><p className="hr-headline">{top.title}</p><p>{top.more}</p></div><button className="si-button" onClick={() => onOpen(top.open)}>{top.action}</button></section>
-      : <section className="gv-hero hr-hero" aria-label="Look at this first" data-clear><div><p className="hr-headline">{unsent.length ? `${plural(unsent.length, "refund")} did not reach Finance` : "Nothing needs you right now"}</p><p>{unsent.length ? "Open each one below to see what to do." : "Online payments are checked and every refund has Finance's answer."}</p></div></section>}
-    <section className="si-box hr-map hf-map" aria-label="Who has it now"><header><h2>Who has it now</h2></header><ul>
+    <section className="hc-brief" aria-label="Look at this first">
+      <div>{top ? <><p className="hc-caption">{top.open.kind === "online" ? "Online payment" : "Finance"} · {top.mark}</p><h2>{top.title}</h2><p>{top.more}</p></>
+        : <h2>{unsent.length ? `${plural(unsent.length, "refund")} did not reach Finance` : <><CircleCheck size={19} aria-hidden /> Nothing needs you right now</>}</h2>}</div>
+      {top && <button className="si-button" onClick={() => onOpen(top.open)}>{top.action}<ArrowRight size={16} aria-hidden /></button>}
+    </section>
+    <section className="si-box hr-map hf-map" aria-label="Who has it now"><header><h2>Who has it now</h2>
+      <button className="si-button" onClick={bills}><BookOpen size={16} aria-hidden />Guest bills<ArrowRight size={15} aria-hidden /></button></header><ul>
       {group("You", mine ? `${mine} to look at` : "All done", [
         ...online.map(item => <Tile key={item.id} tone={item.late ? "bad" : "warn"} mark={item.late ? "Late" : "Check"} name={item.guest} value={peso(item.amount)} about={lateText(item)} onOpen={() => onOpen({ kind: "online", row: item })} />),
         ...back.map(record => <Tile key={record.id} tone="bad" mark="Back" name={record.who} value={peso(record.amount)} about={FINANCE_STATE.back} onOpen={() => onOpen({ kind: "record", row: record })} />),
@@ -67,8 +72,8 @@ function Now({ money, live, onOpen }: { money: OwnerMoney; live: boolean; onOpen
         ...due.map(folio => <Tile key={folio.id} tone="warn" mark={folio.room ?? "–"} name={folio.guest} value={peso(folio.due)} about={`still owes, ${stayText(folio)}`} onOpen={() => onOpen({ kind: "bill", row: folio })} />),
         ...extra.map(folio => <Tile key={folio.id} tone="held" mark={folio.room ?? "–"} name={folio.guest} value={`${peso(folio.credit)} extra`} about="paid more than the bill" onOpen={() => onOpen({ kind: "bill", row: folio })} />),
       ], "No guest here or gone owes anything.")}
-    </ul><ul className="hr-key" aria-label="Colors"><li data-key="bad">Look now</li><li data-key="warn">Still open</li><li data-key="held">Waiting, or paid extra</li></ul></section>
-    <section className="si-box hs-list hr-list" aria-label="Closed days"><header><h2>Closed days</h2><p className="gv-muted">Saved when each day closed. Drawers, refunds and the day total go to Finance.</p></header>
+    </ul></section>
+    <section className="si-box hs-list hr-list" aria-label="Closed days"><header><h2>Closed days</h2><p className="gv-muted">Closing totals and Finance responses</p></header>
       {days.length ? <><ul>{days.slice(0, shownDays).map(row => <li key={row.date} className="hr-row hm-day"><button className="gv-name hr-what" onClick={() => onOpen({ kind: "day", row })}><strong>{weekday(row.date)}</strong><small>{dayText(row.date)}</small></button>
         <span className="hm-sum"><small>Received</small><b><Figure value={row.received} /></b></span><span className="hm-sum"><small>Refunded</small><b><Figure value={row.refunded} /></b></span><span className="hm-heard"><Answered records={records.filter(record => record.day === row.date)} /></span>
         <button className="si-button" aria-label={`Open ${weekday(row.date)}, ${dayText(row.date)}`} onClick={() => onOpen({ kind: "day", row })}>Open</button></li>)}</ul>{days.length > shownDays && <button className="si-button hr-more" onClick={() => setShownDays(count => count + 25)}>Show more days</button>}</>
@@ -81,37 +86,51 @@ export default function HavenMoney({ startAtRules = false }: { startAtRules?: bo
   const [view, setView] = useState(startAtRules ? 2 : 0);
   // A dialog keeps the state it opened with, so a failed refresh never removes what is being typed.
   const [opened, setOpened] = useState<{ item: Opened; live: boolean }>();
-  const live = Boolean(money) && !error, close = () => setOpened(undefined), open = (item: Opened) => setOpened({ item, live });
+  const live = Boolean(money) && !error && !loading, close = () => setOpened(undefined), open = (item: Opened) => setOpened({ item, live });
+  const item = opened?.item;
+  // Failed saves keep their entries and idempotency key. Recheck the affected record
+  // before a retry if the subsequent refresh also failed.
   const send: Send = async (url, body, method) => {
-    try { return await hotelRequest(url, body, method); }
+    if (loading || !money) throw new Error("Wait for the latest records.");
+    try {
+      const current = error ? await hotelRequest<OwnerMoney>("/api/owner/money") : money;
+      if ((item?.kind === "record" && !current.records.some(row => row.id === item.row.id && row.state === item.row.state))
+        || (item?.kind === "online" && !current.online.some(row => row.id === item.row.id))
+        || (item?.kind === "drawer" && !current.drawers.some(row => row.id === item.row.id && !row.reviewed))
+        || (item?.kind === "fee" && item.row && !current.fees.some(row => row.code === item.row!.code && row.version === item.row!.version))) {
+        throw new Error("This record changed. Reopen it to see the latest details.");
+      }
+      return await hotelRequest(url, body, method);
+    }
     finally { await refresh(); }
   };
-  function tabKey(event: KeyboardEvent) {
-    const next = { ArrowRight: (view + 1) % 3, ArrowLeft: (view + 2) % 3, Home: 0, End: 2 }[event.key];
-    if (next === undefined) return;
-    event.preventDefault(); setView(next); document.getElementById(`hm-tab-${next}`)?.focus();
-  }
-  const head = <header className="si-title"><div><h1>Haven Money</h1><p className="gv-muted">The hotel&apos;s own records. Finance pays refunds, and you write down its answers.</p></div>
-    {money && <div className="si-options"><div className="hs-tabs" role="tablist" aria-label="View">{TABS.map((name, index) => <button key={name} role="tab" id={`hm-tab-${index}`} aria-controls="hm-panel" aria-selected={view === index} tabIndex={view === index ? 0 : -1} onClick={() => setView(index)} onKeyDown={tabKey}>{name}</button>)}</div>
-      <button className="si-button" disabled={loading} onClick={() => void refresh()}><RefreshCw size={15} aria-hidden />Refresh</button></div>}</header>;
+  const saveBill: ComponentProps<typeof FolioDialog>["save"] = async (folio, request, idempotencyKey) => {
+    if (!live || !money?.folios.some(row => row.id === folio.id && row.reservationId === folio.reservationId)) throw new Error("Refresh to enable corrections.");
+    const saved = await send<{ folioBalance?: number; folioCredit?: number }>(request.url, { ...request.body, idempotencyKey });
+    return correctionSummary(saved);
+  };
+  const head = <header className="si-title"><div><h1>Haven Money</h1></div>
+    {money && <div className="si-options"><SlidingRail active={String(view)} role="tablist" aria-label="View">{TABS.map(([name, Icon], index) => <button key={name} role="tab" id={`hm-tab-${index}`} aria-controls="hm-panel" aria-selected={view === index} tabIndex={view === index ? 0 : -1} onClick={() => setView(index)}><Icon size={16} aria-hidden />{name}</button>)}</SlidingRail>
+      <button className="si-button hc-refresh" aria-label="Refresh" title="Refresh" disabled={loading} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden /><span>Refresh</span></button></div>}</header>;
   if (!money) return <section className="si-workspace gv hs hr hf hc hm" aria-label="Haven Money">{head}{error && !loading
     ? <div className="si-box si-empty" role="alert"><h3>Money records could not be loaded</h3><p>No amounts are shown because they could not be checked. Nothing was changed.</p><button className="si-button gv-retry" onClick={() => void refresh()}><RefreshCw size={15} aria-hidden />Try again</button></div>
     : <div role="status" aria-label="Loading money records"><HavenSkeletonCard hasHeader /></div>}</section>;
 
-  const item = opened?.item, can = Boolean(opened?.live), latest = <T extends { id: string }>(rows: T[], row: T) => rows.find(other => other.id === row.id) ?? row;
+  const can = Boolean(opened?.live), latest = <T extends { id: string }>(rows: T[], row: T) => rows.find(other => other.id === row.id) ?? row;
   const nextDrawer = money.drawers.find(drawer => !drawer.reviewed), readOnly = "Changes are off until HAVEN loads the latest records.";
+  const retryRead = error ? { refresh, loading } : undefined;
   return <section className="si-workspace gv hs hr hf hc hm" aria-label="Haven Money">{head}
     <div className="hs-panel" id="hm-panel" role="tabpanel" aria-labelledby={`hm-tab-${view}`}>
       {error && <div className="si-box hs-cleared" role="alert"><p><strong>The latest update did not load.</strong> These are the records from {new Date(money.at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}. You can read them, but changes are off until HAVEN checks again.</p><button className="si-button" disabled={loading} onClick={() => void refresh()}><RefreshCw size={15} aria-hidden />Check again</button></div>}
-      {view === 0 ? <Now money={money} live={live} onOpen={open} /> : view === 1 ? <MoneyRecords money={money} live={live} onOpen={open} /> : <MoneyRules money={money} live={live} onOpen={open} />}
+      {view === 0 ? <Now money={money} live={live} onOpen={open} bills={() => { setView(1); document.getElementById("hm-tab-1")?.focus(); }} /> : view === 1 ? <MoneyRecords money={money} live={live} onOpen={open} saveBill={saveBill} retryRead={retryRead} /> : <MoneyRules money={money} live={live} onOpen={open} />}
     </div>
     {item?.kind === "record" && <FinanceDialog key={item.row.id} record={latest(money.records, item.row)} live={can} send={send} onClose={close} back={item.from && { name: "Back to the day", go: () => open({ kind: "day", row: item.from! }) }} />}
     {item?.kind === "online" && <OnlineDialog key={item.row.id} item={item.row} waiting={money.online.some(other => other.id === item.row.id)} live={can} send={send} onClose={close} />}
     {item?.kind === "day" && <DayDialog key={item.row.date} day={item.row} records={money.records.filter(record => record.day === item.row.date)} live={can} onOpen={row => open({ kind: "record", row, from: item.row })} onClose={close} />}
     {item?.kind === "drawer" && <ReviewDialog key={item.row.id} item={{ kind: "drawer", row: latest(money.drawers, item.row) }} canReview={can} readOnly={readOnly} next={nextDrawer && live ? () => open({ kind: "drawer", row: nextDrawer }) : undefined} onClose={close}
       save={async (_, notes) => { await send(`/api/accounting/cash-shifts/${item.row.id}`, { action: "reconcile", ...(notes && { notes }) }, "PATCH"); return "Drawer reviewed."; }} />}
-    {item?.kind === "bill" && <FolioDialog key={item.row.id} folio={latest(money.folios, item.row)} stay={stayText(item.row)} limit={Infinity} canFix={can} readOnly={readOnly} onClose={close}
-      save={async (_, request, idempotencyKey) => { const saved = await send<{ folioBalance?: number; folioCredit?: number }>(request.url, { ...request.body, idempotencyKey }); return `Correction saved. Balance now: ${standing({ due: Number(saved.folioBalance ?? 0), credit: Number(saved.folioCredit ?? 0) })}.`; }} />}
+    {item?.kind === "bill" && <FolioDialog key={item.row.id} folio={latest(money.folios, item.row)} stay={stayText(latest(money.folios, item.row))} limit={Infinity}
+      canFix={can && live && money.folios.some(row => row.id === item.row.id)} readOnly={readOnly} onClose={close} save={saveBill} retryRead={retryRead} />}
     {item?.kind === "check" && <StatementDialog today={money.today} send={send} onClose={close} />}
     {item?.kind === "limit" && <LimitDialog limit={money.limit} send={send} onClose={close} />}
     {item?.kind === "fee" && <FeeDialog key={item.row?.code ?? "new"} fee={item.row && (money.fees.find(fee => fee.code === item.row!.code) ?? item.row)} fees={money.fees} send={send} onClose={close} />}

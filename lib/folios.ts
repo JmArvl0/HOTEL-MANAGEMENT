@@ -6,6 +6,8 @@ export type FolioWhen = "today" | "left" | "closed" | "tomorrow" | "later" | "up
 export type FolioCharge = { id: string; name: string; amount: number; removed: number };
 export type FolioFix = { id: string; kind: string; amount: number; reason: string; at: string; chargeId: string | null };
 export type Folio = {
+  confirmation?: string | null;
+  roomType?: string | null;
   id: string; reservationId: string; guest: string; room: string | null; when: FolioWhen; stay: { status: string; checkIn: string; checkOut: string } | null;
   /** The arrival date passed and the guest is still not checked in. */ missed: boolean;
   overstay: boolean; closed: boolean; booking: number; released: number; charges: FolioCharge[]; nights: RoomNight[]; fixes: FolioFix[]; total: number; paid: number; due: number; credit: number;
@@ -15,7 +17,7 @@ export type FolioDesk = { today: string; assigned: boolean; limit: number; folio
 type Money = number | string | null;
 export type FolioSource = {
   invoices: { id: string; reservation_id: string; guest_name: string | null; amount: Money; paid: Money; balance: Money; credit_balance: Money; status: string; settled?: string | null }[];
-  stays: { id: string; status: string; check_in: string; check_out: string; room_number: string | null }[];
+  stays: { id: string; status: string; check_in: string; check_out: string; room_number: string | null; confirmation_number?: string | null; room_type?: string | null }[];
   charges: { id: string; invoice_id: string; description: string; amount: Money }[];
   adjustments: { id: string; invoice_id: string; transaction_type: string; direction: string; amount: Money; reason: string | null; source_charge_id: string | null; created_at: string }[];
   nights: (RoomNightRow & { reservation_id: string })[];
@@ -66,6 +68,7 @@ export function buildFolios(source: FolioSource, today: string): Folio[] {
       id: invoice.id, reservationId: invoice.reservation_id, guest: invoice.guest_name || "Guest", room: stay?.room_number ?? null, when,
       stay: stay ? { status: stay.status, checkIn: stay.check_in, checkOut: stay.check_out } : null,
       missed: when === "upcoming" && stay!.check_in < today,
+      confirmation: stay?.confirmation_number, roomType: stay?.room_type,
       overstay: stay?.status === "checked_in" && stay.check_out < today, closed: due === 0 && (invoice.status === "cancelled" || released > 0),
       // What the booking itself costs: the stored total without later charges and corrections.
       released: pesos(released), booking: pesos(cents(invoice.amount) - released - added),

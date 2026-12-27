@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { FolioCard } from "./guest-folio";
+import { FolioCard, FolioDesk } from "./guest-folio";
 
 afterEach(cleanup);
 
@@ -27,6 +27,47 @@ const payment = {
 };
 
 describe("Guest folio", () => {
+  it("keeps the payment filter label beside the amount held as credit", () => {
+    const paid = { ...stay, invoice: { ...stay.invoice, paid: 13000, balance: 0, status: "paid" } };
+    render(<FolioDesk today="2026-12-20" emailAvailable={false} catalog={[]} records={[paid, {
+      ...paid, id: "stay2", room_type: "Garden Twin", confirmation_number: "HVN-0002",
+      refunds: [{ id: "refund2", reservation_id: "stay2", reason: "Overpayment", paid_deposit: 4000,
+        refund_basis_points: 750, eligible_amount: 300, status: "pending", reference: null,
+        processed_at: null, created_at: "2026-12-20T03:00:00Z", reservations: [] }],
+    }]}/>);
+    expect(screen.getByRole("button", { name: /Deluxe King.*₱300\s*Settled · Credit/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Garden Twin.*₱300\s*Refund · Credit/ })).toBeTruthy();
+  });
+
+  it("moves keyboard focus to the chosen stay and back without changing the selection", async () => {
+    render(<FolioDesk today="2026-12-20" emailAvailable={false} catalog={[]} records={[stay, {
+      ...stay, id: "stay2", room_type: "Garden Twin", confirmation_number: "HVN-0002", status: "confirmed",
+    }]}/>);
+    const stayButton = screen.getByRole("button", { name: /Garden Twin.*HVN-0002/ });
+    fireEvent.click(stayButton, { detail: 0 });
+    const selected = screen.getByRole("region", { name: /Garden Twin/ });
+    await waitFor(() => expect(document.activeElement).toBe(selected));
+    expect(within(selected).getByRole("link").getAttribute("href")).toBe("/my-reservations/stay2");
+    fireEvent.keyDown(selected, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(stayButton));
+    expect(stayButton.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("uses the receipt rail to show only eligible payments, with a keyboard path back to all activity", () => {
+    render(<FolioCard emailAvailable={false} record={{ ...stay, payments: [
+      payment, { ...payment, id: "refund", purpose: "refund", amount: 500 },
+      { ...payment, id: "pending", status: "pending_verification", amount: 900 },
+    ] }}/>);
+    const list = within(screen.getByRole("list"));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Activity" }), { key: "End" });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Receipts" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(1);
+    expect(list.getByRole("button", { name: /View Receipt/i })).toBeTruthy();
+    fireEvent.keyDown(document.activeElement!, { key: "Home" });
+    expect(list.getAllByRole("listitem")).toHaveLength(3);
+    expect(list.getByText("Refund")).toBeTruthy();
+  });
+
   it("separates verified payments, credit and remaining balance and promotes only the latest eligible receipt", () => {
     const { container } = render(<FolioCard emailAvailable={false} record={{ ...stay, payments: [
       { ...payment, id: "older", amount: 1000, created_at: "2026-12-17T03:00:00Z" },

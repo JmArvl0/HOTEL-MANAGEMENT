@@ -48,7 +48,7 @@ export function heldGroupStay(rooms: HoldRow[]) {
 
 export type GroupReservation = {
   id: string; position: number; confirmationNumber: string; roomType: string; roomNumber: string | null; guests: number;
-  checkIn: string; checkOut: string; status: string; guestName: string | null; total: number; paid: number; balance: number;
+  checkIn: string; checkOut: string; status: string; guestName: string | null; total: number; paid: number; balance: number; balanceAvailable?: boolean;
   /** This room's share of the one online payment. */
   onlineShare: number;
   /** Where the room is, and whether it is clean and free now. Null until a room number is assigned. */
@@ -82,6 +82,7 @@ export async function getBookingGroup(groupId: string | null | undefined, userId
         roomNumber: row.room_number ? String(row.room_number) : null, guests: Number(row.guests), checkIn: row.check_in, checkOut: row.check_out,
         status: row.status, guestName: row.guest_name, total: Number(invoice?.amount ?? row.total ?? 0),
         paid: sumPesos([invoice?.paid ?? row.deposit, invoice?.credit_balance]), balance: Number(invoice?.balance ?? 0),
+        balanceAvailable: invoice?.balance != null && /^\d+(?:\.\d+)?$/.test(String(invoice.balance)),
         onlineShare: Number(deposit?.gateway_checkout_amount ?? 0),
         floor: room ? Number(room.floor) : null, roomReady: room ? room.status === "available" && room.housekeeping === "clean" : null,
       };

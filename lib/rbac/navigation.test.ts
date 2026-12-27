@@ -131,7 +131,9 @@ describe("domain-separation surface contracts", () => {
     expect(client).toContain("Staff billing across all stays");
     expect(client).toContain("A guest's own bill lives in Payments & Folio");
     const folio = read("app/(booking)/(customer)/account/payments/page.tsx");
-    expect(folio).toContain("Stay totals, verified payments, remaining balances");
+    expect(folio).toContain("Charges &amp; payments");
+    expect(folio).toContain("getCustomerFinancialSummary(session.user.id)");
+    expect(folio).toContain("getCustomerFolioDetails(rows)");
   });
 
   it("nav structure lives in config, dashboard only adds icons", () => {

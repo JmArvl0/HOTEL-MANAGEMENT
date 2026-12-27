@@ -1,7 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { ArrowRight, Banknote, CheckCircle2, ChevronDown, CircleAlert, CreditCard, Landmark, RefreshCw, Smartphone, Wallet } from "lucide-react";
+import { ArrowRight, Banknote, DoorOpen, CheckCircle2, ChevronDown, CircleAlert, CreditCard, Landmark, RefreshCw, Smartphone, Wallet } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
-import { SideRoom } from "@/components/ui/modal-parts";
 import type { RecordItem } from "@/lib/types";
 import { formatStayDate } from "@/lib/format";
 import { bookedPromo } from "@/lib/promo-codes";
@@ -40,7 +39,7 @@ export function FolioSummary({ invoice, reservation, children, compact }: FolioP
   const promo = bookedPromo(reservation);
   const settled = balance === 0;
   const Icon = settled ? CheckCircle2 : CircleAlert;
-  const title = balance === null ? "Balance unavailable" : settled ? "Settled" : "Balance due";
+  const title = balance === null ? "Balance unavailable" : !settled ? "Balance due" : folioAmount(invoice?.credit_balance) === 0 ? "Settled" : "No amount due";
   return (
     <section className="desk-summary" aria-label="Folio summary" data-expanded={compact ? expanded : undefined}>
       <div className="desk-balance">
@@ -54,10 +53,19 @@ export function FolioSummary({ invoice, reservation, children, compact }: FolioP
         <div><dt>Applied payments</dt><dd>{deskMoney(invoice?.paid)}</dd></div>
         <div><dt>Folio credit</dt><dd>{deskMoney(invoice?.credit_balance)}</dd></div>
       </dl>
-      <div className="desk-baseline">Original stay {deskMoney(reservation.total)}{promo && ` after promo ${promo.code} (${deskMoney(-promo.discount)})`} · Required deposit {deskMoney(reservation.deposit_required)}</div>
+      <div className="desk-baseline">Original stay {deskMoney(reservation.total)}{promo && ` after promo ${promo.code} (−${deskMoney(promo.discount)})`} · Required deposit {deskMoney(reservation.deposit_required)}</div>
       {children}
     </section>
   );
+}
+
+export function DeskTotals({ rows, label, value }: {
+  rows: [string, ReactNode][]; label: string; value: string;
+}) {
+  return <dl className="desk-totals">
+    {rows.map(([key, amount]) => <div key={key}><dt>{key}</dt><dd>{amount}</dd></div>)}
+    <div aria-live="polite"><dt>{label}</dt><dd>{value}</dd></div>
+  </dl>;
 }
 
 type DepartureProps = FolioProps & {
@@ -78,41 +86,41 @@ export function DepartureReview({ reservation, invoice, charges, busy, onClose, 
   const dated = [arrival, departure].every(value => Number.isFinite(Date.parse(value + "T00:00:00Z")));
   const room = reservation.room_number ? `Room ${reservation.room_number}` : "Room unassigned";
   const action = unavailable ? onRefresh : settled ? onConfirm : onCollect;
+  const credit = folioAmount(invoice?.credit_balance);
+  const promo = bookedPromo(reservation);
   return (
-    <DeskSheet title="Review checkout" busy={busy} onClose={onClose}
-      description={`${reservation.guest_name || "Guest"} · ${room} · ${reservation.confirmation_number || reservation.id}`}
-      aside={<>
-        <h3>The room after this</h3>
-        <SideRoom top="Room" room={String(reservation.room_number ?? "")} line={String(reservation.room_type ?? "")}
-          status={unavailable ? "Balance not checked" : settled ? "Goes to cleaning" : "Stays with the guest"} tone={settled ? "ok" : "warn"} />
-        <div role="status">
-          <p data-tone={settled ? "ok" : "warn"}><strong>{unavailable ? "Check the balance first" : settled ? "Ready for checkout" : "Payment required"}</strong></p>
-          <p>{unavailable ? "Refresh the folio to verify the balance before releasing the room."
-            : settled ? "Confirm the guest has departed. Haven will release the room and record the housekeeping turnover."
-            : "Settle the balance before departure, or follow the manager-approved checkout exception process."}</p>
-        </div>
-      </>}
+    <DeskSheet title="Review checkout" busy={busy} onClose={onClose} className="desk-transaction"
       footer={<div className="desk-actions">
         <button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>View folio</button>
         {action && <button type="button" className="btn desk-primary" disabled={busy} onClick={action}>
           {busy ? "Please wait…" : unavailable ? "Refresh folio" : settled ? "Confirm checkout" : "Collect payment"}
-          {unavailable ? <RefreshCw size={16} aria-hidden="true" /> : <ArrowRight size={16} aria-hidden="true" />}
+          {unavailable ? <RefreshCw size={16} /> : settled ? <DoorOpen size={16} /> : <ArrowRight size={16} />}
         </button>}
       </div>}>
       <div className="desk-departure">
-        <div className="desk-checks">
-          <div className="desk-stay"><strong>{reservation.status === "checked_in" && <CheckCircle2 size={16} />} {reservation.room_type}</strong>
-            {dated && <span>{formatStayDate(arrival)} – {formatStayDate(departure)}</span>}</div>
-          {charges && <details>
-            <summary>Review charges ({charges.length}) <ChevronDown size={16} /></summary>
-            {!charges.length && <p>No itemized charges on file.</p>}
-            {charges.map(charge => <div key={charge.id} className="desk-stay">
-              <span>{charge.description || charge.category}{charge.status === "reversed" && " · Reversed"}</span>
-              <strong>{deskMoney(charge.amount)}</strong>
-            </div>)}
-          </details>}
+        <div className="desk-identity">
+          <strong>{reservation.guest_name || "Guest"} · {room}</strong>
+          <span>{dated ? `${formatStayDate(arrival)} – ${formatStayDate(departure)}` : reservation.confirmation_number || reservation.id}</span>
         </div>
-        <FolioSummary reservation={reservation} invoice={invoice} />
+        <DeskTotals rows={[["Total charges", deskMoney(invoice?.amount)], ["Net paid", deskMoney(invoice?.paid)],
+          ...((credit ?? 0) > 0 ? [["Folio credit", deskMoney(credit)] as [string, string]] : [])]}
+          label={unavailable ? "Balance unavailable" : !settled ? "Balance due" : credit === 0 ? "Settled" : "No amount due"} value={deskMoney(balance)} />
+        <details className="desk-checks">
+          <summary>Review charges <ChevronDown size={16} /></summary>
+          <div className="desk-stay"><span>{reservation.room_type} · {reservation.confirmation_number || reservation.id}</span></div>
+          <div className="desk-stay">Original stay <strong>{deskMoney(reservation.total)}</strong></div>
+          {promo && <div className="desk-stay">Promo {promo.code} <strong>−{deskMoney(promo.discount)}</strong></div>}
+          <div className="desk-stay">Required deposit <strong>{deskMoney(reservation.deposit_required)}</strong></div>
+          {charges?.map(charge => <div key={charge.id} className="desk-stay">
+            <span>{charge.description || charge.category}{charge.status === "reversed" && " · Reversed"}</span>
+            <strong>{deskMoney(charge.amount)}</strong>
+          </div>)}
+        </details>
+        <p className="desk-guidance" role="status" data-clear={settled}>
+          {unavailable ? "Refresh the folio to verify the balance before releasing the room."
+            : settled ? `Confirm the guest has left. ${room === "Room unassigned" ? "The room" : room} will go to Housekeeping for cleaning.`
+            : "Settle the balance before departure, or follow the manager-approved checkout exception process."}
+        </p>
       </div>
     </DeskSheet>
   );

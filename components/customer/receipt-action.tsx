@@ -96,7 +96,7 @@ export function ReceiptAction({ paymentId, emailAvailable }: { paymentId: string
         isOpen={open}
         onClose={() => setOpen(false)}
         title="Payment receipt"
-        description="Official payment record · HAVEN Hotel & Residences"
+        className="guest-receipt-dialog"
         size="md"
         portal
         returnFocusRef={trigger}

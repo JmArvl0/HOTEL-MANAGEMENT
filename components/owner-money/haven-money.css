@@ -1,10 +1,9 @@
-/* Haven Money. The hero, tiles, lists and dialog base come from haven-repairs.css, haven-folios.css and haven-cash-review.css. */
-.hm .hs-tabs { grid-template-columns: repeat(3, 1fr); }
+/* Haven Money records use the same amounts and hierarchy as the billing desk. */
 .hm .hm-what strong { font-size: 15px; font-weight: 640; }
 .hm-none { font-size: 14px; font-weight: 500; font-style: normal; letter-spacing: 0; color: var(--task-muted, var(--si-muted)); }
 .hm .hm-unsent { grid-column: 1 / -1; padding: 12px 16px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--si-line); }
-.hm .hf-tiles .hm-unsent :is(strong, span) { display: block; white-space: normal; overflow-wrap: anywhere; }
-.hm .hf-tiles .hm-unsent strong { font-size: 15px; }
+.hm .hm-unsent :is(strong, span) { display: block; white-space: normal; overflow-wrap: anywhere; }
+.hm .hm-unsent strong { font-size: 15px; }
 
 .hm .hr-row.hm-day { grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) minmax(0, .8fr) minmax(0, 1.2fr) 112px; }
 .hm .hm-sum small, .hm .hm-heard small { display: block; font-size: 13px; color: var(--si-muted); }
@@ -16,13 +15,40 @@
 .hm .hm-pips [data-key=bad] { background: var(--si-red); }
 
 .hm-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 16px 18px; border-radius: 16px; background: var(--task-soft, var(--si-soft)); }
-.hm .hm-figures { margin: 0 24px 16px; }
 .hm-figures div { min-width: 0; }
 .hm-figures dt { font-size: 13px; color: var(--task-muted, var(--si-muted)); }
 .hm-figures dd { margin: 0; font-size: 19px; font-weight: 670; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.hm .hm-limit { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; }
-.hm .hm-limit h2 { margin: 0; font-size: 16px; font-weight: 620; color: var(--si-fg); }
-.hm .hm-huge { font-size: 38px; font-weight: 690; letter-spacing: -.045em; line-height: 1.3; }
+.hm .hm-ledger { background: #102f4c; padding: 21px 24px; }
+.hm-ledger > div + div { border-inline-start: 1px solid #44607c; padding-inline-start: 20px; }
+.hm .hm-ledger dt { color: #d4e3f4; font-weight: 560; }
+.hm .hm-ledger dd { margin-top: 5px; color: white; font-size: clamp(19px, 2.3cqi, 27px); line-height: 1.2; }
+.hm .hm-records ul { list-style: none; margin: 0; padding: 0; }
+.hm-records li + li { border-block-start: 1px solid var(--si-line); }
+.hm .hm-entry {
+  display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1.4fr) minmax(0,.8fr) 16px;
+  align-items: center; gap: 8px 18px; text-align: start; padding: 14px 20px; width: 100%;
+  background: transparent; color: var(--si-fg); font-size: 14px; line-height: 1.42; border: 0;
+  overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+}
+.hm .hm-entry:focus-visible { outline-offset: -3px; }
+.hm .hm-entry:hover, .hm .hm-entry[aria-expanded=true] { background: var(--si-tint); }
+.hm .hm-entry[aria-expanded=true] svg { transform: rotate(180deg); color: var(--si-blue); }
+.hm-entry :is(strong,b) { font-size: 15px; font-weight: 650; }
+.hm-entry small { display: block; color: var(--si-muted); font-size: 13px; }
+.hm-entry b { text-align: end; }
+.hm-entry [data-key=warn] { color: var(--si-amber); }
+.hm-entry [data-key=bad] { color: var(--si-red); }
+.hm-entry [data-key=ok] { color: var(--si-green); }
+.hm-entry-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%),1fr)); gap: 14px; padding: 16px 20px; margin: 0; background: var(--si-soft); overflow-wrap: anywhere; }
+.hm-entry-details dt { color: var(--si-muted); font-size: 13px; }
+.hm-entry-details dd { margin: 3px 0 0; font-weight: 550; }
+.hm .hm-rules { display: grid; gap: 14px; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); }
+.hm .hm-rules .hr-row { grid-template-columns: 1fr 1fr; min-height: 66px; }
+.hm .hm-rules .hc-brief { gap: 10px; align-content: center; }
+.hm .hm-rules .hc-brief h2 { font-size: clamp(24px,3cqi,34px); }
+.hm .hm-rules .hc-brief .si-button { margin-top: 4px; }
+.hm .hm-rules .hc-brief .si-button:focus-visible { outline-color: white; }
+.hm .hm-rules .hr-row > .hr-why { grid-column: 2; }
 
 .hm-form h3 { margin: 0 0 8px; font-size: 14.5px; font-weight: 640; color: var(--task-fg); }
 .staff-task-dialog .hm-form fieldset.hf-kinds[data-count="3"] > div { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -46,6 +72,7 @@
   .hm .hr-row > .hr-why:not(:has(+ .hr-status)) { grid-column: span 2; }
 }
 @container staff-inbox (max-width: 930px) {
+  .hm .hm-rules { grid-template-columns: minmax(0,1fr); }
   .hm .hr-row.hm-day { column-gap: 12px; }
   .hm .hr-row.hm-day > :is(.hr-what, .si-button) { grid-area: auto; }
 }
@@ -54,9 +81,12 @@
   .hm .hr-row.hm-day > .hr-what { grid-area: 1 / 1; }
   .hm .hr-row.hm-day > .si-button { grid-area: 1 / 2; justify-self: end; width: 88px; margin: 0; }
   .hm .hm-day > .hm-heard { grid-column: 1 / -1; }
-  .hm .hm-figures { margin: 0 16px 16px; }
-  .hm .hm-limit { flex-direction: column; align-items: stretch; padding: 18px 16px; }
-  .hm .hm-limit .si-button { justify-content: center; }
+  .hm .hm-ledger { padding: 16px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .hm-ledger > div + div { padding-inline-start: 10px; }
+  .hm .hm-ledger > div:last-child { grid-column: 1 / -1; padding: 12px 0 0; border: 0; border-top: 1px solid #44607c; }
+  .hm .hm-entry { padding: 12px; gap: 4px 10px; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr) 16px; }
+  .hm-entry span:nth-child(2) { grid-area: 2 / 1 / auto / -1; color: var(--si-muted); }
+  .hm .hm-entry-details { padding: 12px; gap: 10px; }
 }
 @media (max-width: 700px) {
   .hm-figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -64,6 +94,9 @@
   .staff-task-dialog .hm-form fieldset.hf-kinds[data-count="3"] > div { grid-template-columns: minmax(0, 1fr); }
   .hm-form .hm-ask { grid-template-columns: minmax(0, 1fr); }
   .hm-form .hm-files { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm-form .hm-pair { grid-template-columns: minmax(0, 1fr); }
+  .hm-sent li { grid-template-columns: minmax(0,1fr) auto; gap: 6px; }
+  .hm-sent li button { grid-area: 1 / 2 / 3; }
 }
 
 /* Early and late stays: two saved parts in one dialog. */

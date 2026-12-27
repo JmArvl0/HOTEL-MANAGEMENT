@@ -747,20 +747,13 @@ sign-in while preserving the kiosk destination.
 
 ## 9. Customer payments & folio
 
-`/account/payments` keeps the coastal card identity with a decision-first hierarchy:
-page hero → three financial KPI cards → transparent filter toolbar → folio cards.
-The stable KPI strip shows the filtered folio count, outstanding balance, and
-paid-to-date before the user reaches the controls. Search plus the Stay Status and
-Payment Status `HavenSelect` controls filter the already-authorized server payload
-locally, update faceted option counts and KPI totals without navigation or layout
-shift, and mirror state into `?q=`, `?stay=`, and `?pay=` through browser history.
-The shared toolbar wrapper remains uncontainerized; only its inputs/selects draw
-surfaces. At narrower widths the KPI strip becomes one column and the controls stack.
-Each folio card carries a paid-vs-total progress bar (`.folio-progress`, accent =
-partial, green = settled) between header and `.folio-summary`, with a text
-alternative on the progressbar role. Bucket derivation (`financialPaymentState`) and
-money derivation remain shared presentation helpers — no query or business-logic
-change. Styling is scoped in `guest-booking.css` (`.folio-*`) using `--cp-*` tokens.
+Payments uses a stay directory and one selected bill. With multiple matching stays,
+a navy summary separates outstanding, paid, credit and settled figures. Counts
+and totals follow the guest's authorized, filtered stays. Search and the stay and
+payment filters keep their URL state and pagination. A single result puts its own
+figures first. Narrow screens switch between the directory and the selected stay.
+Keep the payment breakdown, history and eligible receipts together. Use text for
+status and show missing amounts explicitly. Receipt actions remain guest-specific.
 
 ## 9a. Customer rewards
 
@@ -861,7 +854,7 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   Search inputs carry accessible labels and clear controls. See
   `docs/HAVEN_UI_STANDARDS.md` for the canonical primitives and migration rules.
 
-- **Front Desk workstation density.** Bookings keeps List and Calendar beside
+- **Front Desk workstation density.** Bookings keeps Desk, Calendar and Billing beside
   the booking actions, with compact summary metrics above the existing
   search/filter sequence. The calendar retains sticky time and room references.
   Automatic Room Management cards use shorter photos on short workstations.
@@ -1211,12 +1204,16 @@ Put the incoming delivery on the row that needs it. Offer common reasons as
 choices and keep typing for the exception. Show the balance before and after.
 Count one supply at a time and save only reviewed differences.
 
-### Haven Folios (3M)
+### Billing Desk (3M)
 
-Group folios by when the guest leaves, because the balance is collected before then.
-Keep tiles light: the color sits on the room number and the amount, and only money to
-collect now gets the full color. Use plain words for corrections, never debit or credit
-direction, and show the balance before and after.
+Use one navy financial overview with labeled departure bars and separate figures
+for collections, credit and settled folios. Keep the scope visible. Pair a
+searchable guest and room directory with one selected folio. On narrow screens
+switch between list and detail and return focus to the selected guest.
+Lead with the current balance and one permitted action. Keep line items, payments,
+documents and history close to the bill. Group secondary actions. Review exact
+amounts before recording money and show the effect of corrections in plain language.
+Managers and Owners use the same hierarchy with role-specific controls.
 
 ### Haven Money (3O) and HAVEN AI (3P)
 
@@ -1227,7 +1224,7 @@ outline, and a figure that could not be read uses a dashed tile with words, neve
 ### Haven Cash Review (3N)
 
 Lead with the biggest drawer difference. Group drawers by day and refunds by Finance step,
-with the same light tiles as Folios. In the list, draw the difference from a center line:
+with a shared summary and labeled status controls. In the list, draw the difference from a center line:
 left is short, right is over. Never add short and over together, because they hide each other.
 
 ### Haven Repairs (3L)

@@ -1,5 +1,5 @@
 import { ReceiptText } from "lucide-react";
-import { FolioCard } from "@/components/customer/guest-folio";
+import { FolioDesk } from "@/components/customer/guest-folio";
 import { PaymentsFolioPanel, type FolioFilters } from "@/components/customer/payments-folio-panel";
 import { requireCustomerSession } from "@/lib/customer-auth";
 import { emailConfigured } from "@/lib/email";
@@ -49,6 +49,8 @@ export default async function PaymentsPage({
   const today = hotelToday();
   let outstanding: number | null = 0;
   let paidToDate = 0;
+  let credit = 0;
+  let settled = 0;
   for (const record of records) {
     const searchable = `${record.confirmation_number ?? record.id} ${record.room_type} ${record.status} ${record.payment_status}`;
     if (search && !searchable.toLocaleLowerCase("en").includes(search)) continue;
@@ -65,9 +67,11 @@ export default async function PaymentsPage({
       paymentCounts[paymentState]++;
     }
     if (matchesStay && matchesPayment) {
-      const { balance, paid } = guestFolioAmounts(record);
+      const { balance, paid, credit: folioCredit } = guestFolioAmounts(record);
       outstanding = balance == null || outstanding == null ? null : outstanding + balance;
       paidToDate += paid;
+      credit += folioCredit;
+      if (paymentState === "settled") settled++;
       filtered.push(record);
     }
   }
@@ -77,8 +81,7 @@ export default async function PaymentsPage({
   return (
     <div className="customer-content--payments">
       <section className="customer-page-title">
-        <h1>Payments &amp; folio</h1>
-        <p className="guest-finance-description">Stay totals, verified payments, remaining balances and refunds.</p>
+        <h1>Charges &amp; payments</h1>
       </section>
       {records.length === 0 ? (
         <div className="customer-empty">
@@ -87,8 +90,9 @@ export default async function PaymentsPage({
           <p>Folios appear after a reservation is created.</p>
         </div>
       ) : (
-        <PaymentsFolioPanel filters={filters} pagination={pagination} outstanding={outstanding} paidToDate={paidToDate} stayCounts={stayCounts} paymentCounts={paymentCounts}>
-          {cards.map((record) => <FolioCard key={record.id} record={record} emailAvailable={emailAvailable} photos={catalog.find(room => room.name === record.room_type)?.photos} />)}
+        <PaymentsFolioPanel filters={filters} pagination={pagination} outstanding={outstanding} paidToDate={paidToDate}
+          credit={credit} settled={settled} stayCounts={stayCounts} paymentCounts={paymentCounts}>
+          <FolioDesk records={cards} emailAvailable={emailAvailable} today={today} catalog={catalog} />
         </PaymentsFolioPanel>
       )}
     </div>

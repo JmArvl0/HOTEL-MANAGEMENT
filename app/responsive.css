@@ -69,7 +69,6 @@ a, button, [role="button"]{ overflow-wrap: anywhere; }
   .customer-content{ padding:18px 14px 40px }
   .customer-content-header{ padding-left:56px; padding-right:14px }
   .customer-header-actions{ gap:6px }
-  .folio-summary{ grid-template-columns:1fr 1fr; gap:8px }
 }
 
 /* App shell: prevent sidebar overlap at 320 */

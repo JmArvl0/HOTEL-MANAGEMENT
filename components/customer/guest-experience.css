@@ -73,22 +73,6 @@
 .customer-shell .booking-reference button:hover { background: var(--cp-panel-2); }
 .customer-shell .reservation-card-copy .booking-reference > span { flex-basis: 100%; }
 .customer-shell .customer-reservation-card .reservation-card-facts { gap: 10px 18px; line-height: 1.6; }
-.customer-shell .customer-content--payments .folio-summary {
-  background: var(--cp-panel-2);
-  border-radius: var(--cp-card-radius);
-  padding: clamp(12px, 2vw, 24px);
-  gap: 18px;
-}
-.customer-shell .customer-content--payments .folio-summary strong {
-  display: block;
-  margin-top: 5px;
-  font-size: clamp(16px, 1.5vw, 22px);
-  overflow-wrap: anywhere;
-}
-.customer-shell .customer-content--payments .payment-transaction {
-  padding-block: 16px;
-  font-variant-numeric: tabular-nums;
-}
 .customer-shell :is(.customer-transportation-page, .customer-requests-page) :is(.ctr-request-invitation, .cgr-request-invitation) {
   padding: clamp(18px, 2.5vw, 32px);
   border: 1px solid var(--cp-line);
@@ -153,18 +137,6 @@
   .guest-account-layout nav { grid-template-columns: 1fr 1fr; }
   .guest-account-layout nav a { justify-content: center; padding: 0 4px; font-size: 14px; }
 }
-.customer-shell .customer-content--payments .folio-summary { align-items: center; margin-top: 18px; }
-.customer-shell .folio-summary .folio-balance[data-state] {
-  display: grid; gap: 4px; padding: 14px 16px;
-  background: var(--cp-panel); border: 1px solid var(--cp-line); border-radius: 9px;
-}
-.customer-shell .folio-summary .folio-indicator {
-  display: flex; align-items: center; gap: 7px; padding: 0;
-  font: 600 14px/1.4 var(--font-sans); color: var(--cp-gold);
-}
-.folio-indicator svg { flex: none; }
-.customer-shell [data-state=settled] .folio-indicator { color: #72d6ac; }
-.theme-light .customer-shell [data-state=settled] .folio-indicator { color: #146249; }
 
 /* A reflective finish on the membership face, plain paper behind the benefits. */
 

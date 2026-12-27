@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { correctionSummary } from "@/components/folios/folio-dialog";
 import HavenFolios from "@/components/folios/haven-folios";
 import type { Folio, FolioDesk } from "@/lib/folios";
 
@@ -30,8 +31,11 @@ async function correct() {
 
 it("leads with the guest leaving today who still owes", async () => {
   show();
-  expect(await screen.findByText("Mateo Reyes leaves today with ₱3,980 unpaid")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Room 305, Aisha Karim, Settled" })).toBeTruthy();
+  const detail = within(await screen.findByRole("region", { name: "Selected folio" }));
+  expect(detail.getByRole("heading", { name: "Mateo Reyes" })).toBeTruthy();
+  expect(detail.getByText("₱3,980.00")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /305.*Aisha Karim.*Settled/ }));
+  expect(detail.getByRole("heading", { name: "Aisha Karim" })).toBeTruthy();
 });
 it("lists the nights already posted without adding them to the total", async () => {
   show();
@@ -80,6 +84,38 @@ it("keeps the entries after a failed save and retries with the same key", async 
   expect(posts[0].body.idempotencyKey).toBe(posts[1].body.idempotencyKey);
   expect((dialog.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Water leak");
 });
+it.each([true, false])("refreshes a failed correction inside the dialog and rechecks assignment (%s)", async assigned => {
+  show();
+  const dialog = await correct();
+  const latest = { ...desk!, assigned };
+  refuse = { error: "Unable to record this adjustment." };
+  desk = null;
+  fireEvent.click(dialog.getByRole("radio", { name: /Remove a charge/ }));
+  fireEvent.click(dialog.getByRole("radio", { name: /Laundry/ }));
+  fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Posted twice" } });
+  const save = () => dialog.getByRole("button", { name: "Save correction" }) as HTMLButtonElement;
+  fireEvent.click(save());
+  const refresh = await dialog.findByRole("button", { name: "Refresh folio" });
+  expect(save().disabled).toBe(true);
+  desk = latest;
+  refuse = null;
+  fireEvent.click(refresh);
+  await waitFor(() => expect(dialog.queryByRole("button", { name: "Refresh folio" })).toBeNull());
+  expect(posts).toHaveLength(1);
+  expect(dialog.getByDisplayValue("Posted twice")).toBeTruthy();
+  expect(dialog.getByDisplayValue("480")).toBeTruthy();
+  expect(save().disabled).toBe(!assigned);
+  fireEvent.click(save());
+  if (!assigned) {
+    expect(posts).toHaveLength(1);
+    expect(dialog.getByText("Corrections are unavailable for this folio.")).toBeTruthy();
+  } else {
+    await dialog.findByText("Correction saved. Balance now: ₱3,500 due.");
+    expect(posts).toHaveLength(2);
+    expect(posts[0].body.idempotencyKey).toBeTruthy();
+    expect(posts[1]).toEqual(posts[0]);
+  }
+});
 it("is view only for a Manager who is not assigned", async () => {
   desk = { ...desk!, assigned: false };
   show();
@@ -93,8 +129,42 @@ it("shows no amounts when folios cannot be loaded", async () => {
   expect(await screen.findByText("Folios could not be loaded")).toBeTruthy();
   expect(document.body.textContent).not.toContain("₱");
 });
-it("opens a searched folio in the list", async () => {
+it("opens a searched folio in the Desk", async () => {
   show("R-2");
-  expect((await screen.findByRole("tab", { name: "List" })).getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByRole("button", { name: "Open folio, Room 305, Aisha Karim" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Aisha Karim" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Mateo Reyes/ })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^To collect/ }));
+  expect(screen.getByRole("heading", { name: "Mateo Reyes" })).toBeTruthy();
+});
+
+it("shows balances read-only after a failed refresh until a successful retry", async () => {
+  show();
+  await screen.findByRole("button", { name: "Correct folio" });
+  const saved = desk;
+  desk = null;
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: "Correct folio" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Mateo Reyes" })).toBeTruthy();
+  desk = saved;
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  expect(await screen.findByRole("button", { name: "Correct folio" })).toBeTruthy();
+});
+
+it("reports a confirmed balance only when a correction includes both amounts", () => {
+  expect(correctionSummary({ folioBalance: 0 })).toBe("Correction saved. Check the latest balance.");
+  expect(correctionSummary({ folioBalance: 0, folioCredit: NaN })).not.toMatch(/Settled/);
+  expect(correctionSummary({ folioBalance: 0, folioCredit: 600 })).toMatch(/₱600 credit/);
+  expect(correctionSummary({ folioBalance: 0, folioCredit: 0 })).toMatch(/Settled/);
+});
+
+it("keeps the chosen guest and refreshes amounts after a linked stay changes", async () => {
+  const props = { search: "", setSearch: vi.fn() };
+  const view = render(<HavenFolios {...props} revision={1} />);
+  fireEvent.click(await screen.findByRole("button", { name: /Aisha Karim/ }));
+  desk!.folios[1] = { ...desk!.folios[1], total: 14610, due: 630 };
+  view.rerender(<HavenFolios {...props} revision={2} />);
+  const detail = within(screen.getByRole("region", { name: "Selected folio" }));
+  expect(await detail.findByText("₱630.00")).toBeTruthy();
+  expect(detail.getByRole("heading", { name: "Aisha Karim" })).toBeTruthy();
 });

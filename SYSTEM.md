@@ -2070,20 +2070,28 @@ short 503) via `lib/maintenance-home.ts` supplies:
   days, cancelled orders left out.
 - Empty sections are hidden; with nothing to do it shows one "All clear" line.
 
-**Haven Folios (3M, 2026-12-22).** For the Manager the Guest Folios section renders
-`components/folios/haven-folios.tsx`; the Owner uses Haven Money. It reads
-`GET /api/manager/folios` (Manager only, read only, 503 instead of partial amounts).
-- It opens on departures: already left, leaves today, tomorrow, staying longer, and cancelled or
-  no-show when one is unsettled. A guest past checkout counts as today. The List tab has search,
-  filters and the paid share. Future bookings are under Not arrived and are never counted as due.
-  One whose arrival date passed says so instead of "Not due until arrival".
+**Billing Desk (3M, 2026-12-27).** The staff directory and financial overview
+are shared. The selected stay and permitted actions come from the current role.
+- Front Desk uses Bookings → Billing. `GET /api/staff/bookings?scope=board&billing=1`
+  requires Front Desk and a successful guarded booking RPC. Only its daily reservation
+  IDs are enriched with invoice balance and credit. Missing or ambiguous amounts show
+  as unavailable. The overview covers in-house stays and due arrivals only.
+- Managers use Guest Folios, also reachable from Bookings → Billing. The existing
+  `GET /api/manager/folios` is Manager only and returns 503 for a failed read.
+  The Owner uses Haven Money → Records → Guest bills with the existing Owner payload.
+- The overview separates amounts to collect, credit and settled counts. Departure timing,
+  guest, room, reference and status narrow the directory. Overstays count as today.
+  Future arrivals do not count toward collections. Missed arrivals are flagged.
+- Front Desk reviews the exact amount, method and remaining balance before recording
+  payment. Issuing a numbered document requires confirmation. Checkout remains a separate
+  review. A payment record alone does not prove settlement.
 - A cancelled or no-show booking with no `terminal_settlement` (an abandoned or expired online checkout)
   owes only the charges added to it, never the room. A settled one keeps its stored fee. Haven Money and
   Owner Departments use the same rule (`lib/folios.ts`); stored balances are not changed.
 - `lib/folios.ts` splits the stored folio total into the booking, charges and corrections, in centavos.
 - Correct this folio uses the existing adjustment and charge reversal routes. It shows the balance
   before and after, and the Owner's limit before saving. A retry reuses its idempotency key.
-- Only the primary or backup day-close Manager sees the correction button. The database functions
+- Among Managers, only the assigned primary or backup sees the correction button. The database functions
   still decide.
 
 **Haven Money (3O, 2026-12-23).** The Owner's `financial` section renders

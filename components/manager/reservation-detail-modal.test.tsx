@@ -29,6 +29,60 @@ function stay(canManage: boolean): ComponentProps<typeof ReservationDetailModal>
 }
 
 describe("Reservation Desk", () => {
+  it("offers billing navigation, document actions and checkout only for the selected folio", () => {
+    const props = stay(true);
+    const onViewStay = vi.fn();
+    props.detail.reservation.status = "checked_in";
+    props.detail.payments = [
+      { id: "p1", method: "cash", status: "paid", amount: 1200, purpose: "stay_payment" },
+      { id: "p2", method: "cash", status: "paid", amount: 100, purpose: "refund" },
+    ];
+    render(<ReservationDetailModal {...props} billingOnly onViewStay={onViewStay} />);
+    expect(screen.queryByRole("tablist", { name: "Reservation details" })).toBeNull();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map(t => t.textContent?.trim())).toEqual(["Entries", "Payments", "Documents", "History"]);
+    fireEvent.keyDown(tabs[0], { key: "ArrowRight" });
+    expect(screen.getByRole("tabpanel", { name: "Payments" })).toBeTruthy();
+    fireEvent.click(tabs[2]);
+    fireEvent.click(screen.getByRole("button", { name: /View receipt/ }));
+    expect(props.generateDocument).toHaveBeenCalledWith({ documentType: "receipt", paymentId: "p1" });
+    fireEvent.click(screen.getByRole("button", { name: "Review checkout" }));
+    expect(props.checkOut).toHaveBeenCalledWith(props.detail.reservation);
+    fireEvent.click(screen.getByRole("button", { name: "Post charge" }));
+    expect(props.postCharge).toHaveBeenCalledWith(props.detail.reservation);
+    fireEvent.click(screen.getByRole("button", { name: "Stay details" }));
+    expect(onViewStay).toHaveBeenCalledOnce();
+  });
+
+  it("keeps missing balances distinct from paid stays and respects read-only access", () => {
+    const props = stay(false);
+    props.detail.invoice = null;
+    props.detail.reservation.status = "checked_in";
+    render(<ReservationDetailModal {...props} billingOnly />);
+    expect(screen.getByText("Balance unavailable")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /checkout|collect payment|post charge|view receipt/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Refresh folio" }));
+    expect(props.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("opens the same payment record in a Manager dialog without exposing cashier tools", async () => {
+    const props = stay(false);
+    props.detail.payments = [{ id: "paid-1", amount: 1200, status: "paid", purpose: "stay_payment", method: "card", reference: "CARD-01" }];
+    render(<ReservationDetailModal {...props} canAdjust inline={false} initialPayments />);
+    fireEvent.click(screen.getByRole("tab", { name: "Payments" }));
+    fireEvent.click(screen.getByText("Stay payment · Card"));
+    fireEvent.click(screen.getByRole("button", { name: "Payment details" }));
+    const record = within(await screen.findByRole("dialog", { name: "Payment details" }));
+    expect(record.getByText("CARD-01")).toBeTruthy();
+    expect(record.queryByRole("button", { name: /collect|issue|receipt|verify|reject/i })).toBeNull();
+    fireEvent.click(record.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "More folio actions" }));
+    const actions = within(await screen.findByRole("dialog", { name: "Folio actions" }));
+    expect(actions.queryByRole("button", { name: /collect payment|checkout|post charge/i })).toBeNull();
+    fireEvent.click(actions.getByRole("button", { name: "Adjust folio" }));
+    expect(props.recordAdjustment).toHaveBeenCalledWith("stay-a");
+  });
+
   it("keeps operational actions on the selected stay and links the correct guest and room", async () => {
     const props = stay(true);
     render(<ReservationDetailModal {...props} />);
