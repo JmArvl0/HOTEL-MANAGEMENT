@@ -14,12 +14,6 @@
   font: 500 24px/1.25 var(--font-display);
 }
 .my-stay-room:not(:has(.my-stay-image)) { grid-template-columns: 1fr; }
-.my-stay-room .stay-arrival {
-  display: inline-block;
-  margin: 4px 10px;
-  color: var(--cp-gold);
-  font: 600 13px/1.5 var(--font-sans);
-}
 .customer-shell :is(#front-desk, #express-pass) { scroll-margin-top: 90px; }
 .customer-shell .my-stay-payment dd { font-variant-numeric: tabular-nums; }
 @media (min-width: 760px) {

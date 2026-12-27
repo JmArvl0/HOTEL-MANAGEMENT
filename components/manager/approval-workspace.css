@@ -1,3 +1,10 @@
+.ap-dialog .staff-task-form .ap-room-vacated {
+  display:flex; flex-direction:row; gap:10px; align-items:center; min-height:48px;
+  border:1px solid var(--modal-line); border-radius:10px; padding:12px; cursor:pointer;
+  color:var(--modal-ink); font-size:15px; font-weight:580;
+}
+.ap-dialog .ap-room-vacated input[type=checkbox] {width:18px;height:18px;min-height:0;flex:none;accent-color:var(--modal-info)}
+.ap-dialog .ap-room-vacated:focus-within {outline:3px solid var(--modal-info);outline-offset:2px}
 .ap-workspace .si-title h1 { text-wrap: balance; }
 .ap-workspace .si-tools { row-gap: 10px; }
 .ap-workspace .si-tools .haven-search-input { flex: 0 1 410px; }

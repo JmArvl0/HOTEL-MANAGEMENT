@@ -71,6 +71,12 @@
 .manage-stay .result-layout { margin-block: var(--result-gap); grid-template-rows: auto; grid-template-areas: "stay finance"; }
 .manage-stay .result-layout[data-pass] { grid-template-areas: "stay finance" "pass finance"; grid-template-rows: auto 1fr; }
 .manage-stay .result-layout .customer-checkin-qr { grid-area: pass; min-width: 0; margin: 0; }
+.customer-shell .manage-stay .customer-checkin-qr-strip .customer-checkin-qr-status {
+  font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--cp-text);
+}
+.customer-shell .manage-stay .customer-checkin-qr-strip .customer-checkin-qr-note { font-size: 14px; }
+.customer-shell .manage-stay .customer-checkin-qr-strip .customer-checkin-qr-scan { text-transform: none; letter-spacing: 0; }
+.customer-shell .manage-stay .customer-checkin-qr-strip .customer-checkin-qr-figure { border-radius: 12px; }
 .manage-stay .result-layout .customer-checkin-qr-band { justify-items: start; text-align: left; }
 .manage-stay .result-layout .customer-checkin-qr-band p { font-size: 14px; }
 .manage-stay .result-finance .btn { margin-top: 22px; width: 100%; justify-content: center; }

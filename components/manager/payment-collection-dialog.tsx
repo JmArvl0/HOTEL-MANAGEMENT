@@ -87,6 +87,7 @@ function Collection({ reservation, role, drawerOpen, onRefreshDrawer, suggestedA
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const receiptStatus = useRef<HTMLParagraphElement>(null);
   const [current, setCurrent] = useState<RefreshedFolio>({ balance: null, credit: null });
   const formId = useId();
   const retry = useRef<{ signature: string; key: string } | null>(null);
@@ -104,6 +105,9 @@ function Collection({ reservation, role, drawerOpen, onRefreshDrawer, suggestedA
   useEffect(() => {
     if (review) reviewHeading.current?.focus();
   }, [review]);
+  useEffect(() => {
+    if (receipt && !busy && !error) receiptStatus.current?.focus();
+  }, [busy, receipt, error]);
   const errorRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (error && !busy) errorRef.current?.focus();
@@ -174,7 +178,7 @@ function Collection({ reservation, role, drawerOpen, onRefreshDrawer, suggestedA
           {receipt.documents.map(document => <div key={document.number} className="desk-document">{document.label} <strong>{document.number}</strong></div>)}
           {receipt.checkoutFolioNumber && <div className="desk-document">Checkout folio <strong>{receipt.checkoutFolioNumber}</strong></div>}
         </ReceiptPaper>
-        <p role="status">{busy ? "Checking the folio…" : settled ? <strong className="desk-settled"><CheckCircle2 size={18} /> Folio settled</strong>
+        <p role="status" ref={receiptStatus} tabIndex={-1}>{busy ? "Checking the folio…" : settled ? <strong className="desk-settled"><CheckCircle2 size={18} /> Folio settled</strong>
           : refreshedBalance === 0 && refreshedCredit ? <strong>{deskMoney(refreshedCredit)} folio credit</strong>
           : refreshedBalance === 0 ? <strong>{group ? "No amount due for active rooms" : "No amount due"}</strong>
           : refreshedBalance !== null ? <strong>{deskMoney(refreshedBalance)} still due</strong>
@@ -234,6 +238,7 @@ function Collection({ reservation, role, drawerOpen, onRefreshDrawer, suggestedA
           [methods[method], amount && !amountIssue ? "−" + deskMoney(value) : "—"]]}
           label={preview !== null && preview < 0 ? "Additional folio credit" : "Remaining due"}
           value={deskMoney(preview === null ? null : Math.abs(preview))} />
+        {review && returnToCheckout && <p className="desk-hint"><Info size={16} />Confirm departure separately after payment.</p>}
         {overpayOnly && <p>Any excess becomes folio credit before departure.</p>}
         {error && <p ref={errorRef} tabIndex={-1} role="alert">{error}</p>}
       </form>}

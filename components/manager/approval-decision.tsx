@@ -14,6 +14,8 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
   task: ApprovalTask; onClose: () => void; onSave: SaveApproval; stale: boolean;
 }) {
   const { row, command } = task;
+  const releasing = command === "execute" && row.type === "checkout_exception";
+  const [vacated, setVacated] = useState(false);
   const [value, setValue] = useState("");
   const [room, setRoom] = useState(command === "execute" && row.type === "room_upgrade");
   const [busy, setBusy] = useState(false);
@@ -25,14 +27,14 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
   const action = command === "approve" ? "Approve request" : command === "reject" ? "Reject request"
     : command === "escalate-owner" ? row.overLimit ? "Send to Owner" : "Escalate to Owner" : row.action;
   const blocked = stale || uncertain;
-  const valid = !blocked && !busy && (reason ? value.trim().length >= 3 && value.length <= 1000 : !room || Boolean(value.trim()));
+  const valid = !blocked && !busy && (!releasing || vacated) && (reason ? value.trim().length >= 3 && value.length <= 1000 : !room || Boolean(value.trim()));
   const message = {
     approve: "This records approval. Any required change to the stay or folio is a separate step.",
     reject: "This closes the request. The requester will see your reason.",
     "escalate-owner": "After this, only the Owner can decide this request.",
     "record-acceptance": "Confirm the guest accepted this additional charge. It will be posted to their folio.",
     execute: room ? "Confirm the replacement with the guest. Availability will be verified before the change."
-      : row.type === "checkout_exception" ? "Confirm departure under the approved checkout arrangement. This releases the room."
+      : row.type === "checkout_exception" ? "This releases the room to Housekeeping. The outstanding balance stays on the folio."
       : "Apply this approved change to the reservation after rechecking availability and policy.",
     "financial-execute": "Apply the approved credit to this guest’s folio.",
   }[command];
@@ -76,6 +78,10 @@ export function ApprovalDecision({ task, onClose, onSave, stale, confirmation }:
       {confirmation?.summary}
       {!confirmation && amount != null && <ModalAnswer label={row.financials ? "Rate difference" : row.extension ? "Additional lodging" : "Amount"} value={cashMoney(amount)} />}
       <p>{confirmation?.message ?? message}</p>
+      {releasing && <label className="ap-room-vacated">
+        <input type="checkbox" checked={vacated} onChange={event => setVacated(event.target.checked)} disabled={busy || blocked} />
+        {row.item.current_room ? `The guest has left room ${row.item.current_room}.` : "The guest has left the room."}
+      </label>}
       {reason && <label>Decision reason
         <textarea rows={4} maxLength={1000} minLength={3} required disabled={busy || blocked}
           placeholder={command === "escalate-owner" ? "Why does this need the Owner’s decision?" : "Explain the decision to the requester"}

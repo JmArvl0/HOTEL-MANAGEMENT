@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Check-in and Check-out Split (2026-12-27)
+
+[[2026-12-27 - Check-in and Check-out Split]] covers the searchable queue,
+role-specific review, payment, release, guest pass, kiosk and room handoffs.
+Removed the study and review images. The isolated branch against main
+preserves age verification and guest-list confirmation. Typecheck, scoped
+lint, 4,753 tests and build passed. Edge and axe used sample data.
+
 ## Booking Gallery and Compare (2026-12-27, local)
 
 [[2026-12-27 - Booking Gallery and Front Desk Compare]] covers guest search

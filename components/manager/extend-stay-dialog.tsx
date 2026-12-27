@@ -130,15 +130,15 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
 
   const place = [`Room ${human(current?.roomNumber ?? reservation.room_number ?? "not assigned")}`, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(", ");
   return <Modal isOpen className="stay-extension" onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} aside={<div className="modal-stack" aria-live="polite" aria-busy={!current && !previewError}>
-    <h3>The stay after this</h3>
-    <SideSlip title={place} sub={current ? `${formatStayDate(currentOut)} to ${formatStayDate(current.requestedCheckOut)}` : undefined}
+    <h3>Updated stay</h3>
+    <SideSlip title={place} sub={current ? `Original checkout · ${formatStayDate(currentOut)}` : undefined}
       lines={current ? [
         { label: "New checkout", value: formatStayDate(current.requestedCheckOut) },
         { label: `${current.nights} more ${nightWord(current.nights)}`, note: current.rate != null ? `${money(current.rate)} each` : (current.nightlyRates ?? []).map((night) => money(night.rate)).join(", "), value: money(current.additionalAmount), hot: true },
         { label: "Balance today", value: money(current.balance) },
       ] : [{ label: `${nights || "No"} more ${nightWord(nights)}`, value: previewError ? "Not checked" : "Checking…", hot: true }]}
       total={current ? ["New bill total", money(current.projectedTotal)] : undefined} />
-    {current && <p>Added to the bill. Nothing to collect now.</p>}
+    {current && <p>Added to the folio. No payment required now.</p>}
   </div>} footer={
     <div className="prompt-actions">
       {requested !== null

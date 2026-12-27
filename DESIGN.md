@@ -633,24 +633,27 @@ not fit. Reuse these parts from `components/ui/modal-parts.tsx` before making a 
 - **Leaving unsaved guest details** uses `LeaveBookingDialog`, not the browser prompt. Navigation goes through
   `leaveBooking(go)`. Closing the tab still shows the browser's own prompt.
 
-In Bookings review, the approved layout uses the shared ink header with a
-status chip, a compact stay strip, and Overview, Payments, Requests and History
-tabs. Overview aligns the readiness assessment with guest contact, then
-payment, booking notes, stay and room facts in paired neutral insets. The
-readiness assessment is one continuous card: a pale amber heading and count
-for blockers, checklist rows, and an assessment date with Refresh at its base.
-Its clear state uses the system success color. The card fills its grid cell
-without a second inset panel or an empty lower half. Staying guests uses a
-compact register inside one cool-paper panel: saved-member tally and room
-capacity, an amber incomplete notice, numbered primary and companion rows,
+**Check-in and check-out (2026-12-27).** Use Split with the
+searchable guest queue from Board. Open Arrivals or Departures on demand
+and search by guest, room or reference. Keep the current stay in view.
+At check-in pair the guest’s registration, ID, time and folio with ready
+rooms, then show final review. At check-out pair guest and room with the
+itemized folio, keep the amount due visible and confirm release separately.
+The check-out exception path also asks whether the guest has left.
+
+Bookings review keeps the ink header, stay strip and Overview, Folio,
+Requests and History tabs. Pair the first readiness issue with guest
+and room links. Put additional blockers under a disclosure. The status
+includes the assessment time and refresh control. Staying guests uses a
+compact register with the saved-member tally, a labeled incomplete
+notice, guest names followed by primary or companion details,
 and a quiet information and Refresh line. The primary row starts the prefilled
-edit draft; companion entry opens only after a saved primary exists. Drafts
+edit draft. Companion entry opens only after a saved primary exists. Drafts
 show Pending save and do not increase the registered tally. Its edit fields
 expand within the register and stack on phones. The scrolling body retains
 the recorded financial, request and room history in
-their respective tabs. The fixed footer keeps Close, cancel and the main
-check-in or checkout decision visible; Reservation tools opens the other
-role-permitted actions above it. Tabs support arrow-key navigation and stack
+their respective tabs. The fixed footer keeps the folio link and
+Reservation tools within reach. Actions follow the signed-in role. Tabs support arrow-key navigation and stack
 the cards on narrow screens.
 
 The Deposit Verification section uses a two-pane review workspace: queue on

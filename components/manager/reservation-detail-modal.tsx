@@ -1,7 +1,7 @@
 "use client";
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
-import { useId, useState, useRef, type ComponentProps } from "react";
+import { useId, useState, useRef, type ComponentProps, type ReactNode } from "react";
 import { ArrowUpRight, History, NotebookTabs, BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, Ellipsis, Plus, RefreshCw, ClipboardCheck, DoorClosed, Eye, FileText, Users, Wallet, CheckCircle2 } from "lucide-react";
 import { deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
 import { RoomsBookedTogether, payableRooms } from "@/components/front-desk/rooms-booked-together";
@@ -51,7 +51,7 @@ function ReservationFrame({ inline, headerBrand, title, titleSuffix, children, f
   </div>;
 }
 
-export function ReservationDetailModal({ inline, billingOnly, onViewStay, initialPayments, justCreated, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, openRoom, collectGroup, cancelGroup, postCharge, assignRoom, changeRoom, extendStay, stayTime, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { inline?: boolean; billingOnly?: boolean; onViewStay?: () => void; initialPayments: boolean; justCreated?: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; openRoom?: (id: string) => void; collectGroup?: () => void; cancelGroup?: () => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; stayTime: (item: RecordItem, kind: StayTimeKind) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
+export function ReservationDetailModal({ inline, guestQueue, billingOnly, onViewStay, initialPayments, justCreated, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, openRoom, collectGroup, cancelGroup, postCharge, assignRoom, changeRoom, extendStay, stayTime, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { inline?: boolean; guestQueue?: ReactNode; billingOnly?: boolean; onViewStay?: () => void; initialPayments: boolean; justCreated?: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; openRoom?: (id: string) => void; collectGroup?: () => void; cancelGroup?: () => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; stayTime: (item: RecordItem, kind: StayTimeKind) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
   const [roomConflict, setRoomConflict] = useState<string>();
   const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = folioAmount(detail.invoice?.balance) ?? NaN;
   const checkoutFolio = reservation.status === "checked_out" && detail.documents.find(document =>
@@ -235,8 +235,9 @@ export function ReservationDetailModal({ inline, billingOnly, onViewStay, initia
     {justCreated && <div role="status" className="desk-success"><CheckCircle2 size={19} aria-hidden="true" /> {detail.group ? `${detail.group.rooms.length} reservations created` : "Reservation created"}</div>}
     {detail.group && openRoom && <RoomsBookedTogether group={detail.group} currentId={String(reservation.id)} today={today} onOpen={openRoom}
       onCollect={canManage && canFinancial ? collectGroup : undefined} onCancel={canManage ? cancelGroup : undefined} />}
-    {canManage && (inHouse || confirmed) && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id}
-      mode={inHouse ? "checkOut" : "checkIn"} variant="desk" action={primaryAction} />}
+    <div className="stay-overview-split">
+      {(canManage || oversight) && (inHouse || confirmed) && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id}
+        mode={inHouse ? "checkOut" : "checkIn"} variant="desk" action={guestQueue ?? primaryAction} />}
     <div className="stay-links">
       <button type="button" disabled={!viewGuestProfile || !reservation.guest_id} onClick={() => viewGuestProfile?.(String(reservation.guest_id))}>
         <Users size={19} /><span>Guest &amp; ID<small>{reservation.identity_status === "verified" ? "ID verified" : label(reservation.identity_status || "Unverified")}</small></span>
@@ -247,6 +248,7 @@ export function ReservationDetailModal({ inline, billingOnly, onViewStay, initia
           <small>{detail.room ? Array.from(new Set([detail.room.status, detail.room.housekeeping].filter(Boolean).map(value => label(value)))).join(" · ") : label(reservation.room_type)}</small></span>
         {onViewRoom && detail.room && <ArrowUpRight size={16} />}
       </button>
+    </div>
     </div>
     <div className="stay-disclosures">
       <details>

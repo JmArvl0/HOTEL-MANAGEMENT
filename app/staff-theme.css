@@ -561,17 +561,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell .arrival-chip.warn{background:#f59e0b1f;border-color:#f59e0b40;color:#fcd34d}
 .app-shell .modal-content .arrival-summary{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin:2px 0 14px;color:var(--modal-muted);font-size:15px}
 .app-shell .modal-content .arrival-summary b{color:var(--modal-info)}
-.app-shell .modal-content .arrival-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:0 0 18px}
-.app-shell .modal-content .arrival-step{display:flex;align-items:center;gap:8px;padding:7px 9px;border:1px solid var(--modal-line);border-radius:6px;background:var(--modal-paper);color:var(--modal-muted)}
-.app-shell .modal-content .arrival-step.active{border-color:#111827;color:var(--modal-ink);background:var(--modal-soft)}
-.app-shell .modal-content .arrival-step.done{border-color:color-mix(in srgb, var(--modal-ok) 30%, transparent);color:var(--modal-ok)}
-.app-shell .modal-content .arrival-step-badge{flex:0 0 20px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--modal-ok-soft);border:1px solid var(--modal-line);font-size:15px;font-weight:800;color:var(--modal-muted)}
-.app-shell .modal-content .arrival-step.active .arrival-step-badge{background:#111827;border-color:#111827;color:#fff}
-.app-shell .modal-content .arrival-step.done .arrival-step-badge{background:var(--modal-ok-soft);border-color:color-mix(in srgb, var(--modal-ok) 30%, transparent);color:var(--modal-ok)}
-.app-shell .modal-content .arrival-step-label{display:inline-flex;align-items:center;gap:5px;font-size:15px;font-weight:700}
-.app-shell .modal-content .arrival-checklist .arrival-step{min-height:44px;align-items:flex-start;text-align:left}
-.app-shell .modal-content .arrival-checklist .arrival-step small{display:block;color:inherit;line-height:1.4;overflow-wrap:anywhere}
-.app-shell .modal-content .arrival-checklist .arrival-step.done:not(.active){color:var(--ops-success-ink)}
 .theme-light .front-desk-arrival-dialog .modal-content .arrival-summary b,
 .theme-light .front-desk-arrival-dialog .modal-content .arrival-section h3,
 .theme-light .front-desk-arrival-dialog .modal-content .arrival-facts dd{color:var(--ops-ink)}
@@ -628,7 +617,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .theme-light .app-shell .arrival-chip{background:#fff;color:#5b6472}
 .theme-light .app-shell .arrival-chip.ok{background:#10b98114;border-color:#10b98140;color:#047857}
 .theme-light .app-shell .arrival-chip.warn{background:#fff0dd;border-color:#f59e0b40;color:#b45309}
-@media(max-width:680px){.app-shell .modal-content .arrival-steps{grid-template-columns:1fr 1fr}}
 @media(max-width:680px){.app-shell .modal-content .arrival-summary{flex-direction:column}}
 @media(max-width:680px){.app-shell .modal-content .arrival-facts{grid-template-columns:1fr}}
 .app-shell .room-card[role="button"]{cursor:pointer;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
@@ -846,7 +834,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell .new-reservation-popover button+button{border-top:1px solid var(--dl)}
 .app-shell .new-reservation-popover button:hover{background:#10b9811f;outline:none}
 .app-shell .new-reservation-popover svg{color:var(--dg);flex:none}
-.app-shell .walk-in-dialog .modal-content .arrival-steps{grid-template-columns:repeat(3,1fr)}
 .app-shell .modal-content .walk-in-search{margin:0 0 14px}
 .app-shell .modal-content .walk-in-search-row{display:flex;align-items:center;gap:8px}
 .app-shell .modal-content .walk-in-search-row svg{flex:none;color:var(--modal-muted)}
@@ -858,7 +845,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell .modal-content .walk-in-price b{color:var(--modal-info);font:700 15px var(--font-sans);font-variant-numeric:tabular-nums}
 .app-shell .modal-content .walk-in-price small{color:var(--modal-muted);font-size:15px;font-weight:700}
 @media(prefers-reduced-motion:reduce){.app-shell .new-reservation-menu .btn .menu-chevron{transition:none}}
-@media(max-width:680px){.app-shell .walk-in-dialog .modal-content .arrival-steps{grid-template-columns:1fr}}
 @media(max-width:680px){.app-shell .modal-content .walk-in-fields{grid-template-columns:1fr}}
 @media(max-width:680px){.app-shell .modal-content .arrival-option{flex-wrap:wrap}}
 @media(max-width:680px){.app-shell .modal-content .walk-in-price{text-align:left;width:100%}}

@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReservationDetailView, type ReservationDetailViewData } from "./reservation-detail-view";
+import { ExpressPassLink } from "./express-pass-link";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("next-auth/react", () => ({ useSession: () => ({ data: null, status: "unauthenticated" }) }));
@@ -135,7 +136,7 @@ describe("Manage reservation", () => {
     await screen.findByText("Stay in progress");
     expect(screen.getByText("Room 123")).toBeTruthy();
     expect(screen.queryByText("Use Express kiosk")).toBeNull();
-    expect(screen.queryByText("Ready for Express Check-In")).toBeNull();
+    expect(screen.queryByText("Pass active")).toBeNull();
   });
 
   it.each([0, 250, null])("uses the recorded final balance (%s) instead of a cancelled stay estimate", balance => {
@@ -159,6 +160,21 @@ describe("Manage reservation", () => {
 });
 
 describe("Digital Express Pass layout (Scenario A)", () => {
+  it("loads only the selected pass on demand and retries a failed request in place", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce({ ok: false })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ data: { dataUrl: "data:image/png;base64,QR" } }) });
+    vi.stubGlobal("fetch", fetch);
+    render(<ExpressPassLink href="/my-reservations/rsv-1#express-pass" reservationId="rsv-1"
+      reference="HVN-1" checkedIn roomType="Garden Twin" dates="Sep 21 – 26" />);
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("link", { name: "Express Pass" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByAltText("Reservation QR for HVN-1")).toBeTruthy();
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/qr/reservation/rsv-1", "/api/qr/reservation/rsv-1"]);
+    expect(screen.queryByText("Use Express kiosk")).toBeNull();
+  });
+
   it("renders the pass as its own strip directly below the hero, outside the heading grid", async () => {
     stubFetch();
     const { container } = render(<ReservationDetailView data={data} />);
@@ -198,7 +214,8 @@ describe("Digital Express Pass layout (Scenario A)", () => {
     expect(screen.getByText("Digital Express Pass")).toBeTruthy();
     expect(screen.getByText("HAVEN Hotel & Residences")).toBeTruthy();
     expect(screen.getByText("Scan at front desk or kiosk")).toBeTruthy();
-    expect(screen.getByText(/Ready for Express Check-In/)).toBeTruthy();
+    expect(screen.getByText("Pass active")).toBeTruthy();
+    expect(screen.getByText(/must verify your ID first/)).toBeTruthy();
     expect(screen.getByRole("button", { name: /Download QR/ })).toBeTruthy();
     const img = container.querySelector(".customer-checkin-qr-figure img") as HTMLImageElement;
     expect(img.getAttribute("width")).toBe("160");

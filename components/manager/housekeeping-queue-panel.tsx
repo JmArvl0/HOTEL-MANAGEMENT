@@ -250,17 +250,17 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
   const completed = String(item.status) === "completed";
   const ready = completed && !maintenanceHold && !dndHold && ["passed", "none"].includes(inspection)
     && String(item.room_housekeeping) === "clean" && String(item.room_status) === "available";
-  const state = maintenanceHold ? { label: "Maintenance hold", title: "Repair blocks room release", detail: "Maintenance must resolve the room hold before Housekeeping can release it.", owner: "Maintenance", tone: "hold" }
+  const state = maintenanceHold ? { label: "Maintenance hold", title: "Repair blocks room release", detail: "Check the work order with Maintenance.", owner: "Maintenance", tone: "hold" }
     : dndHold ? { label: "Do Not Disturb", title: "Guest privacy hold", detail: "Wait for the service instruction to clear before continuing room care.", owner: "Front Desk", tone: "hold" }
-    : inspection === "failed" ? { label: "Reclean required", title: "Inspection failed", detail: "The failed inspection remains recorded. Complete the reclean task, then the Manager inspects again.", owner: "Housekeeping", tone: "watch" }
-    : inspection === "pending" ? { label: "Inspection needed", title: canCoordinate ? "Inspect before release" : "Waiting for the Manager", detail: canCoordinate ? "Pass the inspection or record a reason for another clean." : "The Manager inspects this room before it is ready.", owner: "Manager", tone: "watch" }
-    : ready ? { label: "Ready", title: "Ready for Front Desk", detail: "Housekeeping release is complete. Front Desk owns the arrival handoff.", owner: "Front Desk", tone: "ready" }
+    : inspection === "failed" ? { label: "Reclean required", title: "Inspection failed", detail: "Clean again before the Manager reinspects.", owner: "Housekeeping", tone: "watch" }
+    : inspection === "pending" ? { label: "Inspection needed", title: canCoordinate ? "Inspect before release" : "Waiting for the Manager", detail: canCoordinate ? "Pass the inspection or record a reason for another clean." : "Keep the room off the arrival list until it passes.", owner: "Manager", tone: "watch" }
+    : ready ? { label: "Ready", title: "Ready for Front Desk", detail: "", owner: "Front Desk", tone: "ready" }
     : completed ? { label: "Task complete", title: "Room care recorded", detail: "Check the room state before assigning an arrival.", owner: "Housekeeping", tone: "pending" }
-    : status === "in_progress" ? { label: "In progress", title: "Cleaning in progress", detail: type === "guest_request" ? "Complete the request when it is delivered." : "Finish the checklist to make the room ready.", owner: "Housekeeping", tone: "pending" }
+    : status === "in_progress" ? { label: "In progress", title: type === "guest_request" ? "Guest request" : "Cleaning in progress", detail: type === "guest_request" ? "Complete the request when it is delivered." : "", owner: "Housekeeping", tone: "pending" }
     : { label: taskSignal(item).label, title: openTaskStatuses.includes(status) && type === "checkout_cleaning" ? "Turnover cleaning" : label(type), detail: "Check service notes before starting this task.", owner: "Housekeeping", tone: "pending" };
   // Only a room that is waiting for the Manager, or was inspected, has the inspection step.
   const steps = ["pending", "passed"].includes(inspection) ? ["Pending", "Cleaning", "Inspection", "Ready"] : ["Pending", "Cleaning", "Ready"];
-  const progress = ready ? steps.length + 1 : completed || inspection === "pending" ? 3 : status === "in_progress" ? 2 : 1;
+  const progress = ready ? steps.length + 1 : inspection === "passed" ? 4 : completed || inspection === "pending" ? 3 : status === "in_progress" ? 2 : 1;
   const events: { date: unknown; text: string }[] = [];
   if (item.inspected_at) events.push({ date: item.inspected_at, text: `Inspection ${inspection}` });
   if (item.completed_at) events.push({ date: item.completed_at, text: "Cleaning completed" });
@@ -268,6 +268,13 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
   if (item.created_at) events.push({ date: item.created_at, text: "Room-care task opened" });
   const checklist = canWork && type !== "guest_request" && type !== "inspection" && !completed && !maintenanceHold && !dndHold;
   const checked = roomChecklist.filter(field => draft[field.key]).length;
+  const checks = checklist && <fieldset className="room-checklist">
+    <legend>Room checklist <span aria-live="polite">{checked} of {roomChecklist.length}</span></legend>
+    {roomChecklist.map(({ key, label }) => <label key={key}>
+      <input type="checkbox" checked={Boolean(draft[key])} disabled={status !== "in_progress"} onChange={event => onCheck(key, event.target.checked)} />
+      {label}
+    </label>)}
+  </fieldset>;
   const roomFacts = [item.room_floor != null ? `Floor ${item.room_floor}` : null, item.room_type && label(item.room_type), label(type)].filter(Boolean).join(" · ");
   return <section className="si-box si-body" aria-label="Selected room handoff">
     <header className="si-record">
@@ -281,10 +288,11 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
     </dl>
     <section className="si-prompt" data-state={state.tone} aria-label="Room readiness">
       <h3><ClipboardCheck size={18} />{state.title}</h3>
-      <p>{state.detail}</p>
+      {state.detail && <p>{state.detail}</p>}
       {inspection === "failed" && item.inspection_reason && <p>{label(item.inspection_reason)}</p>}
       {Boolean(item.notes || item.task) && <p className="room-note">{label(item.notes || item.task)}</p>}
       {item.service_outcome && <p>Service outcome · {label(item.service_outcome)}{item.service_outcome_note ? ` · ${item.service_outcome_note}` : ""}</p>}
+      {status === "in_progress" && checks}
       <div className="si-actions">
         {canCoordinate && inspection === "pending" && !maintenanceHold && <>
           <button type="button" className="si-button primary" onClick={() => housekeepingAction(item, "inspect", "passed")}>Pass inspection</button>
@@ -306,29 +314,25 @@ function RoomHandoff({ item, today, controls, draft, onCheck }: {
         {!canHousekeep && !canCoordinate && !canMove && <span>View only</span>}
       </div>
     </section>
-    {checklist && <fieldset className="room-checklist">
-      <legend>Room checklist · {checked} of {roomChecklist.length}</legend>
-      <small>{status === "in_progress" ? "Check every item before you complete the task." : "Start cleaning to check off tasks."}</small>
-      {roomChecklist.map(({ key, label }) => <label key={key}>
-        <input type="checkbox" checked={Boolean(draft[key])} disabled={status !== "in_progress"} onChange={event => onCheck(key, event.target.checked)} />
-        {label}
-      </label>)}
-    </fieldset>}
-    <div className="room-state">
-      <span>Room state · {label(item.room_housekeeping)}</span>
-      <span>Task · {label(status)}</span>
-      {inspection !== "none" && <span>Inspection · {label(inspection)}</span>}
-      <span>Team · {state.owner}</span>
-    </div>
-    {["checkout_cleaning", "maintenance_cleanup", "inspection"].includes(type) && (!completed || ready || inspection === "pending") &&
+    {checks && status !== "in_progress" && <details key={item.id + "-checks"} className="room-extra">
+      <summary>Preview cleaning checklist</summary>
+      {checks}
+    </details>}
+    {["checkout_cleaning", "maintenance_cleanup", "inspection"].includes(type) && !maintenanceHold && !dndHold && inspection !== "failed" && (!completed || ready || inspection === "pending") &&
       <ol className="room-progress" aria-label="Room turnover progress">
         {steps.map((step, index) =>
-          <li key={step} data-state={index + 1 < progress ? "done" : index + 1 === progress ? "current" : "upcoming"}>
-            {index + 1 < progress && <Check size={14} />}{step}
+          <li key={step} aria-current={index + 1 === progress ? "step" : undefined} data-state={index + 1 < progress ? "done" : index + 1 === progress ? "current" : "upcoming"}>
+            {index + 1 < progress && <Check size={14} aria-label="Completed" />}{step}
           </li>)}
       </ol>}
     <details key={item.id} className="room-extra">
       <summary>Recorded activity</summary>
+      <div className="room-state">
+        {item.room_housekeeping && <span>Room state · {label(item.room_housekeeping)}</span>}
+        <span>Task · {label(status)}</span>
+        {inspection !== "none" && <span>Inspection · {label(inspection)}</span>}
+        <span>Team · {state.owner}</span>
+      </div>
       <ol>{events.map(event => <li key={event.text}>{time(event.date) ?? label(event.date)} · {event.text}</li>)}</ol>
     </details>
   </section>;

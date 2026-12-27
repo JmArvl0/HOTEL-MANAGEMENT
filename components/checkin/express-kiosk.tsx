@@ -73,7 +73,7 @@ export function ExpressKiosk() {
     let lastScannedCode = "";
     async function start() {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError("Camera is not available on this device. Enter your code below.");
+        setCameraError("No camera detected. Show your pass at Front Desk.");
         return;
       }
       try {
@@ -118,7 +118,7 @@ export function ExpressKiosk() {
         if (!cancelled) {
           streamRef.current?.getTracks().forEach((track) => track.stop());
           streamRef.current = null;
-          setCameraError("Camera unavailable. Allow camera access to scan, or use your check-in code below.");
+          setCameraError("Allow camera access to scan your pass.");
         }
       }
     }
@@ -139,32 +139,36 @@ export function ExpressKiosk() {
 
   if (success) {
     return (
-      <section aria-label="Check-in complete" className="kiosk-card kiosk-success">
-        <CircleCheck size={30} aria-hidden="true" />
-        <h1>Check-in complete.</h1>
-        <dl>
-          <div><dt>Room</dt><dd>{success.roomNumber}</dd></div>
-          <div><dt>Floor</dt><dd>{success.roomFloor}</dd></div>
-        </dl>
-        <p className="kiosk-key">Digital key: <code>{success.digitalKey}</code></p>
-        <p>Show this screen if staff ask. Enjoy your stay.</p>
-        <button type="button" className="kiosk-button" onClick={() => {
-          setManual("");
-          setCameraError(null);
-          setSuccess(null);
-        }}>Check in another stay</button>
+      <section aria-label="Check-in complete" className="kiosk-card kiosk-success" role="status">
+        <div className="kiosk-result">
+          <CircleCheck size={30} aria-hidden="true" />
+          <h1>Check-in complete</h1>
+        </div>
+        <div className="kiosk-key">
+          <dl>
+            <div><dt>Room</dt><dd>{success.roomNumber}</dd></div>
+            <div><dt>Floor</dt><dd>{success.roomFloor}</dd></div>
+          </dl>
+          <p>Digital key</p>
+          <code>{success.digitalKey}</code>
+          <button type="button" className="kiosk-button" onClick={() => {
+            setManual("");
+            setCameraError(null);
+            setSuccess(null);
+          }}>Check in another stay</button>
+        </div>
       </section>
     );
   }
 
   return (
     <section aria-label="Express check-in" className="kiosk-card">
-      <h1>Express check-in</h1>
-      <p>Use the QR on your Haven Express Pass.</p>
       <div className="kiosk-camera-panel">
+        <h1>Express check-in</h1>
+        {!cameraReady && <ScanLine size={64} strokeWidth={1.3} aria-hidden="true" />}
         <video ref={videoRef} playsInline muted aria-label="QR camera" className="kiosk-video" hidden={!cameraReady} />
         <canvas ref={canvasRef} hidden />
-        {cameraReady ? <p><ScanLine size={17} aria-hidden="true" /> Hold your QR in view.</p>
+        {cameraReady ? <p><ScanLine size={17} aria-hidden="true" /> Hold your Express Pass QR in view.</p>
           : <p role="status">{cameraError
             ? <CameraOff size={19} aria-hidden="true" /> : <ScanLine size={19} aria-hidden="true" />}
             {cameraError ?? "Opening camera…"}
@@ -181,7 +185,7 @@ export function ExpressKiosk() {
         aria-busy={working}
       >
         <label htmlFor="kiosk-code">Enter check-in code</label>
-        <p id="kiosk-code-help">Use the code from your QR. If you only have a booking reference, ask Front Desk.</p>
+        <p id="kiosk-code-help">Only have a QR image or booking reference? Show it at Front Desk.</p>
         <input
           id="kiosk-code"
           value={manual}
@@ -193,6 +197,7 @@ export function ExpressKiosk() {
           maxLength={200}
           required
           aria-describedby="kiosk-code-help"
+          disabled={working}
         />
         {failure && <div role="alert" className="kiosk-failure">
           <p>{failure.message}</p>

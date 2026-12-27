@@ -109,7 +109,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
   return <section className="hotel-ops rd-party-panel rd-party-register" aria-label="Staying guests">
    <div className="rd-party-head">
     <h3><UsersRound size={19} aria-hidden="true"/> Staying guests</h3>
-    {data&&<div className={`rd-party-tally${data.complete?" is-complete":""}`}><strong>{registered} of {data.declaredCount} registered</strong><small>Booked for {data.declaredCount} {data.declaredCount === 1 ? "guest" : "guests"}</small></div>}
+    {data&&<div className={`rd-party-tally${data.complete?" is-complete":""}`}><strong>{registered} of {data.declaredCount} registered</strong></div>}
    </div>
    {editable&&data?.status==="checked_in"&&<ReservationDndControl reservationId={reservationId} checkedIn canSet={canSetDnd}/>}
    {data&&<p role="status" className={`rd-party-warning${data.complete?" is-complete":""}`}>
@@ -128,7 +128,7 @@ export default function ReservationPartyPanel({reservationId,editable=false,canS
     </li>}
     {orderedMembers.map(({member,index},order)=><li className="rd-party-row" key={member.occupantId||member.clientKey||index}>
      <span className="rd-party-step" aria-hidden="true">{order+1+(primary?0:1)}</span>
-     <div className="rd-party-person"><strong>{member.role==="primary"?"Primary guest":"Companion"}</strong><small>{member.name||"Name needed"} · {ageLabel(member)} · {attendanceLabel[member.attendanceStatus]}</small></div>
+     <div className="rd-party-person"><strong>{member.name||"Name needed"}</strong><small>{member.role==="primary"?"Primary guest":"Companion"} · {ageLabel(member)} · {attendanceLabel[member.attendanceStatus]}</small></div>
      <span className={`rd-party-row-status${member.idVerified?" is-verified":""}`}>{member.occupantId?member.idVerified?"ID verified":"ID not verified":"Pending save"}</span>
      <div className="rd-party-row-actions">
       {canVerify&&!draft&&member.occupantId&&(!member.idVerified || (member.role==="primary" && Boolean(ageIssue)))&&<button type="button" className="btn btn-soft" disabled={busy||editing} onClick={()=>{openVerification(member.occupantId!);}}>{member.idVerified?"Verify age again":"Verify ID"}</button>}

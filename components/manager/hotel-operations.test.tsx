@@ -131,7 +131,8 @@ describe("hotel operation screens",()=>{
   fireEvent.click(addCompanion);
   fireEvent.change(screen.getByLabelText("Companion name"),{target:{value:"Ana"}});
   fireEvent.click(screen.getByRole("button",{name:"Add to register"}));
-  expect(screen.getByText(/Ana ·/)).toBeTruthy();
+  expect(screen.getByText("Ana", { selector: "strong" })).toBeTruthy();
+  expect(screen.getByText(/Companion ·/)).toBeTruthy();
   expect(screen.getByRole("button",{name:"Save staying guests"})).toBeTruthy();
   expect(request).toHaveBeenCalledTimes(1);
  });

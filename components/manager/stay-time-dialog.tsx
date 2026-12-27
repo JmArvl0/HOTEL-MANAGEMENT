@@ -116,7 +116,7 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
     : usable.feeState === "no_rate" ? "The fee could not be calculated because this booking has no saved nightly rate. Nothing will be charged, and a Manager must review it."
     : "Nothing will be charged for this time.";
   return <Modal isOpen onClose={busy ? () => {} : onClose} title={title}
-    description={early ? "Let the guest into the room before the normal check-in time." : "Let the guest keep the room longer on the same day. For extra nights, use Extend stay."}
+    description={[reservation.guest_name, reservation.confirmation_number, !early && "Same day only"].filter(Boolean).join(" · ")}
     className="stay-time-dialog" aside={<div className="modal-stack">
       {!base ? <p role="status">{error ? "The hotel times could not be checked." : "Checking the hotel times…"}</p> : <>
         <h3>{usable ? `${stayTimeLength(usable.minutes ?? 0)} ${early ? "early" : "late"}, ${early ? "from" : "until"} ${clockLabel(time)}` : `Normal ${early ? "check-in" : "checkout"}`}</h3>

@@ -115,11 +115,12 @@ it("opens a finished repair from a link by its id", () => {
 });
 
 it("says the Manager inspects the room only after a serious repair", async () => {
-  const fixing: Repair = { ...base, status: "in_progress", assigned_user_id: "me", assignee: "Me", diagnosis: "Leak", serviceability_impact: "blocked" };
+  const fixing: Repair = { ...base, status: "in_progress", assigned_user_id: "me", assignee: "Me", diagnosis: "Leak", serviceability_impact: "blocked", serviceability_reason: "Water on the floor" };
   for (const [priority, inspects] of [["high", true], ["urgent", true], ["critical", true], ["normal", false]] as const) {
     show([{ ...fixing, priority }]);
     fireEvent.click(await screen.findByRole("button", { name: "Mark fixed" }));
     const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByRole("region", { name: "Room availability" }).textContent).toContain("Water on the floor");
     expect(Boolean(dialog.queryByText(/The Manager inspects the room once it is clean/))).toBe(inspects);
     expect(dialog.getByText(/can be sold again/)).toBeTruthy();
     cleanup();
