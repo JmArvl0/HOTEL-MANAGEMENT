@@ -88,7 +88,7 @@ function renderRack(role: "front_desk" | "manager" | "owner" = "front_desk") {
 }
 
 describe("FrontOfficeRack", () => {
-  it("shows the shared Bookings list and calendar to Manager without Front Desk actions", async () => {
+  it("shows the shared Bookings Desk and calendar to Manager without Front Desk actions", async () => {
     const create = vi.fn();
     const checkout = vi.fn();
     const view = render(<FrontOfficeRack role="manager" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onNewReservation={create} onWalkIn={create} onCheckOut={checkout} />);
@@ -96,7 +96,7 @@ describe("FrontOfficeRack", () => {
     expect(screen.getByRole("button", { name: "Calendar" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New booking" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Walk-in" })).toBeNull();
-    await screen.findByRole("table", { name: "Booking list" });
+    await screen.findByRole("region", { name: "Bookings" });
     fireEvent.click(screen.getByRole("button", { name: "Calendar" }));
     expect(screen.getByRole("group", { name: "Calendar date navigation" })).toBeTruthy();
     view.unmount();
@@ -109,7 +109,7 @@ describe("FrontOfficeRack", () => {
     expect(screen.queryByRole("button", { name: "Calendar" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New booking" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Walk-in" })).toBeNull();
-    await screen.findByRole("table", { name: "Booking list" });
+    await screen.findByRole("region", { name: "Bookings" });
     expect(screen.queryByRole("region", { name: "Room reservations" })).toBeNull();
   });
 
@@ -123,12 +123,12 @@ describe("FrontOfficeRack", () => {
     await screen.findByText("No bookings match");
     fireEvent.click(screen.getByRole("button", { name: "Booking date scope" }));
     fireEvent.click(screen.getByRole("option", { name: "Full history · all dates" }));
-    const list = () => within(screen.getByRole("table", { name: "Booking list" }));
-    await waitFor(() => expect(list().getByText("Confirmed")).toBeTruthy());
+    const list = () => within(screen.getByRole("region", { name: "Bookings" }));
+    await waitFor(() => expect(list().getByRole("button", { name: "Reyes" })).toBeTruthy());
     closed = true;
     view.rerender(<FrontOfficeRack {...props} refreshVersion={1} />);
     await waitFor(() => expect(list().getAllByText("No Show")).toHaveLength(1));
-    expect(list().queryByText("Confirmed")).toBeNull();
+    expect(list().getByRole("button", { name: "Reyes" }).getAttribute("aria-describedby")).toBe("stay-RSV-A");
     expect(screen.getByText("Full booking history · All dates")).toBeTruthy();
     expect(fetchHistory.mock.calls.filter(([url]) => url.includes("scope=history"))).toHaveLength(2);
   });
@@ -138,10 +138,10 @@ describe("FrontOfficeRack", () => {
     render(<FrontOfficeRack role="front_desk" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} workspace="reservations" initialView="all" initialTab="all" />);
     const search = (value: string) => fireEvent.change(screen.getByRole("searchbox", { name: "Search bookings" }), { target: { value } });
     search("hvn-260901-0a1b2c");
-    await within(await screen.findByRole("table", { name: "Booking list" })).findByText("HVN-260901-0A1B2C");
+    await within(await screen.findByRole("region", { name: "Bookings" })).findByRole("button", { name: /More actions for Reyes · HVN-260901-0A1B2C/ });
     search("0A1B2C");
     fireEvent.click(await screen.findByRole("button", { name: "Search full history" }));
-    await within(await screen.findByRole("table", { name: "Booking list" })).findByText("HVN-260901-0A1B2C");
+    await within(await screen.findByRole("region", { name: "Bookings" })).findByRole("button", { name: /More actions for Reyes · HVN-260901-0A1B2C/ });
   });
   it("groups rooms by live type and renders card states with guests", () => {
     renderRack();
@@ -223,9 +223,9 @@ describe("FrontOfficeRack", () => {
 
   it("lands on the deep-linked rack tab from overview shortcuts", () => {
     render(<FrontOfficeRack role="front_desk" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} initialView="departures" initialTab="departures" />);
-    expect(screen.getByRole("button", { name: "Booking List" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Desk" }).getAttribute("aria-pressed")).toBe("true");
     const queues = screen.getByRole("group", { name: "Booking queue" });
-    expect(within(queues).getByRole("button", { name: /Departures today/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(queues).getByRole("button", { name: /^Departures/ }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("opens room details directly on card click with folio actions attached", () => {
@@ -404,28 +404,29 @@ describe("FrontOfficeRack", () => {
     expect(calls.at(-1)?.value.setDays).toHaveBeenCalledWith(3);
   });
 
-  it("opens Bookings in list view and preserves the queue and search after a calendar visit", async () => {
+  it("opens Bookings in Desk view and preserves the queue and search after a calendar visit", async () => {
     render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
     const views = within(screen.getByRole("group", { name: "Bookings view" }));
-    expect(views.getByRole("button", { name: "List" }).getAttribute("aria-pressed")).toBe("true");
-    await screen.findByRole("table", { name: "Booking list" });
+    expect(views.getByRole("button", { name: "Desk" }).getAttribute("aria-pressed")).toBe("true");
+    await screen.findByRole("region", { name: "Bookings" });
     fireEvent.click(within(screen.getByRole("group", { name: "Booking queue" })).getByRole("button", { name: /In-house/ }));
     fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: "Cruz" } });
     fireEvent.click(views.getByRole("button", { name: "Calendar" }));
-    fireEvent.click(views.getByRole("button", { name: "List" }));
+    fireEvent.click(views.getByRole("button", { name: "Desk" }));
     expect((screen.getByLabelText("Search bookings") as HTMLInputElement).value).toBe("Cruz");
     expect(within(screen.getByRole("group", { name: "Booking queue" })).getByRole("button", { name: /In-house/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(await screen.findByRole("table", { name: "Booking list" })).getByText("Cruz")).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "Bookings" })).getByText("Cruz")).toBeTruthy();
   });
 
-  describe("Booking list", () => {
+  describe("Booking Desk", () => {
     it("routes the guest, folio and departure review separately without releasing a room", async () => {
       const props = { onOpenReservation: vi.fn(), onOpenFolio: vi.fn(), onCheckIn: vi.fn(), onCheckOut: vi.fn() };
       render(<FrontOfficeRack role="front_desk" workspace="reservations" {...props} />);
-      const table = within(await screen.findByRole("table", { name: "Booking list" }));
+      const table = within(await screen.findByRole("region", { name: "Bookings" }));
       fireEvent.click(table.getByRole("button", { name: "Cruz" }));
       expect(props.onOpenReservation).toHaveBeenCalledWith("RSV-B");
-      fireEvent.click(table.getByRole("button", { name: "Review checkout" }));
+      fireEvent.click(table.getByRole("button", { name: /More actions for Cruz/ }));
+      fireEvent.click(within(screen.getByRole("dialog", { name: /Actions for Cruz/ })).getByRole("button", { name: "Review checkout" }));
       expect(props.onCheckOut).toHaveBeenCalledWith(expect.objectContaining({ id: "RSV-B" }));
       expect(props.onOpenFolio).not.toHaveBeenCalled();
       const menu = table.getByRole("button", { name: /More actions for Cruz/ });
@@ -440,11 +441,11 @@ describe("FrontOfficeRack", () => {
       const requests = vi.fn(async (url: string) => bookingResponse(url));
       vi.stubGlobal("fetch", requests);
       render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
-      await screen.findByRole("table", { name: "Booking list" });
+      await screen.findByRole("region", { name: "Bookings" });
       const search = screen.getByRole("searchbox") as HTMLInputElement;
       fireEvent.change(search, { target: { value: "Cruz" } });
       await waitFor(() => expect(requests.mock.calls.some(([url]) => url.includes("search=Cruz"))).toBe(true));
-      fireEvent.click(within(screen.getByRole("group", { name: "Front office summary" })).getByRole("button", { name: /^In-house/ }));
+      fireEvent.click(within(screen.getByRole("group", { name: "Booking queue" })).getByRole("button", { name: /^In-house/ }));
       expect(search.value).toBe("Cruz");
       await waitFor(() => expect(requests.mock.calls.some(([url]) => url.includes("scope=history") && url.includes("queue=in_house") && url.includes("search=Cruz"))).toBe(true));
       fireEvent.click(within(screen.getByRole("group", { name: "Booking queue" })).getByRole("button", { name: /^All/ }));
@@ -459,15 +460,17 @@ describe("FrontOfficeRack", () => {
 
     it("orders review requirements by wizard priority, and opens the guarded arrival workflow", async () => {
       const onCheckIn = vi.fn();
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+      const arrivals = [{ ...reservations[0], check_in: today, check_out: "2099-09-25" }];
       const requests = vi.fn(async (url: string) => url.includes("/readiness?")
-        ? Response.json({ data: { "RSV-A": { checkIn: ["ROOM_REQUIRED", "BALANCE_DUE"] } } }) : bookingResponse(url));
+        ? Response.json({ data: { "RSV-A": { checkIn: ["ROOM_REQUIRED", "BALANCE_DUE"] } } }) : bookingResponse(url, arrivals));
       vi.stubGlobal("fetch", requests);
       render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={onCheckIn} />);
-      const table = within(await screen.findByRole("table", { name: "Booking list" }));
-      expect(await table.findByText("Clear the folio balance")).toBeTruthy();
-      fireEvent.click(table.getByRole("button", { name: /Show all requirements for Reyes/ }));
-      const dialog = within(screen.getByRole("dialog", { name: /Requirements for Reyes/ }));
-      expect(dialog.getAllByRole("listitem")).toHaveLength(2);
+      const table = within(await screen.findByRole("region", { name: "Bookings" }));
+      expect(await table.findByText("Balance due")).toBeTruthy();
+      fireEvent.click(table.getByRole("button", { name: /More actions for Reyes/ }));
+      const dialog = within(screen.getByRole("dialog", { name: /Actions for Reyes/ }));
+      expect(dialog.getAllByRole("listitem").map(item => item.textContent)).toEqual(["Clear the folio balance", "Select a ready room"]);
       fireEvent.click(dialog.getByRole("button", { name: "Review folio" }));
       expect(onCheckIn).toHaveBeenCalledWith("RSV-A");
     });
@@ -475,12 +478,12 @@ describe("FrontOfficeRack", () => {
 
   it("keeps attention visible in reservation views with one working search", async () => {
     renderRack();
-    fireEvent.click(screen.getByRole("button", { name: "Booking List" }));
+    fireEvent.click(screen.getByRole("button", { name: "Desk" }));
     expect(screen.getByRole("complementary", { name: "Needs attention" })).toBeTruthy();
-    await screen.findByRole("table", { name: "Booking list" });
+    await screen.findByRole("region", { name: "Bookings" });
     const queues = screen.getByRole("group", { name: "Booking queue" });
     fireEvent.click(within(queues).getByRole("button", { name: /In-house/ }));
-    expect(within(await screen.findByRole("table")).getByText("Cruz")).toBeTruthy();
+    expect(within(await screen.findByRole("region", { name: "Bookings" })).getByText("Cruz")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: "no-such-guest" } });
     await screen.findByText("No bookings match");
     expect(screen.getAllByLabelText("Search bookings")).toHaveLength(1);
@@ -498,19 +501,20 @@ describe("FrontOfficeRack", () => {
     const onCheckIn = vi.fn();
     render(<FrontOfficeRack role="front_desk" workspace="combined" onOpenFolio={vi.fn()} onCheckIn={onCheckIn} onViewRoom={vi.fn()} onNewReservation={vi.fn()} />);
     const views = screen.getByRole("group", { name: "Room bookings views" });
-    expect(within(views).getAllByRole("button").map(t => t.textContent?.trim())).toEqual(["Board", "Booking List"]);
-    fireEvent.click(within(views).getByRole("button", { name: "Booking List" }));
-    await screen.findByRole("table", { name: "Booking list" });
+    expect(within(views).getAllByRole("button").map(t => t.textContent?.trim())).toEqual(["Board", "Desk"]);
+    fireEvent.click(within(views).getByRole("button", { name: "Desk" }));
+    await screen.findByRole("region", { name: "Bookings" });
+    fireEvent.click(screen.getByRole("button", { name: /More actions for Reyes/ }));
+    expect(screen.getByText(/No outstanding folio balance/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Assign room" }));
     expect(onCheckIn).toHaveBeenCalledWith("RSV-A");
-    expect(screen.getAllByText("No outstanding folio balance").length).toBeGreaterThan(0);
   });
 
   it("loads full history and distinguishes completed, cancelled and no-show", async () => {
     const history = ["checked_out", "cancelled", "no_show"].map((status, i) => ({ ...reservations[0], id: "CLOSED-" + i, guest_name: "Past guest " + i, status, check_in: "2026-09-01", check_out: "2026-09-03" }));
     vi.stubGlobal("fetch", vi.fn(async (url: string) => bookingResponse(url, history)));
     renderRack();
-    fireEvent.click(screen.getByRole("button", { name: "Booking List" }));
+    fireEvent.click(screen.getByRole("button", { name: "Desk" }));
     await waitFor(() => expect(screen.queryByRole("status", { name: "Loading booking history" })).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Booking date scope" }));
     fireEvent.click(screen.getByRole("option", { name: "Full history · all dates" }));
@@ -530,12 +534,42 @@ describe("FrontOfficeRack", () => {
     const fetchMock = vi.fn(async (url: string) => bookingResponse(url)).mockResolvedValueOnce(new Response(null, { status: 503 }));
     vi.stubGlobal("fetch", fetchMock);
     renderRack();
-    fireEvent.click(screen.getByRole("button", { name: "Booking List" }));
+    fireEvent.click(screen.getByRole("button", { name: "Desk" }));
     await screen.findByRole("button", { name: "Retry history" });
-    expect(screen.queryByRole("table", { name: "Booking list" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Bookings" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Retry history" }));
-    await screen.findByRole("table", { name: "Booking list" });
-    expect(within(screen.getByRole("table")).getByText("Reyes")).toBeTruthy();
+    await screen.findByRole("region", { name: "Bookings" });
+    expect(within(screen.getByRole("region", { name: "Bookings" })).getByText("Reyes")).toBeTruthy();
+  });
+
+  it("opens a stay inline and keeps the hotel day unique, including due departures", async () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+    const stays = [
+      { ...reservations[0], check_in: today, check_out: "2099-09-25" },
+      { ...reservations[1], check_in: "2020-01-01", check_out: today },
+      { ...reservations[0], id: "tomorrow", guest_name: "Other guest", check_in: "2099-09-01" },
+    ];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => bookingResponse(url, stays)));
+    const select = vi.fn();
+    const popup = vi.fn();
+    const props = { role: "front_desk" as const, workspace: "reservations" as const, onOpenFolio: vi.fn(), onCheckIn: vi.fn(), onOpenReservation: popup };
+    const view = render(<FrontOfficeRack {...props} desk={{ select, content: null }} />);
+    const desk = within(await screen.findByRole("region", { name: "Bookings" }));
+    expect(screen.getByRole("button", { name: "Today 2" }).getAttribute("aria-pressed")).toBe("true");
+    expect(desk.queryByText("Other guest")).toBeNull();
+    expect(document.getElementById("stay-RSV-B")?.textContent).toContain("Room 101 · Deluxe King");
+    fireEvent.click(desk.getByRole("button", { name: "Cruz" }));
+    const back = desk.getByRole("button", { name: "Back to selected stay" });
+    expect(document.activeElement).toBe(back);
+    expect(select).toHaveBeenCalledWith("RSV-B");
+    expect(popup).not.toHaveBeenCalled();
+    view.rerender(<FrontOfficeRack {...props} desk={{ select, selected: "RSV-B", content: <strong>Selected stay</strong> }} />);
+    expect(desk.getByRole("button", { name: "Cruz" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(desk.getByRole("region", { name: "Selected reservation" })).getByText("Selected stay")).toBeTruthy();
+    fireEvent.click(back);
+    expect(document.activeElement).toBe(desk.getByRole("button", { name: "Cruz" }));
+    fireEvent.click(desk.getByRole("button", { name: "Reservations" }));
+    expect(select).toHaveBeenLastCalledWith(null);
   });
 
   it("shares hotel-day counts and actionable context across list and calendar", async () => {
@@ -550,7 +584,7 @@ describe("FrontOfficeRack", () => {
     expect(await within(summary).findByText("1 without a room")).toBeTruthy();
     expect(within(summary).getByText("1 with balance due")).toBeTruthy();
     fireEvent.click(within(screen.getByRole("group", { name: "Bookings view" })).getByRole("button", { name: /Calendar/ }));
-    expect(summary.dataset.layout).toBe("workload");
+    expect(screen.getByRole("region", { name: "Booking calendar" })).toBeTruthy();
     expect(within(summary).getByText("1 without a room")).toBeTruthy();
   });
 
@@ -559,8 +593,8 @@ describe("FrontOfficeRack", () => {
     const summary = screen.getByRole("group", { name: "Front office summary" });
     await waitFor(() => expect(within(summary).getByRole("button", { name: /^In-house/ }).querySelector("b")?.textContent).toBe("1"));
     fireEvent.click(within(summary).getByRole("button", { name: /^In-house/ }));
-    expect(screen.getByRole("button", { name: "Booking List" }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(await screen.findByRole("table")).getByText("Cruz")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Desk" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(await screen.findByRole("region", { name: "Bookings" })).getByText("Cruz")).toBeTruthy();
     expect(screen.getByText("Full booking history · All dates")).toBeTruthy();
   });
 
@@ -586,7 +620,7 @@ describe("FrontOfficeRack", () => {
     const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 30)); });
     try {
       render(<FrontOfficeRack role="front_desk" workspace="reservations" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
-      const list = () => within(screen.getByRole("table", { name: "Booking list" }));
+      const list = () => within(screen.getByRole("region", { name: "Bookings" }));
       await waitFor(() => expect(list().getByText("Cruz")).toBeTruthy());
       const before = requests();
       hidden = true;
@@ -611,7 +645,7 @@ describe("FrontOfficeRack", () => {
     render(<FrontOfficeRack role="front_desk" workspace="rooms" onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} onNewReservation={vi.fn()} />);
     expect(screen.getByRole("heading", { name: "Room Management" })).toBeTruthy();
     expect(screen.getByRole("list", { name: "Rooms by floor" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Booking List" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Desk" })).toBeNull();
     const summary = within(screen.getByRole("group", { name: "Front office summary" }));
     expect(summary.getByRole("button", {name:/All rooms.*4/, pressed:true})).toBeTruthy();
     expect(summary.getByRole("button", {name:/Needs attention/})).toBeTruthy();
@@ -663,7 +697,7 @@ describe("FrontOfficeRack", () => {
     const switchView = vi.fn();
     render(<FrontOfficeRack role="front_desk" workspace="reservations" initialView="board" onSwitchView={switchView} onOpenFolio={vi.fn()} onCheckIn={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Agenda" }));
-    fireEvent.click(screen.getByRole("button", { name: /Sep 24/ }));
+    fireEvent.click(within(screen.getByRole("group", { name: "Agenda date" })).getByRole("button", { name: /Sep 24/ }));
     fireEvent.change(screen.getByLabelText("Search bookings"), { target: { value: "Cruz" } });
     await waitFor(() => expect(screen.queryByText("Room 104")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Room Rack" }));

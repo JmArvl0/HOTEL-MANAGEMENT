@@ -62,5 +62,5 @@ export function bookingState(row: RackReservation, today: string, rooms: RackRoo
   const note = due ? (overdue ? "Overdue checkout" : "Checkout due") :
     arrival && canOperate && checking ? "Checking requirements…" :
     issues[0] ?? (codes ? "Ready for check-in" : arrival && canOperate ? "Check readiness on opening" : "");
-  return { row, task, issues, note, flag, due, overdue, inHouse, arrival, checking };
+  return { row, task, issues, note, firstBlocker: codes?.[0], flag, due, overdue, inHouse, arrival, checking };
 }

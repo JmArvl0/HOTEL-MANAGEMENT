@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CalendarDays, CalendarCheck, ChartGantt, ChevronDown, List, Hotel, LogIn, LogOut, DoorOpen, KeyRound, History, Wrench, Sparkles } from "lucide-react";
+import { CalendarDays, CalendarCheck, Clock3, ChartGantt, ChevronDown, List, Hotel, LogIn, LogOut, DoorOpen, KeyRound, History, Wrench, Sparkles } from "lucide-react";
 import { deskTime } from "@/lib/haven-today";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { HavenEmptyState } from "@/components/ui";
@@ -33,6 +33,7 @@ function withLanes(bars: RackBar[]) {
 export type CalendarSelection = { date?: string; mode?: "timeline" | "agenda" };
 type CalendarProps = {
   byFloor?: boolean;
+  bookingSearch?: string;
   rooms: RackRoom[]; reservations: RackReservation[]; assignments?: RackAssignment[];
   from: string; days: number; today: string; blockedRoomIds: Set<string>;
   states?: Map<string, ReturnType<typeof roomBoardState>>;
@@ -40,19 +41,21 @@ type CalendarProps = {
   onSelectRoom: (room: RackRoom, tab?: "housekeeping" | "maintenance") => void; onOpenReservation: (id: string) => void;
 };
 
-function StayButton({ bar, room, onOpen, agenda }: {
+function StayButton({ bar, room, onOpen, agenda, today }: {
+  today: string;
   bar: RackBar & { lane: number }; room: RackRoom; onOpen: (id: string) => void; agenda: boolean;
 }) {
   const [preview, setPreview] = useState<{ anchor: HTMLButtonElement; touch: boolean } | null>(null);
   const touch = useRef(false);
   const r = bar.reservation;
   const guest = r.guest_name || "Guest";
-  const status = r.status === "checked_in" ? "In-house" : r.status === "checked_out" ? "Checked out" : "Confirmed";
-  const Icon = r.status === "checked_in" ? KeyRound : r.status === "checked_out" ? History : CalendarCheck;
+  const departing = r.status === "checked_in" && r.check_out.slice(0, 10) === today;
+  const status = departing ? "Due out" : r.status === "checked_in" ? "In-house" : r.status === "checked_out" ? "Checked out" : r.status === "pending" ? "Pending" : "Confirmed";
+  const Icon = departing ? LogOut : r.status === "pending" ? Clock3 : r.status === "checked_in" ? KeyRound : r.status === "checked_out" ? History : CalendarCheck;
   const label = `${guest}, ${r.confirmation_number ?? r.id}, room ${room.number}, ${r.check_in.slice(0, 10)} to ${r.check_out.slice(0, 10)}, checkout day excluded, ${status}`;
   const open = () => { setPreview(null); onOpen(r.id); };
   return <>
-    <button type="button" className="room-calendar-stay" data-stay={r.status}
+    <button type="button" className="room-calendar-stay" data-departing={departing} data-stay={r.status}
       style={agenda ? undefined : { gridColumn: `${bar.start + 1} / span ${bar.span}`, gridRow: bar.lane + 1 }}
       aria-label={label} aria-haspopup="dialog"
       onPointerEnter={e => { if (e.pointerType === "mouse") setPreview({ anchor: e.currentTarget, touch: false }); }}
@@ -117,7 +120,7 @@ function CalendarGroup({ group, dates, bars, agendaIndex, calendar }: {
               {restricted ? <><Wrench size={14} aria-hidden="true" />Blocked now</> : <><Sparkles size={14} aria-hidden="true" />Turnover</>}
             </button>}
             {agenda && !stays.length && !((restricted || state === "dirty") && currentDay === 0) && <span className="calendar-empty-day">No allocation</span>}
-            {stays.map(bar => <StayButton key={bar.segmentId ?? bar.reservation.id} bar={bar} room={room} agenda={agenda} onOpen={onOpenReservation} />)}
+            {stays.map(bar => <StayButton today={today} key={bar.segmentId ?? bar.reservation.id} bar={bar} room={room} agenda={agenda} onOpen={onOpenReservation} />)}
           </div>
         </td>
       </tr>;
@@ -179,22 +182,29 @@ export default function RoomCalendar(props: CalendarProps) {
       host.scrollLeft += x - pin.offsetWidth - (host.clientWidth - pin.offsetWidth - cell.offsetWidth) / 2;
     }
   }, [agenda, selection, from, days, visible.length]);
-  const unassigned = reservations.filter(r => ["pending", "confirmed"].includes(r.status) && !r.room_id);
+  const needle = props.bookingSearch?.trim().toLowerCase();
+  const unassigned = reservations.filter(r => ["pending", "confirmed"].includes(r.status) && !r.room_id &&
+    (!needle || [r.guest_name, r.confirmation_number, r.id, r.room_type].join(" ").toLowerCase().includes(needle)));
   return <section className="room-calendar" aria-label="Booking calendar" data-mode={agenda ? "agenda" : "timeline"}>
     <div className="calendar-tools">
       <div className="calendar-context">
         <strong aria-live="polite">{agenda ? "Agenda" : "Timeline"} · {weekdayLabel(dates[index])}, {dateLabel(dates[index])}</strong>
-        <p className="room-calendar-note">Empty nights need an availability check. Checkout day is excluded.</p>
+        {props.bookingSearch === undefined && <p className="room-calendar-note">Empty nights need an availability check. Checkout day is excluded.</p>}
       </div>
       <SlidingRail active={agenda ? "agenda" : "timeline"} role="group" aria-label="Calendar layout">
         <button type="button" aria-pressed={!agenda} onClick={() => onSelection({ ...selection, mode: "timeline" })}><ChartGantt size={17} aria-hidden="true" /> Timeline</button>
         <button type="button" aria-pressed={agenda} onClick={() => onSelection({ ...selection, mode: "agenda" })}><List size={17} aria-hidden="true" /> Agenda</button>
       </SlidingRail>
     </div>
-    <div className="rack-status-nav" role="group" aria-label="Rooms on selected date">
+    <SlidingRail active={filter} role="group" aria-label="Rooms on selected date">
       {allocations.map(({ label, icon: Icon, rows }) => <button key={label} type="button" aria-pressed={filter === label} onClick={() => setFilter(filter === label ? "All rooms" : label)}><Icon size={16} aria-hidden="true" />{label}<b>{rows.length}</b></button>)}
-    </div>
-    {unassigned.length > 0 && <details className="room-calendar-unassigned">
+    </SlidingRail>
+    {unassigned.length > 0 && props.bookingSearch !== undefined && <div className="stay-unassigned">
+      <strong>Unassigned · {unassigned.length}</strong>
+      {unassigned.map(r => <button key={r.id} type="button" onClick={() => onOpenReservation(r.id)}
+        title={r.room_type + " · " + r.status}>{r.guest_name || r.confirmation_number || "Guest"} <span>{dateLabel(r.check_in)} → {dateLabel(r.check_out)}</span> <ChevronDown size={14} aria-hidden="true" /></button>)}
+    </div>}
+    {unassigned.length > 0 && props.bookingSearch === undefined && <details className="room-calendar-unassigned">
       <summary>{unassigned.length} {unassigned.length === 1 ? "booking" : "bookings"} awaiting room assignment <span>· All rooms</span></summary>
       <ul>{unassigned.map(r => <li key={r.id}>
         <span><b>{r.guest_name ?? "Guest"}</b> · {dateLabel(r.check_in)} → {dateLabel(r.check_out)} · {r.room_type} · {r.status === "pending" ? "Pending" : "Confirmed"}</span>
@@ -230,5 +240,12 @@ export default function RoomCalendar(props: CalendarProps) {
           {groups.map(group => <CalendarGroup key={group.type} group={group} calendar={{...props, selection: { ...selection, date: night }}} dates={dates} bars={bars} agendaIndex={agenda ? index : null} />)}
         </table>
       </div>}
+    {props.bookingSearch !== undefined && <div className="stay-calendar-key">
+      <span><CalendarCheck size={14} /> Confirmed</span>
+      <span><KeyRound size={14} /> In-house</span>
+      <span><LogOut size={14} /> Due out</span>
+      <span><Clock3 size={14} /> Pending</span>
+      <small>Checkout day excluded · Check availability for open nights</small>
+    </div>}
   </section>;
 }

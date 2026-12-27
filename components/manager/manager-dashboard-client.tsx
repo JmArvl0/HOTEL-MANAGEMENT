@@ -150,6 +150,9 @@ const required = (message = "This field is required.") => (v: string | number | 
   const pendingTaskScroll = useRef<number | null>(null);
   const pendingRoomActions = useRef(new Set<string>());
   const retryRoomActions = useRef(new Map<string, Record<string, unknown>>());
+  const [deskPick, setDeskPick] = useState<{ id: string; error?: boolean } | null>(null);
+  const stayRequest = useRef(0);
+  const profileRequest = useRef(0);
   const [deskView, setDeskView] = useState<"overview" | "created" | "payments" | "checkout" | "departed">("overview");
   const [departureBusy, setDepartureBusy] = useState(false);
   const checkoutAttempts = useRef(new Map<string, string>());
@@ -212,7 +215,9 @@ const required = (message = "This field is required.") => (v: string | number | 
   }, [clearPageHandoffs, isHousekeeping, user.role]); const [menu, setMenu] = useState(false); // Transient toast stack — one controller for both surfaces: new-alert toasts
   // (from the dashboard poll diff) and local action feedback (notify()).
   const toastController = useToasts(); const [notificationsHover, setNotificationsHover] = useState(false); const [notificationsPinned, setNotificationsPinned] = useState(false); const [historyOpen, setHistoryOpen] = useState(false); const staffBellBtn = useRef<HTMLButtonElement>(null); const staffReadKey = `haven-staff-read:${user.id}:${user.role}`; const [staffReadIds, setStaffReadIds] = useState<Set<string>>(() => { try { const raw = window.localStorage.getItem(staffReadKey); const parsed: unknown = raw ? JSON.parse(raw) : []; return new Set(Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : []); } catch { return new Set<string>(); } }); const [profileOpen, setProfileOpen] = useState(false); const [settingsOpen, setSettingsOpen] = useState(false); const [soundOn, setSoundOn] = useNotificationSound(); const [detail, setDetail] = useState<ReservationDetail | null>(null); const [guestProfile, setGuestProfile] = useState<GuestProfile | null>(null); const [roomDetail, setRoomDetail] = useState<RecordItem | null>(null); const [roomDetailActions, setRoomDetailActions] = useState<{ label: string; hint?: string; onSelect: () => void }[]>([]); const [rackEntry, setRackEntry] = useState<{ view: "board" | ReservationQueue; tab: ReservationQueue; roomStatus?: "available"; filters?: RackFilters } | null>(null); useEffect(() => {
-    if (section !== "room_rack" && section !== "reservations") setRackEntry(null); if (section !== "transportation") setTransportEntry(null); if (section !== "hotel_operations") setCommandFinance(false); if (section !== "reports") setReportEntry("analytical"); setDetail(null); setGuestProfile(null); setRoomDetail(null); setRoomDetailActions([]); // eslint-disable-line react-hooks/set-state-in-effect -- section-scoped detail modals must not survive navigation (QA BUG-003); setting already-null state bails out with no render.
+    stayRequest.current++;
+    setDeskPick(null); // eslint-disable-line react-hooks/set-state-in-effect -- reservation selection belongs to the current section
+    if (section !== "room_rack" && section !== "reservations") setRackEntry(null); if (section !== "transportation") setTransportEntry(null); if (section !== "hotel_operations") setCommandFinance(false); if (section !== "reports") setReportEntry("analytical"); setDetail(null); setGuestProfile(null); setRoomDetail(null); setRoomDetailActions([]);
 
   }, [section]); const [roster, setRoster] = useState(false); const [arrival, setArrival] = useState<{ item: RecordItem; exceptionType?: string | null; } | null>(null); // Wizard progress per reservation so closing and reopening Assign & Check In resumes
   // where the front desk left off (in-memory only; cleared on successful check-in).
@@ -272,7 +277,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     ...(cmdOpen && user.role === "front_desk" && section === "overview" && allowedSections.includes("reservations")
       ? deskCommands(deskSnapshot.today, dashboard?.recentReservations ?? [], createReservation, openWalkInDialog,
         () => router.push("/breakfast-service")).map<CommandItem>(item => "onSelect" in item ? item :
-        { ...item, onSelect: () => void viewReservation({ id: item.stayId }) }) : []),
+        { ...item, onSelect: () => void viewReservation({ id: item.stayId }, "overview") }) : []),
     ...visibleNav.map<CommandItem>(n => ({
       id: `nav-${n.section}`,
       label: n.label,
@@ -426,7 +431,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     aside: room => keySide(item, room, rooms.find(r => String(r.number) === room)?.type as string | undefined, item.room_number && String(item.room_number) !== room ? `Now in room ${item.room_number}.` : undefined) }); } // Guided arrival → room assignment → check-in. The wizard drives the same
   // server-authoritative gates as the one-shot flow it replaces.
   function bookingsChanged() { setTodayVersion(value => value + 1); }
-  async function openArrival(item: RecordItem, exceptionType?: string | null) { setDetail(null); setArrival({ item, exceptionType: exceptionType ?? null }); } async function handleCheckedIn() { setArrival(null); bookingsChanged(); setArrivalResume(prev => { if (!arrival) return prev; const key = String(arrival.item.id) + ":" + String(arrival.exceptionType ?? ""); if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next; }); notify("Guest checked in and the active room assignment was recorded."); await load(true); } const arrivalKey = arrival ? String(arrival.item.id) + ":" + String(arrival.exceptionType ?? "") : ""; // Progress reported by the wizard, keyed to the open reservation. The shallow-equality
+  async function openArrival(item: RecordItem, exceptionType?: string | null) { if (!deskPick) setDetail(null); setArrival({ item, exceptionType: exceptionType ?? null }); } async function handleCheckedIn() { setArrival(null); if (deskPick) void selectDeskStay(deskPick.id); bookingsChanged(); setArrivalResume(prev => { if (!arrival) return prev; const key = String(arrival.item.id) + ":" + String(arrival.exceptionType ?? ""); if (!(key in prev)) return prev; const next = { ...prev }; delete next[key]; return next; }); notify("Guest checked in and the active room assignment was recorded."); await load(true); } const arrivalKey = arrival ? String(arrival.item.id) + ":" + String(arrival.exceptionType ?? "") : ""; // Progress reported by the wizard, keyed to the open reservation. The shallow-equality
   // bail-out keeps unchanged reports from re-rendering the dashboard.
   const handleArrivalProgress = useCallback((p: ArrivalProgress) => { setArrivalResume(prev => { const old = prev[arrivalKey]; return old && old.step === p.step && old.selected === p.selected && old.exceptionMode === p.exceptionMode ? prev : { ...prev, [arrivalKey]: p }; }); }, [arrivalKey]);
   function openWalkInDialog() { setBooking({ source: "Walk-In" }); }
@@ -794,10 +799,35 @@ const required = (message = "This field is required.") => (v: string | number | 
     return body.data;
   }
 
+  // Keep the checked record and its actions together. A slow earlier response
+  // must never replace a later selection or reopen a dismissed reservation.
+  async function selectDeskStay(id: string | null) {
+    const request = ++stayRequest.current;
+    setDeskPick(id ? { id } : null);
+    setDetail(null);
+    setDeskView("overview");
+    if (!id) return;
+    const next = await readReservation({ id });
+    if (request !== stayRequest.current || sectionRef.current !== "reservations") return;
+    if (!next) { setDeskPick({ id, error: true }); return; }
+    setDetail(next);
+  }
+
   async function viewReservation(item: RecordItem, view?: typeof deskView) {
     const requestSection = sectionRef.current;
+    const request = ++stayRequest.current;
     const next = await readReservation(item);
-    if (!next || sectionRef.current !== requestSection) return;
+    if (request !== stayRequest.current || sectionRef.current !== requestSection) return;
+    if (!next) {
+      if (deskPick?.id === item.id) { setDetail(null); setDeskPick({ id: deskPick.id, error: true }); }
+      // The linked request superseded a pending inline read. Resume it if
+      // the requested dialog could not open, keeping a loaded stay intact.
+      else if (deskPick && !detail && !deskPick.error) void selectDeskStay(deskPick.id);
+      return;
+    }
+    // An explicit destination opens the linked dialog, even if Calendar is hiding
+    // the same Desk selection. A refresh of that stay keeps its current tab.
+    if (view || deskPick?.id !== item.id) setDeskPick(null);
     setDeskView(view ?? (detail?.reservation.id === item.id ? deskView : "overview"));
     setDetail(next);
     return next;
@@ -847,7 +877,25 @@ const required = (message = "This field is required.") => (v: string | number | 
     return true;
   }
   async function cancelPo(order: PoOrder) { const reason = await dialogs.askPrompt({ title: "Cancel this purchase order?", submitText: "Cancel order", cancelText: "Keep order", variant: "danger", aside: () => <Side title="The order after this"><SideSlip title={`Order ${String(order.id).slice(0, 8)}`} sub="Will be cancelled" lines={(order.items ?? []).map(line => ({ label: String(line.name), value: `${line.quantity} ${line.unit ?? ""}` }))} /></Side>, label: "Reason", multiline: true, rows: 3, required: true, validation: required("Please enter a reason for cancelling.") }); if (!reason) return; const { ok, body } = await post(`/api/inventory/purchase-orders/${order.id}/cancel`, { version: order.version ?? 1, reason }); if (!ok) { notify(body.error ?? "Unable to cancel the purchase order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Purchase order cancelled."); await refreshReplenishment(); } // Roadmap Phase 8 — register a REAL asset the hotel owns (nothing is seeded).
-  async function viewGuestProfile(id: string) { const requestSection = sectionRef.current; const res = await fetchPublic(`/api/staff/guests/${id}`, { cache: "no-store" }); const body = await readResponse(res); if (!res.ok) { notify(body.error ?? "Unable to load guest profile.", body.outcome === "unknown" ? "warning" : "error"); return; } if (sectionRef.current !== requestSection) return; setGuestProfile(body.data); } // Manager oversight shortcut: leave the detail modal, jump to the Approvals
+  function closeGuestProfile() {
+    profileRequest.current++;
+    setGuestProfile(null);
+  }
+  async function viewGuestProfile(id: string) {
+    const requestSection = sectionRef.current;
+    const stay = stayRequest.current;
+    const request = ++profileRequest.current;
+    const res = await fetchPublic(`/api/staff/guests/${id}`, { cache: "no-store" });
+    const body = await readResponse(res);
+    if (request !== profileRequest.current || stay !== stayRequest.current || sectionRef.current !== requestSection) return;
+    // A merged guest can resolve to a different canonical profile ID.
+    if (!res.ok || !body.data?.guest?.id) {
+      notify(body.error ?? "Unable to load guest profile.", body.outcome === "unknown" ? "warning" : "error");
+      return;
+    }
+    setGuestProfile(body.data);
+  }
+  // Manager oversight shortcut: leave the detail modal, jump to the Approvals
   // queue with this reservation's reference pre-filled. The decision itself is
   // made in the existing review workflow — nothing here touches the reservation.
   function reviewReservationException(item: RecordItem) { setDetail(null); setSearchForSection("approvals", String(item.confirmation_number || item.id)); setSection("approvals"); } // QR scan outcome CTA: stay in the dashboard — jump to the section the code
@@ -859,7 +907,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       return;
     }
     if (destination === "arrivals" || destination === "departures") {
-      if (id) { void viewReservation({ id }); return; }
+      if (id) { void viewReservation({ id }, "overview"); return; }
       setRackEntry({ view: destination, tab: destination });
       setSection("reservations");
       return;
@@ -876,7 +924,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     const next = destinations[destination];
     if (allowedSections.includes(next)) setSection(next);
   }
-  function scanCta(action: string, reservationId?: string, roomNumber?: string) { setScanOpen(false); if (action === "check_in" && reservationId) { void viewReservation({ id: reservationId }); } else if (action === "room_tasks") { if (roomNumber) setSearchForSection("housekeeping_tasks", roomNumber); setSection("housekeeping_tasks"); } else if (action === "work_orders") { if (roomNumber) setSearchForSection("maintenance_orders", roomNumber); setSection("maintenance_orders"); } } async function closeReservation(status: "cancelled" | "no_show", group?: BookingGroup) {
+  function scanCta(action: string, reservationId?: string, roomNumber?: string) { setScanOpen(false); if (action === "check_in" && reservationId) { void viewReservation({ id: reservationId }, "overview"); } else if (action === "room_tasks") { if (roomNumber) setSearchForSection("housekeeping_tasks", roomNumber); setSection("housekeeping_tasks"); } else if (action === "work_orders") { if (roomNumber) setSearchForSection("maintenance_orders", roomNumber); setSection("maintenance_orders"); } } async function closeReservation(status: "cancelled" | "no_show", group?: BookingGroup) {
     if (!detail) return;
     const open = group ? cancellableRooms(group.rooms) : [];
     // Unpaid rooms booked together share one payment, so they are only cancelled together.
@@ -908,6 +956,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     const res = await fetchPublic(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...(group ? choose ? { rooms } : {} : { status }), reasonCode: selected.reasonCode, reason }) });
     const body = await readResponse(res);
     if (!res.ok) { notify(body.error ?? "Unable to update reservation.", body.outcome === "unknown" ? "warning" : "error"); return; }
+    setDeskPick(null);
     setDetail(null);
     notify(group ? choose ? `${roomCount(rooms.length)} cancelled.` : "The rooms that had not arrived are cancelled." : status === "cancelled" ? detail.group ? "Room cancelled. The other rooms stay booked." : "Reservation cancelled." : "Reservation marked as no-show.");
     bookingsChanged();
@@ -934,11 +983,13 @@ const required = (message = "This field is required.") => (v: string | number | 
     ...deskSnapshot, name: user.name || "", refresh: () => load(true), search: () => setCmdOpen(true),
     actions: {
       onCheckIn: item => void openArrival(item), onPayment: item => void collectPayment(item),
-      onCheckOut: item => void viewReservation(item, "checkout"), onOpenReservation: id => void viewReservation({ id }),
+      onCheckOut: item => void viewReservation(item, "checkout"), onOpenReservation: id => void viewReservation({ id }, "overview"),
       onAssignRoom: () => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); },
       onOpenTransportation: openTransportLeg,
     },
   } : undefined;
+  const inlineStay = !!deskPick && section === "reservations" && !bookingOversight;
+  const reservationPanel = detail && <ReservationDetailModal inline={inlineStay} justCreated={deskView === "created"} initialPayments={deskView !== "overview" && deskView !== "created"} justDeparted={deskView === "departed"} key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => { stayRequest.current++; setDetail(null); setDeskPick(null); }} checkIn={openArrival} closeReservation={closeReservation} openRoom={id => void viewReservation({ id }, "overview")} collectGroup={() => { setDeskView("payments"); void collectPayment(detail.reservation, detail.group ?? undefined); }} cancelGroup={() => void closeReservation("cancelled", detail.group ?? undefined)} collectPayment={item => { setDeskView("payments"); void collectPayment(item); }} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} stayTime={(reservation, kind) => setStayTimeOpen({ reservation, kind })} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={item => void viewReservation(item, "checkout")} recoverTurnover={recoverTurnover} canRecoverTurnover={user.role === "front_desk"} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { profileRequest.current++; if (!inlineStay) setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />;
   const overview = <Overview desk={desk} data={dashboard!} setSection={setSection} allowed={allowedSections} role={user.role} onScan={() => setScanOpen(true)} onOpenRack={(view, tab) => { setRackEntry({ view, tab }); setSection(view === "board" ? "room_rack" : "reservations"); }} onNewReservation={() => void createReservation()} onReport={() => setReportOpen(true)} />;
   return <div className={`app-shell${user.role === "front_desk" ? " front-desk-shell" : ""}${isHousekeeping ? " housekeeping-shell" : ""}`}>
     {menu && <button className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
@@ -1025,7 +1076,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       <ToastStack controller={toastController} />
       <div className={`workspace-body${section === "transportation" ? " transportation-body" : ""}`}>
         {["front_desk", "manager"].includes(user.role) && ["overview", "reservations", "room_rack", "approvals"].includes(section) &&
-          <PastCheckoutPanel role={user.role} refreshKey={todayVersion + rackRefreshVersion} onOpen={id => void viewReservation({ id })} />}
+          <PastCheckoutPanel role={user.role} refreshKey={todayVersion + rackRefreshVersion} onOpen={id => void viewReservation({ id }, "overview")} />}
         {section === "reconciliation" && financialAuthority && user.role !== "manager" && <CashExceptionsPanel />}
 
         {auditDestination===section&&<button type="button" className="btn btn-soft" onClick={()=>{setCommandFinance(true);setSection("hotel_operations");}}>Return to day close</button>}
@@ -1040,17 +1091,22 @@ const required = (message = "This field is required.") => (v: string | number | 
             } });
             setSection("reservations");
           } : undefined}
-          onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAi allowed={allowedSections} onOpen={place => commandNavigate(place)} /> : section === "staff_duty" ? <StaffDutyPanel onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; setSearchForSection(target, search ?? ""); setSection(target); }} /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? (request, draft) => escalateGuestRequest(request as unknown as RecordItem, draft) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" refreshKey={todayVersion} onNavigate={commandNavigate} onScan={() => setScanOpen(true)} onHandover={() => { if (allowedSections.includes("team_operations")) setSection("team_operations"); }} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} onMaintenance={() => commandNavigate("maintenance")} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} onNewReservation={operational ? createReservation : undefined} onViewRoom={item => { setRoomDetailActions([]); setRoomDetail(item); }} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id })} /> : loading || !ready && !loadError ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingHome userId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onReport={() => setReportOpen(true)} onHandOver={handOverTask} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} onOpenTasks={room => {
+          onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAi allowed={allowedSections} onOpen={place => commandNavigate(place)} /> : section === "staff_duty" ? <StaffDutyPanel onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; setSearchForSection(target, search ?? ""); setSection(target); }} /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? (request, draft) => escalateGuestRequest(request as unknown as RecordItem, draft) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" refreshKey={todayVersion} onNavigate={commandNavigate} onScan={() => setScanOpen(true)} onHandover={() => { if (allowedSections.includes("team_operations")) setSection("team_operations"); }} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} onMaintenance={() => commandNavigate("maintenance")} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} onNewReservation={operational ? createReservation : undefined} onViewRoom={item => { setRoomDetailActions([]); setRoomDetail(item); }} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id }, "overview")} /> : loading || !ready && !loadError ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingHome userId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onReport={() => setReportOpen(true)} onHandOver={handOverTask} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} onOpenTasks={room => {
           if (room !== undefined) setSearchForSection("housekeeping_tasks", room);
           setSection("housekeeping_tasks");
-        }} /> : user.role === "maintenance" ? <MaintenanceShift actorId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onOpenRepairs={() => setSection("maintenance_orders")} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} actorId={user.id} initialTab={commandFinance ? "audit" : undefined} onCash={allowedSections.includes("cash_shifts") ? () => {setAuditDestination("cash_shifts");setSection("cash_shifts");} : undefined} onFolios={allowedSections.includes("folios") ? () => {setAuditDestination("folios");setSection("folios");} : undefined} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }) : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} initialFilters={rackEntry?.filters}
+        }} /> : user.role === "maintenance" ? <MaintenanceShift actorId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onOpenRepairs={() => setSection("maintenance_orders")} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} actorId={user.id} initialTab={commandFinance ? "audit" : undefined} onCash={allowedSections.includes("cash_shifts") ? () => {setAuditDestination("cash_shifts");setSection("cash_shifts");} : undefined} onFolios={allowedSections.includes("folios") ? () => {setAuditDestination("folios");setSection("folios");} : undefined} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }, "overview") : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} initialFilters={rackEntry?.filters}
       onSwitchView={["front_desk", "manager"].includes(user.role) ? filters => {
         setRackEntry({ view: "board", tab: "all", filters });
         setBookingOversight(false);
         setSection(section === "room_rack" ? "reservations" : "room_rack");
       } : undefined}
-      onOpenReservation={id => void viewReservation({ id })}
-      refreshVersion={rackRefreshVersion + todayVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => setBookingOversight(true) : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
+      onOpenReservation={id => void viewReservation({ id }, "overview")}
+      desk={section === "reservations" ? {
+        selected: deskPick?.id, error: deskPick?.error, content: inlineStay ? reservationPanel : null,
+        suspended: !!(detail && !inlineStay || arrival || paymentTarget || booking || roomDetail || guestProfile || scanOpen),
+        select: id => void selectDeskStay(id),
+      } : undefined}
+      refreshVersion={rackRefreshVersion + todayVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => { void selectDeskStay(null); setBookingOversight(true); } : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
         onSave={saveApproval} openArrival={executeException} stale={approvalsStale} refresh={() => load(true)} /> : section === "cash_shifts" ? <CashShiftsWorkspace refreshError={cashRefreshError} ledger={user.role === "front_desk" ? cashDrawerLedger : ledger} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onOpen={openCashShift} onRefresh={() => { void load(true); void refreshShiftStatus(); }} onOpenHandovers={id => { setCashHandoverFocus(id); setSection("team_operations"); }} onCreateHandover={shift => { setCashHandoverFocus(undefined); setHandoverSource({ type: "cash_shift", id: String(shift.id), summary: "Drawer #" + String(shift.id).slice(0, 8) + " closed with recorded variance " + String(shift.variance ?? "0") + ". Concern: " }); setSection("team_operations"); }} onOpenReport={date => { setCashReportDate(date); setSection("reports"); }} /> : section === "folios" && user.role === "manager" ? <HavenFolios search={search} setSearch={setSearch} /> : section === "reconciliation" && user.role === "manager" ? <HavenCashReview search={search} setSearch={setSearch} /> : isAccountingSection(section) ? <AccountingView section={section} ledger={ledger} search={search} setSearch={setSearch} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} recordReconciliation={recordReconciliation} generateDocument={generateDocument} canAdjust={financialAuthority} canReconcile={canReconcilePaymentPeriods(user.role)} canIssueDocument={cashHandling} /> : section === "housekeeping_tasks" ? <HousekeepingQueuePanel onHandOver={async item => { const said = await handOverTask(item); if (said) notify(said); }} stale={queueStale} onRefresh={() => void load(true)} role={user.role} userId={user.id} items={filtered} allItems={items} search={search} setSearch={setSearch} housekeepingAction={operateHousekeeping} coordinate={coordinateHousekeeping} applySuggestion={applySuggestion} suggestions={suggestions} onViewMaintenance={item => allowedSections.includes("maintenance_orders") ? setSection("maintenance_orders") : openHousekeepingRoom(item, true)} onViewRoom={item => openHousekeepingRoom(item)} guestRequestOpen={user.role === "housekeeping" ? dashboard?.metrics?.departmentRequests ?? 0 : 0} blockedRooms={dashboard?.metrics?.outOfServiceRooms} onOpenGuestRequests={() => setSection("guest_requests")} onServiceOutcome={recordHousekeepingOutcome} onSetDnd={setHousekeepingDnd} /> : section === "reservations" && user.role === "manager" ? <ManagerReservationsPanel items={filtered} search={search} setSearch={setSearch} viewReservation={viewReservation} onReviewException={reviewReservationException} onScan={() => setScanOpen(true)} onOpenBookings={() => setBookingOversight(false)}
         onTellFrontDesk={allowedSections.includes("team_operations") ? (item, note) => {
           setCashHandoverFocus(undefined);
@@ -1078,7 +1134,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     </nav>}
     {settingsOpen && <SettingsDialog isOpen onClose={() => setSettingsOpen(false)} />}
     {reportOpen && <ReportProblemDialog role={user.role} start={user.role === "housekeeping" ? "place" : "room"} onClose={() => setReportOpen(false)} onSaved={place => { setReportOpen(false); notify(`Problem reported to Maintenance: ${place}.`); void load(true); }} />}
-    {roomDetail && <RoomDetailModal onViewGuest={id => { setRoomDetail(null); setRoomDetailActions([]); void viewGuestProfile(id); }} sheet={section === "room_rack" || section === "reservations" || section === "guests"} key={String(roomDetail.id)} room={roomDetail} role={user.role} onSendBack={user.role === "manager" ? room => { setRoomDetail(null); setRoomDetailActions([]); void sendRoomBack(room); } : undefined} initialTab={roomDetail.initial_tab === "maintenance" || roomDetail.initial_tab === "housekeeping" ? roomDetail.initial_tab : undefined} onClose={() => { setRoomDetail(null); setRoomDetailActions([]); }} actions={roomDetailActions.map((action) => ({ ...action, onSelect: () => { const run = action.onSelect; setRoomDetail(null); setRoomDetailActions([]); run(); } }))} onViewReservation={id => { setRoomDetail(null); setRoomDetailActions([]); void viewReservation({ id }); }} />}
+    {roomDetail && <RoomDetailModal onViewGuest={id => { setRoomDetail(null); setRoomDetailActions([]); void viewGuestProfile(id); }} sheet={section === "room_rack" || section === "reservations" || section === "guests"} key={String(roomDetail.id)} room={roomDetail} role={user.role} onSendBack={user.role === "manager" ? room => { setRoomDetail(null); setRoomDetailActions([]); void sendRoomBack(room); } : undefined} initialTab={roomDetail.initial_tab === "maintenance" || roomDetail.initial_tab === "housekeeping" ? roomDetail.initial_tab : undefined} onClose={() => { setRoomDetail(null); setRoomDetailActions([]); }} actions={roomDetailActions.map((action) => ({ ...action, onSelect: () => { const run = action.onSelect; setRoomDetail(null); setRoomDetailActions([]); run(); } }))} onViewReservation={id => { setRoomDetail(null); setRoomDetailActions([]); void viewReservation({ id }, "overview"); }} />}
     {paymentDetails && <PaymentRecordDialog item={paymentDetails} onClose={() => setPaymentDetails(null)} />}
     {scanOpen && <QrScannerModal onClose={() => setScanOpen(false)} onCta={scanCta} />}
     {roster && <RoomRosterPanel onClose={() => { setRoster(false); void load(true); }} />}
@@ -1087,8 +1143,8 @@ const required = (message = "This field is required.") => (v: string | number | 
           onClose={() => setDeskView("payments")} onRefresh={() => void refreshDeparture(detail.reservation)}
           onCollect={cashHandling ? () => void collectPayment(detail.reservation) : undefined}
           onConfirm={() => void checkOut(detail.reservation)} />
-      : <ReservationDetailModal sheet={section === "room_rack" || section === "reservations" || section === "guests"} justCreated={deskView === "created"} initialPayments={deskView !== "overview" && deskView !== "created"} justDeparted={deskView === "departed"} key={String(detail.reservation.id)} detail={detail} refresh={() => void viewReservation(detail.reservation)} close={() => setDetail(null)} checkIn={openArrival} closeReservation={closeReservation} openRoom={id => void viewReservation({ id })} collectGroup={() => { setDeskView("payments"); void collectPayment(detail.reservation, detail.group ?? undefined); }} cancelGroup={() => void closeReservation("cancelled", detail.group ?? undefined)} collectPayment={item => { setDeskView("payments"); void collectPayment(item); }} postCharge={postCharge} assignRoom={assignRoom} changeRoom={changeRoom} extendStay={extendStay} stayTime={(reservation, kind) => setStayTimeOpen({ reservation, kind })} updateGuest={updateGuest} routeRequest={routeRequest} checkOut={item => void viewReservation(item, "checkout")} recoverTurnover={recoverTurnover} canRecoverTurnover={user.role === "front_desk"} reverseCharge={reverseCharge} recordAdjustment={recordAdjustment} generateDocument={generateDocument} canFinancial={cashHandling} canManage={operational} canSetDnd={user.role === "front_desk"} canAdjust={financialAuthority} canIssueDocument={cashHandling} oversight={user.role === "manager" || user.role === "owner"} canViewTransportation={user.role === "front_desk" || user.role === "manager" || user.role === "owner"} onReviewException={reviewReservationException} viewGuestProfile={viewGuestProfile} onViewRoom={room => { setDetail(null); setRoomDetailActions([]); setRoomDetail(room); }} />)}
-    {guestProfile && <GuestProfileModal profile={guestProfile} onViewRoom={item => { setGuestProfile(null); setRoomDetailActions([]); setRoomDetail(item); }} role={user.role} close={() => setGuestProfile(null)} onViewReservation={id => { setGuestProfile(null); viewReservation({ id }); }} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
+      : !inlineStay && reservationPanel)}
+    {guestProfile && <GuestProfileModal profile={guestProfile} onViewRoom={item => { closeGuestProfile(); setRoomDetailActions([]); setRoomDetail(item); }} role={user.role} close={closeGuestProfile} onViewReservation={id => { closeGuestProfile(); void viewReservation({ id }, "overview"); }} refresh={() => { void viewGuestProfile(String(guestProfile.guest.id)); void load(true); }} />}
     {arrival && <FrontDeskArrivalDialog key={arrivalKey} justCreated={arrival.item.justCreated === true} reservationId={String(arrival.item.id)} guestName={String(arrival.item.guest_name ?? "Guest")} exceptionType={arrival.exceptionType} askForm={dialogs.askForm} resume={arrivalResume[arrivalKey] ?? null} onProgress={handleArrivalProgress} onClose={() => setArrival(null)} onCheckedIn={handleCheckedIn} />}
     {booking && <WalkInDialog hotelToday={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date())} initialSource={booking.source} initialGuest={booking.guest} onClose={() => setBooking(null)} onCreated={handleBookingCreated} onReviewBookings={() => { setBooking(null); setSection("reservations"); }} />}
     {stayTimeOpen && <StayTimeDialog reservation={stayTimeOpen.reservation} kind={stayTimeOpen.kind} onClose={() => setStayTimeOpen(null)} onDone={async message => { notify(message); bookingsChanged(); await viewReservation(stayTimeOpen.reservation); await load(true); }} />}

@@ -53,7 +53,7 @@
   background: var(--arr-panel, var(--modal-paper, #fff));
 }
 .haven-modal-portal.app-shell .dialog.reservation-detail-modal .modal-body .desk-activity .reservation-payment-history.rd-list:first-child { margin-top: 0; }
-.haven-modal-portal .desk-summary {
+:is(.haven-modal-portal,.stay-inline) .desk-summary {
   min-width: 0;
   align-self: start;
   background: var(--modal-paper, #fff);
@@ -68,35 +68,35 @@
   display: grid;
   gap: 5px;
   padding: 18px 20px;
-  background: radial-gradient(circle at 103% -30%, transparent 95px, #e7c68830 96px, transparent 97px 112px, #e7c68828 113px, transparent 114px), #102339;
+  background: #112c4b;
 }
-.haven-modal-portal .desk-balance > span {
+:is(.haven-modal-portal,.stay-inline) .desk-balance > span {
   display: flex;
   align-items: center;
   gap: 7px;
   color: #f3d498;
   font-weight: 600;
 }
-.haven-modal-portal .desk-balance > span[data-settled="true"] { color: #a8ebcf; }
-.haven-modal-portal .desk-summary .desk-balance > strong {
+:is(.haven-modal-portal,.stay-inline) .desk-balance > span[data-settled="true"] { color: #a8ebcf; }
+:is(.haven-modal-portal,.stay-inline) .desk-summary .desk-balance > strong {
   color: white;
   font-size: clamp(24px, 3vw, 31px);
   line-height: 1.25;
   letter-spacing: -.04em;
   overflow-wrap: anywhere;
 }
-.haven-modal-portal .desk-summary dl { display: grid; gap: 12px; margin: 0; padding: 18px 20px; }
-.haven-modal-portal .desk-summary dl > div, .desk-stay, .desk-document, .desk-outstanding {
+:is(.haven-modal-portal,.stay-inline) .desk-summary dl { display: grid; gap: 12px; margin: 0; padding: 18px 20px; }
+:is(.haven-modal-portal,.stay-inline) .desk-summary dl > div, .desk-stay, .desk-document, .desk-outstanding {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 12px;
 }
-.haven-modal-portal .desk-summary dt { color: var(--modal-muted, #526072); }
-.haven-modal-portal .desk-summary dd { margin: 0; font-weight: 650; color: var(--modal-ink, #14243a); }
+:is(.haven-modal-portal,.stay-inline) .desk-summary dt { color: var(--modal-muted, #526072); }
+:is(.haven-modal-portal,.stay-inline) .desk-summary dd { margin: 0; font-weight: 650; color: var(--modal-ink, #14243a); }
 .desk-baseline { margin: 0 20px; padding: 14px 0; color: var(--modal-muted, #526072); border-top: 1px dashed var(--modal-line, #cbd2da); font-size: 15px; }
-.haven-modal-portal .desk-summary > button.btn { margin: 0 16px 16px; width: calc(100% - 32px); min-height: 42px; }
+:is(.haven-modal-portal,.stay-inline) .desk-summary > button.btn { margin: 0 16px 16px; width: calc(100% - 32px); min-height: 42px; }
 .desk-departure, .desk-payment > fieldset, .desk-receipt { display: grid; gap: 18px; color: var(--modal-ink, #14243a); }
 .desk-stay, .desk-guidance p, .desk-payment p, .desk-receipt p {
   margin: 0;
@@ -268,7 +268,7 @@
   .desk-folio .desk-summary[data-expanded="false"] > :not(.desk-balance) { display: none; }
   .desk-folio .desk-balance { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px 6px 14px; }
   .desk-folio .desk-balance span { font-size: 13px; margin-right: auto; }
-  .haven-modal-portal .desk-folio .desk-summary .desk-balance strong { font-size: 20px; }
+  :is(.haven-modal-portal,.stay-inline) .desk-folio .desk-summary .desk-balance strong { font-size: 20px; }
   .desk-breakdown { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 9px; background: #ffffff14; color: white; cursor: pointer; }
   .desk-breakdown:focus-visible { outline: 2px solid white; }
 }
@@ -291,7 +291,7 @@
   .desk-entry-icon, .desk-folio .desk-balance span svg { display: none; }
   .desk-entry-detail { padding-left: 7px; }
   .desk-folio .desk-balance { padding-inline: 10px 5px; gap: 5px; }
-  .haven-modal-portal .desk-folio .desk-summary .desk-balance strong { font-size: 17px; }
+  :is(.haven-modal-portal,.stay-inline) .desk-folio .desk-summary .desk-balance strong { font-size: 17px; }
 }
 @media (max-height: 520px) {
   .desk-folio > .desk-summary { position: static; }

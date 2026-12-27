@@ -1,0 +1,163 @@
+/* The Desk and calendar share the current hotel day, not a second set of metrics. */
+.front-office-bookings .board-main { container: bookings / inline-size; }
+.app-shell .front-office-bookings .room-rack.data-panel {
+  background: transparent; border: 0; box-shadow: none; padding: 0; min-width: 0;
+}
+.front-office-bookings :is(.stay-pulse,.stay-flags summary,.stay-flags button,.stay-unassigned,.stay-unassigned button),
+.stay-lane h3 {
+  display: flex; align-items: center; gap: 8px;
+}
+.front-office-bookings .booking-tools:has(.stay-pulse) {
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"search filters" "pulse pulse" "range range" "advanced advanced" "queues queues" "active active";
+}
+.booking-tools .stay-pulse {grid-area:pulse;margin-top:9px}
+@container bookings (min-width:880px) {
+  .front-office-bookings .booking-tools:has(.stay-pulse) {
+    grid-template-columns:minmax(244px, min(30cqi, 385px)) auto minmax(0,1fr);
+    grid-template-areas:"search filters pulse" "range range range" "advanced advanced advanced" "queues queues queues" "active active active";
+  }
+  .booking-tools .stay-pulse {margin:0;gap:6px}
+  .booking-tools .booking-range:not(:empty) {margin-top:10px}
+}
+.stay-pulse { flex-wrap: wrap; color: var(--dt); font-size: 13px; }
+.stay-pulse button,.stay-unassigned button {
+  display: inline-flex; align-items: center; gap: 7px; cursor: pointer; padding: 6px 10px;
+  font: inherit; font-weight: 570; color: inherit; border: 1px solid var(--dl);
+  border-radius: 9px; background: var(--ds); min-height: 36px;
+}
+.stay-pulse button:first-child {color:var(--room-blue)}
+.stay-pulse .room-refresh { margin-left: auto; color: var(--dm); font-size: 12px; background: transparent; border-color: transparent; }
+.stay-pulse button:hover,.stay-unassigned button:hover {border-color:var(--info-fg,var(--dt))}
+.stay-pulse .stay-late {color:var(--danger-fg,var(--dt))}
+.booking-tools .booking-queues {display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.booking-queues [aria-label="Booking queue"],.rv-workspace [aria-label="Which stays"] {
+  --rail-border:var(--dl); --rail-ink:var(--dm); --rail-active:var(--dt);
+  width:100%; background:var(--ds2); padding:4px;
+}
+:is(.booking-queues,.rv-workspace) [role="group"]>button {
+  gap:7px; padding-inline:10px; min-height:39px; font-size:13px; font-weight:600;
+}
+:is(.booking-queues,.rv-workspace) [role="group"]>button b,.stay-lane h3 b,.stay-flags summary b {
+  font-size:12px; line-height:20px; min-width:21px; padding:0 6px;
+  border-radius:6px; text-align:center; background:var(--ds); font-weight:660;
+}
+/* A server response must not resize the selected button mid-slide. */
+.booking-queues [aria-label="Booking queue"] > button b {min-width:calc(3ch + 8px);padding-inline:4px;font-variant-numeric:tabular-nums}
+.booking-queues [aria-label="Booking queue"] > button b:empty {visibility:hidden}
+:is(.booking-queues,.rv-workspace) [role="group"]>span[aria-hidden=true] {background:#2358d5}
+:is(.booking-queues,.rv-workspace) [role="group"]>button[aria-pressed=true] {color:white}
+:is(.booking-queues,.rv-workspace) [role="group"]>button[aria-pressed=true] b {color:white;background:#ffffff30}
+:is(.booking-queues,.rv-workspace) [role="group"]>button[aria-pressed=false]:hover {color:var(--dt);background:var(--ds)}
+:is(.booking-queues,.rv-workspace) [role="group"]>button:focus-visible {outline:2px solid var(--dt);outline-offset:0}
+.stay-flags {
+  border:1px solid var(--dl);background:var(--ds);border-radius:12px;min-width:0;color:var(--dt);
+}
+.stay-flags summary {cursor:pointer;min-height:42px;padding:6px 14px;font-size:13px;font-weight:640}
+.stay-flags summary>svg {color:var(--room-amber)}
+.stay-flags summary b {background:color-mix(in srgb,var(--room-amber) 11%,var(--ds));color:var(--room-amber)}
+.stay-flags summary span {color:var(--dm);font-weight:500;font-size:12px}
+.stay-flags summary::after {content:"";margin:0 3px 4px auto;border:solid currentColor;border-width:0 1.5px 1.5px 0;width:7px;height:7px;transform:rotate(45deg)}
+.stay-flags[open] summary::after {transform:rotate(225deg);margin-bottom:0}
+.stay-flags>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));max-height:240px;overflow:auto}
+.booking-results .stay-flags button {padding:10px 14px;color:var(--dm);font-size:13px;min-width:0;overflow-wrap:anywhere;text-align:left;border-top:1px solid var(--dl)}
+.stay-flags button strong {font-weight:630;color:var(--dt)}
+.stay-flags button svg {margin-left:auto;flex:none}
+.stay-flags button:hover {background:var(--ds2)}
+.stay-results {min-width:0}
+.stay-split {display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);align-items:start;gap:16px}
+.stay-split:not(:has(.stay-inspector)) {grid-template-columns:minmax(0,1fr)}
+.stay-directory,.stay-inspector {min-width:0;container: inspector / inline-size}
+.stay-directory {border:1px solid var(--dl);background:var(--ds);border-radius:16px;overflow:hidden}
+.stay-scroll {max-height:clamp(460px,calc(100dvh - 340px),800px);overflow:auto;scrollbar-width:thin;scrollbar-color:var(--dl) transparent;overscroll-behavior:contain;padding:5px 9px 10px}
+.stay-lane {--lane:var(--room-blue)}
+.stay-lane[data-lane=departures],.stay-lane[data-lane=unresolved] {--lane:var(--room-amber)}
+.stay-lane[data-lane=staying] {--lane:var(--room-green)}
+.stay-lane[data-lane=closed] {--lane:var(--dm)}
+.room-rack .stay-lane h3 {
+  display:flex;align-items:center;gap:8px;color:var(--lane);padding:12px 10px;margin:0;
+  font:665 14px/1.4 var(--font-sans,system-ui);letter-spacing:-.015em;
+}
+.stay-lane h3 b {background:color-mix(in srgb,var(--lane) 9%,var(--ds))}
+.stay-lane h3::after {content:"";flex:1;height:1px;background:var(--dl);margin-left:4px}
+.stay-row {display:flex;align-items:center;border:1px solid transparent;border-radius:11px;gap:1px;padding-right:3px;color:var(--dt)}
+.stay-row:hover {background:var(--ds2)}
+.stay-row[data-picked=true] {background:color-mix(in srgb,var(--room-blue) 9%,var(--ds));border-color:color-mix(in srgb,var(--room-blue) 60%,var(--dl))}
+.booking-results .stay-select {flex:1;display:grid;grid-template-columns:68px minmax(0,1fr) minmax(0,26%);align-items:center;text-align:left;min-width:0;gap:7px;border-radius:10px;padding:10px 0 10px 10px;min-height:68px;overflow-wrap:anywhere}
+.stay-stamp {font-size:13px;font-weight:620}
+.stay-row[data-picked=true] .stay-stamp {color:var(--room-blue)}
+.stay-person strong {display:block;font-size:15px;line-height:1.32;font-weight:650;letter-spacing:-.025em}
+.stay-person small {display:block;font-size:13px;line-height:1.45;margin-top:3px;color:var(--dm)}
+.stay-cue {font-size:12px;font-weight:610;color:var(--dm);text-align:right;line-height:1.4}
+.stay-cue[data-tone=clear] {color:var(--room-green)}
+.stay-cue[data-tone=review] {color:var(--room-amber)}
+.stay-cue[data-tone=late] {color:var(--danger-fg,var(--room-amber))}
+.booking-results .stay-more {display:grid;place-items:center;min-width:32px;min-height:36px;color:var(--dm);border-radius:9px}
+.booking-results .stay-more:hover {color:var(--dt);background:var(--dl)}
+.booking-results .stay-back {display:none;color:var(--room-blue);gap:6px;align-items:center;min-height:42px;font-size:14px;font-weight:640}
+.stay-inspector {position:relative}
+.booking-results .stay-return {position:absolute;inset:8px auto auto 8px;z-index:2;display:inline-flex;align-items:center;gap:6px;scroll-margin-top:90px}
+.booking-results .stay-return:not(:focus) {width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.booking-results .stay-return:focus {padding:10px 14px;border-radius:9px;background:var(--ds);color:var(--room-blue);outline:3px solid currentColor}
+.stay-feedback {display:flex;gap:10px;align-items:center;justify-content:center;min-height:200px;background:var(--ds);border:1px solid var(--dl);border-radius:16px;color:var(--dm)}
+.stay-directory .table-pagination {flex-wrap:wrap;padding-inline:10px}
+@media(prefers-reduced-motion:no-preference) {
+  .stay-row {transition:background 150ms ease-out,border-color 150ms ease-out}
+}
+@container inspector (max-width:430px) {
+  .booking-results .stay-select {grid-template-columns:61px minmax(0,1fr) minmax(0,25%);gap:5px;padding-left:6px}
+  .stay-person strong {font-size:14px}
+  .stay-person small,.stay-stamp {font-size:12px}
+  .stay-scroll {padding-inline:5px}
+}
+@container inspector (max-width:365px) {
+  .booking-results .stay-select {grid-template-columns:62px minmax(0,1fr)}
+  .stay-cue {grid-column:2;text-align:left}
+}
+@container bookings (max-width:850px) {
+  .stay-split {grid-template-columns:minmax(0,1fr)}
+  .stay-split[data-focused=true] .stay-directory,.stay-split[data-focused=false] .stay-inspector {display:none}
+  .stay-scroll {max-height:none}
+  .booking-results .stay-back {display:inline-flex;margin-bottom:6px;scroll-margin-top:80px}
+  .booking-results .stay-return {display:none}
+  .stay-inline .stay-content {max-height:unset;overflow:visible}
+  .board-main:has(.stay-split[data-focused=true]) :is(.booking-tools,.stay-flags) {display:none}
+  .booking-results .stay-more {min-height:44px;min-width:36px}
+}
+.stay-unassigned {flex-wrap:wrap;padding:12px;background:var(--ds2);border-radius:12px;font-size:13px}
+.stay-unassigned strong {color:var(--room-amber)}
+.stay-unassigned span {color:var(--dm);font-weight:500}
+.stay-unassigned svg {transform:rotate(-90deg)}
+.front-office-bookings .room-rack .room-calendar-stay {--stay:var(--room-blue);border-radius:9px;align-items:center}
+.front-office-bookings .room-calendar-stay[data-stay=checked_in] {--stay:var(--room-green)}
+.front-office-bookings .room-calendar-stay[data-stay=checked_out] {--stay:var(--dm)}
+.front-office-bookings .room-calendar-stay[data-departing=true] {--stay:var(--room-amber)}
+.front-office-bookings .room-calendar-stay[data-stay=pending] {--stay:var(--room-amber)}
+.front-office-bookings .room-calendar-room {font-size:13px}
+.room-calendar [aria-label="Rooms on selected date"] {margin:0 14px 12px;max-width:calc(100% - 28px)}
+.room-calendar [aria-label="Rooms on selected date"] button {gap:7px;font-size:13px;min-height:36px}
+.room-calendar [aria-label="Rooms on selected date"] b {background:var(--ds2);color:var(--dt);padding:2px 6px;border-radius:6px;font-size:12px}
+.front-office-bookings .room-rack .room-calendar-table .room-calendar-room {gap:3px 6px;grid-template-columns:auto 1fr;align-items:baseline;padding:8px 10px}
+.front-office-bookings .room-calendar-room :is(span,small:last-child) {grid-column:1/-1}
+.front-office-bookings .room-rack .room-calendar-table :is(.room-calendar-track,.room-calendar-day) {min-height:55px}
+.front-office-bookings .room-calendar [aria-current=date],.front-office-bookings .room-rack .room-calendar-day.is-today {background:color-mix(in srgb,var(--room-blue) 6%,var(--ds))}
+.stay-calendar-key {display:flex;align-items:center;flex-wrap:wrap;gap:9px 18px;padding:14px 18px;background:var(--ds);border-top:1px solid var(--dl)}
+.stay-calendar-key span {display:flex;align-items:center;gap:6px;color:var(--room-amber);font-size:12px;font-weight:610}
+.stay-calendar-key span:first-child {color:var(--room-blue)}
+.stay-calendar-key span:nth-child(2) {color:var(--room-green)}
+.stay-calendar-key small {font-size:12px;color:var(--dm);margin-left:auto}
+@media(max-width:700px) {
+  .front-office-bookings .room-rack .room-calendar-table .room-calendar-room {grid-template-columns:auto}
+  .room-calendar [aria-label="Rooms on selected date"] {margin-inline:6px;max-width:calc(100% - 12px)}
+}
+@media(max-width:760px) {
+  .app-shell .front-office-bookings .page-header {display:flex!important;flex-direction:column;align-items:stretch!important;gap:10px;padding-inline:0!important}
+  .app-shell .front-office-bookings .page-header-content {flex:0 0 auto}
+  .app-shell .front-office-bookings .page-header-actions {display:flex!important;flex-wrap:wrap;gap:6px;width:100%;min-width:0}
+  .app-shell .front-office-bookings .page-header-actions [aria-label="Bookings view"] {flex:1 1 100%;width:100%;grid-column:1/-1}
+  .app-shell .front-office-bookings .page-header-actions .btn {flex:auto;width:auto;min-width:0;padding-inline:9px}
+  .stay-pulse {gap:6px}
+  .stay-pulse button {font-size:12px;padding-inline:8px}
+  .stay-pulse .room-refresh span,.stay-flags summary span {display:none}
+  .stay-pulse .room-refresh {min-width:38px;justify-content:center}
+}
