@@ -14,7 +14,7 @@
   margin: 20px 0 28px;
   background: #fff;
   border: 1px solid var(--search-line);
-  border-radius: 12px;
+  border-radius: 16px;
   overflow: hidden;
 }
 .exact-type-intro figure { position: relative; margin: 0; min-height: 246px; overflow: hidden; background: #ecebe7; }
@@ -32,7 +32,7 @@
 .exact-room-price > span, .exact-room-price strong span { font: 500 14px/1.5 var(--font-sans), sans-serif; color: var(--search-muted); letter-spacing: 0; }
 .exact-room-price > strong { display: block; margin-top: 4px; }
 .exact-room-price dl { margin: 14px 0; padding-top: 12px; border-top: 1px solid var(--search-line); }
-.exact-room-price dl > div { font-size: 13px; margin-top: 5px; }
+.exact-room-price dl > div { font-size: 14px; margin-top: 6px; }
 .exact-room-price dd { margin: 0; font-weight: 600; }
 .exact-room-results-heading { margin-bottom: 14px; }
 .exact-room-results-heading span { color: var(--search-muted); font-size: 14px; }
@@ -47,7 +47,7 @@
   padding: 20px clamp(18px, 2vw, 30px);
   background: white;
   border: 1px solid var(--search-line);
-  border-radius: 12px;
+  border-radius: 16px;
   scroll-margin-top: 96px;
 }
 .exact-room-heading h3 { font-size: 24px; }
@@ -63,9 +63,9 @@
 .exact-room-card details[open] svg { transform: rotate(180deg); }
 .exact-room-card details p { margin-top: 0; overflow-wrap: anywhere; }
 .exact-room-card.is-unavailable { color: #565f69; background: #f0f1ef; }
-.exact-book .btn { display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 12px; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: normal; text-align: center; }
-.exact-book .btn-accent { color: white; background: var(--search-ink); }
-.exact-book .btn-accent:hover { background: var(--search-pine); }
+.exact-book .btn { display: flex; width: 100%; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 12px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: normal; text-align: center; }
+.exact-room-card .exact-book .btn-accent { color: white; background: var(--search-pine); }
+.exact-book .btn-accent:hover { background: #113c34; }
 .exact-book .btn:disabled { color: #525a62; background: #e1e4e3; opacity: 1; cursor: not-allowed; }
 .exact-room-policy { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 16px; padding: 24px 0; border-top: 1px solid var(--search-line); margin-top: 28px; }
 .exact-room-policy svg { margin-top: 3px; }
@@ -82,19 +82,19 @@
   .exact-status { justify-self: end; }
 }
 @media (max-width: 640px) {
-  .exact-room-path { padding-block: 4px; }
+  .exact-room-path { padding-block: 8px 12px; gap: 4px; }
   .exact-type-intro { display: block; margin: 14px 0 20px; }
   .exact-type-intro figure { min-height: 0; aspect-ratio: 2.25; }
   .exact-type-info { margin-block: 14px; padding-inline: 16px; }
   .exact-type-info p { margin-top: 6px; }
   .exact-type-info .room-facts { gap: 6px 12px; }
-  .exact-type-info .room-facts span { font-size: 12px; }
-  .exact-type-info .room-amenities { display: none; }
+  .exact-type-info .room-facts span { font-size: 13px; }
+  .exact-type-info .room-amenities { grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:6px 12px; }
   .exact-room-price { display: block; margin: 0 16px; padding: 12px 0 16px; border-top: 1px solid var(--search-line); }
   .exact-room-price > strong { display: inline-block; margin: 0 8px 0 0; }
   .exact-room-price > span { display: block; }
   .exact-room-price dl { padding: 0; margin: 6px 0; border: 0; }
-  .exact-room-price > strong + small { display: inline; }
+  .exact-room-price > strong + small { display: block; }
   .exact-room-results-heading h2 { font-size: 23px; }
   .exact-room-results-heading { flex-wrap: wrap; gap: 5px 10px; }
   .exact-room-results-heading span { font-size: 13px; }

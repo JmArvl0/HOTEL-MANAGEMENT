@@ -30,6 +30,7 @@ import { BookedTogether } from "@/components/booking/booked-together";
 import { getBookingGroup, groupRoomPhotos } from "@/lib/booking-groups";
 import { roomCount, sumPesos } from "@/lib/group-booking";
 import { ReservationStay } from "@/components/booking/reservation-stay";
+import { roomPhotosFor } from "@/lib/room-images";
 
 export default async function ConfirmationPage({
   params,
@@ -48,7 +49,13 @@ export default async function ConfirmationPage({
   if (!reservation) notFound();
 
   // One payment covers every room booked together, so the page shows all of them.
-  const group = await getBookingGroup(reservation.booking_group_id, session.user.id);
+  const [group, catalogRoom] = await Promise.all([
+    getBookingGroup(reservation.booking_group_id, session.user.id),
+    supabase?.from("room_types").select("photo_urls").eq("name", reservation.room_type).eq("active", true).maybeSingle(),
+  ]);
+  const managedPhotos = Array.isArray(catalogRoom?.data?.photo_urls)
+    ? catalogRoom.data.photo_urls.map(String).filter((url: string) => url.trim())
+    : [];
   const allConfirmed = Boolean(group?.rooms.every(room => room.status === "confirmed"));
   const passPhotos = group && allConfirmed ? await groupRoomPhotos(group.rooms.map(room => room.roomType)) : null;
   const groupRooms = group ? roomCount(group.rooms.length) : null;
@@ -133,7 +140,7 @@ export default async function ConfirmationPage({
   const successful = fulfilled || completed;
   const needsAttention = paymentUnderReview || manualDepositPending || gatewayPending || terminal;
   const StatusIcon = needsAttention ? CircleAlert : successful ? CheckCircle2 : Clock3;
-  const title = confirmed ? groupRooms && allConfirmed ? `The lights are on for your ${groupRooms}` : "Your stay is confirmed"
+  const title = confirmed ? groupRooms && allConfirmed ? `Confirmed for ${groupRooms}` : "Your stay is confirmed"
     : reservation.status === "checked_in" ? "You’re checked in"
     : completed ? "Your stay is complete"
     : reservation.status === "no_show" ? "Reservation closed as a no-show"
@@ -152,13 +159,13 @@ export default async function ConfirmationPage({
       step={checkoutExpired ? "Checkout expired" : pending ? "Payment" : friendlyStatus(reservation.status)}
       breadcrumb={breadcrumb}
     >
-      <section className="booking-result" aria-labelledby="result-title">
+      <section className="booking-result gallery-confirmation" aria-labelledby="result-title">
         {receipt ? (
           <div className="result-verified">
             <header className="result-header" data-tone="success">
               <div>
                 <h1 id="result-title">{title}</h1>
-                <p role="status">We’ve received your {receipt.full ? "full payment" : "deposit"} of {formatPeso(receipt.amount)}{groupRooms && ` for ${groupRooms}`}. {allConfirmed && "All of them are confirmed."}</p>
+                <p role="status">{receipt.full ? "Full payment" : "Deposit"} received{groupRooms && !allConfirmed && ` for ${groupRooms}`}.{confirmed && " Keep your booking reference for check-in."}</p>
                 <p className="result-test">Xendit sandbox · Test mode · No real money</p>
               </div>
             </header>
@@ -205,13 +212,15 @@ export default async function ConfirmationPage({
           <RoomPasses rooms={group.rooms} photos={passPhotos} />
           <div className="room-passes-cancel"><CancelReservation id={reservation.id} status={reservation.status} group={group} /></div>
         </> : group && <BookedTogether group={group} currentId={reservation.id} note={confirmed
-          ? "Each room has its own arrival pass and bill. You can cancel one room and keep the others, or cancel all of them from the room page."
+          ? "Each room has its own pass and bill. Open a room to cancel it or the whole booking."
           : pending ? "One payment confirms all of these rooms." : undefined} />}
 
         <div className="result-layout" data-pass={confirmed || undefined}>
           <ReservationStay
             roomType={reservation.room_type}
             roomNumber={reservation.room_number}
+            photo={roomPhotosFor(managedPhotos, reservation.room_type, { localSamples: true })[0]}
+            illustrativePhoto={!managedPhotos.length}
             assignmentNote={reservation.room_number && ["pending", "confirmed"].includes(reservation.status) ? "Room selection · Final assignment at check-in" : undefined}
             checkIn={reservation.check_in}
             checkOut={reservation.check_out}
@@ -238,6 +247,14 @@ export default async function ConfirmationPage({
             )}
             <dl>
               <div>
+                <dt>Payment status</dt>
+                <dd>{paymentUnderReview ? "Under review" : manualDepositPending ? "Awaiting Front Desk review" : friendlyStatus(reservation.invoice?.status ?? reservation.payment_status)}</dd>
+              </div>
+              {pending && <div>
+                <dt>Reservation status</dt>
+                <dd>{friendlyStatus(reservation.status)}</dd>
+              </div>}
+              <div>
                 <dt>Folio total</dt>
                 <dd>{formatPeso(finance.total)}</dd>
               </div>
@@ -263,16 +280,11 @@ export default async function ConfirmationPage({
                 <dd>{formatPeso(refund.eligible_amount)} · {refund.status === "processed" ? "Processed" : refund.status === "failed" ? "Needs review" : "Refund in process"}</dd>
               </div>)}
               <div className="result-balance">
-                <dt>Remaining balance</dt>
+                <dt>
+                  Remaining balance
+                  {!terminal && !pending && finance.balance > 0 && <small>Due {policy.remainingBalanceDue.toLowerCase()}</small>}
+                </dt>
                 <dd>{formatPeso(finance.balance)}</dd>
-              </div>
-              <div>
-                <dt>Reservation status</dt>
-                <dd>{friendlyStatus(reservation.status)}</dd>
-              </div>
-              <div>
-                <dt>Payment status</dt>
-                <dd>{paymentUnderReview ? "Under review" : manualDepositPending ? "Awaiting Front Desk review" : friendlyStatus(reservation.invoice?.status ?? reservation.payment_status)}</dd>
               </div>
               {xendit && depositPayment && <div><dt>{depositPayment.status === "paid" ? "Transaction reference" : "Payment reference"}</dt><dd>{depositPayment.reference}</dd></div>}
               {depositPayment?.proof_original_name && (
@@ -287,8 +299,7 @@ export default async function ConfirmationPage({
                 </div>
               )}
             </dl>
-            {!terminal && !pending && finance.balance > 0 && <p>Balance due · {policy.remainingBalanceDue}</p>}
-            <p>Rates include VAT. Your receipt and folio show the VAT and service charge separately.</p>
+            <p>VAT included. See your folio for VAT and service charges.</p>
           </section>
 
           <div className="result-extras">

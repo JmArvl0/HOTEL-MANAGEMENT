@@ -50,7 +50,7 @@ export function EmailCodeStep({ code, onConfirm, onResend, onBack, card = true, 
   const canResend = Date.parse(code.resendAvailableAt) <= now;
   return <form className={`${card ? "booking-form-card " : ""}booking-email-code`} onSubmit={submit} noValidate>
     <h1 ref={heading} tabIndex={-1}>{title}</h1>
-    <p>{intro ?? <>We sent a 6-digit code to <strong>{code.email}</strong>. Your room isn’t held until you enter it.</>}</p>
+    <p>{intro ?? <>We sent a code to <strong>{code.email}</strong>. Verify it to hold your stay.</>}</p>
     <label htmlFor="booking-email-code">6-digit code</label>
     <input ref={input} id="booking-email-code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" required
       value={value} onChange={event => change(event.target.value.replace(/\D/g, "").slice(0, 6))}

@@ -1189,10 +1189,11 @@ and confirmation. Account pages show the chosen room and stay; saved registratio
 mobile prefills details. Shared phone input has SVG flags, country/code search,
 default PH+63 and PH local/international normalization (eight country choices).
 
-Public room search, the signed-in Find a Room page, and exact-room selection
-show the searched dates and guest count in a disclosure above results. The
-editor submits the same search intent. Priced room cards lead with the
-estimated stay total, then the nightly rate and estimated deposit.
+Public room search and the signed-in Find a Room page use the same Gallery.
+The featured type shows photos, capacity, the stay estimate, nightly rate
+and estimated deposit. Selecting a thumbnail or comparing two types reads
+the current results without placing a hold. The exact-room picker keeps the
+dates and guest count editable. Multiple rooms can be selected by floor.
 
 Exact-room selection groups the room type photo and rates above individual
 room numbers. Guests can inspect each room's amenities and return to the room
@@ -1200,7 +1201,7 @@ types with the searched stay intact. The visitor details page keeps the selected
 room and stay in the sign-in return link. Its summary shows the stay total,
 estimated deposit and remaining balance.
 
-Public search adds a night count and a persistent Edit stay action. Undated
+Public search adds a night count and an editable stay above results. Undated
 browsing starts with blank dates and offers Add dates. Guests can sort the
 displayed room types by price or capacity without another availability lookup.
 The default is lowest estimated stay total first, or lowest starting nightly
@@ -1291,8 +1292,9 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    photo chain; no second catalog), base rates only, "Choose dates" on every card — never a
    fabricated count; **Featured Stay card** (`?roomType=<name>`; room-type *name* is the stable
    identifier used across reservations/booking) → *focused room mode* — the type is sorted first,
-   ringed + text-chipped ("Selected from homepage") and scrolled into view
-   (`components/booking/room-focus.tsx`, reduced-motion aware), never auto-selected. Dates chosen
+   featured with "Selected from homepage" and scrolled into view
+   (`components/booking/room-focus.tsx`, reduced-motion aware). The guest still
+   chooses a numbered room before proceeding to details. Dates chosen
    in the landing hero ride along on featured links through the kept stay
    (`components/landing/booking-intent.tsx`, `lib/public-stay.ts`). Invalid dates/guests fall back to browse with the
    zod issue as a notice; unknown/unpublished `roomType` is dropped with a notice. Signed-in
@@ -1324,7 +1326,7 @@ Confirmation**, wired through search-params → a server-issued **hold token** �
    (`components/booking/booking-page-frame.tsx` + `BackButton`) that pushes deterministically to
    the previous breadcrumb step (never `router.back()`), labelled "Back to <step>".
    The booking card beside the form shows the typed name, arrival time, breakfast, ride and the page's own estimate; it calculates no new price.
-4. **Review** (`/booking/review/[token]`) — a timeline of what the guest pays and does (deposit today, arrival, remaining balance, check-out), with the hold countdown, the held price details and any transportation request with fare pending. Each Change link opens Guest details at that answer.
+4. **Review** (`/booking/review/[token]`) — the hold countdown, guest and ride details, payment schedule and held stay summary. Narrow screens show the amount due today and expand the breakdown on request. Edit links open Guest details at the corresponding answer.
 5. **Payment link** (`/booking/payment/[token]`) — Xendit sandbox GCash or Maya with deposit and full-payment options (§7.2.2). The summary and wallet action show the selected amount. New ride requests carry no checkout price.
 6. **Confirmation** (`/booking/confirmation/[id]`) — shows a copyable reference, stay times from the saved operational policy and actual folio amounts. The pending-payment watcher refreshes the page on settlement or review changes. During review, the guest sees guidance to avoid a second payment and the retry controls are hidden. It reads the filed ride and links to the reservation's transportation page. If filing failed, the guest can arrange the ride from that page.
 
@@ -2494,8 +2496,11 @@ remain intact; other database errors still surface. See
 `docs/qa/guest-management-load-fix-2026-11-06.md` for verification limits.
 
 **Front Office workflow (2026-11-23, local).** Walk-in, phone and future Front Desk
-bookings share a guest picker, dated availability and priced review. Front Desk can
-start a new stay from a guest profile. The create RPC locks the quote and inventory,
+bookings share the Compare dialog. Staff can search for a guest while comparing
+dated room quotes, inspect room details and review before creation. Editing guest
+details preserves the current quote. Changing profiles clears stay-specific
+contact overrides. Front Desk can start a new stay from a guest profile.
+The create RPC locks the quote and inventory,
 uses a selected guest ID, snapshots the phone for this stay, and returns the original
 result for an unchanged actor-bound retry. A separate read can recover a completed
 request before another submission. In the staff dialog, **Check booking status**

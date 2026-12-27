@@ -84,25 +84,19 @@ describe("ReviewGuestCard", () => {
 describe("ReviewTimeline", () => {
   const plan = { deposit: 2670, depositLabel: "30%", remaining: 6230, remainingDue: "At hotel / check-in according to hotel policy", total: 8900, email: "johnmichael24@gmail.com",
     checkIn: "2026-09-16", checkOut: "2026-09-17", checkInFrom: "3:00 PM", checkOutBy: "12:00 PM", nights: 1, expectedArrival: "17:00", validIdRequired: true, payHref: "/booking/payment/token" };
-  const steps = () => screen.getAllByRole("listitem").map(item => item.textContent);
-  it("shows what to pay and do, in order, with the amounts it is given", () => {
-    render(<ReviewTimeline {...plan} pickupTime="16:00" />);
-    const [today, arrive, pay, leave] = steps();
-    expect(today).toContain("Pay ₱2,670 to keep your booking");
-    expect(today).toContain("30% of your stay total");
-    expect(screen.getByRole("link", { name: "Pay ₱2,670" }).getAttribute("href")).toBe("/booking/payment/token");
-    expect(arrive).toContain("Wed, Sep 16 5:00 PM");
-    expect(arrive).toContain("Bring a valid government-issued ID.");
-    expect(arrive).toContain("picked up at 4:00 PM");
-    expect(pay).toContain("Pay the other ₱6,230");
-    expect(leave).toContain("1 night, ₱8,900 in total.");
+  it("separates the deposit, remaining amount, arrival and departure from the payment action", () => {
+    render(<ReviewTimeline {...plan} />);
+    expect(screen.getByText("Today · Deposit (30%)").nextElementSibling?.textContent).toBe("₱2,670");
+    expect(screen.getByText(plan.remainingDue).nextElementSibling?.textContent).toBe("₱6,230");
+    expect(screen.getByText(/Check in Wed, Sep 16 from 3:00 PM/).textContent).toContain("Check out Thu, Sep 17 by 12:00 PM");
+    expect(screen.getByText("Bring a valid government-issued ID.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Continue to payment" }).getAttribute("href")).toBe(plan.payHref);
   });
-  it("leaves out what does not apply", () => {
-    render(<ReviewTimeline {...plan} remaining={0} expectedArrival={null} validIdRequired={false} depositLabel="₱2,000" />);
-    expect(steps()).toHaveLength(3);
-    expect(steps()[0]).not.toContain("of your stay total");
-    expect(steps()[1]).toContain("Time to confirm");
-    expect(steps()[1]).not.toContain("ID");
+  it("omits the balance and ID reminder when not applicable", () => {
+    render(<ReviewTimeline {...plan} remaining={0} validIdRequired={false} depositLabel="₱2,000" />);
+    expect(screen.getByText("Today · Full payment")).toBeTruthy();
+    expect(screen.queryByText(plan.remainingDue)).toBeNull();
+    expect(screen.queryByText(/government-issued ID/)).toBeNull();
   });
 });
 
@@ -140,7 +134,7 @@ describe("ReviewStayCard passthrough", () => {
       />,
     );
     expect(container.querySelector(".review-stay-photo img")?.getAttribute("src")).toBe(
-      roomPhotosFor([], "Ocean Suite")[0],
+      roomPhotosFor([], "Ocean Suite", { localSamples: true })[0],
     );
     expect(container.querySelector(".review-stay-photo--fallback")).toBeNull();
   });

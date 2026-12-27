@@ -17,7 +17,7 @@ export function LeaveBookingDialog({ roomType, checkIn, checkOut, holdExpiresAt,
     return () => window.clearInterval(timer);
   }, [holdExpiresAt]);
   const left = holdExpiresAt ? Math.max(0, Math.ceil((Date.parse(holdExpiresAt) - now) / 1000)) : 0;
-  return <Modal isOpen portal size="sm" title="Leave without saving?" onClose={onStay} initialFocusRef={keep}
+  return <Modal isOpen portal size="sm" className="guest-leave-dialog" title="Leave without saving?" onClose={onStay} initialFocusRef={keep}
     footer={<>
       <button type="button" className="btn btn-soft" onClick={onLeave}>Leave anyway</button>
       <button ref={keep} type="button" className="btn btn-accent" onClick={onStay}>Keep editing</button>

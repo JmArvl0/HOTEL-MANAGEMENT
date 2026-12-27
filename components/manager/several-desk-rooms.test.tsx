@@ -43,7 +43,6 @@ it("books several rooms in one request and recovers a lost answer without bookin
   vi.stubGlobal("fetch", request);
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
   render(<WalkInDialog hotelToday="2026-12-20" initialGuest={{ id: "g1", name: "Maria Santos", email: "maria@example.invalid", phone: "+639171234567" }} onClose={vi.fn()} onCreated={onCreated} />);
-  click("Continue");
   await screen.findByRole("radio", { name: /Deluxe King/ });
   click("Book several rooms together");
   const count = async (type: string, number: string) => fireEvent.click(within(await screen.findByRole("group", { name: `${type}, number of rooms` })).getByRole("button", { name: number }));

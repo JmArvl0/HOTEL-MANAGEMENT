@@ -80,7 +80,7 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
   return <section className="xendit-checkout" aria-label="Reservation payment">
       <header className="xendit-checkout-heading">
         <h2 id="xendit-payment-heading">{canChooseAmount ? "Choose an amount" : "Payment details"}</h2>
-        <span className="xendit-test-label">Test mode</span>
+        <span className="xendit-test-label"><FlaskConical size={16} aria-hidden="true" />Test mode — no real money</span>
       </header>
       {canChooseAmount ? (
         <fieldset className="xendit-method-group xendit-amount-group" aria-labelledby="xendit-payment-heading" disabled={busy}>
@@ -116,13 +116,22 @@ export function XenditCheckout({ holdToken, amount, retry = false }: { holdToken
           </label>
         </div>
       </fieldset>
-      <p className="xendit-method-explanation">You’ll open Xendit to approve your {wallet} payment.{retry && " An existing checkout keeps its original wallet."}</p>
-      <p className="xendit-sandbox-note"><FlaskConical size={16} aria-hidden="true" /><span>Test mode — no real money will be charged.</span></p>
+      <p className="xendit-method-explanation">
+        <LockKeyhole size={16} aria-hidden="true" />
+        <span>{retry
+          ? "Approve on Xendit. An existing checkout keeps its original wallet."
+          : `Approve your ${wallet} payment on Xendit.`}</span>
+      </p>
       <button className="btn btn-accent xendit-proceed" type="button" disabled={busy} aria-busy={busy} onClick={() => void checkout()}>
         <span aria-live="polite" aria-atomic="true">{busy ? "Opening checkout…" : retry ? "Retry payment" : payment ? `Pay ${formatPeso(due)} with ${wallet}` : `Continue with ${wallet}`}</span><ArrowRight size={17} aria-hidden="true" />
       </button>
-      <p className="xendit-secure-note"><LockKeyhole size={13} aria-hidden="true" />Secure checkout by Xendit</p>
     {notice && <p className="xendit-checkout-notice" role="status">{notice}</p>}
-    {error && <><HavenErrorAlert title="Payment needs attention" body={error} variant="customer" /><p className="xendit-checkout-notice">Check your reservation status before making another payment. Use the payment button above to reopen or check the existing attempt. A room hold ends at its payment deadline; if it has expired, check availability again. <Link href="/account/help">Contact Front Desk</Link> or <Link href="/account">return to My Stay</Link>.</p></>}
+    {error && <>
+      <HavenErrorAlert title="Payment needs attention" body={error} variant="customer" />
+      <p className="xendit-checkout-notice">
+        Check your reservation status before making another payment. If the hold expired, check availability again.
+        {" "}<Link href="/account">Go to My Stay</Link> or <Link href="/account/help">contact Front Desk</Link>.
+      </p>
+    </>}
   </section>;
 }

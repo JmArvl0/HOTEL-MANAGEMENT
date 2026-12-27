@@ -1,9 +1,10 @@
 .promo-code {
-  --promo-ink: var(--entry-ink, var(--cp-text, var(--ink)));
-  --promo-muted: var(--entry-muted, var(--cp-muted, var(--muted)));
-  --promo-line: var(--entry-line, var(--cp-line, var(--line)));
-  --promo-green: var(--entry-pine, var(--cp-green, #047857));
-  margin: 18px 0;
+  --promo-ink: var(--gallery-ink, var(--cp-text, var(--ink)));
+  --promo-muted: var(--gallery-muted, var(--cp-muted, var(--muted)));
+  --promo-line: var(--gallery-line, var(--cp-line, var(--line)));
+  --promo-green: var(--gallery-accent, var(--cp-green, #154f42));
+  border-bottom: 1px solid var(--promo-line);
+  padding-bottom: 12px;
   color: var(--promo-ink);
   font-size: 14px;
 }
@@ -14,18 +15,18 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 0 14px;
-  border: 1px dashed color-mix(in srgb, var(--promo-ink) 32%, transparent);
-  border-radius: 8px;
+  padding: 0;
+  border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 570;
   cursor: pointer;
 }
 .promo-code-toggle svg:last-child { margin-left: auto; }
 .promo-code-toggle svg:first-child, .promo-code-applied > svg { flex: none; color: var(--promo-green); }
-.promo-code-toggle:hover { border-color: var(--promo-green); }
+.promo-code-toggle:hover { color: var(--promo-green); }
 .promo-code-entry label { display: block; margin-bottom: 7px; font-weight: 600; }
 .promo-code-entry label small { margin-left: 4px; color: var(--promo-muted); font-size: 13px; font-weight: 400; }
 .promo-code-entry > div { display: flex; gap: 8px; }
@@ -36,7 +37,7 @@
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--promo-ink) 30%, transparent);
   border-radius: 8px;
-  background: transparent;
+  background: var(--gallery-surface, var(--cp-panel, white));
   color: inherit;
   font-size: 16px;
   letter-spacing: .04em;

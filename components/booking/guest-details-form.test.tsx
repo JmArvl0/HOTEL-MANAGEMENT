@@ -216,7 +216,7 @@ describe("the booking card fills in while the guest types", () => {
 
   it("shows the name, arrival time and ride as they are answered", () => {
     renderForm({ summary, defaults: {}, checkInFrom: "3:00 PM" });
-    expect(card().textContent).toContain("Your name goes here");
+    expect(card().textContent).not.toContain("Your name goes here");
     expect(card().textContent).toContain("Time to confirm");
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Lucia" } });
     fireEvent.change(screen.getByLabelText("Last name"), { target: { value: "Santos" } });

@@ -1,5 +1,4 @@
 import { getServerSession } from "next-auth";
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { BookingPageFrame } from "@/components/booking/booking-page-frame";
@@ -60,7 +59,7 @@ export default async function SeveralRoomsDetailsPage({ searchParams }: { search
   const summary = groupListText(rooms.map(room => room.roomType));
   return <BookingPageFrame session={session} signInHref={signInPath}
     breadcrumb={[{ label: "Your rooms", href: choosePath }, { label: "Guest details", current: true }]}>
-    <section id="guest-details" className="booking-stage customer-booking-stage-inner bk-focus bk-form">
+    <section id="guest-details" className="booking-stage customer-booking-stage-inner gallery-details">
       <GuestDetailsForm key={draftScope} draftScope={draftScope} draftExpiresAt={session?.sessionExpiresAt} verifyEmail={!session}
         holdToken={held?.[0].token} holdExpiresAt={held?.[0].expires_at} roomType={summary} checkIn={stay.checkIn} checkOut={stay.checkOut}
         guests={rooms.reduce((sum, room) => sum + room.guests, 0)} checkInFrom={displayTime(policy.checkInTime)} {...form}
@@ -68,10 +67,9 @@ export default async function SeveralRoomsDetailsPage({ searchParams }: { search
         initialPromo={sameRooms ? promo : null} recheckPromo={sameRooms ? undefined : promo?.code}
         intro={<>
           <h1>Who is staying?</h1>
-          <p>{session ? `These details cover all ${roomCount(rooms.length)}. ${held ? `Your rooms are held until ${clockTime.format(new Date(held[0].expires_at))}. Select Review booking to save your changes.` : "Select Review booking to hold them."}`
-            : `These details cover all ${roomCount(rooms.length)}. Book without an account. We’ll send a verification code to your email.`}</p>
-          <a href="#stay-summary" className="guest-stay-jump"><span>{summary}</span>{" "}<span>View stay <ArrowDown size={15} aria-hidden="true" /></span></a>
+          <p>One contact for all {roomCount(rooms.length)}. {held ? `Rooms held until ${clockTime.format(new Date(held[0].expires_at))}. Review your booking to save changes.` : !session && "We’ll email you a verification code."}</p>
         </>}
+        changeStayHref={choosePath}
         group={{
           rooms,
           promoPosition: promoRoom?.group_position ?? undefined,
@@ -82,7 +80,6 @@ export default async function SeveralRoomsDetailsPage({ searchParams }: { search
               total: totals[index], deposit: quote.deposits[index],
               lines: roomBreakfast(type, room) > 0 ? [{ label: "Breakfast", amount: roomBreakfast(type, room) }] : [],
             })),
-            footnote: <a className="guest-stay-jump" href="#guest-details">Back to guest details <ArrowUp size={15} aria-hidden="true" /></a>,
           },
         }}
       />

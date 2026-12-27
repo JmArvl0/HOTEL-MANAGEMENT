@@ -1,6 +1,6 @@
 .booking-result .result-verified {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(330px, 35%);
+  grid-template-columns: var(--result-columns, minmax(0, 1fr) minmax(330px, 35%));
   grid-template-areas: "heading receipt" "actions receipt";
   gap: 20px var(--result-gap);
   margin-bottom: var(--result-gap);
@@ -16,10 +16,18 @@
   margin: 0;
 }
 .booking-result .result-verified .result-test {
+  display: inline-block;
   margin: 10px 0 0;
-  color: var(--cp-muted);
-  font-size: 13px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  color: color-mix(in srgb, var(--st-warn-fg, #72400c) 80%, var(--cp-text, #192d36));
+  background: var(--st-warn-bg, #fff2cf);
+  font-size: 14px;
 }
+.gallery-confirmation .verified-receipt { background: #102339; }
+.gallery-confirmation .receipt-paper { background: var(--cp-panel); font-size: 14px; }
+.gallery-confirmation .receipt-roll::after { content: none; }
+.gallery-confirmation .receipt-amount { font-size: clamp(21px, 8cqi, 34px); }
 .verified-receipt {
   grid-area: receipt;
   container: receipt / inline-size;

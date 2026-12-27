@@ -67,7 +67,7 @@ export default async function FindRoomPage({ searchParams }: { searchParams: Pro
   const formInitial = availability
     ? { ...availability, roomType: focusRoomType }
     : { checkIn: correction?.checkIn, checkOut: correction?.checkOut, guests: Math.min(99, Math.max(1, Math.trunc(Number(raw.guests)) || 2)), roomType: focusRoomType };
-  return <><section className="customer-page-title"><p className="eyebrow">Reserve your stay</p><h1>Find a Room</h1><p>{availability ? "Live availability from Haven's room inventory." : "Browse Haven's room types, then choose your dates to see live availability."}</p></section>
+  return <><section className="customer-page-title"><h1>Find a Room</h1></section>
   {focusNotice && <BookingNoticeToast text={focusNotice} />}
   <StaySearchPanel className="portal-stay-search" action={FIND_ROOM_PATH} initial={formInitial} maxGuests={maxGuests} searched={availability} timeZone={timeZone} validation={validation}/>
   {focusRoomType && <RoomFocus roomType={focusRoomType} searchKey={JSON.stringify(raw)}/>}

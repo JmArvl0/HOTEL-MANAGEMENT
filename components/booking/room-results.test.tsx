@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatPeso } from "@/lib/format";
 import { RoomResults } from "./room-results";
+import { CHOOSE_DATES_EVENT } from "./availability-guide";
 
 const base = {
   id: "deluxe-king",
@@ -35,7 +36,10 @@ beforeEach(() => {
 afterEach(cleanup);
 
 const stay = { checkIn: "2027-01-04", checkOut: "2027-01-06", guests: 2 };
-const order = () => screen.getAllByRole("article").map(card => card.dataset.roomType);
+const order = () => {
+  const buttons = Array.from(document.querySelectorAll<HTMLElement>("[data-choice]"));
+  return buttons.length ? buttons.map(el => el.dataset.choice) : [screen.getByRole("article").dataset.roomType];
+};
 
 describe("stay rules in search results", () => {
   it("keeps a blocked room visible, says why, and offers the longer stay", () => {
@@ -53,7 +57,8 @@ describe("stay rules in search results", () => {
   it("says sold out, not the rule, when no room is free", () => {
     render(<RoomResults rooms={[{ ...priced(0), stayBlock: { reason: "STAY_CLOSED_TO_ARRIVAL", date: "2026-12-24" } }, { ...priced(2), id: "free", name: "Free" }]} stay={stay} hrefFor={() => "/booking/rooms/x"} />);
     expect(screen.queryByText(/No check-in/)).toBeNull();
-    expect(screen.getByText("Unavailable")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Deluxe King.*Unavailable/ }));
+    expect(screen.getByRole("article").textContent).toContain("Unavailable");
     expect(screen.getByText("No Deluxe King is free for Jan 4 to 6.")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Try other dates/ })).toBeTruthy();
   });
@@ -81,16 +86,41 @@ describe("room order and filter", () => {
     }
     expect(screen.getAllByRole("link", { name: /Choose this type/ })[0].getAttribute("href")).toBe("/booking/rooms/Suite?checkIn=2027-01-04&checkOut=2027-01-06&guests=2");
   });
+  it("switches a single gallery without losing the stay or sending a sold-out guest to booking", () => {
+    render(<RoomResults rooms={rooms} stay={stay} hrefFor={name => `/rooms/${name}?guests=2`} severalRoomsHref="/several" />);
+    const suite = screen.getByRole("button", { name: /Suite/ });
+    fireEvent.click(suite);
+    expect(suite.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Choose this type" }).getAttribute("href")).toBe("/rooms/Suite?guests=2");
+    expect(screen.getByRole("link", { name: /Book several/ }).getAttribute("href")).toBe("/several");
+    fireEvent.click(screen.getByRole("button", { name: /Sold out/ }));
+    expect(screen.queryByRole("link", { name: "Choose this type" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
+    expect(screen.queryByRole("link", { name: /Book this room/ })).toBeNull();
+  });
   it("filters by bed", () => {
     render(<RoomResults rooms={rooms} stay={stay} hrefFor={() => "/x"} />);
     fireEvent.change(screen.getByLabelText("Bed type"), { target: { value: "Twin" } });
     expect(order()).toEqual(["Twin"]);
     expect(screen.getByText("1 of 4 room types shown")).toBeTruthy();
   });
+  it("opens the date editor from an undated room detail, closing the dialog", () => {
+    render(<RoomResults rooms={[browse]} hrefFor={() => "#book-form"} />);
+    let opened = false;
+    window.addEventListener(CHOOSE_DATES_EVENT, () => { opened = true; }, { once: true });
+    fireEvent.click(screen.getByRole("button", { name: "View details" }));
+    fireEvent.click(screen.getByRole("link", { name: "Choose your dates" }));
+    expect(opened).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("puts the room the guest came for first", () => {
     render(<RoomResults rooms={rooms} stay={stay} focusRoomType="Suite" hrefFor={() => "/x"} />);
     expect(order()[0]).toBe("Suite");
     expect(screen.getByText("Selected from homepage")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Sort rooms by"), { target: { value: "lowest" } });
+    expect(order()[0]).toBe("Twin");
   });
 });
 
@@ -99,8 +129,10 @@ describe("what the price buys", () => {
   const king = { ...browse, amenities: ["City view", "Wi-Fi", "Bathtub"] };
   it("explains each step up from the next cheaper room that is free", () => {
     render(<RoomResults rooms={[king, twin]} hrefFor={() => "#book-form"} />);
-    expect(screen.getByText(/more than Twin/).textContent).toBe(`City view. ${formatPeso(600)} a night more than Twin: 4 m² bigger, a king bed and bathtub.`);
     expect(screen.getByText(/Our lowest price\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Deluxe King/ }));
+    expect(screen.getByText("City view")).toBeTruthy();
+    expect(screen.getByText(/more than Twin/).textContent).toBe(`${formatPeso(600)} a night more than Twin · 4 m² bigger, a king bed and bathtub.`);
   });
   it("never compares with a sold-out room", () => {
     render(<RoomResults rooms={[{ ...twin, nights: 2, subtotal: 11600, availableUnits: 0 }, priced(2)]} stay={stay} hrefFor={() => "/x"} />);
@@ -109,7 +141,7 @@ describe("what the price buys", () => {
   });
   it("compares two rooms by what differs and what is the same", () => {
     render(<RoomResults rooms={[king, twin]} hrefFor={() => "#book-form"} />);
-    fireEvent.click(screen.getByRole("button", { name: /Compare\s*Twin/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Compare rooms with Twin/ }));
     const dialog = screen.getByRole("dialog", { name: "Compare two rooms" });
     expect(dialog.textContent).toContain(`Twin costs ${formatPeso(600)} less a night.`);
     expect(dialog.textContent).toContain("Same in both: Up to 2, Wi-Fi.");

@@ -1,6 +1,7 @@
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
-import { BedDouble, CalendarDays, Check, Minus, Pencil, Plus, UserRound } from "lucide-react";
+import { BedDouble, CalendarDays, Check, ChevronLeft, ChevronRight, Info, Minus, Pencil, Plus, UserRound } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 import { GuestSeats } from "@/components/booking/guest-seats";
 import type { AvailableRoomType } from "@/lib/booking";
 import { formatPeso } from "@/lib/format";
@@ -48,12 +49,51 @@ export function PartySize({ value, invalid, onChange }: { value: number; invalid
   </div>;
 }
 
-function Thumbnail({ src }: { src?: string }) {
+function Thumbnail({ src, alt = "" }: { src?: string; alt?: string }) {
   const [failed, setFailed] = useState(false);
-  return <span className={styles.thumb} aria-hidden="true">
-    {src && !failed ? <Image src={src} unoptimized alt="" width={72} height={56} loading="lazy" onError={() => setFailed(true)} />
-      : <BedDouble size={22} strokeWidth={1.65} />}
+  return <span className={styles.thumb} aria-hidden={!alt || undefined}>
+    {src && !failed ? <Image src={src} unoptimized alt={alt} width={72} height={56} loading="lazy" onError={() => setFailed(true)} />
+      : alt ? "Photo unavailable" : <BedDouble size={22} strokeWidth={1.65} />}
   </span>;
+}
+
+function RoomPreview({ type }: { type: AvailableRoomType }) {
+  const [open, setOpen] = useState(false);
+  const [index, setIndex] = useState(0);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const next = useRef<HTMLButtonElement>(null);
+  const photos = type.photos ?? [];
+  const move = (step: number) => setIndex(current => (current + step + photos.length) % photos.length);
+  return <>
+    <button type="button" ref={trigger} className={styles.preview} aria-haspopup="dialog" aria-label={`${type.name} details`} onClick={() => setOpen(true)}>
+      <Thumbnail src={photos[0]} />
+      <Info size={16} aria-hidden="true" />
+    </button>
+    {open && <Modal isOpen title={type.name} onClose={() => setOpen(false)} className={`desk-sheet ${styles.dialog} ${styles.roomModal}`}
+      initialFocusRef={next} returnFocusRef={trigger}
+      footer={<button type="button" className="btn btn-soft" onClick={() => setOpen(false)}>Back to rooms</button>}>
+      <div className={styles.roomDetails}>
+        {photos.length > 0 && <figure>
+          <Thumbnail key={photos[index]} src={photos[index]} alt={`${type.name}, photo ${index + 1} of ${photos.length}`} />
+          {photos.length > 1 && <figcaption onKeyDown={event => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            move(event.key === "ArrowLeft" ? -1 : 1);
+          }}>
+            <button type="button" aria-label="Previous photo" onClick={() => move(-1)}><ChevronLeft size={18} /></button>
+            <span aria-live="polite">{index + 1} / {photos.length}</span>
+            <button type="button" ref={next} aria-label="Next photo" onClick={() => move(1)}><ChevronRight size={18} /></button>
+          </figcaption>}
+        </figure>}
+        <div className={styles.roomSummary}><RoomTypeFacts type={type} /></div>
+        <span>{nightCount(type.nights)}{!type.rateVaries && Number.isFinite(type.nightlyRate) && ` · ${formatPeso(type.nightlyRate)} / night`}</span>
+        {type.description && <p>{type.description}</p>}
+        {type.sizeSqm && <strong>{type.sizeSqm} m²</strong>}
+        {!!type.amenities?.length && <ul>{type.amenities.map(item => <li key={item}>{item}</li>)}</ul>}
+        <p>Room assignment and readiness are checked separately.</p>
+      </div>
+    </Modal>}
+  </>;
 }
 
 /** How many rooms of each type, and the party spread over them. Room numbers are assigned later, as for one room. */
@@ -63,10 +103,10 @@ export function SeveralRooms({ group }: { group: ReturnType<typeof useSeveralDes
       <legend>Available room types</legend>
       <p>Choose 2 to {MAX_GROUP_ROOMS} rooms. Room assignment and readiness are checked separately.</p>
       {group.offers.map(({ type, count, most }) => <div key={type.id} className={`${styles.room} ${styles.countedRoom}`} data-selected={count > 0}>
-          <Thumbnail src={type.photos?.[0]} />
+          <RoomPreview type={type} />
           <RoomTypeFacts type={type} />
           <div className={styles.count} role="group" aria-label={`${type.name}, number of rooms`}>
-            {Array.from({ length: MAX_GROUP_ROOMS + 1 }, (_, number) => <button key={number} type="button" aria-pressed={number === count}
+            {Array.from({ length: MAX_GROUP_ROOMS + 1 }, (_, number) => <button key={number} type="button" data-room-count aria-pressed={number === count}
               disabled={number > most} onClick={() => group.setCount(type, number)}>{number}</button>)}
           </div>
         </div>)}
@@ -87,14 +127,14 @@ function RoomTypeFacts({ type }: { type: AvailableRoomType }) {
     <span className={styles.details}>
       <strong>{type.name}</strong>
       <small>{type.beds} · Sleeps {type.maxGuests}</small>
-      <small className={styles.stock}>{type.availableUnits} available</small>
+
       {type.stayBlock && <small className={styles.rule}>{stayBlockMessage(type.stayBlock)}</small>}
     </span>
     <span className={styles.price}>
       <strong>{formatPeso(type.subtotal)}</strong>
-      <small>{nightCount(type.nights)}</small>
-      {type.nights > 1 && Number.isFinite(type.nightlyRate) &&
-        <small>{type.rateVaries ? "From " : ""}{formatPeso(type.nightlyRate)} / night</small>}
+      <small className={styles.stock}>{type.availableUnits} available</small>
+      {type.rateVaries && Number.isFinite(type.nightlyRate) &&
+        <small>From {formatPeso(type.nightlyRate)} / night</small>}
     </span>
   </>;
 }
@@ -104,13 +144,15 @@ export function RoomChoices({ rooms, value, onSelect }: {
 }) {
   return <fieldset className={styles.rooms}>
     <legend>Available room types</legend>
+    {rooms.map(type => <div key={type.id} className={styles.room} data-selected={value === type.id}>
+      <RoomPreview type={type} />
+      <label className={styles.choice}>
+        <input type="radio" name="staff-booking-room" value={type.id} checked={value === type.id} onChange={() => onSelect(type.id)} />
+        <RoomTypeFacts type={type} />
+        <span aria-hidden="true" className={styles.marker}>{value === type.id && <Check size={13} strokeWidth={3} />}</span>
+      </label>
+    </div>)}
     <p>Room assignment and readiness are checked separately.</p>
-    {rooms.map(type => <label key={type.id} className={styles.room} data-selected={value === type.id}>
-      <input type="radio" name="staff-booking-room" value={type.id} checked={value === type.id} onChange={() => onSelect(type.id)} />
-      <Thumbnail src={type.photos?.[0]} />
-      <RoomTypeFacts type={type} />
-      <span aria-hidden="true" className={styles.marker}>{value === type.id && <Check size={13} strokeWidth={3} />}</span>
-    </label>)}
   </fieldset>;
 }
 
@@ -128,20 +170,20 @@ function ReviewItem({ icon, title, edit, children }: {
 
 export function BookingReview({ guest, contact, dates, source, rooms, arrival, notes, edit }: {
   guest: string; contact: string; dates: string; source: string; rooms: PlannedRoom[];
-  arrival: string; notes: string; edit?: (step: number, room?: boolean) => void;
+  arrival: string; notes: string; edit?: (section: "guest" | "stay" | "room") => void;
 }) {
   const guests = rooms.reduce((sum, room) => sum + room.guests, 0);
   return <div className={styles.review}>
-    <ReviewItem title="Guest" icon={<UserRound size={18} />} edit={edit && (() => edit(0))}>
+    <ReviewItem title="Guest" icon={<UserRound size={18} />} edit={edit && (() => edit("guest"))}>
       <strong>{guest}</strong><span>{contact}</span>
     </ReviewItem>
-    <ReviewItem title="Stay" icon={<CalendarDays size={18} />} edit={edit && (() => edit(1))}>
+    <ReviewItem title="Stay" icon={<CalendarDays size={18} />} edit={edit && (() => edit("stay"))}>
       <strong>{dates}</strong>
       <span>{nightCount(rooms[0].type.nights)} · {rooms.length > 1 && `${roomCount(rooms.length)} · `}{guestCount(guests)} · {source}</span>
       {arrival && <span>Arrival at {arrival}</span>}
       {notes && <span>Requests · {notes}</span>}
     </ReviewItem>
-    <ReviewItem title={rooms.length > 1 ? "Rooms" : "Room type"} icon={<BedDouble size={18} />} edit={edit && (() => edit(1, true))}>
+    <ReviewItem title={rooms.length > 1 ? "Rooms" : "Room type"} icon={<BedDouble size={18} />} edit={edit && (() => edit("room"))}>
       {rooms.length === 1 ? <><strong>{rooms[0].type.name}</strong><span>{rooms[0].type.beds} · Room number not assigned yet</span></>
         : <><ol className={styles.reviewRooms}>{rooms.map(({ type, guests }, index) => <li key={index}>
           <strong>Room {index + 1}: {type.name}</strong><span>{guestCount(guests)} · {formatPeso(type.subtotal)}</span>

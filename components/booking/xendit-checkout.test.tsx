@@ -11,6 +11,8 @@ it("keeps payment and reservation outcomes unconfirmed when the checkout respons
   render(<XenditCheckout holdToken="hold-placeholder" amount={100} retry />);
   fireEvent.click(screen.getByRole("button", { name: "Retry payment" }));
   expect(await screen.findByText(/We couldn't confirm the payment update/)).toBeTruthy();
+  expect(screen.getByText(/An existing checkout keeps its original wallet/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: /contact front desk/i }).getAttribute("href")).toBe("/account/help");
   expect(screen.getByText(/Check your reservation status before making another payment/)).toBeTruthy();
   expect(screen.queryByText(/Your reservation is not confirmed/)).toBeNull();
   expect(document.body.textContent).not.toContain("private provider connection details");
@@ -38,6 +40,7 @@ it("discloses sandbox mode, sends only a hold and selected wallet, and prevents 
   render(<XenditCheckout holdToken="hold-placeholder" amount={1250.5} />);
   expect(screen.getByText(/Test mode — no real money/)).toBeTruthy();
   fireEvent.click(screen.getByLabelText("Maya"));
+  expect(screen.getByText("Approve your Maya payment on Xendit.")).toBeTruthy();
   const pay = screen.getByRole("button", { name: "Continue with Maya" });
   fireEvent.click(pay); fireEvent.click(pay);
   expect(fetcher).toHaveBeenCalledTimes(1);

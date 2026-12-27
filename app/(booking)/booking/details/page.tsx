@@ -54,7 +54,7 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
   const draftScope = draftOwner ? JSON.stringify([draftOwner, returnPath, usableHold?.token, breakfast?.id]) : undefined;
  const breadcrumb=[{label:"Find a Room",href:`/booking/rooms/${encodeURIComponent(roomType)}?${new URLSearchParams({checkIn:search.data.checkIn,checkOut:search.data.checkOut,guests:String(search.data.guests)})}`},{label:"Guest details",current:true}];
  return <BookingPageFrame session={session} breadcrumb={breadcrumb} signInHref={signInPath}>
-   <section id="guest-details" className="booking-stage customer-booking-stage-inner bk-focus bk-form">
+   <section id="guest-details" className="booking-stage customer-booking-stage-inner gallery-details">
      <GuestDetailsForm
        key={draftScope} draftScope={draftScope} draftExpiresAt={session?.sessionExpiresAt}
        verifyEmail={!session}
@@ -66,9 +66,11 @@ export default async function DetailsPage({searchParams}:{searchParams:Promise<R
        initialPromo={usableHold && bookedPromo(usableHold)} depositPolicy={depositPolicy}
        intro={<>
          <h1>Who is staying?</h1>
-         {session ? <p>{usableHold ? `Your room is held until ${clockTime.format(new Date(usableHold.expires_at))}. Select Review booking to save your changes.` : "Your booking card fills in as you go. Select Review booking to hold the room."}</p> : <p>Your booking card fills in as you go. No account needed. We’ll send a verification code to your email.</p>}
+         {usableHold && <p>Room held until {clockTime.format(new Date(usableHold.expires_at))}. Review your booking to save changes.</p>}
+         {!session && <p>No account needed. We’ll email you a verification code.</p>}
          {breakfastChanged && <p role="status">The breakfast offer changed. Review the options below.</p>}
        </>}
+       changeStayHref={breadcrumb[0].href}
        summary={{ id: "stay-summary", roomNumber: selectedRoom?.number, roomType: room.name, checkIn: search.data.checkIn, checkOut: search.data.checkOut,
          guests: search.data.guests, nights: room.nights, rate: room.nightlyRate, rateVaries: room.rateVaries,
          total: room.subtotal, photos: room.photos, deposit: quote.requiredDeposit,

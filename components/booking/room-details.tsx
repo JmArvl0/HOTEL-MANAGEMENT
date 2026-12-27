@@ -8,6 +8,7 @@ import { ModalRows } from "@/components/ui/modal-parts";
 import { formatPeso } from "@/lib/format";
 import { roomPhotosFor } from "@/lib/room-images";
 import type { RoomPriceTerms as PriceTerms } from "@/lib/public-booking-information";
+import { ChooseDatesButton } from "./choose-dates-button";
 import { RoomPriceTerms } from "@/components/booking/room-price-terms";
 import type { AvailableRoomType, RoomTypeSummary } from "@/lib/booking";
 import { stayBlockMessage } from "@/lib/stay-rules";
@@ -20,7 +21,7 @@ export function RoomTypeDetailsBody({ room, note, rateLine, facts = true }: { ro
   const [lightbox, setLightbox] = useState<number | null>(null);
   const [errored, setErrored] = useState<ReadonlySet<string>>(new Set());
 
-  const photos = roomPhotosFor(room.photos, room.name);
+  const photos = roomPhotosFor(room.photos, room.name, { localSamples: true });
   // Drop photos that failed to load; show the first remaining one.
   const live = photos.map((url, i) => (errored.has(url) ? -1 : i)).filter((i) => i !== -1);
   const livePhotos = live.map((i) => photos[i]);
@@ -110,7 +111,7 @@ export function RoomTypeDetailsBody({ room, note, rateLine, facts = true }: { ro
 }
 
 /** "View details" trigger + room-info overlay, shared by every RoomResults card. */
-export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: AvailableRoomType | RoomTypeSummary; bookHref: string; priceTerms?: PriceTerms }) {
+export function RoomDetailsButton({ room, bookHref, priceTerms, deposit }: { room: AvailableRoomType | RoomTypeSummary; bookHref: string; deposit?: number | null; priceTerms?: PriceTerms }) {
   const [open, setOpen] = useState(false);
   const priced = "availableUnits" in room;
 
@@ -120,8 +121,8 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
         <small>{priced ? "Estimated stay total" : "Nightly base rate"}</small>
         <strong>{formatPeso(priced ? room.subtotal : room.nightlyRate)}</strong>
       </span>
-      {priced && room.stayBlock ? <p className="room-stay-rule">{stayBlockMessage(room.stayBlock)}</p> : <Link href={bookHref} className="btn btn-accent" onClick={() => setOpen(false)}>
-        {priced ? "Book this room" : "Choose your dates"} <ArrowRight size={16} aria-hidden="true" />
+      {priced && room.availableUnits <= 0 ? <p className="room-stay-rule">Unavailable for these dates</p> : priced && room.stayBlock ? <p className="room-stay-rule">{stayBlockMessage(room.stayBlock)}</p> : !priced ? <div className="rd-add-dates" onClick={() => setOpen(false)}><ChooseDatesButton label="Choose your dates" /></div> : <Link href={bookHref} className="btn btn-accent" onClick={() => setOpen(false)}>
+        Book this room <ArrowRight size={16} aria-hidden="true" />
       </Link>}
     </>
   );
@@ -129,12 +130,13 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
   const aside = <>
     <h3>{priced ? "Your stay" : "Nightly base rate"}</h3>
     <p className="modal-aside-value">{formatPeso(priced ? room.subtotal : room.nightlyRate)}</p>
-    <p>{priced ? `${room.nights} night${room.nights !== 1 ? "s" : ""}, ${formatPeso(room.nightlyRate)} a night` : "Choose dates for your total"}</p>
+    <p>{priced ? `${room.nights} night${room.nights !== 1 ? "s" : ""}, ${room.rateVaries ? "from " : ""}${formatPeso(room.nightlyRate)} a night` : "Choose dates for your total"}</p>
     <ModalRows rows={[
       ["Guests", `Up to ${room.maxGuests}`],
       ["Beds", room.beds],
       room.sizeSqm ? ["Size", `${room.sizeSqm} m²`] : null,
       priced && ["Rooms left", room.availableUnits],
+      priced && room.availableUnits > 0 && !room.stayBlock && deposit != null ? ["Estimated deposit", formatPeso(deposit)] : null,
     ]} />
     {priceTerms && <div className="rd-aside-terms"><RoomPriceTerms terms={priceTerms} /></div>}
   </>;
@@ -148,7 +150,6 @@ export function RoomDetailsButton({ room, bookHref, priceTerms }: { room: Availa
         isOpen={open}
         onClose={() => setOpen(false)}
         title={room.name}
-        description={`Rooms & suites · ${priced ? `${room.nights} night${room.nights !== 1 ? "s" : ""} · ` : ""}up to ${room.maxGuests} guest${room.maxGuests !== 1 ? "s" : ""}`}
         size="full"
         className="room-details-modal"
         aside={aside}

@@ -9,6 +9,53 @@
   color: var(--cp-text);
   font: 400 14px/1.55 var(--font-sans), sans-serif;
 }
+.gallery-confirmation {
+  --result-pad: clamp(16px, 2vw, 24px);
+  --result-gap: clamp(16px, 2vw, 22px);
+  --result-columns: minmax(0, 1fr) minmax(320px, 38%);
+  max-width: 1110px;
+  font-size: 15px;
+}
+.gallery-confirmation .stay-thumbnail {
+  position: relative;
+  flex: 0 0 clamp(84px, 12cqi, 132px);
+  aspect-ratio: 4 / 3;
+  margin: 0;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.gallery-confirmation .stay-thumbnail img { object-fit: cover; }
+.gallery-confirmation .stay-thumbnail figcaption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 3px 6px;
+  text-align: center;
+  font-size: 13px;
+  background: #102339;
+  color: #fff;
+}
+.gallery-confirmation .stay-thumbnail:has(.room-photo-unavailable) { display: none; }
+.gallery-confirmation .result-room { justify-content: flex-start; gap: 12px 16px; }
+.gallery-confirmation .result-room .stay-room-name p,
+.gallery-confirmation .result-finance p { font-size: 14px; }
+.gallery-confirmation .result-finance .result-balance {
+  border: 0;
+  padding: 14px;
+  margin-block: 8px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--cp-green) 7%, var(--cp-panel));
+}
+.gallery-confirmation .result-balance small {
+  display: block;
+  font: 450 14px/1.45 var(--font-sans), sans-serif;
+  color: var(--cp-muted);
+}
+.gallery-confirmation .result-balance dd { font-size: clamp(22px, 2.5cqi, 28px); }
+.gallery-confirmation .result-finance .result-deadline {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--cp-warning);
+}
+.gallery-confirmation .result-finance dl > div:last-child { border-bottom: 0; }
 .booking-result .result-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -78,7 +125,7 @@
 .payment-status-poller[data-review] ~ .result-layout .xendit-checkout { display: none; }
 .result-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(330px, 35%);
+  grid-template-columns: var(--result-columns, minmax(0, 1fr) minmax(330px, 35%));
   grid-template-areas: "stay finance" "extras finance";
   grid-template-rows: auto 1fr;
   align-items: start;

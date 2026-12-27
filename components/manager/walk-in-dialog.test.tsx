@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeAll, afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, fireEvent, act, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, act, waitFor, within } from "@testing-library/react";
 import WalkInDialog from "./walk-in-dialog";
 
 // jsdom has no matchMedia; Modal reads it on every render for reduced motion.
@@ -29,23 +29,22 @@ describe("WalkInDialog on the shared Modal", () => {
   it("offers explicit profile selection or entry for a new guest", async () => {
     renderDialog();
     await act(async () => {});
-    const continueButton = screen.getByRole("button", { name: /Continue/ });
-    fireEvent.click(continueButton);
-    expect(screen.getByRole("alert").textContent).toContain("Select a saved profile");
+    expect(screen.getByRole("heading", { name: "Guest" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Stay & room" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Review reservation" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Enter a new guest" }));
 
     fireEvent.change(screen.getByLabelText(/Guest full name/), { target: { value: "Maria Santos" } });
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: "maria@example.com" } });
-    fireEvent.change(screen.getByLabelText(/Phone/), { target: { value: "+63 917 123 4567" } });
-    fireEvent.click(continueButton);
-    expect(screen.getByRole("heading", { name: "Choose the stay and room type" })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Phone"), { target: { value: "+63 917 123 4567" } });
+    expect(screen.getByLabelText("Check-in")).toBeTruthy();
   });
 
   it("warns about a stay rule but lets staff continue", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("calendar=1") ? Response.json({ data: { hotelToday: "2026-09-07" } })
       : Response.json({ data: [{ id: "r1", name: "Deluxe Twin", beds: "Twin", maxGuests: 2, nights: 1, availableUnits: 1, subtotal: 4000, stayBlock: { reason: "STAY_MIN_NIGHTS", minimum: 2 } }] })));
     render(<WalkInDialog hotelToday="2026-09-07" initialSource="Phone" initialGuest={{ id: "g1", name: "Maria Santos", email: "maria@example.com", phone: "+639171234567" }} onClose={vi.fn()} onCreated={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: "2026-09-08" } });
     fireEvent.click(await screen.findByRole("radio", { name: /Deluxe Twin.*Needs at least 2 nights/ }));
     expect(screen.getByText("This stay is outside a stay rule.")).toBeTruthy();
@@ -64,13 +63,11 @@ describe("WalkInDialog on the shared Modal", () => {
     vi.stubGlobal("fetch", fetchCalls);
     render(<WalkInDialog hotelToday="2026-09-07" initialSource="Phone" initialGuest={{ id: "g1", name: "Maria Santos", email: "maria@example.com", phone: "+639171234567" }} onClose={vi.fn()} onCreated={onCreated} />);
     expect(screen.queryByLabelText("Guest full name")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     fireEvent.change(screen.getByLabelText("Check-in"), { target: { value: "2026-09-08" } });
     fireEvent.click(await screen.findByRole("radio", { name: /Deluxe Twin/ }));
     fireEvent.click(screen.getByRole("button", { name: "Review reservation" }));
     fireEvent.click(screen.getByRole("button", { name: "Edit guest" }));
-    expect(screen.getByRole("heading", { name: "Who is staying?" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    expect(screen.getByRole("heading", { name: "Guest" })).toBeTruthy();
     expect((screen.getByRole("radio", { name: /Deluxe Twin/ }) as HTMLInputElement).checked).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Review reservation" }));
     fireEvent.click(screen.getByRole("button", { name: "Create reservation" }));
@@ -103,7 +100,7 @@ describe("Booking sheet", () => {
       if (url.includes("availability")) {
         quotes++;
         return Response.json({ data: [{ id: "R-1", name: "Garden Twin", beds: "Twin beds",
-          availableUnits: 2, maxGuests: 3, nights: 2, nightlyRate: 5500,
+          availableUnits: 2, maxGuests: 3, nights: 2, nightlyRate: 5500, photos: ["/garden.webp", "/twin.webp"],
           rateVaries: true, subtotal: quotes === 1 ? 11500 : 12000 }] });
       }
       return respond(init);
@@ -115,30 +112,89 @@ describe("Booking sheet", () => {
 
   const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
   async function review() {
-    click("Continue");
     fireEvent.change(screen.getByLabelText("Checkout"), { target: { value: "2026-12-22" } });
     fireEvent.click(await screen.findByRole("radio", { name: /Garden Twin/ }));
     click("Review reservation");
   }
 
+  it("clears a stay-only phone when the selected guest changes and keeps the selected room", async () => {
+    setup(() => Response.json({ data: booked }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Garden Twin/ }));
+    fireEvent.change(screen.getByLabelText("Phone for this stay"), { target: { value: "09171234567" } });
+    click("Change guest");
+    click("Enter a new guest");
+    expect((screen.getByLabelText("Phone for this stay") as HTMLInputElement).value).toBe("");
+    expect((screen.getByRole("radio", { name: /Garden Twin/ }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("limits stay dates against the hotel day and marks dates outside booking policy", () => {
+    setup(() => Response.json({ data: booked }));
+    click("Phone");
+    const arrival = screen.getByLabelText("Check-in") as HTMLInputElement;
+    const departure = screen.getByLabelText("Checkout") as HTMLInputElement;
+    expect(arrival.min).toBe("2026-12-20");
+    expect(arrival.max).toBe("2028-12-19");
+    fireEvent.change(arrival, { target: { value: "2028-12-20" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/730 days/);
+    fireEvent.change(arrival, { target: { value: "2027-12-20" } });
+    expect(departure.max).toBe("2028-12-19");
+    fireEvent.change(departure, { target: { value: "2028-12-20" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/365 nights/);
+  });
+
+  it("retains the reviewed quote when only guest details are edited", async () => {
+    const { request } = setup(() => Response.json({ data: booked }));
+    await review();
+    vi.useFakeTimers();
+    try {
+      click("Edit guest");
+      click("Change guest");
+      click("Enter a new guest");
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      expect(request.mock.calls.filter(([url]) => url.includes("availability?checkIn"))).toHaveLength(1);
+      expect(screen.getAllByText(/11,500/)).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("browses room details by keyboard without changing the room choice", async () => {
+    setup(() => Response.json({ data: booked }));
+    const preview = await screen.findByRole("button", { name: "Garden Twin details" });
+    preview.focus();
+    fireEvent.click(preview);
+    const details = within(screen.getByRole("dialog", { name: "Garden Twin" }));
+    const next = details.getByRole("button", { name: "Next photo" });
+    fireEvent.keyDown(next, { key: "ArrowRight" });
+    expect(details.getByRole("img", { name: /Garden Twin.*2 of 2/ })).toBeTruthy();
+    fireEvent.keyDown(next, { key: "ArrowLeft" });
+    expect(details.getByRole("img", { name: /Garden Twin.*1 of 2/ })).toBeTruthy();
+    click("Back to rooms");
+    expect(document.activeElement).toBe(preview);
+    expect((screen.getByRole("radio", { name: /Garden Twin/ }) as HTMLInputElement).checked).toBe(false);
+  });
+
   it("shows the specific invalid field and keeps the draft when the country picker closes", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: {} })));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => url.includes("calendar=1") ? Response.json({ data: { hotelToday: "2026-09-07" } })
+      : Response.json({ data: [{ id: "r1", name: "Twin", beds: "Twin", maxGuests: 2, nights: 1, availableUnits: 1, subtotal: 4000 }] })));
     renderDialog();
     click("Enter a new guest");
+    fireEvent.click(await screen.findByRole("radio", { name: /Twin/ }));
     fireEvent.change(screen.getByLabelText("Guest full name"), { target: { value: "Sample guest" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "guest@example.invalid" } });
     const phone = screen.getByLabelText("Phone");
     fireEvent.change(phone, { target: { value: "123" } });
-    click("Continue");
+    click("Review reservation");
     expect(phone.getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("Check the number and country code.")).toBeTruthy();
     expect(screen.queryByText(/Enter a valid email/)).toBeNull();
-    click(/Country calling code/);
+    const contact = phone.closest<HTMLElement>(".mobile-number-field")!;
+    fireEvent.click(within(contact).getByRole("button", { name: /Country calling code/ }));
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
     expect(screen.queryByRole("searchbox")).toBeNull();
     fireEvent.change(phone, { target: { value: "09170000000" } });
     expect(phone.hasAttribute("aria-invalid")).toBe(false);
-    click("Continue");
+    click("Review reservation");
     click("Back");
     expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe("9170000000");
   });
