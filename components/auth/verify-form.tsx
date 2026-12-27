@@ -8,10 +8,11 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useKeyCard } from "@/components/auth/key-card";
+import { enterAccount } from "@/components/auth/key-walk";
 import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
 
 /** The second check after a correct password. The server keeps the challenge, so only its times reach the browser. */
-export default function VerifyForm({ callbackUrl = "/manager_dashboard" }: { callbackUrl?: string }) {
+export default function VerifyForm({ callbackUrl = "/auth/continue" }: { callbackUrl?: string }) {
   const router = useRouter();
   const [meta, setMeta] = useState<Omit<EmailCode, "challengeId"> | null>(null);
   const [dead, setDead] = useState<"expired" | "invalid" | "offline" | null>(null);
@@ -47,8 +48,7 @@ export default function VerifyForm({ callbackUrl = "/manager_dashboard" }: { cal
       const body = await readResponse(response).catch(() => null);
       if (response.ok) {
         setStatus("open");
-        router.push(callbackUrl);
-        router.refresh();
+        enterAccount(router, callbackUrl);
         return;
       }
       setStatus("error");

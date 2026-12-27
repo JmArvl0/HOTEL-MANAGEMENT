@@ -1,0 +1,210 @@
+/* Shared by the auth route and its short-lived foreground during navigation.
+   The three cuts (hinge, edge, jamb) share the same square photo coordinates. */
+.key-scene {
+  --entry: url("/decor/haven-entrance.webp");
+  --size: clamp(100cqw, 100cqh, 136cqw);
+  --mid: 50cqh;
+  --reader: calc(78cqw - .225 * var(--size));
+  --card-width: min(51cqw, 370px, 95cqh);
+  --rest: translate3d(58cqw, 79cqh, 0) rotate(-9deg) rotateY(-8deg);
+  --contact: translate3d(var(--reader), calc(var(--mid) - .16 * var(--size) + .22 * var(--card-width)), 0) rotate(-3deg) scale(.7);
+  --glide: cubic-bezier(.38, 0, .35, 1);
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  container-type: size;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  pointer-events: none;
+  background: #362316;
+}
+.key-camera, .key-hinge { position: absolute; inset: 0; }
+.key-hinge { perspective: calc(var(--size) * 1.8); perspective-origin: 37% 48%; }
+.key-door-leaf, .key-jamb {
+  position: absolute;
+  top: calc(var(--mid) - var(--size) * .5);
+  height: var(--size);
+  background: var(--entry) no-repeat 0 0/var(--size) var(--size);
+}
+.key-door-leaf {
+  left: calc(78cqw - var(--size) * .78);
+  width: calc(var(--size) * .687);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+.key-jamb {
+  left: calc(78cqw - var(--size) * .094);
+  width: calc(var(--size) * .314);
+  background-position: right top;
+  box-shadow: -4px 0 18px #16090150;
+}
+:is(.key-door-leaf, .key-jamb)::before, :is(.key-door-leaf, .key-jamb)::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(100% - 1px);
+  height: 100%;
+  background: inherit;
+  transform: scaleY(-1);
+}
+:is(.key-door-leaf, .key-jamb)::after { top: calc(100% - 1px); bottom: auto; }
+.key-door-edge {
+  position: absolute; inset: -60% auto -60% 99.9%; width: 5.2%;
+  transform: rotateY(90deg); transform-origin: left center;
+  background: linear-gradient(90deg, #291a11, #644027 10%, #321e12 90%, #140c08);
+  box-shadow: inset 1px 0 #b99b7080;
+}
+.key-door-edge::before {
+  content: ""; position: absolute; inset: 49% 16% 41%;
+  background: linear-gradient(100deg, #63421e, #e7c996 45%, #866339);
+  border-radius: 12%;
+}
+.key-shadow { position: absolute; inset: -65% 0; background: #0c0501; opacity: 0; transform: translateZ(1px); }
+.key-reader-light {
+  position: absolute; left: 80.82%; top: 32.42%; width: 4.58%; height: .43%;
+  transform: translate(-50%, -50%); border-radius: 99px;
+  background: #ffe9bb; box-shadow: 0 0 .55cqw .12cqw #e6983fad;
+}
+.key-reader-light::after {
+  content: ""; position: absolute; inset: -12%; border-radius: inherit; opacity: 0;
+  background: #c6ffdf; box-shadow: 0 0 .4cqw .18cqw #25ffb9, 0 0 1.45cqw .68cqw #00b87c99;
+}
+.key-reader-digits {
+  display: none; position: absolute; left: 80.82%; top: 46%;
+  transform: translateX(-50%); gap: calc(.005 * var(--size));
+}
+.key-scene[data-code] .key-reader-digits { display: flex; }
+.key-reader-digits i { width: calc(.008 * var(--size)); aspect-ratio: 1; border-radius: 50%; background: #70635a; }
+.key-reader-digits i[data-on] { background: #fff0ca; }
+
+/* A separate brass lever pivots at the lock spindle. The patch beneath it
+   samples unbroken walnut from just above the original handle. */
+.key-escutcheon, .key-lever {
+  position: absolute; inset: 0 auto 0 0; width: var(--size);
+  background: var(--entry) no-repeat 0 0/100% 100%;
+}
+.key-escutcheon { clip-path: inset(55.8% 46.4% 35% 31%); background-position-y: calc(var(--size) * .138); }
+.key-spindle {
+  position: absolute; left: 75.3%; top: 54.32%; width: 11.05%; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle, #d1a767 0 32%, #362311 34%, transparent 36%), conic-gradient(#f4cf96,#83552f,#41240e,#915e36,#f2c78c,#783f1a,#fad9a4);
+  box-shadow: inset 0 0 0 1px #f8d89980, 0 3px 6px #13060080;
+}
+.key-lever { clip-path: inset(56.42% 42.35% 39.78% 32.8% round 1.1%); transform-origin: 55.5% 58.2%; }
+.key-escutcheon, .key-spindle, .key-lever { opacity: 0; }
+
+/* The card is live type on satin navy, with gold contour lines and a
+   moving specular highlight. No hand is part of the asset. */
+.key-card {
+  position: absolute; left: calc(var(--card-width) * -.5); top: calc(var(--card-width) * -.315);
+  width: var(--card-width); aspect-ratio: 1.586; transform: var(--rest);
+  container-type: inline-size; perspective: 1200px;
+}
+.key-card-face {
+  display: flex; flex-direction: column; justify-content: space-between;
+  position: relative; overflow: hidden; height: 100%; padding: 6% 7%;
+  color: #fff3d8; border-radius: 5cqw;
+  background: linear-gradient(125deg, #22374f, #101e33 55%, #152945);
+  box-shadow: inset 0 0 0 1px #fff3cf54, inset 0 -.45cqw .2cqw #060c1d55, -2cqw 5cqw 9cqw #11060288, -.6cqw 1.4cqw 2.2cqw #14080644;
+  transform: rotateY(calc(var(--tilt-x, 0) * 14deg)) rotateX(calc(var(--tilt-y, 0) * -14deg));
+  transition: transform .28s ease-out;
+}
+.key-card-face::after {
+  content: ""; position: absolute; inset: -20% -50%;
+  background: linear-gradient(119deg, transparent 32%, #fff6e922 46%, #cbdaff04 56%, transparent 64%);
+  transform: translateX(calc(var(--tilt-x, 0) * 50%)); transition: transform .28s ease-out;
+}
+.key-card-engraving { position: absolute; inset: 0 0 0 auto; height: 100%; width: 63%; color: #eac07b; opacity: .59; }
+.key-card-brand { display: flex; gap: 2.6cqw; align-items: center; font: 650 4.5cqw/1 var(--font-sans), sans-serif; letter-spacing: .2em; color: #f3d6a0; }
+.key-card-brand .haven-logo-mark { width: 9.5cqw !important; height: 9.5cqw !important; }
+.key-card-brand img { width: 100%; height: 100%; filter: brightness(0) saturate(100%) invert(90%) sepia(34%) saturate(684%) hue-rotate(320deg) brightness(102%); }
+.key-card :is(b, small) { display: block; max-width: 72%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.key-card b { font: 500 7.65cqw/1.28 var(--font-display), Georgia, serif; letter-spacing: -.025em; }
+.key-card small { margin-top: 1.2cqw; color: #ebdbbf; font: 500 3.8cqw/1.4 var(--font-sans), sans-serif; }
+.haven-vault[data-key=error] .key-reader-light::after { opacity: 1; background: #ffc1ab; box-shadow: 0 0 .65cqw .32cqw #ff493d; }
+.haven-vault[data-key=error] .key-card { animation: key-refused .35s; }
+.haven-vault[data-key=open] .key-reader-light::after { opacity: 1; }
+@keyframes key-refused { 24% { translate: -7px; } 53% { translate: 5px; } 75% { translate: -3px; } }
+
+@media (max-width: 900px) {
+  .key-scene {
+    position: relative; order: -1; flex: none; width: 100%; height: clamp(212px, 36vw, 302px);
+    --mid: calc(50cqh + 5cqw);
+    --card-width: min(45cqw, 88cqh, 266px);
+    --rest: translate3d(26cqw, 50cqh, 0) rotate(-8deg) rotateY(6deg);
+  }
+}
+
+/* This layer has no page content. The account underneath is the actual,
+   server-authorized route, including its current theme and navigation. */
+html:has(.key-walk) { scrollbar-gutter: auto; overflow: hidden; }
+.key-walk {
+  position: fixed; inset: 0; z-index: 10010; overflow: clip; isolation: isolate;
+  cursor: progress; touch-action: none;
+}
+.key-walk .key-scene {
+  position: absolute; inset: 0 0 0 auto; width: calc(100% * 1.12 / 2.12);
+  overflow: visible; background: transparent;
+}
+.key-walk::before, .key-walk::after {
+  content: ""; position: absolute; inset: 0;
+}
+.key-walk::before {
+  background: radial-gradient(ellipse at 72% 48%, #29160026, #12080086);
+  opacity: 0; animation: key-light .25s ease-out forwards;
+}
+.key-walk::after {
+  right: calc(100% * 1.12 / 2.12 - 1px);
+  background: linear-gradient(90deg, #14090588, #1d0c0380), url("/decor/haven-entrance.webp") 15% center / 550% auto;
+  box-shadow: 8px 0 20px #1d0c0340;
+  animation: key-light .28s ease-out both;
+}
+.key-walk .key-card { animation: key-tap .51s cubic-bezier(.28,.02,.15,1) both; }
+.key-walk .key-card-face::after { animation: key-glint .6s ease-out both; }
+.key-walk .key-reader-light::after { animation: key-light .14s .39s both; }
+.key-walk[data-enter] .key-card { animation: key-away .44s cubic-bezier(.45,0,.65,.48) both; }
+.key-walk[data-enter] :is(.key-lever, .key-spindle, .key-escutcheon) { opacity: 1; }
+.key-walk[data-enter] .key-lever { animation: key-press .62s .06s var(--glide) both; }
+.key-walk[data-enter] .key-door-leaf { animation: key-open 1.03s .26s cubic-bezier(.33,.02,.24,1) both; }
+.key-walk[data-enter] .key-shadow { animation: key-shade .87s .29s ease-out both; }
+.key-walk[data-enter] .key-hinge { animation: key-left .85s .5s var(--glide) both; }
+.key-walk[data-enter] .key-jamb { animation: key-right .92s .43s var(--glide) both; }
+.key-walk[data-enter] .key-camera { animation: key-cross 1.31s .06s var(--glide) both; transform-origin: 42% 51%; }
+.key-walk[data-enter]::before { animation: key-clear 1s .32s ease-in-out both; }
+.key-walk[data-enter]::after { animation: key-panel .85s .5s cubic-bezier(.38,0,.35,1) both; }
+@keyframes key-tap { from { transform: var(--rest); } to { transform: var(--contact); } }
+@keyframes key-away {
+  from { transform: var(--contact); }
+  to { transform: translate3d(105cqw, max(146cqh, 117dvh), 0) rotate(13deg) scale(1.08); }
+}
+@keyframes key-glint { to { transform: translateX(40%); } }
+@keyframes key-light { from { opacity: 0; } to { opacity: 1; } }
+@keyframes key-clear { from { opacity: 1; } to { opacity: 0; } }
+@keyframes key-press { 0%, 100% { transform: rotate(0); } 37%, 54% { transform: rotate(-17deg); } }
+@keyframes key-open { from { transform: rotateY(0); } to { transform: rotateY(-86deg); } }
+@keyframes key-shade { from { opacity: 0; } to { opacity: .78; } }
+@keyframes key-cross { from { transform: scale(1); } to { transform: scale(1.34); } }
+@keyframes key-left { to { transform: translateX(-100cqw); } }
+@keyframes key-right { to { transform: translateX(75cqw); } }
+@keyframes key-panel { to { transform: translateX(-103%); } }
+
+@media (max-width: 900px) {
+  .key-walk .key-scene { width: 100%; height: var(--scene-height); }
+  .key-walk::after { display: none; }
+  .key-walk :is(.key-door-leaf,.key-jamb)::after {
+    height: 120dvh; transform: none;
+    background-image: linear-gradient(#160b0400, #160b0488 20%, #160b04ec 60%), var(--entry);
+    background-size: 100% 100%, var(--size) 680%; background-position-y: bottom;
+    mask-image: linear-gradient(transparent, black 8%);
+    top: calc(100% - 9.6dvh);
+  }
+  .key-walk .key-door-edge, .key-walk .key-shadow { bottom: -120dvh; }
+  .key-walk .key-door-edge::before { top: calc(var(--size) * 1.04); height: calc(var(--size) * .2); }
+  .key-walk[data-enter] .key-hinge { animation-name: key-left-mobile; }
+  .key-walk[data-enter] .key-jamb { animation-name: key-right-mobile; }
+  @keyframes key-left-mobile { to { transform: translateX(-35cqw); } }
+  @keyframes key-right-mobile { to { transform: translateX(48cqw); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key-walk { display: none; }
+  .key-card-face { transform: none; }
+}

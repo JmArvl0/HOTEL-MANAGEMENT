@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { MobileNumberField } from "@/components/ui/mobile-number-field";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { authDestination } from "@/lib/auth-destination";
+import { enterAccount } from "@/components/auth/key-walk";
 
 export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: string; booking?: boolean }) {
   const router = useRouter();
@@ -88,8 +88,7 @@ export function RegisterForm({ callbackUrl, booking = false }: { callbackUrl: st
       return;
     }
     setOpened(true);
-    router.push(authDestination(callbackUrl));
-    router.refresh();
+    enterAccount(router, callbackUrl);
     } catch {
       setError(created ? "Account created. Log in to continue." : "Could not confirm registration. If the account was created, you can log in with these details.");
       requestAnimationFrame(() => errorRef.current?.focus());

@@ -7,18 +7,20 @@ import "./auth-vault.css";
 
 /** One frame for every account screen: the form on the left, the room door and key card on the right. */
 export async function AuthVaultShell({ stay, children }: {
-  stay?: { photo?: string; card: React.ReactNode } | null;
+  stay?: { card: React.ReactNode } | null;
   children: React.ReactNode;
 }) {
   const { content: { identity } } = await getPublishedWebsiteContent();
   return (
-    <KeyCardStage photo={stay?.photo ?? "/room-samples/deluxe-king-room.webp"}>
+    <KeyCardStage>
       <header className="haven-vault__header">
         <Link href="/" className="haven-vault__brand" aria-label={`${identity.name} home`}>
           <HavenLogo size={38} />
           <span>{identity.shortName}<small>Hotel &amp; Residences</small></span>
         </Link>
-        <Link className="haven-vault__help" href="/#contact"><Headphones size={18} aria-hidden="true" /> Contact Front Desk</Link>
+        <Link className="haven-vault__help" href="/#contact" aria-label="Contact Front Desk">
+          <Headphones size={18} aria-hidden="true" /><span><span className="haven-vault__contact">Contact </span>Front Desk</span>
+        </Link>
       </header>
       <main className="haven-vault__card">
         {stay?.card}

@@ -4,6 +4,13 @@ Lightweight decision log. Each entry records a choice that constrains future dev
 Trivial implementation details do not belong here. Historical sessions never override the
 current system or `SYSTEM.md` — see [[AI Session Handoff]] for the authority order.
 
+## D-051 — Walk opens onto the signed-in account (2026-12-27)
+
+The Owner selected Walk. Use the key card alone and an unnumbered door.
+Open directly onto My Stay for guests or the staff member’s own dashboard.
+Keep the server’s role routing and booking returns. The door must survive
+fast navigation, and reduced motion skips it. See [[2026-12-27 - Haven Login Prototypes]].
+
 ## D-049 — HAVEN AI can offer a step, and the person confirms it (2026-12-24)
 
 Status: Merged to main on 2026-12-24, not deployed

@@ -24,3 +24,11 @@ wall, gentle botanical light and shadows. All objects on the right half, left
 half mostly empty warm ivory for HTML copy overlay. Quiet elegant editorial
 hospitality still life. No people, no lettering, no text, no logos, no frames.
 This is decorative conceptual artwork, not a property photograph.
+
+## Login door
+
+`haven-entrance.webp` is decorative artwork created with the built-in image
+generation tool on 2026-12-27. It is a front-facing walnut hotel door with an
+integrated black contactless lock, brass lever and a warm light against stone.
+The card, reader light, handle movement and opening are separate UI layers.
+The image contains no hand, guest data or room number.

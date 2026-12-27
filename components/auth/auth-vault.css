@@ -106,71 +106,20 @@ html:has(.haven-vault) { scrollbar-gutter: auto; }
 .booking-account-context a { display: inline-flex; align-items: center; min-height: 44px; margin-block: -6px; color: var(--vault-brass); font-weight: 600; }
 .booking-account-hold { grid-column: 1 / -1; padding-top: 8px; border-top: 1px solid var(--line); }
 
-/* Door, reader and key card. A picture only: it never takes a click. */
-.key-scene {
-  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: hidden; pointer-events: none; user-select: none;
-  background: radial-gradient(90% 70% at 62% 18%, #fff3d8 0, #fff3d800 70%), linear-gradient(#e2d6c0, #cdbd9f 88%, #8d7a5e 88%, #a8957a);
-  perspective: 1700px;
-}
-.key-door { position: absolute; left: 11%; bottom: 12%; width: 50%; height: 78%; background: #2a1a10; box-shadow: 0 0 0 12px #5a3c25, 0 0 0 13px #3d2716, 0 24px 60px #4a321c66; perspective: 1500px; perspective-origin: 62% 46%; }
-.key-door > img { object-fit: cover; object-position: 46% 50%; }
-.key-door-leaf { position: absolute; inset: 0; transform-origin: 0 50%; transition: transform 1s cubic-bezier(.6, 0, .2, 1); background: linear-gradient(100deg, #ffffff24, #0000 38%, #00000038), repeating-linear-gradient(90deg, #2f1c10 0 2px, #7a5030 5px, #8d5f3a 12px, #6b4427 21px, #2f1c10 24px); }
-.key-door-leaf i { position: absolute; top: 36%; right: 26px; width: 14px; height: 190px; border-radius: 8px; background: linear-gradient(90deg, #6d4c1e, #f1d79c 38%, #b1843d 62%, #6d4c1e); box-shadow: -7px 9px 14px #0008; }
-.key-reader { position: absolute; top: 39%; left: 68%; display: grid; justify-items: center; align-content: space-between; width: 104px; height: 158px; padding: 18px 0 20px; border-radius: 18px; background: linear-gradient(160deg, #2b3542, #0d141d 60%); box-shadow: 0 1px 0 #ffffff40 inset, 0 14px 28px #5a40205c; color: #cfd8e4; }
-.key-reader svg { width: 42px; height: 42px; stroke-width: 1.75; }
-.key-reader-light { --led: #e9b75a; width: 52px; height: 6px; border-radius: 3px; background: var(--led); box-shadow: 0 0 14px var(--led); transition: background-color .2s, box-shadow .2s; }
-.key-reader-digits { display: flex; gap: 6px; opacity: 0; transition: opacity .2s; }
-.key-reader-digits i { width: 7px; height: 7px; border-radius: 50%; background: #4a5767; transition: background-color .15s; }
-.key-reader-digits [data-on] { background: #fff; }
-.key-card { position: absolute; right: 7%; bottom: 7%; width: min(370px, 50%); aspect-ratio: 1.586; transform: rotate(-7deg); transition: transform .6s cubic-bezier(.3, 0, .15, 1); }
-.key-card-face {
-  display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: 22px 24px; border-radius: 18px; color: #fbf6ea;
-  background: linear-gradient(calc(118deg + var(--tilt-x, 0) * 60deg), #fff0 32%, #ffffff2b 46%, #fff0 58%), radial-gradient(130% 160% at 100% 0, #2c4a6b, #172639 58%);
-  box-shadow: 0 0 0 1px #ffffff1f inset, 0 30px 50px #3b27148c, 0 6px 12px #3b271455;
-  transform: rotateY(calc(var(--tilt-x, 0) * 16deg)) rotateX(calc(var(--tilt-y, 0) * -16deg)); transition: transform .25s ease-out;
-}
-.key-card-brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; letter-spacing: .2em; }
-.key-card-brand img { filter: brightness(0) invert(1); }
-.key-card :is(b, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.key-card b { font: 500 clamp(20px, 2.1vw, 29px)/1.25 var(--font-display), Georgia, serif; }
-.key-card small { margin-top: 3px; color: #c9d3e0; font-size: 14px; }
-
-.haven-vault[data-code] .key-reader-digits { opacity: 1; }
-.haven-vault[data-code] .key-card { transform: translate(0, -9%) rotate(-3deg); }
-.haven-vault[data-key=error] .key-reader-light { --led: #ff5a48; }
-.haven-vault[data-key=error] .key-card { animation: key-refused .35s; }
-.haven-vault[data-key=open] .key-reader-light { --led: #4be39d; transition-delay: .42s; }
-.haven-vault[data-key=open] .key-card { transform: translate(12%, -80%) scale(.5); }
-.haven-vault[data-key=open] .key-door-leaf { transform: rotateY(-74deg); transition-delay: .55s; }
-@keyframes key-refused { 25% { translate: -9px 0; } 50% { translate: 8px 0; } 75% { translate: -5px 0; } }
-
 @media (max-width: 900px) {
   .haven-vault { display: flex; flex-direction: column; }
   .haven-vault__panel { flex: 1 0 auto; width: 100%; padding: 8px 20px 10px; }
   .haven-vault__card { max-width: 520px; margin: 14px auto 18px; }
-  .key-scene { position: relative; order: -1; flex: none; width: 100%; height: 212px; }
-  .key-door { inset: 0; width: 100%; height: 100%; box-shadow: none; perspective-origin: 50% 50%; }
-  .key-door-leaf i { top: 24px; right: 16px; width: 11px; height: 120px; }
-  .key-reader { top: 38px; right: 52px; left: auto; width: 78px; height: 122px; padding: 14px 0; }
-  .key-reader svg { width: 32px; height: 32px; }
-  .key-reader-light { width: 40px; }
-  .key-reader-digits { gap: 4px; }
-  .key-reader-digits i { width: 6px; height: 6px; }
-  .key-card { right: auto; bottom: 26px; left: 20px; width: min(210px, 54vw); transform: rotate(-5deg); }
-  .key-card-face { padding: 14px 16px; border-radius: 13px; }
-  .key-card-brand { font-size: 13px; }
-  .key-card small { font-size: 12px; }
-  .haven-vault[data-code] .key-card { transform: translate(8px, -4px) rotate(-2deg); }
-  .haven-vault[data-key=open] .key-card { transform: translate(118px, -20px) scale(.42); }
-  /* Longer forms and the booking summary get the space instead. */
-  .haven-vault:has(fieldset, .password-checks, .booking-account-context) .key-scene { height: 150px; }
-  .haven-vault:has(fieldset, .password-checks, .booking-account-context) .key-card { bottom: 12px; width: min(190px, 49vw); }
-  .haven-vault:has(fieldset, .password-checks, .booking-account-context) .key-reader { top: 14px; }
+  .haven-vault:has(fieldset, .password-checks, .booking-account-context) .key-scene { height: clamp(150px, 30vw, 254px); }
 }
 @media (max-width: 480px) {
   .haven-vault__brand { gap: 8px; font-size: 15px; }
+  .haven-vault__brand small { font-size: 11px; }
   .haven-vault :is(.haven-vault__head, .booking-email-code) h1 { font-size: 33px; }
   .haven-vault__footer { gap: 0 18px; }
+}
+@media (max-width: 380px) {
+  .haven-vault__contact { display: none; }
 }
 @media (max-width: 360px) {
   .haven-vault__row { grid-template-columns: minmax(0, 1fr); }

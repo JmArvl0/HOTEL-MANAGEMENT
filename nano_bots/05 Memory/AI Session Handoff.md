@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Walk login (2026-12-27, local)
+
+[[2026-12-27 - Haven Login Prototypes]] records the selected Walk transition.
+The card taps while navigation starts. The unnumbered door opens directly
+onto My Stay or the role dashboard. No hand or public landing page.
+Typecheck, scoped ESLint, all 4,748 tests and build passed. Role checks used
+sample sessions. Login prototypes and review files were removed. No deployment.
+
 ## Cash & Shifts (2026-12-27, local)
 
 [[2026-12-27 - Cash and Shifts Split]] covers Split, the interactive Register
