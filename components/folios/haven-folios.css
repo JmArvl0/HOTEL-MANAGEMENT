@@ -1,28 +1,6 @@
-/* Haven Folios. The hero, tabs, map frame, list and dialog base come from haven-repairs.css. */
-.hf :where([data-key]) { --k: var(--si-blue); --dot: var(--k); }
-.hf .hf-map [data-key=bad], .hf .hf-pay [data-key=bad] { --k: var(--si-red); --dot: var(--k); }
-.hf .hf-map [data-key=warn], .hf .hf-pay [data-key=warn] { --k: var(--gv-amber); --dot: #f2b01e; }
-.hf .hf-map [data-key=ok], .hf .hf-pay [data-key=ok] { --k: var(--si-green); --dot: var(--k); }
-.hf .hf-map > ul:not(.hr-key) > li { grid-template-columns: 140px minmax(0, 1fr); }
-.hf .hf-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(218px, 100%), 1fr)); gap: 10px; }
-.hf .hf-tiles button { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 0 14px; align-items: center; min-height: 78px; padding: 10px 14px 10px 10px; border: 0; border-radius: 14px; background: var(--si-paper); box-shadow: inset 0 0 0 1px var(--si-line); color: var(--si-fg); text-align: start; }
-.hf .hf-tiles b { grid-row: 1 / 3; display: grid; place-items: center; height: 58px; border-radius: 11px; background: color-mix(in srgb, var(--dot) 18%, var(--si-paper)); color: var(--k); font-size: 18px; font-weight: 690; letter-spacing: -.03em; overflow: hidden; }
-.hf .hf-tiles span { align-self: end; min-width: 0; font-size: 13.5px; color: var(--si-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hf .hf-tiles strong { align-self: start; white-space: nowrap; font-size: 17px; font-weight: 680; letter-spacing: -.02em; }
-/* Only money to collect now gets the full color. */
-.hf .hf-tiles [data-key=bad] { background: color-mix(in srgb, var(--k) 6%, var(--si-paper)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--k) 38%, var(--si-paper)); }
-.hf .hf-tiles [data-key=bad] b { background: var(--k); color: var(--si-paper); }
-.hf .hf-tiles :is([data-key=bad], [data-key=ok]) strong { color: var(--k); }
-.hf .hf-tiles [data-key=ok] strong { font-size: 15px; }
-.hf .hf-tiles [data-key=ok] b { background: var(--si-soft); color: var(--si-muted); }
-.hf .hf-tiles .hf-more { display: flex; justify-content: center; font-size: 14px; font-weight: 600; color: var(--si-blue); }
+/* Shared bill entries and protected correction dialog. */
 .hf-pay { display: flex; gap: 3px; height: 10px; }
 .hf-pay i { min-width: 5px; border-radius: 4px; background: var(--dot); }
-.hf .hr-why small { display: block; margin-top: 6px; font-size: 13px; }
-.hf .hf-money b { font-size: 15.5px; font-weight: 660; }
-.hf .hf-money[data-key=bad] b { color: var(--si-red); }
-.hf .hf-money[data-key=ok] b { font-weight: 560; color: var(--si-muted); }
-
 .hf-form:focus { outline: none; }
 .hs-form .hf-saved { display: flex; align-items: center; gap: 10px; color: var(--task-fg); font-weight: 600; }
 .hf-saved svg { flex: none; color: #34a882; }
@@ -63,18 +41,8 @@
 .hf-after b { display: block; font-size: 17px; font-weight: 670; letter-spacing: -.02em; }
 .hf-after svg { color: var(--task-muted); }
 
-@media (hover: hover) {
-  .hf .hf-tiles button:hover { box-shadow: inset 0 0 0 1.5px var(--k, var(--si-blue)); }
-  .hs-form :is(.hf-kinds, .hf-charges) label:hover:not(:has(:checked)) { background: var(--task-soft); }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .hf .hf-tiles button { transition: transform .12s cubic-bezier(.23, 1, .32, 1); }
-  .hf .hf-tiles button:active { transform: scale(.975); }
-}
-@container staff-inbox (max-width: 640px) {
-  .hf .hf-map > ul:not(.hr-key) > li { grid-template-columns: minmax(0, 1fr); }
-  .hf .hf-tiles { grid-template-columns: minmax(0, 1fr); }
-  .hf .hf-tiles .hf-more { min-height: 48px; }
+@media (hover:hover) {
+  .hs-form :is(.hf-kinds,.hf-charges) label:hover:not(:has(:checked)) { background:var(--task-soft); }
 }
 @media (max-width: 700px) {
   .staff-task-dialog .hs-form fieldset.hf-kinds > div { grid-template-columns: 1fr; }
@@ -93,3 +61,8 @@
   .hf-kinds strong,
   .hf-owed > span:first-child
 ) { font-size: 16px; }
+
+.haven-modal-portal .hf-dialog .modal-content {border-radius:18px}
+.haven-modal-portal .hf-dialog .modal-header {background:var(--modal-paper)}
+.haven-modal-portal .hf-dialog .hf-bill li {padding-block:13px}
+@media (max-width:700px) { .haven-modal-portal .hf-dialog .modal-content {border-radius:18px 18px 0 0} }

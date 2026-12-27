@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { SlidersHorizontal, X } from "lucide-react";
 import { HavenDataToolbar, HavenSearchInput, HavenSelect } from "@/components/ui";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { formatPeso } from "@/lib/format";
+import { BillingOverview } from "@/components/folios/billing-overview";
 import type { FolioPaymentState, ReservationCategory } from "@/lib/customer";
 
 const STAY_LABELS: Record<ReservationCategory, string> = {
@@ -29,13 +29,15 @@ export type FolioFilters = {
   query: string;
 };
 
-export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, pagination, outstanding, paidToDate, children }: {
+export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, pagination, outstanding, paidToDate, credit, settled, children }: {
   filters: FolioFilters;
   stayCounts: Record<FolioFilters["stay"], number>;
   paymentCounts: Record<FolioFilters["payment"], number>;
   pagination: { page: number; pageCount: number; start: number; end: number; total: number };
   outstanding: number | null;
   paidToDate: number;
+  credit: number;
+  settled: number;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -91,10 +93,10 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
         <SlidersHorizontal size={16} aria-hidden="true" />Filters
       </button>
       {total > 1 && (
-        <div className="guest-bill-totals" aria-label="Financial summary" aria-live="polite" aria-atomic="true">
-          <span>{total} {hasActiveFilters ? "matching stays" : "stay records"}</span>
-          <span>Outstanding <strong>{outstanding == null ? "Unavailable" : formatPeso(outstanding)}</strong></span>
-          <span>Verified payments <strong>{formatPeso(paidToDate)}</strong></span>
+        <div className="guest-bill-totals" role="region" aria-label="Financial summary" aria-live="polite" aria-atomic="true">
+          <BillingOverview guest count={total} amount={outstanding} paid={paidToDate} credit={credit} settled={settled}
+            scope={total + (hasActiveFilters ? " matching stays" : " stay records")}
+            onSettled={settled > 0 && active.payment !== "settled" ? () => navigate({ ...active, payment: "settled" }) : undefined} />
         </div>
       )}
       <div className="guest-bill-toolbar" id={filterId} hidden={!showFilters}>
@@ -130,7 +132,7 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
           </div>
         ) : (
           <>
-            <div className="customer-financial-list">{children}</div>
+            {children}
             {pagination.pageCount > 1 && (
               <div className="reservation-history-footer folio-footer">
                 <TablePagination {...pagination} onPageChange={(page) => navigate(active, page)} noun="folios" />

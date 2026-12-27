@@ -456,6 +456,7 @@ describe("Front Desk check-in decisions", () => {
     ]);
     renderDialog();
     fireEvent.click(await screen.findByRole("button", { name: /Collect.*100.00/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Review payment" }));
     fireEvent.click(await screen.findByText("Record ₱100.00 via Cash"));
     expect(await screen.findByText(/Payment recorded.*refresh the balance/i)).toBeTruthy();
     expect(screen.getByText("RCP-EXAMPLE")).toBeTruthy();

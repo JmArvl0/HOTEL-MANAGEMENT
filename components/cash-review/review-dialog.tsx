@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, ChevronRight } from "lucide-react";
 import { peso } from "@/components/folios/folio-dialog";
 import { Modal } from "@/components/ui/Modal";
 import { needsReason, refundTone, STAGES, type Drawer, type LooseCash, type RefundTrack } from "@/lib/cash-review";
@@ -21,13 +21,15 @@ export function RefundSteps({ refund }: { refund: RefundTrack }) {
   return <span className="hc-steps" data-key={refundTone(refund)} role="img" aria-label={stageName(refund)}>{[1, 2, 3].map(step => <i key={step} data-on={step <= STEP[refund.stage] || undefined} />)}</span>;
 }
 export function Tile({ tone, mark, name, value, about, quiet, onOpen }: { tone: string; quiet?: boolean; mark: string; name: string; value: string; about: string; onOpen: () => void }) {
-  return <button data-key={tone} data-quiet={quiet || undefined} aria-label={`${name}, ${mark}, ${value}, ${about}`} onClick={onOpen}><b>{mark}</b><span>{name}</span><strong>{value}</strong></button>;
+  return <button className="hc-item" data-key={tone} data-quiet={quiet || undefined} aria-label={`${name}, ${mark}, ${value}, ${about}`} onClick={onOpen}>
+    <b>{mark}</b><span>{name}{quiet && <small> · Reviewed</small>}</span><strong>{value}</strong><ChevronRight size={15} aria-hidden />
+  </button>;
 }
 const Line = ({ name, value, sum }: { name: string; value: string; sum?: boolean }) => <li data-sum={sum || undefined}><span>{name}</span><b>{value}</b></li>;
 const Said = ({ who, children }: { who: string; children: ReactNode }) => <div className="hs-note hc-said"><span>{who}</span><p>{children}</p></div>;
 
 /** One drawer, one old cash payment or one refund. Only the first two can be saved here. */
-export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the assigned day-close Manager to review this.", save, next, onClose }: { item: ReviewItem; canReview: boolean; readOnly?: string; save: (item: ReviewItem, note: string) => Promise<string>; next?: () => void; onClose: () => void }) {
+export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the assigned day-close Manager to review this.", retry, save, next, onClose }: { item: ReviewItem; canReview: boolean; readOnly?: string; retry?: () => void; save: (item: ReviewItem, note: string) => Promise<string>; next?: () => void; onClose: () => void }) {
   const [note, setNote] = useState(item.kind === "cash" ? item.row.note : "");
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -42,7 +44,7 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !open) return;
     setTried(true);
     if (wrong) { field.current?.focus(); return; }
     setBusy(true); setError("");
@@ -53,15 +55,15 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
   const title = kind === "drawer" ? `${possessive(row.who)} drawer` : kind === "cash" ? "Cash with no drawer" : `${possessive(row.guest)} refund`;
   const about = kind === "drawer" ? hours(row) : kind === "cash" ? `${row.guest}, booking ${row.booking}` : `Booking ${row.booking}`;
 
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog"
+  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={title} description={about} className="staff-task-dialog ax-dialog hs-dialog hc-dialog"
     aside={kind === "drawer" ? <>
       <h3>{row.difference === null ? "The count is missing" : row.difference < 0 ? "Less cash than expected" : row.difference > 0 ? "More cash than expected" : "The count matches"}</h3>
       <p className="modal-aside-value">{offBy(row)}</p>
-      <p>{row.reviewed ? `Reviewed${row.reviewer ? ` by ${row.reviewer}` : ""}. The difference stays on record.` : "The count and the difference stay on record after the review."}</p>
+      <p>{row.reviewed ? `Reviewed${row.reviewer ? ` by ${row.reviewer}` : ""}` : "Review keeps the original count and difference."}</p>
     </> : kind === "cash" ? <>
       <h3>{row.refund ? "Cash refund" : "Cash payment"} on {dateOf(row.at)}</h3>
       <p className="modal-aside-value">{peso(row.amount)}</p>
-      <p>The guest&apos;s payment is recorded. Only the drawer is missing.</p>
+      <p>Recorded without a drawer.</p>
     </> : <>
       <h3>{stageName(row)}</h3>
       <p className="modal-aside-value">{peso(row.amount)}</p>
@@ -90,10 +92,11 @@ export function ReviewDialog({ item, canReview, readOnly = "Ask the Owner or the
       </>}
       {open && <form id="hc-form" onSubmit={event => void submit(event)} noValidate>
         <label className="hs-field">{required ? "What did you find?" : "What did you find? (optional)"}<textarea ref={field} rows={3} aria-label="What did you find?" value={note} maxLength={kind === "cash" ? 1000 : 400} disabled={busy} placeholder={kind === "cash" ? "Example: receipt found in the October 12 envelope" : "Example: matched the receipts, change was given twice"}
-          aria-invalid={tried && Boolean(wrong) || undefined} aria-describedby="hc-note-error" onChange={event => setNote(event.target.value)} />{tried && wrong && <span id="hc-note-error" role="alert">{wrong}</span>}</label>
+          aria-invalid={tried && Boolean(wrong) || undefined} aria-describedby={tried && wrong ? "hc-note-error" : undefined} onChange={event => setNote(event.target.value)} />{tried && wrong && <span id="hc-note-error" role="alert">{wrong}</span>}</label>
         {kind === "cash" && <p className="hs-note">A note does not change the payment or any drawer.</p>}
         {error && <p className="hs-note hr-error" role="alert">{error}</p>}
       </form>}
-      {!canReview && kind !== "refund" && !(kind === "drawer" && row.reviewed) && <p className="hs-note">{readOnly}</p>}
+      {!canReview && !saved && kind !== "refund" && !(kind === "drawer" && row.reviewed) && <div className="hs-note" role="status">{readOnly}
+        {retry && <button type="button" className="btn btn-soft" onClick={retry}>Refresh</button>}</div>}
     </div></Modal>;
 }

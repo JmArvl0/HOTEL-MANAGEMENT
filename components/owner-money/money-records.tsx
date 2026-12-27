@@ -1,45 +1,107 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { ArrowRight, BookOpen, ChevronDown, FileCheck2, Receipt, Wallet, WalletCards, X } from "lucide-react";
 import { dateOf, hours, offBy, possessive } from "@/components/cash-review/review-dialog";
-import { day as dayText, peso, placeOf, stayText } from "@/components/folios/folio-dialog";
+import { BillingDesk } from "@/components/folios/billing-desk";
+import { day as dayText, peso } from "@/components/folios/folio-dialog";
 import { Figure, plural } from "@/components/owner-money/money-parts";
 import type { Opened } from "@/components/owner-money/haven-money";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
+import { SlidingRail } from "@/components/ui/sliding-rail";
 import { drawerTone } from "@/lib/cash-review";
-import { folioTone, isDue } from "@/lib/folios";
 import { methodName, words, type OwnerMoney } from "@/lib/owner-money";
 
 const PAGE = 25;
-type Kind = "bills" | "payments" | "drawers" | "checks" | "documents";
-const KINDS: [Kind, string, string][] = [["bills", "Guest bills", "What each guest was charged and has paid"], ["payments", "Payments", "Saved payments never change. Fixes are added as new entries."], ["drawers", "Drawers", "What the cashier counted against what should be there"],
-  ["checks", "Statement checks", "Your bank or card statement against what HAVEN recorded"], ["documents", "Receipts and copies", "Copies given to guests. Front Desk makes these."]];
-type Line = { key: string; name: string; small: string; middle: string; value: ReactNode; tone?: string; find?: string; open?: Opened };
+const KINDS = [
+  ["bills", "Guest bills", BookOpen], ["payments", "Payments", WalletCards], ["drawers", "Drawers", Wallet],
+  ["checks", "Statement checks", FileCheck2], ["documents", "Receipts and copies", Receipt],
+] as const;
+type Kind = typeof KINDS[number][0];
+type Line = {
+  key: string; name: string; small: string; middle: string; value: ReactNode; tone?: string;
+  details?: [string, string][]; open?: Opened; booking?: string;
+};
+const stamp = (at: string) => new Date(at).toLocaleString("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" });
 
-function linesOf(kind: Kind, { folios, payments, openDrawers, drawers, checks, documents }: OwnerMoney): Line[] {
-  if (kind === "bills") return folios.map(folio => ({ key: folio.id, name: folio.guest, small: `${placeOf(folio)}. ${stayText(folio)}`, tone: folio.due && !isDue(folio) ? undefined : folioTone(folio), find: folio.reservationId, open: { kind: "bill", row: folio },
-    middle: folio.closed ? "Cancelled bill" : folio.due ? isDue(folio) ? "To collect" : folio.missed ? "Arrival date passed, not checked in" : "Not due until arrival" : folio.credit ? "Paid extra" : "Paid in full", value: peso(folio.due || folio.credit) }));
-  if (kind === "payments") return payments.map(row => ({ key: row.id, name: row.guest, small: [dateOf(row.at), row.booking && `booking ${row.booking}`].filter(Boolean).join(", "), find: row.reference,
-    middle: [words(row.purpose), methodName(row.method), row.status !== "paid" && `not settled, ${words(row.status).toLowerCase()}`].filter(Boolean).join(", "), value: `${row.purpose === "refund" ? "-" : ""}${peso(row.amount)}` }));
+function linesOf(kind: Exclude<Kind, "bills">, { payments, openDrawers, drawers, checks, documents }: OwnerMoney): Line[] {
+  if (kind === "payments") return payments.map(row => ({
+    key: row.id, name: row.guest, small: [dateOf(row.at), row.booking].filter(Boolean).join(" · "), booking: row.booking,
+    middle: [methodName(row.method), words(row.purpose), row.status !== "paid" && `Not settled · ${words(row.status)}`].filter(Boolean).join(" · "),
+    tone: row.status !== "paid" ? "warn" : row.purpose === "refund" ? "held" : "ok",
+    value: `${row.purpose === "refund" ? "−" : ""}${peso(row.amount)}`,
+    details: [["Status", words(row.status)], ["Recorded", stamp(row.at)], ["Reference", row.reference || "Not saved"], ["Payment ID", row.id]],
+  }));
   if (kind === "drawers") return [
-    ...openDrawers.map((row): Line => ({ key: row.id, name: `${possessive(row.who)} drawer`, small: `Opened ${dateOf(row.openedAt)}`, middle: `Open now. ${peso(row.received)} received, ${peso(row.refunded)} refunded.`, value: "Not counted yet" })),
-    ...drawers.map((row): Line => ({ key: row.id, name: `${possessive(row.who)} drawer`, small: hours(row), middle: row.reviewed ? "Reviewed" : "Waiting for the Manager", value: offBy(row), tone: drawerTone(row), open: { kind: "drawer", row } }))];
-  if (kind === "checks") return checks.map(row => ({ key: row.id, name: methodName(row.method), small: `${dayText(row.start)} to ${dayText(row.end)}`, middle: row.difference ? row.note || "No note saved" : `Both show ${peso(row.expected)}`, value: row.difference ? `${peso(row.difference)} ${row.difference < 0 ? "less" : "more"}` : "No difference" }));
-  return documents.map(row => ({ key: row.id, name: row.guest, small: `${row.receipt ? "Receipt" : "Bill copy"}, ${dateOf(row.at)}`, middle: row.number, value: <Figure value={row.amount} /> }));
+    ...openDrawers.map((row): Line => ({ key: row.id, name: `${possessive(row.who)} drawer`, small: `Opened ${dateOf(row.openedAt)}`,
+      middle: "Open · Not counted yet", value: `${peso(row.received)} received`,
+      details: [["Opened", stamp(row.openedAt)], ["Opening cash", peso(row.opening)], ["Cash received", peso(row.received)], ["Refunded", peso(row.refunded)]] })),
+    ...drawers.map((row): Line => ({ key: row.id, name: `${possessive(row.who)} drawer`, small: hours(row), middle: row.reviewed ? "Reviewed" : "Needs review",
+      value: offBy(row), tone: drawerTone(row), open: { kind: "drawer", row } })),
+  ];
+  if (kind === "checks") return checks.map(row => ({
+    key: row.id, name: methodName(row.method), small: `${dayText(row.start)} – ${dayText(row.end)}`, middle: row.difference ? row.note || "No note saved" : "Totals match",
+    value: row.difference ? `${peso(row.difference)} ${row.difference < 0 ? "less" : "more"}` : peso(row.expected), tone: row.difference ? "warn" : "ok",
+    details: [["Haven", peso(row.expected)], ["Statement", peso(row.settled)], ["Note", row.note || "Not saved"]],
+  }));
+  return documents.map(row => ({
+    key: row.id, name: row.guest, small: `${row.receipt ? "Receipt" : "Bill copy"} · ${dateOf(row.at)}`,
+    middle: row.number, value: <Figure value={row.amount} />, details: [["Issued", stamp(row.at)], ["Document ID", row.id]],
+  }));
 }
 
-export function MoneyRecords({ money, live, onOpen }: { money: OwnerMoney; live: boolean; onOpen: (next: Opened) => void }) {
+type Props = { money: OwnerMoney; live: boolean; onOpen: (next: Opened) => void; saveBill: ComponentProps<typeof BillingDesk>["save"]; retryRead?: ComponentProps<typeof BillingDesk>["retryRead"] };
+
+export function MoneyRecords({ money, live, onOpen, saveBill, retryRead }: Props) {
   const [kind, setKind] = useState<Kind>("bills");
   const [search, setSearch] = useState("");
+  const [booking, setBooking] = useState("");
+  const [expanded, setExpanded] = useState("");
   const [limit, setLimit] = useState(PAGE);
-  const [, title, about] = KINDS.find(([key]) => key === kind)!, text = search.trim().toLowerCase(), all = linesOf(kind, money);
-  const rows = text ? all.filter(row => [row.name, row.small, row.middle, row.find].join(" ").toLowerCase().includes(text)) : all;
-  return <><div className="hs-tools"><div className="gv-pills" role="group" aria-label="Records">{KINDS.map(([key, name]) => <button key={key} aria-pressed={kind === key} onClick={() => { setKind(key); setSearch(""); setLimit(PAGE); }}>{name}</button>)}</div>
-    <HavenSearchInput value={search} onValueChange={value => { setSearch(value); setLimit(PAGE); }} label="Search these records" placeholder="Search" /></div>
-    <section className="si-box hs-list hr-list" aria-label={title}><header><div><h2>{title}</h2><p className="gv-muted">{about}</p></div>{kind === "checks" && live && <button className="si-button primary" onClick={() => onOpen({ kind: "check" })}>Check a statement</button>}</header>
-      {kind === "payments" && all.length > 0 && <dl className="hm-figures"><div><dt>Received in all</dt><dd>{peso(money.totals.received)}</dd></div><div><dt>Refunded in all</dt><dd>{peso(money.totals.refunded)}</dd></div><div><dt>After refunds</dt><dd>{money.totals.net < 0 ? "-" : ""}{peso(money.totals.net)}</dd></div></dl>}
-      {rows.length ? <><ul>{rows.slice(0, limit).map(row => { const open = row.open && (() => onOpen(row.open!)), name = <><strong>{row.name}</strong><small>{row.small}</small></>; return <li key={row.key} className="hr-row">{open ? <button className="gv-name hr-what" onClick={open}>{name}</button> : <div className="gv-name hm-what">{name}</div>}
-        <span className="hr-why hc-note">{row.middle}</span><span className="hr-status hf-money" data-key={row.tone}><b>{row.value}</b></span>{open && <button className="si-button" aria-label={`Open ${row.name}, ${row.small}`} onClick={open}>Open</button>}</li>; })}</ul>
+  function filter(value: string) { setSearch(value); setLimit(PAGE); setExpanded(""); }
+  function select(key: Kind, booking = "") { setKind(key); setBooking(booking); filter(""); }
+  const rail = <SlidingRail active={kind} role="group" aria-label="Records">
+    {KINDS.map(([key, name, Icon]) => <button key={key} aria-pressed={kind === key} onClick={() => { if (kind !== key) select(key); }}>
+      <Icon size={16} aria-hidden />{name}
+    </button>)}
+  </SlidingRail>;
+  if (kind === "bills") return <>{rail}<BillingDesk folios={money.folios} canFix={live} limit={Infinity} save={saveBill} retryRead={retryRead}
+    readOnly="Refresh to enable corrections." onOpen={row => onOpen({ kind: "bill", row })}
+    onPayments={folio => select("payments", folio.confirmation || folio.reservationId)} /></>;
+
+  const [, title] = KINDS.find(([key]) => key === kind)!;
+  const text = search.trim().toLowerCase(), all = linesOf(kind, money).filter(row => !booking || row.booking === booking);
+  const rows = text ? all.filter(row => [row.name, row.small, row.middle, row.key, ...row.details?.map(([, value]) => value) ?? []].join(" ").toLowerCase().includes(text)) : all;
+  return <>{rail}
+    {kind === "payments" && <dl className="hm-figures hm-ledger" aria-label="All payments, before filters">
+      <div><dt>All receipts</dt><dd>{peso(money.totals.received)}</dd></div>
+      <div><dt>All refunds</dt><dd>{peso(money.totals.refunded)}</dd></div>
+      <div><dt>Net received</dt><dd>{money.totals.net < 0 ? "−" : ""}{peso(money.totals.net)}</dd></div>
+    </dl>}
+    <div className="hc-tools">
+      <HavenSearchInput value={search} onValueChange={filter} label="Search these records" placeholder={kind === "payments" ? "Guest, booking or reference" : "Search records"} />
+      {booking && <button className="si-button" aria-label={`Clear booking ${booking}`} onClick={() => setBooking("")}>{booking}<X size={14} aria-hidden /></button>}
+      <span className="gv-muted" role="status">{plural(rows.length, "record")}</span>
+      {kind === "checks" && live && <button className="si-button primary" onClick={() => onOpen({ kind: "check" })}>Check a statement</button>}
+    </div>
+    <section className="si-box hm-records" aria-label={title}>
+      {rows.length ? <><ul>{rows.slice(0, limit).map(row => {
+        const opened = expanded === row.key;
+        return <li key={row.key}>
+          <button className="hm-entry" aria-expanded={row.details ? opened : undefined}
+            onClick={() => row.open ? onOpen(row.open) : setExpanded(opened ? "" : row.key)}>
+            <span><strong>{row.name}</strong><small>{row.small}</small></span>
+            <span>{row.middle}</span><b data-key={row.tone}>{row.value}</b>
+            {row.open ? <ArrowRight size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+          </button>
+          {opened && row.details && <dl className="hm-entry-details">{row.details.map(([label, value]) =>
+            <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+        </li>;
+      })}</ul>
         {rows.length > limit && <button className="si-button hr-more" onClick={() => setLimit(count => count + PAGE)}>Show more, {rows.length - limit} left</button>}</>
-        : <div className="si-empty"><h3>{text ? "Nothing matches your search" : "Nothing here yet"}</h3><p>{text ? `Searched ${plural(all.length, "record")}. Try another word.` : "Records appear here when there are any."}</p>{text && <button className="si-button gv-retry" onClick={() => setSearch("")}>Clear search</button>}</div>}</section></>;
+        : <div className="si-empty"><h3>{text ? "Nothing matches your search" : booking ? "No payments for this booking" : "No records yet"}</h3>
+          {text && <button className="si-button gv-retry" onClick={() => filter("")}>Clear search</button>}
+        </div>}
+    </section>
+  </>;
 }

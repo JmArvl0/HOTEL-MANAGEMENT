@@ -7,7 +7,7 @@ import type { FinanceRecord, OwnerMoney } from "@/lib/owner-money";
 
 const refund: FinanceRecord = { id: "H-1", kind: "refund", sourceId: "F-1", day: "2026-12-20", who: "Tomas Vega", about: "Cancelled 15 days before arrival", reservationId: "R-1", amount: 4500, difference: null, state: "sent", sentAt: "2026-12-20T02:00:00Z", wait: 3, reference: "", note: "" };
 const back: FinanceRecord = { ...refund, id: "H-2", sourceId: "F-2", who: "Paolo Rivera", amount: 6400, state: "back", note: "The account name does not match." };
-const folio = { id: "I-1", reservationId: "R-9", guest: "Ivy Chua", room: "412", from: "2026-12-18", to: "2026-12-21", when: "left", due: 8750, credit: 0, total: 21750, received: 13000, closed: false, charges: [], fixes: [] } as unknown as Folio;
+const folio: Folio = { id: "I-1", reservationId: "R-9", guest: "Ivy Chua", room: "412", stay: null, when: "left", missed: false, overstay: false, booking: 21750, released: 0, due: 8750, credit: 0, total: 21750, paid: 13000, closed: false, charges: [], fixes: [], nights: [] };
 const empty: OwnerMoney = { at: "2026-12-23T01:15:00Z", today: "2026-12-23", folios: [], drawers: [], openDrawers: [], records: [], unsent: [], online: [], days: [], payments: [], totals: { received: 0, refunded: 0, net: 0 }, checks: [], documents: [], fees: [], limit: { amount: 5000, version: 4 } };
 const full: OwnerMoney = { ...empty, records: [refund, back], folios: [folio, { ...folio, id: "I-2", guest: "Kai Ocampo", when: "upcoming", due: 12000 } as Folio], days: [{ date: "2026-12-20", received: 58400, refunded: 0, rooms: null }], fees: [{ code: "LATE", name: "Late checkout", unit_amount: 800, active: true, version: 2 }] };
 
@@ -102,7 +102,32 @@ it("says so when nothing is waiting", async () => {
 it("says when the arrival date passed instead of not due until arrival", async () => {
   money = { ...full, folios: [{ ...folio, id: "I-3", guest: "Noel Abad", when: "upcoming", missed: true, due: 63800, stay: { status: "confirmed", checkIn: "2026-10-02", checkOut: "2026-10-13" } } as Folio, { ...folio, id: "I-4", guest: "Kai Ocampo", when: "upcoming", missed: false, due: 12000 } as Folio] };
   await open(); fireEvent.click(screen.getByText("Records"));
+  press(/Noel Abad/);
   expect(await screen.findByText("Arrival date passed, not checked in")).toBeTruthy();
-  expect(screen.getByText("Not due until arrival")).toBeTruthy();
+  press("Stay details");
   expect(screen.getByText(/Was due to arrive .*, booked until/)).toBeTruthy();
+  press(/Kai Ocampo/);
+  expect(screen.getByText("Not due until arrival")).toBeTruthy();
+});
+it("links payments by exact booking and expands the selected reference", async () => {
+  const first = { id: "P-1", guest: "Ivy Chua", booking: "HV-9", at: full.at, method: "card", purpose: "deposit", amount: 13000, status: "paid", reference: "REF-A" };
+  money = { ...full, folios: [{ ...folio, confirmation: "HV-9" }], payments: [first, { ...first, id: "P-2", booking: "HV-90", reference: "REF-B" }] };
+  await open(); press("Guest bills");
+  fireEvent.click(within(screen.getByRole("region", { name: "Selected folio" })).getByRole("button", { name: "Payments" }));
+  expect(screen.getByText("1 record")).toBeTruthy();
+  press(/Ivy Chua/);
+  expect(screen.getByText("REF-A")).toBeTruthy();
+  press("Clear booking HV-9");
+  expect(screen.getByText("2 records")).toBeTruthy();
+  expect(sent).toHaveLength(0);
+});
+it("keeps guest bills readable without correction controls after a failed refresh", async () => {
+  await open(); readFails = true; press("Refresh");
+  await screen.findByText("The latest update did not load.");
+  press("Guest bills");
+  expect(screen.getByText("Refresh to enable corrections.")).toBeTruthy();
+  expect(screen.queryByText("Correct folio")).toBeNull();
+  press("Open folio");
+  expect(within(screen.getByRole("dialog")).queryByText(/Correct this folio/)).toBeNull();
+  expect(sent).toHaveLength(0);
 });

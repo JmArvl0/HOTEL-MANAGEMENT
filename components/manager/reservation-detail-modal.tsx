@@ -2,15 +2,13 @@
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
 import { useId, useState, useRef, type ComponentProps } from "react";
-import { ArrowUpRight, History, NotebookTabs, BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, CircleDollarSign, ClipboardCheck, DoorClosed, Eye, FileText, ReceiptText, Scale, Users, Wallet, CheckCircle2 } from "lucide-react";
-import { FolioSummary, deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
-import { RoomsBookedTogether } from "@/components/front-desk/rooms-booked-together";
+import { ArrowUpRight, History, NotebookTabs, BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, Ellipsis, Plus, RefreshCw, ClipboardCheck, DoorClosed, Eye, FileText, Users, Wallet, CheckCircle2 } from "lucide-react";
+import { deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
+import { RoomsBookedTogether, payableRooms } from "@/components/front-desk/rooms-booked-together";
 import { FolioLedger } from "@/components/front-desk/folio-ledger";
-import { RoomNights } from "@/components/folios/room-nights";
 import { requestLabel } from "@/lib/request-options";
 import { parseFrozenRates } from "@/lib/rate-plans";
 import { bookedPromo } from "@/lib/promo-codes";
-import { formatPaymentSubmittedAt } from "@/lib/payment-display";
 import { TicketBrand, StayDates } from "./reservation-ticket";
 import "./reservation-desk.css";
 import { SlidingRail } from "@/components/ui/sliding-rail";
@@ -24,7 +22,7 @@ import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import { ReservationDnrOverridePanel } from "@/components/manager/guest-flags-panel";
 import HotelFeePicker from "@/components/manager/hotel-fee-picker";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { type ReservationDetail, label, fmtStamp, peso, pesoExact } from "./manager-dashboard-shared";
+import { type ReservationDetail, label, fmtDate, fmtStamp, peso, pesoExact } from "./manager-dashboard-shared";
  // Compact read-only lifecycle: every stage shows a real timestamp or an
 // explicit "Pending"/"Upcoming" — nothing is fabricated. "Reservation
 // Confirmed" has no column in the reservations table, so it is status-gated
@@ -53,7 +51,7 @@ function ReservationFrame({ inline, headerBrand, title, titleSuffix, children, f
   </div>;
 }
 
-export function ReservationDetailModal({ inline, initialPayments, justCreated, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, openRoom, collectGroup, cancelGroup, postCharge, assignRoom, changeRoom, extendStay, stayTime, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { inline?: boolean; initialPayments: boolean; justCreated?: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; openRoom?: (id: string) => void; collectGroup?: () => void; cancelGroup?: () => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; stayTime: (item: RecordItem, kind: StayTimeKind) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
+export function ReservationDetailModal({ inline, billingOnly, onViewStay, initialPayments, justCreated, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, openRoom, collectGroup, cancelGroup, postCharge, assignRoom, changeRoom, extendStay, stayTime, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { inline?: boolean; billingOnly?: boolean; onViewStay?: () => void; initialPayments: boolean; justCreated?: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; openRoom?: (id: string) => void; collectGroup?: () => void; cancelGroup?: () => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; stayTime: (item: RecordItem, kind: StayTimeKind) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
   const [roomConflict, setRoomConflict] = useState<string>();
   const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = folioAmount(detail.invoice?.balance) ?? NaN;
   const checkoutFolio = reservation.status === "checked_out" && detail.documents.find(document =>
@@ -67,12 +65,15 @@ export function ReservationDetailModal({ inline, initialPayments, justCreated, j
   const promo = bookedPromo(reservation);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
   const [activeTab, setActiveTab] = useState<"overview" | "payments" | "requests" | "history">(initialPayments ? "payments" : "overview");
+  const [billingTool, setBillingTool] = useState<"actions" | "fees" | null>(null);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerState, setRegisterState] = useState<"idle" | "editing" | "saving">("idle");
   const registerToggle = useRef<HTMLButtonElement>(null);
   const toolsToggle = useRef<HTMLButtonElement>(null);
   const tabId = useId();
+  const credit = folioAmount(detail.invoice?.credit_balance);
+  const pending = detail.payments.some(p => p.status === "pending_verification" && p.purpose !== "refund");
   const canCollect = canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0;
   const primaryCollection = canManage && activeTab === "payments" && canCollect;
   const closeTools = () => { setToolsOpen(false); toolsToggle.current?.focus(); };
@@ -89,6 +90,87 @@ export function ReservationDetailModal({ inline, initialPayments, justCreated, j
     tab?.focus({ preventScroll: true });
     tab?.closest(".modal-body, .stay-content")?.scrollTo?.(0, 0);
   }
+  const folioTitle = Number.isNaN(balance) ? "Balance unavailable" : (credit ?? 0) > 0 && balance === 0 ? "Guest credit" :
+    balance > 0 ? "Balance due" : credit === null ? "No amount due" : "Settled";
+  const issueDocument = canIssueDocument && detail.invoice && <button type="button" className="btn btn-soft"
+    onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>
+    <FileText size={16} />{checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}
+  </button>;
+  const downloadFolio = canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" />;
+  const overpay = canAdjust && !canFinancial && (confirmed || inHouse) && detail.invoice;
+  const adjust = canAdjust && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => recordAdjustment(String(reservation.id))}>Adjust folio</button>;
+  const refreshButton = <button type="button" className="btn btn-soft" onClick={() => { setBillingTool(null); refresh(); }}>
+    <RefreshCw size={16} /> Refresh folio
+  </button>;
+  const collectButton = <button type="button" className="btn btn-accent" onClick={() => collectPayment(reservation)}>
+    <Wallet size={16} />{overpay ? "Accept overpayment" : "Collect payment"}
+  </button>;
+  const checkoutButton = canManage && inHouse && <button type="button" className="btn btn-accent" onClick={() => checkOut(reservation)}>
+    <DoorClosed size={16} /> Review checkout
+  </button>;
+  const folio = <div className="desk-folio">
+    {canManage && justDeparted && reservation.status === "checked_out" && <div role="status" className="desk-success">
+      <CheckCircle2 size={19} aria-hidden="true" /> Checkout complete {downloadFolio}
+    </div>}
+    <div className="folio-figures" aria-label="Folio summary">
+      <div className="folio-net" data-clear={balance === 0}>
+        <span>{folioTitle}</span>
+        <strong>{deskMoney(balance === 0 && credit ? credit : balance)}</strong>
+      </div>
+      <div className="folio-actions">
+        {billingOnly && (Number.isNaN(balance) ? refreshButton : canCollect || overpay ? collectButton : checkoutButton)}
+        {!billingOnly && (overpay ? collectButton : refreshButton)}
+        <button type="button" aria-label="More folio actions" aria-haspopup="dialog"
+          className="btn btn-soft" onClick={() => setBillingTool("actions")}><Ellipsis size={18} /></button>
+      </div>
+      <dl>
+        <div><dt>Total charges</dt><dd>{deskMoney(detail.invoice?.amount)}</dd></div>
+        <div><dt>Net paid</dt><dd>{deskMoney(detail.invoice?.paid)}</dd></div>
+        {!!credit && balance !== 0 && <div><dt>Guest credit</dt><dd>{deskMoney(credit)}</dd></div>}
+      </dl>
+      {pending && <p role="status">Payment pending. Check Payments before collecting again.</p>}
+    </div>
+    <FolioLedger key={reservation.id} detail={detail}
+      documentActions={(issueDocument || downloadFolio) && <div className="desk-doc-actions">{issueDocument}{downloadFolio}</div>}
+      onReceipt={canIssueDocument ? paymentId => generateDocument({ documentType: "receipt", paymentId }) : undefined}
+      onReverse={canAdjust ? reverseCharge : undefined} />
+    {billingTool === "actions" && <Modal isOpen title="Folio actions" className="stay-tool-dialog"
+      description={String(reservation.guest_name || "Guest") + " · " + reference} onClose={() => setBillingTool(null)}>
+      <div className="stay-tool-menu" onClickCapture={e => {
+        if ((e.target as HTMLElement).closest("button")) setBillingTool(null);
+      }}>
+        <section aria-label="Folio">
+          {refreshButton}
+          {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => setBillingTool("fees")}>Add a hotel fee</button>}
+          {canManage && canFinancial && collectGroup && detail.group && payableRooms(detail.group).length > 1 &&
+            <button type="button" className="btn btn-soft" onClick={collectGroup}>Collect for all rooms</button>}
+          {adjust}
+          {issueDocument}
+          {canManage && inHouse && (!billingOnly || canCollect) && <button type="button" className="btn btn-soft" onClick={() => checkOut(reservation)}>Review checkout</button>}
+          {canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled") &&
+            <button type="button" className="btn btn-soft" onClick={() => recoverTurnover(reservation)}>Create room turnover</button>}
+        </section>
+      </div>
+    </Modal>}
+    {billingTool === "fees" && canManage && inHouse && <Modal isOpen title="Add a hotel fee" className="desk-sheet"
+      description={String(reservation.guest_name || "Guest") + " · " + reference} onClose={() => setBillingTool(null)}>
+      <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />
+    </Modal>}
+  </div>;
+  if (billingOnly) return <section className="stay-desk stay-inline billing-ticket" aria-label="Guest bill">
+    <div className="stay-banner">
+      <TicketBrand reference={reference} stay={reservation} />
+      <h2>{String(reservation.guest_name || "Guest")}<span className="rd-header-status">
+        <StatusBadge status={String(reservation.status)} label={stayStatus} />
+      </span></h2>
+      <span className="folio-dates"><CalendarCheck size={15} /> {fmtDate(reservation.check_in)} – {fmtDate(reservation.check_out)}</span>
+    </div>
+    {folio}
+    <footer className="desk-folio-footer">
+      <button type="button" className="btn btn-soft" onClick={onViewStay ?? close}><NotebookTabs size={16} /> Stay details <ArrowUpRight size={15} /></button>
+      {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => postCharge(reservation)}><Plus size={16} /> Post charge</button>}
+    </footer>
+  </section>;
   const primaryAction = canManage && confirmed
     ? <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkIn(reservation)}>Assign &amp; check in</button>
     : primaryCollection ? <button type="button" className="btn desk-primary rd-action-primary" onClick={() => collectPayment(reservation)}>Collect payment</button>
@@ -124,18 +206,16 @@ export function ReservationDetailModal({ inline, initialPayments, justCreated, j
         </section>
         <section aria-label="Billing"><strong>Billing</strong>
           {canCollect && !primaryCollection && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Collect payment</button>}
-          {canAdjust && !canFinancial && ["confirmed", "checked_in"].includes(String(reservation.status)) && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Accept overpayment</button>}
+          {overpay && <button type="button" className="btn btn-soft" onClick={() => collectPayment(reservation)}>Accept overpayment</button>}
           {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={() => postCharge(reservation)}>Post charge</button>}
-          {canAdjust && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => recordAdjustment(String(reservation.id))}>Adjust folio</button>}
-          {canIssueDocument && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>{checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}</button>}
-          {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
+          {adjust}{issueDocument}{downloadFolio}
         </section>
       </div></Modal>}
     </div>}
     {!inline && <button type="button" className="btn btn-soft rd-action-close" onClick={close}>Close</button>}
     {activeTab !== "overview" && primaryAction}
     {activeTab === "overview" && <button type="button" className="btn btn-soft stay-folio-link" onClick={showFolio}>
-      <Wallet size={16} aria-hidden="true" /> Folio · {Number.isNaN(balance) ? "View" : balance === 0 ? "Zero balance" : balance < 0 ? deskMoney(-balance) + " credit" : deskMoney(balance) + " due"}
+      <Wallet size={16} aria-hidden="true" /> Folio · {Number.isNaN(balance) ? "View" : balance === 0 ? credit ? deskMoney(credit) + " credit" : "Zero balance" : deskMoney(balance) + " due"}
     </button>}
     </div>
   </div>}>
@@ -293,117 +373,7 @@ export function ReservationDetailModal({ inline, initialPayments, justCreated, j
     {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-payments`} aria-labelledby={`${tabId}-tab-payments`} hidden={activeTab !== "payments"} className="rd-tab-panel rd-tab-list">
-    {canManage && justDeparted && reservation.status === "checked_out" && <div role="status" className="desk-success">
-      <CheckCircle2 size={19} aria-hidden="true" /> Checkout complete
-      {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
-    </div>}
-    <div className={canManage ? "desk-folio" : undefined}>
-    <FolioSummary reservation={reservation} invoice={detail.invoice} compact>
-      <button type="button" className="btn btn-soft" onClick={refresh}>Refresh folio</button>
-    </FolioSummary>
-    <div className={canManage ? "desk-activity" : undefined}>
-    <RoomNights nights={detail.roomNights ?? []} checkIn={String(reservation.check_in)} checkOut={String(reservation.check_out)} />
-    {canManage && <FolioLedger detail={detail}
-      onReceipt={canIssueDocument ? paymentId => generateDocument({ documentType: "receipt", paymentId }) : undefined}
-      onReverse={canAdjust ? reverseCharge : undefined} />}
-    {canManage && inHouse && <details className="desk-fees">
-      <summary>Add a hotel fee</summary>
-      <HotelFeePicker reservationId={reservation.id} onPosted={refresh} />
-    </details>}
-    {!canManage && <>
-    {!detail.charges.length && !detail.adjustments.length && !detail.payments.length && !detail.refunds.length && !detail.documents.length && <p className="rd-empty">No financial activity recorded for this reservation.</p>}
-    {detail.charges.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><ReceiptText size={15} aria-hidden="true" /> Folio charges</h3>
-      {detail.charges.map(charge => <div className="rd-row" key={charge.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(charge.description)} <span className="rd-row-sub">· {label(charge.category)}</span>
-          </span>
-          <strong className="rd-amount">{pesoExact(charge.amount)}</strong>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(charge.status ?? "posted")} label={label(charge.status ?? "posted")} />
-          {canAdjust && charge.status !== "reversed" && <button className="btn btn-soft rd-mini" onClick={() => reverseCharge(charge)}>
-            Reverse
-          </button>}
-        </div>
-      </div>)}
-    </section>}
-    {detail.adjustments.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><Scale size={15} aria-hidden="true" /> Adjustments, credits and write-offs</h3>
-      {detail.adjustments.map(adjustment => <div className="rd-row" key={adjustment.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(adjustment.transaction_type)} <span className="rd-row-sub">· {label(adjustment.reason)}</span>
-          </span>
-          <strong className="rd-amount">
-            {adjustment.direction === "credit" ? "-" : "+"}
-            {pesoExact(adjustment.amount)}
-          </strong>
-        </div>
-      </div>)}
-    </section>}
-    {detail.payments.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><Wallet size={15} aria-hidden="true" /> Payment history</h3>
-      {detail.payments.map(payment => <div className="rd-row" key={payment.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(payment.purpose)} <span className="rd-row-sub">· {label(payment.method)} · {label(payment.reference)}</span>
-            {(payment.submitted_at || payment.created_at) && <span className="rd-row-sub rd-row-date"> · {formatPaymentSubmittedAt(String(payment.submitted_at ?? payment.created_at))}</span>}
-            {payment.decision_reason ? <span className="rd-row-sub"> — {label(payment.decision_reason)}</span> : ""}
-          </span>
-          <strong className="rd-amount">
-            {payment.purpose === "refund" ? "-" : ""}
-            {pesoExact(payment.amount)}
-          </strong>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(payment.status)} label={label(payment.status)} />
-          {canIssueDocument && payment.status === "paid" && <button className="btn btn-soft rd-mini" onClick={() => generateDocument({ documentType: "receipt", paymentId: String(payment.id) })}>
-            View receipt
-          </button>}
-        </div>
-      </div>)}
-    </section>}
-    {detail.refunds.length > 0 && <section className="reservation-payment-history rd-list">
-      <h3><CircleDollarSign size={15} aria-hidden="true" /> Refunds</h3>
-      {detail.refunds.map(refund => <div className="rd-row" key={refund.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(refund.reference || "Sent to Finance")}
-          </span>
-          <strong className="rd-amount">{pesoExact(refund.eligible_amount)}</strong>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(refund.status)} label={label(refund.status)} />
-        </div>
-      </div>)}
-      {detail.refundAttempts.map(attempt => <div className="rd-row" key={attempt.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            Attempt <span className="rd-row-sub">· {label(attempt.reason || attempt.reference || "recorded")}</span>
-          </span>
-          <span className="rd-row-sub">{label(attempt.attempted_at)}</span>
-        </div>
-        <div className="rd-row-foot">
-          <StatusBadge status={String(attempt.status)} label={label(attempt.status)} />
-        </div>
-      </div>)}
-    </section>}
-    </>}
-    {detail.documents.length > 0 && <section className="reservation-payment-history rd-list rd-docs">
-      <h3><FileText size={15} aria-hidden="true" /> Financial documents</h3>
-      {detail.documents.map(document => <div className="rd-row rd-doc-row" key={document.id}>
-        <div className="rd-row-main">
-          <span className="rd-row-title">
-            {label(document.document_number)} <span className="rd-row-sub">· {label(document.document_type)}</span>
-          </span>
-          <span className="rd-row-sub">{label(document.created_at)}</span>
-        </div>
-      </div>)}
-    </section>}
-    </div>
-    </div>
+    {folio}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-requests`} aria-labelledby={`${tabId}-tab-requests`} hidden={activeTab !== "requests"} className="rd-tab-panel rd-tab-list">
     {!detail.changeRequests.length && !detail.requests.length && !(oversight && canViewTransportation && detail.transportation?.length) && <p className="rd-empty">No guest request activity recorded. Booking notes remain in Overview.</p>}

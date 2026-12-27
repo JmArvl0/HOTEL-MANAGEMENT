@@ -1,2 +1,5 @@
 .payment-proof { min-width: 0; }
+.desk-proof-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+.desk-proof-heading strong { color: var(--modal-ink); font-size: 30px; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.desk-proof-heading > span:last-child { display: flex; align-items: center; gap: 8px; width: 100%; color: var(--modal-muted); font-size: 14px; }
 .payment-proof :is(img, iframe) { display: block; max-width: 100%; max-height: 320px; border: 1px solid var(--modal-line); border-radius: 12px; }

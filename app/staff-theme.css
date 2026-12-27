@@ -2021,7 +2021,6 @@ h3.room-title{font-family: var(--font-display, Georgia, serif) !important;font-w
 .customer-reservation-heading h1{font-family: var(--font-display, Georgia, serif) !important;font-weight: 500;letter-spacing: -0.025em;text-wrap: balance}
 .reservation-card-copy h3{font-family: var(--font-display, Georgia, serif) !important;font-weight: 500;letter-spacing: -0.025em;text-wrap: balance}
 .customer-reservation-card h3{font-family: var(--font-display, Georgia, serif) !important;font-weight: 500;letter-spacing: -0.025em;text-wrap: balance}
-.customer-financial-list article header h2{font-family: var(--font-display, Georgia, serif) !important;font-weight: 500;letter-spacing: -0.025em;text-wrap: balance}
 .review-stay-body h2{font-family: var(--font-display, Georgia, serif) !important;font-weight: 500;letter-spacing: -0.025em;text-wrap: balance}
 .room-details-modal .modal-title{font-family: var(--font-display, Georgia, serif) !important;font-weight: 500;letter-spacing: -0.025em;text-wrap: balance}
 @media (max-width: 1100px){.app-shell .workspace-body{padding: 20px 20px 40px}}

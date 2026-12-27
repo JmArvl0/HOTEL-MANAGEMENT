@@ -5,7 +5,7 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { canAccess, canDispatchReclean, canManageReservation } from "@/lib/permissions";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, List, NotebookTabs, LayoutGrid, Rows3, Wrench, CalendarCheck, Sparkles, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import { WalletCards, BedDouble, CalendarDays, DoorOpen, Plus, QrCode, LogOut, Users, List, NotebookTabs, LayoutGrid, Rows3, Wrench, CalendarCheck, Sparkles, AlertCircle, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
 import { deskTime } from "@/lib/haven-today";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { Modal } from "@/components/ui/Modal";
@@ -18,6 +18,8 @@ import { HavenSelect } from "@/components/ui/haven-select";
 import { useFrontOfficeRack } from "@/hooks/use-front-office-rack";
 import { useVisibleRefresh } from "@/hooks/use-visible-refresh";
 import BoardReservationTabs, { type BoardTab, type StayDesk } from "./board-reservation-tabs";
+import { BillingDirectory } from "@/components/folios/billing-directory";
+import { whenOf } from "@/lib/folios";
 import BookingToolbar from "./booking-toolbar";
 import type { BookingFilters } from "@/lib/booking-filters";
 import type { Readiness } from "@/lib/hotel-operations";
@@ -163,6 +165,7 @@ export default function FrontOfficeRack({
   onManageRooms,
   initialRoomStatus,
   onOpenOversight,
+  billing,
   desk,
 }: {
   refreshVersion?: number;
@@ -184,6 +187,7 @@ export default function FrontOfficeRack({
   onOpenReservation?: (id: string) => void;
   onManageRooms?: () => void;
   onOpenOversight?: () => void;
+  billing?: { active: boolean; change: (next: boolean) => void; cash?: () => void; drawerOpen?: boolean };
   desk?: StayDesk;
   initialRoomStatus?: "available";
   /** Transient feedback — the shared toast stack. Falls back to inline text. */
@@ -273,7 +277,8 @@ export default function FrontOfficeRack({
   const canDispatch = canDispatchReclean(role);
 
   const advancedDay = todayQueue && Object.keys(filters).length > 0;
-  const listFilter = view === "board" ? "scope=board" : new URLSearchParams({
+  const cashier = bookings && role === "front_desk" && billing?.active;
+  const listFilter = cashier ? "scope=board&billing=1" : view === "board" ? "scope=board" : new URLSearchParams({
     scope, ...(scope === "window" ? { from, through: addDays(from, days - 1) } : {}),
     queue: tab, closed: closedStatus, search: query.trim().slice(0, 120), ...filters,
     ...(advancedDay ? { todayOnly: "1" } : {}),
@@ -294,14 +299,14 @@ export default function FrontOfficeRack({
         const rows = body.data as BookingPage | undefined;
         if (!rows || !Array.isArray(rows.rows) || !Array.isArray(rows.daily)) throw new Error("Reservation history could not be loaded.");
         if (controller.signal.aborted) return;
-        setHistory({ ...rows, key: historyKey, boardOnly: view === "board" });
+        setHistory({ ...rows, key: historyKey, boardOnly: view === "board" || !!cashier });
         setHistoryError("");
       })
       .catch(() => { if (!controller.signal.aborted) setHistoryError("Reservation history unavailable. Retry to load complete results."); })
       .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
     }, view === "board" ? 180 : 0);
     return () => { window.clearTimeout(timeout); controller.abort(); };
-  }, [historyKey, refreshVersion, historyVersion, workspace, view]);
+  }, [historyKey, refreshVersion, historyVersion, workspace, view, cashier]);
 
   const historyRefreshedAt = useRef(0);
   useVisibleRefresh(useCallback(() => {
@@ -594,6 +599,37 @@ export default function FrontOfficeRack({
     calendar: calendarView ? { from, days, selection: calendarSelection } : initialFilters?.calendar,
   });
 
+  const bookingViews = workspace === "reservations" && canViewRooms &&
+    <SlidingRail active={cashier ? "billing" : view} role="group" aria-label="Bookings view">
+      <button type="button" aria-pressed={!cashier && view !== "board"} onClick={() => { if (cashier) billing?.change(false); setView(tab); }}><NotebookTabs size={17} aria-hidden /> Desk</button>
+      <button type="button" aria-pressed={!cashier && view === "board"} onClick={() => { if (cashier) billing?.change(false); setView("board"); }}><CalendarDays size={16} aria-hidden /> Calendar</button>
+      {billing && <button type="button" aria-pressed={!!cashier} onClick={() => billing.change(true)}><WalletCards size={16} aria-hidden /> Billing</button>}
+    </SlidingRail>;
+
+  if (cashier && billing && desk) {
+    const loaded = history?.key === historyKey;
+    const refresh = () => { retryHistory(); if (desk.selected) desk.select(desk.selected); };
+    return <div className="reservation-workspace front-office-workspace front-office-bookings">
+      <PageHeader variant="default" title="Billing & payments" actions={<>{bookingViews}
+        {billing.cash && <button className="btn btn-soft" type="button" onClick={billing.cash}>Cash drawer{billing.drawerOpen == null ? "" : billing.drawerOpen ? " · Open" : " · Closed"}</button>}
+        <button className="btn btn-soft" type="button" disabled={historyLoading} onClick={refresh}><RefreshCw size={16} aria-hidden /> Refresh</button>
+      </>} />
+      {historyError && !historyLoading ? <div role="alert" className="rack-error">Balances unavailable. <button type="button" onClick={refresh}>Retry</button></div> :
+        !loaded ? <div role="status" aria-label="Loading daily folios"><HavenSkeleton radius={14} /></div> :
+        <BillingDirectory scope="In-house & due arrivals" selected={desk.selected} onSelect={desk.select} suspended={desk.suspended}
+          rows={dailyRows.map(row => ({
+            id: row.id, reservationId: row.id, guest: row.guest_name || "Guest", confirmation: row.confirmation_number,
+            room: row.room_number ?? null, roomType: row.room_type, date: row.check_out,
+            when: whenOf(row, today), due: row.folio_balance ?? null, credit: row.folio_credit ?? null,
+            missed: row.status !== "checked_in" && row.check_in < today,
+            overstay: row.status === "checked_in" && row.check_out < today,
+          }))}>
+          {row => desk.error ? <div role="alert" className="rack-error">Unable to load this folio. <button type="button" onClick={() => desk.select(row.id)}>Retry</button></div>
+            : desk.content ?? <p role="status">Loading folio…</p>}
+        </BillingDirectory>}
+    </div>;
+  }
+
   const bookingSummary = bookings && <div className="stay-pulse" role="group" aria-label="Front office summary">
         <button type="button" onClick={() => selectQueue("ready")}><DoorOpen size={16} aria-hidden="true" />
           Rooms ready <b>{operational ? counts.available : "—"}</b></button>
@@ -608,10 +644,7 @@ export default function FrontOfficeRack({
   return (
     <div data-booking-list={view !== "board"} data-room-view={view === "board"} className={`reservation-workspace${workspace !== "combined" ? " front-office-workspace" : ""}${workspace === "rooms" ? " room-management-workspace" : ""}${workspace === "reservations" ? " front-office-bookings" : ""}`}>
       <PageHeader variant="default" title={workspace === "rooms" ? "Room Management" : workspace === "reservations" ? "Bookings" : "Room Bookings"} subtitle={workspace === "combined" ? "Prepare arrivals, manage in-house stays, and review departures." : undefined} actions={(workspace !== "combined" || onScan || onNewReservation || onWalkIn || onManageRooms) && <>
-            {workspace === "reservations" && canViewRooms && <SlidingRail active={view} role="group" aria-label="Bookings view">
-              <button type="button" aria-pressed={view !== "board"} onClick={() => setView(tab)}><NotebookTabs size={17} aria-hidden="true" /> Desk</button>
-              <button type="button" aria-pressed={view === "board"} onClick={() => setView("board")}><CalendarDays size={16} aria-hidden="true" /> Calendar</button>
-            </SlidingRail>}
+            {bookingViews}
             {workspace === "rooms" && !calendarView && canViewRooms && refreshButton}
             {workspace === "rooms" && canViewRooms && <SlidingRail data-icons active={layout} role="group" aria-label="Room view">
               {([["large", "Detailed", LayoutGrid], ["compact", "Compact", Rows3], ["calendar", "Calendar", CalendarDays]] as const).map(([key, label, Icon]) =>

@@ -1,13 +1,22 @@
 "use client";
 
-import { useState } from "react";
-import { ChevronDown, PackageOpen, ReceiptText, RotateCcw, Scale } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { BedDouble, ChevronDown, FileText, History, PackageOpen, ReceiptText, RotateCcw, Rows3, Scale, Shirt, Utensils, Wallet } from "lucide-react";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { RoomNights } from "@/components/folios/room-nights";
+import type { RoomNight } from "@/lib/room-nights";
+import { bookedPromo } from "@/lib/promo-codes";
+import { fmtDate } from "@/components/manager/manager-dashboard-shared";
+import PaymentDetailsDialog from "@/components/manager/payment-details-dialog";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatPaymentSubmittedAt, pendingPaymentLabel } from "@/lib/payment-display";
 import type { RecordItem } from "@/lib/types";
 import { deskMoney, folioAmount, TenderIcon } from "./desk-finance";
 
 type Entries = {
+  reservation?: RecordItem;
+  roomNights?: RoomNight[];
+  documents?: RecordItem[];
   charges: RecordItem[];
   adjustments: RecordItem[];
   payments: RecordItem[];
@@ -41,12 +50,14 @@ function entriesFor({ charges, adjustments, payments, refunds, refundAttempts }:
   }
   for (const record of payments) {
     const refund = record.purpose === "refund";
-    const method = record.method === "gcash" ? "GCash" : describe(record.method);
+    const method = ["gcash", "manual_gcash"].includes(String(record.method)) ? "GCash" :
+      record.method === "gateway_xendit" ? "Xendit" : describe(record.method);
+    const purpose = refund ? "Refund" : record.purpose === "reservation_deposit" ? "Booking deposit" : describe(record.purpose) || "Payment";
     entries.push({
-      kind: refund ? "Refund" : "Payment", record, title: [method, refund ? "refund" : "payment"].filter(Boolean).join(" "),
+      kind: refund ? "Refund" : "Payment", record, title: [purpose, method].filter(Boolean).join(" · "),
       time: String(record.verified_at || record.submitted_at || record.created_at || ""), status: String(record.status || ""),
       amount: record.amount, sign: !refund && record.status === "paid" ? "−" : undefined,
-      note: [describe(record.purpose), record.reference, record.decision_reason].filter(Boolean).join(" · "),
+      note: [record.reference, record.decision_reason].filter(Boolean).join(" · "),
     });
   }
   for (const record of adjustments) {
@@ -66,50 +77,103 @@ function entriesFor({ charges, adjustments, payments, refunds, refundAttempts }:
   return entries.sort((a, b) => when(b) - when(a));
 }
 
-export function FolioLedger({ detail, onReceipt, onReverse }: {
+const tabs = [["Entries", Rows3], ["Payments", Wallet], ["Documents", FileText], ["History", History]] as const;
+
+function OriginalStay({ stay, nights }: { stay: RecordItem; nights: RoomNight[] }) {
+  const promo = bookedPromo(stay);
+  return <details className="desk-entry">
+    <summary>
+      <span className="desk-entry-icon"><BedDouble size={17} /></span>
+      <span className="desk-entry-title">Original stay
+        <small>{fmtDate(stay.check_in)} – {fmtDate(stay.check_out)}</small>
+      </span>
+      <strong>{deskMoney(stay.total)}</strong><ChevronDown size={16} />
+    </summary>
+    <div className="desk-entry-detail">
+      <span>{stay.room_type}{promo && ` · Promo ${promo.code} (−${deskMoney(promo.discount)})`}</span>
+      <span>Required deposit · {deskMoney(stay.deposit_required)}</span>
+      <RoomNights nights={nights} checkIn={String(stay.check_in)} checkOut={String(stay.check_out)} />
+    </div>
+  </details>;
+}
+
+export function FolioLedger({ detail, onReceipt, onReverse, documentActions }: {
   detail: Entries;
   onReceipt?: (paymentId: string) => void;
   onReverse?: (charge: RecordItem) => void;
+  documentActions?: ReactNode;
 }) {
   const [filter, setFilter] = useState("");
-  const all = entriesFor(detail);
-  const entries = filter ? all.filter(entry => entry.kind.startsWith(filter)) : all;
+  const [paymentId, setPaymentId] = useState<string>();
+  const selected = detail.payments.find(payment => payment.id === paymentId);
+  const [tab, setTab] = useState<typeof tabs[number][0]>("Entries");
+  const id = useId();
+  const history = tab === "History";
+  const entries = entriesFor(detail).filter(({ kind, record }) => {
+    if (history) return kind.startsWith(filter);
+    if (tab === "Payments") return kind === "Payment" || kind.startsWith("Refund");
+    if (tab === "Documents") return Boolean(onReceipt && kind === "Payment" && record.status === "paid");
+    return kind === "Charge" || kind === "Adjustment" || record.status === "paid";
+  });
+  const docs = tab === "Documents" ? detail.documents ?? [] : [];
+  const original = tab === "Entries" && detail.reservation;
   return (
     <section className="desk-ledger" aria-label="Transaction history">
-      <div className="desk-ledger-heading">
-        <h3>Transactions</h3>
-        <select aria-label="Filter transactions" value={filter} onChange={event => setFilter(event.target.value)}>
-          <option value="">All activity</option>
-          {["Charge", "Payment", "Adjustment", "Refund"].map(kind => <option value={kind} key={kind}>{kind}s</option>)}
-        </select>
+      <SlidingRail active={tab} role="tablist" aria-label="Folio details">
+        {tabs.map(([name, Icon]) => <button key={name} type="button" id={id + name} role="tab" aria-selected={name === tab}
+          tabIndex={name === tab ? 0 : -1} aria-controls={id + "-panel"} onClick={() => setTab(name)}>
+          <Icon size={16} /> {name}
+        </button>)}
+      </SlidingRail>
+      <div key={tab} role="tabpanel" id={id + "-panel"} aria-labelledby={id + tab}>
+        {history && <div className="desk-ledger-heading">
+          <strong>All activity</strong>
+          <select aria-label="Filter transactions" value={filter} onChange={event => setFilter(event.target.value)}>
+            <option value="">All types</option>
+            {["Charge", "Payment", "Adjustment", "Refund"].map(kind => <option value={kind} key={kind}>{kind}s</option>)}
+          </select>
+        </div>}
+        {tab === "Documents" && documentActions}
+        {docs.map(document => <div className="desk-issued" key={document.id}>
+          <FileText size={17} /><strong>{document.document_number}</strong>
+          <span>{describe(document.document_type)} · {formatPaymentSubmittedAt(document.created_at)}</span>
+        </div>)}
+        {!entries.length && !docs.length && !original && <p className="desk-no-entries" role="status">
+          <PackageOpen aria-hidden="true" size={21} />
+          {history && filter ? "No matching transactions." : tab === "Documents" ? "No documents issued yet." :
+            tab === "Payments" ? "No payments or refunds yet." : "No transactions recorded yet."}
+        </p>}
+        {entries.map(({ kind, record, title, time, amount, sign, status, note }) => {
+          const receipt = kind === "Payment" && record.status === "paid" && onReceipt;
+          const Icon = kind === "Charge" ? record.category === "laundry" ? Shirt : record.category === "room_service" ? Utensils : ReceiptText :
+            kind === "Adjustment" ? Scale : RotateCcw;
+          if (tab === "Documents" && receipt) return <button className="desk-receipt-link" key={record.id} type="button"
+            onClick={() => receipt(String(record.id))}><ReceiptText size={17} /> {title} · {deskMoney(amount)} <span>View receipt</span></button>;
+          return <details className="desk-entry" key={`${kind}-${record.id}`}>
+            <summary>
+              <span className="desk-entry-icon" data-kind={kind} data-credit={sign === "−"} aria-hidden="true">
+                {record.method ? <TenderIcon method={String(record.method)} /> : <Icon size={17} />}
+              </span>
+              <span className="desk-entry-title">{title}
+                <small>{time ? formatPaymentSubmittedAt(time) : "Time unavailable"}</small>
+                {status && (history || !["paid","posted"].includes(status)) &&
+                  <StatusBadge status={status} label={pendingPaymentLabel(status, record.method) || describe(status)} size="sm" />}
+              </span>
+              <strong data-credit={sign === "−"}>{folioAmount(amount) === null ? "—" : `${sign ?? ""}${deskMoney(amount)}`}</strong>
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <div className="desk-entry-detail">
+              <span>{[kind, note, record.id].filter(Boolean).join(" · ")}</span>
+              {kind === "Payment" && <button type="button" className="btn btn-soft" onClick={() => setPaymentId(record.id)}>Payment details</button>}
+              {receipt && <button type="button" className="btn btn-soft" onClick={() => receipt(String(record.id))}>View receipt</button>}
+              {kind === "Charge" && record.status !== "reversed" && onReverse &&
+                <button type="button" className="btn btn-soft" onClick={() => onReverse(record)}>Reverse</button>}
+            </div>
+          </details>;
+        })}
+        {original && <OriginalStay stay={original} nights={detail.roomNights ?? []} />}
       </div>
-      {!entries.length && <p className="desk-no-entries" role="status">
-        <PackageOpen aria-hidden="true" size={24} />
-        {filter ? "No matching transactions." : "No transactions recorded yet."}
-      </p>}
-      {entries.map(({ kind, record, title, time, amount, sign, status, note }) => (
-        <details className="desk-entry" key={`${kind}-${record.id}`}>
-          <summary>
-            <span className="desk-entry-icon" data-kind={kind} aria-hidden="true">
-              {record.method ? <TenderIcon method={String(record.method)} /> : kind === "Charge" ? <ReceiptText size={18} />
-                : kind === "Adjustment" ? <Scale size={18} /> : <RotateCcw size={18} />}
-            </span>
-            <span className="desk-entry-title">{title}
-              <small>{time ? formatPaymentSubmittedAt(time) : "Time unavailable"}</small>
-            </span>
-            {status && <StatusBadge status={status} label={pendingPaymentLabel(status, record.method) || describe(status)} size="sm" />}
-            <strong data-credit={sign === "−"}>{folioAmount(amount) === null ? "—" : `${sign ?? ""}${deskMoney(amount)}`}</strong>
-            <ChevronDown size={16} aria-hidden="true" />
-          </summary>
-          <div className="desk-entry-detail">
-            <span>{kind} · {note || record.id}</span>
-            {record.method && record.status === "paid" && onReceipt &&
-              <button type="button" className="btn btn-soft" onClick={() => onReceipt(String(record.id))}>View receipt</button>}
-            {kind === "Charge" && record.status !== "reversed" && onReverse &&
-              <button type="button" className="btn btn-soft" onClick={() => onReverse(record)}>Reverse</button>}
-          </div>
-        </details>
-      ))}
+      {selected && <PaymentDetailsDialog item={selected} stay={detail.reservation} onClose={() => setPaymentId(undefined)} />}
     </section>
   );
 }

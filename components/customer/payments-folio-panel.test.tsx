@@ -23,6 +23,8 @@ const props = {
   pagination: { page: 2, pageCount: 3, start: 5, end: 8, total: 12 },
   outstanding: 4060,
   paidToDate: 10210,
+  credit: 320,
+  settled: 10,
   children: <article>Current folio page</article>,
 };
 
@@ -37,13 +39,22 @@ describe("PaymentsFolioPanel", () => {
     const { container } = render(<PaymentsFolioPanel {...props} />);
     const summary = container.querySelector('[aria-label="Financial summary"]')!;
     const toolbar = container.querySelector(".haven-data-toolbar")!;
-    const list = container.querySelector(".customer-financial-list")!;
+    const list = screen.getByRole("article");
     expect(summary.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(toolbar.classList.contains("filters-compact")).toBe(true);
     expect(screen.getByText("12 stay records")).toBeTruthy();
-    expect(screen.getByText("₱4,060")).toBeTruthy();
+    expect(screen.getByText("₱4,060.00")).toBeTruthy();
+    expect(screen.getByText("₱10,210.00")).toBeTruthy();
+    expect(screen.getByText("₱320.00")).toBeTruthy();
     expect(screen.getByText("Current folio page")).toBeTruthy();
+  });
+
+  it("keeps unavailable totals distinct and opens settled stays from the matching overview", () => {
+    render(<PaymentsFolioPanel {...props} outstanding={null} filters={{ stay: "past", payment: "all", query: "QA" }} />);
+    expect(screen.getByText("Unavailable")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Settled.*10/ }));
+    expect(replace).toHaveBeenCalledWith("/account/payments?stay=past&pay=settled&q=QA", { scroll: false });
   });
 
   it("leads with the bill for one stay and discloses the filters on demand", () => {

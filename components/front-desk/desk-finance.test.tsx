@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import PaymentCollectionDialog from "@/components/manager/payment-collection-dialog";
+import PaymentCollectionDialog, { previewGroupShares } from "@/components/manager/payment-collection-dialog";
 import { DepartureReview, folioAmount } from "./desk-finance";
 import { FolioLedger } from "./folio-ledger";
 
@@ -51,10 +51,13 @@ it("requires a reference for GCash and only shows a receipt after recording succ
     returnToCheckout onClose={actions.onClose} onSaved={onSaved} />);
   expect((screen.getByLabelText("Amount (PHP)") as HTMLInputElement).value).toBe("700.25");
   fireEvent.click(screen.getByLabelText("GCash"));
-  fireEvent.click(screen.getByText("Record ₱700.25 via GCash"));
+  fireEvent.click(screen.getByText("Review payment"));
   expect(fetcher).not.toHaveBeenCalled();
   expect(screen.queryByLabelText("Verified payment receipt")).toBeNull();
   fireEvent.change(screen.getByLabelText("Transaction reference"), { target: { value: "TEST-012" } });
+  fireEvent.click(screen.getByText("Review payment"));
+  expect(screen.getByText("TEST-012")).toBeTruthy();
+  expect(fetcher).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("Record ₱700.25 via GCash"));
   expect(await screen.findByText("RCP-TEST")).toBeTruthy();
   expect(fetcher).toHaveBeenCalledOnce();
@@ -72,6 +75,7 @@ it("keeps the same key for an uncertain retry and never invents a receipt or zer
   vi.stubGlobal("fetch", fetcher);
   render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={75}
     onClose={actions.onClose} onSaved={vi.fn()} />);
+  fireEvent.click(screen.getByText("Review payment"));
   fireEvent.click(screen.getByText("Record ₱75.00 via Cash"));
   await screen.findByRole("alert");
   expect(screen.queryByLabelText("Verified payment receipt")).toBeNull();
@@ -105,6 +109,11 @@ it("retains each tender reference, blocks excess and records only the selected m
   fireEvent.change(reference(), { target: { value: "CARD-1" } });
   fireEvent.click(screen.getByLabelText("GCash"));
   expect(reference().value).toBe("GC-1");
+  fireEvent.click(screen.getByText("Review payment"));
+  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+  expect(reference().value).toBe("GC-1");
+  expect(fetcher).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("Review payment"));
   fireEvent.click(screen.getByText("Record ₱2,000.00 via GCash"));
   expect(await screen.findByText("₱10,180.00 still due")).toBeTruthy();
   expect(screen.queryByText(/^(Paid|Folio settled)$/i)).toBeNull();
@@ -117,22 +126,43 @@ it("keeps the receipt snapshot separate from the current balance on a replay", a
   } })));
   render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={25}
     onClose={actions.onClose} onSaved={async () => 10} />);
+  fireEvent.click(screen.getByText("Review payment"));
   fireEvent.click(screen.getByText("Record ₱25.00 via Cash"));
   expect(await screen.findByText("₱10.00 still due")).toBeTruthy();
   expect(screen.getByLabelText("Verified payment receipt").textContent).toContain("₱45.00");
 });
 
-it("allows an authorized credit and shows settlement only after a confirmed zero", async () => {
+it("distinguishes an authorized overpayment credit from settlement", async () => {
   const fetcher = vi.fn().mockResolvedValue(Response.json({ data: { receipt: { documentNumber: "CREDIT" } } }));
   vi.stubGlobal("fetch", fetcher);
   render(<PaymentCollectionDialog reservation={reservation} role="owner" suggestedAmount={99.99}
-    onClose={actions.onClose} onSaved={async () => 0} />);
+    onClose={actions.onClose} onSaved={async () => ({ balance: 0, credit: 0.01 })} />);
   fireEvent.change(screen.getByLabelText("Amount (PHP)"), { target: { value: "100" } });
   expect(screen.getByText("Additional folio credit")).toBeTruthy();
   expect(screen.getByText("₱0.01")).toBeTruthy();
+  fireEvent.click(screen.getByText("Review payment"));
   fireEvent.click(screen.getByText("Record ₱100.00 via Cash"));
-  expect(await screen.findByText("Folio settled")).toBeTruthy();
+  expect(await screen.findByText("₱0.01 folio credit")).toBeTruthy();
+  expect(screen.queryByText("Folio settled")).toBeNull();
   expect(JSON.parse(fetcher.mock.calls[0][1].body).allowOverpayment).toBe(true);
+});
+
+it("allocates a group payment proportionally, with spare centavos in room order", () => {
+  expect(previewGroupShares([11, 11, 11], 1)).toEqual([0.34, 0.33, 0.33]);
+  expect(previewGroupShares([100, 200], 0.01)).toEqual([0.01, 0]);
+  expect(previewGroupShares([4, 6], 5)).toEqual([2, 3]);
+  expect(previewGroupShares([4, 6], 11)).toEqual([]);
+});
+
+it("prevents cash review when the shared drawer is closed without blocking other methods", () => {
+  const refresh = vi.fn();
+  render(<PaymentCollectionDialog reservation={reservation} role="front_desk" suggestedAmount={5}
+    onClose={actions.onClose} onSaved={vi.fn()} drawerOpen={false} onRefreshDrawer={refresh} />);
+  expect((screen.getByText("Review payment") as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(screen.getByText("Refresh drawer"));
+  expect(refresh).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByLabelText("Card"));
+  expect((screen.getByText("Review payment") as HTMLButtonElement).disabled).toBe(false);
 });
 
 it("sorts all activity together with signed credits, filters and preserves receipt permissions", () => {
@@ -144,6 +174,7 @@ it("sorts all activity together with signed credits, filters and preserves recei
   };
   const onReceipt = vi.fn();
   const view = render(<FolioLedger detail={detail} />);
+  fireEvent.click(screen.getByRole("tab", { name: "History" }));
   const summaries = view.container.querySelectorAll("summary");
   expect(summaries[0].textContent).toContain("−₱250.00");
   expect(summaries[1].textContent).toContain("Dinner");

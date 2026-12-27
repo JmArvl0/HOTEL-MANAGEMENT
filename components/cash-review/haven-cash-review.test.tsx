@@ -83,3 +83,25 @@ it("searches in the list", async () => {
   expect(screen.getByRole("button", { name: "Open Rhea Santos, Exact" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: /^Open Carla/ })).toBeNull();
 });
+it("keeps shortages and overages separate, excludes missing counts, and navigates by keyboard", async () => {
+  desk = { ...desk!, drawers: [short, { ...exact, counted: 22400, difference: 150 }, { ...exact, id: "S-3", counted: null, difference: null }] };
+  show();
+  const totals = within(await screen.findByLabelText("Unreviewed drawers with counts"));
+  expect(totals.getByText("₱350")).toBeTruthy();
+  expect(totals.getByText("₱150")).toBeTruthy();
+  expect(screen.getByText(/1 without a saved count/)).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("tab", { name: "By day" }), { key: "ArrowRight" });
+  expect(screen.getByRole("tab", { name: "List" }).getAttribute("aria-selected")).toBe("true");
+});
+it("pauses review until the failed read recovers", async () => {
+  show(); await screen.findByRole("button", { name: "Review drawer" });
+  const previous = desk; desk = null;
+  fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+  await screen.findByText("The latest amounts could not be loaded");
+  fireEvent.click(screen.getByRole("button", { name: "Open drawer" }));
+  expect(dialog().queryByRole("button", { name: "Finish review" })).toBeNull();
+  desk = previous;
+  fireEvent.click(dialog().getByRole("button", { name: "Refresh" }));
+  expect(await dialog().findByRole("button", { name: "Finish review" })).toBeTruthy();
+  expect(sent).toHaveLength(0);
+});
