@@ -1,0 +1,256 @@
+/* Same controls in the split panel and its portalled dialogs. */
+.cash-physical { container: cash-physical / inline-size; }
+.cash-count-entry, .cash-till-dialog {
+  --till-accent: #2254d9;
+  --till-border: color-mix(in srgb, var(--cash-sub) 60%, var(--cash-line));
+  color: var(--cash-fg);
+  font-variant-numeric: tabular-nums;
+}
+.cash-count-entry {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  gap: 17px;
+  padding: clamp(16px, 5cqi, 26px);
+  margin: 0;
+}
+.cash-count-entry[hidden], .cash-count-entry [hidden] { display: none; }
+.cash-count-entry :is(h2, p), .cash-till-dialog :is(p, dl, dd) { margin: 0; }
+.cash-physical .cash-count-entry h2 {
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 660;
+  letter-spacing: -.035em;
+  color: inherit;
+}
+.cash-till-title, .cash-till-meta, .cash-till-actions, .cash-till-identity, .cash-till-summary > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 8px;
+}
+.cash-count-entry button, .cash-till-dialog .cash-till-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  padding: 0 15px;
+  min-height: 44px;
+  font: 600 14px/1.35 var(--font-sans, sans-serif);
+  letter-spacing: -.015em;
+  cursor: pointer;
+}
+.cash-count-entry .cash-till-calculate {
+  min-height: 36px;
+  padding-inline: 8px;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--cash-blue);
+  background: color-mix(in srgb, var(--cash-blue) 10%, var(--cash-surface));
+}
+.cash-till-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: clamp(60px, 14cqi, 84px);
+  padding-inline: 16px;
+  font-size: clamp(24px, 7.6cqi, 40px);
+  font-weight: 630;
+  line-height: 1.2;
+  letter-spacing: -.045em;
+  background: var(--cash-surface);
+  border: 1px solid var(--till-border);
+  border-radius: 13px;
+}
+.cash-till-input > span { color: var(--cash-sub); font-size: .78em; font-weight: 520; }
+/* The staff workspace sets regular text inputs to 16px. Keep the amount as large as its peso sign. */
+.cash-physical form.cash-count-entry .cash-till-input input[type=text] {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 8px 0;
+  margin: 0;
+  border: none;
+  outline: 0;
+  box-shadow: none;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: inherit;
+  color: inherit;
+  background: transparent;
+}
+.cash-till-input input::placeholder { color: var(--cash-sub); font-weight: 520; opacity: 1; }
+.cash-till-input:focus-within {
+  border-color: var(--cash-blue);
+  outline: 3px solid color-mix(in srgb, var(--cash-blue) 20%, transparent);
+}
+.cash-till-input[data-invalid=true], .cash-count-entry .cash-till-note textarea[aria-invalid=true] { border-color: var(--cash-red); }
+.cash-till-meta { margin-top: 8px; gap: 2px 12px; color: var(--cash-sub); font-size: 13px; line-height: 1.45; }
+.cash-till-meta p { display: flex; align-items: center; gap: 6px; }
+.cash-count-entry .cash-till-add, .cash-count-entry .cash-till-meta button {
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 3px 0;
+  border: none;
+  border-radius: 6px;
+  color: var(--cash-blue);
+  background: transparent;
+  font-weight: 560;
+}
+.cash-count-entry .cash-till-note { display: grid; gap: 7px; color: var(--cash-fg); font-size: 14px; font-weight: 600; }
+.cash-count-entry .cash-till-note textarea {
+  width: 100%;
+  min-height: 68px;
+  border-radius: 10px;
+  border: 1px solid var(--till-border);
+  padding: 10px 12px;
+  resize: vertical;
+  font: 450 16px/1.4 var(--font-sans, sans-serif);
+  background: var(--cash-surface);
+  color: var(--cash-fg);
+}
+.cash-till-actions { width: 100%; justify-content: flex-end; gap: 10px; }
+.cash-till-actions > strong { margin-right: auto; color: var(--cash-fg); font-size: 18px; letter-spacing: -.035em; }
+form.cash-count-entry > .cash-till-actions { margin-top: auto; padding-top: 17px; border-top: 1px solid var(--cash-line); }
+form.cash-count-entry .cash-till-secondary { flex: 1 0 auto; }
+form.cash-count-entry .cash-till-primary { flex: 1.8 0 auto; }
+:is(.cash-count-entry, .cash-till-dialog .cash-till-actions) .cash-till-primary {
+  color: white;
+  background: var(--till-accent);
+}
+:is(.cash-count-entry, .cash-till-dialog .cash-till-actions) .cash-till-secondary {
+  background: var(--cash-soft);
+  border-color: var(--cash-line);
+  color: var(--cash-fg);
+}
+.cash-count-entry.cash-till-state { align-items: flex-start; justify-content: center; gap: 12px; }
+.cash-till-state > svg { color: var(--cash-blue); }
+.cash-till-state .cash-till-actions { justify-content: flex-start; width: auto; margin-top: 6px; }
+.cash-count-entry p, .cash-till-dialog .cash-till-review p { line-height: 1.48; }
+.cash-till-state p, .cash-till-dialog .cash-till-review > p, .cash-till-identity { color: var(--cash-sub); }
+.cash-count-entry .cash-till-error, .cash-till-dialog .cash-till-review > p.cash-till-error {
+  color: var(--cash-red);
+  font-size: 14px;
+}
+
+/* The shared modal owns the phone sheet, portal, focus trap and scroll lock. */
+.haven-modal-portal .dialog.cash-till-dialog[role=dialog] .modal-title {
+  font-size: clamp(19px, 4.8vw, 21px);
+  letter-spacing: -.035em;
+  line-height: 1.3;
+}
+@media (min-width: 701px) {
+  .haven-modal-portal .dialog.cash-till-dialog[role=dialog] .modal-content.modal-md { width: min(520px, 100%); }
+}
+.cash-till-dialog .cash-till-review {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  container-type: inline-size;
+  gap: 15px;
+  margin: 0;
+  color: var(--cash-fg);
+  font-size: 14px;
+}
+.cash-till-review .cash-till-reason p { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 5px; }
+.cash-till-summary {
+  display: grid;
+  gap: 12px;
+  border: 1px solid var(--cash-line);
+  background: var(--cash-soft);
+  padding: 16px;
+  border-radius: 12px;
+}
+.cash-till-summary dt, .cash-till-summary dd { color: inherit; font-size: 14px; line-height: 1.4; }
+.cash-till-summary dd { font-size: 16px; font-weight: 640; margin: 0; }
+.cash-till-summary [data-tone] { justify-content: flex-end; border-top: 1px solid var(--cash-line); padding-top: 12px; }
+.cash-till-summary [data-tone] dt { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 620; }
+.cash-till-summary [data-tone=balanced] { color: var(--cash-green); }
+.cash-till-summary [data-tone=variance] { color: var(--cash-amber); }
+.cash-till-review .cash-bills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cash-till-review .cash-bills li {
+  display: grid;
+  grid-template-columns: 1fr 36px 48px 36px;
+  align-items: center;
+  gap: 0;
+  padding-block: 7px;
+  border-bottom: 1px solid var(--cash-line);
+}
+.cash-till-review .cash-bills li b { font-size: 14px; font-weight: 620; }
+.cash-till-review .cash-bills li:has(input:not(:placeholder-shown)) b { color: var(--cash-blue); }
+.cash-till-review .cash-bills li span { position: absolute; clip-path: inset(50%); }
+.cash-till-review .cash-bills button {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 100%;
+  padding: 0;
+  color: var(--cash-blue);
+  background: var(--cash-surface);
+  border: 1px solid var(--cash-line);
+  border-radius: 9px 0 0 9px;
+  border-right: 0;
+  cursor: pointer;
+}
+.cash-till-review .cash-bills button:last-of-type {
+  border-left: 0;
+  border-right: 1px solid var(--cash-line);
+  border-radius: 0 9px 9px 0;
+}
+.haven-modal-portal .dialog.cash-till-dialog .cash-till-review .cash-bills input {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  height: 40px;
+  margin: 0;
+  padding: 0 2px;
+  appearance: textfield;
+  border: solid var(--cash-line);
+  border-width: 1px 0;
+  border-radius: 0;
+  color: var(--cash-fg);
+  background: var(--cash-soft);
+  font-size: 16px;
+  font-weight: 520;
+  text-align: center;
+}
+.cash-till-review .cash-bills input::-webkit-inner-spin-button { appearance: none; }
+:is(.cash-count-entry, .cash-till-dialog) button:disabled { opacity: .58; cursor: default; }
+:is(.cash-count-entry, .cash-till-dialog) :is(button, textarea, .cash-bills input):focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--cash-blue);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .cash-count-entry :is(.cash-till-add, .cash-till-meta button):hover:enabled { text-decoration: underline; text-underline-offset: 3px; }
+  .cash-till-review .cash-bills button:hover:enabled, .cash-count-entry .cash-till-calculate:hover:enabled,
+  .cash-till-actions .cash-till-secondary:hover:enabled { background: color-mix(in srgb, var(--cash-blue) 15%, var(--cash-surface)); }
+  :is(.cash-count-entry, .cash-till-dialog) .cash-till-primary:hover:enabled { background: #1945bd; }
+}
+@container (max-width: 430px) {
+  .cash-till-review .cash-bills { grid-template-columns: minmax(0, 1fr); }
+  .cash-till-review .cash-bills li { grid-template-columns: 1fr 44px 56px 44px; padding-block: 5px; }
+  .cash-till-review .cash-bills button, .haven-modal-portal .dialog.cash-till-dialog .cash-till-review .cash-bills input { height: 44px; }
+}
+@container cash-physical (max-width: 380px) {
+  .cash-count-entry { gap: 13px; }
+  .cash-physical .cash-count-entry h2 { font-size: 18px; }
+  .cash-count-entry .cash-till-calculate { padding-inline: 6px; }
+  .cash-count-entry .cash-till-actions button { padding-inline: 10px; }
+}
+@media (max-width: 380px) {
+  .cash-till-dialog .cash-till-actions > strong { flex-basis: 100%; }
+  .cash-till-dialog .cash-till-actions button { flex: 1 0 auto; padding-inline: 9px; }
+}

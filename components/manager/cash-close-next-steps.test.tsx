@@ -36,3 +36,34 @@ it("keeps Manager review available without offering a Front Desk cash handover",
   await screen.findByRole("button", { name: "View handovers" });
   expect(screen.queryByRole("button", { name: "Add a concern" })).toBeNull();
 });
+it("removes the old day immediately when changing drawers and recovers from a missing report status", async () => {
+  const payload = { handovers: [], reportDate: "2026-11-03", report: null, includesClose: null };
+  const read = vi.fn()
+    .mockResolvedValueOnce(Response.json({ data: payload }))
+    .mockResolvedValueOnce(Response.json({ data: { ...payload, report: undefined } }))
+    .mockResolvedValueOnce(Response.json({ data: { ...payload, reportDate: "2026-11-05", report: { status: "returned" } } }));
+  vi.stubGlobal("fetch", read);
+  const actions = callbacks();
+  const { rerender } = render(<CashCloseNextSteps compact shift={shift} role="front_desk" {...actions} />);
+  await screen.findByRole("button", { name: "Open daily report" });
+  rerender(<CashCloseNextSteps compact shift={{ ...shift, id: "another" }} role="front_desk" {...actions} />);
+  expect(screen.queryByRole("button", { name: "Open daily report" })).toBeNull();
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Not submitted")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry report" }));
+  const button = await screen.findByRole("button", { name: "Open daily report", description: /saved report time is unknown/ });
+  fireEvent.click(button);
+  expect(actions.onOpenReport).toHaveBeenCalledWith("2026-11-05");
+  expect(read).toHaveBeenCalledTimes(3);
+});
+it("opens the chosen source-linked note, including notes beyond the first three", async () => {
+  const handovers = Array.from({ length: 4 }, (_, i) => ({ id: "note-" + i, summary: "Check receipt " + i }));
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: {
+    handovers, reportDate: "2026-11-03", report: { status: "submitted" }, includesClose: true,
+  } })));
+  const actions = callbacks();
+  render(<CashCloseNextSteps shift={shift} role="front_desk" {...actions} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Check receipt 3" }));
+  expect(actions.onOpenHandovers).toHaveBeenCalledWith("note-3");
+  expect(screen.queryByText(/closed after the saved report|report time is unknown/)).toBeNull();
+});

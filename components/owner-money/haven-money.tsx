@@ -3,7 +3,8 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowRight, BookOpen, CircleCheck, Clock, Files, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { SlidingRail } from "@/components/ui/sliding-rail";
-import { dateOf, ReviewDialog, Tile } from "@/components/cash-review/review-dialog";
+import { ReviewDialog, Tile } from "@/components/cash-review/review-dialog";
+import { DrawerTile } from "@/components/cash-review/drawer-split";
 import { correctionSummary, day as dayText, FolioDialog, peso, stayText } from "@/components/folios/folio-dialog";
 import { hotelRequest, useHotelResource } from "@/components/manager/hotel-operations-client";
 import { DayDialog, FeeDialog, FinanceDialog, LimitDialog, OnlineDialog, StatementDialog, type Send } from "@/components/owner-money/money-dialogs";
@@ -11,7 +12,7 @@ import { Figure, plural, weekday } from "@/components/owner-money/money-parts";
 import { MoneyRecords } from "@/components/owner-money/money-records";
 import { MoneyRules } from "@/components/owner-money/money-rules";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
-import { drawerWord, type Drawer } from "@/lib/cash-review";
+import type { Drawer } from "@/lib/cash-review";
 import { addUp, isDue, type Folio } from "@/lib/folios";
 import type { HotelFee } from "@/lib/hotel-operations";
 import { addUpMoney, extraPaid, FINANCE_STATE, withFinance, type FinanceRecord, type MoneyDay, type OnlineCheck, type OwnerMoney } from "@/lib/owner-money";
@@ -67,7 +68,7 @@ function Now({ money, live, onOpen, bills }: { money: OwnerMoney; live: boolean;
         ...unsent.map(refund => <div key={refund.id} className="hm-unsent" role="group" aria-label={`${refund.guest}'s refund, not sent`}><strong>{refund.guest}, {peso(refund.amount)}</strong><span>This refund never reached Finance. Ask the system administrator to check it.</span></div>),
       ], "Nothing is waiting for you.")}
       {group("Finance", out.length ? `${peso(addUpMoney(out))} in refunds` : "Nothing waiting", out.map(record => <Tile key={record.id} tone="held" mark={record.wait ? `${record.wait}d` : "New"} name={record.who} value={peso(record.amount)} about={`${FINANCE_STATE[record.state]}, ${record.wait ? `waiting ${plural(record.wait, "day")}` : "sent today"}`} onOpen={() => onOpen({ kind: "record", row: record })} />), "Finance has answered every refund.")}
-      {group("Day-close Manager", waiting.length ? `${plural(waiting.length, "drawer")} to review` : "All reviewed", waiting.map(drawer => <Tile key={drawer.id} tone="warn" mark={drawerWord(drawer)} name={drawer.who} value={drawer.difference ? peso(drawer.difference) : drawer.difference === 0 ? "No difference" : "Check the count"} about={`drawer closed ${dateOf(drawer.closedAt)}`} onOpen={() => onOpen({ kind: "drawer", row: drawer })} />), "Every closed drawer is reviewed.")}
+      {group("Day-close Manager", waiting.length ? `${plural(waiting.length, "drawer")} to review` : "All reviewed", waiting.map(drawer => <DrawerTile key={drawer.id} row={drawer} onOpen={() => onOpen({ kind: "drawer", row: drawer })} />), "Every closed drawer is reviewed.")}
       {group("Guests", due.length ? `${peso(addUp(due, "due"))} to collect` : "Nothing to collect", [
         ...due.map(folio => <Tile key={folio.id} tone="warn" mark={folio.room ?? "–"} name={folio.guest} value={peso(folio.due)} about={`still owes, ${stayText(folio)}`} onOpen={() => onOpen({ kind: "bill", row: folio })} />),
         ...extra.map(folio => <Tile key={folio.id} tone="held" mark={folio.room ?? "–"} name={folio.guest} value={`${peso(folio.credit)} extra`} about="paid more than the bill" onOpen={() => onOpen({ kind: "bill", row: folio })} />),
@@ -127,7 +128,9 @@ export default function HavenMoney({ startAtRules = false }: { startAtRules?: bo
     {item?.kind === "record" && <FinanceDialog key={item.row.id} record={latest(money.records, item.row)} live={can} send={send} onClose={close} back={item.from && { name: "Back to the day", go: () => open({ kind: "day", row: item.from! }) }} />}
     {item?.kind === "online" && <OnlineDialog key={item.row.id} item={item.row} waiting={money.online.some(other => other.id === item.row.id)} live={can} send={send} onClose={close} />}
     {item?.kind === "day" && <DayDialog key={item.row.date} day={item.row} records={money.records.filter(record => record.day === item.row.date)} live={can} onOpen={row => open({ kind: "record", row, from: item.row })} onClose={close} />}
-    {item?.kind === "drawer" && <ReviewDialog key={item.row.id} item={{ kind: "drawer", row: latest(money.drawers, item.row) }} canReview={can} readOnly={readOnly} next={nextDrawer && live ? () => open({ kind: "drawer", row: nextDrawer }) : undefined} onClose={close}
+    {item?.kind === "drawer" && <ReviewDialog key={item.row.id} item={{ kind: "drawer", row: latest(money.drawers, item.row) }} canReview={live && money.drawers.some(row => row.id === item.row.id)} readOnly={readOnly}
+      retry={error && !loading ? () => void refresh() : undefined}
+      next={nextDrawer && nextDrawer.id !== item.row.id && live ? () => open({ kind: "drawer", row: nextDrawer }) : undefined} onClose={close}
       save={async (_, notes) => { await send(`/api/accounting/cash-shifts/${item.row.id}`, { action: "reconcile", ...(notes && { notes }) }, "PATCH"); return "Drawer reviewed."; }} />}
     {item?.kind === "bill" && <FolioDialog key={item.row.id} folio={latest(money.folios, item.row)} stay={stayText(latest(money.folios, item.row))} limit={Infinity}
       canFix={can && live && money.folios.some(row => row.id === item.row.id)} readOnly={readOnly} onClose={close} save={saveBill} retryRead={retryRead} />}

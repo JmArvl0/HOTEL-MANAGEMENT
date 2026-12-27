@@ -89,19 +89,25 @@ explicit dialog whose Cancel sends no request, including balanced shifts.
 Existing cash roles, routes, locking and financial RPCs are unchanged. No schema
 change or deployment accompanies this UI work. See
 `docs/qa/cash-shifts-ui-implementation-2026-11-04.md` for verification limits.
-The 2026-12-20 Cash & Shifts update keeps the shared drawer and shift handover
-tabs. Cash count entry leads to explicit final review before closing. Only
-Front Desk can open a shift. A pending review card filters the available
-history. Search, Manila opening dates, review state and recorded difference
-scope the filtered net variance separately from the full authorized ledger.
-The handover Inbox and mobile Focus view separate acknowledgement and resolution.
-Loading and failed reads leave the follow-up count unconfirmed.
-The 2026-12-05 staff integration expands a selected cash shift directly beneath
-its history row, while keeping full record and Accounting reconciliation actions.
-Operational Handover opens the selected cash follow-up in the staff Inbox
-or phone Focus view. Front Desk can start a concern with the drawer linked.
-The Owner's Haven Money shows every drawer and the full
-shift history (Records tab); Admin gains no cash access.
+The 2026-12-27 Cash & Shifts workspace gives Front Desk and Manager four
+views. Drawer pairs the expected balance with the authorized physical count.
+Only Front Desk can open a shift. Another cashier cannot see the opener's draft.
+Replacing a typed amount with a bill count requires confirmation. Local entries
+survive switching these tabs. Save draft before leaving the module. Closing
+requires a separate review.
+
+Activity plots opening cash and paid linked payments less refunds in posting
+order. Missing amounts or times and inconsistent balances suppress the graph.
+Transaction filters affect the list only. History keeps detailed records, PDF
+access, authorized reconciliation and movement links. Search, Manila opening
+dates, review state and recorded difference scope the filtered net variance
+separately from the full authorized ledger.
+
+Handover links to the selected Operational Handover record for acknowledgement
+and resolution. Front Desk can start a linked note and open the day report after
+close. Failed reads keep the follow-up state unconfirmed. Manager Cash Review
+and Owner Haven Money → Records → Drawers use the existing drawer summaries.
+Those summaries lack linked transactions for a graph. Admin gains no cash access.
 Data-flow QA verified local SQL persistence and identified KI-021. The local
 repair in migration `20261104040000` lets Accounting record a cash refund against
 the open drawer shown in Refunds. The payout and drawer close share a lock, so

@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, Rows3, RefreshCw } from "lucide-react";
+import { CalendarDays, CheckCircle2, Rows3, RefreshCw } from "lucide-react";
+import { CashCove } from "@/components/ui/cash-cove";
 import { SlidingRail } from "@/components/ui/sliding-rail";
-import { dateOf, hours, offBy, possessive, RefundSteps, ReviewDialog, stageName, Tile, type ReviewItem } from "@/components/cash-review/review-dialog";
+import { dateOf, hours, offBy, RefundSteps, ReviewDialog, stageName, Tile, type ReviewItem } from "@/components/cash-review/review-dialog";
+import { DrawerTile, NextDrawer } from "./drawer-split";
 import { peso } from "@/components/folios/folio-dialog";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useRecords } from "@/components/ui/use-records";
-import { addAmounts, cents, pesos, drawerTone, drawerWord, refundTone, STAGES, type CashReview, type Drawer, type LooseCash, type RefundStage, type RefundTrack, type ReviewDay } from "@/lib/cash-review";
+import { addAmounts, cents, pesos, drawerTone, refundTone, STAGES, type CashReview, type Drawer, type LooseCash, type RefundStage, type RefundTrack, type ReviewDay } from "@/lib/cash-review";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import "@/components/manager/staff-inbox.css";
 import "@/components/manager/staff-task-dialog.css";
@@ -77,7 +79,7 @@ export default function HavenCashReview({ search, setSearch }: { search: string;
   const back = refunds.filter(refund => refund.stage === "back"), pending = refunds.filter(refund => refund.stage !== "paid" && refund.stage !== "back"), text = search.trim().toLowerCase();
   const refundText = [back.length ? `${plural(back.length, "refund", "refunds")} came back from Finance.` : "", pending.length ? `${peso(addAmounts(pending))} in refunds is not paid yet.` : ""].filter(Boolean).join(" ");
   const see = (kind: ReviewItem["kind"], id: string) => () => setOpen({ kind, id });
-  const drawerTile = (drawer: Drawer) => <Tile key={drawer.id} quiet={drawer.reviewed} tone={drawerTone(drawer)} mark={drawerWord(drawer)} name={drawer.who} value={drawer.difference ? peso(drawer.difference) : drawer.difference === 0 ? "No difference" : "Check the count"} about={`${dateOf(drawer.closedAt)}, ${drawer.reviewed ? "reviewed" : "needs review"}`} onOpen={see("drawer", drawer.id)} />;
+  const drawerTile = (drawer: Drawer) => <DrawerTile key={drawer.id} row={drawer} onOpen={see("drawer", drawer.id)} />;
   const cashTile = (cash: LooseCash) => <Tile key={cash.id} tone="warn" mark="Cash" name={cash.guest} value={peso(cash.amount)} about={`${dateOf(cash.at)}, needs a note`} onOpen={see("cash", cash.id)} />;
   const refundTile = (refund: RefundTrack) => <Tile key={refund.id} tone={refundTone(refund)} mark={MARK[refund.stage]} name={refund.guest} value={peso(refund.amount)} about={stageName(refund)} onOpen={see("refund", refund.id)} />;
   const group = (key: string, name: string, small: string, tiles: ReactNode[]) => { const shown = wide.includes(key) ? tiles : tiles.slice(0, ROW);
@@ -99,18 +101,19 @@ export default function HavenCashReview({ search, setSearch }: { search: string;
   return <section className="si-workspace gv hs hr hf hc" aria-label="Haven Cash Review">{head}
     <div className="hs-panel">
       {stale && <div className="si-box hs-cleared" role="alert"><p><strong>The latest amounts could not be loaded</strong> Reviews are paused until you refresh.</p><button className="si-button" disabled={refreshing} onClick={() => void reread()}><RefreshCw size={15} aria-hidden />Try again</button></div>}
-      <section className="hc-brief" aria-label="Look at this first">
-        <div>{top ? <>
-          <p className="hc-caption">{plural(waiting.length, "drawer", "drawers")} to review{missing > 0 && ` · ${missing} without a saved count`}</p>
-          <h2>{possessive(top.who)} drawer {top.difference === null ? "has no saved count" : top.difference ? `is ${offBy(top)}` : "matched and needs a last look"}</h2>
-        </> : <h2>Every closed drawer is reviewed</h2>}
-        {refundText && <p>{refundText}</p>}</div>
-        {top && <>
-          {missing < waiting.length && <dl aria-label="Unreviewed drawers with counts">
+      <section className="hc-split" aria-label="Drawer review">
+        <div className="hc-cash">
+          <div className="hc-cash-face">
+            <CashCove className="hc-cove" />
+            <h2>{top ? `${plural(waiting.length, "drawer", "drawers")} to review` : <><CheckCircle2 size={21} aria-hidden /> Every closed drawer is reviewed</>}</h2>
+            {missing > 0 && <p>{missing} without a saved count</p>}
+          </div>
+          {missing < waiting.length && <dl className="hc-totals" aria-label="Unreviewed drawers with counts">
             <div><dt>Short</dt><dd>{peso(pesos(short))}</dd></div><div><dt>Over</dt><dd>{peso(pesos(over))}</dd></div>
           </dl>}
-          <button className="si-button" onClick={see("drawer", top.id)}>{canReview ? "Review drawer" : "Open drawer"}<ArrowRight size={16} aria-hidden /></button>
-        </>}
+          {refundText && <p className="hc-refunds">{refundText}</p>}
+        </div>
+        <NextDrawer drawer={drawers[0]} canReview={canReview} onOpen={row => setOpen({ kind: "drawer", id: row.id })} />
       </section>
       <div className="hs-panel" id="hc-panel" role="tabpanel" aria-labelledby={`hc-tab-${view}`}>
         {view === 0 ? <><section className="si-box hr-map hf-map" aria-label="Drawers"><header><h2>Drawers</h2></header>

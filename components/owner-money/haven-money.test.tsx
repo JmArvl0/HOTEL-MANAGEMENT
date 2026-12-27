@@ -28,6 +28,56 @@ const open = async () => { render(<HavenMoney />); await screen.findByText("Who 
 const press = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
+const activeDrawer = { id: "D-1", who: "Jana Cruz", opening: 3000, received: 16900.10, refunded: 850.25, openedAt: "2026-12-22T22:00:00Z" };
+const closedDrawer: OwnerMoney["drawers"][number] = {
+  ...activeDrawer, id: "D-2", who: "Lia Reyes", closedAt: "2026-12-23T07:00:00Z", day: "today", recent: true,
+  expected: 19049.85, counted: 18949.85, difference: -100, other: 0, reviewed: false, cashierNote: "Check the receipt", reviewNote: "", reviewer: "",
+};
+
+it("shows the owner cash totals and all drawer records without granting count or close controls", async () => {
+  money = { ...empty, openDrawers: [activeDrawer], drawers: [closedDrawer, { ...closedDrawer, id: "D-3", who: "Bea Tan", reviewed: true, reviewer: "Leo Chan", recent: false }] };
+  await open();
+  fireEvent.click(screen.getByRole("tab", { name: "Records" }));
+  press("Drawers");
+  expect(screen.getByText("₱19,049.85")).toBeTruthy();
+  press("Shift details");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("−₱850.25")).toBeTruthy();
+  expect(dialog.queryByRole("textbox")).toBeNull();
+  expect(dialog.queryByRole("button", { name: /count|close shift/i })).toBeNull();
+  press("Close dialog");
+  press("Reviewed");
+  const history = within(screen.getByRole("region", { name: "Drawers" }));
+  expect(history.queryByText(/Lia Reyes/)).toBeNull();
+  press(/Bea Tan/);
+  expect(screen.getByText("Reviewed by Leo Chan")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Finish review" })).toBeNull();
+  press("Close dialog");
+  press("Needs review");
+  press(/Lia Reyes/);
+  expect(screen.getByText("Check the receipt")).toBeTruthy();
+  press("Wrong change");
+  expect(sent).toHaveLength(0);
+  press("Finish review");
+  expect(await screen.findByText("Drawer reviewed.")).toBeTruthy();
+  expect(sent).toEqual([{ url: "/api/accounting/cash-shifts/D-2", method: "PATCH", body: { action: "reconcile", notes: "Wrong change" } }]);
+});
+
+it("refreshes stale drawer records in place before the owner can review", async () => {
+  money = { ...empty, drawers: [closedDrawer] };
+  await open();
+  readFails = true;
+  press("Refresh");
+  await screen.findByText("The latest update did not load.");
+  press(/Lia Reyes/);
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.queryByRole("button", { name: "Finish review" })).toBeNull();
+  readFails = false;
+  fireEvent.click(dialog.getByRole("button", { name: "Refresh" }));
+  expect(await dialog.findByRole("button", { name: "Finish review" })).toBeTruthy();
+  expect(sent).toHaveLength(0);
+});
+
 it("leads with the refund that waited longest and leaves out guests who have not arrived", async () => {
   await open();
   expect(screen.getByText("Tomas Vega's ₱4,500 refund has waited the longest")).toBeTruthy();
