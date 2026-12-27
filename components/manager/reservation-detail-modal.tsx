@@ -1,8 +1,8 @@
 "use client";
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
-import { useId, useState, useRef } from "react";
-import { BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, CircleDollarSign, ClipboardCheck, DoorClosed, Eye, FileText, ReceiptText, Scale, Users, Wallet, CheckCircle2 } from "lucide-react";
+import { useId, useState, useRef, type ComponentProps } from "react";
+import { ArrowUpRight, History, NotebookTabs, BedDouble, Bell, CalendarCheck, CarTaxiFront, ChevronDown, CircleDollarSign, ClipboardCheck, DoorClosed, Eye, FileText, ReceiptText, Scale, Users, Wallet, CheckCircle2 } from "lucide-react";
 import { FolioSummary, deskMoney, folioAmount } from "@/components/front-desk/desk-finance";
 import { RoomsBookedTogether } from "@/components/front-desk/rooms-booked-together";
 import { FolioLedger } from "@/components/front-desk/folio-ledger";
@@ -11,6 +11,8 @@ import { requestLabel } from "@/lib/request-options";
 import { parseFrozenRates } from "@/lib/rate-plans";
 import { bookedPromo } from "@/lib/promo-codes";
 import { formatPaymentSubmittedAt } from "@/lib/payment-display";
+import { TicketBrand, StayDates } from "./reservation-ticket";
+import "./reservation-desk.css";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { Modal } from "@/components/ui/Modal";
 import type { StayTimeKind } from "@/lib/stay-time";
@@ -22,7 +24,7 @@ import { HotelPdfDownload } from "@/components/ui/hotel-pdf-download";
 import { ReservationDnrOverridePanel } from "@/components/manager/guest-flags-panel";
 import HotelFeePicker from "@/components/manager/hotel-fee-picker";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { type ReservationDetail, label, fmtStamp, fmtDate, peso, pesoExact } from "./manager-dashboard-shared";
+import { type ReservationDetail, label, fmtStamp, peso, pesoExact } from "./manager-dashboard-shared";
  // Compact read-only lifecycle: every stage shows a real timestamp or an
 // explicit "Pending"/"Upcoming" — nothing is fabricated. "Reservation
 // Confirmed" has no column in the reservations table, so it is status-gated
@@ -38,7 +40,20 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
       </small>
     </span>)}
   </div>;
-} export function ReservationDetailModal({ sheet, initialPayments, justCreated, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, openRoom, collectGroup, cancelGroup, postCharge, assignRoom, changeRoom, extendStay, stayTime, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { sheet: boolean; initialPayments: boolean; justCreated?: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; openRoom?: (id: string) => void; collectGroup?: () => void; cancelGroup?: () => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; stayTime: (item: RecordItem, kind: StayTimeKind) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
+}
+
+function ReservationFrame({ inline, headerBrand, title, titleSuffix, children, footer, className, ...props }:
+  ComponentProps<typeof Modal> & { inline?: boolean }) {
+  if (!inline) return <Modal {...props} className={className} headerBrand={headerBrand} title={title}
+    titleSuffix={titleSuffix} footer={footer}>{children}</Modal>;
+  return <div className={className}>
+    <div className="stay-banner">{headerBrand}<h2>{title}{titleSuffix}</h2></div>
+    <div className="stay-content">{children}</div>
+    <div className="stay-footer">{footer}</div>
+  </div>;
+}
+
+export function ReservationDetailModal({ inline, initialPayments, justCreated, justDeparted, detail, refresh, close, checkIn, closeReservation, collectPayment, openRoom, collectGroup, cancelGroup, postCharge, assignRoom, changeRoom, extendStay, stayTime, updateGuest, routeRequest, checkOut, recoverTurnover, canRecoverTurnover, reverseCharge, recordAdjustment, generateDocument, canFinancial, canManage, canSetDnd, canAdjust, canIssueDocument, oversight, canViewTransportation, onReviewException, viewGuestProfile, onViewRoom }: { inline?: boolean; initialPayments: boolean; justCreated?: boolean; justDeparted: boolean; detail: ReservationDetail; refresh: () => void; close: () => void; checkIn: (item: RecordItem) => void; closeReservation: (status: "cancelled" | "no_show") => void; collectPayment: (item: RecordItem) => void; openRoom?: (id: string) => void; collectGroup?: () => void; cancelGroup?: () => void; postCharge: (item: RecordItem) => void; assignRoom: (item: RecordItem) => Promise<string | undefined>; changeRoom: (item: RecordItem) => Promise<string | null | undefined>; extendStay: (item: RecordItem) => void; stayTime: (item: RecordItem, kind: StayTimeKind) => void; updateGuest: (item: RecordItem) => void; routeRequest: (item: RecordItem) => void; checkOut: (item: RecordItem) => void; recoverTurnover: (item: RecordItem) => void; canRecoverTurnover: boolean; reverseCharge: (item: RecordItem) => void; recordAdjustment: (reservationId: string) => void; generateDocument: (payload: { documentType: "receipt"; paymentId: string; } | { documentType: "folio"; reservationId: string; }) => void; canFinancial: boolean; canManage: boolean; canSetDnd: boolean; canAdjust: boolean; canIssueDocument: boolean; oversight?: boolean; canViewTransportation?: boolean; onReviewException?: (item: RecordItem) => void; viewGuestProfile?: (id: string) => void; onViewRoom?: (room: RecordItem) => void; }) {
   const [roomConflict, setRoomConflict] = useState<string>();
   const reservation = detail.reservation; const active = ["pending", "confirmed"].includes(String(reservation.status)); const confirmed = reservation.status === "confirmed"; const inHouse = reservation.status === "checked_in"; const balance = folioAmount(detail.invoice?.balance) ?? NaN;
   const checkoutFolio = reservation.status === "checked_out" && detail.documents.find(document =>
@@ -51,44 +66,45 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
   const frozenNightly = parseFrozenRates(reservation.nightly_rates);
   const promo = bookedPromo(reservation);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
-  const arrivalToday = String(reservation.check_in) === today && ["confirmed", "checked_in"].includes(String(reservation.status));
-  const departureToday = String(reservation.check_out) === today && ["confirmed", "checked_in"].includes(String(reservation.status));
-  const checkInDate = String(reservation.check_in ?? "");
-  const checkOutDate = String(reservation.check_out ?? "");
-  const datedStay = /^\d{4}-\d{2}-\d{2}/.test(checkInDate) && /^\d{4}-\d{2}-\d{2}/.test(checkOutDate);
-  const stayRange = !datedStay ? `${label(reservation.check_in)} – ${label(reservation.check_out)}`
-    : checkInDate.slice(0, 7) === checkOutDate.slice(0, 7) ? `${fmtDate(checkInDate)}–${Number(checkOutDate.slice(8, 10))}, ${checkOutDate.slice(0, 4)}`
-    : checkInDate.slice(0, 4) === checkOutDate.slice(0, 4) ? `${fmtDate(checkInDate)} – ${fmtDate(checkOutDate)}, ${checkOutDate.slice(0, 4)}`
-    : `${fmtDate(checkInDate)}, ${checkInDate.slice(0, 4)} – ${fmtDate(checkOutDate)}, ${checkOutDate.slice(0, 4)}`;
   const [activeTab, setActiveTab] = useState<"overview" | "payments" | "requests" | "history">(initialPayments ? "payments" : "overview");
   const [toolsOpen, setToolsOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [registerState, setRegisterState] = useState<"idle" | "editing" | "saving">("idle");
+  const registerToggle = useRef<HTMLButtonElement>(null);
   const toolsToggle = useRef<HTMLButtonElement>(null);
   const tabId = useId();
   const canCollect = canFinancial && (inHouse || detail.canCollectDepartureBalance) && balance > 0;
   const primaryCollection = canManage && activeTab === "payments" && canCollect;
   const closeTools = () => { setToolsOpen(false); toolsToggle.current?.focus(); };
   const tabs = ["overview", "payments", "requests", "history"] as const;
-  const hasTools = Boolean((viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canCollect && !primaryCollection) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
+  const hasTools = Boolean((canManage && active) || (viewGuestProfile && reservation.guest_id) || (canManage && (confirmed || inHouse)) || (canCollect && !primaryCollection) || (canRecoverTurnover && reservation.status === "checked_out" && (!detail.turnover || detail.turnover.status === "cancelled")) || (canAdjust && detail.invoice) || (canIssueDocument && detail.invoice) || (canFinancial && checkoutFolio));
   const reference = label(reservation.confirmation_number || reservation.id);
-  const source = `${label(reservation.source)} reservation`;
-  return <Modal isOpen onClose={toolsOpen ? closeTools : close}
-    title={canManage ? String(reservation.guest_name || "Guest") : reference}
-    titleSuffix={<span className="rd-header-status"><StatusBadge status={String(reservation.status)} label={label(reservation.status)} /></span>}
-    description={canManage ? `${reference} · ${source}` : source}
-    headerBrand={canManage && <div className="arrival-stay">
-      <strong>{reservation.room_number ? `Room ${reservation.room_number}` : "Room unassigned"} · {label(reservation.room_type)}</strong>
-      <span>{stayRange} · {label(reservation.guests)} {Number(reservation.guests) === 1 ? "guest" : "guests"}</span>
-      {(arrivalToday || departureToday) && <span className="desk-today">{arrivalToday ? "Arrival today" : "Departure today"}</span>}
-    </div>}
-    size="xl" className={`reservation-detail-modal${canManage ? " desk-reservation" : ""}${sheet ? " room-dossier-sheet" : ""}`} footer={<div className="room-action-footer">
+  const stayStatus = ({ checked_in: "In-house", checked_out: "Checked out", no_show: "No-show" } as Record<string, string>)[String(reservation.status)] || label(reservation.status);
+  const roomNumber = reservation.room_number ?? detail.room?.number;
+  const tabIcons = { overview: NotebookTabs, payments: Wallet, requests: Bell, history: History };
+  const requests = detail.requests.length + detail.changeRequests.length + (oversight && canViewTransportation ? detail.transportation?.length ?? 0 : 0);
+  function showFolio() {
+    setActiveTab("payments");
+    const tab = document.getElementById(`${tabId}-tab-payments`);
+    tab?.focus({ preventScroll: true });
+    tab?.closest(".modal-body, .stay-content")?.scrollTo?.(0, 0);
+  }
+  const primaryAction = canManage && confirmed
+    ? <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkIn(reservation)}>Assign &amp; check in</button>
+    : primaryCollection ? <button type="button" className="btn desk-primary rd-action-primary" onClick={() => collectPayment(reservation)}>Collect payment</button>
+    : canManage && inHouse ? <button type="button" className="btn desk-primary rd-action-primary" onClick={() => checkOut(reservation)}>Review checkout</button> : null;
+  return <ReservationFrame isOpen inline={inline} onClose={toolsOpen ? closeTools : close}
+    title={String(reservation.guest_name || "Guest")}
+    titleSuffix={<span className="rd-header-status"><StatusBadge status={String(reservation.status)} label={stayStatus} /></span>}
+    headerBrand={<TicketBrand reference={reference} stay={reservation} />}
+    size="xl" className={`reservation-detail-modal stay-desk${canManage ? " desk-reservation" : ""}${inline ? " stay-inline" : ""}`} footer={<div className="room-action-footer">
     {roomConflict && <HavenErrorAlert title={roomConflict} />}
     <div className="reservation-detail-actions">
-    {hasTools && <div className="rd-footer-tools" onBlur={event => {
-      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setToolsOpen(false);
-    }}>
+    {hasTools && <div className="rd-footer-tools">
       <button ref={toolsToggle} type="button" className="btn btn-soft rd-tools-toggle" aria-expanded={toolsOpen}
-        aria-controls={`${tabId}-tools`} onClick={() => setToolsOpen(open => !open)}>Reservation tools <ChevronDown size={15} aria-hidden="true" /></button>
-      {toolsOpen && <div id={`${tabId}-tools`} className="rd-tools-actions" onClick={event => {
+        aria-haspopup="dialog" aria-controls={toolsOpen ? `${tabId}-tools` : undefined} onClick={() => setToolsOpen(open => !open)}>Reservation tools <ChevronDown size={15} aria-hidden="true" /></button>
+      {toolsOpen && <Modal isOpen onClose={closeTools} title="Reservation tools" returnFocusRef={toolsToggle} description={String(reservation.guest_name || "Guest") + " · " + reference} className="stay-tool-dialog">
+      <div id={`${tabId}-tools`} className="stay-tool-menu" onClick={event => {
         if ((event.target as HTMLElement).closest("button")) closeTools();
       }}>
         <section aria-label="Guest"><strong>Guest</strong>
@@ -97,6 +113,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
           {canManage && ["confirmed", "checked_in"].includes(String(reservation.status)) && <button type="button" className="btn btn-soft" onClick={() => routeRequest(reservation)}>Route request</button>}
         </section>
         <section aria-label="Stay"><strong>Stay</strong>
+          {canManage && active && <button type="button" className="btn btn-soft danger-action" onClick={() => closeReservation("cancelled")}>{detail.group ? "Cancel this room" : "Cancel reservation"}</button>}
           {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={async () => { setRoomConflict(undefined); setRoomConflict(await assignRoom(reservation)); }}>{reservation.room_number ? "Reassign room" : "Pre-assign room"}</button>}
           {canManage && inHouse && <button type="button" className="btn btn-soft" onClick={async () => { const conflict = await changeRoom(reservation); if (conflict !== null) setRoomConflict(conflict); }}>{roomConflict ? "Refresh eligible rooms" : "Change room"}</button>}
           {canManage && confirmed && <button type="button" className="btn btn-soft" onClick={() => stayTime(reservation, "early_check_in")}>Early check-in</button>}
@@ -113,57 +130,49 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
           {canIssueDocument && detail.invoice && <button type="button" className="btn btn-soft" onClick={() => generateDocument({ documentType: "folio", reservationId: String(reservation.id) })}>{checkoutFolio ? "Issue updated folio" : reservation.status === "checked_out" && balance === 0 ? "Issue checkout folio" : "Folio statement"}</button>}
           {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
         </section>
-      </div>}
+      </div></Modal>}
     </div>}
-    <button type="button" className="btn btn-soft rd-action-close" onClick={close}>Close</button>
-    {canManage && active && <>
-      <button type="button" className="btn btn-soft danger-action rd-action-danger" onClick={() => closeReservation("cancelled")}>
-        {detail.group ? "Cancel this room" : "Cancel reservation"}
-      </button>
-    </>}
-    {canManage && confirmed && <button type="button" className="btn btn-accent rd-action-primary" onClick={() => checkIn(reservation)}>
-      Assign & check in
-    </button>}
-    {primaryCollection
-      ? <button type="button" className="btn desk-primary rd-action-primary" onClick={() => collectPayment(reservation)}>Collect payment</button>
-      : canManage && inHouse && <button type="button" className="btn desk-primary rd-action-primary" onClick={() => checkOut(reservation)}>
-      Review checkout
+    {!inline && <button type="button" className="btn btn-soft rd-action-close" onClick={close}>Close</button>}
+    {activeTab !== "overview" && primaryAction}
+    {activeTab === "overview" && <button type="button" className="btn btn-soft stay-folio-link" onClick={showFolio}>
+      <Wallet size={16} aria-hidden="true" /> Folio · {Number.isNaN(balance) ? "View" : balance === 0 ? "Zero balance" : balance < 0 ? deskMoney(-balance) + " credit" : deskMoney(balance) + " due"}
     </button>}
     </div>
   </div>}>
-    {!canManage && <div className="rd-stay-strip" aria-label="Reservation at a glance">
-      <div><span>Guest</span><strong>{label(reservation.guest_name)}</strong></div>
-      <div><span>Room</span><strong>{label(reservation.room_type)}{reservation.room_number ? ` · ${label(reservation.room_number)}` : " · Not assigned"}</strong></div>
-      <div><span>Stay</span><strong>{stayRange}</strong></div>
-      <div><span>Guests</span><strong>{label(reservation.guests)}</strong></div>
-      {(arrivalToday || departureToday) && <div className="rd-stay-alerts">{arrivalToday && <span className="arrival-chip warn">Arrival today</span>}{departureToday && <span className="arrival-chip warn">Departure today</span>}</div>}
-    </div>}
+    <StayDates stay={reservation} today={today} />
     <SlidingRail active={activeTab} role="tablist" aria-label="Reservation details">
-      {tabs.map(tab => <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`} aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)}>{tab === "overview" ? "Overview" : tab === "payments" ? (canManage ? "Billing & folio" : "Payments") : tab === "requests" ? "Requests" : "History"}</button>)}
+      {tabs.map(tab => {
+        const Icon = tabIcons[tab];
+        return <button key={tab} type="button" role="tab" id={`${tabId}-tab-${tab}`} aria-controls={`${tabId}-panel-${tab}`}
+          aria-selected={activeTab === tab} tabIndex={activeTab === tab ? 0 : -1} onClick={() => setActiveTab(tab)}>
+          <Icon size={16} aria-hidden="true" />
+          {tab === "overview" ? "Overview" : tab === "payments" ? "Folio" : tab === "requests" ? "Requests" : "History"}
+          {tab === "requests" && requests > 0 && <b>{requests}</b>}
+        </button>;
+      })}
     </SlidingRail>
     <div role="tabpanel" id={`${tabId}-panel-overview`} aria-labelledby={`${tabId}-tab-overview`} hidden={activeTab !== "overview"} className="rd-tab-panel">
     {justCreated && <div role="status" className="desk-success"><CheckCircle2 size={19} aria-hidden="true" /> {detail.group ? `${detail.group.rooms.length} reservations created` : "Reservation created"}</div>}
     {detail.group && openRoom && <RoomsBookedTogether group={detail.group} currentId={String(reservation.id)} today={today} onOpen={openRoom}
       onCollect={canManage && canFinancial ? collectGroup : undefined} onCancel={canManage ? cancelGroup : undefined} />}
-    <div className="reservation-detail-grid rd-grid">
-      {canManage && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id} mode={inHouse ? "checkOut" : "checkIn"} variant="review" />}
-      <section className="rd-card rd-stay-card">
-        <h3><BedDouble size={15} aria-hidden="true" /> Stay summary</h3>
+    {canManage && (inHouse || confirmed) && <ReservationReadinessPanel key={String(detail.invoice?.balance)} reservationId={reservation.id}
+      mode={inHouse ? "checkOut" : "checkIn"} variant="desk" action={primaryAction} />}
+    <div className="stay-links">
+      <button type="button" disabled={!viewGuestProfile || !reservation.guest_id} onClick={() => viewGuestProfile?.(String(reservation.guest_id))}>
+        <Users size={19} /><span>Guest &amp; ID<small>{reservation.identity_status === "verified" ? "ID verified" : label(reservation.identity_status || "Unverified")}</small></span>
+        {viewGuestProfile && reservation.guest_id && <ArrowUpRight size={16} />}
+      </button>
+      <button type="button" disabled={!onViewRoom || !detail.room} onClick={() => detail.room && onViewRoom?.(detail.room)}>
+        <BedDouble size={19} /><span>{roomNumber ? "Room " + roomNumber : "Unassigned"}
+          <small>{detail.room ? Array.from(new Set([detail.room.status, detail.room.housekeeping].filter(Boolean).map(value => label(value)))).join(" · ") : label(reservation.room_type)}</small></span>
+        {onViewRoom && detail.room && <ArrowUpRight size={16} />}
+      </button>
+    </div>
+    <div className="stay-disclosures">
+      <details>
+        <summary>Stay details <span>{label(reservation.source)}</span></summary>
         <dl>
-          <div>
-            <dt>Guest</dt>
-            <dd>{label(reservation.guest_name)}</dd>
-          </div>
-          <div>
-            <dt>Room type</dt>
-            <dd>{label(reservation.room_type)}</dd>
-          </div>
-          <div>
-            <dt>Dates</dt>
-            <dd>
-              {label(reservation.check_in)} to {label(reservation.check_out)}
-            </dd>
-          </div>
+          <div><dt>Dates</dt><dd>{label(reservation.check_in)} to {label(reservation.check_out)}</dd></div>
           {frozenNightly.length > 0 && (frozenNightly.some(night => night.rate !== frozenNightly[0].rate) ? frozenNightly.map(night => <div key={night.date}>
             <dt>{night.date}</dt>
             <dd>{peso(night.rate)}</dd>
@@ -175,14 +184,7 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
             <dt>Promo {promo.code}</dt>
             <dd>{pesoExact(-promo.discount)} ({promo.offer})</dd>
           </div>}
-          <div>
-            <dt>Guests</dt>
-            <dd>{label(reservation.guests)}</dd>
-          </div>
-          <div>
-            <dt>Room assignment</dt>
-            <dd>{detail.room && onViewRoom ? <button type="button" className="table-action action-neutral" onClick={() => onViewRoom(detail.room!)}>Room {label(reservation.room_number || detail.room.number)}</button> : label(reservation.room_number || "Not assigned")}</dd>
-          </div>
+          <div><dt>Room type</dt><dd>{label(reservation.room_type)}</dd></div>
           <div>
             <dt>Expected arrival</dt>
             <dd>{label(reservation.expected_arrival || "Not provided")}</dd>
@@ -194,9 +196,9 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
             </dd>
           </div>
         </dl>
-      </section>
-      {detail.guest && <section className="rd-card rd-contact-card">
-        <h3><Users size={15} aria-hidden="true" /> Guest contact</h3>
+      </details>
+      {detail.guest && <details>
+        <summary>Guest contact &amp; preferences <span>{label(detail.guest.loyalty_tier)}</span></summary>
         <dl>
           <div>
             <dt>Email</dt>
@@ -223,16 +225,9 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
             <dd>{label(detail.guest.preferences || "None")}</dd>
           </div>
         </dl>
-      </section>}
-      {canManage ? <FolioSummary reservation={reservation} invoice={detail.invoice}>
-        <button type="button" className="btn btn-soft" onClick={event => {
-          setActiveTab("payments");
-          const tab = document.getElementById(`${tabId}-tab-payments`);
-          tab?.focus();
-          event.currentTarget.closest(".modal-body")?.scrollTo?.(0, 0);
-        }}>View billing &amp; folio</button>
-      </FolioSummary> : <section className="rd-card rd-payment-card">
-        <h3><Wallet size={15} aria-hidden="true" /> Payment summary</h3>
+      </details>}
+      <details>
+        <summary>Payment breakdown <span>{label(detail.invoice?.status ?? reservation.payment_status)}</span></summary>
         <dl>
           <div>
             <dt>Original stay total</dt>
@@ -265,8 +260,8 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
             </dd>
           </div>
         </dl>
-      </section>}
-      <section className="rd-card rd-requests-card">
+      </details>
+      {(requestOptions.length > 0 || reservation.special_requests || detail.guest?.special_requests || reservation.cancellation_reason) && <section className="stay-notes">
         <h3><ClipboardCheck size={15} aria-hidden="true" /> Requests and notes</h3>
         {requestOptions.length > 0 && <div className="detail-request-chips">
           <b>Requested at booking:</b>
@@ -274,28 +269,27 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
             {requestOptions.map(option => <li key={option}>{requestLabel(option)}</li>)}
           </ul>
         </div>}
-        <p>
-          {label(reservation.special_requests || detail.guest?.special_requests || "No special requests")}
-        </p>
+        {(reservation.special_requests || detail.guest?.special_requests) && <p>{label(reservation.special_requests || detail.guest?.special_requests)}</p>}
         {reservation.cancellation_reason && <p>
           <strong>Closure note:</strong>{" "}
           {label(reservation.cancellation_reason)}
         </p>}
-      </section>
-      <section className="rd-card rd-room-card">
-        <h3><DoorClosed size={15} aria-hidden="true" /> Room assignment</h3>
-        <dl>
-          <div><dt>Assigned room</dt><dd>{reservation.room_number ? `Room ${label(reservation.room_number)}` : "Not assigned"}</dd></div>
-          <div><dt>Reserved type</dt><dd>{label(reservation.room_type)}</dd></div>
-          {detail.room && <>
-            <div><dt>Room status</dt><dd><StatusBadge status={String(detail.room.status)} label={label(detail.room.status)} /></dd></div>
-            <div><dt>Housekeeping</dt><dd>{label(detail.room.housekeeping)}</dd></div>
-          </>}
-        </dl>
-      </section>
+      </section>}
     </div>
     <AmenitySnapshot value={reservation.amenity_snapshot} />
-    {(canManage || oversight) && <ReservationPartyPanel reservationId={reservation.id} editable={canManage && (confirmed || inHouse)} canSetDnd={canSetDnd} variant="review" />}
+    {(canManage || oversight) && <>
+      <button type="button" className="btn btn-soft stay-register" aria-haspopup="dialog" ref={registerToggle}
+        onClick={() => { setRegisterState("idle"); setRegisterOpen(true); }}>
+        <Users size={17} /> Staying guests <ArrowUpRight size={15} />
+      </button>
+      {registerOpen && <Modal isOpen title="Staying guests" className="reservation-detail-modal stay-register-dialog"
+        description={String(reservation.guest_name || "Guest") + " · " + reference} size="lg"
+        returnFocusRef={registerToggle} unsaved={registerState === "editing"} closeOnOverlayClick={false}
+        onClose={() => { if (registerState !== "saving") setRegisterOpen(false); }}>
+        <ReservationPartyPanel reservationId={reservation.id} editable={canManage && (confirmed || inHouse)}
+          onEditState={setRegisterState} onChanged={refresh} canSetDnd={canSetDnd} variant="review" />
+      </Modal>}
+    </>}
     {oversight && <ReservationDnrOverridePanel reservationId={String(reservation.id)} />}
     </div>
     <div role="tabpanel" id={`${tabId}-panel-payments`} aria-labelledby={`${tabId}-tab-payments`} hidden={activeTab !== "payments"} className="rd-tab-panel rd-tab-list">
@@ -304,9 +298,9 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
       {canFinancial && checkoutFolio && <HotelPdfDownload kind="checkout-folio" id={String(reservation.id)} label="Download checkout folio" className="btn btn-soft" />}
     </div>}
     <div className={canManage ? "desk-folio" : undefined}>
-    {canManage && <FolioSummary reservation={reservation} invoice={detail.invoice} compact>
+    <FolioSummary reservation={reservation} invoice={detail.invoice} compact>
       <button type="button" className="btn btn-soft" onClick={refresh}>Refresh folio</button>
-    </FolioSummary>}
+    </FolioSummary>
     <div className={canManage ? "desk-activity" : undefined}>
     <RoomNights nights={detail.roomNights ?? []} checkIn={String(reservation.check_in)} checkOut={String(reservation.check_out)} />
     {canManage && <FolioLedger detail={detail}
@@ -525,5 +519,5 @@ export function ReservationLifecycle({ detail }: { detail: ReservationDetail; })
       </div>)}
     </section>}
     </div>
-  </Modal>;
+  </ReservationFrame>;
 }

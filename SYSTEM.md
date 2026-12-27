@@ -2421,7 +2421,7 @@ button opens a popover. Assignment requires a compatible confirmed arrival
 and still uses the existing server validation. Summary counts and filters
 use the same room states as the cards. Filters show rooms needing attention,
 departures today and dirty rooms with arrivals due. The priority strip links
-to a blocked arrival and shows the expected time when recorded. Booking List
+to a blocked arrival and shows the expected time when recorded. Reservation Desk
 and Room Calendar share hotel-day counts and hints for room assignment,
 positive balances on stays due out and overdue checkouts. The same card
 presentation covers Approvals and the transactions, folios, reconciliation
@@ -2438,8 +2438,15 @@ An empty cell records no allocation and does not guarantee availability.
 Hover or focus previews a stay, while touch opens a preview with a link
 to the reservation. Front Desk and Manager can switch between the views
 with the shared search, applicable room filters and calendar selection.
-Front Desk Reservations uses the same shared workspace in ledger mode, while
-Manager/Accounting retain their existing role-specific reservation surfaces.
+Front Desk and Manager share the Reservation Desk and inline Calendar.
+The default Today queue combines pending and confirmed arrivals for the
+Manila hotel day with checked-in stays. A departure appears once. Advanced
+filters use the same day condition before pagination. The separate attention
+list includes overdue items. A full booking reference searches across dates.
+The selected stay and linked reservation dialogs share Overview, Folio,
+Requests and History. Staying guest edits use the protected register dialog.
+Manager oversight remains a separate view. The shared UI does not grant
+Front Desk operations or change which roles can enter Bookings.
 Guest Management uses the Guest Concierge directory and shared keycard
 for current and upcoming stays. The directory groups guests by stay stage
 and sorts today's arrivals by recorded expected time, with unknown times last.

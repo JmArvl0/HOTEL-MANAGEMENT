@@ -129,7 +129,7 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
   };
 
   const place = [`Room ${human(current?.roomNumber ?? reservation.room_number ?? "not assigned")}`, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(", ");
-  return <Modal isOpen onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} aside={<div className="modal-stack" aria-live="polite" aria-busy={!current && !previewError}>
+  return <Modal isOpen className="stay-extension" onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} aside={<div className="modal-stack" aria-live="polite" aria-busy={!current && !previewError}>
     <h3>The stay after this</h3>
     <SideSlip title={place} sub={current ? `${formatStayDate(currentOut)} to ${formatStayDate(current.requestedCheckOut)}` : undefined}
       lines={current ? [

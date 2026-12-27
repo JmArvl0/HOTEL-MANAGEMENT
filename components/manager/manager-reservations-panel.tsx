@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { CalendarCheck, List, QrCode, Search } from "lucide-react";
-import { FocusHeading, FocusTabs, FocusTag, type FocusTone } from "@/components/ui/staff-focus";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { FocusHeading, FocusTag, type FocusTone } from "@/components/ui/staff-focus";
 import { HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { byAttentionThenStay, needsAttention, reservationProblems, type AttentionRow } from "@/lib/manager-attention";
@@ -85,7 +86,7 @@ function Row({ row, today, open, onToggle, viewReservation, onReviewException, o
   const says = problems.map(problem => PROBLEMS[problem.key]?.says(row) ?? problem.label);
   const owner = problems.map(problem => PROBLEMS[problem.key]?.owner).find(Boolean) ?? null;
   const work = owner && owner !== "front_desk" ? OPENS[owner] : null;
-  const balance = Number(row.folio_balance || 0);
+  const balance = row.folio_balance == null ? NaN : Number(row.folio_balance);
   const tone: FocusTone = problems[0]?.severity ?? (row.status === "checked_in" ? "ok" : "plain");
   return <article className="rv-row">
     <button type="button" className="rv-open" aria-expanded={open} aria-controls={`rv-${row.id}`} onClick={onToggle}>
@@ -99,7 +100,7 @@ function Row({ row, today, open, onToggle, viewReservation, onReviewException, o
         <div><dt>Stay</dt><dd>{stay(row)}</dd></div>
         <div><dt>Room type</dt><dd>{plain(row.room_type) || "Not set"}</dd></div>
         <div><dt>Total</dt><dd>{peso(row.total)}</dd></div>
-        <div><dt>Still to pay</dt><dd>{balance > 0 ? peso(balance) : "Nothing"}</dd></div>
+        <div><dt>Still to pay</dt><dd>{Number.isFinite(balance) ? balance > 0 ? peso(balance) : "Nothing" : "Unavailable"}</dd></div>
         <div><dt>Booked through</dt><dd>{plain(row.source || "Direct")}</dd></div>
       </dl>
       {says.length > 1 && <ul aria-label="Other problems">{says.slice(1).map(text => <li key={text}>Also: {text}</li>)}</ul>}
@@ -136,11 +137,15 @@ export function ManagerReservationsPanel({ items, search, setSearch, onScan, onO
   return <div className="si-workspace si-large rv-workspace">
     <FocusHeading title={!counts.attention ? "Every stay is on track" : counts.attention === 1 ? "1 stay needs attention" : `${counts.attention} stays need attention`}
       text={`${longDay.format(asDate(today))}.${counts.attention && calm > 0 ? ` The other ${calm} ${calm === 1 ? "is" : "are"} on track.` : ""}`}>
-      {onOpenBookings && <button type="button" className="si-button" onClick={onOpenBookings}><List size={18} aria-hidden="true" />List and calendar</button>}
+      {onOpenBookings && <button type="button" className="si-button" onClick={onOpenBookings}><List size={18} aria-hidden="true" />Desk and calendar</button>}
       {onScan && <button type="button" className="si-button" onClick={onScan}><QrCode size={18} aria-hidden="true" />Scan QR</button>}
     </FocusHeading>
     <div className="rv-tools"><HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} label="Search reservations" placeholder="Guest, room or booking" /></div>
-    <FocusTabs label="Which stays" value={queue} onChange={choose} options={QUEUES.map(({ value, label }) => ({ value, label, count: counts[value] }))} />
+    <SlidingRail active={queue} role="group" aria-label="Which stays">
+      {QUEUES.map(({ value, label }) => <button type="button" key={value} aria-pressed={queue === value} onClick={() => choose(value)}>
+        {label} <b>{counts[value]}</b>
+      </button>)}
+    </SlidingRail>
     <section className="si-box rv-list" aria-label="Reservations">
       {page.rows.map(row => <Row key={row.id} row={row} today={today} open={openId === row.id} onToggle={() => setOpenId(openId === row.id ? "" : row.id)} {...actions} />)}
       {visible.length === 0 && <div className="si-empty">

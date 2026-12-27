@@ -294,16 +294,15 @@ and shows the published and saved values side by side before publication. See
 and Guest Management navigation entries. The Bookings calendar keeps its room
 column and date header visible inside a horizontally scrollable frame. Named stay
 bars carry status, reference and dates, with distinct lanes for overlapping allocations.
-Reservations opens the ledger directly, with four clickable shared summary cards
-and an actionable Needs attention rail. Summary links navigate between modules.
-List order is search → queue filters → scope/date controls → results. Dates stay
-visible in both views when the selected-window scope applies; full history is
-explicit. Rows expose stay dates/nights, payment/balance, advisory readiness and
-the next authorized action. Room history lives in a collapsed details disclosure.
-At ≤600px summaries use two columns and header actions wrap; at ≤760px the
-attention rail leads with a bounded scrollable queue and the table scrolls inside
-its frame. All styling is scoped to the reservation workspace; shared controls
-and live business workflows retain their ownership.
+Bookings opens the Reservation Desk. Search, filters and a sliding queue selector
+sit above the grouped stays. Keep the time or date, guest, room and one short cue
+in each row. The selected stay carries the copyable reference, stay dates, next
+authorized action, guest and room links, folio, requests and history. Use the same
+navy harbor header and tab controls when opening a reservation from Calendar,
+Rooms or Guests. Keep complete instructions in the detail and row actions.
+At 850px of workspace width or less, open the stay on selection and return focus
+to its row on Back. Calendar replaces Desk in place and retains the search.
+Keep Manager oversight accessible separately and preserve each role's actions.
 
 **Front Desk dashboard spacing (2026-11-03):** Approved metric cards use
 top-right icons and aligned values/helper text. Direct panel headings in

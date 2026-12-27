@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Reservation Desk (2026-12-26, local)
+
+[[2026-12-26 - Reservation Desk]] covers the shared Front Desk and Manager
+workspace, inline Calendar, grouped queues, linked stay details and dialogs.
+Edge used sample bookings with writes blocked. The combined runs cover 4,667
+tests in 496 files. After keyboard and request handling fixes, 112 targeted
+tests, typecheck, scoped ESLint and build passed. The build logged homepage
+cache refresh warnings. No deployment.
+
 ## Room Board and Guest Concierge (2026-12-26, local)
 
 [[2026-12-26 - Room Board and Guest Concierge]] covers the floor board,

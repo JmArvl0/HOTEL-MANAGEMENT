@@ -5,7 +5,7 @@ import { hotelToday } from "./booking";
 import type { Readiness } from "./hotel-operations";
 
 const pageSize = 10;
-type Options = BookingPageQuery & BookingFilters;
+type Options = BookingPageQuery & BookingFilters & { todayOnly?: "1" };
 type Candidate = BookingPageRow & { booking_group_id: string | null } & { invoices: { id: string; balance: number | null }[] };
 
 // Read the same first invoice as hotel_front_office_booking_page. A missing
@@ -62,11 +62,14 @@ export async function filteredBookings(client: SupabaseClient, actor: string, op
   const requiresScan = Boolean(needle || options.readiness || options.balance);
   function query() {
     let q = client.from("reservations")
-      .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,payment_status,identity_status,status,created_at,booking_group_id,invoices(id,balance)",
+      .select("id,confirmation_number,guest_name,room_type,room_id,room_number,check_in,check_out,expected_arrival,payment_status,identity_status,status,created_at,booking_group_id,invoices(id,balance)",
         requiresScan ? {} : { count: "exact" })
       .order("created_at", { ascending: false }).order("id")
       .order("id", { referencedTable: "invoices" }).limit(1, { referencedTable: "invoices" });
     if (options.scope === "window") q = q.lte("check_in", options.through!).gt("check_out", options.from!);
+    // The Desk counts a departure once, as part of the in-house population.
+    // Restrict the combined hotel day before any advanced filters or pagination.
+    if (options.todayOnly) q = q.or(`status.eq.checked_in,and(status.in.(pending,confirmed),check_in.eq.${today})`);
     switch (options.queue) {
       case "arrivals": q = q.in("status", ["pending", "confirmed"]).eq("check_in", today); break;
       case "upcoming": q = q.in("status", ["pending", "confirmed"]).gt("check_in", today); break;

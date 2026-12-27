@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
-import { HavenFilterBadges, HavenSearchInput } from "@/components/ui";
+import { CalendarDays, CalendarClock, History, KeyRound, List, LogIn, LogOut, SlidersHorizontal, X } from "lucide-react";
+import { SlidingRail } from "@/components/ui/sliding-rail";
+import { HavenSearchInput } from "@/components/ui";
 import { HavenSelect } from "@/components/ui/haven-select";
 import { bookingFilters, type BookingFilters } from "@/lib/booking-filters";
-import { reservationQueues, type ReservationQueue } from "@/lib/reservation-workspace";
+import type { ReservationQueue } from "@/lib/reservation-workspace";
 
 type Field = keyof BookingFilters;
 type Filter = { key: Field; name: string; choices: string[] };
@@ -17,7 +18,13 @@ const names: Record<string, string> = {
 const label = (value: string) => names[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
 const options = bookingFilters.shape;
 
+const queues = [
+  ["today", "Today", CalendarDays], ["arrivals", "Arrivals", LogIn], ["departures", "Departures", LogOut],
+  ["in_house", "In-house", KeyRound], ["upcoming", "Upcoming", CalendarClock], ["closed", "Closed", History], ["all", "All", List],
+] as const;
 type Props = {
+  summary?: ReactNode;
+  todayActive?: boolean; todayCount?: number;
   query: string; onSearch: (value: string) => void; autoFocus: boolean;
   filters: BookingFilters; onFilters: (next: BookingFilters) => void; roomTypes: string[];
   tab: ReservationQueue; onQueue: (next: string) => void; canOperate: boolean;
@@ -26,7 +33,7 @@ type Props = {
   closed: string; onClosed: (value: string) => void; onReset: () => void;
 };
 
-export default function BookingToolbar({ query, onSearch, filters, onFilters, roomTypes, autoFocus,
+export default function BookingToolbar({ summary, todayActive, todayCount, query, onSearch, filters, onFilters, roomTypes, autoFocus,
   tab, onQueue, canOperate, counts, scope, onScope, daily, range, note, closed, onClosed, onReset }: Props) {
   const [expanded, setExpanded] = useState(false);
   const fields: Filter[] = [
@@ -59,6 +66,7 @@ export default function BookingToolbar({ query, onSearch, filters, onFilters, ro
     <button type="button" className="btn btn-soft booking-toggle" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
       <SlidersHorizontal size={15} aria-hidden="true" /> Filters{active.length > 0 && <b>{active.length}</b>}
     </button>
+    {summary}
     {expanded && <div className="booking-refine">
       {fields.map(({ key, name, choices }) => <div key={key}><span>{name}</span>
         <HavenSelect ariaLabel={name} value={filters[key] || ""} onChange={value => update(key, value)}
@@ -66,11 +74,19 @@ export default function BookingToolbar({ query, onSearch, filters, onFilters, ro
       </div>)}
     </div>}
     <div className="booking-queues">
-      <HavenFilterBadges value={tab} onChange={onQueue} label="Booking queue"
-        options={reservationQueues.map(q => ({ ...q, count: counts[q.value] }))} />
-      <span className="booking-period">{note}</span>
+      <SlidingRail active={todayActive ? "today" : tab} role="group" aria-label="Booking queue">
+        {queues.map(([value, title, Icon]) => {
+          if (value === "today" && todayActive === undefined) return null;
+          const count = value === "today" ? todayCount : counts[value];
+          return <button key={value} type="button" aria-label={count == null ? title : title + " " + count} aria-pressed={value === (todayActive ? "today" : tab)}
+            onClick={() => onQueue(value)}><Icon size={16} aria-hidden="true" />{title}
+            <b aria-hidden="true">{count}</b>
+          </button>;
+        })}
+      </SlidingRail>
+      {note && <span className="booking-period">{note}</span>}
     </div>
-    {(active.length > 0 || tab !== "all" || scope === "history") && <div className="booking-chips">
+    {(active.length > 0 || query.trim() || !daily && scope === "history") && <div className="booking-chips">
       {active.map(({ key, name }) => <button key={key} type="button" onClick={() => update(key, "")}
         aria-label={`Remove ${name} filter`}>{name} · {key === "roomType" ? filters[key] : label(filters[key]!)}<X aria-hidden="true" size={13} /></button>)}
       <button type="button" onClick={onReset}>Clear filters</button>

@@ -182,6 +182,7 @@ export function QrScannerModal({ onClose, onCta }: { onClose: () => void; onCta:
     <Modal
       isOpen
       onClose={onClose}
+      className="stay-scan"
       title="Scan a HAVEN QR code"
       description="Scan a guest check-in code or a room placard. You'll be taken to the right action for your role."
       size="md"

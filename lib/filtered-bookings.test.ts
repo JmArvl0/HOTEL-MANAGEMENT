@@ -38,6 +38,15 @@ function fixture(balances: (number | null | undefined)[], missing = false) {
 }
 
 describe("Advanced booking filters", () => {
+  it("restricts advanced Today results to arrivals and current stays before pagination", async () => {
+    const { client, queries } = fixture(Array(15).fill(0));
+    await filteredBookings(client, "staff", { ...base, todayOnly: "1", page: 2, assignment: "assigned" });
+    expect(Object.fromEntries(queries[0])).toMatchObject({
+      or: "(status.eq.checked_in,and(status.in.(pending,confirmed),check_in.eq." + hotelToday() + "))",
+      room_id: "not.is.null", offset: "10", limit: "10",
+    });
+  });
+
   it("applies the full scope and exact room type before requesting the selected page", async () => {
     const { client, queries } = fixture(Array(15).fill(125));
     const result = await filteredBookings(client, "staff", { ...base, page: 2, scope: "window",
