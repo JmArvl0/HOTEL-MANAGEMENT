@@ -331,13 +331,17 @@ Key properties:
 
 ## 6. Auth, roles & RBAC
 
-**Account screens (Key Card, 2026-12-26).** `/login`, `/register`, `/verify` and `/recover/[token]` share
-`AuthVaultShell`: the form on the left, a room door with a key card on the right (above the form at 900px and
-below). Forms report the name, email, code digits, a refusal and success with `useKeyCard`; the scene in
-`components/auth/key-card.tsx` is decorative, `aria-hidden`, and never delays a login. One login page serves
-guests and staff and does not mention staff. Create account has two steps in one form (details, then password)
-and still saves once; an error on a detail returns to the first step. With a booking, a short stay card sits
-above the form and the door opens to that room. `EmailCodeStep` is the one code screen for booking, email-code
+**Account screens (Walk, 2026-12-27).** `/login`, `/register`, `/verify` and `/recover/[token]` share
+`AuthVaultShell`. The unnumbered door and key card appear beside the form or above it at 900px and below.
+Forms report the name, email, code digits, refusal and success with `useKeyCard`. After successful sign-in,
+`enterAccount` in `components/auth/key-walk.ts` starts navigation immediately. The decorative scene stays
+visible until the card taps and the destination shell mounts. The door opens directly onto that screen.
+The default and site-root callbacks use `/auth/continue`, which routes guests to `/account` and staff to
+`/manager_dashboard` according to the verified server session. Specific booking and workflow returns are
+preserved. Pending OTP never triggers Walk. Reduced motion skips the overlay.
+One login page serves guests and staff without mentioning staff. Create account saves once after two steps
+(details, then password). A detail error returns to the first step. With a booking, a short stay card sits
+above the form. `EmailCodeStep` is the one code screen for booking, email-code
 login, `/verify` and password reset. All shared logo callers, the loader, app-header mark and browser icons use
 `haven-logo-small.png`.
 

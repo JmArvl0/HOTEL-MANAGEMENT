@@ -1461,19 +1461,22 @@ Codex session record for verification details.
 - **Staff:** Promo codes and Stay rules share one menu item with two tabs and one list and form
   (`approval-panel.tsx`, `approval-form.tsx`). Use these for the next thing a Manager proposes and the Owner approves.
 
-## 26. Account screens: the Key Card (2026-12-26)
+## 26. Account screens and the Walk transition (2026-12-27)
 
 Log in, email code, create account, forgot password, verification and the one-time reset link share one frame
-(`components/auth/auth-vault-shell.tsx`, `auth-vault.css`, `key-card.tsx`).
+(`components/auth/auth-vault-shell.tsx`, `auth-vault.css`, `key-card.tsx`, `key-walk.ts` and `key-walk.css`).
 
 - **Layout:** the form sits on ivory at the left, at most 440px wide. The room door, reader and navy key card fill the
-  right. At 900px and below the scene is a 212px strip above the form, or 150px when the form is long or a stay is shown.
+  right. At 900px and below, a responsive strip above the form gets shorter for long forms and booking details.
 - **Order:** email, password, **Log in**, then **Email me a code**. One page for everyone, with no wording about staff.
   These screens say "Log in", not "Sign in".
-- **The card:** it prints the typed name and email. Code digits light the reader. The light is amber, red with a short
-  shake for a refusal, and green when the door opens on the room photo, or on the booked room.
-- **Decoration only:** the scene is hidden from screen readers and takes no clicks. Every state is also written in the
-  form. Navigation never waits for the door. Reduced motion shows each state without movement.
+- The navy card moves on its own, with the entered name and email. The door has no room number.
+  Code digits light the reader. Amber changes to red with a short shake on refusal, or green on success.
+- Walk starts when sign-in succeeds, after verification if required. The card taps the reader during navigation.
+  Once the authorized account screen mounts, the brass lever turns and the door swings inward to reveal
+  My Stay for guests or the staff member’s own dashboard. There is no intermediate photo or public homepage.
+- The scene is hidden from screen readers. A click or key skips the transition. Reduced motion bypasses it.
+  Booking and other specific return links keep their destinations.
 - **Create account** asks for details, then a password, with Back and one save. An error on a detail returns to it.
 - **Booking:** a small stay card above the form keeps the room, dates, guests, estimated total, Change room or dates
   and the note about when the hold begins.

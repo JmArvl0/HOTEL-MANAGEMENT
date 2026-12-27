@@ -6,13 +6,13 @@ import { getSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Eye, EyeOff, KeyRound, Mail } from "lucide-react";
-import { authDestination } from "@/lib/auth-destination";
+import { enterAccount } from "@/components/auth/key-walk";
 import { confirmLoginCode, requestLoginCode, spentCode } from "@/components/auth/guest-login-code";
 import { useKeyCard } from "@/components/auth/key-card";
 import { EmailCodeStep, type EmailCode } from "@/components/booking/email-code-step";
 
 export default function LoginForm({
-  callbackUrl = "/manager_dashboard",
+  callbackUrl = "/auth/continue",
   booking = false,
   notice,
 }: {
@@ -50,8 +50,7 @@ export default function LoginForm({
 
   function enter() {
     setOpened(true);
-    router.push(authDestination(callbackUrl));
-    router.refresh();
+    enterAccount(router, callbackUrl);
   }
 
   function fail(message: string) {
@@ -66,7 +65,7 @@ export default function LoginForm({
     setError("");
     try {
       const result = await signIn("credentials", { email, password, remember: rememberOffered && remember ? "1" : "0", callbackUrl, redirect: false });
-      if (result?.error) {
+      if (!result || result.error) {
         fail("That email or password doesn’t match our records.");
         return;
       }
