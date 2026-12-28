@@ -10,6 +10,7 @@ export const MANAGER_DASHBOARD_FILES = [
   "manager-resource-view.tsx",
   "reservation-detail-modal.tsx",
   "approval-workspace.tsx", "approval-context.tsx", "approval-decision.tsx",
+  "approval-brief.tsx", "approval-impact.tsx", "exception-intake.tsx",
   "accounting-view.tsx",
   "guest-profile.tsx",
 ].map(file => `components/manager/${file}`);

@@ -85,7 +85,8 @@ describe("Reservation Desk", () => {
 
   it("keeps operational actions on the selected stay and links the correct guest and room", async () => {
     const props = stay(true);
-    render(<ReservationDetailModal {...props} />);
+    const requestApproval = vi.fn();
+    render(<ReservationDetailModal {...props} requestApproval={requestApproval} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("3 nights")).toBeTruthy();
     expect(await screen.findByText("Complete room preparation and inspection")).toBeTruthy();
@@ -100,11 +101,14 @@ describe("Reservation Desk", () => {
     fireEvent.click(tools.getByRole("button", { name: "Reassign room" }));
     expect(props.assignRoom).toHaveBeenCalledWith(props.detail.reservation);
     expect(props.closeReservation).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reservation tools" }));
+    fireEvent.click(screen.getByRole("button", { name: "Request an exception" }));
+    expect(requestApproval).toHaveBeenCalledWith(props.detail.reservation);
   });
 
   it("supports keyboard navigation, direct folio access and read-only tools in the linked dialog", async () => {
     const props = stay(false);
-    render(<ReservationDetailModal {...props} inline={false} />);
+    render(<ReservationDetailModal {...props} inline={false} requestApproval={vi.fn()} />);
     const dialog = within(await screen.findByRole("dialog", { name: /M. Cruz/ }));
     expect(dialog.queryByRole("button", { name: /check in/i })).toBeNull();
     const tabs = dialog.getAllByRole("tab");
@@ -116,6 +120,7 @@ describe("Reservation Desk", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Reservation tools" }));
     const tools = within(await screen.findByRole("dialog", { name: "Reservation tools" }));
     expect(tools.getByRole("button", { name: "Guest profile" })).toBeTruthy();
+    expect(tools.queryByRole("button", { name: "Request an exception" })).toBeNull();
     expect(tools.queryByRole("button", { name: /assign room|cancel reservation|mark no-show|collect payment/i })).toBeNull();
   });
 });

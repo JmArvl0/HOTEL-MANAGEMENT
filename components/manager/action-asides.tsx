@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { folioAmount } from "@/components/front-desk/desk-finance";
-import { SideDrawer, SideRoom, SideSlip, SideTicket } from "@/components/ui/modal-parts";
+import { SideDrawer, SideRoom, SideSlip } from "@/components/ui/modal-parts";
 import type { FormValues } from "@/components/ui/FormDialog";
 import type { RecordItem } from "@/lib/types";
 import { label, pesoExact } from "./manager-dashboard-shared";
@@ -11,8 +11,6 @@ const titled = (value: unknown) => label(value).replace(/^./, first => first.toU
 const text = (value: unknown) => String(value ?? "").trim();
 const amountOf = (value: unknown) => Math.max(0, Number(value) || 0);
 const roomLine = (item: RecordItem) => item.room_number ? `Room ${item.room_number}` : "No room number yet";
-const levels = { low: undefined, normal: undefined, high: "warn", urgent: "bad", critical: "bad" } as const;
-const levelTone = (value: unknown) => levels[String(value) as keyof typeof levels];
 
 export function Side({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return <><h3>{title}</h3>{children}{note && <p>{note}</p>}</>;
@@ -71,14 +69,6 @@ export const reconciliationSide = (values: FormValues) => <Side title="What will
     lines={[{ label: "Statement says", value: pesoExact(amountOf(values.settledAmount)), hot: true }]} />
   <p>HAVEN adds up its own payments for these dates and saves the difference. No guest payment changes.</p>
 </Side>;
-
-/** The slip that reaches another team. */
-export const ticketSide = ({ to, level, message, empty, from, note }: { to: string; level?: unknown; message?: unknown; empty: string; from?: string; note?: string }) =>
-  <Side title={`What ${to} will see`} note={note}>
-    <SideTicket to={to} level={level ? titled(level) : undefined} tone={levelTone(level)} text={text(message)} empty={empty} from={from} />
-  </Side>;
-
-export const roomFrom = (item: RecordItem) => [item.room_number && `Room ${item.room_number}`, item.guest_name && titled(item.guest_name)].filter(Boolean).join(", ") || undefined;
 
 /** The door of the room, with the status it gets. */
 export const doorSide = ({ item, status, tone, line, note }: { item: RecordItem; status: string; tone?: "ok" | "warn" | "bad"; line?: string; note?: string }) =>

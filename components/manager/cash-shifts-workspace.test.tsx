@@ -401,3 +401,16 @@ describe("Cash & Shifts workspace", () => {
     expect(screen.getByRole("button", { name: "Acknowledge" })).toBeTruthy();
   });
 });
+
+it("shows the linked historical shift first and handles a missing linked shift without substituting today's drawer", () => {
+  stubReads();
+  const { unmount } = render(<CashShiftsWorkspace {...props()} initialShiftId={closed.id} />);
+  expect(screen.getByRole("dialog", { name: /John Cruz/ })).toBeTruthy();
+  expect(tab("History").getAttribute("aria-selected")).toBe("true");
+  unmount();
+  render(<CashShiftsWorkspace {...props()} initialShiftId="unavailable" />);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText(/unavailable in your ledger/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText(/unavailable in your ledger/)).toBeNull();
+});

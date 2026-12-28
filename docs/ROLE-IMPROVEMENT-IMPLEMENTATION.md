@@ -55,7 +55,7 @@ Before remote application:
 - `lib/role-improvement-routes.test.ts`: 16 HTTP authorization/query-scope tests pass. These use controlled session/query doubles and are not claimed as signed-in browser QA.
 - Final `npm run typecheck` passed. Touched-file ESLint: 0 errors / 21 warnings in existing shell/FormDialog code; new operational modules lint clean. Full suite: 2087 passed / one pre-existing password-reset SQL CRLF assertion failure. Targeted operational, cash, PO, navigation and request tests passed.
 - `npm run build`: attempted; failed fetching Inter/Playfair Display from Google Fonts. No successful build is claimed.
-- Production-CSS preview: `/prototypes/role-improvements-preview.html`; desktop/mobile captures sit beside it. Tabs and preview-only action feedback were checked. This is a fixture preview, not evidence that migrated signed-in workflows are deployed.
+- The remaining fixture at `/prototypes/role-improvements-preview.html` covers schedules and preventive work. The Handover and Lost & Found studies and their captures were retired after implementation.
 
 To repeat SQL tests, use a dedicated loopback PostgreSQL cluster on port **55439**, not the configured app database. Set `ROLE_TEST_DB_USER` if the local owner differs. `scripts/prepare-role-improvements-test-db.mjs` creates `role_improvements_fresh_test` from template0 and applies migrations; it refuses to drop or replace an existing test database. Then run:
 

@@ -47,19 +47,25 @@ const button = (name: string | RegExp) => screen.getByRole("button", { name });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("Operational handover", () => {
-  it("pins a linked record on a later page and keeps the selected task on refresh", async () => {
+  it("pins a linked record on a later queue page and keeps the selected task on refresh", async () => {
     const rows = Array.from({ length: 9 }, (_, i) => record(String(i)));
     setup(rows);
     const onOpenSource = vi.fn();
     show({ focusId: "7", onOpenSource });
     expect((await active()).id).toBe("cash-follow-up-7");
+    fireEvent.click(button("View all"));
     expect(button(/Open Cash shift · CS-7/).getAttribute("aria-current")).toBe("true");
+    fireEvent.click(button("Close"));
     fireEvent.click(button("Open source"));
+    fireEvent.click(button("View record"));
     expect(onOpenSource).toHaveBeenCalledWith("cash_shift", "CS-7");
     fireEvent.click(button("Next handover"));
     rows.unshift(record("latest"));
     fireEvent.click(button("Refresh handovers"));
-    await waitFor(() => expect(button(/Open Cash shift · CS-8/).getAttribute("aria-current")).toBe("true"));
+    await waitFor(() => expect((button("Refresh handovers") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(button("View all"));
+    expect(button(/Open Cash shift · CS-8/).getAttribute("aria-current")).toBe("true");
+    fireEvent.click(button("Close"));
     expect((await active()).id).toBe("cash-follow-up-8");
   });
 
@@ -78,6 +84,9 @@ describe("Operational handover", () => {
     show({ actorId: "manager", role: "manager" });
     await active();
     fireEvent.click(button("Acknowledge"));
+    expect(writes).toHaveLength(0);
+    expect(screen.getByText(/Ben Tan stays assigned/)).toBeTruthy();
+    fireEvent.click(button("Confirm receipt"));
     fireEvent.click(await screen.findByRole("button", { name: "Record resolution" }));
     const submit = button("Mark as resolved") as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
@@ -109,16 +118,21 @@ describe("Operational handover", () => {
     flags.writeError = true;
     show({ initialSource: { type: "cash_shift", id: "CS-12", summary: "Count slipped" } });
     const form = within(await screen.findByRole("dialog"));
-    expect(form.getAllByText("CS-12")).toHaveLength(2); // the form, and what the next shift will see
+    expect(form.getByText("CS-12")).toBeTruthy();
     const recipient = form.getByRole("combobox", { name: "Who should do it?" });
     fireEvent.change(recipient, { target: { value: "Ben" } });
     fireEvent.keyDown(recipient, { key: "ArrowDown" });
     fireEvent.keyDown(recipient, { key: "Enter" });
-    fireEvent.click(button(/^Leave it for/));
+    fireEvent.click(button("Review handover"));
+    expect(form.getByText("Count slipped")).toBeTruthy();
+    expect(writes).toHaveLength(0);
+    fireEvent.click(button("Send handover"));
     await form.findByRole("alert");
+    fireEvent.click(button("Edit"));
     expect((form.getByLabelText("What needs attention?") as HTMLTextAreaElement).value).toBe("Count slipped");
     flags.writeError = false;
-    fireEvent.click(button(/^Leave it for/));
+    fireEvent.click(button("Review handover"));
+    fireEvent.click(button("Send handover"));
     await screen.findByText("Handover created.");
     expect(writes[0]).toEqual(writes[1]);
     expect(writes[0]).toMatchObject({ sourceType: "cash_shift", sourceId: "CS-12", followUpId: "ben" });
@@ -133,7 +147,7 @@ describe("Operational handover", () => {
     expect(within(await active()).getByRole("button", { name: "Acknowledge" })).toBeTruthy();
     fireEvent.click(button("New handover"));
     const form = within(await screen.findByRole("dialog"));
-    expect(form.queryByRole("button", { name: "Cash shift" })).toBeNull();
+    expect(form.queryByRole("option", { name: "Cash shift" })).toBeNull();
     fireEvent.focus(form.getByRole("combobox", { name: "Which record?" }));
     fireEvent.click(await form.findByRole("option", { name: /Extra towels/ }));
     fireEvent.focus(form.getByRole("combobox", { name: "Who should do it?" }));
@@ -141,7 +155,7 @@ describe("Operational handover", () => {
     expect(form.queryByRole("option", { name: /Jo Tan/ })).toBeNull();
   });
 
-  it("recovers from a missing link by searching the permitted inbox", async () => {
+  it("recovers from a missing link by searching the permitted queue", async () => {
     setup([record("first"), record("right")]);
     show({ focusId: "missing" });
     await screen.findByText("Linked handover unavailable");
@@ -158,16 +172,17 @@ describe("Operational handover", () => {
     show();
     await screen.findByText("No unresolved handovers");
     fireEvent.click(button("New handover"));
-    fireEvent.click(button("Reservation"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Source" }), { target: { value: "reservation" } });
     await waitFor(() => expect(screen.getByText(/Choose a suggestion/)).toBeTruthy());
     const source = screen.getByRole("combobox", { name: "Which record?" });
     fireEvent.change(source, { target: { value: "HVN-2026" } });
     fireEvent.change(screen.getByRole("combobox", { name: "Who should do it?" }), { target: { value: "Ana" } });
     fireEvent.click(screen.getByRole("option", { name: /Ana Reyes/ }));
     fireEvent.change(screen.getByLabelText("What needs attention?"), { target: { value: "Late arrival" } });
-    expect((button(/^Leave it for/) as HTMLButtonElement).disabled).toBe(true);
+    expect((button("Review handover") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(source, { target: { value: "hvn-2026-aaa" } });
-    fireEvent.click(button(/^Leave it for/));
+    fireEvent.click(button("Review handover"));
+    fireEvent.click(button("Send handover"));
     await screen.findByText("Handover created.");
     expect(writes[0]).toMatchObject({ sourceType: "reservation", sourceId: "RSV-1" });
   });
@@ -186,8 +201,82 @@ describe("Operational handover", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Who should do it?" }), { target: { value: "Ana" } });
     fireEvent.click(screen.getByRole("option", { name: /Ana Reyes/ }));
     fireEvent.change(screen.getByLabelText("What needs attention?"), { target: { value: "Confirm delivery" } });
-    fireEvent.click(button(/^Leave it for/));
+    fireEvent.click(button("Review handover"));
+    fireEvent.click(button("Send handover"));
     await screen.findByText("Handover created.");
     expect(writes[0]).toMatchObject({ sourceId: "REQ-111", followUpId: "ana", summary: "Confirm delivery" });
+  });
+
+  it("keeps the next three in scope and opens a searchable queue without extra reads", async () => {
+    const { fetch } = setup(Array.from({ length: 12 }, (_, i) => record(String(i))));
+    show();
+    await active();
+    expect(within(screen.getByRole("region", { name: "Up next" })).getAllByRole("button", { name: /Open Cash shift/ })).toHaveLength(3);
+    fireEvent.click(button("View all"));
+    const dialog = within(screen.getByRole("dialog", { name: "Handover queue" }));
+    expect(dialog.getAllByRole("button", { name: /Open Cash shift/ })).toHaveLength(6);
+    fireEvent.change(dialog.getByRole("searchbox"), { target: { value: "CS-11" } });
+    fireEvent.click(dialog.getByRole("button", { name: /Open Cash shift · CS-11/ }));
+    expect((await active()).id).toBe("cash-follow-up-11");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("orders equal-priority work oldest first, then shows real history and manager filters", async () => {
+    setup([record("new", { department: "maintenance" }), record("old", { submitted_at: "2026-12-19T03:00:00Z" })]);
+    show({ role: "manager" });
+    expect((await active()).id).toBe("cash-follow-up-old");
+    fireEvent.click(button("History"));
+    const timeline = within(screen.getByRole("list", { name: "Handover timeline" }));
+    expect(timeline.getByText("Submitted")).toBeTruthy();
+    expect(timeline.getByText("Awaiting acknowledgement")).toBeTruthy();
+    expect(timeline.getByText("Awaiting resolution")).toBeTruthy();
+    fireEvent.click(button("Close"));
+    fireEvent.click(button("Filters"));
+    fireEvent.change(screen.getByRole("combobox", { name: "Department" }), { target: { value: "maintenance" } });
+    fireEvent.click(button("Apply filters"));
+    expect((await active()).id).toBe("cash-follow-up-new");
+    expect(button(/^Unresolved/).textContent).toContain("2");
+  });
+
+  it("shows the oldest submission first in Resolved even when the feed is newest first", async () => {
+    setup([
+      record("new", { acknowledged_at: time, resolved_at: time }),
+      record("old", { submitted_at: "2026-12-17T03:00:00Z", acknowledged_at: time, resolved_at: time }),
+    ]);
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /^Resolved/ }));
+    expect((await active()).id).toBe("cash-follow-up-old");
+  });
+
+  it.each(["housekeeping", "maintenance"] as const)("keeps %s in the authorized team and guards a draft", async role => {
+    const { writes } = setup([record("team", { department: role, source_type: role })], [{ id: "ana", name: "Ana Reyes", role }]);
+    show({ role });
+    await active();
+    fireEvent.click(button("Filters"));
+    expect(screen.queryByRole("combobox", { name: "Department" })).toBeNull();
+    fireEvent.click(button("Close dialog"));
+    fireEvent.click(button("Open source"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "New handover" }));
+    expect(screen.getByText("CS-team")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("What needs attention?"), { target: { value: "Follow up after lunch" } });
+    fireEvent.click(button("Cancel"));
+    fireEvent.click(button("Keep editing"));
+    expect((screen.getByLabelText("What needs attention?") as HTMLTextAreaElement).value).toBe("Follow up after lunch");
+    fireEvent.click(button("Cancel"));
+    fireEvent.click(button("Discard"));
+    expect(writes).toHaveLength(0);
+  });
+
+  it("keeps restricted sources private and excludes unsupported roles without fetching", async () => {
+    const { fetch } = setup([record("team", { source_type: "maintenance" })]);
+    const owner = show({ role: "owner" });
+    expect(fetch).not.toHaveBeenCalled();
+    owner.unmount();
+    show({ onOpenSource: vi.fn() });
+    await active();
+    fireEvent.click(button("Open source"));
+    expect(screen.getByText(/outside your access/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "View record" })).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

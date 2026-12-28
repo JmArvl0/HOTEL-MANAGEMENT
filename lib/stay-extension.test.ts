@@ -24,11 +24,11 @@ describe("Manager review and execution UI", () => {
     expect(row.action).toBe("Extend stay");
   });
   it("distinguishes extension and override choices, and leaves same-day times to their own form", () => {
-    for (const text of ["Room type change (mid-stay)", "Stay extension (extra nights)", "Checkout exception (folio override)"]) {
-      expect(dashboard).toContain(text);
+    const intake = readFileSync("components/manager/exception-intake.tsx", "utf8");
+    for (const choice of ['room_upgrade: "Room upgrade"', 'stay_extension: "Stay extension"', 'checkout_exception: "Checkout with a balance"']) {
+      expect(intake).toContain(choice);
     }
-    expect(dashboard).not.toContain('value: "late_checkout"');
-    expect(dashboard).not.toContain('value: "early_check_in"');
+    expect(intake).not.toMatch(/\b(?:late_checkout|early_check_in):/);
   });
   it("requests a same-type replacement after a room conflict", () => {
     expect(dashboard).toContain("conflicts with the extended stay");

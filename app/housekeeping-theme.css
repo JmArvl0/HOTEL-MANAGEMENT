@@ -181,31 +181,31 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell .page-header::before,
 .app-shell.housekeeping-shell .page-header::after,
 .app-shell.housekeeping-shell .page-header-eyebrow { display: none; }
-.app-shell.housekeeping-shell .workspace :is(.page-header .page-header-title, .ops-heading h1, .ops-heading h2) {
+.app-shell.housekeeping-shell .workspace :is(.page-header .page-header-title) {
   color: var(--hk-text);
   font: 700 clamp(1.5rem, 4vw, 1.75rem)/1.2 var(--font-sans);
   letter-spacing: -.025em;
   overflow-wrap: anywhere;
 }
-.app-shell.housekeeping-shell :is(.page-header-subtitle, .hk-room-card p, .nh-empty p, .lf-muted, .hms-note) {
+.app-shell.housekeeping-shell :is(.page-header-subtitle, .hk-room-card p, .nh-empty p, .hms-note) {
   color: var(--hk-muted);
   font-size: .875rem;
   line-height: 1.5;
 }
-.app-shell.housekeeping-shell .workspace :is(.data-panel, .panel, .grp-batch, .grp-inventory, .lf-panel, .lf-metric, .ops-card, .metric-card, .mod-kpi) {
+.app-shell.housekeeping-shell .workspace :is(.data-panel, .panel, .grp-batch, .grp-inventory, .ops-card, .metric-card, .mod-kpi) {
   background: var(--hk-surface);
   color: var(--hk-text);
   border: 1px solid var(--hk-border);
   border-radius: var(--hk-round);
   box-shadow: var(--hk-shadow);
 }
-.app-shell.housekeeping-shell :is(.pane, .ops-week, .workforce-own, .lf-facts, .room-detail-grid section, .room-detail-row) {
+.app-shell.housekeeping-shell :is(.pane, .workforce-own, .room-detail-grid section, .room-detail-row) {
   background: var(--hk-surface-soft);
   color: var(--hk-text);
   border-color: var(--hk-border);
   border-radius: var(--hk-control);
 }
-.app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger, .table-action, .btn-secondary, .btn-soft, .lf-action, .nh-filter-btn) {
+.app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger, .table-action, .btn-secondary, .btn-soft, .nh-filter-btn) {
   background: var(--hk-surface);
   border-color: var(--hk-boundary);
   color: var(--hk-text);
@@ -217,39 +217,28 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   color: var(--hk-primary);
   border-color: var(--hk-primary);
 }
-.app-shell.housekeeping-shell .approval-pills button {
-  min-height: 44px;
-  background: var(--hk-surface);
-  color: var(--hk-text);
-  border-color: var(--hk-boundary);
-}
-.app-shell.housekeeping-shell .approval-pills button[aria-pressed="true"] {
-  background: var(--hk-action-bg);
-  color: var(--hk-action-text);
-  border-color: var(--hk-action-bg);
-}
-.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .lf-action.primary) {
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary) {
   background: var(--hk-action-bg);
   color: var(--hk-action-text);
   border-color: transparent;
   border-radius: var(--hk-control);
 }
-.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .lf-action.primary):hover:not(:disabled) {
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary):hover:not(:disabled) {
   background: color-mix(in srgb, var(--hk-action-bg) 88%, var(--hk-surface));
   color: var(--hk-action-text);
 }
-.app-shell.housekeeping-shell :is(.btn-danger, .action-danger, .lf-action.danger, .profile-popover-item--danger) {
+.app-shell.housekeeping-shell :is(.btn-danger, .action-danger, .profile-popover-item--danger) {
   background: var(--hk-urgent-bg);
   color: var(--hk-urgent-text);
   border-color: var(--hk-urgent-text);
 }
-.app-shell.housekeeping-shell :is(.btn, .table-action, .lf-action):disabled {
+.app-shell.housekeeping-shell :is(.btn, .table-action):disabled {
   opacity: 1;
   background: var(--hk-surface-soft);
   color: var(--hk-muted);
   cursor: not-allowed;
 }
-.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .btn-secondary, .btn-soft, .form-actions button, .lf-action) { min-height: 44px; }
+.app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .action-primary, .btn-secondary, .btn-soft, .form-actions button) { min-height: 44px; }
 .app-shell.housekeeping-shell :is(.btn-accent, .btn-primary, .haven-button--primary):disabled {
   --btn-primary-bg: var(--hk-surface-soft);
   --btn-primary-fg: var(--hk-muted);
@@ -284,14 +273,14 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell :is(.haven-status--danger, .badge.maintenance),
 .app-shell.housekeeping-shell .badge[data-tone="danger"],
 .app-shell.housekeeping-shell .haven-status[data-status="critical"] { --hk-status-bg: var(--hk-urgent-bg); --hk-status-ink: var(--hk-urgent-text); }
-.app-shell.housekeeping-shell :is(th, .table-footer, .haven-toolbar-footer, .lf-queue-meta, .pagination) {
+.app-shell.housekeeping-shell :is(th, .table-footer, .haven-toolbar-footer, .pagination) {
   background: var(--hk-surface-soft);
   border-color: var(--hk-border);
   color: var(--hk-muted);
 }
-.app-shell.housekeeping-shell :is(td, .grp-batch li, .lf-section, .nh-row, .haven-notification-popover-head) { border-color: var(--hk-border); }
-.app-shell.housekeeping-shell :is(.empty, .lf-empty, .ops-empty, .nh-empty-state) { color: var(--hk-muted); background: var(--hk-surface); border-radius: var(--hk-round); }
-.app-shell.housekeeping-shell :is(.rack-error, .hms-alert, .lf-feedback.is-error, .form-error, .field-error, .prompt-error) { color: var(--hk-urgent-text); }
+.app-shell.housekeeping-shell :is(td, .grp-batch li, .nh-row, .haven-notification-popover-head) { border-color: var(--hk-border); }
+.app-shell.housekeeping-shell :is(.empty, .nh-empty-state) { color: var(--hk-muted); background: var(--hk-surface); border-radius: var(--hk-round); }
+.app-shell.housekeeping-shell :is(.rack-error, .hms-alert, .form-error, .field-error, .prompt-error) { color: var(--hk-urgent-text); }
 
 .app-shell.housekeeping-shell :is(.modal-content, .modal-body, .modal-footer, .haven-notification-popover, .profile-popover, .saas-cmd) {
   color: var(--hk-text);
@@ -480,8 +469,8 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
   .app-shell.housekeeping-shell .mod-kpis:not([data-layout=workload]) .mod-kpi > i { display: none; }
   .app-shell.housekeeping-shell .haven-filter-badges { display: flex; flex-wrap: wrap; gap: 6px; }
   .app-shell.housekeeping-shell :is(.haven-filter-badge, .haven-select-trigger) { min-height: 44px; }
-  .app-shell.housekeeping-shell :is(.hms-table-wrap, .lf-table-wrap) { max-width: 100%; overflow-x: auto; }
-  .app-shell.housekeeping-shell :is(.hms-table-wrap, .lf-table-wrap) :is(.badge, .haven-status) { white-space: nowrap; }
+  .app-shell.housekeeping-shell .hms-table-wrap { max-width: 100%; overflow-x: auto; }
+  .app-shell.housekeeping-shell .hms-table-wrap :is(.badge, .haven-status) { white-space: nowrap; }
 }
 
 @media (max-width: 359px) {
@@ -502,7 +491,7 @@ html .app-shell.housekeeping-shell .sidebar nav button.active svg { color: var(-
 .app-shell.housekeeping-shell .workspace .guest-requests .grp-list .grp-row[aria-pressed="true"] { box-shadow: none; }
 
 @media (max-width: 680px) {
-  .app-shell.housekeeping-shell :is(.table-pagination-button, .lf-text-action, .lf-panel .btn, .haven-clear-filters) { min-height: 44px; min-width: 44px; }
+  .app-shell.housekeeping-shell :is(.table-pagination-button, .haven-clear-filters) { min-height: 44px; min-width: 44px; }
   .app-shell.housekeeping-shell .hms-table-wrap td b { overflow-wrap: normal; word-break: normal; hyphens: auto; }
   .app-shell.housekeeping-shell .hms-workflow .hms-table-wrap td:first-child small { display: none; }
   .theme-light .app-shell.housekeeping-shell .page-header-actions .btn,

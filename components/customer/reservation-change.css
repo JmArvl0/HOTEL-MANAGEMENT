@@ -1,0 +1,183 @@
+/* Reservation changes use the same price rows in the live estimate, review and saved request. */
+.haven-modal-portal.customer-shell .dialog.guest-change[role=dialog] .modal-header {
+  align-items: center;
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--modal-line);
+}
+.haven-modal-portal.customer-shell .dialog.guest-change[role=dialog] .modal-title {
+  font: 680 22px/1.25 var(--font-sans, system-ui);
+}
+.haven-modal-portal.customer-shell .dialog.guest-change[role=dialog] .modal-close {
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border-radius: 12px;
+}
+.haven-modal-portal .dialog.guest-change[role=dialog] .modal-body { padding: 22px; }
+.haven-modal-portal .dialog.guest-change[role=dialog] .modal-footer { padding: 16px 22px max(18px, env(safe-area-inset-bottom)); }
+.haven-modal-portal.customer-shell .dialog.guest-change[role=dialog] .modal-content .modal-footer .btn {
+  min-height: 46px;
+  font-size: 15px;
+  padding-inline: 16px;
+  border-radius: 10px;
+}
+.guest-change .gc-footer .btn-accent {
+  --btn-primary-bg: var(--modal-info);
+  --btn-primary-fg: var(--modal-paper);
+  --btn-primary-hover: color-mix(in srgb, var(--modal-info) 85%, var(--modal-ink));
+}
+.guest-change .gc-stack {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--modal-ink);
+  overflow-wrap: anywhere;
+}
+.guest-change .gc-stack p { margin: 0; font-size: inherit; line-height: inherit; }
+.guest-change .gc-stack[tabindex="-1"]:focus-visible { outline: 2px solid var(--modal-info); outline-offset: 4px; border-radius: 8px; }
+.guest-change .gc-stack small { font-size: 14px; color: var(--modal-muted); }
+.guest-change .gc-stack > label,
+.guest-change .gc-dates label,
+.guest-change .gc-rooms { display: grid; min-width: 0; gap: 8px; }
+.guest-change .gc-stack > label,
+.guest-change .gc-dates label { font-size: 16px; font-weight: 600; }
+.guest-change .gc-dates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 175px),1fr)); gap: 14px; }
+.guest-change .gc-stack :is(input[type=date],textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--modal-control);
+  background: var(--modal-paper);
+  color: var(--modal-ink);
+  font: 400 16px/1.5 var(--font-sans, system-ui);
+}
+.guest-change .gc-stack textarea { resize: vertical; }
+.guest-change .gc-stack :is(input[type=date],textarea):focus-visible { outline: 2px solid var(--modal-info); outline-offset: 2px; }
+.guest-change .gc-rooms .modal-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 175px),1fr)); gap: 10px; }
+.guest-change .gc-rooms .modal-tile { min-height: 68px; padding: 11px 13px; border-radius: 12px; }
+.guest-change .gc-rooms .modal-tile strong { font-size: 16px; }
+.guest-change .gc-rooms .modal-tile:has(:checked) { border-color: var(--modal-info); box-shadow: inset 0 0 0 1px var(--modal-info); }
+.guest-change .gc-current,
+.guest-change .gc-stays > div { display: grid; align-content: start; gap: 4px; }
+.guest-change .gc-current strong,
+.guest-change .gc-stays strong { font-size: 17px; line-height: 1.35; }
+.guest-change .gc-stays { display: flex; align-items: flex-start; gap: 14px; }
+.guest-change .gc-stays > div { min-width: 0; flex: 1; }
+.guest-change .gc-stays > svg { margin-top: 26px; color: var(--modal-muted); }
+.guest-change .gc-stays > div:last-child small { font-weight: 650; color: var(--modal-info); }
+.guest-change .gc-price { display: grid; margin: 0; }
+.guest-change .gc-price > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-block: 10px;
+}
+.guest-change .gc-price > div + div { border-top: 1px solid var(--modal-line); }
+.guest-change .gc-price dt { color: var(--modal-muted); }
+.guest-change .gc-price dd { margin: 0 0 0 auto; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.guest-change .gc-price > div:last-child dd { font-size: 17px; }
+.guest-change .gc-reason,
+.guest-change .gc-status { display: flex; align-items: flex-start; gap: 10px; }
+.guest-change .gc-reason { white-space: pre-wrap; }
+.guest-change .gc-reason svg,
+.guest-change .gc-status svg { flex-shrink: 0; margin-top: 2px; color: var(--modal-info); }
+.guest-change .gc-status { padding: 12px 14px; background: var(--modal-soft); border-radius: 12px; }
+.guest-change .gc-status p { margin-top: 4px; color: var(--modal-muted); }
+.guest-change .modal-aside {
+  --modal-ink: #f9fafb;
+  --modal-muted: #c3cad6;
+  --modal-line: #39465c;
+  --modal-info: #93c5fd;
+  --modal-soft: #21314b;
+}
+.guest-change .gc-footer { display: grid; width: 100%; gap: 12px; }
+.haven-modal-portal.customer-shell .guest-change .modal-content .modal-footer .gc-footer .prompt-actions {
+  display: flex;
+  flex-flow: row wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: 0;
+}
+.haven-modal-portal.customer-shell .guest-change .modal-content .modal-footer .gc-footer .prompt-actions .btn {
+  flex: 0 0 auto;
+  width: auto;
+}
+@media (min-width: 701px) {
+  .haven-modal-portal .dialog.guest-change[role=dialog] .modal-has-aside {
+    grid-template-columns: minmax(0, 1fr) minmax(270px, 37%);
+  }
+  .haven-modal-portal .dialog.guest-change[role=dialog] .modal-content:not(.modal-has-aside) { width: min(590px, 100%); }
+}
+@media (max-width: 540px) {
+  .haven-modal-portal.customer-shell .guest-change .modal-content .modal-footer .gc-footer .prompt-actions .btn-accent { flex-grow: 1; }
+  .guest-change .gc-rooms .modal-tiles { grid-template-columns: repeat(auto-fit,minmax(min(100%, 144px),1fr)); }
+  .guest-change .gc-rooms .modal-tile { padding: 9px 10px; }
+  .guest-change .gc-dates { grid-template-columns: repeat(auto-fit,minmax(min(100%, 157px),1fr)); gap: 10px; }
+  .guest-change .gc-stays { display: grid; gap: 10px; }
+  .guest-change .gc-stays > svg { display: none; }
+  .guest-change .gc-stays > div + div { padding-top: 10px; border-top: 1px solid var(--modal-line); }
+  .guest-change .gc-stack { gap: 14px; }
+}
+
+/* Current request above the booking, resolved requests in the folio. */
+.manage-stay .gc-notice,
+.manage-stay .gc-history {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  color: var(--cp-text);
+  font: 400 14px/1.5 var(--font-sans, system-ui);
+  overflow-wrap: anywhere;
+}
+.manage-stay .gc-notice {
+  margin-block: var(--result-gap);
+  padding: 16px;
+  background: var(--st-info-bg);
+  border: 1px solid var(--st-info-bd);
+  border-radius: 14px;
+}
+.manage-stay .gc-notice > svg { margin-top: 2px; color: var(--cp-info); }
+.manage-stay .gc-notice h2 { margin: 0; color: var(--cp-text); font: 650 17px/1.4 var(--font-sans, system-ui); }
+.manage-stay .gc-notice p { margin: 4px 0 0; color: var(--cp-text); font-size: 14px; }
+.manage-stay .gc-link {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--st-info-bd);
+  color: var(--cp-info);
+  background: var(--cp-panel);
+  font-weight: 650;
+  cursor: pointer;
+}
+.manage-stay .gc-history {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--cp-line);
+  padding: 12px 15px;
+  cursor: pointer;
+  background: var(--cp-panel);
+}
+.manage-stay .gc-history small { display: block; color: var(--cp-muted); font-size: 14px; }
+.manage-stay .gc-history > svg { grid-column: -2; color: var(--cp-info); }
+.manage-stay :is(.gc-history,.gc-link):is(:hover,:focus-visible) { background: var(--st-info-bg); }
+.manage-stay :is(.gc-history,.gc-link):focus-visible { outline: 2px solid var(--cp-info); outline-offset: -2px; }
+@media (max-width: 650px) {
+  .manage-stay .gc-notice { grid-template-columns: auto minmax(0, 1fr); padding: 12px; }
+  .manage-stay .gc-link { grid-column: 2; justify-self: start; }
+  .manage-stay .gc-history { grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 10px; }
+  .manage-stay .gc-history > span + span { grid-area: 2 / 2; }
+  .manage-stay .gc-history > svg { grid-row: 1; }
+}

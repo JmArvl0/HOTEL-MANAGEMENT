@@ -76,12 +76,11 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
 
   return <DeskSheet confirmDiscard={false} busy={busy} className={styles.dialog + " " + styles.editor + " rq-sheet"} title={title}
     description={[batch.room, batch.guest, batch.code].filter(Boolean).join(" · ")} onClose={close}
-    aside={approving ? undefined : <>
-      <h3>{escalating ? "What the Manager will see" : "What the guest will see"}</h3>
-      <SideTicket to={escalating ? "Manager" : batch.guest || "Guest"} level={escalating ? severity[0].toUpperCase() + severity.slice(1) : "Declined"}
-        tone={escalating && severity === "high" ? "warn" : "bad"} text={reason.trim()}
+    aside={action !== "reject" ? undefined : <>
+      <h3>What the guest will see</h3>
+      <SideTicket to={batch.guest || "Guest"} level="Declined" tone="bad" text={reason.trim()}
         empty="Your reason shows here" from={[batch.room, batch.code].filter(Boolean).join(" · ")} />
-      <p className="rq-effect">{escalating ? "The assigned team keeps the request." : "The listed items are cancelled."}</p>
+      <p className="rq-effect">The listed items are cancelled.</p>
     </>}
     footer={<div className={styles.footer}>
       {discard && <span className={styles.discardPrompt} role="alert">Discard your changes?</span>}
@@ -97,6 +96,7 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
       </div>
     </div>}>
     <form className={styles.form} onSubmit={submit} id={id}>
+      {escalating && <p className="rq-effect">The Manager reviews the issue. The assigned team keeps the request.</p>}
       {approving && <p className="rq-effect">Each team receives its items for service.</p>}
       <div className="rq-preview">
         {lines.map(line => <div key={line.item.id}>

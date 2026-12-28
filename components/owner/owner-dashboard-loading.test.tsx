@@ -37,14 +37,14 @@ describe("Owner dashboard section loading", () => {
     vi.stubGlobal("fetch", fetch);
     render(<OwnerDashboardClient user={{ id: "owner-1", name: "Owner", role: "owner" }} />);
     fireEvent.click(screen.getByRole("button", { name: "Review exceptions" }));
-    await screen.findByRole("heading", { name: "Haven Decisions" });
+    await screen.findByRole("heading", { name: "Owner decisions" });
     expect(fetch).toHaveBeenCalledWith("/api/owner/data?section=exceptions", { cache: "no-store" });
     fireEvent.click(screen.getByRole("button", { name: "Refresh decisions" }));
     await screen.findByText(/Refresh failed/);
     expect(screen.getByText("No exceptions awaiting your decision")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Refresh decisions" }));
     await screen.findByText("Executive data unavailable");
-    expect(screen.queryByText("Haven Decisions")).toBeNull();
+    expect(screen.queryByText("Owner decisions")).toBeNull();
   });
   it.each([
     ["Ready queue", "operations", "Ready rooms"],

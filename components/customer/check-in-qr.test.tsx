@@ -23,6 +23,7 @@ if (!window.matchMedia) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 const data: ReservationDetailViewData = {
@@ -154,8 +155,45 @@ describe("Manage reservation", () => {
       requestedCheckIn: null, requestedCheckOut: null, requestedRoomType: "Deluxe King", createdAt: "2026-09-12", executionStatus: "pending" }] }} />);
     await screen.findByText("Digital Express Pass");
     expect(screen.getByText("Change request under review")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Request a change/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Change reservation" })).toBeNull();
     expect(screen.getByRole("button", { name: /Cancel reservation/ })).toBeTruthy();
+    expect(screen.queryByText("Flight delayed")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View request" }));
+    const request = within(await screen.findByRole("dialog", { name: "Reservation change" }));
+    for (const text of ["Flight delayed", "Garden Twin", "Deluxe King", "Change request under review"]) {
+      expect(request.getByText(text)).toBeTruthy();
+    }
+    expect(request.queryByText("Quoted total")).toBeNull();
+  });
+
+  it("distinguishes an approved request from a completed one and opens a past quote from the notification or folio", async () => {
+    stubFetch();
+    window.history.replaceState(null, "", "/my-reservations/rsv-1?from=inbox#change-previous");
+    const request = { requestedCheckIn: data.checkIn, requestedCheckOut: data.checkOut, createdAt: "2026-09-12" };
+    render(<ReservationDetailView data={{ ...data, changeRequests: [
+      { ...request, id: "current", status: "approved", reason: "Room for family", executionStatus: "pending_execution",
+        requestedRoomType: "Deluxe King", total: 16000, difference: 1000 },
+      { ...request, id: "previous", status: "executed", reason: "Earlier flight", executionStatus: "executed",
+        requestedRoomType: "Garden Twin", total: 15000, difference: -500.25 },
+    ] }} />);
+    const previous = within(await screen.findByRole("dialog", { name: "Reservation change" }));
+    for (const text of ["Change completed", "Earlier flight", "Quoted total", "₱15,000", "₱500.25 less"]) {
+      expect(previous.getByText(text)).toBeTruthy();
+    }
+    expect(previous.queryByText("Current")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(window.location.hash).toBe("");
+    expect(window.location.search).toBe("?from=inbox");
+    expect(screen.queryByRole("button", { name: "Change reservation" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "View request" }));
+    const current = within(await screen.findByRole("dialog"));
+    expect(current.getByText("Change approved · Update in progress")).toBeTruthy();
+    expect(current.getByText(/current dates and room type still apply/)).toBeTruthy();
+    expect(current.getByText("₱1,000 more")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: "Charges & payments" }));
+    fireEvent.click(screen.getByRole("button", { name: /Change completed/ }));
+    expect(within(screen.getByRole("dialog")).getByText("Earlier flight")).toBeTruthy();
   });
 });
 

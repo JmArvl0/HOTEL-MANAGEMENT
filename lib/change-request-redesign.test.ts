@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(path, "utf8");
 const route = read("app/api/account/reservations/[id]/change-request/route.ts");
 const roomOptions = read("app/api/account/reservations/[id]/room-options/route.ts");
 const actions = read("components/customer/reservation-actions.tsx");
+const changeView = read("components/customer/reservation-change.tsx");
 const detailView = read("components/customer/reservation-detail-view.tsx");
 const detailPage = read("app/(booking)/(customer)/my-reservations/[id]/page.tsx");
 const rpc = read("supabase/migrations/20260929010000_room_rate_plans.sql");
@@ -23,25 +24,25 @@ describe("single complete modal", () => {
     expect(actions).toContain("Review change");
   });
   it("keeps the change request in one modal independently of cancellation confirmation", () => {
-    const changeFlow = actions.slice(actions.indexOf("{/* Change Request — one complete modal */}"));
-    expect(changeFlow).toContain("Change your reservation");
+    expect(actions).toContain("Change your reservation");
     expect(actions).not.toContain("changeStep");
-    expect(changeFlow.match(/<Modal\s/g)?.length).toBe(1);
-    expect(changeFlow).not.toContain("PromptDialog");
-    expect(changeFlow).not.toContain("ConfirmDialog");
+    expect(actions.match(/<Modal\s/g)?.length).toBe(1);
+    expect(actions).not.toContain("PromptDialog");
+    expect(actions).not.toContain("ConfirmDialog");
   });
   it("keeps the reason a plain textarea with no dropdown affordance", () => {
-    expect(actions).toContain('id="change-reason"');
+    expect(actions).toMatch(/<textarea\s+[^>]*value=\{reason\}[^>]*required/);
     expect(actions).not.toContain("change-reason-chevron");
     expect(actions).not.toMatch(/reason.*Chevron|Chevron.*reason/i);
   });
   it("shows a current-stay summary and required markers on date fields", () => {
-    expect(actions).toContain("Current stay:");
+    expect(actions).toContain("Current stay");
+    expect(actions.match(/type="date" required/g)).toHaveLength(2);
     expect(actions).toContain("New check-in");
     expect(actions).toContain("New check-out");
   });
   it("states explicitly when no alternative room types exist", () => {
-    expect(actions).toContain("No alternative room types are available for these dates.");
+    expect(actions).toContain("No other room types available. You can still change your dates.");
   });
   it("requires the reason client-side and server-side with the same floor", () => {
     expect(actions).toContain("trimmedReason.length < 3");
@@ -83,7 +84,7 @@ describe("one unresolved request per reservation", () => {
     expect(rpc).toContain("where idempotency_key=p_idempotency_key");
   });
   it("replaces the action button with a non-action pending state", () => {
-    expect(detailView).toContain("Change request under review");
+    expect(changeView).toContain("Change request under review");
     expect(actions).toContain("!openRequest &&");
   });
   it("derives the pending state from unresolved statuses only", () => {
@@ -128,14 +129,17 @@ describe("exactly-once customer notification", () => {
     expect(route).toContain("reservation_change_submitted");
   });
   it("maps internal states to customer language without renaming them", () => {
-    expect(detailView).toContain("Under review");
-    expect(detailView).toContain("Approved — preparing your update");
-    expect(detailView).toContain("Change request declined");
+    expect(changeView).toContain('pending: "Change request under review"');
+    expect(changeView).toContain('approved: "Change approved · Update in progress"');
+    expect(changeView).toContain('rejected: "Change request declined"');
     expect(rpc).not.toContain("Under review");
   });
   it("passes the requested stay through to the status panel", () => {
     expect(detailPage).toContain("requested_check_in");
     expect(detailPage).toContain("requested_room_type");
-    expect(detailView).toContain("crd-change-status");
+    expect(detailPage).toContain("request.calculated_total");
+    expect(detailPage).toContain("request.payment_difference");
+    expect(detailView).toContain("<ChangeNotice request={openRequestRow}");
+    expect(detailView).toContain("<ChangeDetails request={change.selected}");
   });
 });

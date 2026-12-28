@@ -45,12 +45,13 @@ and forecast accuracy hotel-wide. Only bookings and room types use the extra fil
 Use a centered task dialog on desktop and the shared bottom sheet on phones.
 These surfaces reuse staff light and dark tokens and tabular figures.
 
-**Lost & Found.** Use the shared staff Inbox with five reports per page and a
-selected detail from 760px of workspace width. Below that, Focus keeps one
-record, Previous, Next, jump and Up next. Keep one page scroll. The workload
-cards filter open claims, releases awaiting handover, custody and all reports.
-Status also covers released and disposed items. Show release readiness, the
-role's permitted actions and an expandable, newest-first chain of custody.
+**Lost & Found.** Open Desk with one selected item, its found place and time,
+storage, custodian, release progress and the permitted next action. Show five
+other items alongside it on wide screens. On phones put queue navigation
+above the detail. Desk and Gallery share search, filters and selection.
+Gallery uses up to 12 illustrated buttons per page and opens the same details
+in a dialog. A category illustration is a visual hint, never evidence.
+Keep claim notes out of Housekeeping. Show custody history on request.
 
 **Guest My Stay (2026-12-20, local).** The guest account uses warm ivory, navy ink
 and restrained brass accents. Compact page headings replace the navy banners.
@@ -374,25 +375,28 @@ and Focus on phones for Handover.
 `CashCountPanel` keeps the draft across filters, resizing and same-drawer
 refresh. Unavailable counts never imply agreement.
 
-Operational Handover uses
-the shared workload cards and a five-record Inbox beside one selected concern.
-On phones, keep that selection in Focus with a jump control, Previous, Next and
-Up next. The four cards reflect the authorized feed before filtering. Assigned
-to me overlaps the two unresolved states. Keep receipt and resolution separate
-on the timeline. Use a centered dialog on desktop and a bottom sheet on phones
-for creation and resolution. Guest and uploaded-ID
+Operational Handover opens in Brief. Keep one selected follow-up, the
+sender, assignee and next action together. Show Up next and a searchable
+queue. Four workload cards cover the authorized feed before filters.
+Prioritize personal work awaiting acknowledgement, then personal work in
+progress, followed by team work in the same order. Show the oldest first
+within each group. Keep receipt and resolution separate. Show history and
+source details on demand. Use a centered task dialog on desktop and a bottom
+sheet on phones for creation, review, acknowledgement and resolution. Guest and uploaded-ID
 forms preserve the existing portal/arrival shell. Labels, draft preservation,
 stable retry keys, truthful status/error feedback and keyboard focus are part of
 the workflow; no prototype/sample records are wired into production screens.
 
-**Approvals & Escalations (2L).** Keep four role-specific workload cards
-above a single search and filter toolbar. Compare a request with its saved
-policy or original amount before the next permitted action. Show the person
-responsible, unresolved blockers and the decision history in the selected
-record. Use the shared five-entry Inbox on desktop and Focus on phones.
-Confirm an action in one centered desktop dialog or a mobile bottom sheet.
-Keep a required reason or a replacement room in this same confirmation.
-Show guest acceptance and operational execution as distinct steps.
+**Approvals & Escalations (2L).** Open Brief on one request. Show the
+status and any high or critical priority with a label and icon. Compare
+recorded terms, requested changes and impact. Keep the reason, blockers and
+permitted next action visible. Put additional rates in a disclosure and the
+timeline in Case history. Use compact role-specific queue filters and show
+up to five other requests beside the case. On phones, lead with the case and
+offer Queue beside Case history. Keep the searchable full queue available at
+all widths. Retain a selection during refresh while it still matches.
+Confirm one action at a time with the relevant figures and any required
+reason or replacement room. Separate guest acceptance and execution.
 
 **Daily Operations Report (2K).** Use the compact workload cards as the single
 status selector across report history. Pair Today, Yesterday and the selected hotel
@@ -1073,10 +1077,9 @@ Each role chooses the composition and queues that support its work.
   a short "done" moment, then an Undo for 8 seconds (30 at most while the note is pointed at). Everything else is quieter below or at the side,
   and empty panels are hidden. Room color always comes with an icon and words. Taps are at least
   44px. Motion stops under reduced motion. Never say a room is Ready before the server does.
-- **Owner · Haven Decisions (2U)** opens on pending exceptions, critical first,
-  then oldest escalation. Keep the decision inbox next to one case on desktop
-  and use Focus on phones. Compare the recorded policy with the requested
-  outcome, then show the next step. Repeat the impact inside the confirmation.
+- **Owner decisions (2U)** uses the same Brief. Open on pending exceptions,
+  critical first, then oldest escalation. Show why the case was referred and
+  what authorization will do. Repeat the impact inside the confirmation.
   History separates the Owner's decision from guest acceptance and execution.
 - **Owner · Haven Oversight (2T)** opens the selected dashboard queue. Use four
   workload cards and switch between Attention, Room impact and All. Keep search and

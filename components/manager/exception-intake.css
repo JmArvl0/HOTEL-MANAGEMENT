@@ -1,0 +1,57 @@
+.ex-filing.desk-sheet {
+  --ex-action: #173f9d;
+  --ex-tint: #eaf2fe;
+}
+html:not(.theme-light) .ex-filing.desk-sheet {
+  --ex-action: #295ac0;
+  --ex-tint: #203654;
+}
+.ex-filing .ex-stay, .ex-filing .ex-summary, .ex-filing .ex-facts {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 3px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+.ex-filing .ex-stay strong { font-size: 16px; }
+.ex-filing .ex-stay span { color: var(--secondary); font-size: 14px; }
+.ex-filing.desk-sheet .modal-body .ex-summary {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--ex-tint);
+  color: var(--fg);
+}
+.ex-filing .modal-body .ex-summary p { color: inherit; }
+.ex-filing .ex-facts { margin: 0; gap: 0; }
+.ex-filing .ex-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 12px;
+  padding-block: 11px;
+}
+.ex-filing .ex-facts > div + div { border-top: 1px solid var(--rule); }
+.ex-filing .ex-facts dt { color: var(--secondary); }
+.ex-filing .ex-facts dd {
+  text-align: end;
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: pre-wrap;
+}
+.ex-filing .ex-facts dd svg { display: inline; margin-inline-end: 5px; vertical-align: -3px; }
+.ex-filing .ex-facts dd small { display: block; font-size: 14px; font-weight: 450; color: var(--secondary); }
+.haven-modal-portal .ex-filing.desk-sheet .modal-footer button.btn.desk-primary {
+  background: var(--ex-action);
+  color: #fff;
+}
+.haven-modal-portal .ex-filing.desk-sheet .modal-footer button.btn.desk-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--ex-action) 88%, black);
+}
+@media (max-width: 360px) {
+  .ex-filing .ex-facts > div { grid-template-columns: minmax(0,1fr); gap: 2px; }
+  .ex-filing .ex-facts dd { text-align: start; }
+}

@@ -180,7 +180,7 @@ describe("ExtendStayDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Extend to Sep 15, 2026" }));
     expect((await screen.findByRole("alert")).textContent).toBe(STAY_EXTENSION_HOLD_MESSAGE);
     expect(screen.queryByText(/Room 302 is free until/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "Ask the Manager" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Review exception" })).toBeNull();
     expect(screen.getByDisplayValue("3")).toBeTruthy();
     expect(screen.getByDisplayValue("Guest asked to stay three more nights")).toBeTruthy();
 
@@ -203,8 +203,15 @@ describe("ExtendStayDialog", () => {
     await pickNights(3); fillReason();
     expect(await screen.findByText("Room 302 is booked on these nights")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Extend to/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Ask the Manager" }));
-    await waitFor(() => expect(screen.getByText(/MA-9001/)).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Review exception" }));
+    expect(screen.getByText("₱34,800.00")).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/manager/approvals"))).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByDisplayValue("Guest asked to stay three more nights")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Review exception" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Manager" }));
+    await screen.findByText("Sent to the Manager");
+    expect(onDone).toHaveBeenCalledTimes(1);
     const approvalCall = fetchMock.mock.calls.find(([url]) => String(url).includes("/api/manager/approvals"));
     const payload = JSON.parse(String(approvalCall?.[1]?.body));
     expect(payload).toMatchObject({ type: "stay_extension", reservationId: "RSV-1045", requestedAction: { requestedCheckOut: "2026-09-15" } });
@@ -216,8 +223,9 @@ describe("ExtendStayDialog", () => {
     await pickNights(3); fillReason();
     await screen.findByText(/Room 302 is free until/);
     fireEvent.click(screen.getByRole("button", { name: /^Extend to/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask the Manager" }));
-    expect(await screen.findByText(/MA-9001/)).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Review exception" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Manager" }));
+    await screen.findByText("Sent to the Manager");
   });
 
   it("shows a preview error instead of derived figures when the server refuses", async () => {
