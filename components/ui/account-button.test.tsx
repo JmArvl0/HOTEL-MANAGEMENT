@@ -14,21 +14,22 @@ const show = (name?: string | null) => {
 
 it("shows the first name, and keeps the full name in its label and in the menu", () => {
   const button = show("  Live Check  Manager ");
-  expect(button.querySelector("span")!.textContent).toBe("Live");
+  expect(button.querySelector(":scope > span")!.textContent).toBe("Live");
   expect(button.getAttribute("aria-label")).toBe("Account menu, Live Check  Manager");
   expect(document.querySelector(".profile-popover-name")!.textContent).toBe("Live Check  Manager");
 });
 
-it("uses the same initials on the button and in the menu", () => {
-  expect(show("Live Check Manager").querySelector("b")!.textContent).toBe("LM");
-  expect(document.querySelector(".profile-avatar-mark")!.textContent).toBe("LM");
+it("uses a plain profile icon on the button and in the menu without a photo", () => {
+  expect(show("Live Check Manager").querySelector("b .haven-profile-photo svg")).toBeTruthy();
+  expect(document.querySelector(".profile-popover-avatar .haven-profile-photo svg")).toBeTruthy();
+  expect(document.querySelector(".profile-popover-avatar img")).toBeNull();
 });
 
 it.each([undefined, null, "", "   "])("still works without a name (%j)", name => {
   const button = show(name);
   expect(button.getAttribute("aria-label")).toBe("Account menu");
-  expect(button.querySelector("span")!.textContent).toBe("Account");
-  expect(button.querySelector("b")!.textContent).toBe(document.querySelector(".profile-avatar-mark")!.textContent);
+  expect(button.querySelector(":scope > span")!.textContent).toBe("Account");
+  expect(button.querySelector("b svg")).toBeTruthy();
 });
 
 it("does not use paragraphs, which the header would restyle", () => {

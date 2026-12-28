@@ -11,7 +11,8 @@ import { TablePagination } from "@/components/ui/table-pagination";
 import { useRecords } from "@/components/ui/use-records";
 import { accessPageSize, accessRestriction, accountState, roleName, type AccessFilters, type Account } from "@/lib/access";
 import { ROLE_CAPABILITIES } from "@/lib/admin";
-import { formatHotelDateTime, initials } from "@/lib/format";
+import { ProfilePhoto } from "@/components/ui/profile-photo";
+import { formatHotelDateTime } from "@/lib/format";
 import { accessChecks, accountStates, blocked, directoryFilters, governanceCsv,
   type AccessCheck, type AccountState, type GovernanceReport, type GovernanceSummary, type Selection } from "@/lib/governance";
 import type { Role } from "@/lib/types";
@@ -52,7 +53,7 @@ function AccountRow({ row, actorId, byRole, open }: { row: Account; actorId: str
   const recovery = state === "Setup pending" || state === "Recovery required";
   const action = recovery ? "Issue link" : "Review";
   return <li>
-    <span className="ax-avatar" aria-hidden="true">{initials(row.name)}</span>
+    <span className="ax-avatar" aria-hidden="true"><ProfilePhoto self={row.id === actorId} /></span>
     <span className="gv-name"><strong>{row.name}</strong><small>{byRole ? row.email : roleName(row.role)}</small></span>
     <span className="gv-pill" data-state={state}><Icon size={14} aria-hidden />{state}</span>
     {restriction ? <span className="gv-lock" title={restriction}><LockKeyhole size={14} aria-hidden />{row.id === actorId ? "You" : "Protected"}<span className="sr-only">. {restriction}</span></span>

@@ -1,5 +1,7 @@
 "use client";
 
+import { ProfilePhoto } from "@/components/ui/profile-photo";
+
 import { useState } from "react";
 import { Check, ContactRound, Pencil, UserRoundCog, ChevronLeft, ChevronRight, CirclePause, Clock3, History, KeyRound, LockKeyhole, RefreshCw, ShieldCheck, SlidersHorizontal, UserRoundCheck, UserRoundPlus, Users } from "lucide-react";
 import { InboxEntry, InboxHeader } from "@/components/manager/staff-inbox";
@@ -33,9 +35,8 @@ function AccountStatus({ row }: { row: Account }) {
   return <span className="ax-state" data-state={state}><Icon size={15} />{state}</span>;
 }
 
-function Avatar({ name }: { name: string }) {
-  const parts = name.trim().split(/\s+/);
-  return <span aria-hidden="true" className="ax-avatar">{(parts[0].slice(0, 1) + (parts.length > 1 ? parts.at(-1)!.slice(0, 1) : "")).toUpperCase()}</span>;
+function Avatar({ self }: { self: boolean }) {
+  return <span aria-hidden="true" className="ax-avatar"><ProfilePhoto self={self} /></span>;
 }
 
 const panels = [
@@ -61,7 +62,7 @@ function Profile({ row, scope, actorId, base, open }: {
 
   return <article className="si-box si-body ax-profile" aria-label="Account profile">
     <header className="ax-identity">
-      <Avatar name={row.name} />
+      <Avatar self={row.id === actorId} />
       <div><h2>{row.name}</h2><p>{roleName(row.role)}</p><span>{row.email}</span></div>
       <AccountStatus row={row} />
     </header>
@@ -200,7 +201,7 @@ export function HavenAccess({ scope, actorId, creating, setCreating, startWith }
           <InboxHeader icon={Users} title="Accounts" hint={total + (total === 1 ? " result" : " results")} />
           <div className="si-entries">{rows.map(row => <div key={row.id}>
             <InboxEntry selected={row.id === current.id} onSelect={() => setSelected(row.id)}
-              icon={<Avatar name={row.name} />}
+              icon={<Avatar self={row.id === actorId} />}
               title={row.name} subtitle={[roleName(row.role), row.department?.toLowerCase() !== roleName(row.role).toLowerCase() && row.department].filter(Boolean).join(" · ")} status={<AccountStatus row={row} />} />
           </div>)}</div>
           <TablePagination page={page} pageCount={pageCount} total={total} start={offset + 1} end={offset + rows.length}

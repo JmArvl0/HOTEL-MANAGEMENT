@@ -1,5 +1,6 @@
 "use client";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
+import { ProfilePhoto, ProfilePhotoProvider } from "@/components/ui/profile-photo";
 import { AccountSidebar } from "@/components/ui/account-sidebar";
 
 import "@/app/customer-portal.css";
@@ -74,7 +75,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   }, []);
 
   function toggleBell() { const next = !bellPinned; setBellPinned(next); if (next) startHistoryFetch() }
-  const initials = (user.name ?? user.email ?? "G").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase(); const notificationsActive = isCustomerNavActive(pathname, "/account/notifications");
+  const notificationsActive = isCustomerNavActive(pathname, "/account/notifications");
   function buildCommands(): CommandItem[] {
     const labels = getGuestNavLabels();
     const navigate = (href: string) => leaveBooking(() => router.push(href));
@@ -88,7 +89,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
       { id: "rewards", label: "HAVEN Rewards", category: "Navigation", hint: "Points and membership tier", icon: Award, onSelect: () => navigate("/account/loyalty") },
       { id: "profile", label: "My Profile", category: "Navigation", hint: "Personal details and contact", icon: UserRound, onSelect: () => navigate("/account/profile") },
       { id: "help", label: "Help & Support", category: "Navigation", hint: "FAQs and concierge support", icon: CircleHelp, onSelect: () => navigate("/account/help") },
-      { id: "security", label: "Account Security", category: "Navigation", hint: "Change password & sound", icon: Settings, onSelect: () => navigate("/account/settings") },
+      { id: "security", label: "Settings", category: "Navigation", hint: "Profile photo, password and sound", icon: Settings, onSelect: () => navigate("/account/settings") },
       { id: "notifications", label: "View Notifications", category: "Actions", hint: "Open notification inbox", icon: Bell, onSelect: openHistory },
       { id: "signout", label: "Sign Out", category: "Actions", hint: "Sign out of your Haven account", icon: LogOut, onSelect: () => leaveBooking(() => void signOut({ callbackUrl: "/" })) },
     ];
@@ -98,6 +99,7 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
   const activeHref = [...NAV, HELP].find(item => isCustomerNavActive(pathname, item.href, "exact" in item && !!item.exact)
     || (item.href === "/account/find-room" && isBookingFlow(pathname)))?.href;
   return (
+    <ProfilePhotoProvider viewerId={user.id}>
     <div className={`customer-shell${isBookingFlow(pathname) ? " customer-booking-flow" : ""}`}>
       <button type="button" ref={menuButton} className="customer-mobile-menu" onClick={() => setMobile(true)}
         aria-label="Open customer navigation" aria-expanded={mobile} aria-controls="customer-navigation" inert={mobile}>
@@ -125,15 +127,20 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
             </div>}</div>
             <div className="customer-identity" ref={account}>
             <button type="button" onClick={() => setAccountOpen((value) => !value)} aria-expanded={accountOpen} aria-haspopup="menu" aria-label="Account menu">
-            <b>{initials}</b><span>{user.name ?? "Haven guest"}</span>
+            <b><ProfilePhoto self size={30} /></b><span>{user.name ?? "Haven guest"}</span>
             <ChevronDown size={14} /></button>{accountOpen && <div className="customer-account-popover">
-            <p><strong>{user.name ?? "Haven guest"}</strong><small>{user.email ?? "Signed in"}</small>
+            <p><ProfilePhoto self size={42} className="guest-menu-photo" /><strong>{user.name ?? "Haven guest"}</strong><small>{user.email ?? "Signed in"}</small>
             </p>
             <Link href="/account/profile" className="haven-account-row-item" onClick={() => setAccountOpen(false)}><span className="haven-account-row-icon" aria-hidden="true">
             <UserRound size={16} /></span>
-            <div className="haven-account-row-copy"><span className="haven-account-row-title">My account</span><small className="haven-account-row-hint" aria-hidden="true">Profile, security &amp; sound</small>
+            <div className="haven-account-row-copy"><span className="haven-account-row-title">My account</span><small className="haven-account-row-hint" aria-hidden="true">Personal details</small>
             </div>
             <ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" /></Link>
+            <Link href="/account/settings" className="haven-account-row-item" onClick={() => setAccountOpen(false)}>
+              <span className="haven-account-row-icon" aria-hidden="true"><Settings size={16} /></span>
+              <div className="haven-account-row-copy"><span className="haven-account-row-title">Settings</span><small className="haven-account-row-hint" aria-hidden="true">Profile photo, security and sound</small></div>
+              <ChevronRight size={15} className="haven-account-row-chevron" aria-hidden="true" />
+            </Link>
             <button type="button" className="haven-account-row-item haven-account-row-danger" onClick={() => leaveBooking(() => void signOut({ callbackUrl: "/" }))}><span className="haven-account-row-icon" aria-hidden="true">
             <LogOut size={16} /></span>
             <div className="haven-account-row-copy"><span className="haven-account-row-title">Sign Out</span><small className="haven-account-row-hint" aria-hidden="true">End your current session</small>
@@ -149,5 +156,6 @@ export function CustomerShell({ user, notifications, initialUnreadCount, session
         <CommandPalette isOpen={cmdOpen} onClose={() => setCmdOpen(false)} items={commandItems} />
       </main>
     </div>
+    </ProfilePhotoProvider>
   );
 }

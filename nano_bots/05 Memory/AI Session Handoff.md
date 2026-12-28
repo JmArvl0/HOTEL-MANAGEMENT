@@ -1,5 +1,14 @@
 # AI Session Handoff
 
+## Hotel Operations and Staff & Duty (2026-12-28)
+
+[[2026-12-28 - Operations Brief and Team Board]] is implemented on
+`codex/operations-brief-duty` in `.worktrees/haven-approvals-brief`. Brief, Team
+Board with Coverage and staff/guest Settings photos passed local checks.
+5,003 full-suite tests, 54 final focused tests, build, typecheck, changed-file
+lint and offline Edge passed. Prototype assets removed. Private storage and
+live accounts were not exercised. Deployment remains on hold.
+
 ## Operational Handover and Lost & Found (2026-12-28)
 
 [[2026-12-28 - Handover Brief and Lost and Found Desk]] is implemented alongside

@@ -2,9 +2,10 @@
 
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { userMessage } from "@/lib/errors";
-import { CalendarClock, ChevronDown, ClipboardList, Link2, Plus } from "lucide-react";
+import { CalendarClock, ChevronRight, ClipboardList, Link2, Plus } from "lucide-react";
 import { HavenEmptyState, HavenFilterBadges, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
+import { ProfilePhoto } from "@/components/ui/profile-photo";
 import { Modal } from "@/components/ui/Modal";
 import { ModalChips, SideTicket } from "@/components/ui/modal-parts";
 import { shiftDate } from "@/lib/analytics/types";
@@ -106,14 +107,14 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
       ...(!item && Object.fromEntries(refFields.map(({name})=>[name,field(name)])))});
   }
 
-  return <Modal isOpen className="staff-task-dialog" title={item?"Edit the note":"Leave a note"} description={item?undefined:"For the next shift"}
+  return <Modal isOpen className="staff-task-dialog" title={item?"Edit follow-up":"New follow-up"}
     aside={<>
-      <h3>What the next shift will see</h3>
+      <h3>Preview</h3>
       <SideTicket to={departments[department] ?? "The team"} level={dueAt ? "Due" : "No due time"} tone={dueAt ? "warn" : "ok"} text={draft.trim()} empty="Your note shows here"
         from={dueAt ? dueChoices.find(choice=>choice.value===dueAt)?.label ?? dueText(dueAt) : "Any time"} />
     </>}
     onClose={onClose} initialFocusRef={firstField} closeOnOverlayClick={!busy} closeOnEscape={!busy} showCloseButton={!busy}
-    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save the note":"Leave it for "+departments[department]}</button></div>}>
+    footer={<div className="btn-row"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form={formId} className="btn btn-accent" disabled={busy}>{busy?"Saving…":item?"Save changes":"Create follow-up"}</button></div>}>
     <form id={formId} className="modal-stack" onSubmit={submit}>
       <div className="modal-memo"><textarea ref={firstField} name="text" aria-label="Note" defaultValue={item?.text} onChange={event=>setDraft(event.target.value)} required minLength={3} maxLength={2000} rows={4}
         placeholder="Start with what needs to be done, then add any details." /></div>
@@ -126,8 +127,8 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
       </select></label>
       <ModalChips label="By when?" value={picking?"pick":dueAt} disabled={busy} options={[...dueChoices,{value:"pick",label:"Pick a time"},{value:"",label:"No due time"}]}
         onChange={value=>{setPicking(value==="pick");if(value!=="pick")setDueAt(value);}}/>
-      {picking&&<label className="modal-field">Due time (Manila)<input type="datetime-local" value={dueAt} onChange={event=>setDueAt(event.target.value)}/></label>}
-      {!item && refFields.length>0 && <details><summary>Link a booking, room or guest</summary><div className="modal-stack">
+      {picking&&<label className="modal-field">Due time (Manila)<input type="datetime-local" required value={dueAt} onChange={event=>setDueAt(event.target.value)}/></label>}
+      {!item && refFields.length>0 && <details><summary>Link records</summary><div className="modal-stack">
         {refFields.map(field=><label className="modal-field" key={field.name}>{field.label}<select name={field.name}><option value="">None</option>
           {field.options?.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>)}
       </div></details>}
@@ -137,8 +138,8 @@ function HandoverEditor({item,role,assignees,references,referenceError,busy,erro
   </Modal>;
 }
 
-export default function HandoverPanel({actorId,focusId="",role,onReservation,onTasks,onRoom,onGuest}: {
-  actorId?:string; focusId?:string;
+export default function HandoverPanel({actorId,focusId="",createOnOpen=false,role,onReservation,onTasks,onRoom,onGuest}: {
+  actorId?:string; focusId?:string; createOnOpen?:boolean;
   role: Role;
   onReservation?: (id:string)=>void;
   onTasks?: ()=>void;
@@ -155,7 +156,7 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
   const [expandedId,setExpandedId] = useState(focusId);
   const [person,setPerson]=useState("");
   const [historyId,setHistoryId] = useState("");
-  const [editor,setEditor] = useState<{item:Handover|null}|null>(null);
+  const [editor,setEditor] = useState<{item:Handover|null}|null>(createOnOpen?{item:null}:null);
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
@@ -225,7 +226,7 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
       retry.current=null;
       setEditor(null);
       if(!matches(saved,filter,now))setFilter(saved.archived?"archived":saved.status==="resolved"?"resolved":"active");
-      if(!matchesSearch(saved)){setDepartment("");setSearch("");}
+      if(!matchesSearch(saved)){setDepartment("");setSearch("");setPerson("");}
       setExpandedId(saved.id);
       setNotice(message);
       await Promise.all([current.refresh(),archived.refresh()]);
@@ -237,21 +238,21 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
     }
   }
   async function archiveNote(item:Handover) {
-    const confirmed=await dialogs.askConfirm({title:"Archive handover",message:"Move this note to Archived. Its activity history stays available.",confirmText:"Archive note"});
-    if(confirmed)await write(item,{archived:true},"Handover archived.");
+    const confirmed=await dialogs.askConfirm({title:"Archive follow-up?",message:"Move this note to Archived. Its activity history stays available.",confirmText:"Archive note"});
+    if(confirmed)await write(item,{archived:true},"Follow-up archived.");
   }
 
   return <section className="hotel-handover" aria-labelledby="department-handover-title">
     <header className="hotel-brief-section-heading">
-      <div><h2 id="department-handover-title">Department follow-ups</h2><p>Due times in Manila · Acknowledge shifts in Operational Handover.</p></div>
+      <div><h2 id="department-handover-title">Department follow-ups</h2><p>Due times in Manila</p></div>
       <button type="button" className="si-button primary" disabled={busy} onClick={()=>openEditor(null)}><Plus size={16} aria-hidden="true"/> New follow-up</button>
     </header>
     <div className="hotel-handover-toolbar">
-      <HavenFilterBadges label="Handover status" value={filter} allValue="" onChange={changeFilter} options={filters.map(option=>({
+      <HavenFilterBadges label="Follow-up status" value={filter} allValue="" onChange={changeFilter} options={filters.map(option=>({
         ...option,count:(option.value==="archived"?archivedScope:currentScope)?.filter(item=>matches(item,option.value,now)).length,
       }))}/>
       <div className="hotel-handover-search">
-        <HavenSearchInput value={search} onValueChange={setSearch} label="Search handovers" placeholder="Note, room or assignee"/>
+        <HavenSearchInput value={search} onValueChange={setSearch} label="Search follow-ups" placeholder="Note, room or assignee"/>
         <HavenSelect ariaLabel="Filter by assignee" value={person} onChange={setPerson} options={[
           {value:"",label:"All assignees"},...(actorId?[{value:actorId,label:"My follow-ups"}]:[]),
           {value:"unassigned",label:"Unassigned"},...(assignees??[]).filter(p=>p.id!==actorId).map(p=>({value:p.id,label:p.name}))]}/>
@@ -260,8 +261,8 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
     </div>
     {notice&&<p className="hotel-handover-feedback" role="status">{notice}</p>}
     {((error&&!editor)||resource.error)&&<p className="hotel-handover-feedback" role="alert">{error&&!editor?error:resource.error}</p>}
-    {focusId&&current.data&&!current.data.items.some(t=>t.id===focusId)&&<p role="status">This follow-up is no longer in the current queue.</p>}
-    {resource.loading&&!resource.data ? <p className="hotel-handover-feedback" role="status">Loading handovers…</p> : visible.length ?
+    {focusId&&current.data&&!current.data.items.some(t=>t.id===focusId&&!t.archived&&t.status!=="resolved")&&!notice&&<p role="status">This follow-up is no longer active. Check Resolved or Archived.</p>}
+    {resource.loading&&!resource.data ? <p className="hotel-handover-feedback" role="status">Loading follow-ups…</p> : visible.length ?
       Array.from(groups).sort(([a],[b])=>Number(b==="Selected follow-up")-Number(a==="Selected follow-up")).map(([key,items])=><section className="hotel-handover-lane si-box" key={key} aria-label={key}>
         <header><h3><CalendarClock size={16} aria-hidden="true"/>{key}</h3><small>{items.length} {items.length===1?"follow-up":"follow-ups"}</small></header>
         <ul>{items.map(item=>{
@@ -282,32 +283,38 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
           ].filter(link=>link.run||link.text);
           const canAct = !item.guest_id||canLinkGuest;
           return <li key={item.id}>
-            <button type="button" className="hotel-handover-row" aria-expanded={expanded} aria-controls={"handover-"+item.id} onClick={()=>toggleNote(item)}>
+            <button type="button" className="hotel-handover-row" aria-haspopup="dialog" onClick={()=>toggleNote(item)}>
               <span className="hotel-handover-summary"><strong>{title||"Handover note"}</strong><small>{[departmentName(item.assigned_role),assignee,room||booking].filter(Boolean).join(" · ")}</small></span>
               <span className="hotel-handover-due"><strong>{hasDue?timeFormat.format(dueTime(item)):"No due time"}</strong>
                 {hasDue&&<small className={late?"hotel-overdue":undefined}>{late?"Overdue":dayFormat.format(dueTime(item))===dayFormat.format(now)?"Today":dateFormat.format(dueTime(item))}</small>}</span>
-              <span className="ops-state">{item.archived?"Archived":statusLabels[item.status]}</span>
-              <ChevronDown size={16} aria-hidden="true"/>
+              <span className="ops-state" data-status={late?"overdue":item.archived?"archived":item.status}>{item.archived?"Archived":statusLabels[item.status]}</span>
+              <ChevronRight size={16} aria-hidden="true"/>
             </button>
-            <div className="hotel-handover-detail" id={"handover-"+item.id} hidden={!expanded}>{expanded&&<>
-              <div><h4>Handover note</h4><p>{description.join("\n").trim()||item.text}</p></div>
-              <dl><div><dt>Responsible person</dt><dd>{assignee}</dd></div><div><dt>Due time</dt><dd>{hasDue?formatHotelDateTime(item.due_at)+" PHT":"No due time"}</dd></div></dl>
+            {expanded&&!editor&&<Modal isOpen title="Department follow-up" className="staff-task-dialog ob-modal"
+              description={departmentName(item.assigned_role)+" · "+(item.archived?"Archived":statusLabels[item.status])}
+              onClose={()=>{if(!busy)setExpandedId("");}} showCloseButton={!busy} closeOnEscape={!busy} closeOnOverlayClick={!busy}>
+              <div className="hotel-handover-detail">
+              <h3>{title||"Follow-up"}</h3>
+              {description.join("").trim()&&<p>{description.join("\n").trim()}</p>}
+              {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+              <dl><div><dt>Responsible person</dt><dd><ProfilePhoto userId={item.assigned_user} size={30}/>{assignee}</dd></div><div><dt>Due time</dt><dd>{hasDue?formatHotelDateTime(item.due_at)+" PHT":"No due time"}</dd></div></dl>
               {links.length>0&&<div className="hotel-handover-wide"><h4>Linked records</h4><div className="btn-row">{links.map(link=>link.run?
-                <button type="button" className="btn btn-soft btn-sm" key={link.key} onClick={link.run}><Link2 size={14} aria-hidden="true"/>{link.label}</button>:<span key={link.key}>{link.text}</span>)}</div></div>}
+                <button type="button" className="btn btn-soft btn-sm" key={link.key} onClick={()=>{setExpandedId("");link.run?.();}}><Link2 size={14} aria-hidden="true"/>{link.label}</button>:<span key={link.key}>{link.text}</span>)}</div></div>}
               <div className="hotel-handover-wide hotel-handover-activity">
                 <button type="button" className="btn btn-soft btn-sm" aria-expanded={historyId===item.id} onClick={()=>setHistoryId(historyId===item.id?"":item.id)}>Activity history</button>
                 {historyId===item.id&&<HandoverHistory id={item.id} key={item.id+":"+item.version}/>}
               </div>
               {canAct&&<div className="hotel-handover-wide hotel-handover-actions btn-row">
-                {item.archived?<button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={()=>void write(item,{archived:false},"Handover restored.")}>Restore</button>:<>
+                {item.archived?<button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={()=>void write(item,{archived:false},"Follow-up restored.")}>Restore</button>:<>
                   <button type="button" className="btn btn-soft btn-sm" disabled={busy} onClick={()=>openEditor(item)}>Edit note</button>
                   <button type="button" className="btn btn-soft btn-sm" disabled={busy} onClick={()=>void archiveNote(item)}>Archive</button>
-                  {item.status==="open"&&<button type="button" className="btn btn-soft btn-sm" disabled={busy} onClick={()=>void write(item,{status:"in_progress"},"Handover in progress.")}>Take forward</button>}
-                  {item.status==="resolved"?<button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={()=>void write(item,{status:"open"},"Handover reopened.")}>Reopen</button>:
-                    <button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={()=>void write(item,{status:"resolved"},"Handover resolved.")}>Resolve</button>}
+                  {item.status==="open"&&<button type="button" className="btn btn-soft btn-sm" disabled={busy} onClick={()=>void write(item,{status:"in_progress"},"Follow-up in progress.")}>Start work</button>}
+                  {item.status==="resolved"?<button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={()=>void write(item,{status:"open"},"Follow-up reopened.")}>Reopen</button>:
+                    <button type="button" className="btn btn-accent btn-sm" disabled={busy} onClick={()=>void write(item,{status:"resolved"},"Follow-up resolved.")}>Resolve</button>}
                 </>}
               </div>}
-            </>}</div>
+              </div>
+            </Modal>}
           </li>;
         })}</ul>
       </section>) : !resource.error&&<HavenEmptyState icon={<ClipboardList size={22} aria-hidden="true"/>} title="No follow-ups in this view" body="Choose another status or clear the search and department filters."/>}
@@ -320,7 +327,7 @@ export default function HandoverPanel({actorId,focusId="",role,onReservation,onT
     </footer>
     {editor&&<HandoverEditor item={editor.item} role={role} assignees={assignees??[]} references={references} referenceError={referenceError}
       busy={busy} error={error} onClose={()=>{if(!busy){setEditor(null);setError("");}}}
-      onSave={changes=>void write(editor.item,changes,editor.item?"Handover updated.":"Handover added.")}/>}
+      onSave={changes=>void write(editor.item,changes,editor.item?"Follow-up updated.":"Follow-up added.")}/>}
     {dialogs.view}
   </section>;
 }

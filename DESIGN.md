@@ -1216,12 +1216,13 @@ only exceptions carry color. Below 760px of workspace the detail opens in a shee
 When nothing needs review, say what was checked. After a failed first check, show
 no numbers.
 
-### Haven Team (3H)
+### Staff & Duty
 
-Show work by its place, such as a room number, beside the person who has it. Give
-unassigned work its own row and name the exact room in "Do next". Collapse people
-with no recorded work into name chips, and never call them off duty. Reuse the
-Governance hero, checks and phone sheet.
+Open on Team Board with Coverage as a switchable shift chart. Keep search
+and filters when switching views. Show work beside the staff member who has
+it. Name the room in Needs attention and put unassigned work in its own row.
+Distinguish unverified shifts from no open work. Link to the department
+queue for changes.
 
 ### Haven Services (3I)
 
@@ -1429,8 +1430,10 @@ UPDATE 2026-12-04 - Guest profile views no longer offer Book again. Customers
 choose new stays through the guest booking flow; staff still have the separate
 Reservations workflow.
 
-UPDATE 2026-12-21 - Haven Operations Hub (2P) uses a role-scoped workload
-brief and a mobile section picker. Keep the operating date and close status
+UPDATE 2026-12-28 - Hotel Operations opens on Brief with role-scoped
+workload cards, one concern and its next action, then Up next. Use the same
+section controls on phones with horizontal scrolling. Keep longer notes and
+history in the detail dialog. Keep the operating date and close status
 on a flat surface. Use labeled icons and horizontal separators in attention
 and audit lists. Avoid gradient banners and colored left borders in both
 themes. Present explicit staff row actions as visible buttons, with one
@@ -1440,6 +1443,10 @@ Compare system occupancy with the observation before resolving an issue.
 Separate required checks from advisories. Reconfirm the business date before
 close and show the resulting profile before identity merge. Only confirmed
 server outcomes receive success feedback.
+
+Use a static profile icon when no photo is available. Staff and guests choose,
+preview, change or remove their own photos in Settings. Avoid generated or
+animated portraits. Show a photo only for a linked account.
 
 UPDATE 2026-12-21 - Transportation requests uses New request and Record follow-up.
 Keep a single inline success notice above the workload cards and one filter reset.

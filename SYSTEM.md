@@ -470,6 +470,15 @@ apply role and action permissions to that validated session. `guardAdmin`, `guar
 and `guardOwner` perform an additional account read. Privileged workflow RPCs recheck the
 actor and their action authority at the database write boundary.
 
+**Account photos (2026-12-28).** Staff and guest Settings use
+`/api/account/profile/photo`. PUT saves the authenticated user's photo and DELETE
+removes it. The server validates and re-encodes still images as WebP and checks
+the private profile-photos bucket, provisioning it on first save. POST batches
+lookups for the viewer, active staff in the permitted assignment directory and
+linked guests visible to Front Desk, Manager or Owner. Signed links last an hour.
+Unlinked records display a static profile icon. Profile photos are separate from
+identity checks, transport pickup photos and maintenance evidence.
+
 **Admin sign-out (2026-12-26).** The profile menu and command palette both wait for NextAuth to sign out
 and replace the current dashboard history entry with the public home page. Before the browser caches an
 Admin document for Back or Forward, the dashboard hides it, including dialogs. A restored document stays
@@ -3610,14 +3619,13 @@ visibility is never the gate) serves a **read-only** workforce snapshot derived 
 - **Unassigned work.** The snapshot also returns `unassigned`: open or in-progress tasks and orders
   that no active operational account holds, including work still naming an inactive account.
   `summary.completedToday` counts all work finished in the hotel day, whoever finished it.
-- **UI (Haven Team).** The Staff & Duty section renders `components/manager/staff-duty-panel.tsx`.
-  In progress, assigned and unassigned counts filter one team board and equal its tiles. Each person's
-  row shows their rooms, unassigned work has its own row per department, and "Do next" ranks unassigned,
-  then urgent unstarted, then uneven workload. Suggested teammates have the least recorded work, and
-  anyone whose received shift shows them away is left out. The screen stays read-only: buttons open the
-  matching Housekeeping, Maintenance or Cash & Shifts queue. Workforce settings and shift evidence
-  (`WorkforcePanel`) open from "Shift updates". It rechecks every minute while visible. A failed first
-  check shows no numbers; a failed refresh keeps the last board and says so.
+- **UI.** Staff & Duty opens on Team Board. Coverage plots shift windows in Manila
+  time, with a filter for shifts ending in the next hour. Both share department, search
+  and work filters. Needs attention highlights unassigned jobs, urgent waiting tasks and
+  uneven workloads. Staff and job details open the authorized department queue for action.
+  Shift updates shows read-only Workforce evidence. The view rechecks every minute while
+  visible and expires stale shifts locally. A failed first workload check shows no counts.
+  A failed refresh keeps the last board with a warning.
 - **Demo mode.** Without Supabase env the snapshot is served from the demo store (assignee names
   matched by name; no cash shifts in demo data).
 
@@ -3680,9 +3688,11 @@ local migration files, combined with the hotel files above, and pushed with
 `docs/qa/staff-walkthrough-2026-11-03.md` remains the evidence for the local
 staff walkthrough that preceded it.
 
-- **Hotel Operations** (Haven Operations Hub) gives Front Desk, Manager and Owner a
-  workload overview, in-house register, room issues, day close and fee catalog.
-  Housekeeping and Maintenance go directly to Department follow-ups. This agenda
+- **Hotel Operations** opens on Brief for Front Desk, Manager, Owner, Housekeeping
+  and Maintenance. The last two see only department follow-ups in Brief and their queue.
+  The other roles can open the in-house register, room issues, day close and fee catalog.
+  The main concern and Up next share the workload filter and link to the underlying work.
+  The full queue loads identity candidates on demand for Manager and Owner. This agenda
   uses `/api/staff/handover`, separate from Operational Handover acknowledgements
   at `/api/staff/handovers`. Only Front Desk investigates and resolves room issues.
   Manager and Owner have identity review. Owner enters via Operations.
