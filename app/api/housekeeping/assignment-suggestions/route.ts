@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { demoStore } from "@/lib/demo-store";
 import { supabase } from "@/lib/supabase";
 import { getStaffDutySnapshot, hotelTodayKey } from "@/lib/staff-duty";
+import { cleaningPriority } from "@/lib/service-priority";
 import { SUGGESTION_BASIS_NOTE, suggestAssignments, type SuggestionStaff, type SuggestionTask } from "@/lib/housekeeping-suggestions";
 import type { Role } from "@/lib/types";
 import { workforceConfiguration } from "@/lib/workforce-contract";
@@ -51,7 +52,7 @@ export async function GET() {
     // Open unassigned tasks (inspection workflow excluded by the pure planner).
     const tasksResult = await supabase
       .from("housekeeping_tasks")
-      .select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,created_at")
+      .select("id,room_id,room_number,task,task_type,assignee,assigned_user_id,priority,status,service_due_at,service_outcome,created_at")
       .in("status", ["pending", "assigned", "deferred"])
       .is("assigned_user_id", null)
       .order("created_at", { ascending: true });
@@ -60,13 +61,16 @@ export async function GET() {
     // Next arrival per room (same decoration the queue cards show).
     const roomIds = Array.from(new Set(rows.map((row) => row.room_id).filter(Boolean))) as string[];
     const arrivalsResult = roomIds.length
-      ? await supabase.from("reservations").select("room_id,check_in").in("room_id", roomIds).in("status", ["pending", "confirmed"]).gte("check_in", today).order("check_in", { ascending: true })
-      : { data: [] as { room_id: string; check_in: string }[], error: null as null };
+      ? await supabase.from("reservations").select("room_id,check_in,expected_arrival").in("room_id", roomIds).in("status", ["pending", "confirmed"]).gte("check_in", today).order("check_in", { ascending: true }).order("expected_arrival", { nullsFirst: false })
+      : { data: [] as { room_id: string; check_in: string; expected_arrival: string | null }[], error: null as null };
     if (arrivalsResult.error) throw arrivalsResult.error;
-    const tasks: SuggestionTask[] = rows.map((row) => ({
-      ...(row as unknown as SuggestionTask),
-      next_arrival: arrivalsResult.data?.find((arrival) => arrival.room_id === row.room_id)?.check_in ?? null
-    }));
+    const tasks: SuggestionTask[] = rows.map((row) => {
+      const arrival = arrivalsResult.data?.find(entry => entry.room_id === row.room_id);
+      const next_arrival = arrival?.check_in ?? null;
+      const rating = cleaningPriority({ ...row, next_arrival, next_arrival_time: arrival?.expected_arrival }, "", today);
+      const priority = row.priority === "low" && rating.priority === "normal" ? "low" : rating.priority;
+      return { ...(row as unknown as SuggestionTask), next_arrival, priority };
+    });
     // Teammates + workload from the Staff & Duty derivation (operational
     // records only). Housekeeping work already on their plate seeds the
     // round-robin; maintenance orders and cash shifts never influence it.

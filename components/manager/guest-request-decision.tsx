@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { DeskSheet } from "@/components/front-desk/desk-finance";
 import { SideTicket } from "@/components/ui/modal-parts";
+import { escalationSeverity } from "@/lib/service-priority";
 import { userMessage } from "@/lib/errors";
 import { display, type RequestLine, type Submission } from "@/lib/request-workspace";
 import styles from "./staff-booking-dialog.module.css";
@@ -35,7 +36,7 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
   const changed = !eligible || eligible.length !== lines.length || lines.some(({ item }) =>
     !eligible.some(next => next.item.id === item.id && next.item.request === item.request && next.item.department === item.department));
   const [reason, setReason] = useState("");
-  const [severity, setSeverity] = useState("high");
+  const severity = escalationSeverity(reason);
   const [busy, setBusy] = useState(false);
   const [discard, setDiscard] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +48,7 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
   function close() {
     if (saving.current) return;
     if (discard) setDiscard(false);
-    else if (reason.trim() || severity !== "high") setDiscard(true);
+    else if (reason.trim()) setDiscard(true);
     else onClose();
   }
   async function submit(event: FormEvent) {
@@ -77,7 +78,7 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
     aside={<>
       <h3>{escalating ? "What the Manager will see" : "What the guest will see"}</h3>
       <SideTicket to={escalating ? "Manager" : batch.guest || "Guest"} level={escalating ? severity[0].toUpperCase() + severity.slice(1) : approving ? "Approved" : "Declined"}
-        tone={approving ? "ok" : escalating && severity === "normal" ? "warn" : "bad"} text={approving ? lines.map(({ title, quantity }) => title + (quantity ? " ×" + quantity : "")).join(", ") : reason.trim()}
+        tone={approving ? "ok" : escalating && severity === "high" ? "warn" : "bad"} text={approving ? lines.map(({ title, quantity }) => title + (quantity ? " ×" + quantity : "")).join(", ") : reason.trim()}
         empty="Your reason shows here" from={[batch.room, batch.code].filter(Boolean).join(" · ")} />
       <p className="rq-effect">{approving ? "Each item goes to its assigned department for service. Approval leaves the work open."
         : escalating ? "The assigned team keeps the request." : "The listed items are cancelled."}</p>
@@ -103,11 +104,7 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
       </div>
       {approving && current?.blocked && <p role="alert">An item is out of stock. It needs replenishment before completion.</p>}
       {!approving && <fieldset className={styles.editFields} disabled={busy || discard}>
-        {escalating && <label className={styles.field}>Severity
-          <select value={severity} onChange={event => setSeverity(event.target.value)}>
-            <option value="normal">Normal</option><option value="high">High</option><option value="critical">Critical</option>
-          </select>
-        </label>}
+        {escalating && <span role="status">Automatic priority · {display(severity)}</span>}
         <label className={styles.field} htmlFor={id + "-reason"}>{escalating ? "Escalation reason" : "Reason for the guest"}
           <textarea ref={field} id={id + "-reason"} rows={3} maxLength={escalating ? undefined : 500} aria-required="true"
             aria-invalid={invalid} aria-describedby={id + "-help"} value={reason} onBlur={() => setTouched(true)}

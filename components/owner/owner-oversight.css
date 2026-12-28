@@ -80,3 +80,6 @@
   .ho .he-switch button { padding-inline: 7px; }
   .ho-tools > .haven-select { flex-basis: 118px; }
 }
+.ho .ho-repairs { margin: 0 var(--he-pad) var(--he-pad); gap: 12px; }
+.ho .ho-repairs .rd-deck:first-child { border-top: none; padding-top: 0; }
+.ho-dialog .ho-repair-art { width: min(220px, 100%); height: auto; margin-inline: auto; display: block; }

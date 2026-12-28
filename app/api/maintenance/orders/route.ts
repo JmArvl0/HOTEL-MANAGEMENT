@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 
 import { z } from "zod";
 import { authOptions } from "@/lib/auth";
+import { readRepairJson } from "@/lib/repair-evidence";
+import { intakeFields, prepareIntake, recordIntake } from "@/lib/repair-intake";
 import { namesRoom } from "@/lib/repairs";
 import { supabase } from "@/lib/supabase";
 
@@ -14,7 +16,7 @@ const schema = z.object({
   targetLabel: z.string().trim().max(120).optional().nullable(),
   category: z.string().trim().max(80).optional().nullable(),
   description: z.string().trim().min(3).max(1000),
-  priority: z.enum(["low", "normal", "high", "urgent", "critical"]).default("normal"),
+  ...intakeFields,
   reservationId: z.string().trim().max(40).optional().nullable(),
   guestRequestId: z.string().uuid().optional().nullable(),
   sourceType: z.string().trim().max(40).default("manual"),
@@ -33,16 +35,18 @@ export async function POST(request: Request) {
   if (!session || session.user.disabled || session.user.otpPending) return publicJson({ error: "Please sign in to continue." }, { status: 401 });
   if (!allowed.has(session.user.role)) return publicJson({ error: "Maintenance reporting access required." }, { status: 403 });
   if (!supabase) return publicJson({ error: "This service is temporarily unavailable. Please try again shortly." }, { status: 503 });
-  const parsed = schema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return publicJson(validationBody(parsed.error, { error: "Enter a valid issue, location, and priority." }), { status: 400 });
+  const parsed = schema.safeParse(await readRepairJson(request));
+  if (!parsed.success) return publicJson(validationBody(parsed.error, { error: "Check the issue, location and photo." }), { status: 400 });
   const value = parsed.data;
+  const intake = await prepareIntake(value,session.user.role,value.targetType==="room").catch(()=>null);
+  if (!intake) return publicJson({error:"Choose a valid repair photo up to 5 MB."},{status:400});
   const { data, error } = await supabase.rpc("maintenance_create_work_order", {
     p_room_id: value.roomId ?? null,
     p_target_type: value.targetType,
     p_target_label: value.targetLabel ?? null,
     p_category: value.category ?? null,
     p_description: value.description,
-    p_priority: value.priority,
+    p_priority: intake.priority,
     p_reservation_id: value.reservationId ?? null,
     p_guest_request_id: value.guestRequestId ?? null,
     p_source_type: value.sourceType,
@@ -51,5 +55,5 @@ export async function POST(request: Request) {
     p_staff_user_id: session.user.id,
   });
   if (error) return publicJson({ error: error.message.includes("ROOM_NOT_FOUND") ? "Choose a valid room." : "Unable to create the work order." }, { status: 409 });
-  return publicJson({ data: { id: data } }, { status: 201 });
+  return publicJson({ data: { id: data, priority:intake.priority }, ...await recordIntake(data,session.user.id,intake) }, { status: 201 });
 }

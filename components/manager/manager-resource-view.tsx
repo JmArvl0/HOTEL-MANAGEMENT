@@ -237,7 +237,7 @@ export const roomStatusRank: Record<string, number> = { available: 0, dirty: 1, 
                     Report issue
                   </button>}
                   {canCoordinate && item.status !== "completed" && <button className="table-action" onClick={() => coordinateHousekeeping(item)}>
-                    Prioritize
+                    Update impact
                   </button>}
                   {!canHousekeep && !canCoordinate && <span>View only</span>}
                 </div>

@@ -1,3 +1,5 @@
+import { withRepairArtwork } from "./repair-artwork";
+import { cleaningPriority, queuePriority } from "@/lib/service-priority";
 import { getBookingGroup } from "@/lib/booking-groups";
 import { toCentavos, fromCentavos, getBookingTimezone, hotelDateWithin, hotelToday } from "@/lib/booking";
 import { demoStore } from "@/lib/demo-store";
@@ -93,7 +95,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     return decorated;
   }
   if (resource === "guest_requests") {
-    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,manager_resolution,status,completed_at,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
+    let query = supabase.from("guest_requests").select("id,reservation_id,guest_id,request,request_type,repair:requested_action->repair,inventory_item_id,batch_id,approval_status,approval_note,approved_at,department,priority,severity,due_at,escalation_status,escalated_at,manager_resolution,status,completed_at,created_at,reservations(confirmation_number,guest_name,room_type,room_number)");
     if (role === "housekeeping" || role === "maintenance") query = query.eq("department", role);
     const [{ data, error }, policy] = await Promise.all([
       query.order("created_at", { ascending: false }),
@@ -101,15 +103,27 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
     ]);
     if (error) throw error;
     const minutes = Number(policy.data?.guest_request_overdue_minutes ?? REQUEST_OVERDUE_MINUTES);
+    // VIP is only a service tie-break. Never disclose flag notes or fetch flags
+    // for the departmental feeds. If this optional lookup fails, use normal order.
+    const vip = new Set<string>();
+    if (role === "front_desk" || role === "manager") {
+      const ids = [...new Set((data ?? []).filter(row => ["open", "in_progress"].includes(row.status))
+        .map(row => row.guest_id).filter(Boolean))] as string[];
+      const flags = await readInChunks<{ guest_id: string; expires_at: string | null }>(ids, group =>
+        readAllRows(() => supabase!.from("guest_operational_flags").select("id,guest_id,expires_at")
+          .eq("flag_type", "vip").in("guest_id", group).is("revoked_at", null))).catch(() => []);
+      const now = Date.now();
+      for (const flag of flags) if (flag.expires_at === null || Date.parse(flag.expires_at) > now) vip.add(flag.guest_id);
+    }
     return (data ?? []).map(({ reservations, ...row }) => {
-      const item = { ...row, overdue_at: new Date(dueTime(row, minutes)).toISOString() };
+      const item = { ...row, ...queuePriority(row), ...(vip.has(row.guest_id) ? { service_vip: true } : {}), overdue_at: new Date(dueTime(row, minutes)).toISOString() };
       if (role === "housekeeping") {
         const roomContext = Array.isArray(reservations) ? reservations[0] : reservations;
-        return { ...item, guest_id: undefined, reservation: roomContext ? {
+        return { ...item, repair:undefined, guest_id: undefined, reservation: roomContext ? {
           room_number: roomContext.room_number, room_type: roomContext.room_type,
         } : null };
       }
-      return { ...item, reservation: (reservations ?? null) as unknown as RecordItem | null };
+      return { ...item, repair:row.department==="maintenance" && (role==="manager"||role==="front_desk"||role==="maintenance"&&row.approval_status==="approved")?row.repair:undefined, reservation: (reservations ?? null) as unknown as RecordItem | null };
     }) as RecordItem[];
   }
   if (resource === "housekeeping_tasks") {
@@ -164,6 +178,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
       const room = roomsById.get(item.room_id ?? "");
       const block = blocksByRoom.get(item.room_id);
       const arrival = arrivalByRoom.get(item.room_id ?? "");
+      const rating = cleaningPriority({ ...item, next_arrival: arrival?.check_in, next_arrival_time: arrival?.expected_arrival }, "", today);
       const activeReservationId = item.reservation_id && activeStays.has(item.reservation_id)
         ? item.reservation_id : stayByRoom.get(item.room_id) ?? null;
       const inspectionSuperseded = item.inspection_status === "pending" && (
@@ -172,6 +187,8 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
       );
       return {
         ...item,
+        ...(["pending", "assigned", "in_progress", "deferred"].includes(item.status) && item.task_type !== "inspection"
+          && (rating.priority !== "normal" || item.priority == null) ? { priority: rating.priority, priority_reason: item.priority !== rating.priority ? rating.reason : undefined } : {}),
         inspection_status: inspectionSuperseded ? "superseded" : item.inspection_status,
         reservation_id: role === "housekeeping" ? undefined : item.reservation_id,
         assigned_to: namesById.get(item.assigned_user_id ?? "") ?? item.assignee ?? "Unassigned",
@@ -226,6 +243,7 @@ export async function listForRole(resource: Resource, role: Role): Promise<Recor
   if (resource === "maintenance_orders") {
     const { data, error } = await supabase.from("maintenance_orders").select("id,room_id,room_number,reservation_id,guest_request_id,target_type,target_label,issue,category,assignee,assigned_user_id,priority,severity,status,serviceability_impact,serviceability_reason,diagnosis,parts_required,parts_status,external_service_required,estimated_completion,waiting_reason,resolution,notes,version,cleanup_required,source_type,created_at,updated_at,resolved_at,completed_at").order("created_at", { ascending: false });
     if (error) throw error;
+    if (role === "manager" || role === "maintenance") return await withRepairArtwork(supabase, data ?? []) as RecordItem[];
     return data as RecordItem[];
   }
   if (resource === "invoices") {

@@ -8,6 +8,7 @@ import { userMessage } from "@/lib/errors";
 // Open deep links after hydration so the sheet can portal into the document.
 export function useServiceSheet(openInitially: boolean, endpoint: string) {
   const [open, setOpen] = useState(false);
+  const [warning,setWarning]=useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [fields, setFields] = useState<FormFieldErrors>({});
@@ -51,6 +52,7 @@ export function useServiceSheet(openInitially: boolean, endpoint: string) {
         else setError(userMessage(body.error, "Unable to submit your request."));
         return false;
       }
+      setWarning(typeof body.warning==="string"?body.warning:"");
       retry.current = null;
       return true;
     } catch {
@@ -62,5 +64,5 @@ export function useServiceSheet(openInitially: boolean, endpoint: string) {
     }
   }
 
-  return { open, setOpen, loading, fields, error, clearErrors, showFields, send };
+  return { open, setOpen, loading, fields, error, warning, clearErrors, showFields, send };
 }

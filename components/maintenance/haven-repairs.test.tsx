@@ -32,10 +32,15 @@ function show(items: Repair[], role: Role = "maintenance", query = "") {
 }
 const two = [base, { ...base, id: "MO-2", room_number: "305", issue: "Shower drain is blocked", priority: "normal" }];
 
-it("puts the arriving guest's room first, whatever the priority", async () => {
+it("keeps an urgent repair ahead of a routine arrival, even with stale ranking", async () => {
   show(two);
-  await waitFor(() => expect(within(screen.getByRole("region", { name: "Fix first" })).getByText(/Shower drain/)).toBeTruthy());
-  expect(screen.getByText(/^Guest arrives today\./)).toBeTruthy();
+  await waitFor(() => expect(screen.getByRole("article", { name: "Selected repair" }).textContent).toContain("Air conditioning"));
+});
+
+it("puts an arriving guest first within ordinary work", async () => {
+  show(two.map(order => ({ ...order, priority:"normal" })));
+  await waitFor(() => expect(within(screen.getByRole("article", { name: "Selected repair" })).getByText(/Shower drain/)).toBeTruthy());
+  expect(screen.getByText("Guest arrival")).toBeTruthy();
 });
 
 it("walks one repair from claim to closed in the same dialog", async () => {
@@ -71,14 +76,19 @@ it("keeps what was typed when a save is refused", async () => {
   expect((screen.getByLabelText("What is causing it?") as HTMLTextAreaElement).value).toBe("Dirty filter");
 });
 
-it("gives a Manager only the priority step", async () => {
-  show([base, { ...base, id: "MO-3", priority: "normal", issue: "Loose tile" }], "manager");
-  fireEvent.click(screen.getByRole("tab", { name: "List" }));
+it.each([["normal", "high"], ["high", "urgent"]])("lets a manager explicitly escalate %s to %s with a reason", async (from, to) => {
+  show([base, { ...base, id: "MO-3", priority: from, issue: "Loose tile" }], "manager");
+  fireEvent.click(screen.getByRole("tab", { name: "Dispatch" }));
   expect(screen.queryByRole("button", { name: /Claim|Start|Report/ })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Raise priority, Room 508" }));
-  fireEvent.change(screen.getByLabelText("Why now?"), { target: { value: "VIP at 2 PM" } });
+  fireEvent.click(screen.getByRole("button", { name: /Loose tile/ }));
   fireEvent.click(screen.getByRole("button", { name: "Raise priority" }));
-  await waitFor(() => expect(posts).toEqual([{ url: "/api/manager/maintenance/MO-3/escalate", body: { priority: "urgent", reason: "VIP at 2 PM" } }]));
+  fireEvent.change(screen.getByLabelText("Why now?"), { target: { value: "VIP at 2 PM" } });
+  expect(within(screen.getByRole("dialog")).getByRole("status").textContent?.toLowerCase()).toContain(to);
+  expect(posts).toEqual([]);
+  const reason = "Tile is loose at the bathroom entrance";
+  fireEvent.change(screen.getByLabelText("Why now?"), { target: { value: reason } });
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Raise priority" }));
+  await waitFor(() => expect(posts).toEqual([{ url: "/api/manager/maintenance/MO-3/escalate", body: { priority: to, reason } }]));
 });
 
 it("still works, and says so, when arrivals cannot be checked", async () => {
@@ -86,10 +96,14 @@ it("still works, and says so, when arrivals cannot be checked", async () => {
   show(two);
   expect(await screen.findByText("Guest arrivals could not be checked")).toBeTruthy();
   expect(screen.queryByText("No guest affected")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Floors" }));
+  expect(screen.getByText(/Floor information unavailable/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /^Room 305: Shower drain/ })).toBeTruthy();
 });
 
 it("opens a repair from its room on the floor map", async () => {
   show([...two, { ...base, id: "MO-4", room_number: null, target_label: "Lobby", issue: "Loose floor tile" }, { ...base, id: "MO-5", room_number: "999", issue: "Old room" }]);
+  fireEvent.click(screen.getByRole("tab", { name: "Floors" }));
   const map = within(await screen.findByRole("region", { name: "Repairs by floor" }));
   expect(map.getAllByText(/^Floor/).map(item => item.textContent)).toEqual(["Floor 5", "Floor 3"]);
   expect(map.queryByRole("button", { name: /306/ })).toBeNull();
@@ -102,8 +116,9 @@ it("opens a repair from its room on the floor map", async () => {
 
 it("lists every repair of a room that has more than one", async () => {
   show([...two, { ...base, id: "MO-6", room_number: "305", issue: "Loose tap" }]);
+  fireEvent.click(screen.getByRole("tab", { name: "Floors" }));
   fireEvent.click(await screen.findByRole("button", { name: /^Room 305, 2 repairs/ }));
-  expect(screen.getByRole("tab", { name: "List" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByRole("tab", { name: "Dispatch" }).getAttribute("aria-selected")).toBe("true");
   const list = within(screen.getByRole("region", { name: "Repairs" }));
   expect(list.getByText("Loose tap")).toBeTruthy();
   expect(list.getByText("Shower drain is blocked")).toBeTruthy();
@@ -111,7 +126,7 @@ it("lists every repair of a room that has more than one", async () => {
 
 it("opens a finished repair from a link by its id", () => {
   show([base, { ...base, id: "MO-9", status: "completed", issue: "Old leak" }], "maintenance", "MO-9");
-  expect(screen.getByText("Old leak")).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "Repairs" })).getByText("Old leak")).toBeTruthy();
 });
 
 it("says the Manager inspects the room only after a serious repair", async () => {
@@ -148,8 +163,8 @@ it("hands a started repair to a teammate, with a reason", async () => {
 
 it("lets a Manager reassign a repair, also a top priority one, and names who closes a fixed one", async () => {
   show([{ ...started, assigned_user_id: "rico", assignee: "Rico", status: "resolved" }], "manager");
-  fireEvent.click(screen.getByRole("tab", { name: "List" }));
-  fireEvent.click(screen.getByRole("button", { name: "View, Room 508" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Dispatch" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review reassignment" }));
   const dialog = within(screen.getByRole("dialog"));
   fireEvent.click(dialog.getByRole("button", { name: "Reassign" }));
   await waitFor(() => expect(names()).toEqual(["Choose a technician", "Me", "Ben"]));
@@ -169,4 +184,52 @@ it("can still leave a repair for the team when the list of technicians does not 
   fireEvent.change(dialog.getByLabelText("Why, and what is left to do?"), { target: { value: "Shift ended" } });
   fireEvent.click(dialog.getByRole("button", { name: "Hand over" }));
   await waitFor(() => expect(posts[0]?.body.assignedUserId).toBeNull());
+});
+
+it("defaults to Dispatch and keeps the chosen work order when switching layouts by keyboard", async () => {
+  show(two.map(order => ({...order, priority:"normal"})));
+  const dispatch = screen.getByRole("tab", { name: "Dispatch" });
+  expect(dispatch.getAttribute("aria-selected")).toBe("true");
+  await screen.findByText("Guest arrival");
+  fireEvent.click(within(screen.getByRole("region", { name:"Repairs" })).getByText("Room 508"));
+  fireEvent.keyDown(dispatch, {key:"End"});
+  const route = screen.getByRole("tab", {name:"Route"});
+  expect(route.getAttribute("aria-selected")).toBe("true");
+  expect(within(screen.getByRole("article")).getByText(base.issue)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", {name:"Next stop"}));
+  expect(within(screen.getByRole("article")).getByText(two[1].issue)).toBeTruthy();
+  fireEvent.keyDown(route, {key:"ArrowRight"});
+  expect(screen.getByRole("tab", {name:"Dispatch"}).getAttribute("aria-selected")).toBe("true");
+  expect(within(screen.getByRole("article")).getByText(two[1].issue)).toBeTruthy();
+});
+
+it("filters by actual floor and resets to all open work across layouts", async () => {
+  show(two.map(order => ({...order, priority:"normal"})));
+  await screen.findByText("Guest arrival");
+  fireEvent.click(screen.getByRole("button",{name:"Filter repairs"}));
+  fireEvent.change(screen.getByLabelText("Location"),{target:{value:"5"}});
+  expect(screen.queryByText(two[1].issue)).toBeNull();
+  fireEvent.click(screen.getByRole("tab",{name:"Floors"}));
+  expect(screen.queryByText("305")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Reset filters"}));
+  expect(screen.getByText("305")).toBeTruthy();
+});
+
+it("opens the chosen work order directly on narrow screens, preserving the selected repair", async () => {
+  show(two.map(order => ({...order, priority:"normal"})));
+  await screen.findByText("Guest arrival");
+  Object.defineProperty(screen.getByRole("region", {name:"Haven Repairs"}), "clientWidth", {value:360});
+  fireEvent.click(screen.getByText("Room 508"));
+  expect(within(screen.getByRole("dialog")).getByText(base.issue)).toBeTruthy();
+});
+
+it("limits related modules to the active role and supports room details", async () => {
+  const onRoom = vi.fn(), onOpenWork = vi.fn();
+  render(<HavenRepairs items={[base]} role="manager" actorId="me" search="" setSearch={vi.fn()} reload={async()=>{}} onRoom={onRoom}
+    canOpen={key=>key==="inventory"} onOpenWork={onOpenWork} onReport={vi.fn()} />);
+  expect(screen.queryByRole("button",{name:/Report issue|Housekeeping|Shift handover/})).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Room details"}));
+  expect(onRoom).toHaveBeenCalledWith(base);
+  fireEvent.click(screen.getByRole("button",{name:"Supplies"}));
+  expect(onOpenWork).toHaveBeenCalledWith("inventory");
 });

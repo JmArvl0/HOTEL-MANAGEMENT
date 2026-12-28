@@ -61,6 +61,17 @@ it("moves a guest to a ready room of the same type, and leaves another type to t
   expect(sent).toEqual([{ url: "/api/front-desk/reservations/rsv1/change-room", body: { room: "204", reason: "Air-conditioning is broken" } }]);
 });
 
+it("updates automatic priority when the Front Desk edits an AI draft before sending", async () => {
+  show({ step: "request", request: "VIP wants two extra towels", team: "housekeeping" });
+  expect(screen.getByText(/Automatic priority · normal/)).toBeTruthy();
+  expect(screen.queryByRole("group", { name: /how soon/i })).toBeNull();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Broken glass on the bed" } });
+  expect(screen.getByText(/Automatic priority · urgent/)).toBeTruthy();
+  fireEvent.click(button("Send request"));
+  await waitFor(() => expect(onDone).toHaveBeenCalled());
+  expect(sent[0].body).toEqual({ department: "housekeeping", description: "Broken glass on the bed", priority: "urgent" });
+});
+
 it("sends a request once, and never offers to send it again when the result is unknown", async () => {
   saved = () => Response.json({ error: "Not sure.", outcome: "unknown" }, { status: 503 });
   show({ step: "request", request: "2 extra towels", team: "housekeeping" });

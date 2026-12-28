@@ -21,6 +21,44 @@ const props = { data, busy: false, error: "", refresh: vi.fn(), open: vi.fn() };
 afterEach(cleanup);
 
 describe("Haven Oversight", () => {
+  it("reviews critical repairs in all three layouts with linked room information and no staff actions", () => {
+    render(<OwnerOversight {...props} mode="operations" />);
+    fireEvent.click(screen.getByRole("button", { name: /Critical repairs/ }));
+    const dispatch = screen.getByRole("tab", { name: "Dispatch" });
+    expect(dispatch.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Air conditioning" })).toBeTruthy();
+    fireEvent.keyDown(dispatch, { key: "ArrowRight" });
+    expect(screen.getByRole("heading", { name: "Floor 3" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Room 305/ }));
+    const detail = within(screen.getByRole("dialog"));
+    expect(detail.getByText(/Read-only/)).toBeTruthy();
+    expect(detail.getByText(/H-201/)).toBeTruthy();
+    expect(screen.getByRole("dialog").querySelector("[data-equipment]")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("tab", { name: "Route" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review issue" }));
+    expect(screen.queryByRole("button", { name: /claim|start repair|raise priority|report issue/i })).toBeNull();
+  });
+
+  it("retains the selected repair across layouts and keeps the chosen view while searching", async () => {
+    const snapshot = oversightSnapshot({ ...input, orders: [...input.orders,
+      { ...input.orders[0], id: "other", issue: "Broken lamp", severity: "normal", room_id: null, room_number: "506" }] });
+    render(<OwnerOversight {...props} data={{ ...data, ...snapshot }} mode="departments" start={{ department: "maintenance" }} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Floors" }));
+    expect(screen.getByRole("heading", { name: "No floor set" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Floor 5" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Route" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next stop" }));
+    expect(screen.getByRole("heading", { name: "Broken lamp" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Dispatch" }));
+    expect(screen.getByRole("heading", { name: "Broken lamp" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "Floors" }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "lamp" } });
+    await screen.findByText("1 of 2 records");
+    expect(screen.getByRole("tab", { name: "Floors" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByText("Air conditioning")).toBeNull();
+  });
+
   it("drills into the affected room once and retains the selection after closing", () => {
     render(<OwnerOversight {...props} mode="operations" />);
     const blocked = screen.getByRole("button", { name: /Blocked rooms/ });

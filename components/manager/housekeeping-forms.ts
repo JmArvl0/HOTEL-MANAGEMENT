@@ -1,5 +1,6 @@
 import type { AskFormData, AskFormOptions } from "@/components/ui/action-dialogs";
 import type { FormField } from "@/components/ui/FormDialog";
+import { cleaningPriority } from "@/lib/service-priority";
 import { roomChecklist } from "@/lib/room-checklist";
 import type { RecordItem } from "@/lib/types";
 import type { CleaningDraft } from "./housekeeping-queue-panel";
@@ -32,14 +33,6 @@ function note(label: string, max = 500, min = 3): FormField {
       if (length < min) return min === 1 ? "Add a reason." : "Enter at least 3 characters.";
       return length > max ? `Use ${max} characters or fewer.` : null;
     },
-  };
-}
-
-function priority(defaultValue: string, helpText?: string): FormField {
-  return {
-    key: "priority", label: "Priority", type: "radio", required: true, defaultValue, helpText,
-    options: [{ value: "normal", label: "Normal" }, { value: "high", label: "High" }, { value: "urgent", label: "Urgent" }],
-    validation: value => value ? null : "Choose a priority.",
   };
 }
 
@@ -103,27 +96,15 @@ export function inspectRoomForm(item: RecordItem, choice?: "passed" | "failed"):
   };
 }
 
-export function problemReportForm(item: RecordItem, finishing = false): AskFormOptions {
-  return {
-    ...heading(item, finishing ? "Report damage" : "Report an issue",
-      finishing ? "After Maintenance receives this report, your cleaning checks will be submitted again." : undefined),
-    fields: [
-      { key: "category", label: "Type of problem", type: "text", required: true, defaultValue: "General",
-        validation: value => {
-          const length = String(value ?? "").trim().length;
-          return length >= 2 && length <= 100 ? null : "Use 2 to 100 characters.";
-        } },
-      { ...note("What needs repair?", 1000), key: "description", placeholder: "Describe the issue and where to find it" },
-      priority("normal", "High and urgent reports block room release until Maintenance clears the issue."),
-    ],
-    submitText: finishing ? "Report and finish" : "Send to Maintenance",
-  };
-}
-
 export function priorityForm(item: RecordItem): AskFormOptions {
   return {
-    ...heading(item, "Set priority"),
-    fields: [priority("high"), note("Reason for the change")], submitText: "Save priority",
+    ...heading(item, "Update service impact", "Haven checks the task, the next arrival and your note."),
+    fields: [note("What changed?")], submitText: "Save update",
+    aside: values => {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
+      const rating = cleaningPriority(item, String(values.reason ?? ""), today);
+      return "Automatic priority · " + rating.priority + ". " + rating.reason;
+    },
   };
 }
 

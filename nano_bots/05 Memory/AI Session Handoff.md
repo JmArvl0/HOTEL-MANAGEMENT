@@ -1,5 +1,17 @@
 # AI Session Handoff
 
+## Maintenance Dispatch and service priority (2026-12-28)
+
+[[2026-12-28 - Maintenance Prototype Study]] includes the implementation on
+`codex/maintenance-dispatch-kit` in `.worktrees/haven-maintenance-dispatch`.
+Dispatch, Floors, Route, 50 illustrations, private photo history and automatic
+priority share the existing role permissions. Owner oversight stays read-only. Verified
+VIP flags break routine guest-service ties for Front Desk and Manager.
+Retired the Maintenance previews and review screenshots. Offline Edge used
+sample data. Typecheck, scoped lint, all 4,927 tests (20s timeout) and the
+production build passed. Live storage and signed-in end-to-end checks remain.
+Vercel Git deployment is disabled for main. Deployment remains on hold.
+
 ## Housekeeping Split and icons (2026-12-28)
 
 [[2026-12-28 - Housekeeping Prototype Study]] now includes implementation.

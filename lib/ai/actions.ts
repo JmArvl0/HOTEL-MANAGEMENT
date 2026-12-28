@@ -57,8 +57,7 @@ export const doneText = (action: HavenAction) => SEND[action.kind].done;
 export const actionRequest = (action: HavenAction, reason = "", key = "") => ({ url: SEND[action.kind].path(encodeURIComponent(action.id)), body: SEND[action.kind].body(reason.trim(), action.id, key) });
 
 /** A problem report the AI prepared from the person's own words. The person can change it before it is sent. */
-export const REPORT_PRIORITIES = ["normal", "high", "urgent"] as const;
-export type ReportPriority = (typeof REPORT_PRIORITIES)[number];
+export type ReportPriority = import("@/lib/repair-priority").RepairPriority;
 export const REPORT_MAX = 1000;
 export interface ProblemReport {
   /** Housekeeping reports through a cleaning task. The other roles report on the room itself. */
@@ -66,7 +65,8 @@ export interface ProblemReport {
   id: string;
   room: string;
   problem: string;
-  /** The person always chooses this, because a serious problem blocks the room. */
+  /** The server recomputes priority with the authenticated role on send. */
+  reporter?: string;
   priority: ReportPriority | null;
 }
 export const reportRequest = (report: ProblemReport, idempotencyKey: string) => {

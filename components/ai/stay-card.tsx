@@ -9,7 +9,8 @@ import { STAY_EXTENSION_HOLD_MESSAGE } from "@/lib/error-messages";
 import { formatPeso, formatStayDate } from "@/lib/format";
 import { nightCount } from "@/lib/group-booking";
 import { isCalendarDate } from "@/lib/input-validation";
-import { URGENCY, useSend } from "./confirm-action";
+import { servicePriority } from "@/lib/service-priority";
+import { useSend } from "./confirm-action";
 import { checkRoom, useLookup } from "./use-lookup";
 
 /** The page behind can open a guest's booking, or start the check-in or the payment there. */
@@ -78,13 +79,14 @@ function ChangeRoom(props: Props) {
 }
 
 function Request(props: Props) {
-  const { step, onDone } = props, [text, setText] = useState(step.request ?? ""), [team, setTeam] = useState<RequestTeam>(step.team ?? "housekeeping"), [priority, setPriority] = useState<"normal" | "high" | "urgent">("normal");
+  const { step, onDone } = props, [text, setText] = useState(step.request ?? ""), [team, setTeam] = useState<RequestTeam>(step.team ?? "housekeeping");
+  const { priority, reason } = servicePriority(text, team);
   const { busy, problem, unsure, run } = useSend(), id = useId(), locked = busy || unsure;
   return <Frame {...props} icon={BellRing} title="Add this request?" busy={busy} problem={problem} lines={[]}
     main={!unsure && <button type="button" className="ab-main" disabled={busy || text.trim().length < REASON_MIN} onClick={() => void run(send(step, "requests", { department: team, description: text.trim(), priority }), () => onDone(`Sent to ${TEAMS[team]} for room ${step.room}.`))}>{busy ? "Sending" : "Send request"}</button>}>
     <label>What the guest needs<textarea rows={2} value={text} maxLength={REPORT_MAX} disabled={locked} onChange={event => setText(event.target.value)} /></label>
     <fieldset disabled={locked}><legend>Who handles it</legend>{REQUEST_TEAMS.map(value => <label key={value}><input type="radio" name={`${id}team`} checked={team === value} onChange={() => setTeam(value)} />{TEAMS[value]}</label>)}</fieldset>
-    <fieldset disabled={locked}><legend>How soon</legend>{(["normal", "high", "urgent"] as const).map(value => <label key={value}><input type="radio" name={`${id}soon`} checked={priority === value} onChange={() => setPriority(value)} />{value === "urgent" ? "Now" : URGENCY[value]}</label>)}</fieldset></Frame>;
+    {text.trim().length >= REASON_MIN && <p aria-live="polite">Automatic priority · {priority}. {reason}</p>}</Frame>;
 }
 
 /** Money, an ID or the bill is involved, so the real screen opens and nothing is saved from here. */

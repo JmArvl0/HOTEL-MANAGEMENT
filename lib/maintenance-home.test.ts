@@ -21,7 +21,7 @@ describe("buildMaintenanceHome", () => {
     expect(home.orders.map(item => item.id)).toEqual(["gas", "arriving", "lobby", "blocked", "low"]);
   });
 
-  it("puts rooms with a guest arriving today first, then occupied and blocked rooms", () => {
+  it("prioritizes urgent work before routine arrivals, occupied and blocked rooms", () => {
     const home = build({
       orders: [
         order("A", { priority: "urgent", room_id: "r4", room_number: "104" }),
@@ -32,9 +32,9 @@ describe("buildMaintenanceHome", () => {
       arrivals: [{ room_id: "r1", room_number: "101" }],
       occupiedRooms: [{ id: "r2", number: "102" }],
     });
-    expect(home.orders.map(item => item.id)).toEqual(["B", "C", "D", "A"]);
-    expect(home.orders[0]).toMatchObject({ arrivalToday: true, occupied: false });
-    expect(home.orders[2]).toMatchObject({ blocksRoom: true });
+    expect(home.orders.map(item => item.id)).toEqual(["A", "B", "C", "D"]);
+    expect(home.orders[1]).toMatchObject({ arrivalToday: true, occupied: false });
+    expect(home.orders[3]).toMatchObject({ blocksRoom: true });
     expect(home.arrivalsAffected).toBe(1);
   });
 

@@ -149,7 +149,7 @@ describe("HousekeepingQueuePanel workspace", () => {
     expect(groupQueueTask(item, "u1", TODAY)).toBe("waiting_inspection");
     renderPanel([item], "manager");
     expect(screen.getByRole("button", { name: "Pass inspection" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Prioritize" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update impact" })).toBeNull();
   });
 
   it("shows a cleaned room that needed no inspection as Ready", () => {
@@ -184,7 +184,7 @@ describe("HousekeepingQueuePanel workspace", () => {
     const item = task();
     render(<HousekeepingQueuePanel role="manager" userId="u1" items={[item]} search="" setSearch={noop}
       housekeepingAction={noop} coordinate={coordinate} onViewMaintenance={noop} onViewRoom={noop} />);
-    fireEvent.click(screen.getByRole("button", { name: "Prioritize" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update impact" }));
     expect(coordinate).toHaveBeenCalledWith(item);
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Start cleaning" })).toBeNull();
@@ -195,7 +195,7 @@ describe("HousekeepingQueuePanel workspace", () => {
       housekeepingAction={noop} coordinate={noop} onViewMaintenance={noop} onViewRoom={noop} />);
     expect(screen.getByText("View only")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Prioritize" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Update impact" })).toBeNull();
     expect(screen.getByRole("button", { name: "Room Details" })).toBeTruthy();
   });
 

@@ -29,3 +29,21 @@ it.each([["front_desk", 201], ["housekeeping", 201], ["maintenance", 201], ["man
   state.role = role;
   expect((await send(lobby)).status).toBe(status);
 });
+
+it.each([
+  ["front_desk", "TV no signal", "critical", "normal"],
+  ["maintenance", "Sparks from an outlet", "low", "critical"],
+  ["front_desk", "Guest is trapped in elevator", "normal", "urgent"],
+  ["housekeeping", "Baha sa banyo", "low", "urgent"],
+  ["maintenance", "VIP requests remote control", "urgent", "normal"],
+])("recomputes %s reports for %s, ignoring a client-supplied %s", async (role, description, priority, expected) => {
+  state.role = role;
+  expect((await send({ ...lobby, description, priority })).status).toBe(201);
+  expect(state.rpc.mock.calls[0][1].p_priority).toBe(expected);
+});
+
+it("honors impact without requiring the reporter to choose urgency", async () => {
+  const res = await send({ roomId: "315", description: "Door knob", flags: ["access"], priority: undefined });
+  expect(res.status).toBe(201);
+  expect(state.rpc.mock.calls[0][1].p_priority).toBe("urgent");
+});

@@ -5,7 +5,10 @@ import { linkedStock, type RequestableInventoryRow, type RequestableStock } from
 import type { Role } from "@/lib/types";
 
 export type StaffRequest = RequestBatchItem & {
+  repair?: unknown;
   guest_id?: string | null;
+  service_vip?: boolean;
+  priority_reason?: string;
   inventory_item_id?: string | null;
   priority: string;
   severity?: string | null;
@@ -93,6 +96,14 @@ export function requestQueue(requests: StaffRequest[], role: Role, stock: Return
     const priority = Math.max(-1, ...outstanding.map(({ item }) => Math.max(priorityLevels.indexOf(item.priority), priorityLevels.indexOf(item.severity ?? ""))));
     const escalated = outstanding.some(line => line.item.escalation_status === "escalated");
     const blocked = outstanding.some(line => line.supply?.state === "out");
+    // Explicit deadlines and overdue work take precedence over a VIP tie.
+    // The derived queue includes only open items when calculating urgency.
+    const deadlines = outstanding.flatMap(({ item }) => {
+      const time = item.overdue_at ? Date.parse(item.overdue_at) : dueTime(item, REQUEST_OVERDUE_MINUTES);
+      return Number.isFinite(time) && (item.due_at || time < now) ? [time] : [];
+    });
+    const deadline = Math.min(...deadlines);
+    const vip = !escalated && !overdue && !deadlines.length && priority <= 1 && (role === "manager" || role === "front_desk") && outstanding.some(({ item }) => item.service_vip === true);
     const highPriority = priority >= 2;
     const attention = highPriority || overdue || escalated;
     const preview = (active.length ? active : lines).map(line => line.quantity ? `${line.title} ×${line.quantity}` : line.title).join(" · ");
@@ -101,11 +112,18 @@ export function requestQueue(requests: StaffRequest[], role: Role, stock: Return
       [item.id, item.request, item.request_type, display(item.department)])].join(" ").toLowerCase();
     return {
       ...batch, approval, code, room, guest, booking, lines, active, approved, pending, done, working, queue, overdue, blocked,
-      escalated, highPriority, attention, preview, notes, search, priority: priorityLevels[priority],
+      escalated, highPriority, attention, deadline, vip, preview, notes, search, priority: priorityLevels[priority],
       fulfilled: approved.length > 0 && done === approved.length && !pending.length,
       age: elapsed(first.created_at, now),
     };
-  }).sort((a, b) => Number(b.attention) - Number(a.attention));
+  }).sort((a, b) =>
+    Number(b.attention) - Number(a.attention)
+    || priorityLevels.indexOf(b.priority) - priorityLevels.indexOf(a.priority)
+    || Number(b.escalated) - Number(a.escalated)
+    || Number(b.overdue) - Number(a.overdue)
+    || (a.deadline === b.deadline ? 0 : a.deadline - b.deadline)
+    || Number(b.vip) - Number(a.vip));
+
 }
 
 export type Submission = ReturnType<typeof requestQueue>[number];

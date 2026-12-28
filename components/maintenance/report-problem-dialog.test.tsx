@@ -18,8 +18,8 @@ it("sends a named place without a room, and never says a room is blocked", async
   show();
   fireEvent.click(screen.getByLabelText("Another place"));
   type("Name of the place", "Lobby"); type("What is wrong?", "Water on the floor");
-  fireEvent.click(screen.getByLabelText("Urgent"));
-  expect(screen.getByRole("status").textContent).toBe("Maintenance sees this as serious. It does not block any room.");
+  expect(screen.queryByLabelText("Urgent")).toBeNull();
+  expect(screen.getByRole("status").textContent).toContain("No guest room will be blocked.");
   send();
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith("Lobby"));
   expect(posts[0]).toMatchObject({ targetType: "facility", roomId: null, targetLabel: "Lobby", priority: "urgent", description: "Water on the floor" });
@@ -33,10 +33,10 @@ it("can start on another place", () => {
 it("sends a room and says when it is blocked", async () => {
   show("maintenance");
   type("Room number", "Room 305"); type("What is wrong?", "No light");
-  expect(screen.getByRole("status").textContent).toBe("The room is not blocked.");
-  fireEvent.click(screen.getByLabelText("High"));
-  expect(screen.getByRole("status").textContent).toMatch(/^The room is blocked right away/);
-  expect(screen.getByLabelText("Critical")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("No new room hold.");
+  type("What is wrong?", "AC not cooling");
+  expect(screen.getByRole("status").textContent).toContain("Sending blocks the room");
+  expect(screen.queryByLabelText("Critical")).toBeNull();
   send();
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith("Room 305"));
   expect(posts[0]).toMatchObject({ targetType: "room", roomId: "305", priority: "high" });
@@ -60,4 +60,24 @@ it("keeps the report and its key when the answer is unclear", async () => {
   answer = () => Response.json({ data: { id: "MO-9" } }, { status: 201 }); send();
   await waitFor(() => expect(onSaved).toHaveBeenCalled());
   expect(posts[0].idempotencyKey).toBe(posts[1].idempotencyKey);
+});
+
+it("selects equipment from a keyboard search, then keeps the illustration for a custom issue", async () => {
+  show("maintenance");
+  type("Room number", "508");
+  fireEvent.click(screen.getByRole("button", {name:/Choose equipment/}));
+  const search=screen.getByRole("searchbox", {name:"Find equipment"});
+  fireEvent.change(search, {target: {value:"thermostat"}});
+  fireEvent.keyDown(search, {key:"Enter"});
+  fireEvent.click(screen.getByRole("button", {name:"Blank display"}));
+  expect(screen.getByRole("status").textContent).toContain("Normal priority");
+  fireEvent.click(screen.getByRole("button", {name:"Other"}));
+  type("What is wrong?", "Wall is getting warm");
+  fireEvent.click(screen.getByLabelText(/Smoke, sparks/));
+  expect(document.querySelector("svg[data-equipment=thermostat]")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("Critical priority");
+  expect(screen.queryByRole("combobox",{name:"Priority"})).toBeNull();
+  send();
+  await waitFor(()=>expect(onSaved).toHaveBeenCalled());
+  expect(posts[0]).toMatchObject({ equipment:"thermostat", description:"Wall is getting warm", priority:"critical", flags:["electrical"] });
 });

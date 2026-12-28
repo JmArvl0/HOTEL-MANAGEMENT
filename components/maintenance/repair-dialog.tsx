@@ -5,7 +5,10 @@ import { BadgeCheck, Check, Hand, Stethoscope, Wrench } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useRecords } from "@/components/ui/use-records";
 import { userMessage } from "@/lib/errors";
-import { ageText, blocksRoom, isRoom, isUnchecked, managerInspects, nextAction, otherActions, placeOf, priorityOf, raiseChoices, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
+import { RepairHistory } from "./repair-history";
+import { Equipment } from "./equipment";
+import { autoRaise } from "@/lib/repair-priority";
+import { ageText, blocksRoom, isRoom, isUnchecked, managerInspects, nextAction, otherActions, placeOf, priorityOf, STATUS_TEXT, stepsDone, whyNow, type Repair, type RepairAction, type RepairImpact } from "@/lib/repairs";
 import type { Role } from "@/lib/types";
 
 const STEPS = [["Claim", Hand], ["Start", Wrench], ["Cause", Stethoscope], ["Fix", Check], ["Close", BadgeCheck]] as const;
@@ -16,7 +19,7 @@ const PARTS_TEXT: Record<string, string> = { required: "Needed", ordered: "Order
 const NOTE: Partial<Record<RepairAction, [string, string]>> = {
   diagnose: ["What is causing it?", "Example: hair in the drain trap"], resolve: ["What did you do?", "Example: replaced the pipe and tested it"],
   defer: ["What are you waiting for?", "Example: compressor, arriving Friday"], progress: ["What changed?", "Example: old pipe removed"],
-  cancel: ["Why cancel this repair?", "Example: reported twice"], escalate: ["Why now?", "Example: VIP guest arrives at 2 PM"],
+  cancel: ["Why cancel this repair?", "Example: reported twice"], escalate: ["Why now?", "Guest cannot enter the room"],
   handover: ["Why, and what is left to do?", "Example: shift ended, new valve still to fit"],
 };
 const LIMIT: Partial<Record<RepairAction, number>> = { defer: 1500, cancel: 1500, escalate: 500, handover: 500 };
@@ -46,6 +49,7 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
 
   return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={order.issue} description={[placeOf(order), order.category?.trim(), ageText(order, now)].filter(Boolean).join(", ")} className="staff-task-dialog ax-dialog hs-dialog"
     aside={<>
+      <Equipment equipment={order.equipment} issue={order.issue} category={order.category} className="rp-side-art"/>
       <h3>{room ? placeOf(order) : "Where it stands"}</h3>
       <dl className="hr-facts">
         {!room && <div data-wide><dt>Guest</dt><dd data-tone={why.tone}>{why.text}</dd></div>}
@@ -77,6 +81,7 @@ export function RepairDialog({ onClose, ...shared }: Shared & { onClose: () => v
       {action ? <StepForm key={`${step}-${action}`} {...shared} action={action} formRef={form} busy={busy} setBusy={setBusy} />
         : <p className="hs-note">{idle(order, role)}</p>}
       {action === next && otherActions(order, role, actorId).length > 0 && <div className="hr-other" role="group" aria-label="Other steps">{otherActions(order, role, actorId).map(name => <button key={name} type="button" disabled={busy} data-danger={name === "cancel" || undefined} onClick={() => setOther({ step, action: name })}>{name === "handover" && role === "manager" ? "Reassign" : OTHER[name]}</button>)}</div>}
+      <RepairHistory key={order.id} orderId={order.id} canAdd={role==="maintenance" && order.assigned_user_id===actorId && !["completed","cancelled"].includes(order.status)}/>
     </div></Modal>;
 }
 
@@ -97,7 +102,7 @@ function StepForm({ order, role, action, save, formRef, busy, setBusy }: Shared 
   const [outside, setOutside] = useState(Boolean(order.external_service_required));
   const [hold, setHold] = useState("waiting_parts");
   const [clean, setClean] = useState(blocksRoom(order) ? "yes" : "no");
-  const [level, setLevel] = useState<string>(raiseChoices(order).at(-1) ?? "urgent");
+  const level = autoRaise(order.priority,note);
   // A fixed repair needs a named technician for the last check. Any other can be left for the team.
   const named = order.status === "resolved";
   const [to, setTo] = useState(named ? "" : "anyone");
@@ -137,7 +142,7 @@ function StepForm({ order, role, action, save, formRef, busy, setBusy }: Shared 
     {action === "assign" && <p className="hs-note">Your name goes on this repair so nobody else starts it.</p>}
     {action === "start" && <p className="hs-note">This shows everyone that the repair is under way.</p>}
     {action === "close" && <p className="hs-note">The repair is done. Close the order after your last check.</p>}
-    {action === "escalate" && raiseChoices(order).length > 1 && pick("level", "New priority", raiseChoices(order).map(value => [value, cap(value)] as const), level, setLevel)}
+    {action==="escalate" && <p role="status">New priority · <strong>{cap(level)}</strong> (automatic)</p>}
     {action === "escalate" && isRoom(order) && <p className="hs-note">The room is blocked right away, until Maintenance fixes it or says it can be used.</p>}
     {action === "defer" && pick("hold", "Why is it on hold?", [["waiting_parts", "Waiting for parts"], ["deferred", "Postponed"]], hold, setHold)}
     {action === "handover" && <TeamField order={order} named={named} value={to} onChange={setTo} bad={tried && badTo} disabled={busy} />}
@@ -146,7 +151,7 @@ function StepForm({ order, role, action, save, formRef, busy, setBusy }: Shared 
     {action === "diagnose" && <>
       {pick("use", room ? "Can the room be used?" : "Can it still be used?", [["serviceable", "Yes"], ["blocked", "No, until fixed"], ["out_of_service", "No, long repair"]], use, setUse)}
       {use !== "serviceable" && <NoteField ref={reasonField} name="reason" label="Why can it not be used?" hint="Example: water on the bathroom floor" value={reason} onChange={setReason} bad={tried && badReason} max={1000} disabled={busy} />}
-      {pick("severity", "How serious is it?", [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["critical", "Critical"]], severity, setSeverity)}
+      {pick("severity", "Technical severity", [["low", "Low"], ["normal", "Normal"], ["high", "High"], ["critical", "Critical"]], severity, setSeverity)}
     </>}
     {(action === "diagnose" || action === "defer" || action === "progress") && pick("parts", "Parts", PARTS, parts, setParts)}
     {action === "diagnose" && <label className="hs-switch"><span>An outside company is needed</span><input type="checkbox" role="switch" checked={outside} disabled={busy} onChange={event => setOutside(event.target.checked)} /></label>}

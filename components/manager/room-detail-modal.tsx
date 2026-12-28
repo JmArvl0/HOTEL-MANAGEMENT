@@ -1,5 +1,7 @@
 "use client";
 
+import { Equipment } from "@/components/maintenance/equipment";
+import { RepairHistory } from "@/components/maintenance/repair-history";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import Image from "next/image";
 
@@ -126,7 +128,7 @@ export default function RoomDetailModal({ sheet, room, role, onClose, onViewRese
             {tab === "overview" && <OverviewPanel detail={detail} onViewGuest={role && canViewGuestContact(role) ? onViewGuest : undefined} housekeeping={role === "housekeeping"} onViewReservation={onViewReservation} onReview={(section) => { setTab(section); requestAnimationFrame(() => tabRefs.current[section]?.focus()); }} />}
             {tab === "booking" && <BookingPanel detail={detail} onViewReservation={onViewReservation} shown={shown("booking")} onShowMore={() => setExpanded((state) => ({ ...state, booking: (state.booking ?? 6) + 9 }))} />}
             {tab === "housekeeping" && <HousekeepingPanel detail={detail} shown={shown("housekeeping")} onShowMore={() => setExpanded((state) => ({ ...state, housekeeping: (state.housekeeping ?? 6) + 9 }))} />}
-            {tab === "maintenance" && <MaintenancePanel detail={detail} shown={shown("maintenance")} onShowMore={() => setExpanded((state) => ({ ...state, maintenance: (state.maintenance ?? 6) + 9 }))} />}
+            {tab === "maintenance" && <MaintenancePanel evidence={role==="maintenance" || role==="manager"} detail={detail} shown={shown("maintenance")} onShowMore={() => setExpanded((state) => ({ ...state, maintenance: (state.maintenance ?? 6) + 9 }))} />}
             {role&&<RoomDiscrepancyReporter roomId={String(room.id)} roomNumber={String(room.number)} taskId={typeof room.sourceTaskId==="string"?room.sourceTaskId:undefined} role={role} />}
           </>
         )}
@@ -274,18 +276,19 @@ function HousekeepingPanel({ detail, shown, onShowMore }: { detail: RoomDetail; 
   );
 }
 
-function MaintenancePanel({ detail, shown, onShowMore }: { detail: RoomDetail; shown: number; onShowMore: () => void }) {
+function MaintenancePanel({ detail, shown, onShowMore, evidence }: { evidence: boolean; detail: RoomDetail; shown: number; onShowMore: () => void }) {
   const activeIssue = (order: RecordItem) => ["open", "assigned", "in_progress", "waiting_parts", "deferred"].includes(String(order.status));
   const active = detail.orders.filter(activeIssue);
   const resolved = detail.orders.filter((order) => !activeIssue(order));
   const orderRow = (order: RecordItem) => <div className="room-detail-row" key={String(order.id)}>
     <div>
+      <Equipment className="rp-room" issue={label(order.issue)} category={label(order.category)} />
       <b>{label(order.issue)}</b>
       <small>{label(order.id)} · {label(order.category)} · {label(order.assigned_to)}</small>
       {order.diagnosis ? <small>Diagnosis: {label(order.diagnosis)}</small> : null}
       {order.resolution ? <small>Resolution: {label(order.resolution)}</small> : null}
       <small>Opened {when(order.created_at)}{order.resolved_at ? ` · resolved ${when(order.resolved_at)}` : order.completed_at ? ` · completed ${when(order.completed_at)}` : ""}</small>
-      {(Array.isArray(order.events) && order.events.length > 0) && <div className="room-detail-events">
+      {evidence ? <RepairHistory orderId={String(order.id)} /> : (Array.isArray(order.events) && order.events.length > 0) && <div className="room-detail-events">
         {(order.events as unknown as RecordItem[]).map((event) => <small key={String(event.id)}>{when(event.created_at)} — {label(event.event_type)}{event.from_status || event.to_status ? ` (${label(event.from_status)} → ${label(event.to_status)})` : ""}{event.note ? ` · ${label(event.note)}` : ""}</small>)}
       </div>}
     </div>

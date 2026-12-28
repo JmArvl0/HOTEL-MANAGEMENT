@@ -8,6 +8,18 @@ This doc and `app/ui-primitives.css` are the current system.
 a check for clean rooms, and a calendar for arrivals and booking. Pair status
 icons with text so staff can read the state without relying on color.
 
+**Maintenance.** Dispatch opens with the work queue and one selected repair.
+Keep the place, issue and urgency scannable. Show the next action, room hold and
+arrival impact with the selected order. Floors and Route share the same selection
+and filters. On small screens use one queue filter and open tapped rows in detail.
+Owner oversight uses read-only controls. Keep priority distinct from repair status.
+
+Use the equipment picker for known items, allow free text and show a generic
+toolbox when uncertain. The illustration identifies equipment. Original and
+progress photos belong in the authorized history. Show the calculated level,
+reason and room impact before submission. Capture observed conditions instead
+of asking staff to rank risk. Use actual words and an icon for safety warnings.
+
 **Forecast Accuracy.** Each Predictive Insights tab starts with the result for the
 selected task. The room outlook gives the booked room count and expected occupancy
 for tomorrow, with exact daily figures available below the chart. Forecast Accuracy

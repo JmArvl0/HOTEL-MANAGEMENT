@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Check, List, QrCode, Wrench } from "lucide-react";
+import { ArrowRight, Check, List, MapPin, QrCode, TriangleAlert, Wrench } from "lucide-react";
+import { Equipment } from "./equipment";
 import { RepairDialog, type SaveRepair } from "@/components/maintenance/repair-dialog";
 import { sendRepairStep } from "@/components/maintenance/save-repair";
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
@@ -9,7 +10,7 @@ import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
 import type { MaintenanceHome } from "@/lib/maintenance-home";
-import { ageText, blocksRoom, isCritical, isFinished, isSeriousPlace, isUnchecked, isWaiting, nextAction, placeOf, priorityOf, SERIOUS_PLACE, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
+import { blocksRoom, isCritical, isFinished, isSeriousPlace, isUnchecked, isWaiting, nextAction, placeOf, priorityOf, SERIOUS_PLACE, sortRepairs, STATUS_TEXT, stepsDone, type Repair, type RepairAction } from "@/lib/repairs";
 import { guestText, hotelDay } from "@/lib/shift-time";
 import "@/components/manager/staff-inbox.css";
 import "@/components/manager/staff-task-dialog.css";
@@ -21,7 +22,7 @@ import "./maintenance-shift.css";
 
 const DO: Partial<Record<RepairAction, string>> = { assign: "Claim", start: "Start repair", diagnose: "Record the cause", resolve: "Mark fixed", close: "Close order" };
 const SAID: Partial<Record<RepairAction, string>> = { assign: "is yours", start: "repair started", diagnose: "cause saved", resolve: "marked fixed", close: "closed", defer: "put on hold", progress: "update saved", cancel: "repair cancelled", handover: "handed over" };
-const STEPS = ["Claimed", "Started", "Cause found", "Fixed", "Closed"];
+const STEPS = ["Claim", "Start", "Diagnose", "Fix", "Close"];
 const NONE: Repair[] = [];
 const label = (order: Repair, action: RepairAction) => action === "start" && isWaiting(order) ? "Resume" : DO[action]!;
 const repairs = (count: number) => `${count} ${count === 1 ? "repair" : "repairs"}`;
@@ -113,10 +114,18 @@ export default function MaintenanceShift({ actorId, staffName, onOpenRepairs, on
 
     <section className="shift-now" aria-label="Do this now" data-clear={!current || undefined}>
       {current && action ? <div className="shift-now-body" key={current.id}>
-        <div className="shift-plate"><b>{current.room_number ?? <Wrench size={38} aria-hidden />}</b><small>{!current.room_number ? placeOf(current) : here ? `Floor ${here}` : "Room"}</small></div>
-        <div><h2 ref={heading} tabIndex={-1}>{current.issue}</h2><p className="shift-why" data-tone={why(current).tone}>{why(current).text}</p>
-          <p className="shift-sub">{blocksRoom(current) && comes(current) && "Room is blocked until this is fixed. "}{[`${priorityOf(current)[0].toUpperCase()}${priorityOf(current).slice(1)} priority`, current.category?.trim(), ageText(current, now.getTime())].filter(Boolean).join(", ")}</p></div>
-        <ol className="maintenance-steps shift-wide" aria-label="Repair progress">{STEPS.map((name, index) => <li key={name} data-state={index < reached ? "done" : index === reached ? "next" : undefined}><i aria-hidden="true" />{name}{index < reached && <span className="sr-only">, done</span>}</li>)}</ol>
+        <div className="maintenance-lead">
+          <div className="maintenance-tags">
+            <span><Wrench size={14} aria-hidden />{STATUS_TEXT[current.status]}</span>
+            <span data-grade={priorityOf(current)}>{["critical", "urgent", "high"].includes(priorityOf(current)) && <TriangleAlert size={14} aria-hidden />}{priorityOf(current)[0].toUpperCase() + priorityOf(current).slice(1)} priority</span>
+          </div>
+          <h2 ref={heading} tabIndex={-1}>{current.issue}</h2>
+          <p className="maintenance-place"><MapPin size={16} aria-hidden />{placeOf(current)}{here ? ` · Floor ${here}` : ""}</p>
+          <p className="shift-why" data-tone={why(current).tone}>{why(current).text}</p>
+          {blocksRoom(current) && (comes(current) || facts.get(current.id)?.occupied) && <p className="shift-sub">Room blocked until the repair is cleared.</p>}
+        </div>
+        <Equipment equipment={current.equipment} issue={current.issue} category={current.category} className="maintenance-art" />
+        <ol className="maintenance-steps shift-wide" aria-label="Repair progress">{STEPS.map((name, index) => <li key={name} aria-current={index === reached ? "step" : undefined} data-state={index < reached ? "done" : index === reached ? "next" : undefined}><i aria-hidden="true">{index < reached ? <Check size={15} /> : index + 1}</i>{name}{index < reached && <span className="sr-only">, done</span>}</li>)}</ol>
         {current.diagnosis && <p className="maintenance-cause shift-wide"><b>Cause:</b> {current.diagnosis}</p>}
         <div className="shift-acts shift-wide"><button type="button" className="shift-big" disabled={steps.busy} onClick={() => step(current)}>{steps.busy ? "Saving…" : label(current, action)}{action === "close" ? <Check size={20} aria-hidden /> : <ArrowRight size={20} aria-hidden />}</button>
           <button type="button" className="shift-more" onClick={() => setOpenId(current.id)}>{current.status === "in_progress" ? "Details, hold or hand over" : "Details"}</button></div>

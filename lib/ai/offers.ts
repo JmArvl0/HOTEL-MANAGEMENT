@@ -70,12 +70,12 @@ async function draftReport({ userId, role }: AiActor, args: Record<string, unkno
   if (role === "housekeeping") {
     const here = (await listForRole("housekeeping_tasks", role)).filter(task => String(task.room_number ?? "") === room && OPEN_TASKS.includes(String(task.status)));
     const task = here.find(row => row.assigned_user_id === userId) ?? here[0];
-    return task ? { via: "task", id: task.id, room, problem, priority: null } : `There is no open cleaning task for room ${room}. They can tell Front Desk, who can report it.`;
+    return task ? { via: "task", id: task.id, room, problem, priority: null, reporter: role } : `There is no open cleaning task for room ${room}. They can tell Front Desk, who can report it.`;
   }
   if (!supabase) throw new Error("Rooms need the hotel database.");
   const { data, error } = await supabase.from("rooms").select("id").eq("number", room).maybeSingle();
   if (error) throw error;
-  return data ? { via: "room", id: String(data.id), room, problem, priority: null } : `There is no room ${room}. Ask for the right room number.`;
+  return data ? { via: "room", id: String(data.id), room, problem, priority: null, reporter: role } : `There is no room ${room}. Ask for the right room number.`;
 }
 
 /** `onRead` is told which record a graph was drawn from, so the answer names its source like any other. */
