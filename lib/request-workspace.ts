@@ -1,6 +1,5 @@
-import { groupRequestBatches, requestCode, type RequestBatchItem } from "@/lib/request-batches";
+import { filedLine, groupRequestBatches, requestCode, type RequestBatchItem } from "@/lib/request-batches";
 import { dueTime, REQUEST_OVERDUE_MINUTES } from "@/lib/operating-workload";
-import { requestLabel } from "@/lib/request-options";
 import { linkedStock, type RequestableInventoryRow, type RequestableStock } from "./request-stock";
 import type { Role } from "@/lib/types";
 
@@ -44,21 +43,6 @@ export function elapsed(created: string, now: number) {
   return duration ? duration + " ago" : "Just now";
 }
 
-// The portal repeats a shared description on each line. Only its generated
-// first line carries counts. Never infer quantities from a free-text note.
-function filedLine(item: StaffRequest, hasQuantities: boolean) {
-  const raw = item.request.trim();
-  const separator = item.request_type ? raw.indexOf(": ") : -1;
-  const title = separator > 0 ? raw.slice(0, separator) : raw || requestLabel(item.request_type ?? "");
-  const description = separator > 0 ? raw.slice(separator + 2) : "";
-  const [first, ...rest] = description.split("\n");
-  const pairs = first.trim().split(", ").map(part => part.match(/^(Extra towels|Extra pillows) × ([1-9]\d*)$/i));
-  const counted = hasQuantities && pairs.every(Boolean);
-  const quantity = counted
-    ? pairs.find(pair => pair?.[1].toLowerCase() === requestLabel(item.request_type ?? "").toLowerCase())?.[2] : undefined;
-  return { item, title, quantity, note: (counted ? rest.join("\n") : description).trim() };
-}
-
 export function stockIndex(feed: StockFeed | null) {
   return new Map(feed?.inventory.map(item => [item.id, linkedStock(item)]));
 }
@@ -71,8 +55,8 @@ export function requestQueue(requests: StaffRequest[], role: Role, stock: Return
     const first = batch.items[0];
     const code = requestCode(batch);
     const room = first.reservation?.room_number ? `Room ${first.reservation.room_number}` : "Room unassigned";
-    const guest = role === "housekeeping" ? "" : first.reservation?.guest_name || first.guest_id || "Guest";
-    const booking = role === "housekeeping" ? "" : first.reservation?.confirmation_number || first.reservation_id;
+    const guest = departmental ? "" : first.reservation?.guest_name || "Guest";
+    const booking = departmental ? "" : first.reservation?.confirmation_number || first.reservation_id;
     const hasQuantities = batch.items.some(item => item.request_type === "extra_towels" || item.request_type === "extra_pillows");
     const lines = batch.items.map(item => {
       const open = ["pending", "approved"].includes(item.approval_status) && ["open", "in_progress"].includes(item.status);

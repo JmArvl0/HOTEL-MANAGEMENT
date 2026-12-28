@@ -13,7 +13,6 @@ import type { RecordItem } from "@/lib/types";
 afterEach(cleanup);
 
 const noop = () => {};
-const no = () => false;
 
 const invoice = (overrides: Record<string, unknown> = {}): RecordItem =>
   ({
@@ -33,7 +32,7 @@ const all = [
   invoice({ id: "inv-3", guest_name: "Marco Reyes" }),
 ];
 
-function renderBilling(items: RecordItem[], search: string, resource: "invoices" | "reservations" | "inventory" = "invoices", viewReservation = noop, requestApproval = noop) {
+function renderBilling(items: RecordItem[], search: string, resource: "invoices" | "reservations" = "invoices", viewReservation = noop, requestApproval = noop) {
   render(
     <ResourceView
       resource={resource}
@@ -49,9 +48,6 @@ function renderBilling(items: RecordItem[], search: string, resource: "invoices"
       processRefund={noop}
       failRefund={noop}
       requestApproval={requestApproval}
-      escalateGuestRequest={noop}
-      progressGuestRequest={noop}
-      canProgressGuestRequest={no}
       coordinateHousekeeping={noop}
       housekeepingAction={noop}
       createReservation={noop}

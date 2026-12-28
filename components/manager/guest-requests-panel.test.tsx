@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { RequestIntake } from "./guest-request-intake";
 import GuestRequestsPanel from "./guest-requests-panel";
 
 // Render-layer checks for the live queue, detail, stock view, and role actions.
@@ -31,6 +32,22 @@ function mockFetch(requests: unknown[], inventory: unknown[], requestable: unkno
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("reviews a Front Desk request before sending it once to the chosen team", async () => {
+  const success = vi.fn();
+  const send = vi.fn(async () => Response.json({ data: { id: "created" } }));
+  vi.stubGlobal("fetch", send);
+  render(<RequestIntake preset={{ id: "stay", guest_name: "Guest", status: "checked_in" }} onClose={vi.fn()} onSuccess={success} />);
+  const modal = within(await screen.findByRole("dialog"));
+  fireEvent.change(modal.getByRole("combobox"), { target: { value: "housekeeping" } });
+  fireEvent.change(modal.getByRole("textbox"), { target: { value: "Extra towels" } });
+  fireEvent.click(modal.getByRole("button", { name: "Review request" }));
+  expect(send).not.toHaveBeenCalled();
+  fireEvent.click(modal.getByRole("button", { name: "Send to Housekeeping" }));
+  await waitFor(() => expect(success).toHaveBeenCalledWith("housekeeping", "created"));
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).toHaveBeenCalledWith("/api/front-desk/reservations/stay/requests", expect.objectContaining({ method: "POST", body: JSON.stringify({ department: "housekeeping", description: "Extra towels" }) }));
+});
 
 describe("GuestRequestsPanel render layer", () => {
   it("opens requestable stock on demand and keeps Manager read-only", async () => {
@@ -221,11 +238,11 @@ describe("GuestRequestsPanel render layer", () => {
     const filters = screen.getByRole("group", { name: "Filter guest requests" });
     expect(search.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(filters).getByRole("button", { name: /^All/ }).getAttribute("aria-pressed")).toBe("true");
-    expect(within(list).getByRole("button", { name: /Mark Cruz/ })).toBeTruthy();
+    expect(within(list).queryByRole("button", { name: /Mark Cruz/ })).toBeNull();
     expect(within(list).getByRole("button", { name: /Ana Reyes/ })).toBeTruthy();
     expect(within(list).getByRole("button", { name: /Lia Tan/ })).toBeTruthy();
     fireEvent.click(within(filters).getByRole("button", { name: /In service/ }));
-    expect(within(list).getByRole("button", { name: /Ana Reyes/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Room 308" })).toBeTruthy();
     expect(within(list).queryByRole("button", { name: /Mark Cruz/ })).toBeNull();
   });
 
@@ -258,6 +275,7 @@ describe("GuestRequestsPanel render layer", () => {
     fireEvent.click(screen.getByRole("button", { name: /Resolved/ }));
     expect(await screen.findByText("Fulfilled")).toBeTruthy();
     expect(screen.getByText("1 of 1 done")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
     expect(screen.getByText("Extra towels completed")).toBeTruthy();
     expect(screen.queryByText(/restock|out of stock/i)).toBeNull();
   });
@@ -265,6 +283,7 @@ describe("GuestRequestsPanel render layer", () => {
   it("searches the displayed reference and narrows filter counts independently of the summary", async () => {
     mockFetch([submission(), submission({ id: "gr2", batch_id: "b2", approval_status: "approved" })], []);
     render(<GuestRequestsPanel role="front_desk" />);
+    fireEvent.click(await screen.findByRole("button", { name: "History" }));
     const copy = await screen.findByRole("button", { name: /Copy reference HVN-/ });
     const code = copy.getAttribute("aria-label")!.split(" ").pop()!;
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: code.toLowerCase() } });
@@ -304,7 +323,7 @@ describe("GuestRequestsPanel render layer", () => {
     const rows = [submission(), submission({ id: "gr2", request: "Extra pillows" })];
     const fetchMock = mockFetch(rows, []);
     render(<GuestRequestsPanel role="front_desk" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Approve" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Approve together" }));
     const dialog = within(await screen.findByRole("dialog"));
     rows.pop();
     fireEvent(document, new Event("visibilitychange"));
@@ -358,43 +377,38 @@ describe("GuestRequestsPanel render layer", () => {
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith("/api/front-desk/guest-requests/review", { batchId: "b1", decision: "approve" });
   });
-  it("uses one selection for Focus navigation, direct jumps and Inbox pagination", async () => {
+  it("keeps pending order when browsing the shortlist and direct queue", async () => {
     mockFetch(Array.from({ length: 7 }, (_, i) => submission({
       id: "r" + i, batch_id: "b" + i, created_at: new Date(Date.now() - i * 60000).toISOString(),
       reservation: { ...submission().reservation, room_number: String(701 + i) },
     })), []);
     render(<GuestRequestsPanel role="front_desk" />);
     const list = within(await screen.findByRole("navigation", { name: "Request submissions" }));
-    await screen.findByRole("heading", { name: /Room 70/ });
     const first = screen.getByRole("heading", { name: /Room 70/ }).textContent!;
-    const selected = () => list.getByRole("button", { pressed: true }).textContent;
-    expect(selected()).toContain(first);
-    expect(screen.getByRole("button", { name: "Previous request" })).toHaveProperty("disabled", true);
-    fireEvent.click(screen.getByRole("button", { name: "Next request" }));
-    expect(selected()).not.toContain(first);
-    fireEvent.click(screen.getByRole("button", { name: "Previous request" }));
-    expect(selected()).toContain(first);
-    fireEvent.click(screen.getByRole("button", { name: "Next page of submissions" }));
-    expect(list.getAllByRole("button", { pressed: false })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("button", { name: "Next request" }));
-    expect(screen.getByRole("button", { name: "Next request" })).toHaveProperty("disabled", true);
-    fireEvent.click(screen.getByRole("button", { name: "Jump to request" }));
-    fireEvent.click(screen.getAllByRole("option")[0]);
-    expect(selected()).toContain(first);
+    expect(list.getAllByRole("button", { name: /Room 70/ })).toHaveLength(4);
+    fireEvent.click(list.getAllByRole("button", { name: /Room 70/ })[0]);
+    expect(screen.getByRole("heading", { name: /Room 70/ }).textContent).not.toBe(first);
+    expect(list.getAllByRole("button", { name: /Room 70/ })[0].textContent).toContain(first);
+    fireEvent.click(list.getByRole("button", { name: "View all" }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: new RegExp(first) }));
+    expect(screen.getByRole("heading", { name: first })).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Skip/ })).toBeNull();
   });
 
-  it("bounds the Focus menu and crosses a block boundary without losing the queue", async () => {
+  it("paginates the full queue and searches beyond the first page without filtering the main queue", async () => {
     mockFetch(Array.from({ length: 103 }, (_, n) => submission({
       id: "r" + n, batch_id: "batch" + n, reservation: { ...submission().reservation, room_number: String(500 + n) },
     })), []);
     render(<GuestRequestsPanel role="front_desk" />);
-    const jump = await screen.findByRole("button", { name: "Jump to request" });
-    fireEvent.click(jump);
-    expect(screen.getAllByRole("option")).toHaveLength(51);
-    fireEvent.click(screen.getByRole("option", { name: /Go to 51/ }));
-    expect(jump.textContent).toContain("51 of 103");
-    fireEvent.click(screen.getByRole("button", { name: "Previous request" }));
-    expect(jump.textContent).toContain("50 of 103");
+    fireEvent.click(await screen.findByRole("button", { name: /Queue · 103/ }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getAllByRole("button", { name: /Room [56]/ })).toHaveLength(8);
+    fireEvent.click(dialog.getByRole("button", { name: "Next page of submissions" }));
+    fireEvent.change(dialog.getByRole("searchbox"), { target: { value: "602" } });
+    fireEvent.click(dialog.getByRole("button", { name: /Room 602/ }));
+    expect(screen.getByRole("heading", { name: "Room 602" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^All/ }).textContent).toBe("All103");
   });
 

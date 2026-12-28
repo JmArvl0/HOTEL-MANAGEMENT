@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { QuantityStepper } from "@/components/manager/quantity-stepper";
-import { SupplyIcon } from "@/components/manager/supply-icon";
+import { ServiceArt } from "@/components/shared/service-art";
 import type { StockChange } from "@/components/manager/use-stock-movement";
 import { userMessage } from "@/lib/errors";
 import { amount, parseQuantity, plural, signed, type Supply } from "@/lib/supplies";
@@ -68,18 +68,18 @@ export function SupplyCount({ items, draft, onChange, onLeave, onDone, save, rel
   const badReason = draft.reason.trim().length < 3, badPlace = !draft.place.trim();
 
   return <>
-    <section className="gv-hero hp-count-hero" aria-label="Count progress"><div><p className="gv-total">{done}<span>of {shelf.length} counted</span></p>
-      <button className="si-button" onClick={onLeave} disabled={busy}>Back to supplies</button></div>
-      <div className="hp-progress" aria-hidden="true">{shelf.map((row, index) => { const state = read(row); return <i key={row.id} data-state={index === at ? "here" : state ? state.gap ? "diff" : "same" : undefined} />; })}</div></section>
+    <section className="hp-count-hero" aria-label="Count progress"><div><p className="hp-total">{done}<span>of {shelf.length} counted</span></p>
+      <button className="si-button" onClick={onLeave} disabled={busy}>{done ? "Pause count" : "Back to supplies"}</button></div>
+      <div className="hp-progress" aria-hidden="true"><i style={{ width: shelf.length ? `${done / shelf.length * 100}%` : "0" }} /></div></section>
     <div className="hp-count">
       {item ? <section className="si-box hp-card" aria-label="Count this supply">
-        <span className="gv-chip" data-tone="blue"><SupplyIcon item={item} size={26} /></span>
+        <span className="hp-art"><ServiceArt kind={item.name} fallback="package" /></span>
         <h2 ref={heading} tabIndex={-1}>{item.name}</h2>
-        <p className="hp-ask">The system says {amount(entry?.quantity ?? item.quantity)} {item.unit}. How many are on the shelf?</p>
+        <p className="hp-ask">{amount(entry?.quantity ?? item.quantity)} {item.unit} recorded · Enter actual quantity</p>
         {result?.moved ? <div className="hp-moved" role="alert"><strong>The balance changed after you counted</strong><p>It is now {amount(item.quantity)} {item.unit}. Count it again so the correction is right.</p>
           <button className="si-button" onClick={() => again(item)}>Count again</button></div>
           : <QuantityStepper label="Counted" value={entry?.value ?? ""} from={item.quantity} onChange={value => type(item, value)} onEnter={() => { if (result) go(at + 1); }} describedBy="hp-gap" invalid={!!entry && !result} />}
-        <p id="hp-gap" className="hp-gap" aria-live="polite">{!entry ? "Type what you see" : !result ? "Use a number with up to 2 decimals" : result.gap ? `${signed(result.gap)} compared with the system` : "Matches the system"}</p>
+        <p id="hp-gap" className="hp-gap" aria-live="polite">{!entry ? "" : !result ? "Use a number with up to 2 decimals" : result.gap ? `${signed(result.gap)} compared with the system` : "Matches the system"}</p>
         <div className="hp-steps"><button className="si-button primary" disabled={!result} onClick={() => go(at + 1)}>Next supply</button>
           {!entry && <button className="si-button" onClick={() => same(item)}>Same, {amount(item.quantity)}</button>}
           {!result && <button className="si-button" onClick={() => go(at + 1)}>Skip</button>}</div>

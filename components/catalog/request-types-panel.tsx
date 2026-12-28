@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowDownWideNarrow, ArrowRight, ArrowUp, Baby, Bed, CalendarPlus, Check, ChevronRight, Clock, ConciergeBell, DoorOpen,
-  Droplets, GripVertical, Layers, Package, Plus, RefreshCw, Brush, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowDownWideNarrow, ArrowRight, ArrowUp, Check, ChevronRight, ConciergeBell,
+  GripVertical, Package, Plus, RefreshCw, Brush, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { ServiceArt } from "@/components/shared/service-art";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
 import { ModalRows } from "@/components/ui/modal-parts";
@@ -21,8 +22,6 @@ import "./haven-services.css";
 const url = "/api/catalog/request-types";
 const departmentIcons: Record<ServiceDepartment, LucideIcon> = { housekeeping: Brush, front_desk: ConciergeBell, maintenance: Wrench };
 const departmentKeys = Object.keys(serviceDepartments) as ServiceDepartment[];
-const serviceIcons: Record<string, LucideIcon> = { extra_towels: Layers, extra_pillows: Bed, toiletries: Droplets, baby_crib: Baby,
-  room_change: DoorOpen, stay_extension: CalendarPlus, late_check_out: Clock };
 const views = ["Services", "Guest view"];
 const undoToast = "haven-services-undo";
 const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
@@ -76,8 +75,7 @@ export default function RequestTypesPanel() {
   const { push, dismiss } = feedback;
   useEffect(() => { if (undoable && draft !== undoable) dismiss(undoToast); }, [draft, undoable, dismiss]);
 
-  const title = <div><small>Guest services</small><h1>Haven Services</h1>
-    <p className="gv-muted">{base ? "What guests can ask for, and who handles it" : records.failed ? "The last check did not finish" : "Loading services…"}</p></div>;
+  const title = <h1>Request types</h1>;
   if (!base) return <section className="si-workspace gv hs" aria-label="Haven Services"><header className="si-title">{title}</header>
     {records.failed ? <div className="si-box si-empty" role="alert"><h3>Services could not be loaded</h3>
       <p>Guests still see the last published list. Nothing was changed.</p>
@@ -88,7 +86,6 @@ export default function RequestTypesPanel() {
   const live = draft.filter(row => row.active);
   const source = (id: string) => saved.find(row => row.id === id);
   const askedOf = (row: ServiceDraft) => isNewService(row.id) ? 0 : source(row.id)?.asked ?? null;
-  const iconOf = (row: ServiceDraft) => serviceIcons[source(row.id)?.value ?? ""] ?? departmentIcons[row.department];
   const atBooking = (row: ServiceDraft) => row.active && row.pre_arrival_requestable && !!row.inventory_item_id;
   const inStock = (row: ServiceDraft) => (stockItem(row.inventory_item_id)?.quantity ?? 0) > 0;
   const isOut = (row: ServiceDraft) => atBooking(row) && !!base.stock && !inStock(row);
@@ -186,13 +183,13 @@ export default function RequestTypesPanel() {
     onDragEnd: () => { setHeld(""); setOver(""); },
   } : {};
   const line = (row: ServiceDraft) => {
-    const Icon = iconOf(row), position = live.indexOf(row) + 1, asked = askedOf(row);
+    const position = live.indexOf(row) + 1, asked = askedOf(row);
     const edge = over !== row.id ? undefined : draft.findIndex(item => item.id === held) > draft.indexOf(row) ? "above" : "below";
     return <li key={row.id} className="hs-row" data-hidden={!row.active || undefined} data-held={held === row.id || undefined} data-drop={edge} {...drag(row)}>
       <span className="hs-grip" aria-hidden="true">{canDrag && row.active && <GripVertical size={16} />}</span>
       <button onClick={() => open(row.id)}>
         <span className="hs-place">{position > 0 && <><span className="sr-only">Place </span>{position}</>}</span>
-        <span className="gv-chip" data-tone={row.active ? "blue" : undefined}><Icon size={21} aria-hidden /></span>
+        <span className="hs-art"><ServiceArt kind={source(row.id)?.value || row.label} /></span>
         <span className="gv-name"><strong>{nameOf(row)}</strong><small>{serviceDepartments[row.department]}</small></span>
         <span className="hs-offer" data-out={isOut(row) || undefined}>{isOut(row) && <Package size={16} aria-hidden />}{offered(row)}</span>
         <span className="hs-asked">{asked === null ? <small>Not counted</small> : <><b>{asked}</b><small> asked<span className="sr-only"> in 30 days</span></small>
@@ -206,9 +203,8 @@ export default function RequestTypesPanel() {
   const services = <>
     {cleared && <div className="si-box hs-cleared" role="status"><p><strong>Your unpublished changes were cleared</strong> Someone else changed this list while you were away.</p>
       <button className="si-button" onClick={() => setCleared(false)}>Got it</button></div>}
-    <section className="gv-hero hs-hero" aria-labelledby="hs-now"><div><h2 id="hs-now">Offered now</h2>
-      <p className="gv-total">{live.length}<span>{live.length === 1 ? "service" : "services"} during a stay</span></p></div>
-      <dl><div><dt>At booking</dt><dd>{base.stock ? booking.length + base.alwaysAtBooking.length : "Not checked"}</dd></div>
+    <section className="hs-hero" aria-label="Offered now">
+      <dl><div><dt>During a stay</dt><dd>{live.length}</dd></div><div><dt>At booking</dt><dd>{base.stock ? booking.length + base.alwaysAtBooking.length : "Not checked"}</dd></div>
         <div><dt>Hidden</dt><dd>{draft.length - live.length}</dd></div></dl></section>
     {alerts.length > 0 && <section className="hs-alerts" aria-label="Review first">{alerts.slice(0, 4).map(({ row, tone, icon: Icon, title: name, hint }) =>
       <button key={tone + row.id} className="si-box" onClick={() => open(row.id)}><span className="gv-chip" data-tone={tone}><Icon size={19} aria-hidden /></span>
@@ -218,7 +214,7 @@ export default function RequestTypesPanel() {
       <button key={key} aria-pressed={show === key} onClick={() => setShow(key)}>{!key ? "All" : key === "hidden" ? "Hidden" : serviceDepartments[key]}<b>{count(key)}</b></button>)}</div>
       <HavenSearchInput value={search} onValueChange={setSearch} label="Find a service" placeholder="Find a service" /></div>
     <section className="si-box hs-list" aria-labelledby="hs-order"><header><div><h2 id="hs-order" ref={heading} tabIndex={-1}>Guest order</h2>
-      <p className="gv-muted">Guests see the services from top to bottom</p></div>
+      </div>
       {canCount && live.length > 1 && <button className="si-button" disabled={inAskedOrder} onClick={() => step([...mostAsked, ...draft.filter(row => !row.active)], "Most asked first. Not published yet.")}>
         {inAskedOrder ? <Check size={16} aria-hidden /> : <ArrowDownWideNarrow size={16} aria-hidden />}{inAskedOrder ? "Most asked first" : "Put most asked first"}</button>}</header>
       {visible.length > 0 && <div className="hs-cols" aria-hidden="true"><span>Service</span><span>Offered</span><span>Asked in 30 days</span></div>}
@@ -229,7 +225,7 @@ export default function RequestTypesPanel() {
     </section></>;
 
   const phone = (name: string, note: string, prompt: string, rows: string[]) => <section aria-label={name}><header><h2>{name}</h2><p className="gv-muted">{note}</p></header>
-    <div className="hs-phone"><strong>{prompt}</strong><ul>{rows.map((label, index) => <li key={index}><i aria-hidden="true" />{label}</li>)}</ul></div></section>;
+    <div className="hs-phone"><strong>{prompt}</strong><ul>{rows.map((label, index) => <li key={index}><ServiceArt kind={label} />{label}</li>)}</ul></div></section>;
   const guest = <div className="hs-guest">
     {phone("During a stay", `${plural(live.length, "service")} in the Requests page`, "Make a request", live.map(nameOf))}
     {phone("At booking", base.stock ? `${plural(booking.length, "item")} in stock, plus ${base.alwaysAtBooking.length} always offered` : "Stock was not checked, so linked items are not shown",
@@ -249,9 +245,9 @@ export default function RequestTypesPanel() {
     <ToastStack controller={feedback} />
 
     {service && <Modal isOpen onClose={closeEdit} title={nameOf(service)} description={offered(service)} className="staff-task-dialog ax-dialog hs-dialog"
-      aside={<><h3>What guests see</h3><p className="modal-aside-value modal-aside-name">{nameOf(service)}</p>
+      aside={<><ServiceArt kind={source(service.id)?.value || service.label} className="hs-dialog-art" /><h3>Guest availability</h3>
         <ModalRows rows={[["During a stay", service.active ? "Shown" : "Hidden"], ["At booking", !atBooking(service) ? "Not shown" : isOut(service) ? "No stock" : "Shown"], ["Handled by", serviceDepartments[service.department]], linked && ["In stock", String(linked.quantity)]]} />
-        <p>Guests see changes after you publish.</p></>}
+</>}
       initialFocusRef={problem || isNewService(service.id) ? nameField : undefined} footer={<div className="staff-task-actions"><button className="btn btn-accent" onClick={closeEdit}>Done</button></div>}>
       <div className="hs-form">
         {isOut(service) && <p className="hs-note"><strong>{linked ? `${linked.name}: 0 in stock.` : "The linked stock item was not found."}</strong> {linked ? "It returns to booking by itself after stock is added." : "Choose another item below."}</p>}

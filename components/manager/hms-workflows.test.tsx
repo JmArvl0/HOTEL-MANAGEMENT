@@ -30,7 +30,7 @@ describe("HMS workflow forms", () => {
   vi.stubGlobal("fetch", vi.fn(async () => response({ data })));
   render(<SuppliesPanel role="manager" />);
   fireEvent.click(await screen.findByRole("button", { name: /Hand towels/ }));
-  expect(screen.getByText("Housekeeping and Maintenance record use and counts.")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: /Hand towels/ }).textContent).toContain("Minimum");
   expect(screen.queryByRole("button", { name: /Record use|Save count|Start a count/ })).toBeNull();
  });
  it("starts physical cash count blank and requires a variance explanation", async () => {

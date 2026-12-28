@@ -67,25 +67,24 @@
 .customer-shell .booking-reference button:hover { background: var(--cp-panel-2); }
 .customer-shell .reservation-card-copy .booking-reference > span { flex-basis: 100%; }
 .customer-shell .customer-reservation-card .reservation-card-facts { gap: 10px 18px; line-height: 1.6; }
-.customer-shell :is(.customer-transportation-page, .customer-requests-page) :is(.ctr-request-invitation, .cgr-request-invitation) {
+.customer-shell .customer-transportation-page .ctr-request-invitation {
   padding: clamp(18px, 2.5vw, 32px);
   border: 1px solid var(--cp-line);
   border-radius: var(--cp-card-radius);
   background: linear-gradient(115deg, var(--cp-panel), var(--cp-panel-2));
   color: var(--cp-text);
 }
-.customer-shell :is(.ctr-request-invitation, .cgr-request-invitation) h2 {
+.customer-shell .ctr-request-invitation h2 {
   font: 500 clamp(21px, 2vw, 28px)/1.25 var(--font-display);
   color: var(--cp-text);
 }
-.customer-shell :is(.ctr-request-invitation, .cgr-request-invitation) p,
-.customer-shell .ctr-card .ctr-card-meta,
-.customer-shell .cgr-batch .cgr-batch-submitted {
+.customer-shell .ctr-request-invitation p,
+.customer-shell .ctr-card .ctr-card-meta {
   color: var(--cp-muted);
   font-size: 14px;
   line-height: 1.55;
 }
-.customer-shell :is(.ctr-card, .cgr-batch) {
+.customer-shell .ctr-card {
   background: var(--cp-panel);
   border: 1px solid var(--cp-line);
   border-radius: var(--cp-card-radius);

@@ -2233,15 +2233,17 @@ use the respective guest or staff workflow endpoints.
 In Bookings, a full reference (`HVN-…`) is searched in the full history whatever dates are selected. Any other
 search that finds nothing in the selected dates offers "Search full history".
 
-The staff Guest Requests header shows the accessible submission total. Three
-read-only KPIs cover review waits, open service issues and resolved outcomes.
-Housekeeping sees its approved work grouped by readiness, progress and resolution.
-The queue starts at All. Search (including the displayed request code), team,
-priority and attention filters narrow the queue counts independently of the KPIs.
-The desktop Inbox shows five submissions per page beside the selected detail.
-Mobile Focus offers a direct selection, Previous, Next and an upcoming preview.
-Both use the same selection and page scroll. Stock appears inline per service
-and the full list opens on demand at every width.
+Guest Requests opens in **Next up**. Front Desk handles intake and review, Housekeeping
+sees approved work in its lane and Manager has a read-only queue with links to related
+workspaces. The selected submission leads with the room, service, wait, receiving team,
+stock blockers and allowed next step. Opening a different submission leaves the order
+intact. A searchable queue works at every width. Team, priority and attention filters
+narrow the list independently of the collapsible shift summary. Owner oversight groups
+matching lines in a submission and keeps its limited read-only data.
+Front Desk can start a request from the queue or the reservation. Both use the existing
+reservation workflow. Guests review their selection before submitting. My requests
+shows active requests first, with progress, individual outcomes, eligible withdrawals
+and linked repairs in the detail.
 The staff view displays the portal's towel and pillow quantities and shared guest
 instructions. These quantities are informational. The saved inventory link and
 fulfillment transaction still govern consumption. Withdrawn items remain visible
@@ -3638,8 +3640,12 @@ Migration `20261104030000` restores the partial receipt and replay behavior over
 matching PO schema and remains pending a coordinated release. See
 `docs/qa/enterprise-architecture-acceptance-2026-11-04.md` for local verification.
 
-**UI (Haven Supplies, 3K).** The Inventory section renders `components/manager/supplies-panel.tsx`
-(rules in `lib/supplies.ts`). Supplies closest to running out come first, each with a minimum mark,
+**Hotel Supplies.** Stock opens in Shelves, grouped by category. Logbook shows a compact
+inventory list. The switch keeps the current search and filters. Both layouts open the
+same item detail. Activity shows movements. Owner oversight offers both layouts for its
+existing read-only list of supplies at or below the reorder point.
+The staff Inventory section renders `components/manager/supplies-panel.tsx`
+(rules in `lib/supplies.ts`). Supplies are ranked by need within each shelf. Details show the minimum,
 an expected number of days and any approved delivery still to arrive. Days use the existing three-day
 forecast from `GET /api/analytics/insights`; missing history, a failed estimate or an unread delivery
 list is named as such and never shown as zero or "no delivery". Housekeeping and Maintenance record

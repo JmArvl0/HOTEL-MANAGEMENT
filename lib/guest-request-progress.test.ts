@@ -73,14 +73,16 @@ describe("guest request fulfillment presentation", () => {
     expect(detail).toContain("item.department === role");
     // Fulfillment is derived per batch from child statuses — nothing stored.
     expect(workspace).toContain("done === approved.length");
-    expect(detail).toContain("Fulfilled");
+    expect(readFileSync("components/manager/guest-request-queue.tsx", "utf8")).toContain("Fulfilled");
     expect(panel + workspace + detail).not.toContain("fulfillment_status");
   });
-  it("wires Start/Complete into the maintenance table without a second surface", () => {
-    expect(dashboard).toContain("progressGuestRequest");
-    expect(dashboard).toContain("canProgressGuestRequest");
-    expect(dashboard).toContain('progressGuestRequest(item,"start")');
-    expect(dashboard).toContain('progressGuestRequest(item,"complete")');
+  it("keeps the approved work actions on the shared detail, without a legacy second surface", () => {
+    const detail = readFileSync("components/manager/guest-request-detail.tsx", "utf8");
+    expect(detail).toContain('progress(item, "start")');
+    expect(detail).toContain('progress(item, "complete")');
+    expect(detail).toContain('open && routed && item.department === role');
+    expect(dashboard).not.toContain("canProgressGuestRequest");
+    expect(dashboard).toContain("<GuestRequestsPanel");
   });
   it("drops completed items from the workload badge by construction", () => {
     const badge = metrics.slice(metrics.indexOf("const departmentRequests"), metrics.indexOf("const transportationRequested"));

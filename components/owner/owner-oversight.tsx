@@ -13,6 +13,9 @@ import { hotelDate, pesos } from "./executive-display";
 import { OwnerCareDetail, OwnerRoomCare } from "./owner-room-care";
 import { Equipment } from "@/components/maintenance/equipment";
 import { OwnerRepairs } from "./owner-repairs";
+import type { SupplyView } from "@/components/manager/supply-view-switch";
+import { ServiceArt } from "@/components/shared/service-art";
+import { OwnerRequests, OwnerStock } from "./owner-services";
 import "./owner-oversight.css";
 
 const icons = { frontDesk: BedDouble, housekeeping: Brush, maintenance: Wrench, requests: Bell, stock: Boxes };
@@ -29,7 +32,14 @@ type Props = {
 };
 const options = (labels: Record<string, string>) => Object.entries(labels).map(([value, label]) => ({ value, label }));
 const readable = (s: string) => s.replaceAll("_", " ");
-const priority = (row: ReviewItem) => row.critical ? 0 : row.blocked ? 1 : row.overdue ? 2 : row.attention ? 3 : 4;
+const priority = (row: ReviewItem) => {
+  const request = row.queue === "requests";
+  if (row.critical || (request && ["critical", "urgent"].includes(row.priority ?? ""))) return 0;
+  if (row.blocked) return 1;
+  if (row.overdue) return 2;
+  if ((request && row.priority === "high") || (row.stock && row.stock.quantity <= 0)) return 3;
+  return row.attention ? 4 : 5;
+};
 const severity = (row: ReviewItem) => row.critical ? "Critical" : row.overdue ? "Overdue" : row.attention && !row.blocked ? "Review" : "";
 const countLabel = (n: number, noun: string) => n + " " + noun + (n === 1 ? "" : "s");
 const deptKeys = Object.keys(departments) as Department[];
@@ -98,7 +108,8 @@ function ReviewLine({ row, format }: { row: ReviewItem; format: Intl.DateTimeFor
   </div>;
 }
 
-function RiskExplorer({ rows, scope, linked, format, reset, repairs, repairView, setRepairView }: {
+function RiskExplorer({ rows, scope, linked, format, reset, repairs, repairView, setRepairView, service, stock, stockView, setStockView }: {
+  service: boolean; stock: boolean; stockView: SupplyView; setStockView: (value: SupplyView) => void;
   repairs: boolean; repairView: number; setRepairView: (value: number) => void;
   rows: ReviewItem[]; scope: Scope; linked: Map<string, ReviewItem[]>; format: Intl.DateTimeFormat; reset: () => void;
 }) {
@@ -110,7 +121,9 @@ function RiskExplorer({ rows, scope, linked, format, reset, repairs, repairView,
     {!rows.length && <div className="ho-empty"><strong>No matching records</strong>
       <small>Nothing matches this view at the last update.</small>
       <button className="si-button" onClick={reset}>Show all records</button></div>}
-    {repairs ? <OwnerRepairs rows={rows} linked={linked} format={format} review={setId} view={repairView} onChange={setRepairView} /> : page.rows.map(row => {
+    {service ? <OwnerRequests rows={rows} review={setId} format={format} />
+      : stock ? <OwnerStock rows={rows} review={setId} view={stockView} change={setStockView} />
+      : repairs ? <OwnerRepairs rows={rows} linked={linked} format={format} review={setId} view={repairView} onChange={setRepairView} /> : page.rows.map(row => {
       const Icon = row.blocked ? DoorClosed : icons[row.department];
       const related = row.queue === "rooms" && row.roomId && linked.get(row.roomId);
       const connections = related ? related.filter(item => item.queue !== "rooms") : [];
@@ -127,11 +140,14 @@ function RiskExplorer({ rows, scope, linked, format, reset, repairs, repairView,
         </button>
       </article>;
     })}
-    {!repairs && page.pageCount > 1 && <TablePagination {...page} noun="records" onPageChange={page.setPage} />}
+    {!repairs && !stock && !service && page.pageCount > 1 && <TablePagination {...page} noun="records" onPageChange={page.setPage} />}
     {selected && <Modal isOpen className="desk-sheet ho-dialog" onClose={() => setId("")}
       title={selected.room ? "Room " + selected.room : departments[selected.department]} description={scopes[scope] + " · Read-only"}>
       {selected.queue === "housekeeping" ? <OwnerCareDetail row={selected} linked={linked} format={format} /> : <div className="ho-details">
         {selected.queue === "maintenance" && <Equipment issue={selected.title} className="ho-repair-art" />}
+        {(selected.queue === "requests" || selected.queue === "stock") &&
+          <ServiceArt kind={selected.title} fallback={selected.queue === "stock" ? "package" : "bell"} className="ho-repair-art" />}
+        {selected.pendingReview && <strong>Awaiting Front Desk review</strong>}
         <ReviewLine row={selected} format={format} />
         {group?.some(item => item.blocked) && <strong>Unavailable for assignment</strong>}
         {group && group.length > 1 && <><h3>Linked to this room</h3>
@@ -150,6 +166,7 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
   const [urgency, setUrgency] = useState("");
   const [filters, showFilters] = useState(false);
   const [sort, setSort] = useState("priority");
+  const [stockView, setStockView] = useState<SupplyView>("Shelves");
   const [repairView, setRepairView] = useState(0);
   const mobile = useCarePhone();
   const [selectedLayout, setCareView] = useState<CareView | null>(null);
@@ -189,6 +206,8 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
       return sort === "recent" ? b.time - a.time : a.time - b.time;
     }).map(item => item.row);
   }, [base, status, search, urgency, sort, linked, scope]);
+  const service = department === "requests" && rows.length > 0 && rows.every(row => row.queue === "requests");
+  const stock = department === "stock" && rows.length > 0 && rows.every(row => row.queue === "stock");
   const repairs = (scope === "critical" || department === "maintenance") && rows.length > 0 && rows.every(row => row.queue === "maintenance");
   function choose(next: Scope, dept = "") {
     showFilters(false);
@@ -210,7 +229,7 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
       { label: "Overdue room care", value: m.overdueHousekeeping, hint: "Past turnover deadline", icon: Clock3, queue: "overdue", tone: "today" },
       { label: "Critical repairs", value: m.criticalMaintenance, hint: "Critical or urgent orders", icon: Wrench, queue: "critical", tone: "danger" },
     ]} />}
-    <div className={matrix ? care || repairs ? "ho-grid ho-care-grid" : "ho-grid" : undefined}>
+    <div className={matrix ? care || repairs || service || stock ? "ho-grid ho-care-grid" : "ho-grid" : undefined}>
       {matrix && <DepartmentMatrix items={items} selected={department} choose={key => choose("all", key)} />}
       <section className="si-box">
         <div className="si-heading">
@@ -240,7 +259,8 @@ export function OwnerOversight({ data, start, mode, refresh, busy, error, open }
           </div>}
         </div>
         {care && rows.length ? <OwnerRoomCare view={careView} rows={rows} linked={linked} format={format} today={data.today} />
-          : <RiskExplorer repairs={repairs} repairView={repairView} setRepairView={setRepairView} key={JSON.stringify([scope, department, search, status, urgency, sort])} rows={rows} scope={scope} linked={linked} format={format} reset={() => choose("all", matrix ? department : "")} />}
+          : <RiskExplorer service={service} stock={stock} stockView={stockView} setStockView={setStockView}
+              repairs={repairs} repairView={repairView} setRepairView={setRepairView} key={JSON.stringify([scope, department, search, status, urgency, sort])} rows={rows} scope={scope} linked={linked} format={format} reset={() => choose("all", matrix ? department : "")} />}
       </section>
     </div>
     {matrix && <section className="si-box ho-governance">

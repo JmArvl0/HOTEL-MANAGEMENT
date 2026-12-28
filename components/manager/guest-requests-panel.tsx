@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Boxes, ChevronLeft, ChevronRight, Inbox, RefreshCw, SlidersHorizontal } from "lucide-react";
+import { ArrowUpRight, BookOpen, Boxes, ChevronDown, ClipboardList, Inbox, Plus, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useActionDialogs } from "@/components/ui/action-dialogs";
 import { HavenFilterBadges, HavenSearchInput, HavenSkeletonList } from "@/components/ui/haven-data-controls";
 import { HavenSelect } from "@/components/ui/haven-select";
-import { TablePagination, paginateTableRows } from "@/components/ui/table-pagination";
+import { ServiceArt } from "@/components/shared/service-art";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { askRepairNote } from "@/components/maintenance/repair-note";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
@@ -20,11 +20,11 @@ import { DeskSheet } from "@/components/front-desk/desk-finance";
 import { RequestSummary } from "./guest-request-summary";
 import styles from "./staff-booking-dialog.module.css";
 import { RequestDecision, type Escalation, type RequestTask } from "./guest-request-decision";
-import { RequestDetail, RequestSignals } from "./guest-request-detail";
+import { RequestDetail } from "./guest-request-detail";
+import { RequestRow, RequestQueue } from "./guest-request-queue";
+import { RequestIntake } from "./guest-request-intake";
 import "./guest-requests.css";
 
-const pageSize = 5;
-const jumpSize = 50;
 const queues: Queue[] = ["all", "review", "service", "done"];
 const alerts = [
   { value: "", label: "All conditions" },
@@ -51,20 +51,21 @@ function stockAttention(data: StockFeed | null) {
   return data?.requestable.filter(item => item.state !== "in_stock").length ?? 0;
 }
 
-function StockPanel({ data, error, retry, onClose }: { data: StockFeed | null; error: string; retry: () => void; onClose: () => void }) {
+function StockPanel({ data, error, retry, onClose, onSupplies }: { onSupplies?: () => void; data: StockFeed | null; error: string; retry: () => void; onClose: () => void }) {
   const items = data?.requestable ?? [];
   const attention = stockAttention(data);
   const description = error || !data ? undefined : attention
     ? attention + (attention === 1 ? " item needs attention" : " items need attention") : items.length + " linked items";
   return <DeskSheet title="Requestable stock" description={description} busy={false} onClose={onClose}
-    className={styles.dialog + " " + styles.editor}
-    footer={<div className={styles.footer}><small>Stock is deducted on completion.</small>
+    className={styles.dialog + " " + styles.editor + " rq-sheet"}
+    footer={<div className={styles.footer}>{onSupplies ? <button type="button" className={styles.back} onClick={onSupplies}>Hotel supplies ↗</button> : <small>Stock is deducted on completion.</small>}
       <button type="button" className="btn desk-primary" onClick={onClose}>Done</button></div>}>
     <div className={styles.form + " rq-stock"}>
       {error ? <div className="rq-empty" role="alert"><strong>Stock unavailable</strong>{error}
         <button className="btn" type="button" onClick={retry}>Retry stock</button></div>
         : !data ? <HavenSkeletonList /> : !items.length ? <div className="rq-empty">No active request types linked to inventory.</div>
         : items.map(stock => <article key={stock.requestType} className="rq-supply">
+          <ServiceArt kind={stock.label} />
           <div>
             <strong>{stock.label}</strong>
             <small>{stock.inventoryName ?? "Inventory link unavailable"} · Reorder at {stock.reorderPoint ?? "—"}</small>
@@ -78,10 +79,15 @@ function StockPanel({ data, error, retry, onClose }: { data: StockFeed | null; e
   </DeskSheet>;
 }
 
-export default function GuestRequestsPanel({ role, onEscalate }: {
+export default function GuestRequestsPanel({ role, onEscalate, onTypes, onSupplies, onApprovals, initialSearch }: {
+  onTypes?: () => void;
+  onSupplies?: (inventoryItemId?: string) => void;
+  onApprovals?: () => void;
+  initialSearch?: string;
   role: Role;
   onEscalate?: (request: StaffRequest, draft: Escalation) => void | Promise<void>;
 }) {
+  const openSupplies = role === "manager" || role === "housekeeping" ? onSupplies : undefined;
   const showInventory = canAccess(role, "guest_requests") && canAccess(role, "inventory");
   const feed = useHotelResource<StaffRequest[]>("/api/resources/guest_requests");
   const stock = useHotelResource<StockFeed>(showInventory ? "/api/staff/guest-request-stock" : null);
@@ -91,13 +97,15 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
   useVisibleRefresh(refresh);
 
   const [queue, setQueue] = useState<Queue>("all");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch ?? "");
   const [priority, setPriority] = useState("");
   const [condition, setCondition] = useState<AlertFilter>("");
   const [department, setDepartment] = useState("");
   const [filters, setFilters] = useState(false);
   const [stockOpen, setStockOpen] = useState(false);
-  const [selectedId, setSelectedId] = useState("");
+  const [selection, setSelection] = useState<string | { reviewed: string }>("");
+  const [intake, setIntake] = useState(false);
+  const [picker, setPicker] = useState(false);
   const [task, setTask] = useState<RequestTask | null>(null);
   const [saving, setSaving] = useState("");
   const working = useRef(false);
@@ -117,32 +125,19 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
   }, [rows, search, priority, department, condition]);
   const results = useMemo(() => queueCounts(matching), [matching]);
   const visible = useMemo(() => matching.filter(row => queue === "all" || row.queue === queue), [matching, queue]);
-  // A single key anchors both layouts. Derive the page so a refresh that
-  // reorders the queue cannot put the selected submission on another page.
-  const index = Math.max(0, visible.findIndex(row => row.key === selectedId));
-  const current = visible[index];
-  const next = visible[index + 1];
-  const page = paginateTableRows(visible, Math.floor(index / pageSize) + 1, pageSize);
-  if (!task && current && current.key !== selectedId) setSelectedId(current.key);
-  // Limit listbox work for long histories. Search and Previous/Next still span the full result.
-  const start = Math.floor(index / jumpSize) * jumpSize;
-  const options = useMemo(() => {
-    const end = start + jumpSize;
-    const choices = visible.slice(start, end).map((row, i) => ({
-      value: row.key,
-      label: `${start + i + 1} of ${visible.length} · ${row.room} · ${row.guest || row.preview}`,
-    }));
-    if (start) choices.unshift({ value: visible[start - 1].key, label: `Earlier requests · Go to ${start}` });
-    if (visible[end]) choices.push({ value: visible[end].key, label: `More requests · Go to ${end + 1}` });
-    return choices;
-  }, [visible, start]);
+  // A confirmed review advances after refresh. Browsing never changes queue order.
+  const selectedId = typeof selection === "string" ? selection :
+    visible.find(row => row.approval === "pending" && row.pending.length)?.key ?? selection.reviewed;
+  const current = visible.find(row => row.key === selectedId) ?? visible[0];
+  if (!task && selection && selection !== current?.key) setSelection(current?.key ?? "");
+  const others = visible.filter(row => row !== current).slice(0, 4);
   const advanced = Boolean(priority || department || condition);
   const filtered = Boolean(search || advanced || queue !== "all");
   const loading = !feed.data && feed.loading;
   const attention = stockAttention(stock.data);
 
   function resetSelection() {
-    setSelectedId("");
+    setSelection("");
   }
   function clear() {
     setQueue("all");
@@ -152,11 +147,10 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
     setCondition("");
     resetSelection();
   }
-  function step(offset: number, fromFooter = false) {
-    const target = visible[index + offset];
-    if (!target) return;
-    setSelectedId(target.key);
-    if (fromFooter) requestAnimationFrame(() => {
+  function openRequest(key: string) {
+    setPicker(false);
+    setSelection(key);
+    requestAnimationFrame(() => {
       host.current?.scrollIntoView?.({ block: "start" });
       host.current?.querySelector("h2")?.focus({ preventScroll: true });
     });
@@ -181,13 +175,9 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
     } finally {
       await refresh();
     }
-    // Switch lanes only after the reviewed submission arrives in that lane.
-    // Otherwise desktop auto-selection can grab an unrelated open request.
     if (task.action !== "escalate") {
       const approved = task.action === "approve";
-      setCondition("");
-      setQueue(approved ? "service" : "done");
-      setSelectedId(task.batch.key);
+      setSelection({ reviewed: task.batch.key });
       success(approved ? "Submission approved." : "Submission declined.");
     }
   }
@@ -213,18 +203,19 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
   return <div className="rq-workspace si-large">
     <header className="rq-head">
       <h1>Guest Requests</h1>
-      {feed.data && <span className="rq-total">{rows.length} {rows.length === 1 ? "submission" : "submissions"}</span>}
-      {role === "manager" && <span>View only</span>}
+      {role === "manager" && <span className="rq-readonly">View only</span>}
       <div className="rq-tools">
-        {feed.updatedAt && <small>Updated {clockTime.format(feed.updatedAt)}</small>}
+        {role === "manager" && onTypes && <button className="rq-button" type="button" onClick={onTypes} aria-label="Request types" title="Request types">
+          <BookOpen size={17} /><span>Request types</span></button>}
         <button className="rq-icon" type="button" onClick={() => void refresh()} aria-label="Refresh guest requests" title="Refresh guest requests"
           disabled={feed.loading || stock.loading}><RefreshCw size={16} /></button>
-        {showInventory && <button type="button" className="rq-button rq-toggle" aria-haspopup="dialog"
-          onClick={() => setStockOpen(true)}><Boxes size={16} />Stock
-          {stock.error ? <span data-tone="out">Unavailable</span> : attention > 0 && <span data-tone="low">{attention}<span> need attention</span></span>}</button>}
+        {showInventory && <button type="button" className="rq-button rq-toggle" aria-haspopup="dialog" title="Stock" aria-label="Stock"
+          onClick={() => setStockOpen(true)}><Boxes size={17} /><span>Stock</span>
+          {stock.error ? <b data-tone="out">!</b> : attention > 0 && <b data-tone="low">{attention}</b>}</button>}
+        {role === "front_desk" && <button className="rq-button rq-primary" type="button" aria-haspopup="dialog"
+          title="New request" aria-label="New request" onClick={() => setIntake(true)}><Plus size={18} /><span>New request</span></button>}
       </div>
     </header>
-    <RequestSummary rows={rows} departmental={departmental} updatedAt={feed.updatedAt} />
     {feed.error && <div className="rq-alert" role="alert">
       <strong>{feed.data ? "Showing the last saved queue" : "Guest requests unavailable"}</strong>{feed.error}
       <button type="button" className="rq-button" disabled={feed.loading} onClick={() => void reload()}>Retry</button>
@@ -232,10 +223,10 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
     <div className="rq-controls">
       <div className="rq-search">
         <HavenSearchInput value={search} debounceMs={120} label="Search guest requests"
-          placeholder={role === "housekeeping" ? "Room, service or code" : "Guest, room, service or code"}
+          placeholder={departmental ? "Room or service" : "Guest, room or service"}
           onValueChange={value => { setSearch(value); resetSelection(); }} />
         <button type="button" className="rq-button rq-filter" aria-label="More filters" aria-expanded={filters} data-active={advanced}
-          title="More filters" onClick={() => setFilters(!filters)}><SlidersHorizontal size={16} /><span>Filters</span></button>
+          title="More filters" onClick={() => setFilters(!filters)}><SlidersHorizontal size={17} /></button>
       </div>
       <HavenFilterBadges label="Filter guest requests" value={queue} onChange={value => { setQueue(value as Queue); resetSelection(); }}
         options={queues.filter(value => !departmental || value !== "review").map(value => ({ value, label: queueLabels[value], count: results[value] }))} />
@@ -255,40 +246,44 @@ export default function GuestRequestsPanel({ role, onEscalate }: {
       </div>}
     </div>
     <div ref={host} className="rq-layout" data-empty={!current}>
-      <nav className="rq-queue" aria-label="Request submissions">
-        <div className="rq-rows">
-          {page.rows.map(batch => <button key={batch.key} type="button" className="rq-row"
-            aria-pressed={current?.key === batch.key} onClick={() => setSelectedId(batch.key)}>
-            <span className="rq-row-head"><strong>{batch.room}</strong>
-              {batch.guest && <span className="rq-guest">{batch.guest}</span>}
-              <time>{batch.age}</time>
-            </span>
-            <span className="rq-text">{batch.preview}</span>
-            <span className="rq-row-status"><span className="rq-state" data-tone={batch.queue}>{queueLabels[batch.queue]}</span>
-              <RequestSignals batch={batch} />
-            </span>
-          </button>)}
+      {current ? <>
+        <div className="rq-mobile">
+          <strong>Next up</strong>
+          <button className="rq-button" type="button" aria-haspopup="dialog" onClick={() => setPicker(true)}>
+            <ClipboardList size={17} /> Queue · {visible.length} <ChevronDown size={16} />
+          </button>
         </div>
-        {page.pageCount > 1 && <TablePagination {...page} onPageChange={n => setSelectedId(visible[(n - 1) * pageSize].key)} noun="submissions" />}
-      </nav>
-      {current ? <div className="rq-reading">
-        <nav className="rq-focus" aria-label="Browse requests">
-          <HavenSelect ariaLabel="Jump to request" value={current.key} options={options} onChange={setSelectedId} />
-          <button type="button" className="rq-icon" aria-label="Previous request" disabled={!index} onClick={() => step(-1)}><ChevronLeft size={17} /></button>
-          <button type="button" className="rq-icon" aria-label="Next request" disabled={!next} onClick={() => step(1)}><ChevronRight size={17} /></button>
-        </nav>
         <RequestDetail key={current.key} role={role} batch={current} decide={setTask} progress={progress}
           disabled={Boolean(saving || feed.error)} showStock={showInventory} stockLoading={!stock.data && stock.loading}
-          saving={saving} canEscalate={Boolean(onEscalate) && role !== "manager"} />
-        {next && <button type="button" className="rq-next" onClick={() => step(1, true)}>
-          <strong>Up next</strong><span>{next.room} · {next.preview}</span><time>{next.age}</time>
-        </button>}
-      </div> : loading ? <HavenSkeletonList lines={5} /> : !feed.error && <div className="rq-empty">
+          saving={saving} canEscalate={Boolean(onEscalate) && (role === "front_desk" || departmental)}
+          onSupplies={openSupplies} onApprovals={role === "manager" ? onApprovals : undefined} />
+        <nav className="rq-queue" aria-label="Request submissions">
+          <div className="rq-between"><h2>Up next</h2>
+            {others.length > 0 && <button type="button" className="rq-link" aria-haspopup="dialog" onClick={() => setPicker(true)}>
+              View all <ArrowUpRight size={16} /></button>}
+          </div>
+          {others.map(batch => <RequestRow batch={batch} key={batch.key} choose={openRequest} />)}
+          {!others.length && <p className="rq-empty"><Inbox size={20} />No other requests{filtered ? " in this view" : ""}</p>}
+        </nav>
+      </> : loading ? <HavenSkeletonList lines={5} /> : !feed.error && <div className="rq-empty">
         <Inbox size={22} /><strong>{filtered ? "No matching submissions" : "No submissions"}</strong>
-        {filtered ? <button type="button" className="rq-button" onClick={clear}>Clear filters</button> : "New requests will appear here."}
+        {filtered && <button type="button" className="rq-button" onClick={clear}>Clear filters</button>}
       </div>}
     </div>
-    {showInventory && stockOpen && <StockPanel data={stock.data} error={stock.error} retry={reloadStock} onClose={() => setStockOpen(false)} />}
+    <details className="rq-summary">
+      <summary>Shift summary <ChevronDown size={16} />{feed.data && <span>{rows.length} {rows.length === 1 ? "submission" : "submissions"}</span>}
+        {feed.updatedAt && <small>Updated {clockTime.format(feed.updatedAt)}</small>}</summary>
+      <RequestSummary rows={rows} departmental={departmental} updatedAt={feed.updatedAt} />
+    </details>
+    {picker && <RequestQueue rows={visible} current={current} onClose={() => setPicker(false)} choose={openRequest} />}
+    {intake && role === "front_desk" && <RequestIntake onClose={() => setIntake(false)} onSuccess={(team, id) => {
+      setIntake(false);
+      clear();
+      success("Sent to " + display(team) + ".");
+      void refresh().then(() => setSelection(id));
+    }} />}
+    {showInventory && stockOpen && <StockPanel data={stock.data} error={stock.error} retry={reloadStock} onClose={() => setStockOpen(false)}
+      onSupplies={openSupplies && (() => { setStockOpen(false); openSupplies(); })} />}
     {task && <RequestDecision task={task} current={rows.find(row => row.key === task.batch.key)}
       unavailable={Boolean(feed.error)} onClose={() => setTask(null)} onSubmit={decide} />}
     <ToastStack controller={feedback} />

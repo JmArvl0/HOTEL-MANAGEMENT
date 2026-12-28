@@ -148,3 +148,26 @@ describe("Haven Oversight", () => {
     expect(screen.getByText("No serviceable rooms")).toBeTruthy();
   });
 });
+
+it("switches low stock between Shelves and Logbook without enabling staff inventory actions", () => {
+  render(<OwnerOversight {...props} mode="departments" start={{ department: "stock" }} />);
+  expect(screen.getByRole("button", { name: "Shelves" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Logbook" }));
+  fireEvent.click(within(screen.getByRole("table", { name: "Supply logbook" })).getByRole("button", { name: "Bath towels" }));
+  expect(within(screen.getByRole("dialog")).getByText(/Read-only/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Record use|Correct count|Start a count/i })).toBeNull();
+});
+
+it("combines only matching request lines from one submission without exposing a batch ID", () => {
+  const line = { id: "first", batch_id: "private-batch", approval_status: "pending", created_at: today + "T03:00:00Z",
+    department: "housekeeping", priority: "normal", status: "open", escalation_status: null, reservation_id: null, due_at: null };
+  const snapshot = oversightSnapshot({ ...input, requests: [line, { ...line, id: "second" }, { ...line, id: "third", batch_id: "separate" }] });
+  expect(JSON.stringify(snapshot)).not.toContain("private-batch");
+  render(<OwnerOversight {...props} data={{ ...data, ...snapshot }} mode="departments" start={{ department: "requests" }} />);
+  expect(screen.getByText(/housekeeping request · 2 items/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: /No room assigned/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Review issue" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("Awaiting Front Desk review")).toBeTruthy();
+  expect(dialog.queryByRole("button", { name: /Approve|Start|Complete|Escalate/ })).toBeNull();
+});

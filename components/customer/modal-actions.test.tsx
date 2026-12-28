@@ -15,7 +15,9 @@ describe("guest modal actions", () => {
   it("keeps guest request submission in the modal footer", () => {
     render(<GuestRequestForm reservations={[reservation]} options={[{ value: "blankets", label: "Extra blankets" }]} />);
     fireEvent.click(screen.getByRole("button", { name: "Make a request" }));
-    const dialog = screen.getByRole("dialog", { name: "Make a request" });
+    fireEvent.click(screen.getByLabelText("Extra blankets"));
+    fireEvent.click(screen.getByRole("button", { name: "Review request" }));
+    const dialog = screen.getByRole("dialog", { name: "Review request" });
     expect(dialog.querySelector(".modal-footer button[type=submit]")).toBeTruthy();
     expect(dialog.querySelector(".modal-body button[type=submit]")).toBeNull();
   });
@@ -46,6 +48,7 @@ describe("stay-specific guest services", () => {
     expect(sheet.getByText("BK-10487")).toBeTruthy();
     expect(sheet.queryByRole("combobox")).toBeNull();
     fireEvent.click(sheet.getByLabelText("Extra towels"));
+    fireEvent.click(sheet.getByRole("button", { name: "Review request" }));
     fireEvent.click(sheet.getByRole("button", { name: "Submit request" }));
     await screen.findByText("Submitted — Front Desk will review");
     expect(JSON.parse(fetcher.mock.calls[0][1].body).reservationId).toBe(current.id);
