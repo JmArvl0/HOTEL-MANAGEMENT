@@ -142,11 +142,11 @@ describe("Housekeeping home", () => {
     click("Yes, report it");
     const dialog = within(await screen.findByRole("dialog"));
     click("Report and finish", dialog);
-    expect(await dialog.findByText("Write a short note first.")).toBeTruthy();
+    expect(await dialog.findByText("Write what is wrong first.")).toBeTruthy();
     fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Cracked mirror" } });
     click("Report and finish", dialog);
     await waitFor(() => expect(posts(mock)).toEqual([
-      ["/api/housekeeping/tasks/t1/maintenance", { description: "Cracked mirror", category: "General", priority: "normal", idempotencyKey: expect.any(String) }],
+      ["/api/housekeeping/tasks/t1/maintenance", { description: "Cracked mirror", category: "General", priority: "normal", equipment:"mirror", flags:[], idempotencyKey: expect.any(String) }],
       ["/api/housekeeping/tasks/t1/complete", { checklist: DONE(true) }]]));
   });
 

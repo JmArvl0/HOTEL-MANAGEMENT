@@ -218,7 +218,7 @@ export default function HousekeepingQueuePanel(props: QueueProps) {
           {canCoordinate && <button type="button" className="care-btn" onClick={() => {
             const item = items.find(i => i.id === suggestion.taskId);
             if (item) { setPlan(false); props.coordinate(item); }
-          }}>Prioritize</button>}
+          }}>Update impact</button>}
         </article>)}
       </div>
     </Modal>}
@@ -321,6 +321,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck, dialog }: {
     </div>
     <section className="care-work" aria-label="Room readiness">
       <div className="care-work-title"><h3>{taskName(item)}</h3>{due && <span>{label(item.priority || "normal")} priority</span>}</div>
+      {Boolean(item.priority_reason) && <p>Queue priority · {String(item.priority_reason)}</p>}
       {showTask && <p>{task}</p>}
       {notes && notes !== "Created from authoritative Guest Request" && <p className="care-note"><NotepadText size={17}/>{notes}</p>}
       {(maintenanceHold || dndHold || completed || inspection === "pending" || inspection === "failed" || type === "guest_request" && status === "in_progress") &&
@@ -357,7 +358,7 @@ function RoomHandoff({ item, today, controls, draft, onCheck, dialog }: {
         {canMove && <button type="button" className="care-btn" onClick={() => onHandOver(item)}>{canHousekeep ? "Hand over" : "Reassign"}</button>}
         {canHousekeep && status !== "cancelled" && <button type="button" className="care-btn" onClick={() => housekeepingAction(item, "maintenance")}><Wrench size={16}/>Report issue</button>}
         {maintenanceHold && <button type="button" className="care-btn" onClick={() => onViewMaintenance(item)}>View work order</button>}
-        {canCoordinate && !completed && inspection !== "pending" && <button type="button" className="care-btn main" onClick={() => coordinate(item)}>Prioritize</button>}
+        {canCoordinate && !completed && inspection !== "pending" && <button type="button" className="care-btn main" onClick={() => coordinate(item)}>Update impact</button>}
         {canWork && stayServiceTask && openTaskStatuses.includes(status) && ((!dndHold && item.active_reservation_id && onSetDnd) || (!item.service_outcome && onServiceOutcome)) &&
           <details className="care-service" key={item.id}><summary className="care-btn">Service options <ChevronDown size={16}/></summary>
             <div>

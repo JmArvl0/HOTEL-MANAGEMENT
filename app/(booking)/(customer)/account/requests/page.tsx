@@ -1,3 +1,4 @@
+import { RequestRepair } from "@/components/maintenance/request-repair";
 import { BookOpenText, ChevronDown } from "lucide-react";
 import { notFound } from "next/navigation";
 import { BookingHoldsSection } from "@/components/customer/booking-holds-section";
@@ -36,6 +37,7 @@ function ServiceItem({ item }: { item: RequestItem }) {
   return (
     <li className={`cgr-status-${statusClass}`}>
       <div>
+        {item.department === "maintenance" && <RequestRepair id={item.id} issue={item.request} repair={item.repair} />}
         <b>{label}</b>
         <small>{item.department.replaceAll("_", " ")}</small>
         {note && <small className="cgr-item-note">“{note}”</small>}

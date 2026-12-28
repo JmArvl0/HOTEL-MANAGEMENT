@@ -1,0 +1,69 @@
+.repair-art{display:block;width:100%;height:auto;max-width:280px;color:var(--st-text-secondary,#6982a6);pointer-events:none}
+.rp-side-art{margin-inline:auto;max-height:125px}
+:is(.rp-fields,.repair-library,.rp-history,.rp-category,.rp-assignment){
+ --rp-bg:var(--st-bg-surface,#fff);--rp-fg:var(--st-text-primary,#13233b);--rp-muted:var(--st-text-secondary,#52657b);
+ --rp-stroke:var(--st-border-color,#d1dce9);--rp-wash:var(--st-bg-surface-subtle,#f0f4fb);
+ --rp-blue:var(--st-text-link,#2860c2);color:var(--rp-fg);font-size:14px;line-height:1.45;min-width:0
+}
+:is(.theme-dark,[data-theme="dark"]) :is(.rp-fields,.repair-library,.rp-history,.rp-category,.rp-assignment){--rp-blue:#a3c7ff}
+.rp-fields{display:grid;gap:12px;width:100%;grid-template-columns:minmax(0,1fr)}
+.rp-fields :is(button,summary),.repair-library button,.rp-history summary,.rp-category summary{cursor:pointer}
+.rp-report .modal-content,.repair-library .modal-content{width:min(100%,650px);max-width:650px}
+.rp-report .rp-category{margin-top:0}
+.rp-report .rp-category summary{color:var(--rp-muted);padding-block:6px}
+.rp-choice{display:flex;align-items:center;gap:10px;text-align:left;width:100%;min-height:68px;border:1px solid var(--rp-stroke);background:var(--rp-bg);color:var(--rp-fg);border-radius:13px;padding:6px 13px 6px 8px}
+.rp-choice .repair-art{width:94px;flex:none}
+.rp-choice>span{flex:1;font-size:16px;font-weight:650}
+.rp-choice small,.rp-log small,.rp-attachment small{display:block;color:var(--rp-muted);font-size:13px;font-weight:500}
+.rp-choice small{line-height:1.5}
+.rp-choice>small,.rp-all,.rp-attachment button,.rp-extra summary{color:var(--rp-blue);font-size:14px;font-weight:600}
+.rp-find{display:grid;grid-template-columns:minmax(0,1fr) minmax(135px,40%);gap:9px;padding:4px 0 12px;position:sticky;top:0;background:var(--rp-bg);z-index:1}
+.rp-find label,.rp-find select,.rp-upload input:not([type=file]){display:flex;gap:7px;min-width:0;padding:8px 10px;align-items:center;border:1px solid var(--rp-stroke);color:inherit;background:var(--rp-bg);border-radius:10px;min-height:43px;font:inherit}
+.rp-find input{width:100%;min-width:0;background:transparent;border:none;color:inherit;font:inherit}
+.rp-items{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.rp-items button{padding:7px 5px 11px;display:grid;justify-items:center;align-content:center;position:relative;gap:4px;font-size:14px;text-align:center}
+.rp-items .repair-art{width:100%;max-width:154px}
+.rp-check{position:absolute;right:6px;top:6px}
+.rp-all,.rp-attachment button,.rp-extra summary,.rp-history summary{display:flex;align-items:center;gap:7px;min-height:42px;background:none;border:0;padding:0}
+.rp-all{justify-content:center;width:100%}
+.rp-symptoms{display:flex;gap:7px;flex-wrap:wrap}
+.rp-symptoms button,.rp-items button{border:1px solid var(--rp-stroke);border-radius:11px;background:var(--rp-bg);color:var(--rp-fg);line-height:1.25;font-weight:600}
+.rp-symptoms button{font-size:14px;padding:9px 12px;min-height:41px}
+:is(.rp-choice,.rp-items button,.rp-symptoms button):is(:hover,[aria-pressed=true]){border-color:var(--rp-blue);background:color-mix(in srgb,var(--rp-blue) 8%,var(--rp-bg));color:var(--rp-blue)}
+:is(.rp-fields,.rp-history,.repair-library) :is(button,summary,select,input):focus-visible{outline:2px solid var(--rp-blue);outline-offset:2px}
+.rp-extra,.rp-attachment,.rp-log header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px}
+.rp-attachment input[hidden]{display:none!important}
+.rp-attachment img{object-fit:cover;border-radius:7px}
+.rp-extra,.rp-log header{justify-content:space-between}
+.rp-extra details[open]{width:100%}
+.rp-extra details label{display:flex;align-items:center;gap:9px;min-height:42px;font-size:14px}
+.rp-extra details input[type=checkbox]{width:18px;height:18px;flex:none}
+.rp-assignment{border:1px solid var(--rp-stroke);border-left:4px solid var(--rp-blue);background:var(--rp-wash);padding:11px 13px;border-radius:11px}
+.rp-assignment[data-level=high]{border-left-color:#c47c12}
+.rp-assignment:is([data-level=critical],[data-level=urgent]){border-left-color:#d54444}
+.rp-assignment>div{display:flex;align-items:center;gap:7px}
+.rp-assignment small{margin-left:auto;font-size:12px;font-weight:600;color:var(--rp-muted)}
+.rp-assignment p,.rp-log p{color:inherit;font-size:14px;line-height:1.5;margin:4px 0 0}
+.rp-history{margin-top:14px;padding-top:8px;border-top:1px solid var(--rp-stroke)}
+.rp-history summary{font-size:15px;font-weight:620}
+.rp-history summary:after{content:"";width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:auto;margin-right:6px}
+.rp-history[open] summary:after{transform:rotate(225deg)}
+.rp-log,.rp-upload{display:grid;gap:10px;min-width:0}
+.rp-log article{display:grid;gap:5px;border-top:1px solid var(--rp-stroke);padding:12px 0 5px;overflow-wrap:anywhere}
+.rp-log img:not(.rp-attachment img),.rp-request-photo{width:100%;max-height:240px;object-fit:contain;border-radius:11px;background:var(--rp-wash)}
+.rp-snapshot{display:flex;align-items:center;gap:12px;overflow-wrap:anywhere}
+.rp-snapshot .repair-art{width:32%;max-width:158px}
+.rp-upload .btn{justify-self:start}
+@media(max-width:600px){
+ .rp-find{grid-template-columns:1fr}
+ .rp-find select,.rp-find input{font-size:16px;width:100%}
+ .rp-choice .repair-art{width:75px}.rp-choice>small{display:none}
+ .rp-items{gap:6px}.rp-items button{min-height:94px;font-size:13px;padding-inline:2px}
+ .rp-symptoms button{font-size:13px;padding:8px 10px;min-height:43px}
+ .rp-report .modal-content,.repair-library .modal-content{width:100%}
+}
+@media(max-width:360px){.rp-items{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.rp-request{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-block:0 8px}
+.rp-request .repair-art,.repair-art.rp-room{width:104px;max-width:100%}
+.rp-request a{font-weight:600;text-decoration:underline;text-underline-offset:3px;padding-block:10px}
+.rp-request .rp-assignment{flex:1 1 240px;min-width:0}

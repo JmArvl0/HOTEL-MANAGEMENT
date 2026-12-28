@@ -1,14 +1,15 @@
 "use client";
 
+import { assess } from "@/lib/repair-priority";
 import { Check, Wrench } from "lucide-react";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { actionRequest, checksOf, doneText, needsReason, REASON_MIN, REPORT_MAX, REPORT_PRIORITIES, reportRequest, type HavenAction, type ProblemReport, type ReportPriority } from "@/lib/ai/actions";
+import { actionRequest, checksOf, doneText, needsReason, REASON_MIN, REPORT_MAX, reportRequest, type HavenAction, type ProblemReport } from "@/lib/ai/actions";
 import { AI_SAVED_EVENT, fetchPublic, readResponse } from "@/lib/client-errors";
 
 /** Two at a time, so the first record comes first. The next one appears when a step is done. */
 const SHOWN = 2;
 const nameOf = (action: HavenAction) => action.shown ?? action.label;
-export const URGENCY: Record<ReportPriority, string> = { normal: "Can wait", high: "Today", urgent: "Unsafe or unusable" };
+
 
 /** Sends one confirmed step. `sure` is false when HAVEN cannot tell if it was saved, so it must not be sent again blindly. */
 async function send({ url, body }: { url: string; body: object }): Promise<{ ok: true } | { ok: false; problem: string; sure: boolean }> {
@@ -62,15 +63,16 @@ export function ActionButtons({ actions, children }: { actions: HavenAction[]; c
 export function ReportCard({ report }: { report: ProblemReport }) {
   const [draft, setDraft] = useState(report), [state, setState] = useState<"open" | "sent" | "closed">("open");
   const { busy, problem, unsure, run } = useSend(), [key] = useState(() => crypto.randomUUID()), id = useId();
+  const rating = assess({ issue: draft.problem, role: draft.reporter ?? "front_desk" });
   if (state === "sent") return <Done>Reported. Maintenance can see it now.</Done>;
   if (state === "closed") return <p role="status">Not sent.</p>;
   return <div className="ab-confirm" role="group" aria-labelledby={id}>
     <b id={id}><Wrench size={18} aria-hidden="true" />Report a problem in room {report.room}</b>
     <label>What is wrong<textarea rows={3} value={draft.problem} maxLength={REPORT_MAX} disabled={busy} onChange={event => setDraft({ ...draft, problem: event.target.value })} /></label>
-    <fieldset disabled={busy}><legend>How soon</legend>{REPORT_PRIORITIES.map(value => <label key={value}><input type="radio" name={id} checked={draft.priority === value} onChange={() => setDraft({ ...draft, priority: value })} />{URGENCY[value]}</label>)}</fieldset>
-    {(draft.priority === "high" || draft.priority === "urgent") && <p>HAVEN blocks the room until it is fixed.</p>}
+    {draft.problem.trim().length >= REASON_MIN && <p aria-live="polite">Automatic priority · {rating.priority}. {rating.reason}
+      {["high", "urgent", "critical"].includes(rating.priority) && " Haven blocks the room pending review."}</p>}
     {problem && <p role="alert">{problem}</p>}
     {/* The same key goes with every try, so a second press never makes a second report. */}
-    <div className="ab-actions"><button type="button" className="ab-main" disabled={busy || !draft.priority || draft.problem.trim().length < REASON_MIN} onClick={() => void run(reportRequest(draft, key), () => setState("sent"))}>{busy ? "Sending" : unsure ? "Check and send again" : "Send report"}</button>
+    <div className="ab-actions"><button type="button" className="ab-main" disabled={busy || draft.problem.trim().length < REASON_MIN} onClick={() => void run(reportRequest({ ...draft, priority: rating.priority }, key), () => setState("sent"))}>{busy ? "Sending" : unsure ? "Check and send again" : "Send report"}</button>
       <button type="button" disabled={busy} onClick={() => setState("closed")}>Cancel</button></div></div>;
 }

@@ -1,9 +1,36 @@
-.maintenance-steps { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
-.maintenance-steps li { font-size: 13.5px; color: var(--k-muted); }
-.maintenance-steps i { display: block; height: 6px; margin-bottom: 7px; border-radius: 3px; background: var(--k-line); }
-.maintenance-steps [data-state=done] i { background: var(--k-green); }
-.maintenance-steps [data-state=next] { color: var(--k-fg); font-weight: 650; }
-.maintenance-steps [data-state=next] i { background: var(--k-act); }
+.maintenance-home .shift-now:not([data-clear]) { container: maintenance-card / inline-size; }
+.maintenance-home .shift-now:not([data-clear]) .shift-now-body { grid-template-columns:minmax(0,1fr) minmax(0,31%); align-items:center; }
+.maintenance-lead { min-width:0; overflow-wrap:anywhere; }
+.maintenance-tags,.maintenance-tags span,.maintenance-place { display:flex; gap:6px; align-items:center; }
+.maintenance-tags { flex-wrap:wrap; margin-bottom:10px; }
+.maintenance-tags span { padding:4px 9px; border-radius:7px; font-size:13px; font-weight:590; color:var(--k-blue); background:color-mix(in srgb,currentColor 10%,var(--k-paper)); }
+.maintenance-tags span[data-grade] { color:var(--k-muted); }
+.maintenance-tags span:is([data-grade=urgent],[data-grade=high]) { color:var(--k-amber); }
+.maintenance-tags span[data-grade=critical] { color:var(--k-red); }
+.maintenance-lead svg { flex:none; }
+.maintenance-lead .maintenance-place { margin:6px 0; color:var(--k-muted); }
+.maintenance-home .maintenance-art { width:100%; max-height:163px; }
+.maintenance-home .shift-acts .shift-big { background:#2159c7; color:white; min-height:48px; }
+.maintenance-home .shift-acts .shift-big:hover { background:#164aaa; }
+.maintenance-home .maintenance-steps { display:grid; grid-column:1/-1; grid-template-columns:repeat(5,minmax(0,1fr)); }
+.maintenance-steps li { position:relative; display:grid; justify-items:center; gap:6px; font-size:14px; font-weight:550; color:var(--k-muted); }
+.maintenance-steps li+li::before { position:absolute; content:""; left:calc(-50% + 20px); right:calc(50% + 20px); top:15px; height:2px; background:var(--k-line); }
+.maintenance-steps [data-state=done]+li::before { background:color-mix(in srgb,var(--k-green) 55%,var(--k-line)); }
+.maintenance-steps i { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; font-style:normal; background:var(--k-soft); }
+.maintenance-steps [data-state=done] i { color:var(--k-green); background:color-mix(in srgb,var(--k-green) 12%,var(--k-paper)); }
+.maintenance-steps [data-state=next] { color:var(--k-blue); font-weight:650; }
+.maintenance-steps [data-state=next] i { color:white; background:#2159c7; box-shadow:0 0 0 5px color-mix(in srgb,var(--k-blue) 10%,transparent); }
+@container maintenance-card (max-width:590px) {
+  .maintenance-home .shift-now:not([data-clear]) .shift-now-body { gap:16px 7px; padding:16px; grid-template-columns:minmax(0,1fr) 35%; }
+  .maintenance-lead { display:contents; }
+  .maintenance-place,.maintenance-tags,.maintenance-lead .shift-why,.maintenance-lead .shift-sub { grid-column:1/-1; }
+  .maintenance-tags { margin-bottom:0; }
+  .maintenance-lead h2 { grid-row:2; font-size:22px; }
+  .maintenance-home .maintenance-art { grid-row:2; grid-column:2; }
+  .maintenance-lead .maintenance-place { margin:-7px 0 -9px; }
+  .maintenance-steps li { font-size:12px; }
+  .maintenance-home .maintenance-sooner { flex-wrap:wrap; }
+}
 .maintenance-home :is(.shift-acts, .maintenance-cause, .maintenance-sooner) { grid-column: 1 / -1; }
 .maintenance-cause { overflow-wrap: anywhere; }
 .maintenance-sooner { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 8px 8px 8px 16px !important; border-radius: 13px; background: color-mix(in srgb, var(--k-red) 10%, var(--k-paper)); font-weight: 570; }
@@ -26,7 +53,7 @@
 .maintenance-job small[data-tone=bad] { color: var(--k-red); } .maintenance-job small[data-tone=warn] { color: var(--k-amber); } .maintenance-job small[data-tone=good] { color: var(--k-green); }
 @media (hover: hover) { .maintenance-job:hover strong { text-decoration: underline; text-underline-offset: 3px; } }
 @media (max-width: 700px) {
-  .maintenance-steps li { font-size: 12px; line-height: 1.25; } .maintenance-steps { gap: 4px; }
+
   .maintenance-route { padding-inline: 16px !important; }
   .maintenance-route ul { padding-left: 34px !important; }
   .maintenance-route > li:not(:last-child)::before { left: 15px; top: 36px; }

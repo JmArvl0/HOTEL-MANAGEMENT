@@ -1,13 +1,14 @@
 "use client";
+import { ReportProblemDialog } from "@/components/maintenance/report-problem-dialog";
 
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, BedDouble, Check, ChevronRight, Clock3, DoorOpen, Handshake, Layers, List, QrCode, Search, Brush, Wrench, type LucideIcon } from "lucide-react";
 import { finishedChecklist, roomChecklist } from "@/lib/room-checklist";
 import { queueTaskOrder, type CleaningDraft } from "@/components/manager/housekeeping-queue-panel";
 import { DoneMoment, Panel, ShiftNote, Stale, useFollow, useNow, useShiftSteps, type LostStep } from "@/components/shift/shift-kit";
 import { HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
-import { SideTicket } from "@/components/ui/modal-parts";
+
 import { useLiveRecords } from "@/components/ui/use-live-records";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { EARLIER_STEP_FAILED_MESSAGE } from "@/lib/error-messages";
@@ -52,9 +53,10 @@ type SheetKind = "room" | "finish" | "damage" | "report" | "defer";
 type Step = "assign" | "start" | "complete" | "defer" | "maintenance";
 
 async function post(url: string, body: Record<string, unknown>) {
-  const response = await fetchPublic(url, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetchPublic(url, { method: "POST", keepalive: !body.photo, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const result = await readResponse(response);
   if (!response.ok) throw new Error(result.error);
+  return typeof result.warning==="string"? result.warning:undefined;
 }
 
 /** Housekeeping's home: the one room to do now, then which rooms must be ready before a guest arrives. */
@@ -93,12 +95,15 @@ export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport
   const line = [...queue, ...free], current = line[0], next = line[1];
 
   const reload = async () => { await Promise.all([tasks.reload(), rooms.reload(), requests.reload(), arrivals.reload()]); onChanged?.(); };
-  const send = async (task: RecordItem, step: Step, payload: Record<string, unknown> = {}) => {
+  const sendWithWarning = async (task: RecordItem, step: Step, payload: Record<string, unknown> = {}) => {
     const request = isRequest(task) && (step === "start" || step === "complete") && task.guest_request_id;
-    try { await (request ? post(`/api/guest-requests/${request}/progress`, { action: step }) : post(`/api/housekeeping/tasks/${task.id}/${step}`, payload)); }
+    let warning:string|undefined;
+    try { warning=await (request ? post(`/api/guest-requests/${request}/progress`, { action: step }) : post(`/api/housekeeping/tasks/${task.id}/${step}`, payload)); }
     catch (problem) { void reload(); throw problem; }
     await reload();
+    return warning;
   };
+  const send = async (task: RecordItem, step:Step, payload: Record<string,unknown>={})=>{ await sendWithWarning(task,step,payload); };
   const show = (task: RecordItem, fields: Record<string, unknown>) => (data: Data): Data => ({
     ...data, tasks: data.tasks.map(item => item.id === task.id ? { ...item, ...fields } as RecordItem : item),
   });
@@ -250,15 +255,21 @@ export default function HousekeepingHome({ userId, onOpenTasks, onScan, onReport
       footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={!checked(opened)} onClick={() => setSheet({ kind: "damage", id: opened.id })}>Yes, report it</button><button type="button" className="btn btn-accent" disabled={!checked(opened)} onClick={() => finish(opened)}>No damage, finish</button></div>}>
       <div className="shift-form hk-home-finish"><Checks legend={checked(opened) ? "All four checked" : "Tick every item first"} draft={checks[opened.id] ?? {}} onCheck={(key, on) => check(opened, key, on)} />
         <p role="status">{checked(opened) ? "Did you find any damage in the room?" : "Then say if you found any damage."}</p></div></Modal>}
-    {opened && (sheet.kind === "damage" || sheet.kind === "report" || sheet.kind === "defer") && <NoteSheet key={sheet.kind} kind={sheet.kind} room={place(opened)} onClose={() => setSheet(null)} onSave={async (payload, key) => {
+    {opened && (sheet.kind === "damage" || sheet.kind === "report") && <ReportProblemDialog key={sheet.kind}
+      lockedRoom={String(opened.room_number || place(opened))} role="housekeeping" title={sheet.kind==="damage"?"Report damage":"Report a problem"}
+      submitLabel={sheet.kind==="damage"?"Report and finish":"Send to Maintenance"} onClose={()=>setSheet(null)}
+      onReport={async report=>{
+        if (!await steps.flush()) throw new Error(EARLIER_STEP_FAILED_MESSAGE);
+        const warning=await sendWithWarning(opened,"maintenance",report);
+        if (sheet.kind === "damage") await send(opened,"complete",finishedChecklist(true));
+        steps.say(warning || (sheet.kind === "damage" ? place(opened)+" finished, and the damage was sent to Maintenance" : "Problem in "+place(opened).toLowerCase()+" sent to Maintenance"));
+        setSheet(null);
+      }}/>}
+    {opened && sheet.kind==="defer" && <NoteSheet room={place(opened)} onClose={()=>setSheet(null)} onSave={async reason=>{
       if (!await steps.flush()) throw new Error(EARLIER_STEP_FAILED_MESSAGE);
-      if (sheet.kind === "defer") await send(opened, "defer", { reason: payload.text });
-      else await send(opened, "maintenance", { description: payload.text, category: payload.area, priority: payload.level, idempotencyKey: key });
-      // The room stays in cleaning until its damage is reported, so it is never ready in between.
-      if (sheet.kind === "damage") await send(opened, "complete", finishedChecklist(true));
-      steps.say(sheet.kind === "damage" ? `${place(opened)} finished, and the damage was sent to Maintenance` : sheet.kind === "defer" ? `${place(opened)} moved to later` : `Problem in ${place(opened).toLowerCase()} sent to Maintenance`);
-      setSheet(null);
-    }} />}
+      await send(opened,"defer",{reason});
+      steps.say(place(opened)+" moved to later");setSheet(null);
+    }}/>}
   </div>;
 }
 
@@ -268,41 +279,20 @@ function Checks({ legend, draft, disabled, onCheck }: { legend: string; draft: C
     <input type="checkbox" checked={Boolean(draft[key])} onChange={event => onCheck(key, event.target.checked)} /><i aria-hidden="true"><Check size={16} strokeWidth={3} /></i>{label}</label>)}</fieldset>;
 }
 
-const ASK = {
-  damage: { title: "has damage", label: "What is damaged?", hint: "Example: cracked bathroom mirror", save: "Report and finish", max: 1000 },
-  report: { title: "has a problem", label: "What is wrong?", hint: "Example: bathroom light does not turn on", save: "Send to Maintenance", max: 1000 },
-  defer: { title: "will be done later", label: "Why later?", hint: "Example: guest asked for 4 PM", save: "Do later", max: 500 },
-};
-const LEVEL_WORD: Record<string, string> = { normal: "Normal", high: "Soon", urgent: "Right away" };
-type Answer = { text: string; area: string; level: string };
-function NoteSheet({ kind, room, onClose, onSave }: { kind: keyof typeof ASK; room: string; onClose: () => void; onSave: (answer: Answer, key: string) => Promise<void> }) {
-  const ask = ASK[kind], [text, setText] = useState(""), [level, setLevel] = useState("normal"), [area, setArea] = useState("General");
-  const [tried, setTried] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), bad = text.trim().length < 3;
-  // Trying the same answer again reuses its key, so an unclear first try is never saved twice.
-  const sent = useRef({ answer: "", key: "" });
-  async function submit(event: FormEvent) {
-    event.preventDefault(); setTried(true);
-    if (busy) return;
-    if (bad) { document.getElementById("hk-home-note")?.focus(); return; }
-    const answer = { text: text.trim(), area, level }, same = JSON.stringify(answer);
-    if (sent.current.answer !== same) sent.current = { answer: same, key: crypto.randomUUID() };
-    setBusy(true); setError("");
-    try { await onSave(answer, sent.current.key); }
-    catch (problem) { setError(userMessage(problem, "Not saved. Keep your note and try again.")); setBusy(false); }
+function NoteSheet({room,onClose,onSave}:{room:string;onClose:()=>void;onSave:(note:string)=>Promise<void>}){
+  const [note,setNote]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
+  async function submit(event: FormEvent){
+    event.preventDefault();
+    if(busy)return;
+    if(note.trim().length<3){ setError("Write a short note first.");document.getElementById("hk-home-note")?.focus();return; }
+    setBusy(true);setError("");
+    try{await onSave(note.trim())}catch(problem){setError(userMessage(problem,"Not saved. Keep your note and try again."));setBusy(false)}
   }
-  const pick = (label: string, choices: string[][], value: string, set: (value: string) => void) => <fieldset className="hs-field hr-pick" disabled={busy}><legend>{label}</legend><div>{choices.map(([key, name]) => <label key={key}><input type="radio" name={label} checked={value === key} onChange={() => set(key)} />{name}</label>)}</div></fieldset>;
-  return <Modal isOpen onClose={() => { if (!busy) onClose(); }} title={`${room} ${ask.title}`} className="staff-task-dialog hk-home-dialog ax-dialog hs-dialog"
-    aside={<>
-      <h3>{kind === "defer" ? "What the team will see" : "What Maintenance will see"}</h3>
-      <SideTicket to={kind === "defer" ? "Housekeeping" : "Maintenance"} level={kind === "defer" ? "Later" : LEVEL_WORD[level]} tone={kind === "defer" || level === "high" ? "warn" : level === "urgent" ? "bad" : "ok"} text={text.trim()} empty="Your note shows here" from={room} />
-    </>}
-    footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="hk-home-form" className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : ask.save}</button></div>}>
-    <form id="hk-home-form" className="hs-form hr-form shift-form" noValidate onSubmit={event => void submit(event)}>
-      <label className="hs-field">{ask.label}<textarea id="hk-home-note" rows={3} maxLength={ask.max} placeholder={ask.hint} value={text} disabled={busy} aria-invalid={tried && bad || undefined} aria-describedby="hk-home-note-error" onChange={event => setText(event.target.value)} />{tried && bad && <span id="hk-home-note-error" role="alert">Write a short note first.</span>}</label>
-      {kind !== "defer" && <>{pick("What kind?", [["Plumbing", "Water"], ["Electrical", "Lights or power"], ["Air conditioning", "Aircon"], ["General", "Something else"]], area, setArea)}{pick("How soon?", [["normal", "Normal"], ["high", "Soon"], ["urgent", "Right away"]], level, setLevel)}</>}
-      {kind !== "defer" && <p role="status" className={level !== "normal" ? "hk-home-hold" : undefined}>
-        {level === "normal" ? "This report won’t block the room." : "Blocks this room until Maintenance checks or repairs it."}
-      </p>}
-      {error && <p className="hs-note hr-error" role="alert">{error}</p>}
-    </form></Modal>;
+  return <Modal isOpen onClose={()=>{if(!busy)onClose()}} title={room+" will be done later"} className="staff-task-dialog hk-home-dialog ax-dialog hs-dialog"
+    footer={<div className="staff-task-actions"><button type="button" className="btn btn-soft" disabled={busy} onClick={onClose}>Cancel</button><button type="submit" form="hk-home-form" className="btn btn-accent" disabled={busy}>{busy?"Saving…":"Do later"}</button></div>}>
+    <form id="hk-home-form" className="hs-form hr-form shift-form" onSubmit={submit}>
+      <label className="hs-field">Why later?<textarea id="hk-home-note" rows={3} maxLength={500} placeholder="Guest asked for 4 PM" value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/></label>
+      {error&&<p role="alert">{error}</p>}
+    </form>
+  </Modal>
 }

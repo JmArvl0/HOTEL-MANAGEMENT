@@ -63,9 +63,9 @@ it("sends the report the person corrected, with one key for every try", async ()
   reply = () => Response.json({ error: "Unable to create the work order." }, { status: 409 });
   render(<ReportCard report={report} />);
   fireEvent.change(screen.getByLabelText("What is wrong"), { target: { value: "Aircon leaks on the bed" } });
-  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send report" }).disabled).toBe(true);
-  expect(screen.queryByText(/blocks the room/)).toBeNull();
-  fireEvent.click(screen.getByLabelText("Unsafe or unusable"));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send report" }).disabled).toBe(false);
+  expect(screen.queryByRole("radio")).toBeNull();
+  fireEvent.change(screen.getByLabelText("What is wrong"), { target: { value: "Aircon leaking, water is spreading" } });
   expect(screen.getByText(/blocks the room/)).toBeTruthy();
   press("Send report");
   await screen.findByRole("alert");
@@ -73,6 +73,6 @@ it("sends the report the person corrected, with one key for every try", async ()
   press("Send report");
   expect((await screen.findByRole("status")).textContent).toContain("Reported.");
   expect(sent[1].url).toBe("/api/maintenance/orders");
-  expect(sent[1].body).toMatchObject({ roomId: "room-1", description: "Aircon leaks on the bed", priority: "urgent" });
+  expect(sent[1].body).toMatchObject({ roomId: "room-1", description: "Aircon leaking, water is spreading", priority: "urgent" });
   expect(sent[0].body.idempotencyKey).toBe(sent[1].body.idempotencyKey);
 });

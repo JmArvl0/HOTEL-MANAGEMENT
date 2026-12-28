@@ -1,4 +1,5 @@
 "use client";
+import { RepairFields, repairPayload, type RepairDraft } from "@/components/maintenance/repair-fields";
 import { FormFieldError, formFieldProps } from "@/components/ui/form-field-errors";
 import { FormEvent, useId, useState } from "react";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
@@ -28,7 +29,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
 }) {
   const router = useRouter();
   const formId = useId();
-  const { open, setOpen, loading, fields, error, clearErrors, showFields, send } =
+  const { open, setOpen, loading, fields, error, warning, clearErrors, showFields, send } =
     useServiceSheet(openInitially, "/api/account/requests");
   const [stayId, setStayId] = useState(() => initialServiceStay(reservations));
   const stay = reservations.find(item => item.id === stayId);
@@ -40,21 +41,28 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     .join(", ");
   const noteLimit = maxDescriptionLength - (quantityNote ? quantityNote.length + 1 : 0);
   const [note, setNote] = useState("");
+  const [repair,setRepair]=useState<RepairDraft>({});
+  const maintenance=selected.includes("maintenance");
   const asked = options.filter(({ value }) => selected.includes(value));
   const [submitted, setSubmitted] = useState<ServiceStay | null>(null);
 
   function toggle(value: string) {
+    if (value === "maintenance" && maintenance) {
+      if (note === repair.template) setNote("");
+      setRepair({});
+    }
     if (countedItems.has(value)) setCounts(prev => ({ ...prev, [value]: 1 }));
     setSelected((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!stay) return;
+    if (!stay || (maintenance && repair.busy)) return;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const requestedCheckOut = String(form.get("requestedCheckOut") ?? "");
     const payload = {
+      ...(maintenance?{repair:repairPayload(repair,note)}:{}),
       reservationId: String(form.get("reservationId")),
       requestTypes: form.getAll("requestType").map(String),
       description: [quantityNote, String(form.get("description") ?? "").trim()].filter(Boolean).join("\n") || undefined,
@@ -67,6 +75,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     }
     if (!await send(formElement, payload)) return;
     setSubmitted(stay);
+    setRepair({});
     setSelected([]);
     setCounts({});
     setNote("");
@@ -77,6 +86,7 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     if (loading) return;
     clearErrors();
     setOpen(false);
+    setRepair({});
     setSelected([]);
     setCounts({});
     setNote("");
@@ -118,12 +128,12 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
         <button type="button" className="btn btn-accent" onClick={viewHistory}>View request history</button>
       </> : <>
         <button type="button" className="btn btn-soft" onClick={close} disabled={loading}>Cancel</button>
-        <button type="submit" form={formId} className="btn btn-accent" disabled={loading || !stay || !selected.length}>
+        <button type="submit" form={formId} className="btn btn-accent" disabled={loading || !stay || !selected.length || (maintenance && repair.busy)}>
           <Send size={15} aria-hidden="true" />{loading ? "Submitting…" : "Submit request"}
         </button>
       </>}</div>}>
       {submitted ? <ServiceSubmitted stay={submitted} title="Submitted — Front Desk will review"
-        detail="Follow the status of each service in your request history." />
+        detail={warning || "Follow the status of each service in your request history."} />
       : <form id={formId} className="customer-request-form wide cgr-form" onSubmit={submit} inert={loading}>
         <ServiceStayField stays={reservations} selected={stay} onChange={event => {
           setStayId(event.target.value);
@@ -147,7 +157,9 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
           })}</div>
         </fieldset>
         {selected.includes("stay_extension") && <label>Requested new check-out<input name="requestedCheckOut" type="date" required {...formFieldProps(fields, "requestedCheckOut", "request")} /><FormFieldError errors={fields} field="requestedCheckOut" prefix="request" /></label>}
-        <label>Details <small className="customer-data-note">Optional · Applies to all selected services.</small><textarea name="description" rows={4} value={note} onChange={event => setNote(event.target.value)} maxLength={noteLimit} placeholder="Add delivery instructions or a preferred time." {...formFieldProps(fields, "description", "request")} /><FormFieldError errors={fields} field="description" prefix="request" /></label>
+        {maintenance ? <RepairFields draft={repair} setDraft={setRepair} issue={note} setIssue={setNote} role="guest" disabled={loading}>
+          <label>What needs attention?<textarea name="description" rows={3} value={note} onChange={e=>setNote(e.target.value)} maxLength={noteLimit} placeholder="Describe the issue or add instructions" {...formFieldProps(fields,"description","request")}/><FormFieldError errors={fields} field="description" prefix="request"/></label>
+        </RepairFields> : <label>Details <small className="customer-data-note">Optional · Applies to all selected services.</small><textarea name="description" rows={4} value={note} onChange={event => setNote(event.target.value)} maxLength={noteLimit} placeholder="Add delivery instructions or a preferred time." {...formFieldProps(fields, "description", "request")} /><FormFieldError errors={fields} field="description" prefix="request" /></label>}
         {error && <HavenErrorAlert title="Request needs attention" body={error} variant="customer" />}
       </form>}
     </Modal>

@@ -1,0 +1,15 @@
+.repair-service { --si-text:14px; --si-lead:18px; --si-control:44px; margin-top:18px; }
+.repair-service .si-heading { padding:12px 19px; }
+.repair-service article { display:flex; align-items:center; gap:13px; flex-wrap:wrap; padding:14px 18px; font-size:14px; }
+.repair-service article+article { border-top:1px solid var(--si-line); }
+.repair-service article>div { min-width:0; flex:1 1 145px; }
+.repair-service .service-art { width:clamp(76px,13%,145px); height:auto; }
+.repair-service h3 { color:var(--si-fg); font-size:16px; font-weight:650; margin:0; }
+.repair-service p { color:var(--si-muted); margin:0; }
+.repair-service .si-box>p { padding:12px 18px; }
+.repair-service .si-box>[role=alert] { color:var(--si-red); }
+.repair-service summary { color:var(--si-blue); font-weight:560; padding:8px 0; }
+.service-dialog-art { display:block; width:min(220px,100%); margin-inline:auto; }
+@container staff-inbox (max-width:480px) {
+  .repair-service article .si-button { width:100%; }
+}

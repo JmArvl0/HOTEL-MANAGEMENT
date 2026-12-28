@@ -4,7 +4,7 @@
 // audited assign workflow (housekeeping self-assign, owner/admin assign).
 // Nothing here assigns anything. Duty/workload comes from the Staff & Duty
 // derivation (operational records only — login is never a duty signal), and no
-// skill scores are invented: the only ranking inputs are the task's stored
+// skill scores are invented: the only ranking inputs are the task's effective
 // priority, the room's next arrival, and each teammate's current open work.
 
 export const SUGGESTION_BASIS_NOTE =

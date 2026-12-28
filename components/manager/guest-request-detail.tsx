@@ -1,3 +1,4 @@
+import { RequestRepair } from "@/components/maintenance/request-repair";
 import { useState } from "react";
 import { Boxes, CheckCircle2, Clock3, History, MessageSquareText, X } from "lucide-react";
 import { BookingReference } from "@/components/front-desk/booking-reference";
@@ -54,6 +55,7 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
   const decisionNote = batch.active.find(line => line.item.approval_note)?.item.approval_note;
   const stamp = batch.items[0].created_at;
   const events = activity(batch);
+  const autoReason = batch.active.find(line => line.open && line.item.priority === batch.priority && line.item.priority_reason)?.item.priority_reason;
   const due = batch.approved.length;
   const next = batch.approval === "unknown" ? "Review status unavailable" : pending ? (review ? pending === 1 ? "Review request" : "Review together" : "Awaiting Front Desk review") :
     batch.fulfilled ? "Fulfilled" : batch.queue === "done" ? "No further action" :
@@ -66,6 +68,7 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
           <span className="rq-approval" data-tone={batch.approval}>{approvalLabels[batch.approval]}</span>
           <RequestSignals batch={batch} />
         </div>
+        {autoReason && <p>Queue priority · {autoReason}</p>}
         {batch.guest && <p><strong>{batch.guest}</strong> <small>{batch.items[0].reservation?.room_type}</small></p>}
         <div className="rq-meta">
           <BookingReference code={batch.code} />
@@ -88,6 +91,7 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
           const escalate = canEscalate && open && routed && item.escalation_status !== "escalated";
           const blocked = line.supply?.state === "out";
           return <article className="rq-item" key={item.id}>
+            {item.department === "maintenance" && <RequestRepair id={item.id} issue={item.request} repair={item.repair} priority={item.priority} review={role==="front_desk" && item.approval_status==="pending"} />}
             <div className="rq-between">
               <div>
                 <strong>{title}{quantity && <span className="rq-count">×{quantity}</span>}</strong>

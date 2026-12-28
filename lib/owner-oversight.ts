@@ -66,7 +66,7 @@ export function oversightSnapshot(input: OperatingInput) {
     const impact = order.serviceability_impact;
     items.push({ ...location(order), id: "order-" + order.id, queue: "maintenance", department: "maintenance",
       title: order.issue, detail: [order.priority && order.priority + " priority", order.severity && order.severity + " severity", impact].filter(Boolean).join(" · "),
-      status: order.status, created: order.created_at, critical,
+      status: order.status, priority: order.priority, created: order.created_at, critical,
       attention: critical || ["blocked", "out_of_service"].includes(impact) });
   }
   for (const request of requests) {

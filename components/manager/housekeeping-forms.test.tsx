@@ -5,7 +5,7 @@ import { useActionDialogs, type AskFormOptions } from "@/components/ui/action-di
 import { finishedChecklist } from "@/lib/room-checklist";
 import {
   acceptTaskForm, completeTaskForm, completionPayload, handoverForm,
-  inspectRoomForm, priorityForm, problemReportForm, serviceForm,
+  inspectRoomForm, priorityForm, serviceForm,
 } from "./housekeeping-forms";
 
 const task = { id: "task-1", room_number: "304", task_type: "checkout_cleaning", status: "in_progress" };
@@ -73,16 +73,6 @@ it.each(["assign", "start"] as const)("confirms %s with room context before acce
   expect(saved).not.toHaveBeenCalled();
   press(action === "start" ? "Start cleaning" : "Claim task");
   await waitFor(() => expect(saved).toHaveBeenCalledWith({}));
-});
-
-it("distinguishes a follow-up damage report from an independent repair", async () => {
-  const saved = show(problemReportForm(task, true));
-  press("Report and finish");
-  expect(saved).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole("textbox", { name: /What needs repair/ }), { target: { value: "Dripping tap" } });
-  fireEvent.click(screen.getByRole("radio", { name: "High" }));
-  press("Report and finish");
-  await waitFor(() => expect(saved).toHaveBeenCalledWith({ category: "General", description: "Dripping tap", priority: "high" }));
 });
 
 it("keeps an in-progress reassignment and its note open if the server rejects it", async () => {

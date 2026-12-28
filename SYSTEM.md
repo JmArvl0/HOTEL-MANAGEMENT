@@ -2080,9 +2080,9 @@ Repairs dialog and routes, and simple ones can be undone for 8 seconds. Both shi
 /api/maintenance/home` (Maintenance and Manager only, read only; other roles 403; errors a
 short 503) via `lib/maintenance-home.ts` supplies:
 - Open work orders (open, assigned, in progress, waiting for parts, deferred) are sorted:
-  critical first, wherever it is, then a guest arriving today in that room (pending/confirmed reservation with `check_in` today),
+  critical first, then urgent anywhere, then a guest arriving today in that room (pending/confirmed reservation with `check_in` today),
   then a guest in the room now (room status occupied), then room blocked by diagnosis or a
-  high or urgent problem in a shared place, then priority and age. Chips say it in words.
+  high priority problem in a shared place, then priority and age. Chips say it in words.
 - KPI cards: open orders, orders in arriving rooms, critical/urgent (plus high and waiting),
   and the oldest open order in hotel days.
 - Preventive service due: overdue or due within 7 days, read only from the existing
@@ -2149,20 +2149,42 @@ and `loadCashReview`.
   records Finance's outcome.
 - Only the primary or backup day-close Manager can review. The database functions still decide.
 
-**Haven Repairs (3L, 2026-12-22).** For Maintenance and Manager the Maintenance section renders
-`components/maintenance/haven-repairs.tsx`; the Owner keeps the read-only table. It reads the
-orders from the section's own resource and the guest impact and order from `/api/maintenance/home`.
-- It opens on a floor map (`repair-map.tsx`): every active room by floor, from `rooms` in the same
-  read. The color says who is affected. Orders outside a listed room get their own row, so none is
-  missing. A room with several orders opens the List tab filtered to that room. A search link opens
-  the List tab too.
-- `lib/repairs.ts` offers one next step per order: claim, start, record cause, mark fixed, close.
-  Mark fixed appears only after a cause is recorded. Hold, update, change the cause and cancel are
-  inside the open repair. The database functions stay the authority.
-- A technician gets steps only on unclaimed orders and their own. A Manager only raises the
-  priority, and is never offered a lower one.
-- Waiting and fixed orders follow the active ones. Closed and cancelled ones are under Finished.
-- If the arrivals check fails, the screen says so, shows the list when it has no map yet, and falls back to blocked rooms, priority and age.
+**Haven Repairs (2026-12-28).** Dispatch is the starting view for Maintenance and Manager.
+Floors groups rooms and shared areas. Route presents one stop at a time. Switching views
+keeps the same filters and selection. The Owner can switch layouts in Maintenance oversight
+and the critical repairs view using the existing read-only snapshot. The dashboard still
+checks permissions for linked work. Staff can claim, start, diagnose, resolve and close
+through the existing role-specific actions. Technical severity and the decision to release
+a room stay with Maintenance. A Manager can give a reason to escalate an eligible order.
+The server chooses High or Urgent using the reason and current level.
+
+**Automatic priority.** `lib/repair-priority.ts` evaluates the issue, equipment and reported
+impact at intake. The UI previews the reason and any room hold. The server recomputes the
+level independently. Maintenance can report Low through Critical. Guest, Front Desk and
+Housekeeping reports stay within Normal through Urgent. Immediate dangers in those channels
+carry an urgent review warning. Unrecognized descriptions default to Normal with a review
+prompt. The rules can miss unfamiliar phrasing. Staff should record observable impact and
+use emergency procedures when needed. Front Desk approval still gates guest work orders.
+The approval route verifies an assigned room and retries priority calculation before routing.
+
+`lib/service-priority.ts` applies common impact rules to service requests and Housekeeping.
+Staff request intake, AI-assisted drafts and escalation use the same reported facts.
+Active queues can show higher priorities for new risks, overdue service or expected arrivals
+without rewriting historical records. In Front Desk and Manager guest-service queues only,
+a verified active VIP flag breaks ties for routine work without an explicit deadline.
+Priority, escalation and overdue work come first. VIP flag notes stay out of the queue.
+
+**Equipment and photos.** `lib/repair-catalog.ts` maps 50 stable keys to the SVG symbols,
+150 issue shortcuts and a generic fallback. A custom issue can keep a selected illustration.
+Reported events hold original equipment, issue, priority, reason and impact flags under
+`metadata.repair`. Guest submissions use `requested_action.repair` on the existing batch.
+Only the maintenance line uses that information. The server strips photo metadata and
+stores WebP files in the private `repair-evidence` bucket, created at first upload if absent.
+Manager and Maintenance can read order activity through `/api/maintenance/orders/[id]/evidence`.
+Only the assigned technician can add progress photos on eligible orders. The guest photo
+route checks reservation ownership, Front Desk or Manager access, or a Maintenance role
+with an approved linked order. Photo links require a session and are served without caching.
+A failed evidence write after successful intake returns a warning to avoid duplicate orders.
 
 **Completing a maintenance request closes its work order (2026-12-15, migration
 `20261215100000_guest_request_closes_work_order`).** `staff_progress_guest_request` gains an

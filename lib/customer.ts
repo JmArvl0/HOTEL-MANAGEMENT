@@ -223,9 +223,9 @@ export async function getCustomerRequests(userId: string) {
   const client = supabase;
   if (!client) return [];
   const requests = await readAllRows(() => client.from("guest_requests")
-    .select("id,version,reservation_id,request,request_type,batch_id,approval_status,approval_note,approved_at,department,priority,severity,escalation_status,status,created_at,reservation:reservations!inner(id,confirmation_number,room_type,room_number,check_in,check_out,status,guest_id)")
+    .select("id,version,reservation_id,request,request_type,repair:requested_action->repair,batch_id,approval_status,approval_note,approved_at,department,priority,severity,escalation_status,status,created_at,reservation:reservations!inner(id,confirmation_number,room_type,room_number,check_in,check_out,status,guest_id)")
     .eq("reservation.user_id", userId).order("created_at", { ascending: false }));
-  return requests.map((row) => ({ ...row, reservation: relatedRow(row.reservation) ?? null }));
+  return requests.map((row) => ({ ...row, repair: row.department === 'maintenance' ? row.repair : undefined, reservation: relatedRow(row.reservation) ?? null }));
 }
 
 // The service client types embeds as arrays without a schema. Many-to-one

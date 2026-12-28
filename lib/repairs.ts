@@ -6,7 +6,7 @@ import type { Role } from "@/lib/types";
 
 export type RepairStatus = "open" | "assigned" | "in_progress" | "waiting_parts" | "deferred" | "resolved" | "completed" | "cancelled";
 export type Repair = {
-  id: string; room_number: string | null; target_label: string | null; issue: string; category: string | null; priority: string | null; severity: string | null;
+  id: string; equipment?: string; room_id?: string | null; room_number: string | null; target_label: string | null; issue: string; category: string | null; priority: string | null; severity: string | null;
   status: RepairStatus; assignee: string | null; assigned_user_id: string | null; serviceability_impact: string | null; serviceability_reason: string | null;
   diagnosis: string | null; parts_status: string | null; external_service_required: boolean | null; estimated_completion: string | null;
   waiting_reason: string | null; resolution: string | null; notes?: string | null; version: number; created_at: string; resolved_at: string | null; completed_at: string | null;
@@ -84,9 +84,11 @@ function stepsFor(order: Repair, role: Role, actorId: string): RepairAction[] {
 export function sortRepairs(orders: Repair[], ranking: Map<string, number> | null): Repair[] {
   const group = (order: Repair) => isFinished(order) ? 3 : order.status === "resolved" ? 2 : isWaiting(order) ? 1 : 0;
   const place = (order: Repair) => ranking?.get(order.id) ?? Number.MAX_SAFE_INTEGER;
-  return [...orders].sort((a, b) => group(a) - group(b)
+  // A stale or missing arrival feed must never outrank an active safety call.
+  const safety = (order: Repair) => isCritical(order) ? 0 : group(order) < 2 && priorityOf(order) === "urgent" ? 1 : 2;
+  return [...orders].sort((a, b) => safety(a) - safety(b) || group(a) - group(b)
     || (isFinished(a) ? b.created_at.localeCompare(a.created_at) : 0)
-    || place(a) - place(b) || Number(isCritical(b)) - Number(isCritical(a)) || Number(blocksRoom(b) || isSeriousPlace(b)) - Number(blocksRoom(a) || isSeriousPlace(a)) || RANK[priorityOf(a)] - RANK[priorityOf(b)] || a.created_at.localeCompare(b.created_at));
+    || place(a) - place(b) || Number(blocksRoom(b) || isSeriousPlace(b)) - Number(blocksRoom(a) || isSeriousPlace(a)) || RANK[priorityOf(a)] - RANK[priorityOf(b)] || a.created_at.localeCompare(b.created_at));
 }
 
 export const SERIOUS_PLACE = "Serious problem in a shared area";
