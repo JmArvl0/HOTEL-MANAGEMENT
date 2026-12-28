@@ -1,10 +1,9 @@
 "use client";
-import { CalendarClock, ClipboardList, Contact, DoorOpen, LayoutDashboard, Moon, Tags, Users } from "lucide-react";
-import { HavenSelect } from "@/components/ui/haven-select";
+import { Plus, ShieldAlert, ClipboardList, Contact, DoorOpen, LayoutDashboard, Moon, Tags, Users } from "lucide-react";
 import { OperationsBrief } from "./operations-brief";
 import "./staff-inbox.css";
 import "./operations-hub.css";
-import {useState} from "react";
+import {useLayoutEffect,useRef,useState} from "react";
 import type {Role} from "@/lib/types";
 import type {OperatingDay} from "@/lib/hotel-operations";
 import HandoverPanel from "./handover-panel";
@@ -29,31 +28,43 @@ export default function HotelOperationsPanel({role,actorId,onReservation,onTasks
 }){
  const full=["front_desk","manager","owner"].includes(role);
  const identity=role==="manager"||role==="owner";
- const [view,open]=useState({tab:full?initialTab??"overview":"handover",id:""});
+ const [view,open]=useState({tab:initialTab==="audit"&&!full?"overview":initialTab??"overview",id:""});
  const tabs=[
-   ...(full?[["overview","Overview"]]:[]),
-   ["handover","Department follow-ups"],
+   ["overview","Overview"],
+   ["handover",full?"Follow-ups":"Department follow-ups"],
    ...(full?[["occupants","Occupants"],["discrepancies","Room issues"],["audit","Day close"],["fees","Fee catalog"]]:[]),
    ...(identity?[["duplicates","Identity review"]]:[]),
  ];
  const go=(tab:string,id="")=>open({tab,id});
  const {tab,id}=view;
+ const nav=useRef<HTMLElement>(null);
+ useLayoutEffect(()=>{
+   const bar=nav.current, selected=bar?.querySelector<HTMLElement>('[aria-pressed=true]');
+   if(!bar||!selected)return;
+   const offset=selected.getBoundingClientRect().left-bar.getBoundingClientRect().left;
+   if(offset<0||offset+selected.offsetWidth>bar.clientWidth)
+     bar.scrollLeft+=offset-(bar.clientWidth-selected.offsetWidth)/2;
+ },[tab]);
  return <div className="si-workspace ops-hub">
-   <header className="si-title"><h1>Haven Operations Hub</h1>
-     <span className="ops-zone"><CalendarClock size={15} aria-hidden="true"/> Manila time · PHT</span></header>
-   {full&&<div className="ops-picker"><HavenSelect ariaLabel="Operations section" value={tab} options={tabs.map(([value,label])=>({value,label}))} onChange={key=>go(key)}/></div>}
-   {full&&<nav className="ops-nav" aria-label="Hotel operation views">
+   <header className="si-title ob-header">
+     <h1>Hotel Operations</h1>
+     <div className="si-tools">
+       {full&&tab!=="occupants"&&<button type="button" className="si-button" onClick={()=>go("occupants","emergency")}><ShieldAlert size={17}/>Emergency list</button>}
+       {tab!=="handover"&&<button type="button" className="si-button primary" onClick={()=>go("handover","new")}><Plus size={17}/>New follow-up</button>}
+     </div>
+   </header>
+   <nav ref={nav} className="ops-nav" aria-label="Hotel operation views">
      {tabs.map(([key,label])=>{
        const Icon=viewIcons[key as keyof typeof viewIcons];
-       return <button type="button" key={key} aria-pressed={tab===key} onClick={()=>go(key)}><Icon size={16} aria-hidden="true"/>{label}</button>;
+       return <button type="button" key={key} aria-pressed={tab===key} onClick={()=>go(key)}><Icon size={17} aria-hidden="true"/>{label}</button>;
      })}
-   </nav>}
-   {tab==="handover"&&<HandoverPanel role={role} actorId={actorId} focusId={id} onReservation={onReservation} onTasks={onTasks} onRoom={onRoom} onGuest={onGuest}/>}
-   {full&&tab==="overview"&&<OperationsBrief go={go}/>}
+   </nav>
+   {tab==="handover"&&<HandoverPanel role={role} actorId={actorId} focusId={id==="new"?"":id} createOnOpen={id==="new"} onReservation={onReservation} onTasks={onTasks} onRoom={onRoom} onGuest={onGuest}/>}
+   {tab==="overview"&&<OperationsBrief role={role} go={go}/>}
    {full&&tab==="occupants"&&<EmergencyOccupancyPanel focusId={id} onReservation={onReservation}/>}
-   {full&&tab==="discrepancies"&&<RoomDiscrepancyPanel role={role} focusId={id}/>}
+   {full&&tab==="discrepancies"&&<RoomDiscrepancyPanel role={role} focusId={id} onFollow={key=>go("handover",key)}/>}
    {full&&tab==="audit"&&<NightAuditPanel role={role} onReservation={onReservation} onCash={onCash} onFolios={onFolios} onRules={onRules}/>}
    {full&&tab==="fees"&&<HotelFeeCatalog onEdit={onRules}/>}
-   {identity&&tab==="duplicates"&&<GuestDuplicatesPanel/>}
+   {identity&&tab==="duplicates"&&<GuestDuplicatesPanel focusId={id}/>}
  </div>;
 }

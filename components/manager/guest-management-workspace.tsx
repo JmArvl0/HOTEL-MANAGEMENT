@@ -195,7 +195,7 @@ export default function GuestManagementWorkspace({ role, search, setSearch, onVi
                 <h2 className="guest-group" data-stage={stay.order}><Icon size={16} aria-hidden="true" />{stay.label}</h2>}
               <button className="guest-row" type="button" title={name + " · " + guest.id + (lastFour.length === 4 ? " · •••• " + lastFour : "")} aria-pressed={guest.id === selected?.guest.id}
                 onClick={event => selectProfile(guest.id, event.currentTarget)}>
-                <GuestAvatar name={name} />
+                <GuestAvatar guestId={guest.id} />
                 <span className="guest-row-copy">
                   <strong>{name} <GuestFlagBadges flags={row.flags} /></strong>
                   <small>{context || guest.id}{row.roomType && stay.detail ? " · " + row.roomType : ""}</small>

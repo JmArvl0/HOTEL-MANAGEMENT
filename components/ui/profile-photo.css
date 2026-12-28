@@ -1,0 +1,119 @@
+.haven-profile-photo {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--st-bg-surface-subtle, var(--cp-panel-2, #eff3f8));
+  color: var(--st-text-secondary, var(--cp-muted, #40536d));
+  border: 1px solid var(--st-border-color, var(--cp-line, #d4deea));
+  overflow: hidden;
+  flex: none;
+  vertical-align: middle;
+}
+.haven-profile-photo > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--st-bg-surface-subtle, var(--cp-panel-2, #eff3f8));
+}
+.haven-profile-photo > img[hidden] { display: none; }
+.haven-profile-photo > svg {
+  width: 56%;
+  height: 56%;
+  color: inherit;
+}
+.app-shell .profile-menu-btn b:has(.haven-profile-photo),
+.customer-identity > button b:has(.haven-profile-photo) {
+  flex: none;
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+.app-shell .profile-menu-btn .haven-profile-photo svg { color: inherit; }
+.profile-photo-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+}
+.profile-photo-settings .photo-controls { flex: 1 1 200px; min-width: 0; }
+.profile-photo-settings .photo-controls h3 {
+  font-size: 16px;
+  line-height: 1.35;
+  margin: 0;
+  color: inherit;
+}
+.profile-photo-settings .photo-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.profile-photo-settings .photo-actions button { min-height: 40px; gap: 6px; font-size: 14px; }
+.profile-photo-settings small {
+  font-size: 13px;
+  color: var(--st-text-secondary, var(--cp-muted, inherit));
+  line-height: 1.45;
+}
+.profile-photo-preview {
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  padding-block: 14px;
+  text-align: center;
+}
+.profile-photo-settings [role=status],
+.profile-photo-settings [role=alert],
+.profile-photo-preview [role=alert] {
+  margin-top: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.profile-photo-settings [role=alert],
+.profile-photo-preview [role=alert] { color: var(--st-text-danger, #b52835); }
+html:not(.theme-light) :is(.profile-photo-settings, .profile-photo-preview) [role=alert] { color: #ffb8bb; }
+.app-shell .account-settings-dialog .settings-body {
+  display: grid;
+  gap: 12px;
+  color: var(--modal-ink);
+}
+.app-shell .account-settings-dialog .settings-body .photo-controls h3 {
+  margin: 0;
+  font: 620 16px/1.35 var(--font-sans);
+  color: var(--modal-ink);
+}
+.app-shell .account-settings-dialog .photo-controls small { color: var(--modal-muted); }
+.app-shell .account-settings-dialog .settings-theme-row [role=switch] {
+  min-width: 66px;
+  min-height: 44px;
+  border: 1px solid var(--modal-line);
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 600 14px/1 var(--font-sans);
+  color: var(--modal-ink);
+  background: var(--modal-paper);
+  cursor: pointer;
+}
+.app-shell .account-settings-dialog .settings-theme-row [role=switch][aria-checked=true] {
+  color: var(--modal-info);
+  background: var(--modal-info-soft);
+}
+.settings-body .profile-photo-settings { padding: 2px 0 14px; }
+.guest-account .guest-photo { grid-column: 1 / -1; }
+.guest-account .profile-photo-settings .photo-controls h3 { font-size: 18px; }
+.guest-account .profile-photo-settings .photo-actions button { min-height: 44px; }
+
+
+.customer-account-popover > p:has(.guest-menu-photo) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 10px;
+  align-items: center;
+}
+.customer-account-popover .guest-menu-photo { grid-row: span 2; }
+.guest-keycard [data-guest-profile-title] { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.guest-avatar > .haven-profile-photo,
+.ax-avatar > .haven-profile-photo,
+.profile-popover-avatar > .haven-profile-photo { width: 100% !important; height: 100% !important; }
+.guest-row[aria-pressed=true] .guest-avatar > .haven-profile-photo { color: white; background: #2256d1; border-color: transparent; }

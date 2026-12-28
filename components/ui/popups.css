@@ -43,7 +43,6 @@
 
 :root:root .profile-popover { width: 330px; border-radius: 20px; }
 :root:root .profile-popover-avatar { width: 48px; height: 48px; font-size: 16px; }
-:root:root .profile-popover-avatar .profile-avatar-mark { font-size: 16px; }
 :root:root .profile-popover-name { font-size: 18px; }
 :root:root :is(.profile-popover-email, .profile-popover-role) { font-size: 15px; }
 :root:root .profile-popover-item { min-height: 50px; font-size: 16px; }

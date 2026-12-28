@@ -1,3 +1,4 @@
+import { ProfilePhotoProvider } from "@/components/ui/profile-photo";
 import { redirect } from "next/navigation";
 import { getAuthenticatedSession } from "@/lib/authorization";
 import ManagerDashboardClient from "@/components/manager/manager-dashboard-client";
@@ -11,8 +12,12 @@ export default async function ManagerDashboardPage({ searchParams }: { searchPar
   if (!session) redirect("/login");
   if (session.user.role === "guest") redirect("/account");
   if (isRetiredRole(session.user.role)) redirect("/role-retired");
-  if (session.user.role === "owner") return <OwnerDashboardClient user={session.user as typeof session.user & { role: "owner" }} sessionExpiresAt={session.sessionExpiresAt} signedInAt={session.signedInAt}/>;
-  if (session.user.role === "admin") return <AdminDashboardClient user={session.user} sessionExpiresAt={session.sessionExpiresAt} signedInAt={session.signedInAt}/>;
-  const initialSection = sectionFromView(session.user.role, (await searchParams).view);
-  return <ManagerDashboardClient user={session.user} sessionExpiresAt={session.sessionExpiresAt} signedInAt={session.signedInAt} initialSection={initialSection}/>;
+  const { user, signedInAt } = session;
+  return <ProfilePhotoProvider viewerId={user.id}>
+    {session.user.role === "owner"
+      ? <OwnerDashboardClient user={user as typeof user & { role: "owner" }} sessionExpiresAt={session.sessionExpiresAt} signedInAt={signedInAt} />
+      : session.user.role === "admin"
+        ? <AdminDashboardClient user={user} sessionExpiresAt={session.sessionExpiresAt} signedInAt={signedInAt} />
+        : <ManagerDashboardClient user={user} sessionExpiresAt={session.sessionExpiresAt} signedInAt={signedInAt} initialSection={sectionFromView(user.role, (await searchParams).view)} />}
+  </ProfilePhotoProvider>;
 }

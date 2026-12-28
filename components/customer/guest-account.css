@@ -39,7 +39,16 @@
   font: 620 18px/1.35 var(--font-sans);
   letter-spacing: -.02em;
 }
-.guest-account .guest-account-layout .customer-profile-card > p {
+.guest-account .guest-profile-heading {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.guest-account .guest-profile-heading a { flex: none; border-radius: 50%; }
+.guest-account .guest-profile-heading :is(h2, p) { margin: 0; }
+.guest-account .guest-profile-heading p { color: var(--cp-muted); }
+.guest-account .guest-account-layout :is(.customer-profile-card > p, .guest-profile-heading p) {
   font-size: 14px;
   line-height: 1.5;
 }

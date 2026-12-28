@@ -6,6 +6,7 @@ import GuestFlagsPanel from "@/components/manager/guest-flags-panel";
 import GuestProfileEditor from "@/components/manager/guest-profile-editor";
 import { DeskSheet } from "@/components/front-desk/desk-finance";
 import { BookingReference } from "@/components/front-desk/booking-reference";
+import { ProfilePhoto } from "@/components/ui/profile-photo";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { SlidingRail } from "@/components/ui/sliding-rail";
 import { deskTime } from "@/lib/haven-today";
@@ -43,8 +44,8 @@ export function guestDate(value: RecordItem[string]) {
   return Number.isNaN(date.valueOf()) ? "—" : day.format(date);
 }
 
-export function GuestAvatar({ name }: { name: string }) {
-  return <span className="guest-avatar" aria-hidden="true">{name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span>;
+export function GuestAvatar({ guestId }: { guestId: string }) {
+  return <span className="guest-avatar" aria-hidden="true"><ProfilePhoto guestId={guestId} /></span>;
 }
 
 export function GuestLoyalty({ guest }: { guest: RecordItem }) {
@@ -182,7 +183,7 @@ function GuestKeycard({ guest, stay, today, flags, role, onViewRoom, onSaved }: 
       {departing ? "Departure due" : current ? "In house" : stay?.check_in === today ? "Arriving today" : stay ? "Upcoming" : "No active stay"}
       <GuestFlagBadges flags={flags} /><GuestLoyalty guest={guest} />
     </div>
-    <h2 tabIndex={-1} data-guest-profile-title>{guest.name || "Unnamed guest"}</h2>
+    <h2 tabIndex={-1} data-guest-profile-title><ProfilePhoto guestId={guest.id} size={42} /><span>{guest.name || "Unnamed guest"}</span></h2>
     {stay && <>
       {onViewRoom && canAccess(role, "rooms") && stay.room_id && stay.room_number ?
         <button type="button" className="guest-room-link" onClick={() => onViewRoom({ id: String(stay.room_id), number: stay.room_number, type: stay.room_type })}>

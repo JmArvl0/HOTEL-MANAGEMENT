@@ -1,6 +1,7 @@
 "use client";
 
 import { PasswordOptions } from "@/components/account/password-options";
+import { ProfilePhotoSettings } from "./profile-photo-settings";
 import { Modal } from "./Modal";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SoundToggleRow } from "@/components/ui/sound-toggle";
@@ -15,10 +16,11 @@ export function SettingsDialog({ isOpen, onClose }: { isOpen: boolean; onClose: 
       isOpen={isOpen}
       onClose={onClose}
       title="Settings"
-      description="Manage appearance, notification sound and security."
+      className="account-settings-dialog"
       size="sm"
     >
       <div className="settings-body">
+        <ProfilePhotoSettings />
         <div className="settings-theme-row">
           <div><b>Appearance</b><small>Switch between dark and light themes.</small></div>
           <ThemeToggle />

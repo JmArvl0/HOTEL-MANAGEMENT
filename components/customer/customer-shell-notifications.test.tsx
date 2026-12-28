@@ -279,6 +279,8 @@ describe("CustomerShell account menu", () => {
     renderShell();
     fireEvent.click(screen.getByRole("button", { name: "Account menu" }));
     expect(screen.getByRole("link", { name: "My account" }).getAttribute("href")).toBe("/account/profile");
+    expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/account/settings");
+    expect(document.querySelector(".customer-account-popover .guest-menu-photo svg")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

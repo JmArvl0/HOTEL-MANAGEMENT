@@ -1,10 +1,8 @@
 "use client";
 
-import Image from "next/image";
-
 import { useEffect, useRef, useState, forwardRef } from "react";
 import { ChevronRight, Settings, Volume2, VolumeX, LogOut } from "lucide-react";
-import { initials } from "@/lib/format";
+import { ProfilePhoto } from "./profile-photo";
 
 interface ProfilePopoverAction {
   label: string;
@@ -22,8 +20,6 @@ interface ProfilePopoverProps {
     name?: string | null;
     email?: string | null;
     role?: string | null;
-    avatarUrl?: string;
-    avatarInitials?: string;
   };
   roleLabel?: string;
   actions?: Array<{
@@ -45,7 +41,6 @@ interface ProfilePopoverProps {
   onClose: () => void;
   variant?: 'customer' | 'staff';
   className?: string;
-  avatar?: React.ReactNode;
   footer?: React.ReactNode;
 }
 
@@ -62,7 +57,6 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
   onClose,
   variant = 'staff',
   className = "",
-  avatar,
   footer,
 }, forwardedRef) => {
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -192,7 +186,6 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
 
   if (!open) return null;
 
-  const mark = user?.avatarInitials || initials(user?.name?.trim() || user?.email || "U");
 
   // Collect all actions
   const allActions: ProfilePopoverAction[] = [
@@ -237,11 +230,7 @@ const ProfilePopover = forwardRef<HTMLDivElement, ProfilePopoverProps>(({
         {/* Header */}
         <div className="profile-popover-header">
           <div className="profile-popover-avatar" aria-hidden="true">
-            {avatar || (user?.avatarUrl ? (
-              <Image width={40} height={40} unoptimized src={user.avatarUrl} alt="" className="profile-avatar-image" />
-            ) : (
-              <span className="profile-avatar-mark">{mark}</span>
-            ))}
+            <ProfilePhoto self size={48} />
           </div>
           <div className="profile-popover-info">
             {/* Not <p>: the header styles its own paragraphs, which made these three lines look the same. */}
