@@ -43,6 +43,7 @@ type Props = {
   onOpenHandovers: (id?: string) => void;
   onCreateHandover: (shift: CashRecord) => void;
   onOpenReport: (date: string) => void;
+  initialShiftId?: string;
   refreshError?: string;
 };
 const FINDINGS = ["Wrong change.", "Missing receipt.", "Counting error.", "Still checking."].map(value => ({ value, label: value.slice(0, -1) }));
@@ -161,11 +162,11 @@ const views = [
 ] as const;
 type View = typeof views[number]["id"];
 
-export default function CashShiftsWorkspace({ ledger, actorId, role, search, setSearch, onOpen, onRefresh, onOpenHandovers, onCreateHandover, onOpenReport, refreshError = "" }: Props) {
-  const [view, setView] = useState<View>("drawer");
+export default function CashShiftsWorkspace({ initialShiftId, ledger, actorId, role, search, setSearch, onOpen, onRefresh, onOpenHandovers, onCreateHandover, onOpenReport, refreshError = "" }: Props) {
+  const [view, setView] = useState<View>(initialShiftId ? "history" : "drawer");
   const [historyJump, setHistoryJump] = useState(0);
   const [filters, setFilters] = useState(emptyFilters);
-  const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(initialShiftId ?? null);
   const [movementId, setMovementId] = useState<string | null>(null);
   const [reconcileId, setReconcileId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
@@ -220,6 +221,9 @@ export default function CashShiftsWorkspace({ ledger, actorId, role, search, set
       </SlidingRail>
     </header>
     {message && <p className="cash-feedback" role="status"><CheckCircle2 size={18} aria-hidden />{message}</p>}
+    {detailId && !detail && <p className="cash-notice" role="status">
+      This shift is unavailable in your ledger. <button type="button" className="si-link" onClick={() => setDetailId(null)}>Dismiss</button>
+    </p>}
     {refreshError && <p className="cash-notice" role="alert">Refresh failed. {refreshError} Values below are from the last successful ledger read.</p>}
     <div {...panel("drawer")}>
       <CashCountPanel ledger={ledger} actorId={actorId} role={role} onSaved={saved} onStale={onRefresh} renderWorkspace={count =>

@@ -45,7 +45,7 @@
 .customer-shell .manage-stay .result-header h1 { font-size: clamp(26px, 3.5cqi, 36px); }
 .manage-stay .result-header p { overflow-wrap: anywhere; font-weight: 550; margin-top: 5px; }
 .manage-stay .result-header[data-tone=success] p { color: var(--cp-green); }
-.manage-stay .result-header + :is(.crd-change-status, .crd-refund-status) { margin-top: var(--result-gap); }
+.manage-stay .result-header + .crd-refund-status { margin-top: var(--result-gap); }
 .manage-stay .result-room { gap: 12px 18px; }
 .manage-stay .stay-thumbnail {
   position: relative;
@@ -91,7 +91,7 @@
 .manage-stay .result-finance .manage-due dd { flex: 1 1 140px; font-weight: 450; }
 .manage-stay .crd-folio-bar { margin-top: 18px; }
 .manage-stay .crd-folio-fill { background: var(--cp-green); transform-origin: left; transition: none; }
-.manage-stay :is(.crd-refund-status, .crd-change-status) {
+.manage-stay .crd-refund-status {
   max-width: none;
   padding: 18px;
   border: 1px solid var(--cp-line-soft);
@@ -100,8 +100,8 @@
   font-size: 14px;
   overflow-wrap: anywhere;
 }
-.manage-stay :is(.crd-refund-status, .crd-change-status) :is(p, dt, dd) { font-size: 14px; }
-.manage-stay :is(.crd-refund-status, .crd-change-status) h2 { margin: 0; font: 600 18px/1.35 var(--font-sans); }
+.manage-stay .crd-refund-status :is(p, dt, dd) { font-size: 14px; }
+.manage-stay .crd-refund-status h2 { margin: 0; font: 600 18px/1.35 var(--font-sans); }
 .manage-stay .crd-tabs {
   display: flex;
   gap: 8px 24px;

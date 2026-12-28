@@ -32,7 +32,7 @@ type Proposal = {
     roomConflict: boolean; roomNumber: string; roomType: string;
   };
   stayTime?: StayTimeProposal;
-  roomType?: string; requestedRoomType?: string; requestedRoomNumber?: string;
+  roomType?: string; originalRoomType?: string; requestedRoomType?: string; requestedRoomNumber?: string;
   amount?: number; requestedUntil?: string; requestedTime?: string;
 };
 
@@ -62,7 +62,8 @@ export function approvalRow(item: RecordItem, role: Role, actorId: string) {
   const completed = item.status === "approved" && (item.execution_status === "executed" || item.execution_status === "not_required");
   const command: ApprovalCommand | undefined = execute ? acceptance ? "record-acceptance" : "execute"
     : credit ? "financial-execute" : undefined;
-  const step = owner ? "Awaiting Owner" : review ? "Needs review" : pending ? "Awaiting Manager"
+  const tracking = role === "housekeeping" || role === "maintenance";
+  const step = pending && tracking ? "Awaiting decision" : owner ? "Awaiting Owner" : review ? "Needs review" : pending ? "Awaiting Manager"
     : completed ? "Completed" : acceptance ? "Guest acceptance needed"
     : operational ? execute ? "Ready to execute" : "With Front Desk"
     : awaiting && overLimit ? "With Owner" : credit ? "Credit to apply" : awaiting && type === "refund_exception" ? "Awaiting refund"
@@ -73,7 +74,7 @@ export function approvalRow(item: RecordItem, role: Role, actorId: string) {
   const title = approvalLabel(type);
   const reference = String(item.reservation_reference || item.guest_name || item.requester_name || approvalLabel(item.department) || "Operational issue");
   const search = [item.reservation_reference, item.guest_name, item.current_room, item.current_room_type, item.reason,
-    item.requester_name, item.reviewer_name, item.decision_reason, title, approvalLabel(item.department),
+    item.requester_name, item.reviewer_name, item.decision_reason, item.owner_escalation_reason, title, approvalLabel(item.department),
     proposal.requestedRoomType, proposal.roomType, proposal.requestedRoomNumber, step].join(" ").toLowerCase();
   return { item, id: item.id, title, type, reference, proposal, extension, financials, missingSnapshot, roomChange,
     review, urgent, overLimit, canEscalate, owner, pending, escalation, completed, command, step, action, search };

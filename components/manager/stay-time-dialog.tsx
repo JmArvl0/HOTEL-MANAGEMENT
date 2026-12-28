@@ -3,8 +3,9 @@
 // The server quote decides the normal time, the fee, who may approve and whether the room is free.
 // This form only shows it, records the guest's answer, and sends the choice back to be checked again.
 import { useEffect, useRef, useState } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { ModalNote, ModalRows } from "@/components/ui/modal-parts";
+import { ArrowRight } from "lucide-react";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
+import { ModalNote, ModalRows, ModalTiles } from "@/components/ui/modal-parts";
 import { userMessage } from "@/lib/errors";
 import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import {
@@ -14,6 +15,8 @@ import {
 import type { RecordItem } from "@/lib/types";
 import { hotelRequest } from "./hotel-operations-client";
 import { pesoExact } from "./manager-dashboard-shared";
+
+import "./stay-time-dialog.css";
 
 type Answer = "agreed" | "waiver" | "declined";
 const statusLabel = { approved: "Approved", escalated: "Waiting for review", rejected: "Not approved", declined: "Guest declined the fee", superseded: "Replaced by a later request" };
@@ -37,6 +40,9 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
   const [restAgreed, setRestAgreed] = useState(false);
   const [version, setVersion] = useState(0);
   const [error, setError] = useState("");
+  const [step, setStep] = useState<"entry" | "review" | "edit">("entry");
+  const reviewing = step === "review";
+  const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const retry = useRef<{ signature: string; key: string } | null>(null);
 
@@ -63,27 +69,34 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
   const waiving = due && answer === "waiver";
   const share = /^\d{1,3}(\.\d{1,2})?$/.test(waivePercent.trim()) ? Number(waivePercent) : NaN;
   const shareValid = share > 0 && share <= 100;
-  const total = quote?.feeAmount ?? 0, rest = shareValid ? total - Math.round(total * share) / 100 : total;
+  // Match the quote's decimal rounding at half-cent boundaries, e.g. ₱20.09 × 50%.
+  const total = quote?.feeAmount ?? 0;
+  const cents = Math.round(total * 100);
+  const waived = shareValid ? Math.round(cents * Math.round(share * 100) / 10_000) : 0;
+  const rest = (cents - waived) / 100;
   const approver = !waiving ? quote?.authority : quote?.authority === "owner" || quote?.managerWaiver == null || share > quote.managerWaiver ? "owner" : "manager";
-  const ready = Boolean(quote && !blocker && reason.trim().length >= 3 && (!due || answer)
+  const ready = Boolean(quote && approver && !blocker && reason.trim().length >= 3 && (!due || answer)
     && (!waiving || (waiverReason.trim().length >= 3 && shareValid && (rest === 0 || restAgreed))));
   const direct = approver === "front_desk";
-  const action = due && answer === "declined" ? "Record that the guest declined" : direct ? `Approve ${title.toLowerCase()}` : approver ? `Send to ${stayTimeRole(approver)}` : "Send request";
+  const action = due && answer === "declined" ? "Record response" : direct ? `Approve ${title.toLowerCase()}` : approver ? `Send to ${stayTimeRole(approver)}` : "Send request";
 
   function changeTime(value: string) {
     setTime(value);
+    setQuoted(null);
+    setRestAgreed(false);
     setAnswer(null);
     setError("");
   }
 
   async function submit() {
-    if (!quote || !ready || busy) return;
+    if (!quote || !ready || !reviewing || sending.current) return;
     const payload = {
       kind, time, guestAnswer: due ? answer : "none", quotedFee: quote.feeAmount ?? 0,
       reason: reason.trim(), waiverReason: waiving ? waiverReason.trim() : null, waivePercent: waiving ? share : null,
     };
     const signature = JSON.stringify(payload);
     if (retry.current?.signature !== signature) retry.current = { signature, key: crypto.randomUUID() };
+    sending.current = true;
     setBusy(true);
     setError("");
     try {
@@ -99,70 +112,106 @@ export default function StayTimeDialog({ reservation, kind, onClose, onDone }: {
       setError(userMessage(cause, "We couldn't confirm this. Try again with the same details."));
       // The room or the fee may have changed since the quote: show the latest one.
       setQuoted(null);
+      setRestAgreed(false);
+      setStep("edit");
       setAnswer(null);
       setVersion(value => value + 1);
     } finally {
       setBusy(false);
+      sending.current = false;
     }
   }
 
   const fee = quote?.fee;
   const usable = quote && !blocker ? quote : null;
+  const posting = !usable?.postToBill ? "Recorded only, not added to the bill."
+    : early ? "Added to the bill only at early check-in." : "Added to the bill when the change is applied.";
   const feeText = !usable ? "" : due
     ? `${fee?.mode === "percent" ? `${fee.percent}% of the ${early ? "first" : "last"} night's rate of ${pesoExact(fee.nightlyRate)}, after any promotion. VAT and service charge are already included.`
-      : fee?.mode === "per_hour" ? `${pesoExact(fee.unitAmount)} for each hour or part of an hour, ${fee.quantity} ${fee.quantity === 1 ? "hour" : "hours"}.` : "One flat fee."} ${
-      usable.postToBill ? early ? "It goes on the bill when the guest checks in early." : "It goes on the bill when approved." : "It is recorded only. It is not added to the bill."}`
-    : usable.feeState === "not_set" ? "The hotel has not set a fee rule for this. Nothing will be charged."
-    : usable.feeState === "no_rate" ? "The fee could not be calculated because this booking has no saved nightly rate. Nothing will be charged, and a Manager must review it."
+      : fee?.mode === "per_hour" ? `${pesoExact(fee.unitAmount)} per started hour × ${fee.quantity}.` : "One flat fee."} ${posting}`
+    : usable.feeState === "not_set" ? "The hotel has not set a fee rule. Nothing will be charged."
+    : usable.feeState === "no_rate" ? "The fee could not be calculated without a saved nightly rate. Nothing will be charged."
     : "Nothing will be charged for this time.";
-  return <Modal isOpen onClose={busy ? () => {} : onClose} title={title}
+  const declined = due && answer === "declined";
+  const fees = waiving ? rest : total;
+  const review = reviewing && usable;
+  const when = early ? "check-in" : "checkout";
+  return <Modal isOpen onClose={onClose} title={title}
     description={[reservation.guest_name, reservation.confirmation_number, !early && "Same day only"].filter(Boolean).join(" · ")}
-    className="stay-time-dialog" aside={<div className="modal-stack">
-      {!base ? <p role="status">{error ? "The hotel times could not be checked." : "Checking the hotel times…"}</p> : <>
-        <h3>{usable ? `${stayTimeLength(usable.minutes ?? 0)} ${early ? "early" : "late"}, ${early ? "from" : "until"} ${clockLabel(time)}` : `Normal ${early ? "check-in" : "checkout"}`}</h3>
-        <p className="modal-aside-value">{usable ? due ? pesoExact(usable.feeAmount) : "No fee" : clockLabel(base.standardTime)}</p>
-        <p>{usable ? feeText : <>{formatStayDate(base.date)}, {base.roomNumber ? `Room ${base.roomNumber}` : "no room yet"}</>}</p>
-        <ModalRows rows={[
-          usable && [`Normal ${early ? "check-in" : "checkout"}`, `${clockLabel(base.standardTime)}, ${formatStayDate(base.date)}`],
-          usable && ["Room", base.roomNumber ?? "Not assigned"],
-          ["You can approve", base.frontDeskMinutes === null ? "Not set, so it goes to a Manager"
-            : base.frontDeskMinutes === 0 ? "None, so it goes to a Manager"
-            : `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`],
-        ]} />
-      </>}
-    </div>} footer={<div className="prompt-actions">
-      <button type="button" className="btn btn-soft" onClick={onClose} disabled={busy}>Cancel</button>
-      <button type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>{busy ? "Saving…" : action}</button>
+    className="stay-time-dialog" unsaved={step !== "entry"} closeOnEscape={!busy} closeOnOverlayClick={false} showCloseButton={!busy}
+    footer={<div className="st-time-actions">
+      {review
+        ? <button className="btn btn-soft" type="button" onClick={() => setStep("edit")} disabled={busy}>Edit</button>
+        : <ModalCloseButton disabled={busy}>Cancel</ModalCloseButton>}
+      {review
+        ? <button key="save" type="button" className="btn btn-accent" onClick={() => void submit()} disabled={busy || !ready}>{busy ? "Saving…" : action}</button>
+        : <button key="review" type="button" className="btn btn-accent" onClick={() => setStep("review")} disabled={!ready}>Review {declined ? "response" : "request"} <ArrowRight size={16} aria-hidden="true"/></button>}
     </div>}>
-    <div className="modal-stack">
+    <div className="st-time-stack">
       {error && <ModalNote tone="bad" role="alert">{error}</ModalNote>}
+      {!base && !error && <p role="status">Checking hotel times…</p>}
       {base && <>
-        <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
-          <input type="time" value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
-        </label>
-        {time && !quote && !error && <p role="status">Checking the room and fee…</p>}
+        <div className="st-time-who">
+          <strong>{formatStayDate(base.date)} · {base.roomNumber ? `Room ${base.roomNumber}` : "Room not assigned"}</strong>
+          {!review && <span>Front Desk limit · <b>{base.frontDeskMinutes
+            ? `${early ? "From" : "Until"} ${limitClock(kind, base.standardTime, base.frontDeskMinutes)}`
+            : "Manager review required"}</b></span>}
+        </div>
+        {!review && <label className="modal-field">{early ? "Arrival time" : "New checkout time"}
+          <input type="time" autoFocus={step === "edit"} value={time} min={early ? undefined : base.standardTime} max={early ? base.standardTime : undefined} onChange={event => changeTime(event.target.value)} disabled={busy} required />
+        </label>}
+        <div className="st-time-compare" role="status">
+          <div><span>Normal {when}</span><strong>{clockLabel(base.standardTime)}</strong></div>
+          <ArrowRight size={17} aria-hidden="true" />
+          <div><span>{declined ? "Declined" : "Requested"}</span><strong>{time ? clockLabel(time) : "—"}</strong></div>
+          {usable && <div><span>{stayTimeLength(usable.minutes ?? 0)} {early ? "early" : "late"}</span>
+            <strong>{due ? pesoExact(total) : "No fee"}</strong>
+          </div>}
+        </div>
+        {time && !quote && !error && <p role="status">Checking room and fee…</p>}
         {blocker && <ModalNote tone="bad" role="alert">{STAY_TIME_ERRORS[blocker] ?? "This time cannot be used. Choose another time."}</ModalNote>}
-        {usable && <ModalNote title={direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`} tone={direct ? "ok" : "warn"} role="status">The room is available.</ModalNote>}
-        {usable && <>
-          {due && <fieldset className="stay-time-fee" disabled={busy}>
-            <legend>What did the guest say about the {pesoExact(usable.feeAmount)} fee?</legend>
-            {([["agreed", "Guest agreed to the fee"], ["waiver", "Ask to waive the fee"], ["declined", "Guest declined the fee"]] as [Answer, string][]).map(([value, text]) =>
-              <label key={value}><input type="radio" name="stay-time-answer" checked={answer === value} onChange={() => setAnswer(value)} />{text}</label>)}
-            {waiving && <>
-              <label className="modal-field">How much to waive (%)<input type="text" inputMode="decimal" value={waivePercent} onChange={event => { setWaivePercent(event.target.value); setRestAgreed(false); }} aria-invalid={!shareValid} required /></label>
-              {shareValid && rest > 0 && <label><input type="checkbox" checked={restAgreed} onChange={event => setRestAgreed(event.target.checked)} />Guest agreed to pay the remaining {pesoExact(rest)}</label>}
-              <label className="modal-field">Why waive the fee?<input type="text" value={waiverReason} onChange={event => setWaiverReason(event.target.value)} maxLength={500} required /></label>
-            </>}
-          </fieldset>}
-          <label className="modal-field">Reason<textarea rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="Example: Late flight" minLength={3} maxLength={500} disabled={busy} required /></label>
-        </>}
-        {base.history.length > 0 && <details className="modal-more"><summary>Earlier requests ({base.history.length})</summary>
-          <ul className="stay-time-history">{base.history.map(item => <li key={item.id}>
+        {usable && (review ? <div className="st-time-stack" ref={focusReview} tabIndex={-1}>
+          <ModalRows rows={[
+            due && ["Guest response", declined ? "Declined the fee" : waiving ? "Requested waiver" : "Agreed to fee"],
+            waiving && ["Waiver requested", `${share}% · ${pesoExact(waived / 100)}`],
+            waiving && ["Waiver reason", waiverReason.trim()],
+            waiving && ["Guest pays if approved", pesoExact(fees)],
+            !declined && due && fees > 0 && ["Billing", posting],
+            ["Reason", reason.trim()],
+            !declined && !direct && ["Reviewer", stayTimeRole(approver)],
+          ]}/>
+          <ModalNote>{declined ? `No fee or time change. ${early ? "Check-in" : "Checkout"} stays at ${clockLabel(base.standardTime)}.`
+            : direct ? "This applies the new time to the booking." : "The current time stays in effect until Front Desk applies the approval."}</ModalNote>
+        </div> : <>
+          {!declined && <div className="st-time-rule" role="status">
+            <strong>{direct ? "You can approve this" : `Needs ${stayTimeRole(approver)} approval`}</strong>
+            <span>{feeText}</span>
+          </div>}
+          {due && <ModalTiles legend="Guest response" value={answer ?? ""} onChange={value => { setAnswer(value as Answer); setRestAgreed(false); }}
+            disabled={busy} options={[
+              { value: "agreed", label: "Guest agreed to the fee" },
+              { value: "waiver", label: "Ask to waive the fee" },
+              { value: "declined", label: "Guest declined the fee" },
+            ]}/>}
+          {waiving && <>
+            <label className="modal-field">How much to waive (%)<input type="text" inputMode="decimal" value={waivePercent} onChange={event => { setWaivePercent(event.target.value); setRestAgreed(false); }} aria-invalid={!shareValid} required /></label>
+            {!shareValid && <ModalNote tone="warn" role="alert">Enter a percentage from 0.01 to 100.</ModalNote>}
+            {shareValid && rest > 0 && <label className="st-time-check"><input type="checkbox" checked={restAgreed} onChange={event => setRestAgreed(event.target.checked)} />Guest agreed to pay the remaining {pesoExact(rest)}</label>}
+            <label className="modal-field">Why waive the fee?<input type="text" value={waiverReason} onChange={event => setWaiverReason(event.target.value)} maxLength={500} minLength={3} required /></label>
+          </>}
+          <label className="modal-field">Reason<textarea rows={2} value={reason} onChange={event => setReason(event.target.value)} placeholder="At least 3 characters" minLength={3} maxLength={500} disabled={busy} required /></label>
+        </>)}
+        {!review && base.history.length > 0 && <details className="modal-more"><summary>Earlier requests ({base.history.length})</summary>
+          <ul className="st-time-history">{base.history.map(item => <li key={item.id}>
             <b>{formatHotelDateTime(item.requestedFor)}</b> · {statusLabel[item.status]}{item.decidedRole ? ` by ${stayTimeRole(item.decidedRole)}` : ""}
             {item.status !== "declined" && ` · ${feeOutcomeLabel[item.feeOutcome]}`}{item.feeAmount > 0 && ` (${pesoExact(item.feeAmount)}${Number(item.waivedAmount) > 0 ? `, ${pesoExact(item.waivedAmount)} waived` : ""}${item.feeHeld ? ", waiting for a Manager" : item.charged ? ", on the bill" : ""})`}
           </li>)}</ul></details>}
       </>}
-      {!base && error && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}
+      {error && !quote && <button type="button" className="btn btn-soft" onClick={() => { setError(""); setVersion(value => value + 1); }}>Try again</button>}
     </div>
   </Modal>;
+}
+
+function focusReview(node: HTMLDivElement | null) {
+  node?.focus();
 }

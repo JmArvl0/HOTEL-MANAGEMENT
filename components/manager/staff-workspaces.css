@@ -1,7 +1,6 @@
-/* Feature-branch presentation for the current guest, approval, and finance
+/* Feature-branch presentation for the current guest and finance
    modules. Their post-merge data sources and permission gates stay in place. */
 .app-shell .workspace-body:has(.front-office-guest-table),
-.app-shell .workspace-body:has(.approval-queue),
 .app-shell .workspace-body:has(table[aria-label="Ledger records"]) {
   --restored-surface: var(--st-bg-surface, var(--ds));
   --restored-soft: var(--st-bg-surface-subtle, var(--ds2));
@@ -14,7 +13,6 @@
 
 .app-shell .workspace-body > .mod-kpis[data-layout=workload] { margin-bottom: 16px; }
 
-.app-shell .workspace-body:has(.approval-queue) .approval-queue,
 .app-shell .workspace-body:has(table[aria-label="Ledger records"]) .data-panel:has(table[aria-label="Ledger records"]),
 .app-shell .workspace-body:has(.front-office-guest-table) .data-panel:has(.front-office-guest-table) {
   min-width: 0;
@@ -26,7 +24,6 @@
   box-shadow: none;
 }
 
-.app-shell .workspace-body:has(.approval-queue) .approval-queue table,
 .app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"],
 .app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table {
   width: 100%;
@@ -34,7 +31,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.app-shell .workspace-body:has(.approval-queue) .approval-queue th,
 .app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"] th,
 .app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table th {
   padding: 12px 14px;
@@ -46,7 +42,6 @@
   text-align: left;
 }
 
-.app-shell .workspace-body:has(.approval-queue) .approval-queue td,
 .app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"] td,
 .app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table td {
   padding: 11px 14px;
@@ -57,11 +52,9 @@
   overflow-wrap: anywhere;
 }
 
-.app-shell .workspace-body:has(.approval-queue) .approval-queue tbody tr:hover,
 .app-shell .workspace-body:has(table[aria-label="Ledger records"]) table[aria-label="Ledger records"] tbody tr:hover,
 .app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table tbody tr:hover { background: var(--restored-soft); }
 
-.app-shell .workspace-body:has(.approval-queue) .approval-queue .table-action,
 .app-shell .workspace-body:has(.front-office-guest-table) .front-office-guest-table .table-action { min-height: 40px; }
 
 /* Guest profile uses the archived profile's divided, quiet panels while the

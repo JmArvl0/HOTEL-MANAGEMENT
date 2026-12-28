@@ -20,6 +20,12 @@ function serve(data: unknown, failPosts = 0) {
   return posts;
 }
 const button = (name: string | RegExp) => screen.getByRole("button", { name }) as HTMLButtonElement;
+async function expand() {
+  const trigger = await screen.findByRole("button", { name: /Past checkout|Stay fees/ });
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("true");
+}
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -32,14 +38,18 @@ describe("PastCheckoutPanel", () => {
   });
 
   it("shows Front Desk the stage, the pending request and the next guest, but no decision button", async () => {
-    serve({ overstays: [overstay], fees: [] });
+    serve({ overstays: [overstay], fees: [fee] });
     const onOpen = vi.fn();
     render(<PastCheckoutPanel role="front_desk" onOpen={onOpen} />);
-    expect(await screen.findByText("Manager needed")).toBeTruthy();
-    expect(screen.getByText("Waiting for approval")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Room 302 · Manager needed/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /View booking/ })).toBeNull();
+    await expand();
+    expect(screen.getByText("Change pending")).toBeTruthy();
     expect(screen.getByText("Ben Reyes needs this room today.")).toBeTruthy();
     expect(screen.getByText(/1 hr 15 min past Dec 21, 12:00 PM/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Decide/ })).toBeNull();
+    expect(screen.queryByText(/Carla Lim/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Waive fee|Keep the fee/ })).toBeNull();
     fireEvent.click(button(/View booking/));
     expect(onOpen).toHaveBeenCalledWith("RSV-1");
   });
@@ -47,12 +57,16 @@ describe("PastCheckoutPanel", () => {
   it("saves a Manager's decision with a note, and keeps the same key when trying again", async () => {
     const posts = serve({ overstays: [overstay], fees: [] }, 1);
     render(<PastCheckoutPanel role="manager" />);
+    await expand();
     fireEvent.click(await screen.findByRole("button", { name: /Decide/ }));
     const save = () => button("Save decision");
-    expect(save().disabled).toBe(true);
+    expect(button("Review").disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("Check again later"));
     fireEvent.change(screen.getByLabelText("When?"), { target: { value: "45" } });
     fireEvent.change(screen.getByLabelText("Note"), { target: { value: "Guest is packing" } });
+    fireEvent.click(button("Review"));
+    expect(posts).toHaveLength(0);
+    expect(screen.getByText("The booking stays unchanged")).toBeTruthy();
     fireEvent.click(save());
     expect(await screen.findByRole("alert")).toBeTruthy();
     fireEvent.click(save());
@@ -65,15 +79,19 @@ describe("PastCheckoutPanel", () => {
   it("waives part of a held fee with an amount, a cause and a reason", async () => {
     const posts = serve({ overstays: [], fees: [fee] });
     render(<PastCheckoutPanel role="manager" />);
-    expect(await screen.findByText(/room was not ready: Still being cleaned/)).toBeTruthy();
+    await expand();
+    expect(screen.getByText(/Room was not ready · Still being cleaned/)).toBeTruthy();
     fireEvent.click(button("Waive fee"));
     const dialog = within(await screen.findByRole("dialog"));
     const amount = dialog.getByLabelText(/Amount to waive/);
     fireEvent.change(amount, { target: { value: "1450.01" } });
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Room delay" } });
-    expect((dialog.getByRole("button", { name: "Waive fee" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(button("Review").disabled).toBe(true);
     fireEvent.change(amount, { target: { value: "450" } });
-    expect(dialog.getByText(/still pays ₱1,000.00/)).toBeTruthy();
+    expect(dialog.getByText("₱1,000.00")).toBeTruthy();
+    fireEvent.click(button("Review"));
+    expect(dialog.getByText("₱1,000.00")).toBeTruthy();
+    expect(posts).toHaveLength(0);
     fireEvent.click(dialog.getByRole("button", { name: "Waive ₱450.00" }));
     await waitFor(() => expect(posts[0]).toMatchObject({ type: "fee", decisionId: fee.decisionId, action: "waive", amount: 450, cause: "hotel", reason: "Room delay" }));
   });
@@ -81,8 +99,68 @@ describe("PastCheckoutPanel", () => {
   it("does not offer a waiver above the Manager's limit", async () => {
     serve({ overstays: [], fees: [{ ...fee, held: false, charged: true, waiveLimit: 0 }] });
     render(<PastCheckoutPanel role="manager" />);
+    await expand();
     expect(await screen.findByText("Only the Owner can waive this fee.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Waive fee" })).toBeNull();
+  });
+
+  it("lets an Owner keep a held fee only after reviewing the reason", async () => {
+    const posts = serve({ overstays: [], fees: [fee] });
+    render(<PastCheckoutPanel role="owner" />);
+    await expand();
+    fireEvent.click(button("Keep the fee"));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByLabelText(/Amount to waive/)).toBeNull();
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Arrival confirmed" } });
+    fireEvent.click(button("Review"));
+    fireEvent.click(button("Edit"));
+    expect(document.activeElement).toBe(dialog.getByLabelText("Reason"));
+    expect((dialog.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Arrival confirmed");
+    fireEvent.click(button("Review"));
+    expect(dialog.getByText(/releases the hold and adds the remaining fee to the bill/)).toBeTruthy();
+    expect(posts).toHaveLength(0);
+    fireEvent.click(dialog.getByRole("button", { name: "Keep the fee" }));
+    await waitFor(() => expect(posts[0]).toMatchObject({ type: "fee", action: "charge", amount: null, cause: null, reason: "Arrival confirmed" }));
+  });
+
+  it("explains that a posted waiver is a credit and requires a cause", async () => {
+    const posts = serve({ overstays: [], fees: [{ ...fee, held: false, charged: true, stayStatus: "checked_out" }] });
+    render(<PastCheckoutPanel role="owner" />);
+    await expand();
+    expect(screen.queryByRole("button", { name: "Keep the fee" })).toBeNull();
+    fireEvent.click(button("Waive fee"));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Guest recovery" } });
+    expect(button("Review").disabled).toBe(true);
+    fireEvent.click(dialog.getByLabelText("Goodwill"));
+    fireEvent.click(button("Review"));
+    expect(dialog.getByText(/No refund is sent/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Waive ₱1,450.00" }));
+    await waitFor(() => expect(posts[0]).toMatchObject({ action: "waive", amount: 1450, cause: "goodwill", reason: "Guest recovery" }));
+  });
+
+  it("blocks an obsolete review when a refresh changes the fee", async () => {
+    const data = { overstays: [], fees: [fee] };
+    const posts = serve(data);
+    const { rerender } = render(<PastCheckoutPanel role="manager" refreshKey={1} />);
+    await expand();
+    fireEvent.click(button("Waive fee"));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Room delay" } });
+    fireEvent.click(button("Review"));
+    expect(dialog.getByRole("button", { name: "Waive ₱1,450.00" })).toBeTruthy();
+    data.fees = [{ ...fee, amount: 200, waiveLimit: 200 }];
+    rerender(<PastCheckoutPanel role="manager" refreshKey={2} />);
+    expect((await dialog.findByRole("alert")).textContent).toContain("record changed");
+    expect(dialog.queryByRole("button", { name: /Waive/ })).toBeNull();
+    expect(posts).toHaveLength(0);
+  });
+
+  it("hides the queue and skips the request for unrelated roles", async () => {
+    serve({ overstays: [overstay], fees: [fee] });
+    const { container } = render(<PastCheckoutPanel role="housekeeping" />);
+    expect(container.textContent).toBe("");
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("says so when the list cannot be read", async () => {

@@ -140,7 +140,7 @@ describe("ManagerApprovalView", () => {
 
   it("prevents self-review, keeps financial execution role-scoped and blocks uncertain retries", async () => {
     const props = renderView({ items: [{ ...normalCheckout, requested_by: "local" }], onSave: vi.fn().mockResolvedValue({ error: "Refresh first", uncertain: true }) });
-    expect(detail().queryByRole("button")).toBeNull();
+    expect(detail().getAllByRole("button")).toEqual([button("Case history")]);
     props.update({ items: [normalCheckout] });
     fireEvent.click(button("Reject"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Room unavailable" } });
@@ -156,14 +156,17 @@ describe("ManagerApprovalView", () => {
     expect(cards().getByRole("button", { name: /High priority\s*2/ })).toBeTruthy();
     expect(cards().getByRole("button", { name: /Guest escalations\s*1/ })).toBeTruthy();
     fireEvent.click(cards().getByRole("button", { name: /Needs review/ }));
-    expect(inbox().getAllByRole("button").slice(0, 3).map(b => b.querySelector(".si-copy strong")?.textContent)).toEqual(["Room upgrade", "Guest escalation", "Late checkout"]);
-    expect(inbox().getByText("Critical").closest(".haven-status")?.className).toContain("haven-status--danger");
-    expect(inbox().getByText("High").closest(".haven-status")?.className).toContain("haven-status--warning");
-    expect(detail().getByText(/predates reason-coded/)).toBeTruthy();
-    expect(detail().queryByRole("button", { name: "Approve upgrade" })).toBeNull();
+    expect(detail().getByRole("heading", { name: "Room upgrade" })).toBeTruthy();
+    const rest = inbox().getAllByRole("button").slice(1);
+    expect(rest.map(b => b.querySelector("strong")?.textContent)).toEqual(["Guest escalation", "Late checkout"]);
+    expect(detail().getByText("Critical").getAttribute("data-tone")).toBe("red");
+    expect(inbox().getByText("High").getAttribute("data-tone")).toBe("amber");
+    expect(detail().getByText(/Original rate and payer unavailable/)).toBeTruthy();
+    expect(detail().getByText(/Price difference: 1,500/)).toBeTruthy();
+    expect(detail().queryByRole("button", { name: "Approve" })).toBeNull();
     fireEvent.click(cards().getByRole("button", { name: /Awaiting Owner\s*1/ }));
     expect(detail().getByText("Owner review requested")).toBeTruthy();
-    expect(detail().queryByRole("button")).toBeNull();
+    expect(detail().getAllByRole("button")).toEqual([button("Case history")]);
   });
 
   it("sends compensation above the Manager limit to the Owner instead of approving it", async () => {
@@ -179,7 +182,7 @@ describe("ManagerApprovalView", () => {
     await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: "above" }), "escalate-owner", "Above my limit"));
     cleanup();
     renderView({ items: [comp("at", 500)] });
-    expect(button("Approve request")).toBeTruthy();
+    expect(button("Approve")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Owner$/ })).toBeNull();
     cleanup();
     renderView({ items: [comp("old", 2000, { status: "approved", execution_status: "awaiting_execution" })] });
@@ -190,7 +193,7 @@ describe("ManagerApprovalView", () => {
   it("requires a trimmed reason, preserves failed inputs and posts one explicit decision at a time", async () => {
     const save = vi.fn().mockResolvedValueOnce({ error: "Please check availability." }).mockResolvedValueOnce(undefined);
     renderView({ items: [normalCheckout], onSave: save });
-    fireEvent.click(button("Approve late checkout"));
+    fireEvent.click(button("Approve"));
     const field = screen.getByRole("textbox");
     fireEvent.change(field, { target: { value: "  a " } });
     expect(confirm().hasAttribute("disabled")).toBe(true);
@@ -227,7 +230,7 @@ describe("ManagerApprovalView", () => {
     fireEvent.click(confirm());
     await waitFor(() => expect(props.onSave).toHaveBeenCalledWith(decidedComp, "financial-execute", ""));
     props.update({ role: "front_desk" });
-    expect(detail().queryByRole("button")).toBeNull();
+    expect(detail().getAllByRole("button")).toEqual([button("Case history")]);
   });
 
   it("keeps Front Desk counts stable while searching approved guest amendments", () => {
@@ -236,8 +239,8 @@ describe("ManagerApprovalView", () => {
     expect(detail().getByRole("button", { name: "Apply changes" })).toBeTruthy();
     props.update({ search: "Tan" });
     expect(cards().getByRole("button", { name: /Ready to execute\s*1/ })).toBeTruthy();
-    expect(inbox().queryByText(/HV-AMENDMENT/)).toBeNull();
-    expect(inbox().getByText(/HV-1001/)).toBeTruthy();
+    expect(screen.queryByText(/Garcia/)).toBeNull();
+    expect(detail().getByText("Tan")).toBeTruthy();
     props.update({ search: "guest-account" });
     expect(screen.getByText(/No requests match/)).toBeTruthy();
     fireEvent.click(button("Clear filters"));
@@ -250,9 +253,9 @@ describe("ManagerApprovalView", () => {
     fireEvent.click(button("Filters"));
     fireEvent.click(screen.getByLabelText("Filter by severity"));
     fireEvent.click(screen.getByRole("option", { name: "High" }));
-    expect(inbox().queryByText(/HV-1001/)).toBeNull();
+    expect(screen.queryByText("Tan")).toBeNull();
     fireEvent.click(button("Clear filters"));
-    expect(inbox().getByText(/HV-1001/)).toBeTruthy();
+    expect(inbox().getByText("Tan")).toBeTruthy();
   });
 
   it("shows a stamped stay extension and requests a replacement in the same confirmation", async () => {
@@ -301,19 +304,32 @@ describe("ManagerApprovalView", () => {
 
   it.each(["housekeeping", "maintenance"] as const)("keeps %s follow-ups read only", role => {
     renderView({ role, items: [{ ...highEscalation, department: role, requested_by: "local" }, { ...normalCheckout, requested_by: "other" }] });
-    expect(detail().queryByRole("button")).toBeNull();
+    expect(detail().getAllByRole("button")).toEqual([button("Case history")]);
     expect(cards().getByRole("button", { name: /My requests\s*1/ })).toBeTruthy();
-    expect(inbox().queryByText(/HV-1001/)).toBeNull();
+    expect(screen.queryByText("Tan")).toBeNull();
+    fireEvent.click(button("Case history"));
+    expect(screen.getByText(/Submitted/)).toBeTruthy();
+    expect(screen.queryByText(/Lim|Cruz|HV-1002/)).toBeNull();
   });
 
-  it("pages five requests and pins the selected record during refresh and mobile navigation", () => {
-    const many = Array.from({ length: 8 }, (_, i) => ({ ...normalCheckout, id: String(i), reservation_reference: "REF-" + i }));
+  it("shows five upcoming requests, searches beyond the first page and retains selection on refresh", () => {
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...normalCheckout, id: String(i).padStart(2, "0"),
+      guest_name: "Guest " + i, reservation_reference: "REF-" + i }));
     const props = renderView({ items: many });
-    expect(inbox().getAllByText(/REF-/)).toHaveLength(5);
-    fireEvent.click(button("Next request"));
-    expect(detail().getByText(/REF-1/)).toBeTruthy();
+    expect(inbox().getAllByText(/^Guest /)).toHaveLength(5);
     props.update({ items: many.slice().reverse() });
-    expect(detail().getByText(/REF-1/)).toBeTruthy();
-    expect(button("Previous request")).toBeTruthy();
+    expect(detail().getByText("Guest 0")).toBeTruthy();
+    props.update({ items: many });
+    expect(screen.queryByText(/REF-/)).toBeNull();
+    fireEvent.click(button("View all"));
+    const picker = within(screen.getByRole("dialog", { name: "Request queue" }));
+    expect(picker.getAllByText(/^Guest /)).toHaveLength(8);
+    fireEvent.change(picker.getByRole("searchbox"), { target: { value: "REF-11" } });
+    fireEvent.click(picker.getByRole("button", { name: /Guest 11/ }));
+    expect(detail().getByText("Guest 11")).toBeTruthy();
+    props.update({ items: many.slice().reverse() });
+    expect(detail().getByText("Guest 11")).toBeTruthy();
+    fireEvent.click(button("Case history"));
+    expect(within(screen.getByRole("dialog")).getByText("REF-11")).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { AmenitySnapshot } from "@/components/booking/amenity-snapshot";
+import { ChangeDetails, ChangeNotice, changeStatus, useChangeDetails, type BookingChange } from "./reservation-change";
 import { StayProgress } from "./stay-progress";
 import Link from "next/link";
 import { BookingReference } from "@/components/booking/booking-reference";
@@ -92,7 +93,7 @@ export type ReservationDetailViewData = {
   roomNights: RoomNight[];
   payments: { id: string; amount: number; method: string; purpose: string; status: string; createdAt: string }[];
   refunds: { id: string; reason: string; eligibleAmount: number; status: string; createdAt: string }[];
-  changeRequests: { id: string; reason: string; status: string; executionStatus: string; requestedCheckIn: string | null; requestedCheckOut: string | null; requestedRoomType: string | null; createdAt: string }[];
+  changeRequests: BookingChange[];
   transportation: CustomerTransportationRequest[];
   canArrangeTransportation?: boolean;
 };
@@ -102,14 +103,6 @@ const friendly = (value: string) =>
 const formatStayDate = (value: string) =>
   new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
 
-// Presentation mapping only — database statuses are never renamed for display.
-const CHANGE_STATUS_LABEL: Record<string, string> = {
-  pending: "Under review",
-  approved: "Approved — preparing your update",
-  executed: "Change completed",
-  rejected: "Change request declined",
-  cancelled: "Change request withdrawn",
-};
 // Presentation mapping only — database refund statuses are never renamed.
 // Pending refunds are handed to Finance (finance_handoffs) for payout.
 const REFUND_STATUS_LABEL: Record<string, string> = {
@@ -216,6 +209,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
   const paidRatio = money.folioTotal > 0 ? Math.max(0, Math.min(100, Math.round((money.paid / money.folioTotal) * 100))) : 0;
   // Newest first from the server; the first unresolved row is the active one.
   const openRequestRow = data.changeRequests.find((request) => openChangeStatus(request.status)) ?? null;
+  const change = useChangeDetails(data.changeRequests);
   const changeHistory = data.changeRequests.filter(request => request !== openRequestRow);
   // The active refund outcome for a cancelled stay: prefer an actionable
   // request, otherwise the most recent row. Policy refunds are created
@@ -243,20 +237,9 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
       </header>
       {pending && <Link className="btn btn-accent manage-payment" href={`/booking/confirmation/${data.id}`}>Check payment status</Link>}
       {pending && <StayProgress stage={data.payments.some(payment => payment.status === "pending_verification" && ["manual_gcash", "manual_bank_transfer"].includes(payment.method)) ? "verification" : "payment"} />}
-      {openRequestRow && (
-        <section className="crd-change-status" aria-label="Reservation change request status">
-          <h2><span role="status">{openRequestRow.status === "pending" ? "Change request under review" : "Change approved · Update in progress"}</span></h2>
-          <p>Your current booking stays in place until the update is complete.</p>
-          <dl>
-            <div><dt>Requested</dt><dd>{[
-              openRequestRow.requestedCheckIn && openRequestRow.requestedCheckOut ? `${formatStayDate(openRequestRow.requestedCheckIn)} – ${formatStayDate(openRequestRow.requestedCheckOut)}` : null,
-              openRequestRow.requestedRoomType,
-            ].filter(Boolean).join(" · ") || "See request details"}</dd></div>
-            <div><dt>Submitted</dt><dd>{formatHotelDateTime(openRequestRow.createdAt)}</dd></div>
-            <div><dt>Reason</dt><dd>&ldquo;{openRequestRow.reason}&rdquo;</dd></div>
-          </dl>
-        </section>
-      )}
+      {openRequestRow && <ChangeNotice request={openRequestRow} show={() => change.select(openRequestRow.id)} />}
+      {change.selected && <ChangeDetails request={change.selected} close={change.close}
+        current={openChangeStatus(change.selected.status) ? { checkIn: data.checkIn, checkOut: data.checkOut, roomType: data.roomType } : undefined} />}
       {(data.status === "cancelled" || (closed && activeRefund)) && (
         <section className="crd-refund-status" aria-label="Refund status">
           <h2>Refund details</h2>
@@ -456,11 +439,12 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
           </ActivityGroup>
           <ActivityGroup title="Change requests" icon={ClipboardCheck} count={changeHistory.length}>
             {changeHistory.map((request) => (
-              <div key={request.id} className="crd-activity-row">
+              <button key={request.id} className="gc-history" type="button" aria-haspopup="dialog" onClick={() => change.select(request.id)}>
                 <TimelineDot tone="change" />
-                <div><b>{request.reason}</b><small>{CHANGE_STATUS_LABEL[request.status] ?? friendly(request.status)} · {formatHotelDateTime(request.createdAt)}</small></div>
-                <span>—</span>
-              </div>
+                <span><strong>{changeStatus(request)}</strong><small>{formatHotelDateTime(request.createdAt)}</small></span>
+                {request.total != null && <span>Quote · {formatPeso(request.total)}</span>}
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
             ))}
           </ActivityGroup>
           {!data.roomNights.length && !data.charges.length && !data.adjustments?.length && !data.payments.length && !data.refunds.length && !changeHistory.length && (

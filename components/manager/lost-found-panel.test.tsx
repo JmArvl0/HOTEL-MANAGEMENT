@@ -45,44 +45,57 @@ function mockFetch(items: () => FoundItem[], events: () => FoundEvent[] = () => 
   return fetchMock;
 }
 
-const rowButtons = () => screen.queryAllByRole("button", { name: /^Open (?!claims)/ });
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const galleryButtons = () => screen.getAllByRole("button", { name: /LF-/ });
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("LostFoundPanel", () => {
-  it("sorts newest first, filters by search and KPI, and paginates", async () => {
-    mockFetch(queueItems);
+  it("puts the newest item on the Desk and filters both layouts without another request", async () => {
+    const fetchMock = mockFetch(queueItems);
     render(<LostFoundPanel role="manager" />);
-
-    await waitFor(() => expect(rowButtons()).toHaveLength(5));
-    expect(rowButtons()[0].getAttribute("aria-label")).toBe("Open Black umbrella");
-    expect(rowButtons()[1].getAttribute("aria-label")).toBe("Open Black phone");
-
-    fireEvent.click(screen.getByRole("button", { name: "Next page of items" }));
-    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
+    await screen.findByRole("heading", { name: "Black umbrella" });
+    expect(screen.getByRole("button", { name: "Desk" }).getAttribute("aria-pressed")).toBe("true");
+    const others = within(screen.getByRole("region", { name: "Other items" }));
+    expect(others.getAllByRole("button")).toHaveLength(6);
+    expect(others.queryByText("Black umbrella")).toBeNull();
+    expect(others.getAllByRole("button")[1].textContent).toContain("Black phone");
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search items" }), { target: { value: "umbrella" } });
-    await waitFor(() => expect(rowButtons()).toHaveLength(1));
-    expect(rowButtons()[0].getAttribute("aria-label")).toBe("Open Black umbrella");
+    await screen.findByText(/1 match$/);
+    expect(screen.queryByRole("region", { name: "Other items" })).toBeNull();
+    click("Gallery");
+    expect(galleryButtons()).toHaveLength(1);
+    expect(galleryButtons()[0].textContent).toContain("Black umbrella");
 
-    fireEvent.change(screen.getByRole("searchbox", { name: "Search items" }), { target: { value: "" } });
-    await waitFor(() => expect(rowButtons().length).toBeGreaterThan(1));
-    fireEvent.click(screen.getByRole("button", { name: /Open claims\s*1/ }));
-    await waitFor(() => expect(rowButtons()).toHaveLength(1));
-    expect(rowButtons()[0].getAttribute("aria-label")).toBe("Open Black phone");
+    click("Clear filters");
+    click("Desk");
+    click(/Open claims\s*1/);
+    expect(screen.getByRole("heading", { name: "Black phone" })).toBeTruthy();
+    click("Gallery");
+    expect(galleryButtons()).toHaveLength(1);
+    expect(galleryButtons()[0].textContent).toContain("Black phone");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("resets to page one when a filter changes", async () => {
+  it("bounds Gallery rendering, carries the selection between views, and resets paging on filter changes", async () => {
     mockFetch(queueItems);
     render(<LostFoundPanel role="manager" />);
-
-    await waitFor(() => expect(rowButtons()).toHaveLength(5));
-    fireEvent.click(screen.getByRole("button", { name: "Next page of items" }));
-    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
-
-    fireEvent.click(screen.getByRole("button", { name: "Status" }));
-    fireEvent.click(screen.getByRole("option", { name: "In custody" }));
-    await waitFor(() => expect(screen.getByText("Page 1 of 3")).toBeTruthy());
+    await screen.findByRole("heading", { name: "Black umbrella" });
+    click("Gallery");
+    expect(galleryButtons()).toHaveLength(12);
+    click("Next page of items");
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    click("Desk");
+    expect(screen.getByRole("heading", { name: "Towel 1" })).toBeTruthy();
+    click("Gallery");
+    expect(screen.getByText("Page 2 of 2")).toBeTruthy();
+    click("Filters");
+    fireEvent.change(screen.getByRole("combobox", { name: "Status" }), { target: { value: "in_custody" } });
+    click("Apply filters");
+    expect(screen.queryByText("Page 2 of 2")).toBeNull();
+    expect(galleryButtons()).toHaveLength(12);
+    expect(screen.queryByText("Black phone")).toBeNull();
   });
 
   it("shows manager release decisions only for a pending claim", async () => {
@@ -121,11 +134,11 @@ describe("LostFoundPanel", () => {
 
     const detail = await screen.findByRole("region", { name: "Item detail" });
     expect(await within(detail).findByRole("button", { name: "Secure item" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Record found item" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Report found item" })).toBeTruthy();
     expect(within(detail).queryByText("Should stay hidden.")).toBeNull();
     expect(within(detail).queryByRole("button", { name: "Record claim" })).toBeNull();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search items" }), { target: { value: "Should stay hidden" } });
-    await waitFor(() => expect(rowButtons()).toHaveLength(0));
+    await screen.findByRole("heading", { name: "No matching items" });
   });
 
   it("only submits a release after explicit identity confirmation", async () => {
@@ -133,8 +146,8 @@ describe("LostFoundPanel", () => {
     render(<LostFoundPanel role="front_desk" />);
 
     fireEvent.click(await screen.findByRole("button", { name: "Release item" }));
-    const dialog = within(screen.getByRole("dialog", { name: "Release to verified claimant" }));
-    fireEvent.change(dialog.getByRole("textbox", { name: /Your note/ }), { target: { value: "Claimant verified at the desk." } });
+    const dialog = within(screen.getByRole("dialog", { name: "Release item" }));
+    fireEvent.change(dialog.getByRole("textbox", { name: /Handover note/ }), { target: { value: "Claimant verified at the desk." } });
     const submit = dialog.getByRole("button", { name: "Confirm release" });
     fireEvent.submit((submit as HTMLButtonElement).form!);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
@@ -158,13 +171,13 @@ describe("LostFoundPanel", () => {
     mockFetch(() => items);
     render(<LostFoundPanel role="manager" />);
 
-    await waitFor(() => expect(rowButtons()).toHaveLength(2));
-    fireEvent.click(screen.getByRole("button", { name: "Open Second item" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Second item/ }));
     const detail = screen.getByRole("region", { name: "Item detail" });
     expect(within(detail).getByRole("heading", { name: "Second item" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh items" }));
-    await waitFor(() => expect(within(detail).getByRole("heading", { name: "Second item" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Refresh items" }).hasAttribute("disabled")).toBe(false));
+    expect(within(detail).getByRole("heading", { name: "Second item" })).toBeTruthy();
 
     items = [items[0]];
     fireEvent.click(screen.getByRole("button", { name: "Refresh items" }));
@@ -178,6 +191,7 @@ describe("LostFoundPanel", () => {
     );
     render(<LostFoundPanel role="manager" />);
 
+    fireEvent.click(await screen.findByRole("button", { name: "Custody history" }));
     const timeline = await screen.findByRole("list", { name: "Chain of custody" });
     expect(within(timeline).getByText("Item secured")).toBeTruthy();
     expect(within(timeline).getByText("Locker B2.")).toBeTruthy();
@@ -185,15 +199,106 @@ describe("LostFoundPanel", () => {
   });
 });
 
-it("keeps the Focus item in sync with the desktop Inbox when paging", async () => {
+it("keeps Previous, Next, and the searchable queue in sync", async () => {
   mockFetch(queueItems);
   render(<LostFoundPanel role="front_desk" />);
   await screen.findByRole("heading", { name: "Black umbrella" });
-  fireEvent.click(screen.getByRole("button", { name: "Next item" }));
+  click("Next item");
   expect(screen.getByRole("heading", { name: "Black phone" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Open Black phone" }).getAttribute("aria-current")).toBe("true");
-  fireEvent.click(screen.getByRole("button", { name: "Jump to item" }));
-  fireEvent.click(screen.getByRole("option", { name: /Towel 1 ·/ }));
-  expect(screen.getByText("Page 3 of 3")).toBeTruthy();
+  click(/Queue 2 of 13/);
+  const queue = within(screen.getByRole("dialog", { name: "Item queue" }));
+  expect(queue.getByRole("button", { name: /Black phone/ }).getAttribute("aria-current")).toBe("true");
+  click("Next page of items");
+  expect(queue.getByText("Page 2 of 2")).toBeTruthy();
+  fireEvent.change(queue.getByRole("searchbox"), { target: { value: "Towel 1" } });
+  fireEvent.click(queue.getByText("Towel 1"));
   expect(screen.getByRole("heading", { name: "Towel 1" })).toBeTruthy();
+  click("Previous item");
+  expect(screen.getByRole("heading", { name: "Towel 2" })).toBeTruthy();
+});
+
+it("keeps the first item selected across refresh when a newer report appears", async () => {
+  let items = [makeItem("one")];
+  mockFetch(() => items);
+  render(<LostFoundPanel role="manager" />);
+  await screen.findByRole("heading", { name: "Item one" });
+  items = [makeItem("new", { found_at: "2026-11-18T03:00:00.000Z" }), ...items];
+  click("Refresh items");
+  await screen.findByText("Item new");
+  expect(screen.getByRole("heading", { name: "Item one" })).toBeTruthy();
+});
+
+it("opens Gallery detail, filters Housekeeping history, and never exposes claimant information", async () => {
+  mockFetch(() => [makeItem("wallet", { status: "claim_pending", claimant_note: "Private claim" })],
+    () => [makeEvent("1", "wallet", "secure", "2026-11-17T02:00:00Z", "Cabinet A"),
+      makeEvent("2", "wallet", "claim", "2026-11-17T02:30:00Z", "Private claim")]);
+  render(<LostFoundPanel role="housekeeping" />);
+  await screen.findByRole("heading", { name: "Item wallet" });
+  click("Gallery");
+  click(/LF-WALLET/);
+  const detail = within(screen.getByRole("dialog", { name: "Item details" }));
+  expect(detail.getByRole("button", { name: "Take custody" })).toBeTruthy();
+  expect(detail.queryByRole("button", { name: "Authorize release" })).toBeNull();
+  click("Custody history");
+  expect(screen.getByText("Cabinet A")).toBeTruthy();
+  expect(screen.queryByText("Private claim")).toBeNull();
+  click("Close");
+  expect(detail.getByRole("heading", { name: "Item wallet" })).toBeTruthy();
+});
+
+it("creates a report with an editable category and Manila time, retaining the draft and ID on retry", async () => {
+  const fetchMock = mockFetch(() => []);
+  render(<LostFoundPanel role="housekeeping" />);
+  await screen.findByText("No items reported");
+  click("Report found item");
+  const form = within(screen.getByRole("dialog", { name: "Report found item" }));
+  const description = form.getByLabelText("Item description");
+  fireEvent.change(description, { target: { value: "Tan leather" } });
+  fireEvent.change(form.getByRole("combobox", { name: "Item illustration" }), { target: { value: "Wallet" } });
+  expect((description as HTMLTextAreaElement).value).toBe("Wallet · Tan leather");
+  fireEvent.change(form.getByLabelText("Found at"), { target: { value: "Lobby" } });
+  const when = form.getByLabelText("Found time (Manila)");
+  fireEvent.change(when, { target: { value: "2099-11-17T10:00" } });
+  click("Save item");
+  expect(form.getByText("Choose a time in the past.")).toBeTruthy();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fireEvent.change(when, { target: { value: "2026-11-17T10:00" } });
+  fetchMock.mockRejectedValueOnce(new Error("network unavailable"));
+  click("Save item");
+  await form.findByRole("alert");
+  expect((description as HTMLTextAreaElement).value).toBe("Wallet · Tan leather");
+  click("Save item");
+  await screen.findByText(/Item saved/);
+  const writes = fetchMock.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)));
+  expect(writes).toHaveLength(2);
+  expect(writes[0]).toEqual(writes[1]);
+  expect(writes[0]).toMatchObject({ action: "record", location: "Lobby", description: "Wallet · Tan leather", foundAt: "2026-11-17T02:00:00.000Z" });
+});
+
+it("prevents duplicate disposition attempts on a stale version and requires policy confirmation", async () => {
+  const fetchMock = mockFetch(() => [makeItem("case")]);
+  render(<LostFoundPanel role="manager" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Record disposition" }));
+  const form = within(screen.getByRole("dialog", { name: "Record disposition" }));
+  fireEvent.change(form.getByLabelText("Disposition reason"), { target: { value: "Retention policy reviewed." } });
+  click("Confirm disposition");
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  fireEvent.click(form.getByRole("checkbox"));
+  fetchMock.mockResolvedValueOnce(Response.json({ error: "Report changed." }, { status: 409 }));
+  click("Confirm disposition");
+  await form.findByRole("alert");
+  expect(form.queryByRole("button", { name: "Confirm disposition" })).toBeNull();
+  expect(JSON.parse(String(fetchMock.mock.calls[1][1]?.body))).toEqual({
+    action: "dispose", id: "case", version: 1, note: "Retention policy reviewed.", identityVerified: true,
+  });
+  fireEvent.click(form.getByRole("button", { name: "Refresh items" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it.each(["owner", "maintenance"] as const)("does not request data for %s", role => {
+  const fetchMock = mockFetch(queueItems);
+  render(<LostFoundPanel role={role} />);
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(screen.queryByText("Lost & Found")).toBeNull();
 });

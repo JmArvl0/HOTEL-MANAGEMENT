@@ -234,7 +234,7 @@ describe("FrontDeskArrivalDialog — room assignment", () => {
     expect(within(menu).queryByRole("option", { name: /Garden Twin/i })).toBeNull();
     expect(within(menu).queryByRole("option", { name: /Executive Suite/i })).toBeNull();
     // Present but disabled until type + room + reason are all chosen.
-    expect((screen.getByRole("button", { name: /request manager approval/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: /review request/i }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("loads only eligible physical rooms of the selected target type", async () => {
@@ -253,10 +253,10 @@ describe("FrontDeskArrivalDialog — room assignment", () => {
     expect(within(physical).queryByRole("option", { name: /Garden Twin/i })).toBeNull();
   });
 
-  it("submits the exception with structured IDs from the server-fed selections", async () => {
+  it("reviews the estimated charge, preserves the draft through Edit and sends only the server-fed IDs and reason", async () => {
     const fetchMock = serve(standardRoutes(
       baseRoute(() => jsonResponse({ data: [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: alternatives })),
-      [roomTypeRoute(jsonResponse({ data: deluxeRooms }))]
+      [roomTypeRoute(jsonResponse({ data: deluxeRooms, nightlyRates: [{ night: "2026-09-08", rate: 3000 }, { night: "2026-09-09", rate: 4000 }] }))]
     ));
     renderDialog();
     await openSplit();
@@ -265,7 +265,15 @@ describe("FrontDeskArrivalDialog — room assignment", () => {
     await chooseHaven("Physical room", /Room 205/);
     await chooseHaven("Reason for the change", "Reserved room type unavailable at arrival");
     fireEvent.change(screen.getByLabelText(/Why is the exception required\?/i), { target: { value: "All eligible Garden Twin rooms are currently unavailable." } });
-    fireEvent.click(screen.getByRole("button", { name: /request manager approval/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Review request" }));
+    const review = within(await screen.findByRole("dialog", { name: "Review request" }));
+    expect(review.getByText(/Hotel covers ₱2,000.00/)).toBeTruthy();
+    expect(review.getByText(/₱3,000.00 – ₱4,000.00 per night/)).toBeTruthy();
+    expect(review.getByText(/Deluxe King · Room 205/)).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
+    fireEvent.click(review.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review request" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Manager" }));
     expect(await screen.findByText(/Room-type exception requested/i)).toBeTruthy();
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST");
     expect(post?.[0]).toBe("/api/manager/approvals");
@@ -275,12 +283,36 @@ describe("FrontDeskArrivalDialog — room assignment", () => {
     expect(body.requestedAction).toEqual({ reasonCode: "hotel_type_unavailable", roomType: "Deluxe King", requestedRoomTypeId: "dk-id", requestedRoomId: "RM-205", requestedRoomNumber: "205", originalRoomTypeId: "gt-id", originalRoomType: "Garden Twin" });
   });
 
+  it.each([true, false])("uses eligible inventory for hotel exceptions when a planned room is ready=%s", async available => {
+    const original = reservedRoom("101");
+    serve(standardRoutes(
+      baseRoute(() => jsonResponse({ data: available ? [original] : [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: alternatives })),
+      [
+        { match: url => url.endsWith("/arrival-rooms"), respond: () => jsonResponse({ data: [{ ...original, readyNow: available }] }) },
+        roomTypeRoute(jsonResponse({ data: deluxeRooms, typeRate: 3200 })),
+      ]
+    ));
+    renderDialog();
+    await openSplit();
+    fireEvent.click(await screen.findByRole("button", { name: "Change room type" }));
+    await chooseHaven("Target room type", "Deluxe King — 3 rooms available");
+    await screen.findByRole("button", { name: "Physical room" });
+    await chooseHaven("Physical room", /Room 205/);
+    await chooseHaven("Reason for the change", "Reserved room type unavailable at arrival");
+    fireEvent.change(screen.getByLabelText(/Why is the exception required/), { target: { value: "Guest is here." } });
+    const review = screen.getByRole("button", { name: "Review request" }) as HTMLButtonElement;
+    expect(review.disabled).toBe(available);
+    await chooseHaven("Reason for the change", "Guest wants a larger room");
+    fireEvent.click(review);
+    expect(within(await screen.findByRole("dialog", { name: "Review request" })).getByText(/Guest pays ₱1,400.00/)).toBeTruthy();
+  });
+
   it("shows an explicit empty state and no approval request when no alternative type has rooms", async () => {
     serve(standardRoutes(baseRoute(() => jsonResponse({ data: [], reservedRoomTypeId: "gt-id", alternativeRoomTypes: [] }))));
     renderDialog();
     await openSplit();
     expect(await screen.findByText(/No alternative room types currently have eligible rooms\./i)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /request manager approval/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /review request/i })).toBeNull();
     expect(screen.queryByLabelText("Target room type")).toBeNull();
     expect(screen.getByRole("button", { name: /refresh eligible rooms/i })).toBeTruthy();
   });
@@ -387,7 +419,7 @@ describe("FrontDeskArrivalDialog — approved exception callout", () => {
     await openSplit();
     expect(await screen.findByRole("button", { name: "Load Deluxe King rooms" })).toBeTruthy();
     expect(screen.queryByLabelText("Target room type")).toBeNull();
-    expect(screen.queryByRole("button", { name: /request manager approval/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /review request/i })).toBeNull();
     expect(screen.queryByText(/No alternative room types currently have eligible rooms/i)).toBeNull();
   });
 });

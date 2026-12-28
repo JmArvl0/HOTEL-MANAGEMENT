@@ -1178,37 +1178,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 
 @media(prefers-reduced-motion:reduce){.app-shell .ai-brief-controls .is-spinning{animation:none}}
 @media(prefers-reduced-motion:reduce){.app-shell .ai-suggested button svg{transition:none}}
-.app-shell .approval-toolbar{flex-direction:column;align-items:stretch;gap:10px}
-.app-shell .approval-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.app-shell .approval-search{position:relative;flex:1 1 300px;min-width:240px;max-width:480px;display:flex;align-items:center}
-.app-shell .approval-search svg{position:absolute;left:10px;color:#2a3442;pointer-events:none}
-.app-shell .approval-search input{flex:1;min-width:0;min-height:34px;border:1px solid var(--dl);background:#0f141b;color:#e8edf4;border-radius:4px;padding:8px 10px 8px 30px;font-size:12px;font-family:inherit}
-.app-shell .approval-search input::placeholder{color:#2a3442}
-.app-shell .approval-filters select{min-height:34px}
-.app-shell .approval-kind{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
-.app-shell .approval-kind.approval{background:#10b9811f;border:1px solid #10b98140;color:#6ee7b7}
-.app-shell .approval-kind.escalation{background:#ef44441f;border:1px solid #ef444440;color:#fca5a5}
-.app-shell .approval-waiting{color:#fcd34d;font-weight:700}
-.app-shell .approval-request-cell{display:grid;gap:3px;min-width:0;max-width:420px}
-.app-shell .approval-request-cell p{margin:0;color:#e8edf4;font-size:12px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.app-shell .approval-request-cell small{color:#2a3442;font-size:12px;line-height:1.5}
-.app-shell .approval-queue .empty{padding:28px}
-.app-shell .approval-card-list{display:none}
-.app-shell .approval-card{display:grid;gap:7px;padding:13px;border:1px solid var(--dl);border-radius:8px;background:var(--ds)}
-.app-shell .approval-card header{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.app-shell .approval-card-lead{display:grid;gap:2px}
-.app-shell .approval-card-lead b{color:#e8edf4;font-size:12px}
-.app-shell .approval-card-lead small{color:#2a3442;font-size:12px}
-.app-shell .approval-card-meta{color:#93a0b4;font-size:12px;font-weight:700}
-.app-shell .approval-card p{margin:0;color:#e8edf4;font-size:12px;line-height:1.55}
-.app-shell .approval-card footer{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.app-shell .approval-card footer small{color:#2a3442;font-size:12px;margin-right:auto}
-@media(max-width:720px){.app-shell .approval-table-wrap{display:none}}
-@media(max-width:720px){.app-shell .approval-card-list{display:grid;gap:9px}}
-@media(max-width:720px){.app-shell .approval-search{min-width:100%;max-width:none}}
-@media(max-width:720px){.app-shell .approval-search input{font-size:16px}}
-@media(max-width:720px){.app-shell .approval-filters>label:not(.approval-search){flex:1 1 100%}}
-@media(max-width:720px){.app-shell .approval-filters>label:not(.approval-search)>select{width:100%}}
 .approval-review-modal .approval-review-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .approval-review-modal .approval-review-grid section{border:1px solid var(--line);padding:16px 18px;margin-top:14px}
 .approval-review-modal .approval-review-section{border:1px solid var(--line);padding:16px 18px;margin-top:14px}
@@ -1223,19 +1192,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .approval-review-modal .approval-review-section p.muted{color:var(--muted)}
 .approval-review-modal .approval-review-note{margin:16px 0 0;padding:10px 12px;background:#fff0dd;border:1px solid #f59e0b40;border-radius:6px;color:#fcd34d;font-size:16px;font-weight:600}
 @media(max-width:680px){.approval-review-modal .approval-review-grid{grid-template-columns:1fr}}
-.theme-light .app-shell .approval-search input{background:#fff;border-color:#d1d5db;color:#111827}
-.theme-light .app-shell .approval-search svg{color:#5b6472}
-.theme-light .app-shell .approval-kind.approval{background:#10b98114;border-color:#10b98140;color:#047857}
-.theme-light .app-shell .approval-kind.escalation{background:#ef444414;border-color:#ef444440;color:#b91c1c}
-.theme-light .app-shell .approval-waiting{color:#b45309}
-.theme-light .app-shell .approval-request-cell p{color:#111827}
-.theme-light .app-shell .approval-request-cell small{color:#5b6472}
-.theme-light .app-shell .approval-card{background:#fff}
-.theme-light .app-shell .approval-card-lead b{color:#111827}
-.theme-light .app-shell .approval-card-lead small{color:#5b6472}
-.theme-light .app-shell .approval-card-meta{color:#5b6472}
-.theme-light .app-shell .approval-card p{color:#111827}
-.theme-light .app-shell .approval-card footer small{color:#5b6472}
 /* .sd-kpis/.sd-kpi absorbed into the shared .mod-kpis card family in
    app/ui-primitives.css 2026-10-19 (Stage 2 C2) — staff-duty-panel now
    renders ModuleSummaryCards. */
@@ -1382,10 +1338,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 .app-shell .admin-workspace .workspace-body-inner>.mod-kpis{margin-bottom:10px}
 .app-shell .admin-workspace>.reservation-filters{margin-bottom:10px}
 .app-shell .admin-workspace .workspace-body-inner>.reservation-filters{margin-bottom:10px}
-.app-shell .admin-workspace .approval-filters label{font-size:12px;font-weight:750;letter-spacing:.25px}
-.app-shell .admin-workspace .approval-filters select{min-height:34px}
-.app-shell .admin-workspace .approval-search{flex:1 1 300px;min-width:min(100%,240px);max-width:480px}
-.app-shell .admin-workspace .approval-search input{min-height:34px}
 .app-shell .admin-workspace>.table-tools{margin-bottom:10px}
 .app-shell .admin-workspace .workspace-body-inner>.table-tools{margin-bottom:10px}
 .app-shell .admin-workspace .data-panel{overflow:hidden;border-radius:10px;box-shadow:0 8px 26px rgba(0,0,0,.08)}

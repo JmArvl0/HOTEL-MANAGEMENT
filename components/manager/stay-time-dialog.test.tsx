@@ -38,6 +38,9 @@ describe("StayTimeDialog", () => {
     expect(screen.getByText("Until 2:00 PM")).toBeTruthy();
     await reason();
     expect(screen.getByText(/has not set a fee rule/)).toBeTruthy();
+    fireEvent.click(button("Review request"));
+    expect(posts).toHaveLength(0);
+    expect(screen.getByText("This applies the new time to the booking.")).toBeTruthy();
     fireEvent.click(button("Approve late checkout"));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith("Late checkout approved for 1:30 PM."));
     expect(posts[0]).toMatchObject({ kind: "late_checkout", time: "13:30", guestAnswer: "none", quotedFee: 0, reason: "Late flight", waiverReason: null });
@@ -46,9 +49,11 @@ describe("StayTimeDialog", () => {
   it("sends a time above the limit to the Manager", async () => {
     serve({ ...quote, authority: "manager" }, { body: { data: { id: "d1", status: "escalated", authority: "manager", feeAmount: 0, charged: false } } });
     const onDone = await open();
-    expect(button("Send request").disabled).toBe(true);
+    expect(button("Review request").disabled).toBe(true);
     await reason();
     expect(screen.getByText("Needs Manager approval")).toBeTruthy();
+    fireEvent.click(button("Review request"));
+    expect(screen.getByText(/until Front Desk applies/)).toBeTruthy();
     fireEvent.click(button("Send to Manager"));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith("Late checkout for 1:30 PM sent to the Manager."));
   });
@@ -59,8 +64,9 @@ describe("StayTimeDialog", () => {
     await reason();
     expect(screen.getByText("₱1,000.00")).toBeTruthy();
     expect(screen.getByText(/not added to the bill/)).toBeTruthy();
-    expect(button("Approve late checkout").disabled).toBe(true);
+    expect(button("Review request").disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("Guest agreed to the fee"));
+    fireEvent.click(button("Review request"));
     fireEvent.click(button("Approve late checkout"));
     await waitFor(() => expect(posts[0]).toMatchObject({ guestAnswer: "agreed", quotedFee: 1000 }));
   });
@@ -70,13 +76,36 @@ describe("StayTimeDialog", () => {
     await open();
     await reason();
     fireEvent.click(screen.getByLabelText("Ask to waive the fee"));
-    expect(button("Send to Owner").disabled).toBe(true);
+    expect(screen.getByText("Needs Owner approval")).toBeTruthy();
+    expect(button("Review request").disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("How much to waive (%)"), { target: { value: "40" } });
     fireEvent.change(screen.getByLabelText("Why waive the fee?"), { target: { value: "Room was noisy" } });
-    expect(button("Send to Manager").disabled).toBe(true);
+    expect(screen.getByText("Needs Manager approval")).toBeTruthy();
+    expect(button("Review request").disabled).toBe(true);
     fireEvent.click(screen.getByLabelText("Guest agreed to pay the remaining ₱600.00"));
+    fireEvent.click(button("Review request"));
+    expect(screen.getByText("₱600.00")).toBeTruthy();
+    expect(screen.getByText("40% · ₱400.00")).toBeTruthy();
     fireEvent.click(button("Send to Manager"));
     await waitFor(() => expect(posts[0]).toMatchObject({ guestAnswer: "waiver", waiverReason: "Room was noisy", waivePercent: 40 }));
+  });
+
+  it("rounds a half-cent waiver like the server and clears consent after an amount change", async () => {
+    serve({ ...priced, feeAmount: 1000.03, postToBill: true });
+    await open();
+    await reason();
+    fireEvent.click(screen.getByLabelText("Ask to waive the fee"));
+    fireEvent.change(screen.getByLabelText("How much to waive (%)"), { target: { value: "50" } });
+    fireEvent.change(screen.getByLabelText("Why waive the fee?"), { target: { value: "Room delay" } });
+    fireEvent.click(screen.getByLabelText("Guest agreed to pay the remaining ₱500.01"));
+    fireEvent.click(button("Review request"));
+    expect(screen.getByText("50% · ₱500.02")).toBeTruthy();
+    expect(screen.getByText(/Added to the bill when the change is applied/)).toBeTruthy();
+    fireEvent.click(button("Edit"));
+    fireEvent.change(screen.getByLabelText("How much to waive (%)"), { target: { value: "45" } });
+    expect(button("Review request").disabled).toBe(true);
+    fireEvent.click(button("Cancel"));
+    expect(screen.getByText("Discard your changes?")).toBeTruthy();
   });
 
   it("explains a percentage fee, and a fee that could not be calculated", async () => {
@@ -89,6 +118,7 @@ describe("StayTimeDialog", () => {
     await open();
     await reason();
     expect(screen.getByText(/could not be calculated/)).toBeTruthy();
+    fireEvent.click(button("Review request"));
     expect(button("Send to Manager").disabled).toBe(false);
   });
 
@@ -97,6 +127,44 @@ describe("StayTimeDialog", () => {
     await open();
     expect((await screen.findByRole("alert")).textContent).toContain("Another guest needs this room");
     expect(screen.queryByLabelText("Reason")).toBeNull();
+    expect(button("Review request").disabled).toBe(true);
+  });
+
+  it("keeps an early check-in waiver above the Manager limit with the Owner, including after editing", async () => {
+    const early = { ...priced, kind: "early_check_in", standardTime: "15:00", feeAmount: 200 };
+    const posts = serve(early, { body: { data: { status: "escalated", authority: "owner" } } });
+    const onDone = vi.fn();
+    render(<StayTimeDialog reservation={reservation} kind="early_check_in" onClose={() => {}} onDone={onDone} />);
+    fireEvent.change(await screen.findByLabelText("Arrival time"), { target: { value: "13:30" } });
+    await reason();
+    fireEvent.click(screen.getByLabelText("Ask to waive the fee"));
+    fireEvent.change(screen.getByLabelText("Why waive the fee?"), { target: { value: "Hotel delay" } });
+    fireEvent.click(button("Review request"));
+    expect(button("Send to Owner").disabled).toBe(false);
+    expect(screen.queryByRole("button", { name: /Approve early/ })).toBeNull();
+    fireEvent.click(button("Edit"));
+    expect(posts).toHaveLength(0);
+    expect(document.activeElement).toBe(screen.getByLabelText("Arrival time"));
+    expect((screen.getByLabelText("Why waive the fee?") as HTMLInputElement).value).toBe("Hotel delay");
+    fireEvent.change(screen.getByLabelText("How much to waive (%)"), { target: { value: "51" } });
+    fireEvent.click(screen.getByLabelText("Guest agreed to pay the remaining ₱98.00"));
+    fireEvent.click(button("Review request"));
+    fireEvent.click(button("Send to Owner"));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith("Early check-in for 1:30 PM sent to the Owner."));
+    expect(posts[0]).toMatchObject({ kind: "early_check_in", guestAnswer: "waiver", waivePercent: 51 });
+  });
+
+  it("records a declined fee without applying the requested time", async () => {
+    const posts = serve(priced, { body: { data: { status: "declined" } } });
+    const onDone = await open();
+    await reason();
+    fireEvent.click(screen.getByLabelText("Guest declined the fee"));
+    fireEvent.click(button("Review response"));
+    expect(screen.getByText(/No fee or time change/)).toBeTruthy();
+    expect(posts).toHaveLength(0);
+    fireEvent.click(button("Record response"));
+    await waitFor(() => expect(onDone).toHaveBeenCalledWith(expect.stringContaining("Checkout stays at 12:00 PM.")));
+    expect(posts[0]).toMatchObject({ guestAnswer: "declined", waivePercent: null, waiverReason: null });
   });
 
   it("asks again after the fee changed, and never keeps the old answer", async () => {
@@ -104,6 +172,7 @@ describe("StayTimeDialog", () => {
     const onDone = await open();
     await reason();
     fireEvent.click(screen.getByLabelText("Guest agreed to the fee"));
+    fireEvent.click(button("Review request"));
     fireEvent.click(button("Approve late checkout"));
     expect((await screen.findByRole("alert")).textContent).toContain("The fee changed");
     await waitFor(() => expect((screen.getByLabelText("Guest agreed to the fee") as HTMLInputElement).checked).toBe(false));

@@ -118,7 +118,6 @@ html:not(.theme-light) .customer-shell,
    Matches HavenSelect border, radius, font, and focus ring. */
 select.form-input,
 .reservation-filters select,
-.approval-filters select,
 .table-tools select,
 .filter-input,
 select.prompt-input,
@@ -141,7 +140,6 @@ select.prompt-input,
 }
 .app-shell select.form-input,
 .app-shell .reservation-filters select,
-.app-shell .approval-filters select,
 .app-shell .table-tools select,
 .app-shell .filter-input,
 .app-shell select.prompt-input,
@@ -155,7 +153,6 @@ select.prompt-input,
 }
 select.form-input:hover:not(:disabled),
 .reservation-filters select:hover:not(:disabled),
-.approval-filters select:hover:not(:disabled),
 .table-tools select:hover:not(:disabled),
 .filter-input:hover:not(:disabled),
 .arrival-field select:hover:not(:disabled),
@@ -164,7 +161,6 @@ select.form-input:hover:not(:disabled),
 .app-shell .modal-content select:hover:not(:disabled) { border-color: var(--select-border-hover); }
 select.form-input:focus,
 .reservation-filters select:focus,
-.approval-filters select:focus,
 .table-tools select:focus,
 .filter-input:focus,
 .prompt-input:focus,
@@ -177,7 +173,6 @@ select.form-input:focus,
 }
 select.form-input:disabled,
 .reservation-filters select:disabled,
-.approval-filters select:disabled,
 .arrival-field select:disabled,
 .customer-shell .account-form select:disabled,
 .app-shell .modal-content select:disabled { opacity: 0.55; cursor: not-allowed; }
@@ -186,18 +181,15 @@ select.form-input.error:focus, .prompt-input.error:focus { box-shadow: 0 0 0 3px
 select.form-input option, .prompt-input option { background: var(--select-bg); color: var(--select-text); }
 
 /* Compact filter-row density */
-.approval-filters select, .reservation-filters select { min-height: 40px; font-size: 13px; }
+.reservation-filters select { min-height: 40px; font-size: 13px; }
 
 /* Mobile: full-width filters, touch floors, menu stays in viewport. */
 @media (max-width: 720px) {
   .haven-select { width: 100%; }
   .haven-select-trigger { width: 100%; min-height: 40px; }
   .haven-select-menu { left: 0; right: 0; width: auto; max-width: none; max-height: 60vh; }
-  .approval-filters > label:not(.approval-search),
-  .approval-filters > .haven-filter,
   .reservation-filters > label,
   .reservation-filters > .haven-filter { flex: 1 1 100%; }
-  .approval-filters > label:not(.approval-search) > select,
   .reservation-filters > label > select { width: 100%; }
 }
 

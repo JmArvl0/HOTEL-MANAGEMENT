@@ -19,7 +19,8 @@ const reviewRoute = read("app/api/manager/approvals/[id]/review/route.ts");
 const acceptanceRoute = read("app/api/manager/approvals/[id]/record-acceptance/route.ts");
 const managerLib = read("lib/manager.ts");
 const dashboard = managerDashboardSource();
-const approvalContext = read("components/manager/approval-context.tsx");
+const approvalImpact = read("components/manager/approval-impact.tsx");
+const intake = read("components/manager/exception-intake.tsx");
 const wizard = read("components/manager/front-desk-arrival-dialog.tsx");
 const approvalDisplay = read("lib/approval-display.ts");
 
@@ -107,7 +108,7 @@ describe("room-type exception request", () => {
     expect(wizard).toContain("requestedRoomTypeId: alternative.roomTypeId");
     expect(wizard).toContain("requestedRoomId: room.id");
     expect(wizard).toContain("originalRoomTypeId: reservedRoomTypeId");
-    expect(wizard).toContain("originalRoomType: reservation?.room_type");
+    expect(wizard).toContain("originalRoomType: String(reservation.room_type");
     expect(wizard).not.toContain("Enter an active room type");
     // …and the generic exception form no longer offers this type at all.
     expect(dashboard).not.toContain("exceptionRoomType");
@@ -208,7 +209,8 @@ describe("reason-coded financial responsibility", () => {
   it("rejects legacy room-type-change requests that predate the reason model at review", () => {
     expect(repricing).toContain("if a.requested_action->'financials'is null then raise exception'ROOM_TYPE_EXCEPTION_REASON_REQUIRED'");
     expect(reviewRoute).toContain("ROOM_TYPE_EXCEPTION_REASON_REQUIRED");
-    expect(approvalContext).toContain("predates reason-coded financial responsibility");
+    expect(approvalImpact).toContain("Original rate and payer unavailable.");
+    expect(approvalImpact).toContain("Request a new submission before approval.");
   });
   it("executes mid-stay room_upgrades with the stamped difference and requires recorded guest acceptance", () => {
     expect(repricing).toContain("round((a.requested_action->'financials'->>'difference')::numeric,2)");
@@ -231,15 +233,17 @@ describe("reason-coded financial responsibility", () => {
     expect(wizard).toContain("reasonCode: requestedReasonCode");
     expect(wizard).toContain("Hotel-caused — the hotel absorbs the difference");
     expect(wizard).toContain("Guest-requested — the guest pays the difference");
-    expect(dashboard).toContain('requestedAction.reasonCode = String(data.reasonCode)');
+    expect(intake).toContain("requestedAction.reasonCode = code");
     // The manual "who pays?" inputs are gone everywhere.
-    expect(dashboard).not.toContain('name: "priceDifference"');
-    expect(dashboard).not.toContain('name: "waived"');
+    for (const form of [wizard, intake, dashboard]) {
+      expect(form).not.toContain('name: "priceDifference"');
+      expect(form).not.toContain('name: "waived"');
+    }
   });
   it("renders the financial snapshot for the Manager and hides raw machine fields in the queue", () => {
-    expect(approvalContext).toContain("Hotel absorbs the difference");
-    expect(approvalContext).toContain("Guest pays the difference");
-    expect(approvalContext).toContain("A negative difference does not trigger an automatic refund");
+    expect(approvalImpact).toContain("Hotel absorbs the difference");
+    expect(approvalImpact).toContain("Guest pays the difference");
+    expect(approvalImpact).toContain("A lower rate does not trigger an automatic refund");
     expect(approvalDisplay).toContain('"financials"');
     expect(approvalDisplay).toContain("roomTypeChangeReasonLabel");
   });

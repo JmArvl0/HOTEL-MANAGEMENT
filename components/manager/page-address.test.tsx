@@ -9,14 +9,15 @@ import { staffSections, type Section } from "@/config/role-navigation";
 
 const seen = vi.hoisted(() => ({
   section: "", select: (section: string) => { void section; }, open: (id: string) => { void id; },
+  source: (kind: string, id: string) => { void kind; void id; }, linkedDrawer: undefined as string | undefined,
   rack: {} as Record<string, unknown>, handover: undefined as unknown, draft: (shift: object) => { void shift; },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }) }));
 vi.mock("next-auth/react", () => ({ signOut: vi.fn() }));
 vi.mock("@/components/ui/account-sidebar", async original => ({ ...await original<object>(), AccountSidebar: ({ section, onSelect }: { section: string; onSelect: typeof seen.select }) => { seen.section = section; seen.select = onSelect; return <i data-testid="page">{section}</i>; } }));
 vi.mock("@/components/front-desk/fused-room-rack-panel", () => ({ default: (props: Record<string, unknown>) => { seen.rack = props; seen.open = props.onOpenReservation as typeof seen.open; return null; } }));
-vi.mock("./cash-shifts-workspace", () => ({ default: (props: { onCreateHandover: typeof seen.draft }) => { seen.draft = props.onCreateHandover; return null; } }));
-vi.mock("./operational-handover-panel", () => ({ default: (props: { initialSource?: unknown }) => { seen.handover = props.initialSource; return null; } }));
+vi.mock("./cash-shifts-workspace", () => ({ default: (props: { initialShiftId?: string; onCreateHandover: typeof seen.draft }) => { seen.linkedDrawer = props.initialShiftId; seen.draft = props.onCreateHandover; return null; } }));
+vi.mock("./operational-handover-panel", () => ({ default: (props: { initialSource?: unknown; onOpenSource: typeof seen.source }) => { seen.source = props.onOpenSource; seen.handover = props.initialSource; return null; } }));
 vi.mock("./reservation-detail-modal", () => ({ ReservationDetailModal: () => <p>Open booking</p> }));
 vi.mock("./walk-in-dialog", () => ({ default: () => <input aria-label="Guest name" /> }));
 
@@ -142,4 +143,22 @@ it.each(staffSections("front_desk"))("renders %s from the server and hydrates wi
   expect(problems).toEqual([]);
   expect(seen.section).toBe(section);
   await act(async () => root.unmount()); box.remove();
+});
+
+it("opens a linked stay over the Brief and leaves a restricted source alone", async () => {
+  await show(); await go("team_operations");
+  await act(async () => { seen.source("maintenance", "repair-1"); });
+  expect(seen.section).toBe("team_operations");
+  await act(async () => { seen.source("reservation", "r1"); }); await settle();
+  expect(screen.getByText("Open booking")).toBeTruthy();
+  expect(seen.section).toBe("team_operations");
+});
+
+it("opens the linked shift only for that visit from Handover", async () => {
+  await show(); await go("team_operations");
+  await act(async () => { seen.source("cash_shift", "shift-1"); }); await settle();
+  expect(seen.section).toBe("cash_shifts");
+  expect(seen.linkedDrawer).toBe("shift-1");
+  await travel("back"); await go("cash_shifts");
+  expect(seen.linkedDrawer).toBeUndefined();
 });

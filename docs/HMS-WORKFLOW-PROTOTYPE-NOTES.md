@@ -9,7 +9,7 @@ Implements an isolated, fictional-data design preview of the focused repair plan
 - Inventory selection, supply issue, count correction, insufficient-stock validation and corresponding movement history.
 - Guest payment, derived folio balances, sample receipt, shared drawer count, variance explanation, close and next opening float.
 - Guest/account profile consistency, preservation of reservation name, paired document/identity review statuses and replacement-upload reset.
-- Guest pending-request withdrawal, front desk acceptance/routing and operational handover creation, acknowledgement and resolution notes.
+- Guest pending-request withdrawal and front desk acceptance/routing. The handover study was retired after Brief was implemented.
 
 All state lives in browser memory. Reset preview or reload discards changes. Failure controls simulate a rejected save while preserving the draft. Retry controls explain intended behavior; they do not establish backend idempotency. Role labels are illustrative, not authorization enforcement. Atomicity, concurrency, live permissions, persistent audit and source-record validation remain production implementation work. HR, procurement, enterprise financials and restaurant operations are excluded.
 

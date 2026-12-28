@@ -1036,29 +1036,8 @@
   .customer-shell .room-rate{align-items:stretch;flex-direction:column}
   .customer-shell .room-actions .btn{flex:1;min-height:46px}
 }
-/* Request-a-Change single modal */
-.change-form-fields{display:grid;gap:22px}
-.change-dates{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
-.change-quote{display:grid;gap:18px}
-.change-stay-summary{margin:0;padding:10px 14px;border:1px solid var(--cp-line);border-radius:8px;background:var(--cp-panel-2,#f3f3f3);font-size:12px;line-height:1.55;color:var(--cp-text,var(--ink))}
-.change-form-fields .prompt-label{display:flex;align-items:center;gap:6px}
-.change-form-fields .prompt-label svg{flex:none;color:var(--cp-green,var(--green))}
-/* These are not dropdowns, so they drop the arrow that .prompt-input draws. */
-.change-form-fields :is(.change-date-input,.change-reason-input){padding-right:14px;background-image:none}
-.change-date-input{font-variant-numeric:tabular-nums}
-.change-reason-input{resize:vertical;min-height:96px;line-height:1.55}
-.change-field-note{font-size:11px;line-height:1.5;color:var(--cp-muted,var(--muted))}
-.change-quote h3{margin:0;font:600 19px/1.4 var(--font-sans);color:var(--cp-text,var(--ink));outline:none}
-.change-quote>p{margin:0;font-size:17px;line-height:1.55;color:var(--cp-muted,var(--muted))}
-/* Under-review status panel on the reservation detail hero */
-.crd-change-status{margin-top:12px;padding:14px 16px;border:1px solid var(--cp-line);border-radius:12px;background:var(--cp-panel-2,#f3f3f3);max-width:52ch}
-.crd-change-eyebrow{margin:0;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--cp-muted,var(--muted))}
 .crd-change-state{margin:6px 0 0;font-size:14px;font-weight:800;color:var(--cp-text,var(--ink))}
-.crd-change-status dl{margin:10px 0 0;display:grid;gap:8px}
-.crd-change-status dl>div{display:grid;grid-template-columns:86px 1fr;gap:10px;font-size:12px}
-.crd-change-status dt{color:var(--cp-muted,var(--muted));font-weight:700}
-.crd-change-status dd{margin:0;color:var(--cp-text,var(--ink));line-height:1.55}
-/* Cancelled-stay refund outcome — same card language as the change-status block. */
+/* Cancelled-stay refund outcome */
 .crd-refund-status{margin-top:12px;padding:14px 16px;border:1px solid var(--cp-line);border-radius:12px;background:var(--cp-panel-2,#f3f3f3);max-width:52ch}
 .crd-refund-status dl{margin:10px 0 0;display:grid;gap:8px}
 .crd-refund-status dl>div{display:grid;grid-template-columns:86px 1fr;gap:10px;font-size:12px}
@@ -1178,12 +1157,10 @@ p.guest-account-card{margin:20px 0}
 /* Why a stay rule refuses the chosen dates: room cards, room details and the change request. */
 .room-stay-rule.room-stay-rule.room-stay-rule{display:flex;align-items:center;gap:7px;margin:0;font-size:13.5px;font-weight:600;line-height:1.4;color:#8a4b00}
 .room-stay-rule svg{flex:none}
-.change-rule-note{margin:0;padding:10px 14px;border:1px solid var(--cp-line,var(--line));border-radius:8px;font-size:13px;line-height:1.5}
 
 /* Easier to read inside a dialog: DESIGN.md section 6. */
 .haven-modal-portal .modal-content :is(
   .cgr-submit-success p,
-  .change-stay-summary,
   .crd-refund-help-note,
   .request-options-list .request-option,
   .crd-refund-policy-footnote,
@@ -1199,9 +1176,6 @@ p.guest-account-card{margin:20px 0}
   .customer-request-options legend,
   .request-options-list .request-option
 ) { font-size: 15px; }
-.haven-modal-portal .modal-content :is(
-  .change-quote > p
-) { font-size: 16px; }
 
 /* Booking form readable type scale is scoped to this card. Fields are 16px because that IS the app-wide form default — nothing else overrides form
    inputs, so every other form already renders at body size — and 16px stops iOS Safari

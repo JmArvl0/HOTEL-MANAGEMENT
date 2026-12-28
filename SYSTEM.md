@@ -2258,9 +2258,13 @@ authority and rejects insufficient stock.
 
 ### 7.8 Manager approvals & exceptions
 
-The staff Approvals & Escalations workspace uses the role-scoped records
-from `/api/manager/approvals`. Search and filters narrow the inbox independently
-of workload counts. Manager decisions exclude requests sent to the Owner.
+The staff Approvals & Escalations workspace opens in Brief using role-scoped
+records from `/api/manager/approvals`. One case shows the recorded terms,
+requested change, impact and allowed next step. Case history shows the
+available events. Up next lists five other requests at most. The full queue
+supports search, paging and keyboard selection. Search and filters narrow
+the visible list independently of workload counts. Manager decisions exclude
+requests sent to the Owner.
 Front Desk sees its requests and eligible approved guest amendments. A paid
 mid-stay upgrade that needs acceptance is counted separately from work ready
 to execute. Room-type exceptions at arrival still go through guided check-in.
@@ -2271,7 +2275,7 @@ entry in the same dialog. Existing routes and RPCs enforce authorization.
 The escalation engine over the operational workflow. Anything the policy would refuse — room
 upgrade, reservation modification, early check-in, late checkout, guest compensation, refund
 exception, checkout exception, stay extension, guest escalation — can be filed as a **manager approval
-request** (`request_manager_approval`, front desk/housekeeping/maintenance/accounting; manager excluded).
+request** (`request_manager_approval`, Front Desk, Housekeeping and Maintenance subject to request type).
 Each request records severity, the proposed `requested_action`, and the *normal policy result* it
 would overrule. Optimistic versioning (`version` + partial-unique "one pending per entity").
 
@@ -2288,7 +2292,7 @@ exception, accounting executes the financial one (`accounting_execute_manager_fi
 guest compensation as a credit). **Compensation above the Manager limit** (`manager_correction_limit`,
 migration `20261224060000_manager_approval_gaps`, applied to live) cannot be approved by a Manager
 (`MANAGER_CORRECTION_LIMIT_EXCEEDED`). The Manager sends it to the Owner whatever its severity, and the
-Owner approves it and applies the credit in Haven Decisions. The limit is checked per request.
+Owner approves it and applies the credit in Owner decisions. The limit is checked per request.
 Rejecting a guest escalation sets it to `resolved` and keeps the reason in `manager_resolution`, which staff
 see on the guest request; they can escalate it again. A refund exception also subtracts refund exceptions
 that are approved but not paid (`REFUND_ALREADY_APPROVED`); the waiting policy refund is not subtracted.
@@ -3133,10 +3137,11 @@ risks. Bookings alone cannot establish that forecast risk is clear. Department r
 workload, overdue or critical counts when available, and update times. Financial position
 uses the existing read-only audit preview. The overview does not execute department work.
 
-**Owner exceptions · Haven Decisions (2U, local).** The Owner data route reads
+**Owner exceptions · Owner decisions (2U, local).** The Owner data route reads
 all Owner-scoped requests in stable pages, including recorded policy, proposed
 changes and the related display names. The exceptions section returns items,
-hotel timezone and snapshot timestamp. The shared Inbox pages the filtered
+hotel timezone and snapshot timestamp. The shared Brief presents one case, its
+referral reason and permitted actions. Its full queue pages the filtered
 snapshot. Critical is a subset of pending. Awaiting execution is a subset of
 history. Date filters use hotel-local escalation or review dates respectively.
 
@@ -3863,7 +3868,11 @@ applied remotely. See `docs/ROLE-IMPROVEMENT-IMPLEMENTATION.md` for deployment a
   Maintenance. An exact `HVN-…` number is accepted for a reservation and saved
   as its internal id (`handoverSourceId`). Manager can review all departments. Other staff see their own
   department. Queue counts use the latest 100 authorized records before filters.
-  The assignee or Manager acknowledges receipt before recording a resolution.
+  Brief shows one selected follow-up and a searchable queue. Within each
+  group the oldest submissions appear first. The assignee or Manager
+  acknowledges receipt before recording a resolution. Linked reservations open
+  in the stay dialog. Linked cash shifts open only when the current role's ledger
+  includes that shift. Other source links filter the authorized target queue.
   GET `/api/staff/handovers?source=…` supplies recent reference suggestions
   on demand within existing resource permissions. The submit RPC validates
   every link, including pasted IDs. Only Front Desk originates cash handovers.
@@ -3880,7 +3889,10 @@ applied remotely. See `docs/ROLE-IMPROVEMENT-IMPLEMENTATION.md` for deployment a
 The Operations sidebar shows Lost & Found for Manager, Front Desk, and
 Housekeeping. The workspace searches and filters the latest 100 reports from
 `/api/staff/lost-found` and sorts the returned items by found time, newest first.
-A paginated Inbox and phone Focus share one selection and four filter cards.
+Desk and the optional paginated Gallery share selection, search and filters.
+Category illustrations use the description, with a generic fallback. An optional
+item type is part of the editable description. No new media or category fields
+are stored.
 Each item's detail shows release readiness, custody history, and the actions
 available to the current role. Manager and Front Desk can see claim notes.
 Release and disposition each require a note and explicit confirmation in the

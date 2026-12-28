@@ -111,12 +111,15 @@ describe("Haven Decisions", () => {
         owner_reviewed_at: "2026-12-21T02:00:00Z", execution_status: "not_required" }])));
     expect(screen.getByText("2026-12-21 14:30")).toBeTruthy();
     fireEvent.click(button(/Decision history/));
+    fireEvent.click(button("Case history"));
     expect(screen.getByText(/Sample Owner/).closest("li")?.textContent).toContain("Rejected · Sample Owner");
+    fireEvent.click(button("Close dialog"));
     expect(screen.queryByText("Authorize exception")).toBeNull();
     fireEvent.click(button("Filters"));
     fireEvent.change(screen.getByLabelText("Decided to"), { target: { value: "2026-12-20" } });
     expect(screen.getByText("No matching exceptions")).toBeTruthy();
     fireEvent.click(button("Clear filters"));
+    fireEvent.click(button("Case history"));
     expect(screen.getByText(/Sample Owner/).closest("li")?.textContent).toContain("Rejected · Sample Owner");
   });
 });

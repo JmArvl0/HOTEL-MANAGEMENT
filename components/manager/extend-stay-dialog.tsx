@@ -12,6 +12,8 @@ import { useEffect, useRef, useState } from "react";
 import { Minus, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { ModalNote, SideSlip } from "@/components/ui/modal-parts";
+import { ExceptionReview } from "./exception-intake";
+import { cashMoney } from "@/lib/cash-shift-display";
 import { formatStayDate } from "@/lib/format";
 import type { RecordItem } from "@/lib/types";
 
@@ -41,6 +43,7 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [conflict, setConflict] = useState(false); // normal path refused → exception handoff
+  const [reviewing, setReviewing] = useState(false);
   const [requested, setRequested] = useState<string | null>(null);
   // Debounced preview: one in-flight fetch per date, stale responses dropped.
   const retry = useRef<{ signature: string; key: string } | null>(null);
@@ -117,16 +120,24 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
     } finally { setBusy(false); }
   };
 
-  const requestException = async () => {
-    setBusy(true); setError("");
-    try {
-      const res = await fetchPublic("/api/manager/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "stay_extension", relatedEntityType: "reservation", relatedEntityId: String(reservation.id), reservationId: String(reservation.id), department: "front_desk", severity: "normal", reason: reason.trim(), requestedAction: { requestedCheckOut: checkOut } }) });
-      const body = await readResponse(res).catch(() => ({}));
-      if (!res.ok) { setError(userMessage(body.error, "Unable to request Manager approval.")); return; }
-      setRequested(String(body.data?.id ?? ""));
-      await onDone("Manager exception requested — it now awaits Manager review.");
-    } finally { setBusy(false); }
-  };
+  if (reviewing && current && needsManager && valid && !roomHeld) {
+    return <ExceptionReview reservation={reservation} reason={reason}
+      request={{ type: "stay_extension", requestedAction: { requestedCheckOut: checkOut },
+        facts: [
+          ["Current checkout", formatStayDate(current.currentCheckOut || currentOut)],
+          ["Requested checkout", formatStayDate(current.requestedCheckOut)],
+          ["Additional lodging", cashMoney(current.additionalAmount)],
+          ["Projected bill", cashMoney(current.projectedTotal)],
+        ],
+        effect: "Room " + current.roomNumber + " is booked. If approved, confirm another " + human(current.roomType) + " before applying the extension.",
+      }}
+      onClose={onClose} onEdit={() => setReviewing(false)}
+      onSent={id => {
+        setRequested(id);
+        setReviewing(false);
+        void onDone("Stay extension sent for Manager review.");
+      }}/>;
+  }
 
   const place = [`Room ${human(current?.roomNumber ?? reservation.room_number ?? "not assigned")}`, human(current?.roomType ?? reservation.room_type)].filter(Boolean).join(", ");
   return <Modal isOpen className="stay-extension" onClose={busy ? () => {} : onClose} title="Extend stay" description={`${human(reservation.guest_name)}, ${place}`} confirmDiscard={requested === null} aside={<div className="modal-stack" aria-live="polite" aria-busy={!current && !previewError}>
@@ -138,7 +149,7 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
         { label: "Balance today", value: money(current.balance) },
       ] : [{ label: `${nights || "No"} more ${nightWord(nights)}`, value: previewError ? "Not checked" : "Checking…", hot: true }]}
       total={current ? ["New bill total", money(current.projectedTotal)] : undefined} />
-    {current && <p>Added to the folio. No payment required now.</p>}
+    {current && <p>{needsManager ? "The bill changes only when the approved extension is applied." : "Added to the folio. No payment required now."}</p>}
   </div>} footer={
     <div className="prompt-actions">
       {requested !== null
@@ -148,13 +159,13 @@ export default function ExtendStayDialog({ reservation, transportation, onClose,
           {roomHeld || previewError
             ? <button type="button" className="btn btn-accent" onClick={refreshAvailability} disabled={refreshing}>{refreshing ? "Checking…" : "Check again"}</button>
             : needsManager
-              ? <button type="button" className="btn btn-accent" onClick={requestException} disabled={busy || !valid}>{busy ? "Sending…" : "Ask the Manager"}</button>
+              ? <button type="button" className="btn btn-accent" onClick={() => setReviewing(true)} disabled={busy || !valid}>Review exception</button>
               : <button type="button" className="btn btn-accent" onClick={submit} disabled={busy || !valid}>{busy ? "Extending…" : checkOut ? `Extend to ${formatStayDate(checkOut)}` : "Extend stay"}</button>}
         </>}
     </div>
   }>
     <div className="modal-stack">
-      {requested !== null && <ModalNote title="Sent to the Manager" tone="ok" role="status">You can finish the extension after the Manager approves it.{requested && ` Request ${requested}.`}</ModalNote>}
+      {requested !== null && <ModalNote title="Sent to the Manager" tone="ok" role="status">Track this request in Approvals &amp; Escalations.</ModalNote>}
       {feedback && <ModalNote tone="bad" role="alert">{feedback}</ModalNote>}
       {current && !roomHeld && requested === null && (needsManager
         ? <ModalNote title={`Room ${human(current.roomNumber)} is booked on these nights`} tone="warn" role="status">The Manager can approve a move to another {human(current.roomType)}.</ModalNote>

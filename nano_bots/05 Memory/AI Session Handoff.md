@@ -1,5 +1,23 @@
 # AI Session Handoff
 
+## Operational Handover and Lost & Found (2026-12-28)
+
+[[2026-12-28 - Handover Brief and Lost and Found Desk]] is implemented alongside
+Approvals in `.worktrees/haven-approvals-brief`. Brief replaces the old handover
+queue. Desk and Gallery share items, search and role-scoped workflows. Cleaned
+the studies and screenshots. Typecheck, app lint, 4,971 tests, 159 focused
+rechecks, offline Edge and production build passed. Signed-in checks remain.
+Vercel Git deployment is disabled for main. Deployment remains on hold.
+
+## Approvals & Escalations (2026-12-28)
+
+[[2026-12-28 - Approvals Brief]] replaces the earlier Inbox with Brief for
+all authorized roles on `codex/haven-approvals-brief` in
+`.worktrees/haven-approvals-brief`. Includes Front Desk exception filing,
+Owner decisions and guest changes. Verified 4,945 tests, typecheck, scoped
+ESLint, production build and offline Edge. Removed prototypes and captures.
+Signed-in checks remain. No real records changed. Deployment remains on hold.
+
 ## Guest Requests and Hotel Supplies (2026-12-28)
 
 [[2026-12-28 - Guest Requests Next up and Supplies]] covers the local work

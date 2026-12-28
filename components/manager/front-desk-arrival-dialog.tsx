@@ -15,6 +15,7 @@ import PaymentCollectionDialog from "@/components/manager/payment-collection-dia
 import { Modal } from "@/components/ui/Modal";
 import { HavenErrorAlert } from "@/components/ui/haven-error-alert";
 import ReservationPartyPanel from "./reservation-party-panel";
+import { ExceptionReview } from "./exception-intake";
 import { HavenSelect } from "@/components/ui/haven-select";
 import type { RecordItem } from "@/lib/types";
 import type { AskFormOptions, AskFormData } from "@/components/ui/action-dialogs";
@@ -137,7 +138,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
 }) {
   const [detail, setDetail] = useState<Detail | null>(null);
   const [step, setStep] = useState(2);
-  const [sheet, setSheet] = useState<"identity" | "stay" | "room" | null>(null);
+  const [sheet, setSheet] = useState<"identity" | "stay" | "room" | "exception" | null>(null);
   const [idChecked, setIdChecked] = useState(false);
   const [rooms, setRooms] = useState<EligibleRoom[]>([]);
   const [exceptionMode, setExceptionMode] = useState<string | null>(exceptionType ?? null);
@@ -159,6 +160,7 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   // Alternative-assignment exception state: every option comes from the server's
   // eligible-inventory endpoint — never free text, never client-side availability.
   const [alternatives, setAlternatives] = useState<AlternativeRoomType[]>([]);
+  const [reservedAvailable, setReservedAvailable] = useState(false);
   const [reservedRoomTypeId, setReservedRoomTypeId] = useState("");
   const [targetTypeId, setTargetTypeId] = useState("");
   const [targetRooms, setTargetRooms] = useState<EligibleRoom[]>([]);
@@ -245,6 +247,8 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     if (!res.ok) { setError(userMessage(body.error, "Unable to load eligible rooms.")); setRooms([]); setAlternatives([]); return []; }
     let mapped = ((body.data ?? []) as EligibleRoom[]).map((room) => ({ ...room, number: String(room.number) }));
     if (!mode) {
+      // Only ready, eligible inventory rules out a hotel-caused exception.
+      setReservedAvailable(mapped.length > 0);
       // Arrival planning: full-date eligible rooms, best match first (includes rooms that
       // will be cleaned before arrival). Falls back to the ready-now list when unavailable.
       const arrivalRes = await fetchPublic(`/api/front-desk/reservations/${reservationId}/arrival-rooms`, { cache: "no-store" });
@@ -439,21 +443,6 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
     setStep(index);
   };
 
-  const sendExceptionRequest = async () => {
-    const alternative = alternatives.find((type) => type.roomTypeId === targetTypeId);
-    const room = targetRooms.find((item) => item.id === requestedRoomId);
-    if (!alternative || !room) { setError("Choose a target room type and one of its eligible physical rooms."); return; }
-    if (!requestedReasonCode) { setError("Choose the reason for the room-type change."); return; }
-    if (requestedReason.trim().length < 3) { setError("Explain why the exception is required."); return; }
-    setBusy(true); setError("");
-    try {
-      const res = await fetchPublic("/api/manager/approvals", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "room_type_exception", relatedEntityType: "reservation", relatedEntityId: reservationId, reservationId, department: "front_desk", severity: "normal", reason: requestedReason.trim(), requestedAction: { reasonCode: requestedReasonCode, roomType: alternative.roomTypeName, requestedRoomTypeId: alternative.roomTypeId, requestedRoomId: room.id, requestedRoomNumber: String(room.number), originalRoomTypeId: reservedRoomTypeId, originalRoomType: reservation?.room_type ?? "" } }) });
-      const body = await readResponse(res).catch(() => ({}));
-      if (!res.ok) { setError(userMessage(body.error, "Unable to request the Manager exception.")); return; }
-      setExceptionStatus("pending"); clearAlternativeSelection(); setRequestedReason(""); setRequestedReasonCode(""); setShowAlternativeForm(false);
-    } finally { setBusy(false); }
-  };
-
   // Record the guest's acceptance of a guest-pays difference. The RPC (not this
   // dialog) posts the upgrade charge to the folio and stamps the acceptance —
   // check-in cannot finalize without it.
@@ -512,6 +501,26 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
   // Controlled exception form: every select is fed by the server's eligible-inventory
   // lists or the shared reason allowlist — the reserved type, inactive types, types
   // with zero eligible rooms, and unknown reason codes never appear as options.
+  const alternative = requestableAlternatives.find(type => type.roomTypeId === targetTypeId);
+  const room = targetRooms.find(item => item.id === requestedRoomId);
+  const hotelPays = roomTypeChangeResponsibility(requestedReasonCode) === "hotel";
+  const hotelBlocked = hotelPays && reservedAvailable;
+  // The preview keeps the existing booking discount. Only the server can fix the price.
+  const rates = targetNightlyRates.map(night => night.rate);
+  const roomCharge = rates.length === nights && nights > 0
+    ? folioAmount(round2(rates.reduce((sum, rate) => sum + rate, 0)))
+    : !rates.length && targetRate !== null && nights > 0 ? folioAmount(round2(targetRate * nights)) : null;
+  const discount = folioAmount(reservation.discount_amount ?? 0);
+  const targetTotal = roomCharge !== null && discount !== null ? round2(Math.max(0, roomCharge - discount)) : null;
+  const booked = folioAmount(reservation.total);
+  const difference = targetTotal !== null && booked !== null ? round2(targetTotal - booked) : null;
+  const impact = difference === null ? "Estimate unavailable. Check pricing after review."
+    : difference < 0 ? "Lower rate for review. The booked price still applies."
+    : difference === 0 ? "No extra charge."
+    : hotelPays ? `Hotel covers ${deskMoney(difference)}.` : `Guest pays ${deskMoney(difference)} on acceptance.`;
+  const nightLabel = nights === 1 ? "1 night" : nights + " nights";
+  const varyingRates = rates.some(rate => rate !== rates[0]);
+  const rateLabel = varyingRates ? `${deskMoney(Math.min(...rates))} – ${deskMoney(Math.max(...rates))}` : deskMoney(rates[0] ?? targetRate);
   const exceptionForm = (
     <div className="arrival-exception-request">
       <b>Alternative room assignment</b>
@@ -526,43 +535,18 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
           )}
         </div>
       )}
-      {requestedReasonCode && roomTypeChangeResponsibility(requestedReasonCode) === "hotel" && rooms.length > 0 && (
-        <small className="arrival-exception-hint warn">Reserved-type rooms are still available — a hotel-caused reason will be rejected as unnecessary. Pick a reserved-type room, or choose a guest-requested reason if the guest wants the change.</small>
+      {hotelBlocked && (
+        <small className="arrival-exception-hint warn">Reserved rooms are available. Choose one, or select a guest reason if the guest requested the change.</small>
       )}
-      {requestedReasonCode && reservation && (() => {
-        // Per-night resolver rates when the server sent them; base-rate fallback
-        // otherwise. Preview only — the exception RPC stamps the real financials.
-        const rates = targetNightlyRates.map((night) => night.rate);
-        const uniform = rates.length > 0 && rates.every((rate) => rate === rates[0]);
-        const roomCharge = rates.length > 0
-          ? round2(rates.reduce((sum, rate) => sum + rate, 0))
-          : targetRate !== null ? round2(Number(targetRate) * nights) : null;
-        if (roomCharge === null) return null;
-        // A promo code keeps the discount agreed at booking.
-        const discount = Number(reservation.discount_amount || 0);
-        const previewTotal = round2(Math.max(0, roomCharge - discount));
-        const previewDiff = round2(previewTotal - Number(reservation.total || 0));
-        const payer = roomTypeChangeResponsibility(requestedReasonCode);
-        return (
-          <small className="arrival-exception-hint">
-            {uniform
-              ? <>Target rate {moneyExact(rates[0])} × {nights} night{nights === 1 ? "" : "s"} = {moneyExact(roomCharge)}</>
-              : <>{nights} night{nights === 1 ? "" : "s"}{rates.length ? ` at varying rates (${moneyExact(Math.min(...rates))}–${moneyExact(Math.max(...rates))})` : ""} = {moneyExact(roomCharge)}</>}{discount > 0 && <>, {moneyExact(previewTotal)} after the promo discount</>}{" "}
-            vs the agreed total {moneyExact(reservation.total)} —{" "}
-            {payer === "hotel"
-              ? previewDiff > 0 ? `the hotel absorbs ${moneyExact(previewDiff)}. The guest keeps the agreed price.` : "no guest charge. The guest keeps the agreed price."
-              : previewDiff > 0 ? `the guest pays ${moneyExact(previewDiff)} on acceptance.` : "no additional guest charge."}
-            {" "}Estimate only.
-          </small>
-        );
-      })()}
+      {requestedReasonCode && room && !hotelBlocked && <small className="arrival-exception-hint">{difference !== null && "Estimate · "}{impact}</small>}
       <div className="arrival-field haven-field"><span>Reason for the change</span>
         <HavenSelect value={requestedReasonCode} onChange={setRequestedReasonCode} ariaLabel="Reason for the change" disabled={busy} placeholder="Select a reason" groups={[{ label: "Hotel-caused — the hotel absorbs the difference", options: ROOM_TYPE_CHANGE_REASONS.filter((reason) => reason.responsibility === "hotel").map((reason) => ({ value: reason.code, label: reason.label })) }, { label: "Guest-requested — the guest pays the difference", options: ROOM_TYPE_CHANGE_REASONS.filter((reason) => reason.responsibility === "guest").map((reason) => ({ value: reason.code, label: reason.label })) }]} />
       </div>
-      <label className="arrival-field">Why is the exception required?<textarea rows={3} value={requestedReason} onChange={(event) => setRequestedReason(event.target.value)} placeholder="Explain why the guest must be reassigned to another room type." /></label>
+      <label className="arrival-field">Why is the exception required?<textarea rows={3} value={requestedReason} maxLength={1000} onChange={(event) => setRequestedReason(event.target.value)} /></label>
       <div className="arrival-actions">
         <button className="btn btn-soft" disabled={busy} onClick={() => { clearAlternativeSelection(); setRequestedReason(""); setRequestedReasonCode(""); setShowAlternativeForm(false); }}>Cancel</button>
-        <button className="btn btn-accent" disabled={busy || !targetTypeId || !requestedRoomId || !requestedReasonCode || requestedReason.trim().length < 3} onClick={sendExceptionRequest}>Request Manager approval</button>
+        <button className="btn btn-accent" disabled={busy || roomsLoading || !alternative || !room || !requestedReasonCode || hotelBlocked || requestedReason.trim().length < 3}
+          onClick={() => { setError(""); setSheet("exception"); }}>Review request<ArrowRight size={16} aria-hidden /></button>
       </div>
     </div>
   );
@@ -846,6 +830,32 @@ export default function FrontDeskArrivalDialog({ reservationId, guestName, justC
         </div>
       </div>)}
     </Modal>
+    {sheet === "exception" && alternative && room && <ExceptionReview
+      reservation={reservation} reason={requestedReason}
+      request={{
+        type: "room_type_exception",
+        requestedAction: {
+          reasonCode: requestedReasonCode, roomType: alternative.roomTypeName,
+          requestedRoomTypeId: alternative.roomTypeId, requestedRoomId: room.id, requestedRoomNumber: String(room.number),
+          originalRoomTypeId: reservedRoomTypeId, originalRoomType: String(reservation.room_type ?? ""),
+        },
+        effect: <>{roomLabel} → {alternative.roomTypeName} · Room {room.number}<br /><strong>{impact}</strong></>,
+        facts: [
+          ["Change reason", roomTypeChangeReasonLabel(requestedReasonCode)],
+          ["Booked · " + nightLabel, deskMoney(booked)],
+          ["Room rate · " + nightLabel, <>{deskMoney(roomCharge)}{roomCharge !== null && nights > 1 &&
+            <small>{rateLabel} per night</small>}</>],
+          ...(discount ? [["Promo discount", moneyExact(-discount)] as [string, string]] : []),
+          ["Estimated guest total", deskMoney(hotelPays || (difference !== null && difference <= 0) ? booked : targetTotal)],
+        ],
+      }}
+      onEdit={() => setSheet(null)}
+      onClose={() => { setSheet(null); void checkApprovals(); }}
+      onSent={() => {
+        setSheet(null); setExceptionStatus("pending"); clearAlternativeSelection();
+        setRequestedReason(""); setRequestedReasonCode(""); setShowAlternativeForm(false);
+      }}
+    />}
     {sheet === "identity" && <Modal isOpen size="sm" className="front-desk-arrival-dialog arrival-sheet"
       title="On-site ID check" description={name} confirmDiscard={false}
       onClose={() => { if (!busy) setSheet(null); }}
