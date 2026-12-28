@@ -1,5 +1,6 @@
 "use client";
-import { servicePriority, escalationSeverity } from "@/lib/service-priority";
+import { RequestIntake } from "./guest-request-intake";
+import { escalationSeverity } from "@/lib/service-priority";
 import { HotelDate } from "@/components/ui/hotel-date";
 import { StayQueue, StayTools } from "@/components/front-desk/stay-queue";
 import { PastCheckoutPanel } from "@/components/front-desk/past-checkout-panel";
@@ -79,7 +80,6 @@ import { canAdjustFolio, canCollectPayment, canManageReservation, canProcessRefu
 import { ReportProblemDialog, type TaskReport } from "@/components/maintenance/report-problem-dialog";
 import HousekeepingHome from "@/components/manager/housekeeping-home";
 import { saveHeldSteps, type LostStep } from "@/components/shift/shift-kit";
-import { askRepairNote } from "@/components/maintenance/repair-note";
 import MaintenanceShift from "@/components/maintenance/maintenance-shift";
 import { NAV_GROUPS, NAV_ITEMS, hasPageAddresses, sectionFromQuery, sectionFromView, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
 import { HavenNotificationPopover } from "@/components/ui/haven-notifications";
@@ -138,8 +138,6 @@ export function HeaderNotificationBell({ count, expanded, onToggle, buttonRef }:
 const ALERT_TOAST_TONES = ["manager-maintenance-", "manager-escalation-", "manager-room-risk-", "manager-approval-", "refund-", "balance-", "room-block-"]; // Validators + option builders shared by the in-app dialog forms. FormDialog is
 // noValidate and only validates fields that carry an explicit .validation callback,
 // so every "required" field in these forms must supply one (see FormDialog.tsx).
-const teamNames: Record<string, string> = { front_desk: "Front Desk", housekeeping: "Housekeeping", maintenance: "Maintenance" };
-const teamName = (value: unknown) => teamNames[String(value)] ?? "the team";
 const required = (message = "This field is required.") => (v: string | number | boolean) => String(v ?? "").trim() ? null : message; const positive = (message = "Amount must be greater than zero.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n > 0 ? null : message; }; const nonNegative = (message = "Amount cannot be negative.") => (v: string | number | boolean) => { const s = String(v ?? "").trim(); const n = Number(s); return s !== "" && Number.isFinite(n) && n >= 0 ? null : message; }; const dateField = (message = "Enter a valid date (YYYY-MM-DD).") => (v: string | number | boolean) => /^\d{4}-\d{2}-\d{2}$/.test(String(v ?? "").trim()) ? null : message; export default function ManagerDashboardClient({ user, sessionExpiresAt, signedInAt, initialSection = "overview" }: { user: User; sessionExpiresAt?: string | null; signedInAt?: number; initialSection?: Section; }) {
   const [paymentTarget, setPaymentTarget] = useState<RecordItem | null>(null); const [paymentGroup, setPaymentGroup] = useState<BookingGroup>(); const [todayVersion, setTodayVersion] = useState(0);
   const [cashRefreshError, setCashRefreshError] = useState("");
@@ -161,17 +159,21 @@ const required = (message = "This field is required.") => (v: string | number | 
   const [departureBusy, setDepartureBusy] = useState(false);
   const checkoutAttempts = useRef(new Map<string, string>());
   const pendingDepartures = useRef(new Set<string>());
+  const [requestStay, setRequestStay] = useState<RecordItem | null>(null);
+  const [supplyEntry, setSupplyEntry] = useState<string>();
   const [queueStale, setQueueStale] = useState(false);
   const [approvalsStale, setApprovalsStale] = useState(false);
   const [auditDestination,setAuditDestination]=useState<"cash_shifts"|"folios"|null>(null);
   // Shared by a chosen page and by Back or Forward, so a handover draft never follows to another page.
   const clearPageHandoffs = useCallback((target: Section) => {
+    if (target !== "inventory") setSupplyEntry(undefined);
+    setRequestStay(null);
     setAuditDestination(previous=>previous===target?previous:null);
     if (target !== "team_operations") {
       setCashHandoverFocus(undefined);
       setHandoverSource(undefined);
     }
-  }, [setAuditDestination]);
+  }, [setAuditDestination, setSupplyEntry, setRequestStay]);
   const setSection = useCallback((target: Section) => {
     clearPageHandoffs(target);
     if (hasPageAddresses(user.role)) {
@@ -535,33 +537,8 @@ const required = (message = "This field is required.") => (v: string | number | 
     await viewReservation(item);
   }
 
-  async function routeRequest(item: RecordItem) {
-    const data = await dialogs.askForm({
-      title: "What does the guest need?",
-      fields: [
-        { key: "department", label: "Who handles it?", type: "select", required: true, defaultValue: "front_desk",
-          options: [{ value: "front_desk", label: "Front Desk" }, { value: "housekeeping", label: "Housekeeping" }, { value: "maintenance", label: "Maintenance" }],
-          validation: required("Choose a team.") },
-        { key: "description", label: "What should they do?", type: "textarea", required: true, validation: required("Describe the guest request.") },
-      ],
-      aside: values => {
-        const rating = servicePriority(String(values.description ?? ""), String(values.department));
-        return <>{ticketSide({ to: teamName(values.department), level: rating.priority, message: values.description,
-          empty: "The request shows here as you type.", from: roomFrom(item) })}
-          {values.description && <p role="status">{rating.reason}</p>}</>;
-      },
-      submitText: values => "Send to " + teamName(values.department),
-    });
-    if (!data) return;
-    const department = String(data.department);
-    const res = await fetchPublic("/api/front-desk/reservations/" + item.id + "/requests", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ department, description: String(data.description).trim() }),
-    });
-    const body = await readResponse(res);
-    if (!res.ok) { notify(body.error ?? "Unable to route request.", body.outcome === "unknown" ? "warning" : "error"); return; }
-    notify("Request routed to " + label(department) + ".");
-    await viewReservation(item);
+  function routeRequest(item: RecordItem) {
+    if (user.role === "front_desk") setRequestStay(item);
   }
   // Verify opens a preview modal (PaymentRecordDialog) so staff can
   // cross-reference the submitted proof against the reservation before
@@ -697,23 +674,22 @@ const required = (message = "This field is required.") => (v: string | number | 
     // arrival dialog, where the target room type and physical room are chosen from the
     // server's live eligible inventory with structured IDs.
     const { ok, body } = await post("/api/manager/approvals", { type, relatedEntityType: "reservation", relatedEntityId: item.id, reservationId: item.id, department: user.role, severity: ["refund_exception", "checkout_exception"].includes(type) ? "high" : "normal", reason, requestedAction }); if (!ok) { notify(body.error ?? "Unable to request Manager approval.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(`Manager exception requested (${body.data?.id ?? "reference pending"}); the responsible department will execute after review.`); if (section === "approvals") await load(true);
-  } async function escalateGuestRequest(item: RecordItem, draft?: { reason: string; severity: string }) {
-    const data = draft ?? await dialogs.askForm({
-      title: "What does the Manager need to know?",
-      aside: values => ticketSide({ to: "the Manager", level: escalationSeverity(String(values.reason ?? "")), message: values.reason,
-        empty: String(item.request ?? "Your reason shows here as you type."), from: roomFrom(item) }),
-      fields: [{ key: "reason", label: "What is still not solved?", type: "textarea", required: true, validation: required("Explain the escalation.") }],
-      submitText: "Send to the Manager",
+  }
+
+  async function escalateGuestRequest(item: RecordItem, draft: { reason: string }) {
+    const reason = draft.reason.trim();
+    const { ok, body } = await post("/api/manager/approvals", {
+      type: "guest_escalation", relatedEntityType: "guest_request", relatedEntityId: item.id,
+      reservationId: item.reservation_id || null, guestRequestId: item.id,
+      department: String(item.department || "front_desk"), severity: escalationSeverity(reason),
+      reason, requestedAction: { requestedResolution: "Manager coordination" },
     });
-    if (!data) return;
-    const reason = String(data.reason).trim();
-    const severity = escalationSeverity(reason);
-    const { ok, body } = await post("/api/manager/approvals", { type: "guest_escalation", relatedEntityType: "guest_request", relatedEntityId: item.id, reservationId: item.reservation_id || null, guestRequestId: item.id, department: String(item.department || "front_desk"), severity, reason, requestedAction: { requestedResolution: "Manager coordination" } }); if (!ok) {
-      if (draft) throw new Error(body.message ?? body.error ?? "Unable to escalate this request.");
-      notify(body.error ?? "Unable to escalate this request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Guest issue escalated to Manager."); await load(true); } // Department fulfillment for an approved guest request. The owning department
-  // starts/completes its own items; approval never does this. The route's RPC
-  // re-checks role, department match, and approval server-side.
-  const canProgressGuestRequest = (item: RecordItem) => String(item.approval_status) === "approved" && String(item.department) === user.role && (user.role === "housekeeping" || user.role === "maintenance" || user.role === "front_desk"); async function progressGuestRequest(item: RecordItem, action: "start" | "complete") { const repairNote = action === "complete" && user.role === "maintenance" ? await askRepairNote(dialogs, String(item.request ?? "")) : undefined; if (repairNote === null) return; const { ok, body } = await post(`/api/guest-requests/${item.id}/progress`, { action, repairNote }); if (!ok) { notify(body.error ?? "Unable to update this request.", body.outcome === "unknown" ? "warning" : "error"); return; } notify(action === "start" ? "Request started." : "Request completed."); await load(true); } async function saveApproval(item: RecordItem, command: ApprovalCommand, input: string): Promise<ApprovalResult> {
+    if (!ok) throw new Error(body.message ?? body.error ?? "Unable to escalate this request.");
+    notify("Guest issue escalated to Manager.");
+    await load(true);
+  }
+
+  async function saveApproval(item: RecordItem, command: ApprovalCommand, input: string): Promise<ApprovalResult> {
     const decision = command === "approve" || command === "reject";
     const route = decision ? "review" : command;
     const payload = decision ? { decision: command, reason: input, version: item.version }
@@ -999,7 +975,7 @@ const required = (message = "This field is required.") => (v: string | number | 
     void refreshReplenishment();
     return true;
   }
-  async function cancelPo(order: PoOrder) { const reason = await dialogs.askPrompt({ title: "Cancel this purchase order?", submitText: "Cancel order", cancelText: "Keep order", variant: "danger", aside: () => <Side title="The order after this"><SideSlip title={`Order ${String(order.id).slice(0, 8)}`} sub="Will be cancelled" lines={(order.items ?? []).map(line => ({ label: String(line.name), value: `${line.quantity} ${line.unit ?? ""}` }))} /></Side>, label: "Reason", multiline: true, rows: 3, required: true, validation: required("Please enter a reason for cancelling.") }); if (!reason) return; const { ok, body } = await post(`/api/inventory/purchase-orders/${order.id}/cancel`, { version: order.version ?? 1, reason }); if (!ok) { notify(body.error ?? "Unable to cancel the purchase order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Purchase order cancelled."); await refreshReplenishment(); } // Roadmap Phase 8 — register a REAL asset the hotel owns (nothing is seeded).
+  async function cancelPo(order: PoOrder) { const reason = await dialogs.askPrompt({ title: "Cancel this delivery order?", submitText: "Cancel order", cancelText: "Keep order", variant: "danger", aside: () => <Side title="Items to cancel"><SideSlip title={`Order ${String(order.id).slice(0, 8)}`} sub="Receiving will be closed" lines={(order.items ?? []).map(line => ({ label: String(line.name), value: `${line.quantity} ${line.unit ?? ""}` }))} /></Side>, label: "Reason for cancellation", multiline: true, rows: 3, required: true, validation: required("Enter a reason for cancelling.") }); if (!reason) return; const { ok, body } = await post(`/api/inventory/purchase-orders/${order.id}/cancel`, { version: order.version ?? 1, reason }); if (!ok) { notify(body.error ?? "Unable to cancel the purchase order.", body.outcome === "unknown" ? "warning" : "error"); return; } notify("Purchase order cancelled."); await refreshReplenishment(); } // Roadmap Phase 8 — register a REAL asset the hotel owns (nothing is seeded).
   function closeGuestProfile() {
     profileRequest.current++;
     setGuestProfile(null);
@@ -1217,6 +1193,13 @@ const required = (message = "This field is required.") => (v: string | number | 
         suggestedAmount={detail?.reservation.id === paymentTarget.id ? folioAmount(detail.invoice?.balance) ?? undefined : undefined}
         returnToCheckout={deskView === "checkout" && detail?.reservation.id === paymentTarget.id}
         group={paymentGroup} onClose={() => setPaymentTarget(null)} onSaved={paymentSaved} />}
+      {requestStay && user.role === "front_desk" && <RequestIntake preset={requestStay}
+        onClose={() => setRequestStay(null)}
+        onSuccess={department => {
+          setRequestStay(null);
+          notify("Request sent to " + label(department) + ".");
+          void viewReservation(requestStay);
+        }} />}
       <ToastStack controller={toastController} />
       <div className={`workspace-body${section === "transportation" ? " transportation-body" : ""}`}>
         {["front_desk", "manager"].includes(user.role) && ["overview", "reservations", "room_rack", "approvals"].includes(section) &&
@@ -1224,7 +1207,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         {section === "reconciliation" && financialAuthority && user.role !== "manager" && <CashExceptionsPanel />}
 
         {auditDestination===section&&<button type="button" className="btn btn-soft" onClick={()=>{setCommandFinance(true);setSection("hotel_operations");}}>Return to day close</button>}
-        {section === "inventory" ? <SuppliesPanel role={user.role} actorId={user.id} refreshVersion={stockRefreshVersion} deliveries={replenishmentRoles ? {
+        {section === "inventory" ? <SuppliesPanel initialItemId={supplyEntry} role={user.role} actorId={user.id} refreshVersion={stockRefreshVersion} deliveries={replenishmentRoles ? {
           orders: replenishment?.drafts ?? null, vendors: replenishment?.vendors ?? [], error: replenishmentError, receivingOnly: user.role === "housekeeping",
           retry: () => void refreshReplenishment(), receive: receivePo, cancel: order => void cancelPo(order) } : undefined} />
           : section === "team_operations" ? <TeamOperationsPanel role={user.role} actorId={user.id} focusId={cashHandoverFocus} initialSource={handoverSource} onOpenSource={(kind, id) => { const target = ({ reservation: "reservations", guest_request: "guest_requests", housekeeping: "housekeeping_tasks", maintenance: "maintenance_orders", cash_shift: "cash_shifts" } as Record<string, Section>)[kind]; if (target && allowedSections.includes(target)) { setSearchForSection(target, id); setSection(target); } else { notify("Source record retained. Ask the responsible department for details.", "info"); } }} /> : section === "lost_found" ? <LostFoundPanel role={user.role} /> : section === "room_types" ? <RoomCatalogPanel role={user.role} /> : section === "promo_codes" ? <BookingRulesPanel role={user.role} /> : section === "request_types" ? <RequestTypesPanel /> : section === "transportation" ? <TransportationPanel role={user.role} initialQueue={transportEntry ? "today" : "all"} initialLegId={transportEntry?.legId} /> : section === "insights" ? <PredictiveInsightsPanel role={user.role} view={forecastView} onViewChange={setForecastView}
@@ -1235,7 +1218,12 @@ const required = (message = "This field is required.") => (v: string | number | 
             } });
             setSection("reservations");
           } : undefined}
-          onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAi allowed={allowedSections} onOpen={place => commandNavigate(place)} /> : section === "staff_duty" ? <StaffDutyPanel onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; setSearchForSection(target, search ?? ""); setSection(target); }} /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role} onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? (request, draft) => escalateGuestRequest(request as unknown as RecordItem, draft) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" refreshKey={todayVersion} onNavigate={commandNavigate} onScan={() => setScanOpen(true)} onHandover={() => { if (allowedSections.includes("team_operations")) setSection("team_operations"); }} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} onMaintenance={() => commandNavigate("maintenance")} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} onNewReservation={operational ? createReservation : undefined} onViewRoom={item => { setRoomDetailActions([]); setRoomDetail(item); }} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id }, "overview")} /> : loading || !ready && !loadError ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingHome userId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onReport={() => setReportOpen(true)} onHandOver={handOverTask} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} onOpenTasks={room => {
+          onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; if (search) setSearchForSection(target, search); setSection(target); }} /> : section === "ai" ? <HavenAi allowed={allowedSections} onOpen={place => commandNavigate(place)} /> : section === "staff_duty" ? <StaffDutyPanel onOpenWork={(target, search) => { if (!allowedSections.includes(target)) return; setSearchForSection(target, search ?? ""); setSection(target); }} /> : section === "guest_requests" && ["front_desk", "manager", "housekeeping"].includes(user.role) ? <GuestRequestsPanel role={user.role}
+          initialSearch={search}
+          onTypes={allowedSections.includes("request_types") ? () => setSection("request_types") : undefined}
+          onApprovals={allowedSections.includes("approvals") ? () => setSection("approvals") : undefined}
+          onSupplies={allowedSections.includes("inventory") ? id => { setSupplyEntry(id); setSection("inventory"); } : undefined}
+          onEscalate={canRequestApprovalType(user.role, "guest_escalation") ? (request, draft) => escalateGuestRequest(request as unknown as RecordItem, draft) : undefined} /> : section === "overview" && user.role === "manager" ? <HotelCommandCenter role="manager" refreshKey={todayVersion} onNavigate={commandNavigate} onScan={() => setScanOpen(true)} onHandover={() => { if (allowedSections.includes("team_operations")) setSection("team_operations"); }} /> : section === "reports" && user.role === "manager" ? <HotelReports key={reportEntry} role="manager" initialView={reportEntry} onMaintenance={() => commandNavigate("maintenance")} /> : section === "guests" ? <GuestManagementWorkspace role={user.role} onNewReservation={operational ? createReservation : undefined} onViewRoom={item => { setRoomDetailActions([]); setRoomDetail(item); }} search={search} setSearch={setSearch} onViewReservation={id => void viewReservation({ id }, "overview")} /> : loading || !ready && !loadError ? <Loading /> : loadError ? <LoadFailure message={loadError} retry={() => void load()} /> : section === "overview" ? isHousekeeping ? <HousekeepingHome userId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onReport={() => setReportOpen(true)} onHandOver={handOverTask} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} onOpenTasks={room => {
           if (room !== undefined) setSearchForSection("housekeeping_tasks", room);
           setSection("housekeeping_tasks");
         }} /> : user.role === "maintenance" ? <MaintenanceShift actorId={user.id} staffName={user.name} onScan={() => setScanOpen(true)} onOpenRepairs={() => setSection("maintenance_orders")} onChanged={() => void latestLoad.current(true)} onLostStep={reportLostStep} /> : overview : section === "reports" ? user.role === "front_desk" ? <FrontDeskReportsPanel key={cashReportDate ?? "default"} role={user.role} initialDate={cashReportDate} /> : <FrontDeskReportsPanel role={user.role} /> : section === "hotel_operations" ? <HotelOperationsPanel role={user.role} actorId={user.id} initialTab={commandFinance ? "audit" : undefined} onCash={allowedSections.includes("cash_shifts") ? () => {setAuditDestination("cash_shifts");setSection("cash_shifts");} : undefined} onFolios={allowedSections.includes("folios") ? () => {setAuditDestination("folios");setSection("folios");} : undefined} onRoom={["front_desk","manager","housekeeping","maintenance"].includes(user.role) ? id => setRoomDetail({id,number:id}) : undefined} onGuest={["front_desk","manager"].includes(user.role) ? id => void viewGuestProfile(id) : undefined} onReservation={["front_desk","manager"].includes(user.role) ? id => void viewReservation({ id }, "overview") : undefined} onTasks={["front_desk","manager","housekeeping"].includes(user.role) ? () => setSection("housekeeping_tasks") : undefined} /> : section === "room_rack" || section === "reservations" && (user.role === "front_desk" || user.role === "manager" && !bookingOversight) ? <FrontOfficeRack key={section} initialFilters={rackEntry?.filters}
@@ -1270,7 +1258,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         onOpenWork={(target, search) => { if (search) setSearchForSection(target, search); setSection(target); }} canOpen={target => allowedSections.includes(target)} /> : section === "maintenance_orders" && (user.role === "maintenance" || user.role === "manager") ? <HavenRepairs items={items as unknown as Repair[]}
           onRoom={order=>{if(order.room_number)setRoomDetail({id:order.room_id || order.room_number,number:order.room_number,initial_tab:"maintenance"});}}
           onOpenWork={(target, query)=>{ if(query)setSearchForSection(target,query);setSection(target); }} canOpen={target=>allowedSections.includes(target)} role={user.role} actorId={user.id} search={search} setSearch={setSearch} onReport={user.role === "maintenance" ? () => setReportOpen(true) : undefined} reload={() => load(true)} />
-      : <><ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} escalateGuestRequest={escalateGuestRequest} progressGuestRequest={progressGuestRequest} canProgressGuestRequest={canProgressGuestRequest} coordinateHousekeeping={coordinateHousekeeping} housekeepingAction={operateHousekeeping} createReservation={createReservation} openWalkIn={openWalkInDialog} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
+      : <><ResourceView key={section} resource={section} items={filtered} allItems={items} search={search} setSearch={setSearch} checkIn={openArrival} viewPayment={setPaymentDetails} viewReservation={viewReservation} viewRoom={item => setRoomDetail(item)} viewGuest={item => viewGuestProfile(String(item.id))} processRefund={processRefund} failRefund={failRefund} canProcessRefund={refundAuthority} canCheckIn={operational} requestApproval={requestManagerApproval} coordinateHousekeeping={coordinateHousekeeping} housekeepingAction={operateHousekeeping} createReservation={createReservation} openWalkIn={openWalkInDialog} canHousekeep={user.role === "housekeeping"} canCoordinate={user.role === "manager"} canRequestApproval={section === "reservations" ? canRequestApprovalType(user.role, "refund_exception") : canRequestApprovalType(user.role, "guest_escalation")} manageRooms={catalogAuthority ? () => setRoster(true) : null} onScan={section === "reservations" ? () => setScanOpen(true) : null} /></>}
       </div>
     {section === "maintenance_orders" && (user.role === "maintenance" || user.role === "manager") && <PreventiveWorkPanel role={user.role} actorId={user.id} />}
     </main>
@@ -1385,8 +1373,6 @@ function ProofPreview({ paymentId, name }: { paymentId: string; name: string | n
  * role==="front_desk"
  * generateDocument({documentType:"receipt"
  * generateDocument({documentType:"folio"
- * progressGuestRequest(item,"start")
- * progressGuestRequest(item,"complete")
  * >Start<
  * canMaintain={user.role==="maintenance"}
  * Approval authorizes the responsible department

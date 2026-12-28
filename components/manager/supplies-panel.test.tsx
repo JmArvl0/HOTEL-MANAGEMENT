@@ -23,7 +23,7 @@ function serve({ items = stock(), risks = [{ itemId: "b", predictedConsumption: 
   }));
   return posts;
 }
-const names = () => [...document.querySelectorAll(".hp-row strong")].map(node => node.textContent);
+const names = () => [...document.querySelectorAll(".hp-entry strong")].map(node => node.textContent);
 const row = (name: RegExp) => screen.getByRole("button", { name });
 const loaded = () => screen.findByRole("region", { name: "Supplies" });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -34,8 +34,9 @@ describe("Haven Supplies", () => {
     render(<SuppliesPanel role="housekeeping" deliveries={deliveries([order()])} />);
     await loaded();
     expect(names()).toEqual(["Slippers", "Shampoo", "Bath towels"]);
-    expect(screen.getByText("2 supplies need stock")).toBeTruthy();
-    expect(screen.getByText("1 out, 1 at or below minimum. 1 has no delivery coming.")).toBeTruthy();
+    expect(row(/^Shelves/).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(row(/^Logbook/));
+    expect(names()).toEqual(["Slippers", "Shampoo", "Bath towels"]);
     expect(row(/^Shampoo/).textContent).toContain("120 arriving");
     expect(row(/Slippers/).textContent).toContain("No delivery coming");
     await waitFor(() => expect(row(/^Shampoo/).textContent).toContain("About 3 days"));
@@ -49,12 +50,32 @@ describe("Haven Supplies", () => {
     expect(screen.getByText("Deliveries could not be checked")).toBeTruthy();
     expect(document.body.textContent).not.toContain("No delivery coming");
     expect(document.body.textContent).not.toContain("no delivery coming");
+    fireEvent.click(row(/^Logbook/));
     await waitFor(() => expect(row(/^Shampoo/).textContent).toContain("Not available"));
     cleanup();
     render(<SuppliesPanel role="front_desk" />);
     await loaded();
     expect(document.body.textContent).not.toMatch(/delivery/i);
-    expect(screen.queryByRole("tab")).toBeNull();
+    expect(screen.queryByRole("tab", { name: /Deliveries/ })).toBeNull();
+  });
+
+  it("keeps the filter, search and selected supply while switching layouts", async () => {
+    serve();
+    render(<SuppliesPanel role="manager" initialItemId="b" />);
+    const detail = within(await screen.findByRole("dialog"));
+    expect(detail.queryByRole("button", { name: "Record use" })).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.change(screen.getByLabelText("Supply group"), { target: { value: "Amenities" } });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Sham" } });
+    await waitFor(() => expect(names()).toEqual(["Shampoo"]));
+    for (const name of ["Logbook", "Shelves"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      expect(row(/^Shampoo/).getAttribute("aria-current")).toBe("true");
+      expect(screen.getByLabelText("Supply group")).toHaveProperty("value", "Amenities");
+      expect(screen.getByRole("searchbox")).toHaveProperty("value", "Sham");
+      expect(names()).toEqual(["Shampoo"]);
+    }
   });
 
   it("stops a use larger than the shelf and explains missing details", async () => {
@@ -138,7 +159,8 @@ describe("Haven Supplies", () => {
     const receive = vi.fn(async () => true);
     render(<SuppliesPanel role="housekeeping" deliveries={deliveries([order()], { receive })} />);
     await loaded();
-    fireEvent.click(row(/1 delivery to receive/));
+    fireEvent.click(row(/^Shampoo/));
+    fireEvent.click(row(/^Check delivery/));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Add to stock" }));
     await waitFor(() => expect(receive).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: "po-12345678" }), [{ itemId: "b", quantity: 120 }]));
   });

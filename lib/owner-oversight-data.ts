@@ -42,7 +42,7 @@ export async function loadOversight(db: Client, departments: boolean): Promise<O
     readAllRows<OperatingInput["orders"][number]>(() => db.from("maintenance_orders")
       .select("id,room_id,room_number,issue,priority,severity,status,serviceability_impact,created_at").in("status", maintenanceStatuses)),
     readAllRows<OperatingInput["requests"][number]>(() => db.from("guest_requests")
-      .select("id,reservation_id,department,priority,status,escalation_status,created_at,due_at")
+      .select("id,reservation_id,batch_id,approval_status,department,priority,status,escalation_status,created_at,due_at")
       .in("status", requestStatuses).in("approval_status", activeApprovals)),
     readAllRows<OperatingInput["supplies"][number]>(() => db.from("inventory").select("id,name,unit,quantity,reorder_point")),
     departments ? managementSummary(db).catch(() => null) : null,

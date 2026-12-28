@@ -15,6 +15,7 @@ it("retains the guest request draft and retry identity after a lost response", a
   const view = render(<GuestRequestForm reservations={[{ id: "stay-fixture", confirmation_number: "STAY-FIXTURE", room_type: "Garden Twin" }]} options={[{ value: "extra_towels", label: "Extra towels" }]} />);
   fireEvent.click(screen.getByRole("button", { name: "Make a request" }));
   fireEvent.click(screen.getByLabelText("Extra towels"));
+  fireEvent.click(screen.getByRole("button", { name: "Review request" }));
   const note = view.baseElement.querySelector<HTMLTextAreaElement>('[name="description"]')!;
   fireEvent.change(note, { target: { value: "Please deliver after breakfast." } });
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
@@ -85,12 +86,13 @@ it("keeps towel and pillow quantities distinct in the shared Front Desk note", a
     options={[{ value: "extra_towels", label: "Extra towels" }, { value: "extra_pillows", label: "Extra pillows" }]} />);
   fireEvent.click(screen.getByRole("button", { name: "Make a request" }));
   fireEvent.click(screen.getByLabelText("Extra towels"));
+  fireEvent.click(screen.getByLabelText("Extra pillows"));
+  fireEvent.click(screen.getByRole("button", { name: "Review request" }));
   fireEvent.click(screen.getByRole("button", { name: "Extra towels quantity, 1" }));
   const increase = screen.getByRole("button", { name: "Increase quantity" });
   fireEvent.click(increase);
   fireEvent.keyDown(increase, { key: "Escape" });
   expect(screen.queryByRole("button", { name: "Increase quantity" })).toBeNull();
-  fireEvent.click(screen.getByLabelText("Extra pillows"));
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "After lunch" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
   await screen.findByText(/Submitted — Front Desk/);

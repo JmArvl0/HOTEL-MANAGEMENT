@@ -1227,9 +1227,13 @@ beside each row. Edit in a centered dialog and keep changes in a draft until a
 before/after review. Withdraw Undo after a later edit. Do not place list, editor
 and preview side by side; give the guest preview its own tab.
 
-### Haven Supplies (3K)
+### Hotel Supplies
 
-Rank by what runs out first and draw every level against the same minimum mark.
+Open with illustrated Shelves grouped by category. Keep a clearly labeled
+Logbook switch for scanning quantities across categories. Preserve the search
+and filters between views. Both open the same item. Keep movement history in
+Activity. Owner mirrors the switch within read-only low stock oversight.
+Rank by what runs out first and mark the minimum on each shelf gauge.
 Put the incoming delivery on the row that needs it. Offer common reasons as
 choices and keep typing for the exception. Show the balance before and after.
 Count one supply at a time and save only reviewed differences.
@@ -1374,22 +1378,15 @@ Center them horizontally and vertically above 700px. At 700px and below,
 anchor them to the bottom edge with a safe-area footer. Retain the same
 content, focus handling and form state at both sizes.
 
-**Front Desk 2H (2026-12-20, local)** keeps guest requests in a
-room-first queue with a copyable submission reference in the detail.
-Three informational cards summarize the role's workload. Surface the oldest
-wait, high priorities, overdue work, stock issues and closed outcomes when
-relevant. Housekeeping sees ready and in-progress work. Show the total in
-the header. Search, team, priority and attention narrow only queue counts.
-Preserve the selected request through refresh and resizing.
-Show the shared guest instructions once, keep withdrawn lines separate
-and expose only real activity timestamps. Front Desk sees one decision
-for the pending items. Departments see completion counts and their
-own actions. Manager sees a read-only view. Review and escalation reuse
-the booking dialog and its mobile bottom sheet. Show stock on the item
-and open the full inventory list on demand. At 740px of available width,
-Inbox pairs five submissions per page with a selected detail. Below that,
-Focus shows one submission, a jump menu, Previous, Next and an Up next
-preview. Keep one page scroll without fixed-height list or detail panes.
+**Guest Requests (2026-12-28, local)** uses Next up. Lead with one
+submission, its room, wait, receiving team and the action the staff member
+can take. Keep stock and blockers beside the affected service. Show the
+quantity and shared instructions once. Opening another request leaves
+priority order intact. Keep the full queue searchable on mobile and desktop.
+Put workload metrics in the collapsed shift summary. Keep withdrawn items,
+pending decisions and fulfillment distinct. Give the guest a separate
+review step, current progress and a detail with individual outcomes.
+Owner oversight uses the same hierarchy with limited read-only information.
 
 **Room Board and Guest Concierge (2026-12-26, local)** use flat surfaces,
 navy for the selected guest and arrival priority, and labelled status icons.
@@ -1453,12 +1450,9 @@ and activity details expandable. Narrow workspaces show one trip with
 Previous, Next, jump and Up next controls. Use centered desktop dialogs
 and mobile bottom sheets for local transitions.
 
-Guest Requests uses the 2H Inbox and Focus layouts above. Queue filters
-start at All. The on-demand stock view lists
-every active inventory-linked request type and shows live on-hand, reorder,
-and availability state. The selected submission explains the next step and
-shows item-level stock while retaining role-gated review and fulfillment.
-The separate prototype remains synthetic for design comparison.
+Guest Requests starts at All. The on-demand stock view lists active
+inventory-linked request types with on-hand quantity, reorder level and
+availability. Review, fulfillment and stock movements remain role-gated.
 
 Browser spot checks on the signed-in local Front Desk screen covered Room
 Management cards, the Guest Requests queue/detail, and Transportation with

@@ -911,10 +911,7 @@
 
 @media(max-width:720px){.customer-content--payments .folio-filter-control{width:100%;min-width:0}}
 /* Customer guest-requests page: submission-batch cards + request modal */
-.cgr-request-invitation{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:20px;padding:22px 24px;border:1px solid #111827;border-radius:14px;background:#111827;color:#fff}
 .cgr-invitation-icon{width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#ffffff12;color:#6ee7b7}
-.cgr-request-invitation h2{margin:0;font:500 28px/1.1 var(--font-display)}
-.cgr-request-invitation p{max-width:62ch;margin:6px 0 0;color:#93a0b4;font-size:10px;line-height:1.6}
 .customer-guest-request-dialog .cgr-form{width:100%;max-width:none;padding:0;border:0;background:transparent}
 .cgr-submit-success{display:grid;justify-items:center;gap:10px;padding:26px 10px 8px;text-align:center}
 .cgr-submit-success svg{color:var(--cp-green)}
@@ -923,35 +920,6 @@
 .cgr-submit-success>div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}
 .customer-requests-page{display:grid;gap:16px}
 .customer-requests-page .customer-page-title{margin-bottom:0}
-.cgr-batches{display:grid;gap:10px}
-.cgr-batch{background:var(--cp-panel);border:1px solid var(--cp-line);border-radius:12px;overflow:hidden}
-.cgr-batch-header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 18px;cursor:pointer;list-style:none;transition:background .15s ease}
-.cgr-batch-header::-webkit-details-marker{display:none}
-.cgr-batch-header:hover{background:var(--cp-panel-2)}
-.cgr-batch[open]>.cgr-batch-header{border-bottom:1px solid var(--cp-line)}
-.cgr-batch-heading{min-width:0}
-.cgr-batch-heading h2{margin:0;font:500 17px var(--font-display);letter-spacing:.02em}
-.cgr-batch-heading small{display:block;margin-top:4px;color:var(--cp-muted);font-size:9px}
-.cgr-batch-submitted{color:var(--cp-accent);font-weight:650}
-.cgr-batch-meta{display:flex;align-items:center;gap:12px;flex-shrink:0}
-.cgr-batch-count{color:var(--cp-muted);font-size:10px;white-space:nowrap}
-.cgr-batch-chevron{flex:0 0 16px;color:var(--cp-muted);transition:transform .18s ease}
-.cgr-batch[open] .cgr-batch-chevron{transform:rotate(180deg)}
-.cgr-batch-items{list-style:none;margin:0;padding:4px 18px 10px}
-.cgr-batch-items li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:10px 0;border-bottom:1px dashed var(--cp-line)}
-.cgr-batch-items li:last-child{border-bottom:0}
-.cgr-batch-items b{display:block;font-size:11px}
-.cgr-batch-items small{display:block;margin-top:3px;color:var(--cp-muted);font-size:9px;line-height:1.55}
-.cgr-item-note{color:var(--cp-text);opacity:.85}
-.cgr-approval-note{color:#ef4444}
-.cgr-item-updated{font-style:italic}
-@media(max-width:680px){
-  .cgr-request-invitation{grid-template-columns:auto minmax(0,1fr);padding:20px 18px}
-  .cgr-request-invitation .btn{grid-column:1 / -1;width:100%}
-  .cgr-batch-header{flex-direction:column;align-items:flex-start;gap:8px;padding:13px 15px}
-  .cgr-batch-meta{width:100%;justify-content:space-between}
-  .cgr-batch-items{padding:2px 15px 8px}
-}
 
 /* Transportation modal refinement — the header and body
    live on the Modal primitive (components/ui/Modal.css);
@@ -1235,12 +1203,7 @@ p.guest-account-card{margin:20px 0}
   .change-quote > p
 ) { font-size: 16px; }
 
-/* Booking form readable type scale (system standard: 14px body, 12px meta — see the cgr
-   block in app/customer-portal.css and components/customer/guest-request-type-scale.test.ts).
-   Scoped to .booking-form-card rather than edited in place: .request-option /
-   .request-options-list are shared with the customer requests page (the reason that page
-   needed its own scoped override), so raising the base rules would leak off this flow.
-   Fields are 16px because that IS the app-wide form default — nothing else overrides form
+/* Booking form readable type scale is scoped to this card. Fields are 16px because that IS the app-wide form default — nothing else overrides form
    inputs, so every other form already renders at body size — and 16px stops iOS Safari
    zooming the page on focus. Before this, one grid showed three sizes: inputs inherited
    10px from .booking-form-grid, selects were 14px from components/ui/haven-select.css, and

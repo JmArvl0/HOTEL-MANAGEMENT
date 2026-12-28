@@ -1,3 +1,4 @@
+import { requestLabel } from "./request-options";
 // lib/request-batches.ts
 // One submission = one batch of guest-request items. Portal submissions share
 // the client idempotency key as batch_id (customer_submit_guest_requests);
@@ -75,4 +76,19 @@ export function requestCode(batch: RequestBatch): string {
   const date = new Date(batch.items[0].created_at);
   const stamp = `${String(date.getFullYear()).slice(2)}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
   return `HVN-${stamp}-${batch.key.replaceAll("-", "").slice(0, 6).toUpperCase()}`;
+}
+
+// The portal repeats a shared description on each line. Only its generated
+// first line carries counts. Never infer quantities from a free-text note.
+export function filedLine<T extends RequestBatchItem>(item: T, hasQuantities: boolean) {
+  const raw = item.request.trim();
+  const separator = item.request_type ? raw.indexOf(": ") : -1;
+  const title = separator > 0 ? raw.slice(0, separator) : raw || requestLabel(item.request_type ?? "");
+  const description = separator > 0 ? raw.slice(separator + 2) : "";
+  const [first, ...rest] = description.split("\n");
+  const pairs = first.trim().split(", ").map(part => part.match(/^(Extra towels|Extra pillows) × ([1-9]\d*)$/i));
+  const counted = hasQuantities && pairs.every(Boolean);
+  const quantity = counted
+    ? pairs.find(pair => pair?.[1].toLowerCase() === requestLabel(item.request_type ?? "").toLowerCase())?.[2] : undefined;
+  return { item, title, quantity, note: (counted ? rest.join("\n") : description).trim() };
 }

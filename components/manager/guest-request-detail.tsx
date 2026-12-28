@@ -1,10 +1,11 @@
 import { RequestRepair } from "@/components/maintenance/request-repair";
 import { useState } from "react";
-import { Boxes, CheckCircle2, Clock3, History, MessageSquareText, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Boxes, CheckCircle2, Clock3, History, MessageSquareText, X } from "lucide-react";
 import { BookingReference } from "@/components/front-desk/booking-reference";
 import { RoomPopover } from "@/components/front-desk/room-presentation";
 import type { Role } from "@/lib/types";
 import { activity, approvalLabels, display, hotelTime, stockLabels, type RequestLine, type StaffRequest, type Submission } from "@/lib/request-workspace";
+import { ServiceImage, SubmissionImage, workLabel } from "./guest-request-queue";
 import type { RequestTask } from "./guest-request-decision";
 
 function StockHint({ line, loading }: { line: RequestLine; loading: boolean }) {
@@ -28,17 +29,9 @@ function StockHint({ line, loading }: { line: RequestLine; loading: boolean }) {
   </div>;
 }
 
-export function RequestSignals({ batch }: { batch: Submission }) {
-  if (!batch.attention && !batch.blocked) return null;
-  return <span className="rq-signals">
-    {batch.overdue && <span data-tone="out">Overdue</span>}
-    {batch.escalated && <span data-tone="low">Escalated</span>}
-    {batch.highPriority && <span data-tone="out">{display(batch.priority)} priority</span>}
-    {batch.blocked && <span data-tone="out">Out of stock</span>}
-  </span>;
-}
-
-export function RequestDetail({ batch, role, decide, progress, canEscalate, disabled, showStock, stockLoading, saving }: {
+export function RequestDetail({ batch, role, decide, progress, canEscalate, disabled, showStock, stockLoading, saving, onSupplies, onApprovals }: {
+  onSupplies?: (inventoryItemId?: string) => void;
+  onApprovals?: () => void;
   batch: Submission;
   role: Role;
   decide: (task: RequestTask) => void;
@@ -57,33 +50,37 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
   const events = activity(batch);
   const autoReason = batch.active.find(line => line.open && line.item.priority === batch.priority && line.item.priority_reason)?.item.priority_reason;
   const due = batch.approved.length;
-  const next = batch.approval === "unknown" ? "Review status unavailable" : pending ? (review ? pending === 1 ? "Review request" : "Review together" : "Awaiting Front Desk review") :
-    batch.fulfilled ? "Fulfilled" : batch.queue === "done" ? "No further action" :
-    batch.blocked ? "Replenish before completion" : batch.working ? batch.working + " in progress" : "Ready for service";
+  const [history, expand] = useState(false);
+  const label = workLabel(batch);
+  const urgent = batch.priority === "urgent" || batch.priority === "critical";
   return <section className="rq-detail" aria-label="Selected submission">
     <div className="rq-body">
-      <div className="rq-identity">
-        <div className="rq-room">
+      <div className="rq-lead">
+        <div className="rq-identity">
+          <div className="rq-meta">
+            <span className="rq-badge" data-tone={batch.queue === "service" ? "service" : batch.fulfilled ? "in_stock" : batch.pending.length ? "service" : batch.approval}>
+              {batch.fulfilled ? <CheckCircle2 size={14} /> : <Clock3 size={14} />} {label}
+            </span>
+            {batch.highPriority && <span className="rq-badge" data-tone={urgent ? "out" : "low"}>
+              <AlertTriangle size={14} />{display(batch.priority)} priority
+            </span>}
+            <time dateTime={stamp} data-tone={batch.overdue ? "out" : ""}>{batch.overdue && "Overdue · "}{batch.age}</time>
+          </div>
           <h2 aria-live="polite" tabIndex={-1}>{batch.room}</h2>
-          <span className="rq-approval" data-tone={batch.approval}>{approvalLabels[batch.approval]}</span>
-          <RequestSignals batch={batch} />
+          {batch.guest && <strong>{batch.guest}</strong>}
         </div>
-        {autoReason && <p>Queue priority · {autoReason}</p>}
-        {batch.guest && <p><strong>{batch.guest}</strong> <small>{batch.items[0].reservation?.room_type}</small></p>}
-        <div className="rq-meta">
-          <BookingReference code={batch.code} />
-          <span><Clock3 size={13} aria-hidden />{hotelTime.format(Date.parse(stamp))}</span>
-        </div>
+        <span className="rq-hero"><SubmissionImage batch={batch} /></span>
       </div>
-      {batch.notes.length > 0 && <div className="rq-note">
-        <strong><MessageSquareText size={15} />Guest instructions</strong>
-        {batch.notes.map(note => <p key={note}>{note}</p>)}
-      </div>}
+      {autoReason && <p className="rq-reason">{autoReason}</p>}
+      {batch.notes.map(note => <div key={note} className="rq-note">
+        <MessageSquareText size={18} aria-label="Guest instructions" /><p>{note}</p>
+      </div>)}
       {decisionNote && <div className="rq-note"><strong>Message to guest</strong><p>{decisionNote}</p></div>}
-      {batch.active.length > 0 && <section className="rq-items">
-        <div className="rq-between"><h3>Requested services</h3>
-          {due > 0 && <span className="rq-done"><CheckCircle2 size={15} />{batch.done} of {due} done</span>}
-        </div>
+      {batch.active.length > 0 && <section className="rq-items" aria-label="Requested services">
+        {due > 0 && <div className="rq-between">
+          <span className="rq-approval">{approvalLabels[batch.approval]}</span>
+          <span className="rq-done">{batch.done} of {due} done</span>
+        </div>}
         {batch.active.map(line => {
           const { item, title, quantity, open } = line;
           const routed = item.approval_status === "approved";
@@ -91,16 +88,23 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
           const escalate = canEscalate && open && routed && item.escalation_status !== "escalated";
           const blocked = line.supply?.state === "out";
           return <article className="rq-item" key={item.id}>
-            {item.department === "maintenance" && <RequestRepair id={item.id} issue={item.request} repair={item.repair} priority={item.priority} review={role==="front_desk" && item.approval_status==="pending"} />}
-            <div className="rq-between">
-              <div>
+            <div className="rq-service">
+              {batch.active.length > 1 && <span className="rq-thumb"><ServiceImage line={line} /></span>}
+              <div className="rq-service-name">
                 <strong>{title}{quantity && <span className="rq-count">×{quantity}</span>}</strong>
                 <small>{display(item.department)}{routed && " · " + display(item.status)}{open && item.due_at && " · Due " + hotelTime.format(Date.parse(item.due_at))}</small>
               </div>
               {showStock && open && item.inventory_item_id && <StockHint line={line} loading={stockLoading} />}
             </div>
-            {blocked && <small data-tone="out">Restock this item before marking it complete.</small>}
-            {item.escalation_status === "escalated" ? <small data-tone="low">Escalated to Manager</small>
+            {item.department === "maintenance" && <RequestRepair id={item.id} issue={item.request} repair={item.repair} priority={item.priority} review={review && item.approval_status === "pending"} />}
+            {blocked && <div className="rq-short" data-tone="out">
+              <small>Restock before completing this service.</small>
+              {onSupplies && <button className="rq-link" type="button" onClick={() => onSupplies(item.inventory_item_id ?? undefined)}>Check supplies <ArrowRight size={15} /></button>}
+            </div>}
+            {item.escalation_status === "escalated" ? <div className="rq-short" data-tone="low">
+              <small>Escalated to Manager</small>
+              {onApprovals && <button className="rq-link" type="button" onClick={onApprovals}>Review escalations <ArrowRight size={15} /></button>}
+            </div>
               : item.manager_resolution && <small>Manager’s answer: {item.manager_resolution}</small>}
             {(work || escalate) && <div className="rq-actions">
               {work && item.status === "open" && <button type="button" className="rq-button" disabled={disabled}
@@ -117,20 +121,23 @@ export function RequestDetail({ batch, role, decide, progress, canEscalate, disa
         <strong>Withdrawn by guest</strong>
         {archived.map(line => <div key={line.item.id}>{line.title}{line.quantity && " ×" + line.quantity}</div>)}
       </div>}
-      <details className="rq-history">
-        <summary><History size={15} />Activity history</summary>
-        {batch.booking && <div className="rq-between"><span>Booking</span><strong>{batch.booking}</strong></div>}
-        {events.map(event => <div className="rq-between" key={event.label + event.at}>
-          <span>{event.label}</span><time>{hotelTime.format(event.at)}</time>
-        </div>)}
-      </details>
     </div>
     <footer className="rq-footer">
-      <div><strong>{next}</strong>{pending > 0 && <small>{pending} {pending === 1 ? "item" : "items"} pending</small>}</div>
+      <button type="button" className="rq-link" aria-expanded={history} onClick={() => expand(!history)}><History size={16} />History</button>
       {review && <div className="rq-actions">
-        <button type="button" className="rq-button" disabled={disabled} onClick={() => decide({ batch, action: "reject" })}>Decline</button>
-        <button type="button" className="rq-button rq-primary" disabled={disabled} onClick={() => decide({ batch, action: "approve" })}>Approve</button>
+        <button type="button" className="rq-link" disabled={disabled} onClick={() => decide({ batch, action: "reject" })}>Decline</button>
+        <button type="button" className="rq-button rq-primary" disabled={disabled} onClick={() => decide({ batch, action: "approve" })}>
+          {pending > 1 ? "Approve together" : "Approve"}<ArrowRight size={17} />
+        </button>
       </div>}
     </footer>
+    {history && <div className="rq-history">
+      <div className="rq-between"><strong>Activity history</strong><BookingReference code={batch.code} /></div>
+      {batch.booking && <div className="rq-between"><span>Booking</span><strong>{batch.booking}</strong></div>}
+      {batch.guest && batch.items[0].reservation?.room_type && <div className="rq-between"><span>Room type</span><strong>{batch.items[0].reservation.room_type}</strong></div>}
+      {events.map(event => <div className="rq-between" key={event.label + event.at}>
+        <span>{event.label}</span><time>{hotelTime.format(event.at)}</time>
+      </div>)}
+    </div>}
   </section>;
 }

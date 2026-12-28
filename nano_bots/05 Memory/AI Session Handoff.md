@@ -1,5 +1,16 @@
 # AI Session Handoff
 
+## Guest Requests and Hotel Supplies (2026-12-28)
+
+[[2026-12-28 - Guest Requests Next up and Supplies]] covers the local work
+on `codex/haven-service-shelves` in `.worktrees/haven-service-shelves`.
+Next up, guest tracking, Shelves and Logbook share existing access rules.
+Removed related previews and review captures. Typecheck, scoped lint,
+production build, 4,927 tests and isolated Edge checks passed.
+Signed-in workflows and live integrations remain unverified.
+The parent checkout has separate changes. Deployment is on hold.
+Vercel Git deployment is disabled for main.
+
 ## Maintenance Dispatch and service priority (2026-12-28)
 
 [[2026-12-28 - Maintenance Prototype Study]] includes the implementation on

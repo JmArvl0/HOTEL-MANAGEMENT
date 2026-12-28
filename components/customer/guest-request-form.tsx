@@ -1,31 +1,25 @@
 "use client";
 import { RepairFields, repairPayload, type RepairDraft } from "@/components/maintenance/repair-fields";
 import { FormFieldError, formFieldProps } from "@/components/ui/form-field-errors";
-import { FormEvent, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { HavenErrorAlert } from "@/components/ui/haven-data-controls";
 import { useRouter } from "next/navigation";
-import { Bed, CalendarPlus, Clock, ConciergeBell, DoorOpen, Droplets, Layers, Send, Brush, Wrench, type LucideIcon } from "lucide-react";
-import { Modal } from "@/components/ui/Modal";
-import { SideTicket } from "@/components/ui/modal-parts";
+import { ArrowRight, Check, ChevronRight, Plus, Send } from "lucide-react";
+import { Modal, ModalCloseButton } from "@/components/ui/Modal";
+import { ServiceArt } from "@/components/shared/service-art";
+import "./guest-requests.css";
 import { RequestQuantity } from "./request-quantity";
 import { initialServiceStay, ServiceStayField, ServiceSubmitted, type ServiceStay } from "./service-stay";
 import { useServiceSheet } from "./use-service-sheet";
 import type { RequestOption } from "@/lib/request-options";
 
-// Catalog keys stay manager-controlled. Unknown services use a neutral bell.
-const serviceIcons: Record<string, LucideIcon> = {
-  extra_towels: Layers, extra_pillows: Bed, toiletries: Droplets,
-  housekeeping: Brush, maintenance: Wrench, room_change: DoorOpen,
-  stay_extension: CalendarPlus, late_check_out: Clock,
-};
-
 const maxDescriptionLength = 500;
 const countedItems = new Set(["extra_towels", "extra_pillows"]);
 
-export function GuestRequestForm({ reservations, options, openInitially = false }: {
+export function GuestRequestForm({ reservations, options, scope, featured, openInitially = false }: {
   reservations: ServiceStay[];
   options: RequestOption[];
-  openInitially?: boolean;
+  scope?: ReactNode; featured?: ReactNode; openInitially?: boolean;
 }) {
   const router = useRouter();
   const formId = useId();
@@ -34,6 +28,8 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
   const [stayId, setStayId] = useState(() => initialServiceStay(reservations));
   const stay = reservations.find(item => item.id === stayId);
   const [selected, setSelected] = useState<string[]>([]);
+  const [review, setReview] = useState(false);
+  const [checkOut, setCheckOut] = useState("");
   const [counts, setCounts] = useState<Record<string, number>>({});
   const quantityNote = options
     .filter(({ value }) => selected.includes(value) && countedItems.has(value))
@@ -51,20 +47,21 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
       if (note === repair.template) setNote("");
       setRepair({});
     }
+    if (value === "stay_extension") setCheckOut("");
     if (countedItems.has(value)) setCounts(prev => ({ ...prev, [value]: 1 }));
     setSelected((prev) => (prev.includes(value) ? prev.filter((v) => v !== value) : [...prev, value]));
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!stay || (maintenance && repair.busy)) return;
+    if (!review || !stay || !asked.length || (maintenance && repair.busy)) return;
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const requestedCheckOut = String(form.get("requestedCheckOut") ?? "");
     const payload = {
       ...(maintenance?{repair:repairPayload(repair,note)}:{}),
       reservationId: String(form.get("reservationId")),
-      requestTypes: form.getAll("requestType").map(String),
+      requestTypes: asked.map(option => option.value),
       description: [quantityNote, String(form.get("description") ?? "").trim()].filter(Boolean).join("\n") || undefined,
       ...(selected.includes("stay_extension") ? { requestedCheckOut } : {}),
     };
@@ -76,6 +73,8 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     if (!await send(formElement, payload)) return;
     setSubmitted(stay);
     setRepair({});
+    setReview(false);
+    setCheckOut("");
     setSelected([]);
     setCounts({});
     setNote("");
@@ -87,6 +86,8 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     clearErrors();
     setOpen(false);
     setRepair({});
+    setReview(false);
+    setCheckOut("");
     setSelected([]);
     setCounts({});
     setNote("");
@@ -103,64 +104,124 @@ export function GuestRequestForm({ reservations, options, openInitially = false 
     router.replace(`/account/requests?reservation=${encodeURIComponent(submitted.id)}#request-history`);
   }
 
-  if (!reservations.length) return <p className="customer-empty-note">A confirmed or current reservation is required before submitting a guest request.</p>;
-  if (!options.length) return <p className="customer-empty-note">Please contact Front Desk for service. Online requests are currently unavailable.</p>;
+
+  const priority = ["extra_towels", "extra_pillows", "housekeeping", "maintenance"];
+  const shortcuts = [...options].sort((a, b) => {
+    const rank = (key: string) => priority.includes(key) ? priority.indexOf(key) : priority.length;
+    return rank(a.value) - rank(b.value);
+  }).slice(0, 4);
+  const canRequest = !!reservations.length && !!options.length;
+
+  function changeStep(toReview: boolean) {
+    setReview(toReview);
+    clearErrors();
+    // The dialog stays mounted, preserving its focus trap and return target.
+    requestAnimationFrame(() => {
+      const form = document.getElementById(formId);
+      form?.focus({ preventScroll: true });
+      form?.closest(".modal-body")?.scrollTo?.(0, 0);
+    });
+  }
+
+  function begin(value?: string) {
+    if (value) toggle(value);
+    setReview(!!value);
+    setOpen(true);
+  }
+
+  const stepTitle = submitted ? "Request submitted" : review ? "Review request" : "Choose services";
   return <>
-    <section className="cgr-request-invitation">
-      <span className="cgr-invitation-icon"><ConciergeBell size={22} aria-hidden="true" /></span>
-      <div>
-        <h2>Services for your stay</h2>
-        <p>Choose multiple services in one request. Front Desk reviews each submission.</p>
-      </div>
-      <button type="button" className="btn btn-accent" onClick={() => setOpen(true)}><ConciergeBell size={15} aria-hidden="true" />Make a request</button>
-    </section>
-    <Modal isOpen={open} onClose={close} title={submitted ? "Request submitted" : "Make a request"}
-      description={submitted ? undefined : "Select one or more services. Front Desk will review them together."}
-      size="xl" className="customer-guest-request-dialog guest-task-panel"
-      closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
-      aside={!submitted && <div className="modal-stack" aria-live="polite">
-        <h3>What Front Desk will see</h3>
-        <SideTicket to="Front Desk" level={asked.length ? `${asked.length} ${asked.length === 1 ? "service" : "services"}` : undefined} tone="ok" empty="Choose what you need"
-          text={asked.map(({ label, value }) => countedItems.has(value) ? `${label} × ${counts[value] ?? 1}` : label).join(", ")} from={note.trim() || undefined} />
+    <header className="gr-header">
+      <div><h1>My requests</h1>{scope}</div>
+      {canRequest && <button type="button" className="btn btn-accent" onClick={() => begin()}>
+        <Plus size={16} aria-hidden="true" />Make a request
+      </button>}
+    </header>
+    <div className="gr-split" id="request-history">
+      {featured ?? <div className="gr-panel gr-empty">
+        <div className="gr-illustration"><ServiceArt kind="bell" /></div>
+        <h2>No active requests</h2>
       </div>}
+      {canRequest ? <section className="gr-panel gr-quick">
+        <div className="gr-between">
+          <h2>Quick requests</h2>
+          <button type="button" className="gr-link" onClick={() => begin()}>View all <ChevronRight size={16} aria-hidden="true" /></button>
+        </div>
+        <div className="gr-choices">
+          {shortcuts.map(option => <button key={option.value} type="button" onClick={() => begin(option.value)}>
+            <span className="gr-illustration"><ServiceArt kind={option.value} /></span>{option.label}
+          </button>)}
+        </div>
+      </section> : <p className="gr-panel gr-empty">{!reservations.length
+        ? "Requests are available for confirmed or checked-in stays."
+        : "Online requests are unavailable. Please contact Front Desk."}</p>}
+    </div>
+    <Modal isOpen={open} onClose={close} title={stepTitle} size={review || submitted ? "md" : "xl"}
+      className={"customer-guest-request-dialog guest-task-panel" + (review || submitted ? " gr-review" : "")}
+      unsaved={!submitted && !!(note || checkOut || repair.photo || repair.flags?.length || selected.length)}
+      closeOnOverlayClick={!loading} closeOnEscape={!loading} showCloseButton={!loading}
       footer={<div className="cgr-modal-actions">{submitted ? <>
         <button type="button" className="btn btn-soft" onClick={() => setSubmitted(null)}>Submit another request</button>
         <button type="button" className="btn btn-accent" onClick={viewHistory}>View request history</button>
       </> : <>
-        <button type="button" className="btn btn-soft" onClick={close} disabled={loading}>Cancel</button>
-        <button type="submit" form={formId} className="btn btn-accent" disabled={loading || !stay || !selected.length || (maintenance && repair.busy)}>
+        <ModalCloseButton disabled={loading}>Cancel</ModalCloseButton>
+        {review ? <button key="submit" type="submit" form={formId} className="btn btn-accent" disabled={loading || !stay || !asked.length || repair.busy}>
           <Send size={15} aria-hidden="true" />{loading ? "Submitting…" : "Submit request"}
-        </button>
+        </button> : <button key="review" type="button" className="btn btn-accent" disabled={!asked.length || !stay}
+          onClick={event => { event.preventDefault(); changeStep(true); }}>
+          Review request <ArrowRight size={16} aria-hidden="true" />
+        </button>}
       </>}</div>}>
       {submitted ? <ServiceSubmitted stay={submitted} title="Submitted — Front Desk will review"
-        detail={warning || "Follow the status of each service in your request history."} />
-      : <form id={formId} className="customer-request-form wide cgr-form" onSubmit={submit} inert={loading}>
+        detail={warning || "Track each service in your request history."} />
+      : <form id={formId} tabIndex={-1} aria-label={stepTitle} className="customer-request-form wide cgr-form" onSubmit={submit} inert={loading}>
         <ServiceStayField stays={reservations} selected={stay} onChange={event => {
           setStayId(event.target.value);
           clearErrors();
         }} />
-        <fieldset className="customer-request-options"><legend>What can we help with?</legend><FormFieldError errors={fields} field="requestTypes" prefix="request" />
-          <div className="request-options-list">{options.map((option) => {
-            const Icon = Object.hasOwn(serviceIcons, option.value) ? serviceIcons[option.value] : ConciergeBell;
-            return (
-              <div key={option.value} className="service-choice">
-                <label className="request-option">
-                  <Icon size={18} aria-hidden="true" />
-                  <span>{option.label}</span>
-                  <input type="checkbox" name="requestType" value={option.value} checked={selected.includes(option.value)} onChange={() => toggle(option.value)} />
-                </label>
-                {selected.includes(option.value) && countedItems.has(option.value) &&
-                  <RequestQuantity label={option.label} value={counts[option.value] ?? 1}
-                    onChange={value => setCounts(prev => ({ ...prev, [option.value]: value }))} />}
-              </div>
-            );
+        <FormFieldError errors={fields} field="requestTypes" prefix="request" />
+        {!review ? <fieldset className="customer-request-options">
+          <legend>{options.length > 12 ? "Select up to 12 services" : "Select one or more"}</legend>
+          <div className="gr-choices gr-catalog">{options.map(option => {
+            const checked = selected.includes(option.value);
+            return <label key={option.value}>
+              <input type="checkbox" name="requestType" value={option.value} checked={checked}
+                disabled={!checked && selected.length >= 12} onChange={() => toggle(option.value)} />
+              <span className="gr-tick">{checked ? <Check size={15} aria-hidden="true" /> : <Plus size={15} aria-hidden="true" />}</span>
+              <span className="gr-illustration"><ServiceArt kind={option.value} /></span>
+              {option.label}
+            </label>;
           })}</div>
-        </fieldset>
-        {selected.includes("stay_extension") && <label>Requested new check-out<input name="requestedCheckOut" type="date" required {...formFieldProps(fields, "requestedCheckOut", "request")} /><FormFieldError errors={fields} field="requestedCheckOut" prefix="request" /></label>}
-        {maintenance ? <RepairFields draft={repair} setDraft={setRepair} issue={note} setIssue={setNote} role="guest" disabled={loading}>
-          <label>What needs attention?<textarea name="description" rows={3} value={note} onChange={e=>setNote(e.target.value)} maxLength={noteLimit} placeholder="Describe the issue or add instructions" {...formFieldProps(fields,"description","request")}/><FormFieldError errors={fields} field="description" prefix="request"/></label>
-        </RepairFields> : <label>Details <small className="customer-data-note">Optional · Applies to all selected services.</small><textarea name="description" rows={4} value={note} onChange={event => setNote(event.target.value)} maxLength={noteLimit} placeholder="Add delivery instructions or a preferred time." {...formFieldProps(fields, "description", "request")} /><FormFieldError errors={fields} field="description" prefix="request" /></label>}
-        {error && <HavenErrorAlert title="Request needs attention" body={error} variant="customer" />}
+        </fieldset> : <>
+          <div className="gr-between"><b>Your services</b>
+            <button type="button" className="gr-link" disabled={repair.busy} onClick={() => changeStep(false)}>Edit services</button>
+          </div>
+          <ul className="gr-lines">
+            {asked.map(option => <li key={option.value}>
+              <span className="gr-illustration"><ServiceArt kind={option.value} /></span>
+              <b>{option.label}</b>
+              {countedItems.has(option.value) && <RequestQuantity label={option.label} value={counts[option.value] ?? 1}
+                onChange={value => setCounts(prev => ({ ...prev, [option.value]: value }))} />}
+            </li>)}
+          </ul>
+          {selected.includes("stay_extension") && <label>Requested new check-out
+            <input name="requestedCheckOut" type="date" value={checkOut} onChange={e => setCheckOut(e.target.value)}
+              required {...formFieldProps(fields, "requestedCheckOut", "request")} />
+            <FormFieldError errors={fields} field="requestedCheckOut" prefix="request" />
+          </label>}
+          {maintenance ? <RepairFields draft={repair} setDraft={setRepair} issue={note} setIssue={setNote} role="guest" disabled={loading}>
+            <label>What needs attention?
+              <textarea name="description" rows={3} value={note} onChange={e => setNote(e.target.value)}
+                maxLength={noteLimit} placeholder="Describe the issue or add instructions" {...formFieldProps(fields, "description", "request")} />
+              <FormFieldError errors={fields} field="description" prefix="request" />
+            </label>
+          </RepairFields> : <label>Instructions (optional)
+            <textarea name="description" rows={3} value={note} onChange={e => setNote(e.target.value)}
+              maxLength={noteLimit} placeholder="Add a delivery time or instructions for all services" {...formFieldProps(fields, "description", "request")} />
+            <FormFieldError errors={fields} field="description" prefix="request" />
+          </label>}
+          {error && <HavenErrorAlert title="Request needs attention" body={error} variant="customer" />}
+        </>}
       </form>}
     </Modal>
   </>;

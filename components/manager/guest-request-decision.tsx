@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { DeskSheet } from "@/components/front-desk/desk-finance";
+import { ServiceImage } from "./guest-request-queue";
 import { SideTicket } from "@/components/ui/modal-parts";
 import { escalationSeverity } from "@/lib/service-priority";
 import { userMessage } from "@/lib/errors";
@@ -73,15 +74,14 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
     }
   }
 
-  return <DeskSheet confirmDiscard={false} busy={busy} className={styles.dialog + " " + styles.editor} title={title}
+  return <DeskSheet confirmDiscard={false} busy={busy} className={styles.dialog + " " + styles.editor + " rq-sheet"} title={title}
     description={[batch.room, batch.guest, batch.code].filter(Boolean).join(" · ")} onClose={close}
-    aside={<>
+    aside={approving ? undefined : <>
       <h3>{escalating ? "What the Manager will see" : "What the guest will see"}</h3>
-      <SideTicket to={escalating ? "Manager" : batch.guest || "Guest"} level={escalating ? severity[0].toUpperCase() + severity.slice(1) : approving ? "Approved" : "Declined"}
-        tone={approving ? "ok" : escalating && severity === "high" ? "warn" : "bad"} text={approving ? lines.map(({ title, quantity }) => title + (quantity ? " ×" + quantity : "")).join(", ") : reason.trim()}
+      <SideTicket to={escalating ? "Manager" : batch.guest || "Guest"} level={escalating ? severity[0].toUpperCase() + severity.slice(1) : "Declined"}
+        tone={escalating && severity === "high" ? "warn" : "bad"} text={reason.trim()}
         empty="Your reason shows here" from={[batch.room, batch.code].filter(Boolean).join(" · ")} />
-      <p className="rq-effect">{approving ? "Each item goes to its assigned department for service. Approval leaves the work open."
-        : escalating ? "The assigned team keeps the request." : "The listed items are cancelled."}</p>
+      <p className="rq-effect">{escalating ? "The assigned team keeps the request." : "The listed items are cancelled."}</p>
     </>}
     footer={<div className={styles.footer}>
       {discard && <span className={styles.discardPrompt} role="alert">Discard your changes?</span>}
@@ -97,9 +97,11 @@ export function RequestDecision({ task, current, unavailable, onClose, onSubmit 
       </div>
     </div>}>
     <form className={styles.form} onSubmit={submit} id={id}>
+      {approving && <p className="rq-effect">Each team receives its items for service.</p>}
       <div className="rq-preview">
-        {lines.map(({ item, title, quantity }) => <div key={item.id}>
-          <strong>{title}{quantity && " ×" + quantity}</strong><span>{display(item.department)}</span>
+        {lines.map(line => <div key={line.item.id}>
+          <span className="rq-thumb"><ServiceImage line={line} /></span>
+          <strong>{line.title}{line.quantity && " ×" + line.quantity}</strong><span>{display(line.item.department)}</span>
         </div>)}
       </div>
       {approving && current?.blocked && <p role="alert">An item is out of stock. It needs replenishment before completion.</p>}
