@@ -36,7 +36,7 @@
   background: var(--cp-panel);
   box-shadow: none;
 }
-.customer-shell .customer-transportation-page :is(.ctr-invitation-icon, .cgr-invitation-icon) {
+.customer-shell .customer-transportation-page .ctr-invitation-icon {
   background: var(--cp-panel-2);
   color: var(--cp-gold);
 }
@@ -121,7 +121,7 @@
     grid-template-columns: 1fr;
     gap: 14px;
   }
-  .customer-shell :is(.ctr-invitation-icon, .cgr-invitation-icon) { display: none; }
+  .customer-shell .ctr-invitation-icon { display: none; }
   .customer-shell .ctr-request-invitation .btn { width: 100%; }
   .customer-shell .ctr-list .ctr-filters { display: grid; grid-template-columns: 1fr auto; }
   .customer-shell .ctr-list .ctr-filters button { justify-content: space-between; padding: 7px 9px; white-space: normal; }

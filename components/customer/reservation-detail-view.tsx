@@ -60,6 +60,7 @@ export type ReservationDetailViewData = {
   guestPhone: string;
   roomNumber: string | null;
   identityStatus: string;
+  validIdRequired?: boolean;
   source: string;
   specialRequests: string | null;
   expectedArrival: string | null;
@@ -282,7 +283,7 @@ export function ReservationDetailView({ data, breakfast, group }: { data: Reserv
           checkInTime={data.checkInTime} checkOutTime={data.checkOutTime}
           nights={data.nights} guests={data.guests}
         />
-        {activeStay && <CheckInQr reservationId={data.id} confirmationNumber={data.confirmationNumber} checkedIn={data.status === "checked_in"} />}
+        {activeStay && <CheckInQr reservationId={data.id} confirmationNumber={data.confirmationNumber} checkedIn={data.status === "checked_in"} validIdRequired={data.validIdRequired} />}
         {(completed || closed) && <CheckInQrExpired completed={completed} />}
         <div className="crd-folio-strip">
           <section className="result-finance" aria-label="Payment summary">

@@ -28,6 +28,7 @@ afterEach(() => {
 
 const data: ReservationDetailViewData = {
   id: "rsv-1",
+  validIdRequired: true,
   confirmationNumber: "HVN-260921-B2B01B",
   roomType: "Garden Twin",
   checkIn: "2026-09-21",
@@ -207,7 +208,9 @@ describe("Digital Express Pass layout (Scenario A)", () => {
       reference="HVN-1" checkedIn roomType="Garden Twin" dates="Sep 21 – 26" />);
     expect(fetch).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("link", { name: "Express Pass" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    const retry = await screen.findByRole("button", { name: "Try again" });
+    expect(within(screen.getByRole("dialog")).getByText("HVN-1")).toBeTruthy();
+    fireEvent.click(retry);
     expect(await screen.findByAltText("Reservation QR for HVN-1")).toBeTruthy();
     expect(fetch.mock.calls.map(([path]) => path)).toEqual(["/api/qr/reservation/rsv-1", "/api/qr/reservation/rsv-1"]);
     expect(screen.queryByText("Use Express kiosk")).toBeNull();
@@ -258,6 +261,13 @@ describe("Digital Express Pass layout (Scenario A)", () => {
     const img = container.querySelector(".customer-checkin-qr-figure img") as HTMLImageElement;
     expect(img.getAttribute("width")).toBe("160");
     expect(img.getAttribute("height")).toBe("160");
+  });
+
+  it("uses the saved ID policy without hiding the payment reminder", async () => {
+    stubFetch();
+    render(<ReservationDetailView data={{ ...data, validIdRequired: false }} />);
+    expect(await screen.findByText(/Any balance must be settled/)).toBeTruthy();
+    expect(screen.queryByText(/must verify your ID first/)).toBeNull();
   });
 
   it("keeps the folio summary strip directly after the pass strip", () => {

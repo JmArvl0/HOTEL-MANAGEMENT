@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { ChevronDown, Coffee, ExternalLink, LogIn, LogOut, MapPin } from "lucide-react";
 import { requireCustomerSession } from "@/lib/customer-auth";
 import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
 import { getPublishedWebsiteContent } from "@/lib/website-content-server";
@@ -13,31 +13,52 @@ export default async function StayGuidePage() {
   const { content } = website;
   const hotel = location.content.hotel;
   const directions = hotelDirections(hotel);
-  return <div className="my-stay-guide">
-    <header className="customer-page-title"><h1>Your stay guide</h1><p>Arrival essentials, hotel facilities and help, all in one place.</p></header>
-    <section className="my-stay-guide-section"><h2>Before you arrive</h2><dl>
-      <div><dt>Check-in</dt><dd>From {displayTime(policy.checkInTime)}</dd></div>
-      <div><dt>Check-out</dt><dd>By {displayTime(policy.checkOutTime)}</dd></div>
-      <div><dt>Hotel time</dt><dd>{policy.hotelTimezone}</dd></div>
-      <div><dt>Identification</dt><dd>{policy.validIdRequired ? "Bring a valid government-issued ID for check-in at Front Desk." : "Contact Front Desk to check which arrival documents to bring."}</dd></div>
-      <div><dt>Balance & incidentals</dt><dd>Due {policy.incidentalsDue.toLowerCase()}.</dd></div>
-    </dl><p>For the terms that apply to your booking, open its reservation details. Those use the policy saved when you booked.</p><Link href="/my-reservations">Open my reservations</Link></section>
-    <section className="my-stay-guide-section"><h2>Getting here</h2>
-      {hotel ? <><p>{hotel.name}<br />{hotel.address}</p><p>{hotel.entrance_notes}</p>{hotel.is_demo && <p>Illustrative demo location. Confirm the hotel address with Front Desk before travelling.</p>}{directions && <a href={directions} target="_blank" rel="noopener noreferrer"><MapPin size={17} aria-hidden="true" />Open directions</a>}</> : <p>Directions are currently unavailable. Contact Front Desk before travelling.</p>}
-    </section>
-    <section className="my-stay-guide-section"><h2>Breakfast & facilities</h2>
-      {website.unavailable ? <p>Facility information is currently unavailable. Please check with Front Desk.</p> : <>
-        {content.isDemo && <p>Demo hotel information. Check your reservation for booked breakfast inclusions.</p>}
-        <p><strong>{content.dining.name}</strong><br />Breakfast: {displayTime(content.dining.breakfastStart)}–{displayTime(content.dining.breakfastEnd)}. {content.dining.breakfastSchedule}</p>
-        <ul>{content.amenities.filter((item) => item.enabled).map((item) => <li key={item.id}><strong>{item.name}</strong> — {item.description}</li>)}</ul>
-        <p>For facility hours that are not listed, ask Front Desk before visiting.</p>
+  const amenities = content.amenities.filter(item => item.enabled);
+  return <div className="guest-handbook">
+    <header className="customer-page-title"><h1>Stay guide</h1></header>
+    <div className="guest-guide-grid">
+      <section className="guest-guide-panel guest-guide-arrival">
+        <h2>Arrival &amp; departure</h2>
+        <dl>
+          <div><dt><LogIn size={16} aria-hidden="true" />Check-in from</dt><dd>{displayTime(policy.checkInTime)}</dd></div>
+          <div><dt><LogOut size={16} aria-hidden="true" />Check-out by</dt><dd>{displayTime(policy.checkOutTime)}</dd></div>
+        </dl>
+        <p>Hotel time · {policy.hotelTimezone}</p>
+        <p>{policy.validIdRequired ? "Bring a valid government-issued ID to Front Desk." : "Check with Front Desk about arrival documents."}</p>
+      </section>
+      <section className="guest-guide-panel">
+        <h2><MapPin size={19} aria-hidden="true" />Getting here</h2>
+        {hotel ? <>
+          <p><strong>{hotel.name}</strong><br />{hotel.address}</p>
+          {hotel.entrance_notes && <p>{hotel.entrance_notes}</p>}
+          {hotel.is_demo && <p>Demo location. Confirm the address with Front Desk before travelling.</p>}
+          {directions && <a href={directions} target="_blank" rel="noopener noreferrer">Open directions <ExternalLink size={16} aria-hidden="true" /></a>}
+        </> : <p>Directions are unavailable. Contact Front Desk before travelling.</p>}
+      </section>
+    </div>
+    <section className="guest-guide-panel">
+      <h2><Coffee size={19} aria-hidden="true" />Breakfast &amp; facilities</h2>
+      {website.unavailable ? <p>Facility information is unavailable. Please check with Front Desk.</p> : <>
+        {content.isDemo && <p>Demo information. Check your reservation for breakfast inclusions.</p>}
+        <p><strong>{content.dining.name}</strong> · {displayTime(content.dining.breakfastStart)}–{displayTime(content.dining.breakfastEnd)} {content.dining.breakfastSchedule}</p>
+        {!!amenities.length && <details>
+          <summary>Hotel facilities <ChevronDown size={16} aria-hidden="true" /></summary>
+          <ul>{amenities.map(item => <li key={item.id}><strong>{item.name}</strong> · {item.description}</li>)}</ul>
+          <p>Ask Front Desk for any hours not listed.</p>
+        </details>}
       </>}
     </section>
-    <section className="my-stay-guide-section"><h2>Hotel rules & booking changes</h2><ul>
-      <li>{policy.petsAllowed ? "Pets are permitted under the hotel's guidelines." : "Pets are not permitted."}</li>
-      <li>{policy.smokingAllowed ? "Ask Front Desk about designated smoking areas." : "Smoking is not permitted."}</li>
-      <li>Room preferences and special requests are subject to hotel confirmation.</li>
-    </ul><p>Open your reservation to see applicable cancellation deadlines, refund eligibility and change-request progress before making a request.</p><Link href="/my-reservations">View booking & cancellation details</Link></section>
+    <section className="guest-guide-panel">
+      <h2>Hotel rules &amp; booking changes</h2>
+      <p>Balance and incidentals due {policy.incidentalsDue.toLowerCase()}.</p>
+      <ul>
+        <li>{policy.petsAllowed ? "Pets are welcome under the hotel’s guidelines." : "Pets are not permitted."}</li>
+        <li>{policy.smokingAllowed ? "Ask Front Desk about designated smoking areas." : "Smoking is not permitted."}</li>
+        <li>Room preferences and special requests need hotel confirmation.</li>
+      </ul>
+      <p>Check your reservation for the cancellation deadlines, refunds and policies saved when you booked.</p>
+      <Link href="/my-reservations">Manage reservations</Link>
+    </section>
     <FrontDeskSupport />
   </div>;
 }

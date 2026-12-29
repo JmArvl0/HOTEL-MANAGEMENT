@@ -25,33 +25,51 @@ const props = {
   paidToDate: 10210,
   credit: 320,
   settled: 10,
-  children: <article>Current folio page</article>,
+  stays: [
+    { id: "stay1", title: "Deluxe King", dates: "Dec 20 – 22", reference: "HVN-0001", amount: "₱300",
+      state: "due" as const, status: "Balance due", thumbnail: null, detail: <article>Current folio page</article> },
+    { id: "stay2", title: "Garden Twin", dates: "Dec 21 – 23", reference: "HVN-0002", amount: "₱0",
+      state: "settled" as const, status: "Settled", thumbnail: null, detail: <article>Garden bill</article> },
+  ],
 };
 
 describe("PaymentsFolioPanel", () => {
-  it("is mounted after the page hero so the full hierarchy starts with the banner", () => {
+  it("is mounted after the guest heading", () => {
     const page = readFileSync(join(process.cwd(), "app/(booking)/(customer)/account/payments/page.tsx"), "utf8");
     expect(page.indexOf('className="customer-page-title"')).toBeGreaterThan(-1);
     expect(page.indexOf('className="customer-page-title"')).toBeLessThan(page.lastIndexOf("<PaymentsFolioPanel"));
   });
 
-  it("keeps a compact aggregate and filters ahead of multiple stays", () => {
-    const { container } = render(<PaymentsFolioPanel {...props} />);
-    const summary = container.querySelector('[aria-label="Financial summary"]')!;
-    const toolbar = container.querySelector(".haven-data-toolbar")!;
-    const list = screen.getByRole("article");
-    expect(summary.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(toolbar.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(toolbar.classList.contains("filters-compact")).toBe(true);
-    expect(screen.getByText("12 stay records")).toBeTruthy();
-    expect(screen.getByText("₱4,060.00")).toBeTruthy();
-    expect(screen.getByText("₱10,210.00")).toBeTruthy();
-    expect(screen.getByText("₱320.00")).toBeTruthy();
+  it("shows one bill, with scoped totals and filters available in the picker", () => {
+    render(<PaymentsFolioPanel {...props} />);
+    expect(screen.queryByLabelText("Financial summary")).toBeNull();
     expect(screen.getByText("Current folio page")).toBeTruthy();
+    expect(screen.queryByText("Garden bill")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All folios" }));
+    expect(screen.getByRole("dialog", { name: "Your folios" })).toBeTruthy();
+    expect(screen.getByText("₱4,060")).toBeTruthy();
+    expect(screen.getByText("₱10,210")).toBeTruthy();
+    expect(screen.getByText("₱320")).toBeTruthy();
+    expect(screen.getByRole("searchbox", { name: "Search folios" })).toBeTruthy();
+  });
+
+  it("returns keyboard focus to the new stay after picking by reference", () => {
+    render(<PaymentsFolioPanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Deluxe King/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Garden Twin.*HVN-0002/ }));
+    expect(screen.getByText("Garden bill")).toBeTruthy();
+    expect(screen.queryByText("Current folio page")).toBeNull();
+    const selected = screen.getByRole("button", { name: /Garden Twin/ });
+    expect(document.activeElement).toBe(selected);
+    fireEvent.click(selected);
+    expect(screen.getByRole("button", { name: /HVN-0002/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(document.activeElement).toBe(selected);
   });
 
   it("keeps unavailable totals distinct and opens settled stays from the matching overview", () => {
     render(<PaymentsFolioPanel {...props} outstanding={null} filters={{ stay: "past", payment: "all", query: "QA" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "All folios" }));
     expect(screen.getByText("Unavailable")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Settled.*10/ }));
     expect(replace).toHaveBeenCalledWith("/account/payments?stay=past&pay=settled&q=QA", { scroll: false });
@@ -61,13 +79,13 @@ describe("PaymentsFolioPanel", () => {
     render(<PaymentsFolioPanel {...props} pagination={{ page: 1, pageCount: 1, start: 1, end: 1, total: 1 }} />);
     expect(screen.queryByLabelText("Financial summary")).toBeNull();
     expect(screen.queryByRole("button", { name: "Stay status" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "All folios" }));
     expect(screen.getByRole("button", { name: "Stay status" })).toBeTruthy();
   });
 
   it("does not announce a settlement or display invented totals for a search with no matches", () => {
     render(<PaymentsFolioPanel {...props} outstanding={0} paidToDate={0} filters={{ ...props.filters, query: "missing" }}
-      pagination={{ page: 1, pageCount: 1, start: 0, end: 0, total: 0 }} />);
+      stays={[]} pagination={{ page: 1, pageCount: 1, start: 0, end: 0, total: 0 }} />);
     expect(screen.getByText("No folios match these filters")).toBeTruthy();
     expect(screen.queryByText(/settled|₱0/i, { selector: "span, strong" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Show all folios" }));
@@ -76,6 +94,7 @@ describe("PaymentsFolioPanel", () => {
 
   it("changes the filter URL and resets the page", () => {
     render(<PaymentsFolioPanel {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: "All folios" }));
     fireEvent.click(screen.getByRole("button", { name: "Stay status" }));
     fireEvent.click(screen.getByRole("option", { name: "Upcoming Stays (1)" }));
     expect(replace).toHaveBeenCalledWith("/account/payments?stay=upcoming", { scroll: false });
@@ -83,6 +102,7 @@ describe("PaymentsFolioPanel", () => {
 
   it("keeps filters on the next page and clears them together", () => {
     render(<PaymentsFolioPanel {...props} filters={{ stay: "past", payment: "settled", query: "QA-12" }} />);
+    fireEvent.click(screen.getByRole("button", { name: "All folios" }));
     fireEvent.click(screen.getByRole("button", { name: "Next page of folios" }));
     expect(replace).toHaveBeenLastCalledWith("/account/payments?stay=past&pay=settled&q=QA-12&page=3", { scroll: false });
     fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));

@@ -59,3 +59,81 @@ it("keeps decline details visible and does not offer a withdrawal or a misleadin
   expect(dialog.queryByRole("button", { name: /Withdraw/ })).toBeNull();
   expect(dialog.queryByLabelText("Request progress")).toBeNull();
 });
+
+const occupied = { id: "current", confirmation_number: "TEST", room_type: "King", status: "checked_in", room_number: "410", check_out: "2026-12-31" };
+
+it("keeps one live tray across categories, search, quantity changes and service editing", async () => {
+  const send = vi.fn().mockResolvedValue(Response.json({ data: [] }));
+  vi.stubGlobal("fetch", send);
+  render(<GuestRequestForm reservations={[occupied]} options={[...portalOptions(), { value: "custom", label: "Spare charger" }]} />);
+  const gallery = within(screen.getByRole("region", { name: "Room services" }));
+  const tray = within(screen.getByRole("region", { name: "Your tray" }));
+  fireEvent.click(gallery.getByRole("button", { name: "Essentials" }));
+  fireEvent.click(gallery.getByRole("button", { name: "Extra towels" }));
+  fireEvent.click(tray.getByRole("button", { name: "Increase Extra towels" }));
+  fireEvent.keyDown(gallery.getByRole("button", { name: "Essentials" }), { key: "ArrowRight" });
+  expect(gallery.getByRole("button", { name: "Room care" }).getAttribute("aria-pressed")).toBe("true");
+  expect(gallery.queryByRole("button", { name: "Extra towels" })).toBeNull();
+  fireEvent.click(gallery.getByRole("button", { name: "Other" }));
+  fireEvent.change(gallery.getByRole("searchbox"), { target: { value: "charger" } });
+  fireEvent.click(gallery.getByRole("button", { name: "Spare charger" }));
+  expect(tray.getByText("2 services")).toBeTruthy();
+  fireEvent.click(tray.getByRole("button", { name: "Review tray" }));
+  expect(send).not.toHaveBeenCalled();
+  const review = within(screen.getByRole("dialog"));
+  expect(review.getByRole("button", { name: "Extra towels quantity, 2" })).toBeTruthy();
+  fireEvent.click(review.getByRole("button", { name: "Edit services" }));
+  fireEvent.click(review.getByRole("checkbox", { name: "Extra pillows" }));
+  fireEvent.click(review.getByRole("button", { name: "Review request" }));
+  fireEvent.click(review.getByRole("button", { name: "Submit request" }));
+  await screen.findByText("Submitted — Front Desk will review");
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(send.mock.calls[0][1].body)).toMatchObject({
+    reservationId: occupied.id, requestTypes: ["extra_towels", "extra_pillows", "custom"],
+    description: "Extra towels × 2, Extra pillows × 1",
+  });
+  expect(tray.getByRole("button", { name: "Review tray" })).toHaveProperty("disabled", true);
+});
+
+it("caps a large catalog at twelve services and allows removal from the tray", () => {
+  const options = Array.from({ length: 13 }, (_, index) => ({ value: "service" + index, label: "Service " + index }));
+  render(<GuestRequestForm reservations={[occupied]} options={options} />);
+  const gallery = within(screen.getByRole("region", { name: "Room services" }));
+  for (const option of options.slice(0, 12)) fireEvent.click(gallery.getByRole("button", { name: option.label }));
+  const last = gallery.getByRole("button", { name: "Service 12" });
+  expect(last).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("button", { name: "Remove Service 0" }));
+  expect(last).toHaveProperty("disabled", false);
+  fireEvent.click(last);
+  expect(screen.getByText("12 services")).toBeTruthy();
+});
+
+it("rechecks an extension date whenever the guest changes stays", () => {
+  const next = { ...occupied, id: "other", status: "confirmed", check_out: "2027-02-28" };
+  render(<GuestRequestForm reservations={[occupied, next]} options={portalOptions()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Stay extension request" }));
+  fireEvent.click(screen.getByRole("button", { name: "Review tray" }));
+  const date = screen.getByLabelText(/Requested new check-out/) as HTMLInputElement;
+  expect(date.min).toBe("2027-01-01");
+  fireEvent.change(date, { target: { value: "2027-01-03" } });
+  fireEvent.change(screen.getByRole("combobox", { name: /Reservation/ }), { target: { value: next.id } });
+  expect(date.value).toBe("");
+  expect(date.min).toBe("2027-03-01");
+});
+
+it("does not open a stale arrange link for a stay no longer eligible", async () => {
+  render(<GuestRequestForm reservations={[]} options={portalOptions()} openInitially />);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByRole("link", { name: "My reservations" }).getAttribute("href")).toBe("/my-reservations");
+});
+
+it("does not promote an approved service to in progress when a different item has finished", () => {
+  const [batch] = groupRequestBatches([{ ...item, approval_status: "approved" },
+    { ...item, id: "two", request: "Extra pillows", request_type: "extra_pillows", approval_status: "approved", status: "completed" }]);
+  render(<GuestRequestCard batch={batch} featured />);
+  expect(screen.getByText("Approved")).toBeTruthy();
+  expect(screen.queryByText("In progress")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View request" }));
+  expect(within(screen.getByRole("dialog")).getByText("Completed")).toBeTruthy();
+});

@@ -56,19 +56,23 @@ Gallery uses up to 12 illustrated buttons per page and opens the same details
 in a dialog. A category illustration is a visual hint, never evidence.
 Keep claim notes out of Housekeeping. Show custody history on request.
 
-**Guest My Stay (2026-12-20, local).** The guest account uses warm ivory, navy ink
-and restrained brass accents. Compact page headings replace the navy banners.
-One photo-led booking surface carries the room, dates, guests and next action.
-Keep the booking timeline for unfinished stays. Confirmed guests can open the
-arrival pass. For checked-in guests, lead with Request service and keep Stay
-details and View bill nearby. Concierge belongs in the header. Small linked rows
-replace repeated empty metric cards. Controls retain the shared six-pixel radius
-and 44px touch floor; room/card frames use 12px. The guest theme is scoped in
-`components/customer/my-stay.css`; semantic status colors remain independent.
-The five guest workspaces share heading, reference, folio and service styles in
-`components/customer/guest-experience.css`. Payments pairs the remaining balance with an
-icon and text instead of a percentage. Show the latest eligible receipt before
-the expandable activity list. Rewards shows the current benefit first, then
+**Guest portal (2026-12-30, local).** My Stay uses Pocket. Put the stay and
+Express Pass together on a navy key card with the next action and shortcuts
+beside it. Show the assigned room only after check-in. Keep the actual QR
+inside the pass and photos, booking reference and payment figures in Stay
+details. Unfinished stays lead with the requirement and its deadline.
+Concierge stays in the header. On phones keep the guest shortcuts clear of
+the request tray, with a 44px touch target for each.
+
+My Requests combines the illustrated Gallery and Tray. Preserve selections
+when filtering and editing. Keep the active request and its progress easy to
+find. Show batch outcomes, repairs and eligible withdrawals in the details.
+Payments & Folio opens Wallet. Show the amount and status together, with
+verified payments and credit distinct. Only show the segmented paid meter
+when the amounts reconcile. Keep the linked reservation, charge breakdown,
+activity and eligible receipts in reach. Use the shared light and dark themes.
+
+Rewards shows the current benefit first, then
 static metallic tier faces, checkmarked benefits and a collapsible program guide.
 Guest task sheets follow the selected portal theme with a soft navy backdrop.
 Profile and Security use full-page tabs. Keep unsaved edits, discard and save
@@ -106,15 +110,15 @@ the amount above the form with an expandable breakdown. Optional requests
 and transportation keep their own controls.
 Unsaved guest details use a confirmation on in-app departure and the browser
 warning for reload or close. Returning to a history entry with a valid draft
-restores the form and displays a status above the fields. Payments & Folio
-keeps summary cards and both filter counts above its paged cards. Changes to
+restores the form and displays a status above the fields. The folio picker
+keeps matching totals and filter counts with its paged results. Changes to
 search and status return to the first page and Requests keeps all items in a
 submission together.
 Search and exact-room browsing use compact controls and
 deposit estimates; the hold remains the pricing authority.
-Desktop account and narrow hold/recovery renders were inspected. Final stay-guide,
-dark-mode and full mobile-matrix visual QA remain pending after browser
-control became unavailable.
+Review Pocket, Wallet, Gallery and Tray with their connected screens in both
+themes. Include narrow screens, hold release, verification, unavailable bills
+and return focus when closing a task.
 
 **Reservation checkout (2026-12-15, local).** Review and payment show the hold
 timer by the heading. At desktop widths, the stay summary alongside the main

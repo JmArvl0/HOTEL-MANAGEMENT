@@ -80,14 +80,10 @@
 .customer-shell .customer-empty p{font-size:12px}
 .customer-shell .customer-empty-note,.customer-shell .customer-data-note{font-size:11px}
 .customer-shell .customer-request-form label{font-size:11px}
-.customer-shell .customer-request-heading{font-size:12px;font-weight:700}
-.customer-shell .customer-request-list p,.customer-shell .customer-request-list time{font-size:11px}
 .customer-shell .customer-timeline h2{font-size:13px;font-weight:600}
 .customer-shell .customer-timeline p,.customer-shell .customer-timeline time{font-size:11px}
-.customer-shell .customer-help-grid p{font-size:12px}
-.customer-shell .customer-help-grid a,.customer-shell .customer-inline-action{font-size:11px;font-weight:700}
-.customer-shell .customer-faq summary{font-size:13px;font-weight:600}
-.customer-shell .customer-faq details p,.customer-shell .customer-policy p{font-size:12px}
+.customer-shell .customer-inline-action{font-size:11px;font-weight:700}
+.customer-shell .customer-policy p{font-size:12px}
 .customer-shell .customer-reservation-groups>section>header p{font-size:11px}
 .customer-shell .customer-reservation-groups>section>header span{font-size:10px;font-variant-numeric:tabular-nums}
 .customer-shell .customer-reservation-card p,.customer-shell .customer-reservation-card small{font-size:11px}
@@ -308,7 +304,6 @@
 /* Default .customer-content stays max-width:1320px (guest-booking.css). Narrower modules
    keep ledger rows and forms from stretching on wide canvases. */
 .customer-shell .customer-content--payments{max-width:1160px;width:100%;margin-inline:auto}
-.customer-shell .customer-requests-page .customer-request-form.wide{max-width:900px}
 .customer-shell .customer-transportation-page .ctr-form{max-width:900px}
 
 /* Customer counterpart to the shared staff module header. */
@@ -331,31 +326,24 @@
  .customer-shell .customer-page-title>.btn{justify-content:center;width:100%}
 }
 
-/* ============ 12. Transportation & Requests — feature-card invitation + floors ============ */
-/* The twin invitation banners (ctr/cgr) move off the hardcoded #111827 block onto the
-   feature-card treatment: soft green-tinted surface that reads as a hero in BOTH themes. */
-.customer-shell .ctr-request-invitation,
-.customer-shell .cgr-request-invitation{
+/* ============ 12. Transportation invitation ============ */
+.customer-shell .ctr-request-invitation{
   background:color-mix(in srgb,var(--cp-green) 12%,var(--cp-panel));
   border:1px solid color-mix(in srgb,var(--cp-green) 32%,var(--cp-line));
   color:var(--cp-text);border-radius:var(--cp-card-radius);box-shadow:var(--cp-shadow);
 }
-.customer-shell .ctr-invitation-icon,
-.customer-shell .cgr-invitation-icon{
+.customer-shell .ctr-invitation-icon{
   background:color-mix(in srgb,var(--cp-green) 18%,transparent);color:var(--cp-green);
 }
-.customer-shell .ctr-request-invitation p,
-.customer-shell .cgr-request-invitation p{font-size:12px;line-height:1.6;color:var(--cp-muted)}
+.customer-shell .ctr-request-invitation p{font-size:12px;line-height:1.6;color:var(--cp-muted)}
 /* Remaining 8px floors in the ctr system */
 .customer-shell .ctr-filters button{font-size:11px;font-weight:600}
 .customer-shell .ctr-filters button b{font-size:10px;font-weight:700}
 .customer-shell .ctr-assignment{font-size:11px}
 .customer-shell .ctr-route-stops i{margin-left:5px}
 .customer-shell .ctr-terminal-notice{font-size:11px;color:var(--cp-muted)}
-/* cgr batch disclosure — chevron + hover (guest-booking.css) + focus ring */
 /* remaining 9px/8px floors caught in the sub-10px sweep */
 .customer-shell .ctr-date-hint{font-size:10px}
-.customer-shell .customer-request-options legend{font-size:11px;font-weight:600}
 .customer-shell .customer-checkin-qr-skeleton small{font-size:10px}
 /* folio filter chips + aggregate (2026-09-10 URL-driven filters) — floors + weight scale */
 .customer-shell .folio-filter-label{font-size:10px;font-weight:700}
@@ -420,14 +408,6 @@
 .customer-shell .reservation-card-facts span{display:inline-flex;align-items:center;gap:7px;color:var(--cp-muted);font-size:11px}
 .customer-shell .reservation-card-facts svg{flex:none;color:var(--cp-green)}
 .customer-shell .reservation-card-submission{margin:10px 0 0;color:var(--cp-text);font-size:12px}
-.customer-active-holds{margin:0 0 20px;padding:18px 20px;border:1px solid var(--cp-line);border-radius:12px;background:var(--cp-panel)}
-.customer-active-holds h2{margin:0;font:500 24px var(--font-display)}
-.customer-active-holds ul{margin:8px 0 0;padding:0;list-style:none}
-.customer-active-holds li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:12px 0;border-top:1px solid var(--cp-line)}
-.customer-active-holds li:last-child{padding-bottom:0}
-.customer-active-holds h3{margin:0;font-size:15px}
-.customer-active-holds p{margin:5px 0 0;color:var(--cp-muted);font-size:13px}
-.customer-active-hold-actions{display:flex;flex-wrap:wrap;gap:8px}
 .customer-shell .reservation-card-finance{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;padding:24px 26px;border-left:1px solid var(--cp-line);background:var(--cp-panel-2);text-align:right}
 .customer-shell .customer-reservation-card .reservation-card-finance small{color:var(--cp-muted);font-size:10px;text-transform:uppercase;letter-spacing:.8px}
 .customer-shell .customer-reservation-card .reservation-card-finance strong{margin-bottom:7px;font-size:22px}
@@ -571,36 +551,53 @@
    either theme and on either entry point. */
 .receipt-sheet{
   --receipt-gutter:clamp(14px,4vw,26px);
-  max-width:650px; margin:0 auto; overflow:hidden; background:#fffdf6; color:#1d3832;
-  border:1px solid #c5c6b9; border-radius:13px; print-color-adjust:exact;
+  max-width:650px; margin:0 auto; overflow:hidden; background:#fff; color:#102e47;
+  border:1px solid #d0dbe5; border-radius:13px; print-color-adjust:exact;
 }
-.receipt-hotel{position:relative;display:flex;align-items:center;gap:11px;overflow:hidden;padding:18px var(--receipt-gutter);background:#154f43;color:#fff}
+.receipt-hotel{position:relative;display:flex;align-items:center;gap:11px;overflow:hidden;padding:18px var(--receipt-gutter);background:#102e47;color:#fff}
 .receipt-hotel .haven-logo-mark{background:none;border:0;box-shadow:none;flex:none}
 .receipt-hotel img{filter:brightness(0) invert(1);width:100%;height:100%;object-fit:contain}
 .receipt-hotel strong{display:block;color:inherit;font-size:19px;line-height:1;letter-spacing:.18em}
 .receipt-hotel div span{color:inherit;font-size:12px;letter-spacing:.035em}
 .receipt-hotel>svg{position:absolute;right:0;top:0;height:100%;width:auto;opacity:.16;pointer-events:none}
 .receipt-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:18px var(--receipt-gutter) 0}
-.receipt-sheet .receipt-heading h1{margin:0;font:500 clamp(23px,4vw,30px)/1.2 var(--font-display,Georgia,serif);letter-spacing:-.025em;color:#1d3832}
+.receipt-sheet .receipt-heading h1{margin:0;font:500 clamp(23px,4vw,30px)/1.2 var(--font-display,Georgia,serif);letter-spacing:-.025em;color:#102e47}
 .receipt-heading span{display:inline-flex;align-items:center;gap:5px;color:#1d5740;background:#e1efdf;padding:4px 9px;border-radius:6px;font-size:13px;font-weight:600}
 .receipt-sheet dl{margin:12px var(--receipt-gutter) 0}
-.receipt-sheet dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 0;border-bottom:1px dotted #c5c6b9}
-.receipt-sheet dt{color:#5d655e;font-size:13px}
-.receipt-sheet dd{margin:0 0 0 auto;text-align:right;font-size:14px;font-weight:560;line-height:1.45;color:#1d3832;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.receipt-sheet dl .detail-balance{margin-top:10px;padding:10px 12px;background:#f2edda;border-bottom:0;border-radius:8px}
-.receipt-sheet .detail-balance dt{font-weight:600;color:#204137}
+.receipt-sheet dl>div{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:8px 0;border-bottom:1px dotted #d0dbe5}
+.receipt-sheet dt{color:#526379;font-size:13px}
+.receipt-sheet dd{margin:0 0 0 auto;text-align:right;font-size:14px;font-weight:560;line-height:1.45;color:#102e47;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.receipt-sheet dl .detail-balance{margin-top:10px;padding:10px 12px;background:#edf3fb;border-bottom:0;border-radius:8px}
+.receipt-sheet .detail-balance dt{font-weight:600;color:#102e47}
 .receipt-sheet .detail-balance dd{font-size:20px;font-weight:660;letter-spacing:-.025em}
-.receipt-sheet>p:last-child{margin:16px var(--receipt-gutter);font-size:13px;line-height:1.5;color:#5d655e}
+.receipt-sheet>p:last-child{margin:16px var(--receipt-gutter);font-size:13px;line-height:1.5;color:#526379}
 .guest-receipt-dialog .modal-body{padding:clamp(10px,2vw,18px)}
+/* The dialog already names the document. Keep the paper heading and
+   canonical row order for printing while surfacing the amount on screen. */
+@media screen {
+  .guest-receipt-dialog .receipt-sheet{display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .guest-receipt-dialog .receipt-heading{padding:0 var(--receipt-gutter) 0 0;background:#102e47}
+  .guest-receipt-dialog .receipt-heading h1{display:none}
+  .guest-receipt-dialog .receipt-sheet dl,.guest-receipt-dialog .receipt-sheet>p{grid-column:1/-1;min-width:0}
+  .guest-receipt-dialog .receipt-sheet dl{display:flex;flex-direction:column}
+  .guest-receipt-dialog .receipt-sheet dl>[data-paid]{order:-1;margin:0 0 5px}
+}
+@media screen and (max-width:440px) {
+  .haven-modal-portal.customer-shell .dialog.guest-receipt-dialog[role="dialog"] .modal-title{font-size:23px}
+  .guest-receipt-dialog .receipt-hotel{padding-block:12px;gap:8px}
+  .guest-receipt-dialog .receipt-hotel div span{display:none}
+  .guest-receipt-dialog .receipt-hotel strong{font-size:16px}
+}
 .receipt-page{max-width:650px;margin:0 auto}
-.receipt-page-back{margin-top:22px}
+.receipt-footer.receipt-page-actions{margin-top:20px;justify-content:space-between}
+.receipt-footer.receipt-page-actions>.btn{min-height:44px}
 
 /* Receipt actions in the modal footer: the email-unavailable note takes the
    free space, the buttons hold the right edge. */
 .receipt-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;width:100%}
-.receipt-footer-note{margin-right:auto;font-size:12px;color:var(--cp-muted,#5b6472)}
+.receipt-footer-note{margin-right:auto;font-size:14px;color:var(--cp-muted,#5b6472)}
 
-.receipt-state{display:flex;align-items:center;justify-content:center;gap:10px;padding:40px 0;color:var(--cp-muted,#5b6472);font-size:13px}
+.receipt-state{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:40px 0;color:var(--cp-muted,#5b6472);font-size:14px}
 .receipt-spin{animation:receiptSpin 1s linear infinite}
 @keyframes receiptSpin{to{transform:rotate(360deg)}}
 

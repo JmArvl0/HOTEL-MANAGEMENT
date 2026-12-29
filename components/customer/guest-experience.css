@@ -13,26 +13,7 @@
   margin: 28px 0 14px;
   font: 500 24px/1.25 var(--font-display);
 }
-.my-stay-room:not(:has(.my-stay-image)) { grid-template-columns: 1fr; }
 .customer-shell :is(#front-desk, #express-pass) { scroll-margin-top: 90px; }
-.customer-shell .my-stay-payment dd { font-variant-numeric: tabular-nums; }
-@media (min-width: 760px) {
-  .my-stay-card .my-stay-room:has(.my-stay-image) {
-    grid-template-columns: 36% minmax(0, 1fr);
-    min-height: 240px;
-  }
-  .my-stay-card .my-stay-room-copy { padding: 28px clamp(24px, 3vw, 44px); }
-  .my-stay-card .my-stay-room h2 { font-size: clamp(28px, 2.5vw, 36px); }
-  .my-stay-overview .my-stay-shortcuts > div {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 24px;
-  }
-  .my-stay-shortcuts a { min-height: 62px; padding-inline: 10px; font-size: 14px; font-weight: 550; }
-  .my-stay-shortcuts a:nth-child(n + 3) { border-top: 1px solid var(--cp-line-soft); }
-  .my-stay-shortcuts a > svg:last-child { margin-left: auto; }
-  .my-stay-shortcuts a:is(:hover, :focus-visible) { background: var(--cp-panel-2); }
-}
 .customer-shell .booking-reference {
   display: flex;
   align-items: center;
@@ -262,21 +243,6 @@
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body .cgr-form fieldset.customer-request-options {
     background: transparent; box-shadow: none; border: 0; padding: 0; min-width: 0;
   }
-  .customer-shell .customer-guest-request-dialog .request-options-list {
-    display: grid; grid-template-columns: minmax(0,1fr); gap: 8px;
-  }
-  .service-choice {
-    display: flex; align-items: center; min-width: 0; gap: 6px;
-    background: var(--cp-panel); color: var(--cp-text); border: 1px solid var(--cp-line); border-radius: 10px;
-  }
-  .service-choice:has(input:checked) { background: color-mix(in srgb,var(--cp-gold) 10%,var(--cp-panel)); border-color: var(--cp-gold); }
-  .customer-shell .customer-guest-request-dialog .service-choice .request-option {
-    display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 48px;
-    padding: 12px; margin: 0; border: 0; background: transparent; box-shadow: none; cursor: pointer;
-  }
-  .customer-shell .guest-task-panel .service-choice .request-option span { flex: 1; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
-  .service-choice .request-option svg { flex: none; color: var(--cp-gold); }
-  .service-choice .request-option input[type=checkbox] { accent-color: var(--cp-text); margin-left: auto; width: 17px; height: 17px; flex: none; }
   .request-quantity { position: relative; margin-right: 4px; }
   .request-quantity button {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -295,9 +261,6 @@
   .quantity-popover button:last-child { min-width: 66px; white-space: nowrap; background: var(--cp-accent); color: var(--cp-panel); }
 }
 @keyframes guest-panel-enter { from { opacity: .4; transform: var(--entry,translateY(100%)); } }
-@media screen and (min-width: 761px) {
-  .customer-shell .customer-guest-request-dialog .request-options-list { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
-}
 @media screen and (max-width: 700px) {
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-body :is(input,select,textarea) { font-size: 16px; }
   .haven-modal-portal.customer-shell .dialog.guest-task-panel .modal-content:not(.modal-has-aside) {
@@ -309,7 +272,6 @@
     display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px;
   }
   .customer-shell .guest-task-panel .modal-footer .btn { min-height: 46px; white-space: normal; }
-  .customer-shell .guest-task-panel .service-choice .request-option { gap: 8px; padding: 10px; }
 }
 @media screen and (max-width: 359px) {
   .haven-modal-portal.customer-shell .guest-task-panel .modal-footer > :is(.ctr-modal-actions,.cgr-modal-actions) { display: flex; flex-direction: column-reverse; }

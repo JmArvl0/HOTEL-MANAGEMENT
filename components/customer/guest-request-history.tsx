@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { ArrowRight, Check, ChevronRight, CircleCheck, CircleMinus, CircleX, Clock3, ConciergeBell, Timer } from "lucide-react";
 import { RequestRepair } from "@/components/maintenance/request-repair";
-import { ServiceArt } from "@/components/shared/service-art";
+import { ServiceDrawing } from "./guest-request-gallery";
 import { Modal } from "@/components/ui/Modal";
-import { formatHotelDateTime } from "@/lib/format";
+import { formatHotelDateTime, formatStayDate } from "@/lib/format";
 import { filedLine, requestCode, type RequestBatch, type RequestBatchItem } from "@/lib/request-batches";
 import { WithdrawRequestButton } from "./withdraw-request-button";
 
@@ -13,6 +13,8 @@ export type GuestRequestItem = RequestBatchItem & {
   version: number;
   repair?: unknown;
   stay?: string;
+  stayName?: string;
+  requestedCheckOut?: string;
 };
 
 const states = {
@@ -68,10 +70,11 @@ export function GuestRequestCard({ batch, featured, scoped }: {
   const live = visible.filter(line => ["pending", "ready", "progress"].includes(line.state));
   const shown = live.length ? live : visible;
   const stage = live.some(line => line.state === "pending") ? "pending"
-    : live.some(line => line.state === "progress") ? "progress"
-    : visible.every(line => line.state === visible[0].state) ? visible[0].state : live.length ? "progress" : "mixed";
+    : live.some(line => line.state === "progress") ? "progress" : live.length ? "ready"
+    : visible.every(line => line.state === visible[0].state) ? visible[0].state : "mixed";
   const kind = shown.length > 1 && shown.every(line => line.item.department === "housekeeping")
     ? "delivery" : shown[0].item.request_type || shown[0].title;
+  const teams = [...new Set(shown.map(line => line.item.department.replaceAll("_", " ")))];
   const shared = lines[0].note && lines.every(line => line.note === lines[0].note) ? lines[0].note : "";
   const reasons = [...new Set(lines.flatMap(({ item, state }) => state === "rejected" && item.approval_note ? [item.approval_note] : []))];
   const label = (line: typeof lines[number]) => line.title + (line.quantity && line.quantity !== "1" ? " × " + line.quantity : "");
@@ -79,25 +82,26 @@ export function GuestRequestCard({ batch, featured, scoped }: {
 
   return <>
     {featured ? <article className="gr-panel gr-feature">
-      <div className="gr-between"><RequestState value={stage} />{timestamp}</div>
-      {!scoped && first.stay && <small>{first.stay}</small>}
+      <div className="gr-spread">
+        <RequestState value={stage} />
+        {!scoped && first.stayName && <small>{first.stayName}</small>}
+      </div>
       <div className="gr-feature-body">
+        <ServiceDrawing kind={kind} />
         <div>
           <h2>{shown.slice(0, 2).map(({ item, title, quantity }) => <span key={item.id}>{title}
             {quantity && quantity !== "1" && <strong> × {quantity}</strong>}</span>)}</h2>
           {shown.length > 2 && <small>+ {shown.length - 2} more</small>}
-          {shared && <p>{shared}</p>}
+          <small>{teams.length === 1 && <><span className="gr-team">{teams[0]}</span> · </>}{timestamp}</small>
         </div>
-        <div className="gr-illustration"><ServiceArt kind={kind} /></div>
       </div>
       <Progress value={stage} />
       <button type="button" className="gr-link" onClick={() => setOpen(true)}>View request <ArrowRight size={16} aria-hidden="true" /></button>
     </article> : <button type="button" className="gr-row" onClick={() => setOpen(true)}>
-      <span className="gr-illustration"><ServiceArt kind={kind} /></span>
+      <ServiceDrawing kind={kind} />
       <span className="gr-row-copy">
-        <b>{shown.map(label).join(" · ")}</b>
-        <small>{!scoped && first.stay && first.stay + " · "}{timestamp}</small>
-        {reasons.length === 1 && <small>{reasons[0]}</small>}
+        <b>{shown.slice(0, 2).map(label).join(" · ")}{shown.length > 2 && " +" + (shown.length - 2) + " more"}</b>
+        <small>{!scoped && first.stayName && first.stayName + " · "}{timestamp}</small>
       </span>
       <RequestState value={stage} /><ChevronRight size={17} aria-hidden="true" />
     </button>}
@@ -106,18 +110,21 @@ export function GuestRequestCard({ batch, featured, scoped }: {
       className="guest-task-panel gr-detail" confirmDiscard={false}
       footer={<button className="btn btn-accent" type="button" onClick={() => setOpen(false)}>Done</button>}>
       <div className="gr-detail-body">
-        {first.stay && <b>{first.stay}</b>}
-        <div className="gr-between"><small>{requestCode(batch)}</small>{timestamp}</div>
+        <div className="gr-detail-meta">
+          {first.stay && <b>{first.stay}</b>}
+          <div className="gr-spread"><small>{requestCode(batch)}</small>{timestamp}</div>
+        </div>
         <Progress value={stage} />
         <ul className="gr-lines">
           {lines.map(line => {
             const { item, state, note } = line;
             return <li key={item.id}>
               {item.department === "maintenance" ? <RequestRepair id={item.id} issue={item.request} repair={item.repair} />
-                : <div className="gr-illustration"><ServiceArt kind={item.request_type || line.title} /></div>}
+                : <ServiceDrawing kind={item.request_type || line.title} />}
               <div className="gr-line-copy">
                 <b>{label(line)}</b>
-                <small>{item.department.replaceAll("_", " ")}</small>
+                <small className="gr-team">{item.department.replaceAll("_", " ")}</small>
+                {item.requestedCheckOut && <small>Requested check-out · {formatStayDate(item.requestedCheckOut)}</small>}
                 {!shared && note && <p>{note}</p>}
                 {item.approved_at && item.approval_status === "approved" && <small>Approved {formatHotelDateTime(item.approved_at)}</small>}
                 {state === "rejected" && reasons.length > 1 && item.approval_note && <p>{item.approval_note}</p>}
@@ -128,8 +135,8 @@ export function GuestRequestCard({ batch, featured, scoped }: {
             </li>;
           })}
         </ul>
-        {shared && <div><b>Your instructions</b><p>{shared}</p></div>}
-        {reasons.length === 1 && <div><b>Front Desk</b><p>{reasons[0]}</p></div>}
+        {shared && <div className="gr-note"><b>Your instructions</b><p>{shared}</p></div>}
+        {reasons.length === 1 && <div className="gr-note gr-decline"><b>Front Desk</b><p>{reasons[0]}</p></div>}
       </div>
     </Modal>}
   </>;

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ReceiptDocumentView } from "@/components/customer/receipt-document-view";
+import { ReceiptDownloads } from "@/components/customer/receipt-action";
 import { requireCustomerSession } from "@/lib/customer-auth";
 import { getCustomerReceipt } from "@/lib/customer";
 
@@ -23,9 +24,12 @@ export default async function CustomerReceiptPage({ params }: { params: Promise<
   return (
     <div className="receipt-page">
       <ReceiptDocumentView document={receipt} />
-      <Link className="btn btn-soft receipt-page-back" href="/account/payments">
-        Back to payments
-      </Link>
+      <div className="receipt-footer receipt-page-actions">
+        <Link className="btn btn-soft" href={`/account/payments?q=${encodeURIComponent(receipt.reservationNumber)}`}>
+          Back to folio
+        </Link>
+        <ReceiptDownloads receipt={receipt} />
+      </div>
     </div>
   );
 }

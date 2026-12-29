@@ -131,7 +131,8 @@ describe("domain-separation surface contracts", () => {
     expect(client).toContain("Staff billing across all stays");
     expect(client).toContain("A guest's own bill lives in Payments & Folio");
     const folio = read("app/(booking)/(customer)/account/payments/page.tsx");
-    expect(folio).toContain("Charges &amp; payments");
+    expect(folio).toContain("<h1>Payments &amp; Folio</h1>");
+    expect(folio).toContain("await requireCustomerSession()");
     expect(folio).toContain("getCustomerFinancialSummary(session.user.id)");
     expect(folio).toContain("getCustomerFolioDetails(rows)");
   });

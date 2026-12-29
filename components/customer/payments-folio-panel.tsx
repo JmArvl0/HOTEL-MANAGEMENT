@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { SlidersHorizontal, X } from "lucide-react";
-import { HavenDataToolbar, HavenSearchInput, HavenSelect } from "@/components/ui";
+import { ChevronDown, ChevronRight, SlidersHorizontal, X } from "lucide-react";
+import { HavenSearchInput, HavenSelect } from "@/components/ui";
 import { TablePagination } from "@/components/ui/table-pagination";
-import { BillingOverview } from "@/components/folios/billing-overview";
+import { Modal } from "@/components/ui/Modal";
+import { formatPeso } from "@/lib/format";
 import type { FolioPaymentState, ReservationCategory } from "@/lib/customer";
 
 const STAY_LABELS: Record<ReservationCategory, string> = {
@@ -29,7 +30,21 @@ export type FolioFilters = {
   query: string;
 };
 
-export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, pagination, outstanding, paidToDate, credit, settled, children }: {
+// Only rendered details for this page and guest-visible directory fields cross
+// the server boundary. Invoice data and policy snapshots stay on the server.
+export type WalletStay = {
+  id: string;
+  title: string;
+  dates: string;
+  reference: string;
+  amount: string | null;
+  state: FolioPaymentState | "credit";
+  status: string;
+  thumbnail: ReactNode;
+  detail: ReactNode;
+};
+
+export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, pagination, outstanding, paidToDate, credit, settled, stays }: {
   filters: FolioFilters;
   stayCounts: Record<FolioFilters["stay"], number>;
   paymentCounts: Record<FolioFilters["payment"], number>;
@@ -38,7 +53,7 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
   paidToDate: number;
   credit: number;
   settled: number;
-  children: ReactNode;
+  stays: WalletStay[];
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -51,14 +66,11 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
   }
   const hasActiveFilters = filters.stay !== "all" || filters.payment !== "all" || Boolean(filters.query);
   const total = pagination.total;
-  const filterId = useId();
-  const [showFilters, setShowFilters] = useState(total > 1 && !hasActiveFilters);
-  const selected = [
-    filters.query,
-    filters.stay !== "all" && STAY_LABELS[filters.stay],
-    filters.payment !== "all" && PAYMENT_LABELS[filters.payment],
-  ].filter(Boolean).join(" · ");
-
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const current = stays.find(stay => stay.id === selected) ?? stays[0];
+  const trigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLButtonElement>(null);
   const navigate = (next: FolioFilters, page = 1) => {
     const params = new URLSearchParams();
     if (next.stay !== "all") params.set("stay", next.stay);
@@ -83,64 +95,65 @@ export function PaymentsFolioPanel({ filters, stayCounts, paymentCounts, paginat
 
   return (
     <>
-      <button
-        className="guest-bill-filters btn btn-soft"
-        type="button"
-        aria-expanded={showFilters}
-        aria-controls={filterId}
-        onClick={() => setShowFilters(value => !value)}
-      >
-        <SlidersHorizontal size={16} aria-hidden="true" />Filters
-      </button>
-      {total > 1 && (
-        <div className="guest-bill-totals" role="region" aria-label="Financial summary" aria-live="polite" aria-atomic="true">
-          <BillingOverview guest count={total} amount={outstanding} paid={paidToDate} credit={credit} settled={settled}
-            scope={total + (hasActiveFilters ? " matching stays" : " stay records")}
-            onSettled={settled > 0 && active.payment !== "settled" ? () => navigate({ ...active, payment: "settled" }) : undefined} />
-        </div>
-      )}
-      <div className="guest-bill-toolbar" id={filterId} hidden={!showFilters}>
-        <HavenDataToolbar
-          variant="customer"
-          label="Filter payment and folio records"
-          filtersLayout="compact"
-          search={<HavenSearchInput value={active.query} onValueChange={(query) => navigate({ ...active, query })} label="Search folios" placeholder="Booking reference or room" variant="customer" />}
-          advancedFilters={
-            <>
-              <div className="haven-filter folio-filter-control">
-                <HavenSelect value={active.stay} onChange={(stay) => navigate({ ...active, stay: stay as FolioFilters["stay"] })} ariaLabel="Stay status" options={stayOptions} />
-              </div>
-              <div className="haven-filter folio-filter-control">
-                <HavenSelect value={active.payment} onChange={(payment) => navigate({ ...active, payment: payment as FolioFilters["payment"] })} ariaLabel="Payment status" options={paymentOptions} />
-              </div>
-            </>
-          }
-        />
+      <div className="wallet-bar">
+        {current && <button type="button" ref={trigger} className="wallet-current" aria-haspopup="dialog"
+          onClick={event => { returnFocus.current = event.currentTarget; setOpen(true); }}>
+          {current.thumbnail}
+          <span><b>{current.title}</b><small>{current.dates}</small></span>
+          <ChevronDown size={17} aria-hidden="true" />
+        </button>}
+        <button type="button" className="wallet-all" aria-haspopup="dialog"
+          onClick={event => { returnFocus.current = event.currentTarget; setOpen(true); }}>
+          <SlidersHorizontal size={16} aria-hidden="true" />All folios
+        </button>
       </div>
-      {hasActiveFilters && (
-        <div className="guest-bill-selection">
-          <span>{selected}</span>
-          <button type="button" onClick={clearFilters}><X size={14} aria-hidden="true" />Clear filters</button>
-        </div>
-      )}
-      <div className="guest-bill-results" aria-busy={pending}>
-        {total === 0 ? (
-          <div className="customer-empty folio-empty">
+      <div className="wallet-results" aria-busy={pending}>
+        {current ? current.detail : (
+          <div className="customer-empty">
             <h2>No folios match these filters</h2>
-            <p>Try another stay status, payment state, or booking reference.</p>
             <button className="btn btn-soft" type="button" onClick={clearFilters}>Show all folios</button>
           </div>
-        ) : (
-          <>
-            {children}
-            {pagination.pageCount > 1 && (
-              <div className="reservation-history-footer folio-footer">
-                <TablePagination {...pagination} onPageChange={(page) => navigate(active, page)} noun="folios" />
-              </div>
-            )}
-          </>
         )}
       </div>
+      <Modal title="Your folios" size="md" isOpen={open} onClose={() => setOpen(false)}
+        className="wallet-dialog" confirmDiscard={false} returnFocusRef={returnFocus}>
+        <div className="wallet-picker">
+          <HavenSearchInput value={active.query} onValueChange={query => navigate({ ...active, query })}
+            label="Search folios" placeholder="Room or booking reference" variant="customer" />
+          <div className="wallet-filters">
+            <HavenSelect value={active.stay} onChange={stay => navigate({ ...active, stay: stay as FolioFilters["stay"] })}
+              ariaLabel="Stay status" options={stayOptions} />
+            <HavenSelect value={active.payment} onChange={payment => navigate({ ...active, payment: payment as FolioFilters["payment"] })}
+              ariaLabel="Payment status" options={paymentOptions} />
+          </div>
+          {hasActiveFilters && <button type="button" className="wallet-link" onClick={clearFilters}>
+            <X size={15} aria-hidden="true" />Clear filters
+          </button>}
+          <div aria-live="polite" aria-busy={pending}>
+            {total > 1 && <section className="wallet-aggregate" aria-label="Financial summary">
+              <span>Balance<b>{outstanding == null ? "Unavailable" : formatPeso(outstanding)}</b></span>
+              <span>Paid<b>{formatPeso(paidToDate)}</b></span>
+              {credit > 0 && <span>Credit<b>{formatPeso(credit)}</b></span>}
+              <button type="button" className="wallet-link" disabled={!settled || active.payment === "settled" || pending}
+                onClick={() => navigate({ ...active, payment: "settled" })}>Settled ({settled})</button>
+            </section>}
+            {stays.length === 0 && <p role="status">No matches. Try another room or reference.</p>}
+            {stays.map(stay => <button type="button" key={stay.id} className="wallet-stay"
+              aria-pressed={current?.id === stay.id} disabled={pending}
+              onClick={() => {
+                returnFocus.current = trigger.current;
+                setSelected(stay.id);
+                setOpen(false);
+              }}>
+              {stay.thumbnail}
+              <span><b>{stay.title}</b><small>{stay.dates} · {stay.reference}</small></span>
+              <span data-state={stay.state}><b>{stay.amount}</b><small>{stay.status}</small></span>
+              <ChevronRight size={16} aria-hidden="true" />
+            </button>)}
+            {pagination.pageCount > 1 && <TablePagination {...pagination} onPageChange={page => navigate(active, page)} noun="folios" />}
+          </div>
+        </div>
+      </Modal>
     </>
   );
 }

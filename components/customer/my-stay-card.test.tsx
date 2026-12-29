@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MyStayCard, type MyStayCardData } from "./my-stay-card";
 
 afterEach(cleanup);
@@ -38,6 +38,53 @@ describe("My Stay booking summary", () => {
     expect(screen.queryByText(/Room 101/)).toBeNull();
     expect(screen.queryByText("Request service")).toBeNull();
   });
+  it.each([true, false])("respects the booking's ID requirement on the card and in details (%s)", async validIdRequired => {
+    render(<MyStayCard stay={{ ...active, stage: "confirmed", status: "Confirmed", validIdRequired }} />);
+    expect(Boolean(screen.queryByText(/and a valid ID/))).toBe(validIdRequired);
+    fireEvent.click(screen.getByRole("link", { name: "Stay details" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Government ID").nextElementSibling?.textContent).toBe(validIdRequired ? "Required at check-in" : "Not required");
+  });
+
+  it("keeps every stay action scoped to the occupied room and separates its two passes", () => {
+    render(<MyStayCard stay={{ ...active, breakfast: true }} />);
+    const shortcuts = within(screen.getByRole("navigation", { name: "Stay shortcuts" }));
+    expect(shortcuts.getByRole("link", { name: "Track requests" }).getAttribute("href")).toBe(active.requestsHref);
+    expect(shortcuts.getByRole("link", { name: "Transport" }).getAttribute("href")).toBe("/account/transportation?reservation=one");
+    expect(shortcuts.getByRole("link", { name: "Breakfast" }).getAttribute("href")).toBe("/my-reservations/one/breakfast");
+    expect(shortcuts.getByRole("link", { name: "Front Desk" }).getAttribute("href")).toBe("#front-desk");
+    expect(screen.getByRole("link", { name: "Express Pass" }).getAttribute("href")).toBe("/my-reservations/one#express-pass");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens a focused summary and lets the guest inspect photos, booking and payment details", async () => {
+    render(<MyStayCard stay={{ ...active, credit: 650, submitted: 1200, photos: ["/room-samples/king.webp", "/room-samples/terrace.webp"] }} />);
+    expect(screen.queryByRole("link", { name: "Breakfast" })).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: "Stay details" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Stay details" }));
+    expect(dialog.getByRole("link", { name: "Manage reservation" }).getAttribute("href")).toBe(active.detailsHref);
+    expect(dialog.getByRole("button", { name: "Copy booking reference" })).toBeTruthy();
+    expect(dialog.getByText(/Applied folio credit/).textContent).toContain("₱650");
+    expect(dialog.getByText(/submitted for verification/).textContent).toContain("₱1,200");
+    expect(dialog.getByText("Verified paid").nextElementSibling?.textContent).toContain("₱3,840");
+    fireEvent.click(dialog.getByRole("button", { name: /Room photos/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Previous photo" }));
+    expect(dialog.getByText(/2 \/ 2/)).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Next photo" }));
+    expect(dialog.getByText(/1 \/ 2/)).toBeTruthy();
+  });
+
+  it("never reveals a proposed room in an upcoming stay or keeps old details open for another booking", async () => {
+    const { rerender } = render(<MyStayCard stay={{ ...active, stage: "confirmed", status: "Confirmed" }} />);
+    fireEvent.click(screen.getByRole("link", { name: "Stay details" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.textContent).toContain("Assigned at check-in");
+    expect(dialog.textContent).not.toContain("101");
+    rerender(<MyStayCard stay={{ ...active, reservationId: "two" }} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("keeps a held room visibly unconfirmed and shows the saved preference", () => {
     const { container } = render(<MyStayCard stay={held} />);
     expect(screen.getByRole("article", { name: "Booking in progress" })).toBeTruthy();

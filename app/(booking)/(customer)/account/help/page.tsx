@@ -1,3 +1,42 @@
+import Link from "next/link";
+import { CalendarDays, ChevronDown, ChevronRight, Compass, ConciergeBell, ReceiptText } from "lucide-react";
 import { FrontDeskSupport } from "@/components/customer/front-desk-support";
-import Link from "next/link";import{BookOpenText,Clock3,CreditCard,LifeBuoy}from"lucide-react";import{displayTime,getOperationalPolicy}from"@/lib/hotel-policy";
-export default async function HelpPage(){const policy=await getOperationalPolicy();const partial=policy.cancellationPartialRefundBasisPoints/100;const faq=[{q:"When are check-in and check-out?",a:`Check-in begins at ${displayTime(policy.checkInTime)} and check-out is by ${displayTime(policy.checkOutTime)} (${policy.hotelTimezone}).`},{q:"How can I change a booking?",a:`Open the reservation and send a change request. Self-service requests should be submitted at least ${policy.selfServiceModificationDays} days before arrival and remain subject to availability, repricing, and staff approval.`},{q:"What is the cancellation policy?",a:`The paid reservation deposit is eligible for a full refund at least ${policy.cancellationFullRefundDays} days before arrival, a ${partial}% refund at least ${policy.cancellationPartialRefundDays} days before arrival, and no refund after that point. The policy snapshot attached at booking is used.`},{q:"When do I pay?",a:`A reservation deposit is submitted for verification before an online reservation is confirmed. The remaining folio and incidentals are due ${policy.incidentalsDue.toLowerCase()}.`},{q:"What happens if I do not arrive?",a:`After ${displayTime(policy.noShowCutoffTime)} on the arrival date, an authorized staff member may mark the reservation as a no-show. The verified deposit is retained under the provisional policy.`},{q:"Can I request room assistance?",a:"Yes. Use Guest Requests for a confirmed or active stay and Haven will route the request to the appropriate team. Special requests are recorded but are not guaranteed."}];return <><section className="customer-page-title"><p className="eyebrow">Help & support</p><h1>We&apos;re here for your stay.</h1><p>Practical information generated from Haven&apos;s currently configured operational policy.</p></section><FrontDeskSupport /><p className="customer-data-note"><Link href="/privacy">Guest privacy information</Link></p><div className="customer-help-grid"><article><Clock3/><h2>Stay information</h2><Link href="/account/stay-guide">Stay guide & directions</Link><p>Check-in from {displayTime(policy.checkInTime)} · Check-out by {displayTime(policy.checkOutTime)} · Valid ID {policy.validIdRequired?"required":"not required"}.</p></article><article><CreditCard/><h2>Payments</h2><p>Review original charges, incidentals, payments, balances, and refunds in Payments & Folio.</p><Link href="/account/payments">View payments</Link></article><article><LifeBuoy/><h2>Request assistance</h2><p>For housekeeping, maintenance, or room assistance, submit a guest request.</p><Link href="/account/requests">Guest requests</Link></article><article><BookOpenText/><h2>Manage a booking</h2><p>Open a reservation to request a change or cancellation and see its booking-time policy.</p><Link href="/my-reservations">My reservations</Link></article></div><section className="customer-faq"><h2>Frequently asked questions</h2>{faq.map((item)=><details key={item.q}><summary>{item.q}</summary><p>{item.a}</p></details>)}<p className="customer-data-note">These rules are provisional and configurable by the hotel. Your reservation details show the policy saved when you booked.</p></section></>}
+import { displayTime, getOperationalPolicy } from "@/lib/hotel-policy";
+
+const destinations = [
+  { href: "/account/stay-guide", label: "Stay guide & directions", icon: Compass },
+  { href: "/account/requests", label: "My Requests", icon: ConciergeBell },
+  { href: "/account/payments", label: "Payments & Folio", icon: ReceiptText },
+  { href: "/my-reservations", label: "My Reservations", icon: CalendarDays },
+];
+
+export default async function HelpPage() {
+  const policy = await getOperationalPolicy();
+  const partial = policy.cancellationPartialRefundBasisPoints / 100;
+  const faq = [
+    ["When are check-in and check-out?", `Check in from ${displayTime(policy.checkInTime)} and check out by ${displayTime(policy.checkOutTime)} (${policy.hotelTimezone}). ${policy.validIdRequired ? "Bring a valid government-issued ID." : "A valid ID is not required."}`],
+    ["How can I change a booking?", `Open My Reservations and request a change at least ${policy.selfServiceModificationDays} days before arrival. Changes depend on availability, the new price and staff approval.`],
+    ["How much of my deposit is refundable?", `Cancel at least ${policy.cancellationFullRefundDays} days before arrival for a full deposit refund. After that, you can receive ${partial}% if you cancel at least ${policy.cancellationPartialRefundDays} days before arrival. Later cancellations are nonrefundable.`],
+    ["When do I pay?", `Online bookings require deposit verification before confirmation. The remaining balance and incidentals are due ${policy.incidentalsDue.toLowerCase()}. See Payments & Folio for charges, payments and refunds.`],
+    ["What if I don’t arrive?", `After ${displayTime(policy.noShowCutoffTime)} on arrival day, the hotel may mark your booking as a no-show and keep the verified deposit.`],
+    ["How do I get room assistance?", "Use My Requests for a confirmed or checked-in stay. The hotel will review your request. Special requests are subject to availability."],
+  ];
+  return <div className="guest-handbook">
+    <header className="customer-page-title"><h1>Help &amp; support</h1></header>
+    <FrontDeskSupport showHelp={false} />
+    <nav aria-label="Guest services" className="guest-help-links">
+      {destinations.map(({ href, label, icon: Icon }) =>
+        <Link key={href} href={href}><Icon size={19} aria-hidden="true" />{label}<ChevronRight size={16} aria-hidden="true" /></Link>)}
+    </nav>
+    <section className="guest-guide-panel">
+      <h2>Common questions</h2>
+      <p>These are the current hotel rules. See your reservation for the terms saved when you booked.</p>
+      {faq.map(([question, answer]) =>
+        <details key={question}>
+          <summary>{question}<ChevronDown size={17} aria-hidden="true" /></summary>
+          <p>{answer}</p>
+        </details>)}
+    </section>
+    <Link href="/privacy">Guest privacy information <ChevronRight size={16} aria-hidden="true" /></Link>
+  </div>;
+}

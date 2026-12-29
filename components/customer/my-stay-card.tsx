@@ -1,10 +1,11 @@
 import { BookingReference } from "@/components/booking/booking-reference";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, BedDouble, ChevronRight, CircleCheck, Clock3, ConciergeBell, QrCode, ScanLine, Wallet } from "lucide-react";
-import { formatPeso, formatStayDate } from "@/lib/format";
+import { ArrowRight, BellRing, CalendarDays, CarFront, CircleCheck, CircleHelp, Clock3, Coffee, ConciergeBell, Headphones, ScanLine, Users, WalletCards } from "lucide-react";
+import { formatPeso, formatStayDay } from "@/lib/format";
 import { roomPhotoNeedsDirectUrl } from "@/lib/room-images";
 import { ExpressPassLink } from "./express-pass-link";
+import { PocketDetails } from "./pocket-details";
 import { StayProgress } from "./stay-progress";
 
 type StaySummary = {
@@ -14,7 +15,8 @@ type StaySummary = {
   preferences?: string[]; submitted?: number; credit?: number;
 };
 
-type ActiveStay = StaySummary & {
+export type ActiveStay = StaySummary & {
+  photos?: string[]; breakfast?: boolean; validIdRequired?: boolean;
   stage: "confirmed" | "checked_in";
   checkIn: string; checkOut: string; arrivalTime: string; departureTime: string;
   arrivalDays?: number; nights: number; reference: string;
@@ -26,77 +28,90 @@ export type MyStayCardData = ActiveStay | (StaySummary & {
   nextTitle: string; nextDetail: string; action: string; href: string;
 });
 
+function PocketIllustration() {
+  return <svg viewBox="0 0 300 189" className="pocket-art" fill="none" stroke="currentColor" aria-hidden="true">
+    <circle cx="168" cy="70" r="62" opacity=".42" /><circle cx="168" cy="70" r="55" opacity=".28" />
+    {[77, 34, 89].map((y, index) => <g key={y} fill="#122b47" transform={`translate(${index * 73 + 58} ${y})`}>
+      <path d="M0 165V8h73v157M-4 8H77V3H-4zM6 3v-7h60v7M15 -4v-6h41v6" />
+      <path fill="none" strokeDasharray="8 5" strokeWidth="10"
+        d="M6 22h61M6 44h61M6 66h61M6 88h61M6 110h61M6 132h61M6 154h61" />
+      <path d="M0 30h73M0 52h73M0 74h73M0 96h73M0 118h73M0 140h73" />
+    </g>)}
+    <path d="M163 23V0M169 23V8M3 189l13-59q-4-3-16-3m16 3q-17-17-9-23m9 23q9-26 20-22m-20 22q13-16 31-5m-31 5q28-2 31 11m-31-11q10 12 8 23" />
+  </svg>;
+}
+
 function ActiveStayDetails({ stay }: { stay: ActiveStay }) {
   const inHouse = stay.stage === "checked_in";
   const days = stay.arrivalDays;
-  const arrival = days == null || days < 0 ? "Express Pass"
+  const arrival = days == null || days < 0 ? "Check-in"
     : days === 0 ? "Check-in today" : days === 1 ? "Check-in tomorrow" : "Arriving in " + days + " days";
-  const pass = <ExpressPassLink
-    key={stay.reservationId}
-    reservationId={stay.reservationId}
-    href={stay.detailsHref + "#express-pass"}
-    reference={stay.reference}
-    checkedIn={inHouse}
-    roomType={stay.roomType}
-    dates={stay.dates}
-  />;
-  return (
-    <div className="guest-stay-split">
-      <div className="stay-cover">
-        {stay.photo && <div className="stay-photo">
-          <Image src={stay.photo} alt={stay.roomType + " representative room photo"} fill sizes="(max-width: 700px) 100vw, 450px" unoptimized={roomPhotoNeedsDirectUrl(stay.photo)} />
-        </div>}
-        <div className="stay-cover-label">
-          <span><CircleCheck size={16} aria-hidden="true" />{inHouse ? "Checked in" : "Confirmed"}</span>
-          <h2>{stay.roomType}</h2>
-          {inHouse ? stay.roomNumber && <p>Room {stay.roomNumber}</p> : <p>Room assigned at check-in</p>}
+  const assigned = inHouse && stay.roomNumber;
+  const bill = "/account/payments?q=" + encodeURIComponent(stay.reference);
+  const breakfast = "/my-reservations/" + encodeURIComponent(stay.reservationId) + "/breakfast";
+  const transport = "/account/transportation?reservation=" + encodeURIComponent(stay.reservationId);
+  return <div className="stay-pocket">
+    <div className="pocket-key">
+      <div className="pocket-cover">
+        <PocketIllustration />
+        <span className="pocket-brand">HAVEN</span>
+        <div>
+          <span>{assigned ? stay.roomType : inHouse ? "Room type" : "Assigned at check-in"}</span>
+          <h2>{assigned ? "Room " + stay.roomNumber : stay.roomType}</h2>
+        </div>
+        <div className="pocket-dates">
+          <span><CalendarDays size={16} aria-hidden />{stay.dates}</span>
+          <span><Users size={16} aria-hidden />{stay.guests} guest{stay.guests === 1 ? "" : "s"}</span>
         </div>
       </div>
-      <section className="stay-next-step">
-        {inHouse ? <>
-          <Clock3 size={24} aria-hidden="true" />
-          <p>Check-out · <time dateTime={stay.checkOut}>{formatStayDate(stay.checkOut)}</time></p>
-          <h3>By {stay.departureTime}</h3>
-          <Link className="btn btn-accent" href={stay.requestsHref + "&arrange=1"}><ConciergeBell size={18} aria-hidden="true" />Request service</Link>
-        </> : <>
-          <QrCode size={25} aria-hidden="true" />
-          <h3>{arrival}</h3>
-          <p>Bring your Express Pass and a valid ID to Front Desk.</p>
-          {pass}
-        </>}
-      </section>
-      <section className="stay-at-glance">
-        <h3>Stay summary</h3>
-        <dl>
-          <div><dt>Check-in</dt><dd><time dateTime={stay.checkIn}>{formatStayDate(stay.checkIn)}</time>{!inHouse && <> · {stay.arrivalTime}</>}</dd></div>
-          {!inHouse && <div><dt>Check-out</dt><dd><time dateTime={stay.checkOut}>{formatStayDate(stay.checkOut)}</time> · {stay.departureTime}</dd></div>}
-          <div><dt>Stay</dt><dd>{stay.guests} guest{stay.guests === 1 ? "" : "s"} · {stay.nights} night{stay.nights === 1 ? "" : "s"}</dd></div>
-        </dl>
-        <BookingReference value={stay.reference} />
-      </section>
-      <section className="stay-links" aria-label="Your stay">
-        <Link href={stay.detailsHref} className="stay-action"><BedDouble size={19} aria-hidden="true" />Stay details<ChevronRight size={17} aria-hidden="true" /></Link>
-        <section aria-label="Payment summary">
-          <Link href={"/account/payments?q=" + encodeURIComponent(stay.reference)} className="stay-action" aria-label="View bill">
-            <Wallet size={19} aria-hidden="true" />
-            <span>View bill<small>{stay.balance ? "Balance due · " + formatPeso(stay.balance) : "Balance settled"}</small></span>
-            <ChevronRight size={17} aria-hidden="true" />
-          </Link>
-          {stay.balance > 0 && <p>{stay.due}</p>}
-          <PaymentNotes stay={stay} />
-          <details>
-            <summary>Payment summary</summary>
-            <dl>
-              <div><dt>Stay total</dt><dd>{formatPeso(stay.total)}</dd></div>
-              <div><dt>Verified paid</dt><dd>{formatPeso(stay.paid)}</dd></div>
-              <div><dt>Balance</dt><dd>{formatPeso(stay.balance)}</dd></div>
-            </dl>
-          </details>
-        </section>
-        {inHouse ? pass : <Link href="/checkin/kiosk" className="stay-action"><ScanLine size={19} aria-hidden="true" />Express kiosk<ChevronRight size={17} aria-hidden="true" /></Link>}
-      </section>
+      <ExpressPassLink
+        key={stay.reservationId} reservationId={stay.reservationId} href={stay.detailsHref + "#express-pass"}
+        reference={stay.reference} checkedIn={inHouse} roomType={stay.roomType} dates={stay.dates} validIdRequired={stay.validIdRequired}
+      />
     </div>
-  );
+    <section className="pocket-services">
+      <div className="pocket-heading">
+        <h3>{inHouse ? "Room services" : "Arrival essentials"}</h3>
+        <span><CircleCheck size={15} aria-hidden />{stay.status}</span>
+      </div>
+      <nav className="pocket-actions" aria-label="Stay shortcuts">
+        {inHouse ? <Link className="btn btn-accent" href={stay.requestsHref + "&arrange=1"}><ConciergeBell aria-hidden />Request service</Link>
+          : <Link className="btn btn-accent" href="/checkin/kiosk"><ScanLine aria-hidden />Express kiosk</Link>}
+        <Link href={stay.requestsHref}><BellRing aria-hidden />{inHouse ? "Track requests" : "My requests"}</Link>
+        {stay.breakfast ? <Link href={breakfast} prefetch={false}><Coffee aria-hidden />Breakfast</Link>
+          : <Link href="/account/help"><CircleHelp aria-hidden />Help &amp; support</Link>}
+        <Link href={transport}><CarFront aria-hidden />Transport</Link>
+        <Link href={bill} aria-label="View bill">
+          <WalletCards aria-hidden /><span>View bill<small>{stay.balance ? formatPeso(stay.balance) + " due" : "Balance settled"}</small></span>
+        </Link>
+        <a href="#front-desk"><Headphones aria-hidden />Front Desk</a>
+      </nav>
+      <div className="pocket-next">
+        <div>
+          <Clock3 size={20} aria-hidden />
+          {inHouse ? <span>Check-out<strong><time dateTime={stay.checkOut}>{formatStayDay(stay.checkOut)}</time> · By {stay.departureTime}</strong></span>
+            : <span>{arrival}<strong><time dateTime={stay.checkIn}>{formatStayDay(stay.checkIn)}</time> · {stay.arrivalTime}</strong></span>}
+        </div>
+        <PocketDetails key={stay.reservationId} stay={stay} bill={bill} breakfast={stay.breakfast ? breakfast : undefined}>
+          <section className="pocket-payment" aria-label="Payment summary">
+            <h3>Payment summary</h3>
+            <PaymentSummary stay={stay} />
+            {stay.balance > 0 && <p>{stay.due}</p>}
+            <PaymentNotes stay={stay} />
+          </section>
+        </PocketDetails>
+      </div>
+      {!inHouse && <p>Bring your Express Pass{stay.validIdRequired ? " and a valid ID" : ""} to Front Desk.</p>}
+    </section>
+  </div>;
+}
+
+function PaymentSummary({ stay }: { stay: StaySummary }) {
+  return <dl>
+    <div><dt>Stay total</dt><dd>{formatPeso(stay.total)}</dd></div>
+    <div><dt>Verified paid</dt><dd>{formatPeso(stay.paid)}</dd></div>
+    <div><dt>Balance</dt><dd>{formatPeso(stay.balance)}</dd></div>
+  </dl>;
 }
 
 function PaymentNotes({ stay }: { stay: StaySummary }) {
@@ -109,7 +124,7 @@ function PaymentNotes({ stay }: { stay: StaySummary }) {
 export function MyStayCard({ stay, children }: { stay: MyStayCardData; children?: React.ReactNode }) {
   const active = "detailsHref" in stay;
   return (
-    <article className="my-stay-card" aria-label={stay.stage === "held" ? "Booking in progress" : stay.stage === "checked_in" ? "My current stay" : "My next stay"}>
+    <article className={active ? "pocket-booking" : "my-stay-card"} aria-label={stay.stage === "held" ? "Booking in progress" : stay.stage === "checked_in" ? "My current stay" : "My next stay"}>
       {active ? <ActiveStayDetails stay={stay} /> : <>
         <div className="my-stay-room">
           {stay.photo && <div className="my-stay-image"><Image src={stay.photo} alt={stay.roomType + " representative room photo"} fill sizes="(max-width: 680px) 100vw, 420px" unoptimized={roomPhotoNeedsDirectUrl(stay.photo)} /></div>}
@@ -128,8 +143,8 @@ export function MyStayCard({ stay, children }: { stay: MyStayCardData; children?
         </div>
         <section className="my-stay-payment" aria-label="Payment summary">
           <h3>Payment summary</h3>
-          <dl><div><dt>Stay total</dt><dd>{formatPeso(stay.total)}</dd></div><div><dt>Verified paid</dt><dd>{formatPeso(stay.paid)}</dd></div><div><dt>Balance</dt><dd>{formatPeso(stay.balance)}</dd></div></dl>
-          <p>{stay.stage !== "verification" && <>Deposit to confirm: <strong>{formatPeso(stay.deposit)}</strong>. </>}{stay.due}</p>
+          <PaymentSummary stay={stay} />
+          <p>{stay.stage !== "verification" && <>Deposit to confirm <strong>{formatPeso(stay.deposit)}</strong>. </>}{stay.due}</p>
           <PaymentNotes stay={stay} />
         </section>
       </>}

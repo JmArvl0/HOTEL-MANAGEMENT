@@ -2,7 +2,7 @@
 
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Loader2, Mail, ReceiptText } from "lucide-react";
 import { DownloadMenu, printDownload } from "@/components/ui/download-menu";
 import { Modal } from "@/components/ui/Modal";
@@ -23,7 +23,9 @@ import { receiptPng, saveBlob } from "@/lib/receipt-image";
  *
  * Mounted only for payments the server already judged receipt-eligible.
  */
-export function ReceiptAction({ paymentId, emailAvailable }: { paymentId: string; emailAvailable: boolean }) {
+export function ReceiptAction({ paymentId, emailAvailable, primary, children }: {
+  paymentId: string; emailAvailable: boolean; primary?: boolean; children?: ReactNode;
+}) {
   const toast = useCustomerToast();
   const [open, setOpen] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptDocument | null>(null);
@@ -48,19 +50,6 @@ export function ReceiptAction({ paymentId, emailAvailable }: { paymentId: string
     }
   }
 
-  async function download(kind: "pdf" | "png") {
-    if (!receipt) return;
-    const name = receiptFileName(receipt, kind);
-    try {
-      if (kind === "pdf") saveBlob(new Blob([receiptPdf(receipt)], { type: "application/pdf" }), name);
-      else saveBlob(await receiptPng(receipt), name);
-      toast({ title: `Receipt ${kind === "pdf" ? "PDF" : "PNG"} downloaded.`, detail: name, tone: "success" });
-    } catch {
-      // A canvas or encoder failure is reported, never swallowed into a no-op.
-      toast({ title: "The receipt file could not be prepared.", detail: "Please try again.", tone: "error" });
-    }
-  }
-
   async function emailReceipt() {
     setSending(true);
     try {
@@ -81,19 +70,20 @@ export function ReceiptAction({ paymentId, emailAvailable }: { paymentId: string
 
   return (
     <>
-      <HavenButton
-        ref={trigger}
-        variant="secondary"
-        density="customer"
-        className="receipt-trigger"
-        icon={<ReceiptText size={16} />}
-        aria-haspopup="dialog"
-        onClick={openReceipt}
-      >
-        View Receipt
-      </HavenButton>
-      <Modal
-        isOpen={open}
+      {children || primary ? (
+        <button type="button" ref={trigger} className={children ? "wallet-entry receipt-trigger" : "wallet-primary"}
+          aria-haspopup="dialog" onClick={openReceipt}>
+          {children ?? <><ReceiptText size={16} aria-hidden="true" />View receipt</>}
+        </button>
+      ) : (
+        <HavenButton ref={trigger} variant="secondary" density="customer" className="receipt-trigger"
+          icon={<ReceiptText size={16} />} aria-haspopup="dialog" onClick={openReceipt}>
+          View Receipt
+        </HavenButton>
+      )}
+      {open && <Modal
+        isOpen
+        focusableBody
         onClose={() => setOpen(false)}
         title="Payment receipt"
         className="guest-receipt-dialog"
@@ -117,27 +107,50 @@ export function ReceiptAction({ paymentId, emailAvailable }: { paymentId: string
                 Email receipt is currently unavailable.
               </span>
             )}
-            <DownloadMenu
-              label="Download receipt"
-              opensUp
-              disabled={disabled}
-              actions={[
-                { value: "pdf", label: "PDF document", run: () => download("pdf") },
-                { value: "png", label: "PNG image", run: () => download("png") },
-                { ...printDownload, label: "Print receipt" },
-              ]}
-            />
+            <ReceiptDownloads receipt={receipt} disabled={disabled} />
           </div>
         }
       >
         {loading && (
-          <p className="receipt-state">
+          <p className="receipt-state" role="status">
             <Loader2 size={18} className="receipt-spin" aria-hidden="true" /> Preparing your receipt…
           </p>
         )}
-        {!loading && failed && <p className="receipt-state">This receipt is unavailable right now. Please try again.</p>}
+        {!loading && failed && <div className="receipt-state" role="alert">
+          This receipt is unavailable right now.
+          <HavenButton variant="secondary" density="customer" onClick={openReceipt}>Try again</HavenButton>
+        </div>}
         {!loading && receipt && <ReceiptDocumentView document={receipt} />}
-      </Modal>
+      </Modal>}
     </>
+  );
+}
+
+export function ReceiptDownloads({ receipt, disabled = false }: { receipt: ReceiptDocument | null; disabled?: boolean }) {
+  const toast = useCustomerToast();
+  async function download(kind: "pdf" | "png") {
+    if (!receipt) return;
+    const name = receiptFileName(receipt, kind);
+    try {
+      if (kind === "pdf") saveBlob(new Blob([receiptPdf(receipt)], { type: "application/pdf" }), name);
+      else saveBlob(await receiptPng(receipt), name);
+      toast({ title: `Receipt ${kind === "pdf" ? "PDF" : "PNG"} downloaded.`, detail: name, tone: "success" });
+    } catch {
+      // A canvas or encoder failure is reported, never swallowed into a no-op.
+      toast({ title: "The receipt file could not be prepared.", detail: "Please try again.", tone: "error" });
+    }
+  }
+
+  return (
+    <DownloadMenu
+      label="Download receipt"
+      opensUp
+      disabled={disabled}
+      actions={[
+        { value: "pdf", label: "PDF document", run: () => download("pdf") },
+        { value: "png", label: "PNG image", run: () => download("png") },
+        { ...printDownload, label: "Print receipt" },
+      ]}
+    />
   );
 }

@@ -242,6 +242,7 @@ export default async function ReservationPage({ params }: { params: Promise<{ id
         guestPhone: reservation.guest?.phone ?? "-",
         roomNumber: reservation.room_number ? String(reservation.room_number) : null,
         identityStatus: String(reservation.identity_status),
+        validIdRequired: policy.validIdRequired,
         source: String(reservation.source),
         specialRequests: reservation.special_requests ?? null,
         expectedArrival: reservation.expected_arrival ? String(reservation.expected_arrival) : null,
