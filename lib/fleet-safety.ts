@@ -32,7 +32,7 @@ export type FleetRideSafety = { id: string; leg: string; driverName: string | nu
 /** Client output excludes raw inbox evidence and all passenger contact/photo data. */
 export function guestFleetSafety(rows: FleetSafetyRow[], origins: string, now = Date.now()): FleetRideSafety[] {
   return rows.flatMap(row => {
-    if (!row.assignment_active || row.needs_review || row.partner_version < 1 || !["ASSIGNED", "IN_TRANSIT"].includes(row.partner_status ?? "")) return [];
+    if (!row.assignment_active || row.needs_review || row.partner_version < 1 || !["ASSIGNED", "IN_TRANSIT", "PICKED_UP"].includes(row.partner_status ?? "")) return [];
     const parsed = snapshotSchema.safeParse(row.guest_safety);
     if (!parsed.success) return [];
     const data = parsed.data;

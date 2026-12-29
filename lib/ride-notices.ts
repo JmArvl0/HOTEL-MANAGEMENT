@@ -29,9 +29,10 @@ export const requestedPickup = (trip: Trip, leg: RideLegKey) => leg === "RETURN"
   ? hotelInstant(trip.return_date, trip.return_time) : hotelInstant(trip.pickup_date, trip.pickup_time);
 
 /** What the guest is told for one stage. Nothing for "requested": they just pressed the button. */
-export function stageNotice(stage: RideStage, trip: Trip, leg: RideLegKey, pickup: number | null, safety: Link["guest_safety"]): RideNotice | null {
+export function stageNotice(stage: RideStage, trip: Trip, leg: RideLegKey, pickup: number | null, safety: Link["guest_safety"], waitingSince?: number): RideNotice | null {
   const ride = leg === "RETURN" ? "return ride" : "ride";
   const when = pickup === null ? "" : `${clock(pickup)}, `;
+  if (stage === "accepted" && waitingSince) return { key: `waiting:${waitingSince}`, tone: "attention", title: `We’re finding a new driver for your ${ride}`, detail: "Your ride is still booked. We’ll tell you who will drive.", email: true };
   if (stage === "accepted") return { key: "accepted", tone: "good", title: `Your ${ride} is booked`, detail: `${when}${pickupPlace(trip, leg)}`, email: true };
   if (stage === "assigned") {
     if (!safety?.driver?.name) return null;
@@ -40,10 +41,17 @@ export function stageNotice(stage: RideStage, trip: Trip, leg: RideLegKey, picku
     return { key: `assigned:${safety.assignment_reference ?? ""}`, tone: "good", title: `${safety.driver.name} will drive your ${ride}`, detail: car || "Open your ride for the details.", email: true };
   }
   if (stage === "started") return { key: "started", tone: "good", title: `Your ${ride} has started`, detail: "Open your ride to follow it.", email: false };
+  if (stage === "pickedUp") return { key: "pickedUp", tone: "good", title: "You’ve been picked up", detail: "Have a safe ride.", email: false };
   if (stage === "completed") return { key: "completed", tone: "good", title: `Your ${ride} is complete`, detail: "Thank you for riding with us.", email: false };
   if (stage === "declined") return { key: "declined", tone: "attention", title: `Fleet can’t take your ${ride}`, detail: "Ask Front Desk for another time or car.", email: true };
   if (stage === "cancelled") return { key: "cancelled", tone: "attention", title: `Your ${ride} was cancelled`, detail: "Ask Front Desk if you still need a car.", email: true };
   return null;
+}
+
+/** Fleet moved a pickup time the guest already knew. */
+export function movedNotice(stage: RideStage, trip: Trip, leg: RideLegKey, pickup: number | null, movedAt?: number): RideNotice | null {
+  if (!movedAt || pickup === null || (stage !== "accepted" && stage !== "assigned")) return null;
+  return { key: `moved:${movedAt}`, tone: "good", title: `New pickup time: ${clock(pickup)}`, detail: pickupPlace(trip, leg), email: true };
 }
 
 export function reminderNotice(stage: RideStage, trip: Trip, leg: RideLegKey, pickup: number | null, now: number, plate?: string | null): RideNotice | null {
@@ -69,7 +77,7 @@ async function send(client: Client, trip: Trip, stay: Stay, leg: RideLegKey, not
   if (!data?.length) return false;
   // Plate numbers stay behind sign-in; the email only points to the ride page.
   if (notice.email && stay.guest_email) {
-    const body = notice.key.startsWith("assigned:") ? "Sign in to see the car and plate number before pickup." : notice.key.startsWith("reminder:") ? pickupPlace(trip, leg) : notice.detail;
+    const body = notice.key.startsWith("assigned:") ? "Sign in to see the car and plate number before pickup." : notice.key.startsWith("reminder:") || notice.key.startsWith("moved:") ? pickupPlace(trip, leg) : notice.detail;
     const result = await deliverGuestEmail(`ride-notice:${id}`, { to: stay.guest_email, subject: `Haven: ${notice.title}`, html: guestEmailHtml(notice.title, `<p>${escapeEmailText(body)}</p>`) });
     if (result === "error") console.error("ride notice email failed");
   }
@@ -81,7 +89,7 @@ const TRIP_COLUMNS = "id,status,service_type,pickup_location,dropoff_location,pi
 /** Bring one request's notices up to date. Safe to repeat. Returns how many were new. */
 async function syncTrip(client: Client, row: Trip & { reservations: unknown; fleet_transport_links: unknown }, now: number) {
   const stay = [row.reservations].flat()[0] as Stay | undefined;
-  if (!stay?.user_id || !["confirmed", "checked_in"].includes(stay.status)) return 0;
+  if (!stay?.user_id || !["confirmed", "checked_in", "checked_out"].includes(stay.status)) return 0;
   const links = (row.fleet_transport_links ?? []) as Link[];
   let events: RideEvent[] = [];
   if (links.length) {
@@ -96,11 +104,13 @@ async function syncTrip(client: Client, row: Trip & { reservations: unknown; fle
     if (link?.needs_review) continue;
     const updates = fleetRideUpdates(row.status, links);
     const stage = rideStage({ status: row.status, rideUpdates: updates }, leg);
-    const confirmed = link ? legProgress(leg, events.filter(event => event.link_id === link.id)).confirmedPickup : null;
+    const progress = link ? legProgress(leg, events.filter(event => event.link_id === link.id)) : null;
+    const confirmed = progress?.confirmedPickup;
     const pickup = confirmed ? Date.parse(confirmed) : requestedPickup(row, leg);
     // Hotel-run rides already notify from the staff transition; only Fleet stages are announced here.
     const fleetStage = updates.some(update => update.leg === leg);
-    const notices = [fleetStage ? stageNotice(stage, row, leg, pickup, link?.guest_safety ?? null) : null,
+    const notices = [fleetStage ? stageNotice(stage, row, leg, pickup, link?.guest_safety ?? null, progress?.waitingSince) : null,
+      fleetStage ? movedNotice(stage, row, leg, pickup, progress?.movedAt) : null,
       reminderNotice(stage, row, leg, pickup, now, link?.guest_safety?.vehicle?.plate_number)];
     for (const notice of notices) if (notice && await send(client, row, stay, leg, notice)) sent++;
   }

@@ -108,3 +108,9 @@ The guest folio should contain one transportation line and reflect the fare exac
 8. Send fare evidence and verify the folio has zero transportation charges before Front Desk confirmation. Confirm the fare, replay the callback and retry confirmation. Verify one charge and the expected balance. Record the result.
 
 Local automated/browser results are in the Codex session note. Synthetic Fleet/storage and emulated mobile QA do not replace real partner, physical device or OS share-sheet acceptance.
+
+## Joint test additions (2026-12-29, branch only)
+
+Order: apply `20261229010000_fleet_joint_test.sql`, deploy, then Fleet switches on `PICKED_UP` and `driver.phone`.
+Ratings go to `{HAVEN_FLEET_CREATE_URL}/source/{external_request_id}/rating` with `HAVEN_FLEET_OUTBOUND_KEY`
+and only `stars`, `tags` and `comment`. `RIDE_NOT_COMPLETED`, 408, 429 and 5xx are retried; other refusals are final.

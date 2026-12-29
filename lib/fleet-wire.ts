@@ -26,11 +26,12 @@ export const fleetWireSnapshotSchema = z.object({
   external_request_id: z.string().min(1).max(255), external_booking_id: z.string().min(1).max(255), external_revision: positive,
   fleet_request_id: positive, fleet_trip_id: positive.nullable(), request_version: positive,
   id: z.string().regex(/^[1-9]\d*$/), fleet_reference: z.string().regex(/^[1-9]\d*$/),
-  status: z.enum(["RECEIVED", "SCHEDULED", "ASSIGNED", "IN_TRANSIT", "COMPLETED", "CANCELLED", "REJECTED"]),
+  status: z.enum(["RECEIVED", "SCHEDULED", "ASSIGNED", "IN_TRANSIT", "PICKED_UP", "COMPLETED", "CANCELLED", "REJECTED"]),
   occurred_at: timestamp, confirmed_pickup_datetime: timestamp.nullable(),
   pickup_profile_accepted: z.boolean(), ride_details_accepted: z.boolean(),
   assignment_active: z.boolean(), assignment_reference: z.string().uuid().nullable(), assignment: assignment.nullable(),
-  driver: z.object({ name: z.string().max(201) }).strict().nullable(), vehicle: vehicle.nullable(), tracking: tracking.nullable(),
+  // phone is for Front Desk only. It stays in the saved evidence and is never copied to guest data.
+  driver: z.object({ name: z.string().max(201), phone: z.string().max(30).nullable().optional() }).strict().nullable(), vehicle: vehicle.nullable(), tracking: tracking.nullable(),
   cancellation_outcome: z.string().nullable(), cancellation_reason: z.string().nullable(),
   round_trip_reference: z.string().nullable(), leg_kind: z.string().nullable(), fare: fare.nullable(),
 }).strict().superRefine((snapshot, ctx) => {
@@ -39,7 +40,7 @@ export const fleetWireSnapshotSchema = z.object({
   if (snapshot.id !== String(snapshot.fleet_request_id) || snapshot.fleet_reference !== snapshot.id) issue("Conflicting Fleet identities.");
   if ((snapshot.driver?.name ?? null) !== (snapshot.assignment?.driver_name ?? null)) issue("Conflicting driver aliases.");
   if (snapshot.assignment?.vehicle_plate && snapshot.vehicle?.plate_number && snapshot.assignment.vehicle_plate !== snapshot.vehicle.plate_number) issue("Conflicting plate aliases.");
-  if (snapshot.assignment_active && (!["ASSIGNED", "IN_TRANSIT"].includes(snapshot.status) || !snapshot.assignment_reference || !snapshot.assignment || !snapshot.vehicle?.plate_number?.trim())) issue("Active assignment requires current driver and vehicle.");
+  if (snapshot.assignment_active && (!["ASSIGNED", "IN_TRANSIT", "PICKED_UP"].includes(snapshot.status) || !snapshot.assignment_reference || !snapshot.assignment || !snapshot.vehicle?.plate_number?.trim())) issue("Active assignment requires current driver and vehicle.");
   if (snapshot.tracking && (!snapshot.assignment_active || snapshot.tracking.assignment_reference !== snapshot.assignment_reference || !allowedFleetTrackingUrl(snapshot.tracking.url, process.env.HAVEN_FLEET_TRACKING_ORIGINS ?? ""))) issue("Tracking is not bound to an approved active assignment.");
 });
 export type FleetWireSnapshot = z.infer<typeof fleetWireSnapshotSchema>;

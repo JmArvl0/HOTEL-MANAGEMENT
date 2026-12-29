@@ -94,6 +94,7 @@ jobs:
           node scripts/xendit-sandbox-db-test.mjs
           node scripts/workforce-integration-db-test.mjs
           node scripts/fleet-automatic-dispatch-db-test.mjs
+          node scripts/fleet-joint-test-db-test.mjs
           node scripts/hotel-breakfast-db-test.mjs
           node scripts/inventory-replenishment-db-test.mjs
           node scripts/booking-email-verification-db-test.mjs

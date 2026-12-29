@@ -1551,8 +1551,9 @@ Self-service actions and their constraints:
   confirmed or current stay, follow the ride and cancel eligible requests. The **ride tracker**
   (`ride-tracker.tsx`, rules in `lib/ride-progress.ts`) shows the next unfinished leg: one headline,
   plate number, car, driver, name sign, Fleet's live location and share, five dated steps and the
-  confirmed fare. "Ride started" is Fleet's `IN_TRANSIT`; HAVEN never says "picked up", because Fleet
-  has no such event. The map (`ride-map.tsx`, `lib/ride-map.ts`) is a stored picture in
+  confirmed fare. "Ride started" is Fleet's `IN_TRANSIT` (the driver set off); "Picked up"
+  shows only when Fleet sends `PICKED_UP`. A lost driver shows as waiting for a new one. A completed Fleet leg
+  can be rated once. The map (`ride-map.tsx`, `lib/ride-map.ts`) is a stored picture in
   `public/ride-maps`, with pins from the published hotel coordinates and a named NAIA terminal or
   dropped pin. It shows the planned trip, never the car. Other places get no pin and no road line;
   a ride outside the pictures gets no map. An open page reloads when the ride's signature changes.
@@ -3070,6 +3071,15 @@ deliberately removed; `docs/TRANSPORTATION_FUTURE_ENHANCEMENTS.md` records what 
   See `docs/integrations/HAVEN_FLEET_PREPARATION.md` for production configuration.
   Credential provisioning and the coordinated hosted QA ride remain pending.
   See `docs/integrations/HAVEN_FLEET_PREPARATION.md` for the wire and manual QA.
+- **Joint-test additions (branch `fleet-joint-test`, migration `20261229010000_fleet_joint_test.sql`, not applied).**
+  `PICKED_UP` is accepted as an active status between `IN_TRANSIT` and `COMPLETED`. Before pickup, Fleet may
+  move a leg back to `SCHEDULED` (waiting for a replacement driver) or `ASSIGNED`, and later updates keep
+  applying; `PICKED_UP → IN_TRANSIT` is allowed because Fleet can switch pickup reporting off. Other backward
+  moves still need review. Check-in and checkout no longer hold a leg's updates; changed dates, cancellation
+  and no-show still do, except for a completed leg. Optional `driver.phone` stays in the saved evidence and is
+  returned only to Front Desk, only for the current assignment. A guest can rate each completed leg once
+  (`POST /api/account/transportation/[id]/rating`, table `fleet_ride_ratings`, `lib/fleet-rating.ts`); it is
+  sent to Fleet's `/rating` address after the response, retried up to 8 times by the daily reminder run.
 
 ### 7.12 Daily Front Desk Operations Report
 
@@ -4177,8 +4187,9 @@ and also checks the legacy guest_reminder_deliveries records. Failed-only POST
 retries require an existing eligible failed delivery. Failures leave the reservation unchanged.
 
 **Ride notices** (`lib/ride-notices.ts`): after a Fleet callback or first acceptance, the guest is told
-when a leg is booked, assigned (again for a different assignment), started, completed, declined or
-cancelled. Booked, assigned, declined, cancelled and reminder notices are also emailed; emails never
+when a leg is booked, assigned (again for a different assignment), waiting for a new driver, moved to another
+pickup time, started, picked up, completed, declined or cancelled. Booked, assigned, waiting, moved, declined,
+cancelled and reminder notices are also emailed; emails never
 carry the plate number. The notification id is derived from the event, so repeats cannot duplicate.
 Legs under review and closed stays stay quiet. **Pickup reminders** go out once per pickup time, within
 40 minutes before it, for Fleet and hotel-run rides. They run from `GET /api/ride-reminders`

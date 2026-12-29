@@ -75,6 +75,25 @@ describe("ride stages", () => {
     expect(legProgress("OUTBOUND", [event(3, "ASSIGNED", "t3", "p2"), event(1, "SCHEDULED", "t1", "p1"), event(2, "ASSIGNED", "t2", "p1")]))
       .toEqual({ leg: "OUTBOUND", times: { accepted: "t1", assigned: "t2" }, confirmedPickup: "p2" });
   });
+  it("shows Picked up only when Fleet reported it, and says so only then", () => {
+    const stages = (...args: Parameters<typeof rideSteps>) => rideSteps(...args).map(step => step.stage);
+    expect(stages("started", { started: "t" })).not.toContain("pickedUp");
+    expect(stages("completed", { completed: "t" })).not.toContain("pickedUp");
+    expect(stages("pickedUp", {})).toEqual(["requested", "assigned", "started", "pickedUp", "completed"]);
+    expect(rideStage({ status: "REQUESTED", rideUpdates: [{ leg: "OUTBOUND", status: "PICKED_UP" }] }, "OUTBOUND")).toBe("pickedUp");
+    expect(rideCopy({ stage: "pickedUp", timing: null, minutes: 0, driver: null, toHotel: true }).title).toBe("You’re on your way");
+  });
+  it("restarts the driver steps when Fleet loses the driver, until the next one", () => {
+    const event = (version: number, status: string, confirmed = "2026-12-22T10:30:00Z") => ({ link_id: "l", payload: { request_version: version, status, occurred_at: `t${version}`, wire_snapshot: { confirmed_pickup_datetime: confirmed } } });
+    const lost = [event(1, "ASSIGNED"), event(2, "IN_TRANSIT"), event(3, "SCHEDULED"), event(4, "SCHEDULED")];
+    expect(legProgress("OUTBOUND", lost)).toMatchObject({ times: {}, waitingSince: 3 });
+    const found = legProgress("OUTBOUND", [...lost, event(5, "ASSIGNED", "2026-12-22T11:00:00Z")]);
+    expect(found.times).toEqual({ assigned: "t5" }); expect(found.waitingSince).toBeUndefined(); expect(found.movedAt).toBe(5);
+    expect(rideCopy({ stage: "accepted", timing: null, minutes: 0, driver: null, toHotel: true, waiting: true }).title).toMatch(/new driver/);
+    expect(rideCopy({ stage: "accepted", timing: "soon", minutes: 20, driver: null, toHotel: true, waiting: true })).toMatchObject({ title: "20 minutes to pickup", text: expect.stringMatching(/new driver/) });
+    // The same moment written another way is not a new pickup time.
+    expect(legProgress("OUTBOUND", [event(1, "ASSIGNED"), event(2, "ASSIGNED", "2026-12-22T18:30:00+08:00")]).movedAt).toBeUndefined();
+  });
   it("gives the same signature whatever order the legs arrive in", () => {
     const a = { leg: "OUTBOUND", partner_status: "ASSIGNED", partner_version: 2, needs_review: false }, b = { ...a, leg: "RETURN" };
     expect(rideSignature("REQUESTED", 1, [a, b])).toBe(rideSignature("REQUESTED", 1, [b, a]));
@@ -124,6 +143,22 @@ describe("ride notices", () => {
     fake.fleet_transport_links = [link({ guest_safety: { assignment_reference: "a2", driver: { name: "Lito Reyes" }, vehicle: { plate_number: "ABC 1234", description: null } } })];
     await syncRideNotices(client, { requestId: "trip-1" }, early);
     expect([...notices.values()].map(row => row.title)).toEqual(["Ramon Cruz will drive your ride", "Lito Reyes will drive your ride"]);
+  });
+  it("tells the guest about a lost driver, the next driver and a moved pickup, once each", async () => {
+    const event = (version: number, status: string, at: string) => ({ link_id: "link-1", payload: { request_version: version, status, occurred_at: "t", wire_snapshot: { confirmed_pickup_datetime: at } } });
+    const inbox = [event(2, "ASSIGNED", "2026-12-22T10:30:00Z"), event(3, "SCHEDULED", "2026-12-22T10:30:00Z")];
+    const fake = trip({ fleet_transport_links: [link({ partner_status: "SCHEDULED", guest_safety: null })] });
+    const { client, notices } = fakeClient(fake, inbox);
+    await syncRideNotices(client, { requestId: "trip-1" }, early); await syncRideNotices(client, { requestId: "trip-1" }, early);
+    expect([...notices.values()].map(row => row.title)).toEqual(["We’re finding a new driver for your ride"]);
+    inbox.push(event(4, "ASSIGNED", "2026-12-22T11:00:00Z")); fake.fleet_transport_links = [link()];
+    await syncRideNotices(client, { requestId: "trip-1" }, early); await syncRideNotices(client, { requestId: "trip-1" }, early);
+    expect([...notices.values()].slice(1).map(row => row.title)).toEqual(["Ramon Cruz will drive your ride", expect.stringMatching(/^New pickup time: .*7:00/)]);
+  });
+  it("still tells a guest who already checked out about the departure ride", async () => {
+    const { client, notices } = fakeClient(trip({ reservations: { user_id: "guest-1", guest_email: null, status: "checked_out" }, fleet_transport_links: [link({ partner_status: "PICKED_UP" })] }));
+    await syncRideNotices(client, { requestId: "trip-1" }, early);
+    expect([...notices.values()].map(row => row.title)).toEqual(["You’ve been picked up"]);
   });
   it("reminds once before pickup, and again only when the pickup moves", async () => {
     const event = { link_id: "link-1", payload: { request_version: 2, status: "ASSIGNED", occurred_at: "t", wire_snapshot: { confirmed_pickup_datetime: "2026-12-22T10:30:00Z" } } };

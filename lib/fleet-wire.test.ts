@@ -40,6 +40,16 @@ describe("supplied Fleet contract", () => {
   ])("rejects inconsistent, legacy or unknown fields %j", changes => {
     expect(fleetWireSnapshotSchema.safeParse({ ...acceptance.data, ...changes }).success).toBe(false);
   });
+  it("accepts PICKED_UP with its active driver, and keeps the driver's number out of the guest projection", () => {
+    vi.stubEnv("HAVEN_FLEET_TRACKING_ORIGINS", origin);
+    const event = { ...assigned(), status: "PICKED_UP" as const, driver: { name: "Synthetic driver", phone: "+639171234567" } };
+    const normalized = normalizeFleetSnapshot(fleetWireSnapshotSchema.parse(event));
+    expect(normalized.status).toBe("PICKED_UP"); expect(normalized.driver).toEqual({ name: "Synthetic driver" });
+    expect(normalized.wire_snapshot.driver).toEqual(event.driver);
+    for (const phone of [null, undefined]) expect(fleetWireSnapshotSchema.safeParse({ ...event, driver: { name: "Synthetic driver", phone } }).success).toBe(true);
+    expect(fleetWireSnapshotSchema.safeParse({ ...event, driver: { ...event.driver, phone: "1".repeat(31) } }).success).toBe(false);
+    expect(fleetWireSnapshotSchema.safeParse({ ...event, driver: { ...event.driver, email: "x" } }).success).toBe(false);
+  });
   it("rejects unsafe tracking, wrong assignment, missing plate and inactive sharing", () => {
     vi.stubEnv("HAVEN_FLEET_TRACKING_ORIGINS", origin);
     const event = assigned();

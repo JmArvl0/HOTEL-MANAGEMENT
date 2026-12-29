@@ -94,8 +94,8 @@ export function reservationTransportationHref(reservationId: string, arrange = f
 }
 
 export const FLEET_RIDE_STATUS_LABELS = {
-  RECEIVED: "Received by Fleet", SCHEDULED: "Scheduled", ASSIGNED: "Assigned", IN_TRANSIT: "In progress",
-  COMPLETED: "Completed", CANCELLED: "Cancelled", REJECTED: "Rejected",
+  RECEIVED: "Received by Fleet", SCHEDULED: "Waiting for a driver", ASSIGNED: "Assigned", IN_TRANSIT: "In progress",
+  PICKED_UP: "Guest picked up", COMPLETED: "Completed", CANCELLED: "Cancelled", REJECTED: "Rejected",
 } as const;
 
 /** Shape returned to the customer portal. staff_notes is never selected. */

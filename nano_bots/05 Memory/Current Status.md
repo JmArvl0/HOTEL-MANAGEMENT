@@ -1,5 +1,11 @@
 # Current Status
 
+## Fleet joint test preparation (2026-12-29)
+
+[[2026-12-29 - Fleet Joint Test Preparation]] is on branch `fleet-joint-test`, not merged or deployed.
+Adds Picked up, the driver's number for Front Desk, guest ride ratings and the lost-driver fix.
+Apply `20261229010000_fleet_joint_test.sql` before deploying, then tell Fleet to switch on its side.
+
 ## Owner Predictive Analytics UI (2026-12-26)
 
 The approved prototype's compact header and seven-night booked/expected bars

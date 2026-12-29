@@ -9,6 +9,7 @@ import { authOptions } from "@/lib/auth";
 import { supabase } from "@/lib/supabase";
 import { runGuestReminders } from "@/lib/guest-reminders";
 import { scheduleFleetDelivery } from "@/lib/fleet-delivery";
+import { scheduleRideRatings } from "@/lib/fleet-rating";
 
 /**
  * Daily guest-reminder pass (roadmap Phase 4): pre-arrival emails for confirmed
@@ -47,6 +48,7 @@ async function run(request: NextRequest) {
     if (request.method === "GET") {
       if (xenditConfigured()) await reconcileXenditAttempts(supabase).catch(() => console.error("Xendit reconciliation sweep failed"));
       scheduleFleetDelivery(supabase);
+      scheduleRideRatings(supabase);
       await supabase.rpc("cleanup_auth_request_budgets");
     }
     return publicJson({ data: summary });

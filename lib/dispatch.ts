@@ -58,7 +58,7 @@ export function hotelClock(at: Date) {
 }
 const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
 
-const activeFleetLeg = (trip: StaffTrip) => trip.rideUpdates?.find(update => update.status === "IN_TRANSIT")?.leg;
+const activeFleetLeg = (trip: StaffTrip) => trip.rideUpdates?.find(update => update.status === "IN_TRANSIT" || update.status === "PICKED_UP")?.leg;
 
 export function dispatchStatus(trip: StaffTrip) {
   if (isTerminalStatus(trip.status)) return TRANSPORTATION_STATUS_LABELS[trip.status];

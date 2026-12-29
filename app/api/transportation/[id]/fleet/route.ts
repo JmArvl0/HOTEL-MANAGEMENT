@@ -23,8 +23,17 @@ export async function GET(_request: Request, context: Context) {
   if (guard.role === "guest") return pickupJson({ error: "Staff access required." }, 403);
   const result = await guard.client.from("fleet_transport_links").select("id,leg,external_request_id,fleet_reference,partner_status,partner_version,assignment_active,guest_safety,needs_review,reconciliation_note,reviewed_at,fleet_transport_outbox(id,state,attempts,next_attempt_at,last_error,sent_at,auto_dispatch),fleet_tracking_renewals(id,state,attempts,expected_version,assignment_reference,next_attempt_at),fleet_tracking_revocations(state,attempts,expected_version,conflict_version,next_attempt_at)").eq("request_id", id).order("leg");
   if (result.error) return pickupJson({ error: "Fleet preparation is not available yet." }, 503);
+  // Fleet shares the driver's number for Front Desk calls only: other staff and guests never receive it.
+  const current = guard.role === "front_desk" ? (result.data ?? []).filter(link => link.assignment_active && !link.needs_review) : [];
+  const contacts = current.length ? await guard.client.from("fleet_transport_inbox")
+    .select("link_id,version:payload->request_version,phone:payload->wire_snapshot->driver->>phone")
+    .eq("outcome", "APPLIED").in("link_id", current.map(link => link.id)) : null;
+  if (contacts?.error) return pickupJson({ error: "Unable to load the driver's contact number." }, 503);
+  const driverPhone = (id: string, version: number) => current.some(link => link.id === id)
+    ? contacts?.data?.find(row => row.link_id === id && Number(row.version) === Number(version))?.phone ?? null : null;
   const links = (result.data ?? []).map(({ guest_safety, ...link }) => ({
     ...link,
+    driverPhone: driverPhone(link.id, link.partner_version),
     assignmentReference: guest_safety?.assignment_reference ?? null,
     driverName: guest_safety?.driver?.name ?? null,
     vehicleDescription: guest_safety?.vehicle?.description ?? null,

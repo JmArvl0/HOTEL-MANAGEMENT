@@ -8,6 +8,7 @@ import { Camera, UserRound } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { RIDE_PREFERENCES } from "@/lib/fleet-safety";
 import { formatPeso } from "@/lib/format";
+import { FLEET_RIDE_STATUS_LABELS } from "@/lib/transportation-display";
 import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
 import "./transport-pickup-profile.css";
 
@@ -15,7 +16,7 @@ type Profile = { travelerName: string; phone: string; email: string; sharingEnab
 type Delivery = { id: string; state: string; attempts: number; next_attempt_at: string; last_error: string | null; auto_dispatch?: boolean };
 type Renewal = { id: string; state: string; expected_version: number; assignment_reference: string };
 type Revocation = { state: string; attempts: number; expected_version: number | null; conflict_version: number | null; next_attempt_at: string };
-type Link = { id: string; leg: string; fleet_reference: string | null; partner_status: string | null; partner_version: number; assignment_active: boolean; assignmentReference: string | null; driverName: string | null; vehicleDescription: string | null; vehiclePlate: string | null; needs_review: boolean; reconciliation_note: string | null; fleet_transport_outbox: Delivery | Delivery[] | null; fleet_tracking_renewals: Renewal[]; fleet_tracking_revocations: Revocation | Revocation[] | null };
+type Link = { id: string; leg: string; fleet_reference: string | null; partner_status: string | null; partner_version: number; assignment_active: boolean; assignmentReference: string | null; driverName: string | null; driverPhone: string | null; vehicleDescription: string | null; vehiclePlate: string | null; needs_review: boolean; reconciliation_note: string | null; fleet_transport_outbox: Delivery | Delivery[] | null; fleet_tracking_renewals: Renewal[]; fleet_tracking_revocations: Revocation | Revocation[] | null };
 type Fleet = {
   enabled: boolean; mode: "off" | "staging" | "production"; renewalEnabled: boolean; links: Link[];
   fare: { postedAmount: number | null; quote: { amountMinor: number; revision: string } | null; canPost: boolean } | null;
@@ -156,8 +157,9 @@ export function TransportPickupProfile({ requestId, requestVersion, staff = fals
               const revocation = Array.isArray(link.fleet_tracking_revocations) ? link.fleet_tracking_revocations[0] : link.fleet_tracking_revocations;
               const assignment = [link.driverName, link.vehicleDescription, link.vehiclePlate].filter(Boolean).join(" · ");
               return <div className="pickup-profile-leg" key={link.id}><b>{link.leg === "RETURN" ? "Return ride" : "Outbound ride"}</b><span>{link.needs_review ? "Needs coordination" : stateLabel[delivery?.state ?? ""] ?? "Not prepared"}</span>
-                {link.fleet_reference && <small>Fleet reference {link.fleet_reference} · {link.partner_status ?? "Awaiting status"}</small>}
+                {link.fleet_reference && <small>Fleet reference {link.fleet_reference} · {FLEET_RIDE_STATUS_LABELS[link.partner_status as keyof typeof FLEET_RIDE_STATUS_LABELS] ?? "Awaiting status"}</small>}
                 {assignment && <small>{assignment}</small>}
+                {link.driverPhone && <small>Driver’s number <a href={`tel:${link.driverPhone.replace(/[^+\d]/g, "")}`}>{link.driverPhone}</a>. For Front Desk calls only.</small>}
                 {delivery && delivery.attempts > 0 && <small>{delivery.attempts} delivery attempt{delivery.attempts === 1 ? "" : "s"}{delivery.state === "FAILED" ? ` · next retry ${new Date(delivery.next_attempt_at).toLocaleString()}` : ""}</small>}
                 {canPrepare && delivery && (delivery.auto_dispatch ? delivery.state === "FAILED" : ["PREPARED", "FAILED", "SENDING"].includes(delivery.state)) &&
                   <button type="button" className="btn btn-soft" disabled={busy || !fleet.enabled} onClick={() => act({ action: "deliver", outboxId: delivery.id })}>{delivery.attempts ? "Retry delivery" : "Send to Fleet"}</button>}

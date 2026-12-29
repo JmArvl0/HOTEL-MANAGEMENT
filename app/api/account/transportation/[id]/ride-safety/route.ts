@@ -20,7 +20,8 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
   if (["COMPLETED", "CANCELLED", "REJECTED"].includes(trip.status)) return pickupJson({ rides: [], signature });
   const reservation = await client.from("reservations").select("status").eq("id", trip.reservation_id).maybeSingle();
   if (reservation.error) return pickupJson({ error: "Ride details unavailable." }, 503);
-  if (!reservation.data || !["confirmed", "checked_in"].includes(reservation.data.status)) return pickupJson({ rides: [], signature });
+  // A guest often checks out before the ride to the airport.
+  if (!reservation.data || !["confirmed", "checked_in", "checked_out"].includes(reservation.data.status)) return pickupJson({ rides: [], signature });
   // An open ride page also covers a reminder that a scheduled run has not sent yet.
   after(() => syncRideNotices(client, { requestId: id }));
   return pickupJson({ rides: guestFleetSafety(links, process.env.HAVEN_FLEET_TRACKING_ORIGINS ?? ""), signature });

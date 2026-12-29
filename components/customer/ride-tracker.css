@@ -121,3 +121,23 @@
 @media (max-width: 350px) { .rt-actions { grid-template-columns: 1fr; } }
 .customer-shell .ride-history .ctr-filters { margin-top: 12px; }
 .customer-shell .ride-history .ctr-filters button { min-height: 44px; font-size: 13px; }
+
+/* Rating, after drop-off */
+.rt-rate { display: grid; gap: 8px; padding-top: 18px; border-top: 1px solid var(--cp-line); }
+.rt-rate fieldset { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.rt-rate :is(legend, strong) { padding: 0; color: var(--cp-text); font-size: 17px; font-weight: 640; }
+.customer-shell .rt-rate :is(p, small) { color: var(--cp-muted); font-size: 14px; font-weight: 450; line-height: 1.5; }
+.rt-stars { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.rt-stars label { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 10px; color: var(--cp-muted); cursor: pointer; }
+.rt-stars label:first-child { margin-left: -8px; }
+.rt-stars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rt-stars svg { width: 34px; height: 34px; stroke-width: 1.4; fill: transparent; pointer-events: none; }
+.rt-stars [data-lit=true] svg { fill: #f5a623; stroke: #b86e00; }
+.rt-stars label:has(:focus-visible) { outline: 2px solid var(--cp-gold); outline-offset: -2px; }
+.rt-stars span { margin-left: 6px; color: var(--cp-text); font-size: 15px; font-weight: 600; }
+.rt-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.rt-tags button { min-height: 44px; padding: 0 14px; border: 1px solid var(--cp-line); border-radius: 10px; background: none; color: var(--cp-text); font: 550 14px/1 var(--font-sans); cursor: pointer; }
+.rt-tags [aria-pressed=true] { border-color: var(--cp-text); background: var(--cp-text); color: var(--cp-panel); }
+.rt-comment { display: grid; gap: 6px; color: var(--cp-text); font-size: 14px; font-weight: 600; }
+.rt-comment textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--cp-line); border-radius: 10px; background: var(--cp-panel); color: var(--cp-text); font: 450 16px/1.5 var(--font-sans); resize: vertical; }
+.customer-shell .rt-rate .rt-rate-error { color: var(--cp-danger, #b91c1c); }

@@ -2,8 +2,9 @@
 
 import { useRef } from "react";
 import Link from "next/link";
-import { CalendarCheck, CarFront, Check, CircleAlert, ExternalLink, MapPinCheck, Send, Share2, UserRoundCheck, X, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CarFront, CarTaxiFront, Check, CircleAlert, ExternalLink, MapPinCheck, Send, Share2, UserRoundCheck, X, type LucideIcon } from "lucide-react";
 import { RideMap } from "@/components/customer/ride-map";
+import { RideRating } from "@/components/customer/ride-rating";
 import { useRideSafety } from "@/components/customer/use-ride-safety";
 import { formatHotelDateTime, formatPeso, HOTEL_TIME_ZONE } from "@/lib/format";
 import { placeFromText, type Point } from "@/lib/ride-map";
@@ -16,7 +17,7 @@ const clockFormat = new Intl.DateTimeFormat("en-PH", { hour: "numeric", minute: 
 const dayFormat = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: HOTEL_TIME_ZONE });
 const clock = (value: string | number) => clockFormat.format(new Date(value));
 const day = (value: string | number) => dayFormat.format(new Date(value));
-const STEP_ICONS: Partial<Record<RideStage, LucideIcon>> = { requested: Send, accepted: CalendarCheck, assigned: UserRoundCheck, started: CarFront, completed: MapPinCheck };
+const STEP_ICONS: Partial<Record<RideStage, LucideIcon>> = { requested: Send, accepted: CalendarCheck, assigned: UserRoundCheck, started: CarFront, pickedUp: CarTaxiFront, completed: MapPinCheck };
 const shortPlace = (text: string) => /terminal\s*\d/i.exec(text)?.[0] ?? (text.split(",")[0].trim().slice(0, 28) || "Pickup");
 
 export function RideTracker({ request, progress, leg, hotel, guestName, onChange }: {
@@ -35,7 +36,8 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
   const driver = car?.driverName ?? (local ? request.driver_name : null);
   const vehicle = car?.vehicleDescription ?? (local ? request.vehicle_type : null);
   const toHotel = trip.kind === "pickup";
-  const copy = rideCopy({ stage, timing, minutes: pickup === null ? 0 : Math.max(0, Math.ceil((pickup - now) / 60000)), driver, toHotel, delivery: request.fleetDelivery, reason: request.cancellation_reason });
+  const copy = rideCopy({ stage, timing, minutes: pickup === null ? 0 : Math.max(0, Math.ceil((pickup - now) / 60000)), driver, toHotel, delivery: request.fleetDelivery, reason: request.cancellation_reason, waiting: Boolean(record?.waitingSince) });
+  const rideDone = request.rideUpdates.some(update => update.leg === leg && update.status === "COMPLETED");
   const showCar = !over && Boolean(driver || vehicle || car?.plateNumber);
   const tracking = car && Boolean(car.trackingUrl && Date.parse(car.trackingExpiresAt ?? "") > now);
   const canSign = toHotel && (stage === "accepted" || stage === "assigned");
@@ -49,7 +51,7 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
 
   return <section className="ride-tracker" aria-labelledby={`ride-${request.id}`}>
     <div className="rt-stage" data-map={covered}>
-      {covered && <RideMap ends={ends} labels={labels} going={stage === "started" || stage === "completed"}
+      {covered && <RideMap ends={ends} labels={labels} going={stage === "started" || stage === "pickedUp" || stage === "completed"}
         focus={timing && ends.from ? "from" : stage === "completed" && ends.to ? "to" : "trip"} />}
       <div className="rt-panel">
         <div className="rt-say" role="status">
@@ -73,6 +75,8 @@ export function RideTracker({ request, progress, leg, hotel, guestName, onChange
         </div>}
         {car && <p className="rt-note">{tracking ? "Live location opens Fleet’s page. Anyone you share it with can see your ride." : "Fleet has not sent a live location link, or it expired."}</p>}
         <p className="rt-note" role="status" hidden={!message}>{message}</p>
+        {stage === "completed" && rideDone && record?.rating !== undefined &&
+          <RideRating requestId={request.id} leg={leg} rated={record.rating} onSaved={onChange} />}
       </div>
     </div>
 
