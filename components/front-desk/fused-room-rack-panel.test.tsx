@@ -88,6 +88,19 @@ function renderRack(role: "front_desk" | "manager" | "owner" = "front_desk") {
 }
 
 describe("FrontOfficeRack", () => {
+  it("opens the cleaning tasks from Room Management and counts the open ones", () => {
+    const open = vi.fn();
+    const rack = (workspace: "rooms" | "reservations", tasks?: number) => <FrontOfficeRack role="front_desk" workspace={workspace} housekeeping={{ open, tasks }}
+      onOpenFolio={vi.fn()} onCheckIn={vi.fn()} onViewRoom={vi.fn()} onNewReservation={vi.fn()} onCheckOut={vi.fn()} />;
+    const { rerender } = render(rack("rooms", 4));
+    fireEvent.click(screen.getByRole("button", { name: "Housekeeping, 4 open tasks" }));
+    expect(open).toHaveBeenCalledOnce();
+    rerender(rack("rooms", 0));
+    expect(screen.getByRole("button", { name: "Housekeeping" })).toBeTruthy();
+    rerender(rack("reservations", 4));
+    expect(screen.queryByRole("button", { name: /^Housekeeping/ })).toBeNull();
+  });
+
   it("opens daily Billing from the Front Desk rail and selects a folio without opening a reservation", async () => {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(new Date());
     const daily = [

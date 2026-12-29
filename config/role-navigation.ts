@@ -1,5 +1,6 @@
 import type { AccountingSection, ManagerSection, Resource, Role } from "@/lib/types";
 import { canAccess, canUseStaffWorkspace } from "@/lib/permissions";
+import type { MenuFamilies } from "./menu-families";
 
 export type Section = "overview" | "room_rack" | Resource | "reports" | AccountingSection | ManagerSection;
 
@@ -62,6 +63,28 @@ export const NAV_ITEMS: NavItem[] = [
   // The Manager asks HAVEN AI from the header bar. The older page stays reachable from saved links.
   { label: "HAVEN AI", section: "ai", roles: ["manager"], group: "management", hidden: true },
 ];
+
+const OPERATIONS_TABS = {
+  main: "hotel_operations",
+  tabs: [["hotel_operations", "Operations"], ["team_operations", "Operational Handover"]],
+} as const;
+
+/** Pages that share one menu entry. Department follow-ups and Operational Handover stay separate records on separate tabs. */
+export const MENU_FAMILIES: Partial<Record<Role, MenuFamilies<Section>>> = {
+  manager: [
+    OPERATIONS_TABS,
+    { main: "folios", label: "Billing & Cash",
+      tabs: [["folios", "Guest Folios"], ["cash_shifts", "Cash & Shifts"], ["reconciliation", "Drawer & Refund Review"]] },
+    { main: "room_types", label: "Room Types & Promos",
+      tabs: [["room_types", "Room Types & Photos"], ["promo_codes", "Promos & Stay Rules"]] },
+    { main: "guest_requests", linked: ["request_types"] },
+  ],
+  front_desk: [OPERATIONS_TABS, { main: "room_rack", linked: ["housekeeping_tasks"] }],
+  // Housekeeping escalates from a request, and its Approvals page already links back there.
+  housekeeping: [OPERATIONS_TABS, { main: "guest_requests", paired: ["approvals"] }],
+  // No screen lets Maintenance file an approval, so the page has no row of its own.
+  maintenance: [OPERATIONS_TABS, { main: "maintenance_orders", linked: ["approvals"] }],
+};
 
 export const groupedNav = <T extends { section: Section; group: NavGroupId }>(items: T[]) =>
   NAV_GROUPS.map((group) => ({ ...group, items: items.filter((item) => item.group === group.id) })).filter(

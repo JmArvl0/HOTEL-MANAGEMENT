@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## Shorter staff menus (2026-12-29)
+
+[[2026-12-29 - Shorter Staff Menus]] is merged from `claude/menu-97-to-71`.
+Pages that belong together share one menu entry with tabs, 97 entries to 71.
+No page, address, permission or database object changed. All 5,060 tests,
+typecheck, lint, production build and sample-data screens passed. Signed-in
+checks remain. Deployment remains on hold.
+
 ## Room Types & Photos and Promos & Stay Rules (2026-12-29)
 
 [[2026-12-29 - Room Studio and Booking Rules Brief]] was developed on

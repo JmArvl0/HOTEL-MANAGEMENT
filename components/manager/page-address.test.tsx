@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Front Desk pages have their own address: refresh, Back and Forward must show the right page.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { hydrateRoot, type Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -83,6 +83,30 @@ it("still passes on the state set just before a page change", async () => {
   await act(async () => { (seen.rack.onNavigateRooms as () => void)(); }); await settle();
   expect(address()).toBe("/manager_dashboard?view=room_rack");
   expect(seen.rack.initialRoomStatus).toBe("available");
+});
+
+it("gives each page tab its own address, and Back returns to the tab before it", async () => {
+  await show(); await go("hotel_operations");
+  const open = () => document.querySelector(".page-tabs [aria-current]")?.textContent;
+  expect(open()).toBe("Operations");
+  fireEvent.click(screen.getByRole("button", { name: "Operational Handover" })); await settle();
+  expect(open()).toBe("Operational Handover");
+  expect(address()).toBe("/manager_dashboard?view=team_operations");
+  await travel("back");
+  expect(open()).toBe("Operations");
+});
+
+it("opens Housekeeping from Room Management for Front Desk, with a way back", async () => {
+  await show(); await go("room_rack");
+  await act(async () => { (seen.rack.housekeeping as { open: () => void }).open(); }); await settle();
+  expect(seen.section).toBe("housekeeping_tasks");
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Back" })).getByRole("button", { name: "Room Management" })); await settle();
+  expect(seen.section).toBe("room_rack");
+});
+
+it("offers the button only to a role without a Housekeeping row", async () => {
+  await show("manager"); await go("room_rack");
+  expect(seen.rack.housekeeping).toBeUndefined();
 });
 
 it("does not carry a drawer handover draft past Back", async () => {

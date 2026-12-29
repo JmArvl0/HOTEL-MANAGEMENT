@@ -81,7 +81,9 @@ import { ReportProblemDialog, type TaskReport } from "@/components/maintenance/r
 import HousekeepingHome from "@/components/manager/housekeeping-home";
 import { saveHeldSteps, type LostStep } from "@/components/shift/shift-kit";
 import MaintenanceShift from "@/components/maintenance/maintenance-shift";
-import { NAV_GROUPS, NAV_ITEMS, hasPageAddresses, sectionFromQuery, sectionFromView, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
+import { foldGroups, menuKey, menuPlace, pageHeading } from "@/config/menu-families";
+import { PageTabs } from "@/components/ui/page-tabs";
+import { MENU_FAMILIES, NAV_GROUPS, NAV_ITEMS, hasPageAddresses, sectionFromQuery, sectionFromView, staffSections, groupedNav as buildGroupedNav, type NavGroupId } from "@/config/role-navigation"; // Consolidated guest profile (GET /api/staff/guests/[id]) — identity,
 import { HavenNotificationPopover } from "@/components/ui/haven-notifications";
 import { HavenNotificationBell, ProfilePopover } from "@/components/ui";
 import { AccountButton } from "@/components/ui/account-button";
@@ -154,6 +156,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   const [cashReportDate, setCashReportDate] = useState<string | undefined>();
   const [forecastView, setForecastView] = useState<ForecastTab>("plan");
   const allowedSections = staffSections(user.role);
+  const families = MENU_FAMILIES[user.role] ?? [];
   const isHousekeeping = user.role === "housekeeping";
   const [selectedSection, setSelectedSection] = useState<Section>(initialSection);
   const pendingTaskScroll = useRef<number | null>(null);
@@ -290,6 +293,8 @@ const required = (message = "This field is required.") => (v: string | number | 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+  const nameOf = (key: Section) => sectionTitle(key, isHousekeeping);
+  const placeOf = (key: Section) => menuPlace(families, key, nameOf);
   const staffCommandItems: CommandItem[] = [
     ...(cmdOpen && user.role === "front_desk" && section === "overview" && allowedSections.includes("reservations")
       ? deskCommands(deskSnapshot.today, dashboard?.recentReservations ?? [], createReservation, openWalkInDialog,
@@ -299,7 +304,7 @@ const required = (message = "This field is required.") => (v: string | number | 
       id: `nav-${n.section}`,
       label: n.label,
       category: (n.section === "ai" || n.section === "insights") ? "Insights & AI" : "Navigation",
-      hint: `Navigate to ${n.label}`,
+      hint: placeOf(n.section) ? `In ${placeOf(n.section)}` : `Navigate to ${n.label}`,
       icon: n.icon,
       onSelect: () => {
         setSection(n.section);
@@ -1137,7 +1142,7 @@ const required = (message = "This field is required.") => (v: string | number | 
   return <div className={`app-shell${user.role === "front_desk" ? " front-desk-shell" : ""}${isHousekeeping ? " housekeeping-shell" : ""}`}>
     {menu && <button className="sidebar-backdrop" onClick={() => setMenu(false)} aria-label="Close navigation" />}
     <AccountSidebar id="staff-navigation" role={user.role} roleLabel={label(user.role)} userId={user.id}
-      groups={groupedNav(visibleNav)} section={section} badges={badges} onSelect={setSection}
+      groups={groupedNav(visibleNav)} families={families} section={section} badges={badges} onSelect={setSection}
       mobile={menu} onClose={() => setMenu(false)} onSearch={() => setCmdOpen(true)}
       detail={section === "insights" && (
         <ForecastLinks role={user.role} view={forecastView} onSelect={setForecastView} />
@@ -1145,10 +1150,10 @@ const required = (message = "This field is required.") => (v: string | number | 
 
       {isHousekeeping && <nav className="hk-mobile-more" aria-label="More Housekeeping options">
         <h2>More</h2>
-        {visibleNav.filter(item => !["overview", "housekeeping_tasks", "rooms", "guest_requests"].includes(item.section)).map(item => {
+        {foldGroups(families, groupedNav(visibleNav)).flatMap(group => group.items).filter(item => !["overview", "housekeeping_tasks", "rooms", "guest_requests"].includes(item.section)).map(item => {
           const Icon = NAV_ICONS[item.section];
           return <a key={item.section} href={`/manager_dashboard?view=${item.section}`}
-            aria-current={section === item.section ? "page" : undefined}
+            aria-current={menuKey(families, section) === item.section ? "page" : undefined}
             onClick={event => openHousekeepingLink(event, item.section)}>
             <Icon size={18} aria-hidden="true" />{item.label}<ChevronRight size={16} aria-hidden="true" />
           </a>;
@@ -1165,7 +1170,7 @@ const required = (message = "This field is required.") => (v: string | number | 
           </span>
         </button>
         <div>
-          <p>{sectionTitle(section, isHousekeeping)}</p>
+          <p>{pageHeading(families, section, nameOf)}</p>
           <HotelDate />
           {isHousekeeping && <span className="hk-mobile-wordmark"><strong>HAVEN</strong><span>Housekeeping workspace</span></span>}
         </div>
@@ -1209,6 +1214,7 @@ const required = (message = "This field is required.") => (v: string | number | 
           </div>
         </div>
       </header>
+      <PageTabs families={families} page={section} nameOf={nameOf} onOpen={setSection} />
       <SessionExpiryGuard expiresAt={sessionExpiresAt} />
       <OperatingDateBanner />
       {historyOpen && <NotificationHistoryModal open onClose={() => setHistoryOpen(false)} density="internal" items={(dashboard?.notifications ?? []).map((notice) => ({ id: String(notice.id), title: notice.title, detail: notice.detail, createdAt: typeof notice.createdAt === "string" ? notice.createdAt : "", readAt: staffReadIds.has(String(notice.id)) ? "read" : null, type: String(notice.section) }))} onOpenItem={(item) => { markStaffRead([item.id]); const target = (dashboard?.notifications ?? []).find((entry) => String(entry.id) === item.id); setHistoryOpen(false); if (target) { if (target.section === "reports") setReportEntry("operational"); setSection(target.section); setMenu(false); } }} onMarkAllRead={(ids) => markStaffRead(ids)} returnFocusRef={staffBellBtn} />}
@@ -1282,7 +1288,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         suspended: !!(detail && !inlineStay || arrival || paymentTarget || booking || roomDetail || guestProfile || scanOpen),
         select: id => void selectDeskStay(id),
       } : undefined}
-      refreshVersion={rackRefreshVersion + todayVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => { void selectDeskStay(null); setBookingOversight(true); } : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
+      refreshVersion={rackRefreshVersion + todayVersion} workspace={section === "room_rack" ? "rooms" : "reservations"} onNavigateRooms={() => { setRackEntry({ view: "board", tab: "all", roomStatus: "available" }); setSection("room_rack"); }} onManageRooms={catalogAuthority ? () => setRoster(true) : undefined} housekeeping={user.role === "front_desk" ? { open: () => setSection("housekeeping_tasks"), tasks: badges.housekeeping_tasks } : undefined} role={user.role} onOpenFolio={id => viewReservation({ id }, "payments")} onCheckIn={id => openArrival({ id })} onViewRoom={(item, actions) => { setRoomDetail(item); setRoomDetailActions(actions ?? []); }} initialView={rackEntry?.view} initialTab={rackEntry?.tab} initialRoomStatus={rackEntry?.roomStatus} onOpenOversight={user.role === "manager" && section === "reservations" ? () => { void selectDeskStay(null); setBookingOversight(true); } : undefined} onNewReservation={operational ? () => void createReservation() : undefined} onWalkIn={operational && section === "reservations" ? openWalkInDialog : undefined} onCheckOut={operational ? item => void viewReservation(item, "checkout") : undefined} onScan={() => setScanOpen(true)} notify={(message, tone) => toastController.push({ title: message, tone: tone ?? "info", duration: 20000 })} /> : section === "approvals" ? <ManagerApprovalView items={items} role={user.role} actorId={user.id} search={search} setSearch={setSearch}
         openSource={(target, term) => {
           if (!allowedSections.includes(target)) return;
           setSearchForSection(target, term ?? "");
@@ -1306,7 +1312,7 @@ const required = (message = "This field is required.") => (v: string | number | 
         ["overview", "Home", Home], ["housekeeping_tasks", "Tasks", ClipboardCheck], ["rooms", "Rooms", BedDouble], ["guest_requests", "Requests", Bell],
       ] as const).map(([target, title, Icon]) => (
         <a key={target} href={target === "overview" ? "/manager_dashboard" : `/manager_dashboard?view=${target}`}
-          aria-current={section === target ? "page" : undefined}
+          aria-current={menuKey(families, section) === target ? "page" : undefined}
           onClick={event => openHousekeepingLink(event, target)}>
           <Icon size={18} aria-hidden="true" /><span>{title}</span>
         </a>
