@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import RoomRosterPanel from "@/components/manager/room-roster-panel";
 import RoomCatalogPanel from "@/components/catalog/room-catalog-panel";
 
@@ -87,4 +87,63 @@ it("lets staff promote a photo without scrambling the rest or submitting the dra
     .toEqual([photos[2], photos[0], photos[1]]);
   expect(screen.getByText("Photo 3 is now the cover.")).toBeTruthy();
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it.each(["manager","owner","admin"] as const)("shows the real Studio rate and limits %s decisions to the right role", async role => {
+  const request = vi.fn().mockResolvedValueOnce(Response.json({ data: [{
+    ...type, base_rate:4050.75, activeRooms:2, physicalRooms:3, room_rate_proposals:[
+      {id:"p", status:"pending", proposed_rate:4200, reason:"New amenities", created_at:"2026-12-26"},
+      {id:"old", status:"rejected", proposed_rate:4600, reason:"Seasonal adjustment", decision_reason:"Too high", created_at:"2026-12-19"},
+    ],
+  }] }));
+  vi.stubGlobal("fetch", request);
+  render(<RoomCatalogPanel role={role}/>);
+  const heading = await screen.findByRole("heading",{ name:type.name });
+  expect(screen.getByText("₱4,050.75")).toBeTruthy();
+  expect(within(heading.closest("article")!).getByText("Published")).toBeTruthy();
+  expect(screen.getByText("Rate pending")).toBeTruthy();
+  expect(screen.queryByText("New amenities")).toBeNull();
+  fireEvent.click(within(heading).getByRole("button"));
+  const detail = within(await screen.findByRole("dialog"));
+  expect(detail.getByText("2 of 3 active")).toBeTruthy();
+  expect(detail.getByText("New amenities")).toBeTruthy();
+  expect(!!detail.queryByRole("button",{name:"Approve rate"})).toBe(role !== "manager");
+  expect(!!detail.queryByRole("button",{name:"Reject"})).toBe(role !== "manager");
+  expect(!!detail.queryByRole("button",{name:"Archive room type"})).toBe(role !== "manager");
+  expect(detail.queryByRole("button",{name:"Propose new rate"})).toBeNull();
+  fireEvent.click(detail.getByText("Rate history"));
+  expect(detail.getByText(/Too high/)).toBeTruthy();
+  if (role !== "manager") {
+    fireEvent.click(detail.getByRole("button",{name:"Archive room type"}));
+    expect(detail.getByText(/the 2 active rooms/)).toBeTruthy();
+    expect(detail.getByText(/Review the pending base rate/)).toBeTruthy();
+  }
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("opens plan details on demand, shows read failures and never writes during recovery", async () => {
+  const request = vi.fn()
+    .mockResolvedValueOnce(Response.json({data:[{...type,room_rate_plans:[{status:"pending"}]}]}))
+    .mockResolvedValueOnce(Response.json({error:"Service unavailable."},{status:503}))
+    .mockResolvedValueOnce(Response.json({data:[]}));
+  vi.stubGlobal("fetch",request);
+  render(<RoomCatalogPanel role="manager"/>);
+  fireEvent.click(await screen.findByRole("button",{name:"Pending"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Plan pending"}));
+  fireEvent.click(await screen.findByRole("button",{name:"Retry"}));
+  await screen.findByRole("button",{name:"Propose rate plan"});
+  expect(request.mock.calls.map(([url])=>url)).toEqual(["/api/catalog/room-types", ...Array(2).fill("/api/catalog/room-types/type1/rate-plans")]);
+  expect(request.mock.calls.every(([,options])=>!options?.method || options.method==="GET")).toBe(true);
+});
+
+it("keeps archived listings out of the working grid and opens them for preview only", async () => {
+  vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(Response.json({data:[{...type,active:false,archived_at:"2026-12-20",archive_reason:"Retired wing"}]})));
+  render(<RoomCatalogPanel role="owner"/>);
+  await screen.findByText("No room types match");
+  fireEvent.click(button("Archived"));
+  fireEvent.click(button(type.name));
+  const detail=within(await screen.findByRole("dialog"));
+  expect(detail.getByText(/Retired wing/)).toBeTruthy();
+  expect(detail.getByRole("button",{name:"Guest preview"})).toBeTruthy();
+  expect(detail.queryByRole("button",{name:/Archive room type|Edit room type|Rate plans/})).toBeNull();
 });

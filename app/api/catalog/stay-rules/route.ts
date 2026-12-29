@@ -6,7 +6,7 @@ import { readAllRows } from "@/lib/read-all-rows";
 import { logServerError, publicJson } from "@/lib/server-errors";
 import { stayRuleProposal } from "@/lib/stay-rules";
 
-const columns = "id,kind,start_date,end_date,days_of_week,room_type_ids,min_nights,status,reason,decision_reason,created_at";
+const columns = "id,kind,start_date,end_date,days_of_week,room_type_ids,min_nights,status,reason,decision_reason,decided_at,created_at";
 
 /** Every stay rule, newest first. */
 export async function GET() {
@@ -15,11 +15,11 @@ export async function GET() {
   try {
     const [data, roomTypes, today] = await Promise.all([
       readAllRows(() => c.client.from("stay_rules").select(columns).order("created_at", { ascending: false })),
-      c.client.from("room_types").select("id,name").is("archived_at", null).order("name"),
+      c.client.from("room_types").select("id,name,active,base_rate,photo_urls").is("archived_at", null).order("name"),
       getBookingTimezone().then(hotelToday),
     ]);
     if (roomTypes.error) throw roomTypes.error;
-    return publicJson({ data, roomTypes: roomTypes.data, today });
+    return publicJson({ data, roomTypes: roomTypes.data.map(({ photo_urls, ...room }) => ({ ...room, cover: photo_urls?.[0] ?? null })), today });
   } catch (error) {
     logServerError("catalog.stay-rules", error);
     return publicJson({ error: "Unable to load stay rules." }, { status: 500 });

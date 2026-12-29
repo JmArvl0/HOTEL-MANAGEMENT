@@ -8,6 +8,9 @@
  * browser's `process.env` shim is `{}` so the validator resolved to demo mode —
  * but it was pure dead weight on every client page.
  */
+export const toCentavos = (pesos: number | string) => Math.round(Number(pesos) * 100);
+export const fromCentavos = (centavos: number) => centavos / 100;
+
 export function formatPeso(value: number | string) {
   return new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(value));
 }

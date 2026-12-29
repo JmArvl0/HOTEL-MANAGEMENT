@@ -1208,6 +1208,12 @@ apart from inventory status. Explain restricted edits before confirmation.
 Show changed fields only in the review. Keep catalog publication, rate review
 and archived states explicit and label illustrative cover photography.
 
+Room Types & Photos uses Studio across Manager, Owner and Admin. Lead each
+card with the cover, publication state, room facts and nightly base rate.
+Show pending pricing separately. Keep the roster, photo order, rate plans,
+guest preview, history and archive checks in the selected room type.
+Keep Breakfast beside Rooms and label estimates clearly.
+
 ### Haven Governance (3G)
 
 Lead with how many accounts can sign in, then what to review first. Every number
@@ -1476,8 +1482,8 @@ Codex session record for verification details.
   a chip with the code, the offer and Remove. The stay summary then adds Room charge and Promo lines above the
   total, and the same two lines follow the booking to review, payment, confirmation, the guest reservation,
   receipts and staff views. A refusal is one plain sentence under the field.
-- **Staff screen:** rows, not a wide table, because each code reads as a sentence. Codes waiting for approval
-  come first. The form ends with that same sentence, updated as the Manager types.
+- **Staff screen:** Brief opens with pending proposals first. Keep the offer, dates and status in the list.
+  The selected detail holds the terms, a sample stay, decision history and permitted actions.
 - Text inside a header button that also has an icon needs its own `<span>`; bare text hides on phones.
 
 ## 25. Stay rules
@@ -1487,8 +1493,9 @@ Codex session record for verification details.
   screen reader hears why. "Full" keeps its own look. After check-in is chosen, "Minimum 3 nights" joins the
   prompt and check-out dates that are too early are dimmed.
 - **Room cards:** the chip says "Date limit", an amber line gives the reason and the main button is Change dates.
-- **Staff:** Promo codes and Stay rules share one menu item with two tabs and one list and form
-  (`approval-panel.tsx`, `approval-form.tsx`). Use these for the next thing a Manager proposes and the Owner approves.
+- **Staff:** Promo codes and Stay rules share Brief and an inline Calendar. Preserve the selected day
+  when switching tabs. Separate booking dates from stay nights and mark restricted arrivals.
+  Open details in a dialog on small screens. Test stay is a preview and creates no booking.
 
 ## 26. Account screens and the Walk transition (2026-12-27)
 
@@ -1519,7 +1526,7 @@ The Owner's picks for seven older pages. Shared parts: `components/ui/staff-focu
 
 - **Reservations (Manager):** the title says how many need attention. Each problem row names the cause, who fixes it and the button.
 - **Haven Today:** one next task in full. Skip moves it to the end until something about it changes.
-- **Promo codes and Stay rules:** each entry is a ticket. The discount is on the stub, uses left are a bar, and waiting items come first.
+- **Promo codes and Stay rules:** reserve the ticket for the selected detail. See sections 24 and 25.
 - **Seven staff pages** (Guest Requests, Guest Management, Transportation, Approvals, Handover, Daily Report, Activity) use `si-large`:
   smallest text 15px, body 16px, controls 48px, no change of layout.
 - **Guest details:** plain questions at the left and a navy booking card at the right (`booking-pass.tsx`) that fills in the name,

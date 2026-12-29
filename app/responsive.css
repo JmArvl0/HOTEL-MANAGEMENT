@@ -131,12 +131,6 @@ a, button, [role="button"]{ overflow-wrap: anywhere; }
     gap: 5px;
     white-space: nowrap;
   }
-  /* Photo-tile reorder arrows live on top of thumbnails — keep them compact
-     pills so a taller row of chips never covers the whole preview. */
-  .app-shell .photo-tile-actions .table-action{
-    min-height: 44px;
-    padding: 5px 10px;
-  }
   .app-shell .reservation-filters button{
     min-height: 44px;
     padding: 8px 14px;
@@ -200,11 +194,6 @@ a, button, [role="button"]{ overflow-wrap: anywhere; }
     min-height: 44px;
     padding: 8px 13px;
     font-size: 12px;
-  }
-  /* Photo-tile reorder arrows stay compact pills (same exception as ≤720px). */
-  .photo-tile-actions .table-action {
-    min-height: 44px;
-    padding: 5px 10px;
   }
   .table-tools input, .table-tools select,
   .reservation-filters select {

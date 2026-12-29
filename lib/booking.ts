@@ -2,7 +2,7 @@ import { validationMessage } from "@/lib/errors";
 import { calendarDate, isCalendarDate, integerInput, phoneInput, localTimePattern } from "@/lib/input-validation";
 import { z } from "zod";
 import { fleetOptionsSchema, validateFleetVehiclePreference } from "@/lib/fleet-pickup-input";
-import { formatPeso } from "@/lib/format";
+import { formatPeso, fromCentavos, toCentavos } from "@/lib/format";
 import { promoCodeInput } from "@/lib/promo-codes";
 import { groupRoomsSchema } from "@/lib/group-booking";
 import { supabase } from "@/lib/supabase";
@@ -208,8 +208,7 @@ export function calculateNights(checkIn: string, checkOut: string) {
   return Math.round((Date.parse(`${checkOut}T00:00:00Z`) - Date.parse(`${checkIn}T00:00:00Z`)) / 86_400_000);
 }
 
-export const toCentavos = (pesos: number | string) => Math.round(Number(pesos) * 100);
-export const fromCentavos = (centavos: number) => centavos / 100;
+export { toCentavos, fromCentavos };
 
 export function calculateReservationDeposit(total: number | string, policy: DepositPolicy) {
   const totalCentavos = Math.max(0, toCentavos(total));

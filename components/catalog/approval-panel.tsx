@@ -1,157 +1,191 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ComponentType, type ReactNode } from "react";
-import { Loader2, Plus, Search, type LucideIcon } from "lucide-react";
-import { useActionDialogs } from "@/components/ui/action-dialogs";
-import { ModalRows, SideTicket } from "@/components/ui/modal-parts";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { CalendarDays, CalendarRange, CalendarX2, List, Loader2, Plus, RefreshCw, Search, Ticket } from "lucide-react";
 import { HavenEmptyState, HavenSearchInput } from "@/components/ui/haven-data-controls";
-import { FocusHeading, FocusTabs, FocusTag, type FocusTone } from "@/components/ui/staff-focus";
+import { HavenSelect } from "@/components/ui/haven-select";
+import { Modal } from "@/components/ui/Modal";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { useInitialLoad } from "@/hooks/use-initial-load";
 import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
-import "./approval-panel.css";
+import { formatPeso } from "@/lib/format";
+import type { Role } from "@/lib/types";
+import { BookingRuleCalendar } from "./booking-rule-calendar";
+import { RuleBrief, RuleDecision, RuleHistory, RuleTag, type Decision, type DetailAction } from "./booking-rule-brief";
+import { describeRule, type Basis, type RuleList, type RuleRow } from "./booking-rule-model";
+import { StayTest } from "./stay-test";
+import "./booking-rule-brief.css";
+import "./booking-rule-calendar.css";
 
-type Action = "approve" | "reject" | "stop";
-type Item = { id: string; status: "pending" | "active" | "rejected" | "retired"; reason: string; decision_reason: string | null };
-export type ApprovalList<T> = { data: T[]; roomTypes: { id: string; name: string }[]; today: string };
-export type ApprovalFormProps = { roomTypes: { id: string; name: string }[]; today: string; onClose: () => void; onCreated: (name: string) => void };
-export type ApprovalConfig<T extends Item> = {
-  /** Also takes POST, `/[id]/review` and `/[id]/retire`. */
-  endpoint: string;
-  title: string; one: string; many: string; icon: LucideIcon;
-  subtitle: { create: string; review: string };
-  empty: { create: string; review: string };
-  messages: Record<Action, string>;
-  describe: (item: T, loaded: ApprovalList<T>) => {
-    heading: string; text: string; state: { label: string; tone: string };
-    /** Tells two items apart in buttons and messages. Defaults to the heading. */
-    name?: string; facts: [label: string, value: ReactNode][];
-    /** The torn-off end of the ticket: what it gives or does, and a few words under it. */
-    stub: [value: string, label: string];
-    /** How much of a limit is used up. */
-    meter?: { used: number; max: number };
-  };
-  /** One line under the title once the list has loaded. Falls back to the subtitle. */
-  total?: (items: T[]) => string | undefined;
-  /** What the decision is about, shown in the approve, reject and stop dialogs. */
-  review?: (item: T, loaded: ApprovalList<T>) => ReactNode;
-  Form: ComponentType<ApprovalFormProps>;
+export type ApprovalFormProps = {
+  roomTypes: RuleList["roomTypes"]; today: string; initialDate?: string; initialField?: "book" | "stay";
+  onClose: () => void; onCreated: (name: string) => void;
+};
+export type ApprovalPanelProps = {
+  role: Role;
+  navigation?: { tabs: ReactNode; calendar: boolean; setCalendar: (show: boolean) => void; day: string; setDay: (date: string) => void };
 };
 
-const FILTERS = [["all", "All"], ["pending", "Waiting"], ["active", "Active"], ["closed", "Ended"]] as const;
-type Filter = (typeof FILTERS)[number][0];
-const TONES: Record<Exclude<Filter, "all">, FocusTone> = { pending: "warning", active: "ok", closed: "plain" };
-const DECIDED = { pending: "Reason", active: "Approved", rejected: "Rejected", retired: "Stopped" };
-const ACTIONS = { approve: ["Approve", "approved"], reject: ["Reject", "rejected"], stop: ["Stop", "stopped"] } as const;
-const reasonCheck = (value: string) => value.trim().length < 3 ? "Enter a reason (at least 3 characters)." : null;
+const FILTERS = [
+  { value: "all", label: "All statuses" }, { value: "pending", label: "Pending" }, { value: "active", label: "Active" },
+  { value: "scheduled", label: "Scheduled" }, { value: "ended", label: "Ended" },
+];
+const DONE = { approve: "approved", reject: "rejected", stop: "stopped" };
 
-/** Shared screen for things a Manager creates, Owner or Admin approves, and any of them can stop. */
-export function ApprovalPanel<T extends Item>({ config, canCreate, canReview }: { config: ApprovalConfig<T>; canCreate: boolean; canReview: boolean }) {
-  const { endpoint, one, many, icon: Icon, describe, Form } = config;
-  const dialogs = useActionDialogs();
-  const toasts = useToasts();
-  const [loaded, setLoaded] = useState<ApprovalList<T> | null>(null);
+function BriefRow({ row, selected, onClick }: { row: RuleRow; selected: boolean; onClick: () => void }) {
+  const Icon = "code" in row.item ? Ticket : row.item.kind === "min_stay" ? CalendarRange : CalendarX2;
+  return <li>
+    <button type="button" className="br-entry" aria-pressed={selected} onClick={onClick}>
+      <span className="br-square"><Icon size={18} aria-hidden="true" /></span>
+      <span className="br-name"><strong>{row.heading}</strong><small>{row.offer ? "Book " : "Arrive "}{row.period}</small></span>
+      <span className="br-offer">{row.offer && <b>{row.offer}</b>}<RuleTag row={row} /></span>
+    </button>
+  </li>;
+}
+
+type Props = Pick<ApprovalPanelProps, "navigation"> & {
+  kind: "promo" | "stay"; Form: ComponentType<ApprovalFormProps>; canCreate: boolean; canReview: boolean;
+};
+
+export function ApprovalPanel({ kind, navigation, Form, canCreate, canReview }: Props) {
+  const promo = kind === "promo";
+  const endpoint = promo ? "/api/catalog/promo-codes" : "/api/catalog/stay-rules";
+  const one = promo ? "promo code" : "stay rule";
+  const many = one + "s";
+  const title = promo ? "Promo codes" : "Stay rules";
+  const [calendarFallback, setCalendarFallback] = useState(false);
+  const [dayFallback, setDayFallback] = useState("");
+  const { calendar, setCalendar, day, setDay } = navigation ?? {
+    calendar: calendarFallback, setCalendar: setCalendarFallback, day: dayFallback, setDay: setDayFallback,
+  };
+  const [basis, setBasis] = useState<Basis>("booking");
+  const [loaded, setLoaded] = useState<RuleList | null>(null);
+  const [reading, setReading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState("all");
+  const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
-  const [busyId, setBusyId] = useState("");
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const [task, setTask] = useState<{ row: RuleRow; action: DetailAction } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const toasts = useToasts();
+
+  useEffect(() => {
+    if (!root.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => setCompact(entry.contentRect.width < 840));
+    observer.observe(root.current);
+    return () => observer.disconnect();
+  }, []);
 
   const load = useCallback(async (signal?: AbortSignal) => {
+    setReading(true);
     try {
       const response = await fetchPublic(endpoint, { cache: "no-store", signal });
       const body = await readResponse(response);
       if (signal?.aborted) return;
-      if (!response.ok) { setError(userMessage(body.error, `Unable to load ${many}.`)); return; }
-      setLoaded(body as ApprovalList<T>);
+      if (!response.ok || !Array.isArray(body.data) || !Array.isArray(body.roomTypes) || !body.today) {
+        setError(userMessage(body.error, `Unable to load ${many}.`)); return;
+      }
+      setLoaded(body as RuleList);
       setError("");
     } catch { if (!signal?.aborted) setError(`Unable to load ${many}.`); }
+    finally { if (!signal?.aborted) setReading(false); }
   }, [endpoint, many]);
   useInitialLoad(load);
 
-  const rows = useMemo(() => (loaded?.data ?? []).map(item => {
-    const shown = describe(item, loaded!);
-    const group: Exclude<Filter, "all"> = item.status === "pending" ? "pending" : shown.state.tone === "active" ? "active" : "closed";
-    return { item, group, ...shown, name: shown.name ?? shown.heading };
-    // Items that need a decision come first. Array.sort keeps the newest-first order within each group.
-  }).sort((a, b) => Number(b.group === "pending") - Number(a.group === "pending")), [describe, loaded]);
+  const rows = useMemo(() => loaded ? loaded.data.map(item => describeRule(item, loaded))
+    .sort((a, b) => Number(b.group === "pending") - Number(a.group === "pending")) : [], [loaded]);
+  const totalSaved = useMemo(() => rows.reduce((sum, { item }) => sum + ("code" in item ? Number(item.discount_given || 0) : 0), 0), [rows]);
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return rows.filter(row => (filter === "all" || row.group === filter) && (!term || `${row.heading} ${row.text} ${row.item.reason}`.toLowerCase().includes(term)));
+    return rows.filter(row => (filter === "all" || row.group === filter) && row.search.includes(term));
   }, [rows, search, filter]);
-  const page = useTablePagination(visible);
+  const page = useTablePagination(visible, 8);
+  const current = page.rows.find(row => row.item.id === selected) ?? page.rows[0];
+  const detail = detailId ? rows.find(row => row.item.id === detailId) : undefined;
+  const disabled = !!error || reading || saving;
+  const date = day || loaded?.today || "";
+  function resetList() { setSearch(""); setFilter("all"); page.setPage(1); setSelected(""); }
 
-  async function decide(item: T, name: string, action: Action) {
-    const [verb, done] = ACTIONS[action];
-    const reason = await dialogs.askPrompt({
-      title: `${verb} ${name}?`, message: config.messages[action], label: "Your reason", required: true, validation: reasonCheck,
-      submitText: verb, variant: action === "approve" ? "default" : "danger",
-      aside: value => <><h3>What the Manager will see</h3><SideTicket to={name} level={done[0].toUpperCase() + done.slice(1)} tone={action === "approve" ? "ok" : "bad"} text={value} empty="Your reason shows here" /></>,
-      summary: <>
-        {config.review ? config.review(item, loaded!) : <p>{describe(item, loaded!).text}</p>}
-        <ModalRows rows={[["Manager's reason", item.reason]]} />
-      </>,
-    });
-    if (!reason?.trim()) return;
-    setBusyId(item.id);
+  async function decide(row: RuleRow, action: Decision, reason: string) {
+    if (disabled || (action === "approve" && row.lapsed)) return;
+    const { item, name } = row;
+    setSaving(true);
     try {
       const response = await fetchPublic(`${endpoint}/${item.id}/${action === "stop" ? "retire" : "review"}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action === "stop" ? { reason: reason.trim() } : { decision: action, reason: reason.trim() }),
+        body: JSON.stringify(action === "stop" ? { reason } : { decision: action, reason }),
       });
       const body = await readResponse(response);
+      const done = action === "stop" && item.status === "pending" ? "withdrawn" : DONE[action];
       if (response.ok) toasts.push({ title: `${name} ${done}.`, tone: "success" });
       else toasts.push({ title: userMessage(body.error, `Unable to review the ${one}.`), tone: "error", duration: 0 });
-      await load();
-    } catch { toasts.push({ title: `Unable to review the ${one}.`, tone: "error", duration: 0 }); }
-    finally { setBusyId(""); }
+    } catch { toasts.push({ title: `Unable to confirm the ${one} decision. Check its status before trying again.`, tone: "error", duration: 0 }); }
+    finally { setTask(null); setDetailId(null); await load(); setSaving(false); }
   }
 
-  const waiting = rows.filter(row => row.group === "pending").length;
-  const title = !loaded ? config.title : !waiting ? `No ${one} is waiting` : `${waiting} ${waiting === 1 ? `${one} waits` : `${many} wait`} for approval`;
-  const total = loaded && config.total?.(loaded.data);
+  const brief = (row: RuleRow) => loaded && <RuleBrief key={row.item.id} row={row} list={loaded}
+    canCreate={canCreate} canReview={canReview} disabled={disabled} open={action => setTask({ action, row })} />;
 
-  return <div className="si-workspace si-large">
-    <FocusHeading title={title} text={total || (canReview ? config.subtitle.review : config.subtitle.create)}>
-      {canCreate && loaded && <button type="button" className="si-button primary" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" />New {one}</button>}
-    </FocusHeading>
-    <div className="ticket-tools">
-      <HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} label={`Search ${many}`} placeholder={`Search ${many}`} />
-      <FocusTabs label="Status" value={filter} onChange={value => { setFilter(value); page.setPage(1); }}
-        options={FILTERS.map(([value, label]) => ({ value, label, count: !loaded ? undefined : value === "all" ? rows.length : rows.filter(row => row.group === value).length }))} />
-    </div>
-    {error && !loaded ? <HavenEmptyState icon={<Icon />} title={`${config.title} unavailable`} body={error}
-      action={<button type="button" className="btn btn-soft" onClick={() => void load()}>Try again</button>} />
-    : !loaded ? <div className="empty" role="status"><Loader2 className="spin" aria-hidden="true" /><h3>Loading {many}…</h3></div>
-    : !visible.length ? <HavenEmptyState icon={rows.length ? <Search /> : <Icon />} title={rows.length ? `No ${many} match` : `No ${many} yet`}
-      body={rows.length ? "Try another search or filter." : canCreate ? config.empty.create : config.empty.review} />
-    : <>
-      <ul className="ticket-list">
-        {page.rows.map(({ item, group, heading, name, state, text, facts, stub, meter }) => <li key={item.id} className="ticket" data-group={group} aria-busy={busyId === item.id || undefined}>
-          <div className="ticket-stub"><b>{stub[0]}</b><span>{stub[1]}</span></div>
-          <div className="ticket-main">
-            <h3>{heading} <FocusTag tone={TONES[group]}>{state.label}</FocusTag></h3>
-            <p>{text}</p>
-            {meter && <div className="ticket-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, meter.used / meter.max * 100)}%` }} data-low={meter.used / meter.max >= .8 || undefined} /></div>}
-            <dl>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-            <p>{item.decision_reason ? `${DECIDED[item.status]}: ${item.decision_reason}` : `Reason: ${item.reason}`}</p>
-          </div>
-          <div className="ticket-actions">
-            {item.status === "pending" && canReview && <>
-              <button type="button" className="si-button primary" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "approve")}>Approve{" "}<span className="sr-only">{name}</span></button>
-              <button type="button" className="si-button danger" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "reject")}>Reject{" "}<span className="sr-only">{name}</span></button>
-            </>}
-            {(item.status === "active" || item.status === "pending" && canCreate) && <button type="button" className="si-button danger" disabled={Boolean(busyId)} onClick={() => void decide(item, name, "stop")}>Stop{" "}<span className="sr-only">{name}</span></button>}
-          </div>
-        </li>)}
-      </ul>
-      {page.pageCount > 1 && <TablePagination {...page} onPageChange={page.setPage} noun={many} allTotal={rows.length} />}
-    </>}
-    {creating && loaded && <Form roomTypes={loaded.roomTypes} today={loaded.today} onClose={() => setCreating(false)}
-      onCreated={name => { setCreating(false); toasts.push({ title: `${name} sent for approval.`, tone: "success" }); void load(); }} />}
-    {dialogs.view}
+  return <div className="br-workspace" ref={root}>
+    <header className="br-top">
+      <h1>{navigation ? "Promos & stay rules" : title}</h1>
+      {navigation?.tabs}
+      <div className="br-switch" role="group" aria-label="View">
+        <button type="button" aria-pressed={!calendar} onClick={() => setCalendar(false)}><List size={16} aria-hidden="true" />Brief</button>
+        <button type="button" aria-pressed={calendar} onClick={() => setCalendar(true)}><CalendarDays size={16} aria-hidden="true" />Calendar</button>
+      </div>
+      <button type="button" className="br-button br-icon" aria-label={"Refresh " + many} title="Refresh" disabled={reading || saving} onClick={() => void load()}>
+        <RefreshCw size={17} className={reading ? "spin" : ""} aria-hidden="true" />
+      </button>
+      {canCreate && loaded && <button type="button" className="br-button br-primary" disabled={disabled} onClick={() => setCreating(true)}>
+        <Plus size={17} aria-hidden="true" />New {one}
+      </button>}
+    </header>
+
+    {error && <div className="br-error br-line" role="alert">
+      <span>{error}{loaded && " Showing the previous list. Refresh before making changes."}</span>
+      <button type="button" className="br-button" disabled={reading} onClick={() => void load()}>Try again</button>
+    </div>}
+    {!loaded ? !error && <div className="br-loading" role="status"><Loader2 size={20} className="spin" aria-hidden="true" />Loading {many}…</div>
+    : calendar ? <BookingRuleCalendar rows={rows} day={date} today={loaded.today} promo={promo} basis={basis} choose={setDay}
+      setBasis={setBasis} open={row => setDetailId(row.item.id)} all={() => { resetList(); setCalendar(false); }} />
+    : <div className="br-split" data-compact={compact || !current || undefined}>
+      <section className="br-card br-queue" aria-label={title}>
+        <div className="br-filters">
+          <HavenSearchInput value={search} onValueChange={value => { setSearch(value); page.setPage(1); }} debounceMs={120}
+            label={"Search " + many} placeholder="Search" />
+          <HavenSelect ariaLabel="Status" value={filter} options={FILTERS} onChange={value => { setFilter(value); page.setPage(1); }} />
+        </div>
+        {current ? <ul>
+          {page.rows.map(row => <BriefRow key={row.item.id} row={row} selected={!compact && current.item.id === row.item.id}
+            onClick={() => { setSelected(row.item.id); if (compact) setDetailId(row.item.id); }} />)}
+        </ul> : <HavenEmptyState icon={rows.length ? <Search /> : promo ? <Ticket /> : <CalendarRange />}
+          title={rows.length ? "No matches" : `No ${many} yet`} body={rows.length ? "Try another search or filter." : canCreate
+            ? "New proposals go to the Owner or Admin for approval." : "Manager proposals appear here."}
+          action={rows.length ? <button type="button" className="br-button" onClick={resetList}>Clear filters</button> : undefined} />}
+        {page.pageCount > 1 && <TablePagination {...page} onPageChange={page.setPage} noun={many} allTotal={rows.length} />}
+        {totalSaved > 0 && <div className="br-total">Saved across all codes <b>{formatPeso(totalSaved)}</b></div>}
+      </section>
+      {!compact && current && <div className="br-card br-selected">{brief(current)}</div>}
+    </div>}
+
+    {creating && loaded && <Form roomTypes={loaded.roomTypes} today={loaded.today}
+      initialDate={calendar && date >= loaded.today ? date : undefined} initialField={basis === "booking" ? "book" : "stay"}
+      onClose={() => setCreating(false)} onCreated={name => {
+        setCreating(false); resetList(); setCalendar(false);
+        toasts.push({ title: `${name} sent for approval.`, tone: "success" }); void load();
+      }} />}
+    {detail && !task && <Modal isOpen title={promo ? "Promo details" : "Stay rule details"} onClose={() => setDetailId(null)}>{brief(detail)}</Modal>}
+    {task && loaded && (task.action === "history" ? <RuleHistory row={task.row} close={() => setTask(null)} />
+      : task.action === "test" ? <StayTest item={task.row.item} items={loaded.data} rooms={loaded.roomTypes} today={loaded.today} onClose={() => setTask(null)} />
+      : <RuleDecision row={task.row} action={task.action} saving={saving} close={() => setTask(null)}
+        onSubmit={reason => void decide(task.row, task.action as Decision, reason)} />)}
     <ToastStack controller={toasts} />
   </div>;
 }

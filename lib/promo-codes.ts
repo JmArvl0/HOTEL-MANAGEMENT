@@ -17,7 +17,7 @@ export type PromoTerms = {
 };
 export type PromoCode = PromoTerms & {
   id: string; code: string; status: PromoCodeStatus; reason: string; decision_reason: string | null;
-  created_at: string; uses: number; discount_given: number;
+  created_at: string; decided_at?: string | null; uses: number; discount_given: number;
 };
 /** What the guest screen knows about a code the server accepted. */
 export type AppliedPromo = { code: string; offer: string; discount: number;

@@ -1,0 +1,63 @@
+.approval-form, .approval-form section[data-review] {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; align-content: start;
+  color: var(--modal-ink, inherit); font-size: 14px; line-height: 1.5;
+}
+.approval-form-grid, .approval-choices, .approval-form-rooms {
+  display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start;
+}
+.approval-form .form-field-wrapper, .approval-form-group {
+  display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0;
+}
+.approval-form-group legend { margin: 0 0 8px; padding: 0; }
+.haven-modal-portal .modal-content .approval-form :is(legend,.form-field-wrapper,.form-label) {
+  color: var(--modal-ink); font-size: 13px; font-weight: 600; line-height: 1.45; margin: 0;
+}
+.haven-modal-portal .modal-content .approval-form :is(.form-input, .haven-select-trigger) {
+  width: 100%; max-width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px;
+  font-size: 14px; font-weight: 450; border-radius: 9px;
+}
+.approval-form .haven-select { width: 100%; min-width: 0; }
+.approval-form-rooms { gap: 0 14px; margin-top: 4px; }
+.approval-form .checkbox-option, .approval-choices label {
+  display: flex; gap: 9px; align-items: center; min-height: 42px; font-size: 14px;
+  overflow-wrap: anywhere; cursor: pointer;
+}
+.approval-choices { gap: 8px; }
+.approval-choices label {
+  padding: 9px 12px; border: 1px solid var(--modal-line); border-radius: 10px;
+}
+.approval-choices input, .approval-form .checkbox-option input {
+  width: 17px; height: 17px; flex: none; margin: 0; accent-color: var(--modal-info);
+}
+.approval-form .approval-form-summary, .approval-offer {
+  padding: 13px 15px; margin: 0; display: grid; gap: 4px; font-size: 14px;
+  background: var(--modal-info-soft); color: var(--modal-info); border-radius: 10px; overflow-wrap: anywhere;
+}
+.approval-form .approval-form-summary.sr-only { padding: 0; }
+.approval-form .approval-reason p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.approval-form small { color: var(--modal-muted); font-size: 13px; }
+.approval-form small.form-field-error { color: var(--modal-bad); }
+.approval-limits summary {
+  cursor: pointer; font-size: 14px; font-weight: 550; color: var(--modal-info); padding: 6px 0;
+}
+.approval-limits[open] summary { margin-bottom: 8px; }
+.approval-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 5px; }
+.approval-days button {
+  min-width: 0; min-height: 43px; text-align: center; padding: 0; color: var(--modal-muted); background: var(--modal-paper);
+  border: 1px solid var(--modal-line); border-radius: 8px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.approval-choices label:has(input:checked), .approval-days button[aria-pressed="true"] {
+  color: var(--modal-info); background: var(--modal-info-soft); border-color: var(--modal-info); font-weight: 620;
+}
+.approval-form :is(button,input,summary,select):focus-visible, .approval-form [data-review]:focus-visible {
+  outline: 2px solid var(--modal-info); outline-offset: 2px;
+}
+.haven-modal-portal .approval-form-actions .btn { min-height: 44px; }
+@media (max-width: 640px) {
+  .haven-modal-portal .modal-content .approval-form :is(.form-input, .haven-select-trigger) { font-size: 16px; }
+  .approval-form-grid, .approval-form-rooms { grid-template-columns: minmax(0,1fr); }
+  .approval-days { gap: 3px; }
+  .approval-days button { font-size: 12px; }
+  .approval-choices label { padding: 9px; }
+}
+@media (max-width: 380px) { .approval-choices { grid-template-columns: minmax(0,1fr); } }

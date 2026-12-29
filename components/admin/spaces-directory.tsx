@@ -21,7 +21,7 @@ export function RoomsView<T extends Space>({ rows, configure, add, refresh, open
 }) {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
-  const [type, setType] = useState(() => rows.some(room => room.type === initialType) ? initialType ?? "" : "");
+  const [type, setType] = useState(initialType ?? "");
   const [wing, setWing] = useState("");
   const [floor, setFloor] = useState("");
   const { types, wings, floors, inactive } = useMemo(() => ({
@@ -64,32 +64,35 @@ export function RoomsView<T extends Space>({ rows, configure, add, refresh, open
       { label:"Floors", icon:Layers, value:floors.length, hint:"With rooms on record", tone:"today" },
     ]}/></>}
     <div className="si-box hs-tools">
-      <HavenSearchInput value={search} onValueChange={setSearch} label="Search rooms" placeholder="Room, type, wing or designation"/>
+      <HavenSearchInput value={search} onValueChange={setSearch} label="Search rooms" placeholder="Find a room"/>
       <HavenSelect ariaLabel="Filter by floor" value={floor} onChange={setFloor} options={options("All floors",floors)}/>
-      <HavenSelect ariaLabel="Filter by room type" value={type} onChange={setType} options={options("All types",types)}/>
+      <HavenSelect ariaLabel="Filter by room type" value={type} onChange={setType} options={options("All types",type && !types.includes(type) ? [type,...types] : types)}/>
       <HavenSelect ariaLabel="Filter by wing" value={wing} onChange={setWing} options={options("All wings",wings)}/>
       <HavenSelect ariaLabel="Filter by administrative status" value={status} onChange={setStatus} options={[
-        {value:"",label:"All statuses"}, {value:"active",label:"Administratively active"}, {value:"inactive",label:"Administratively inactive"},
+        {value:"",label:"All statuses"}, {value:"active",label:"Active"}, {value:"inactive",label:"Inactive"},
       ]}/>
     </div>
     <div className="si-heading">
-      <span role="status">Showing {total} of {rows.length} {rows.length === 1 ? "room" : "rooms"}</span>
+      <span role="status">{embedded
+        ? `${total} ${total === 1 ? "room" : "rooms"}`
+        : `Showing ${total} of ${rows.length} ${rows.length === 1 ? "room" : "rooms"}`}</span>
       {search || floor || status || type || wing ? <button className="si-button" onClick={clear}>Clear filters</button> :
         <small>Occupancy and housekeeping are read-only.</small>}
     </div>
     {!rows.length ? <p>{add ? "No rooms on record. Add a physical room to begin." : "Create a room type before adding a room."}</p>
-     : !total && <h2>No rooms match these filters</h2>}
+     : !total && <h2>{type && !types.includes(type) ? "No rooms assigned to " + label(type) : "No rooms match these filters"}</h2>}
     {grouped.map(({level,list}) => <section className="hs-floor" key={level} aria-label={"Floor " + level}>
-      <div className="si-heading"><h2>Floor {level}</h2><small>{list.length} {list.length === 1 ? "room" : "rooms"}</small></div>
+      <div className="si-heading"><h2>Floor {level}</h2></div>
       <div className="hs-rooms">{list.map(room => <article key={room.id} className="si-box hs-room" aria-label={"Room " + room.number}>
         <div className="si-heading"><strong>{String(room.number)}</strong>
           <span data-active={!!room.administratively_active}>{room.administratively_active ? "Active" : "Inactive"}</span></div>
-        {roomInfo ? roomInfo(room) : <b>{label(room.type)}</b>}
+        <div className="hs-identity">{roomInfo ? roomInfo(room) : <b>{label(room.type)}</b>}
         {!!room.wing && <small>{label(room.wing)} wing</small>}
         {!!room.administrative_designation && <small>{label(room.administrative_designation)}</small>}
         {!roomInfo && room.deactivation_reason && <small>Retired · {room.deactivation_reason}</small>}
+        </div>
         <dl><dt>Room status</dt><dd>{label(room.status)}</dd><dt>Housekeeping</dt><dd>{label(room.housekeeping)}</dd></dl>
-        <footer>{protectedRoom(room) && <small><LockKeyhole size={14}/>Stay or hold · restricted edits</small>}
+        <footer>{protectedRoom(room) && <small><LockKeyhole size={14}/>Stay or hold limits edits</small>}
           <button className="si-button" aria-label={"Configure room " + room.number} onClick={() => configure(room)}>Configure</button></footer>
       </article>)}</div>
     </section>)}

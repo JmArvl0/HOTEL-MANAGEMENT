@@ -623,8 +623,13 @@ with their desired rate filed as a pending proposal; a room type cannot be activ
 proposal is pending (`RATE_APPROVAL_PENDING`) or its rate is 0 (`ROOM_TYPE_RATE_REQUIRED`); and
 Manager edits that change the rate are refused (`RATE_CHANGE_APPROVAL_REQUIRED`). Room types are
 never hard-deleted — `rooms.type`/`reservations.room_type` reference the name loosely as text, so
-deactivation is the only retirement path. Front Desk and Housekeeping have no catalog access at
-all (guardCatalog + nav gating).
+deactivation and guarded archival preserve the record (see Room configuration below).
+Front Desk and Housekeeping have no catalog access at all (guardCatalog + nav gating).
+
+Manager, Owner and Admin share Studio for Room Types & Photos. The catalog
+includes pending plan status alongside rate proposals. Open a type for its
+photos, room roster, history and guest preview. Full plan details and dated
+price estimates load on demand. Breakfast offers share the same workspace.
 
 **Rate plans** (migration `20260929010000`) — dated per-night price overlays on `base_rate`
 (weekday/weekend, seasonal, holiday/peak periods). `room_rate_plans`
@@ -704,8 +709,12 @@ optionally only some weekdays or room types. Governance matches promo codes: Man
 - **Not checked:** in-house extensions and staff bookings. The staff booking dialog warns and lets staff continue.
 - **Before the migration:** a missing table means no rules, so guest pages work. The staff list says
   "Unable to load stay rules." `getActiveStayRules` never throws.
-- Screens: Promos & Stay Rules (`booking-rules-panel.tsx`), on the shared `approval-panel.tsx` and
-  `approval-form.tsx`. DB test: `scripts/stay-rules-db-test.mjs`.
+- Manager, Owner and Admin share Promos & Stay Rules (`booking-rules-panel.tsx`).
+  Brief and Calendar use the hotel date from the catalog response. Calendar
+  distinguishes booking days, stay nights and arrival restrictions. Test stay
+  checks dated rates and online terms locally. It can preview a pending proposal.
+  It cannot confirm availability, reserve inventory or change usage counts.
+  DB test: `scripts/stay-rules-db-test.mjs`.
 
 **Several rooms in one booking** (plan Task 28, migration `20261223020000_multi_room_booking`). One reservation per room stays the rule, so check-in,
 room moves, folio, checkout, night audit and refunds are unchanged. `booking_groups` (reference `HVG-...`) links them, with

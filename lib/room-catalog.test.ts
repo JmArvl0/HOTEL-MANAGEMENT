@@ -41,7 +41,7 @@ describe("room-type badge colors", () => {
   });
   it("shows the color read-only to a Manager editing an active type", () => {
     expect(panel).toContain("editing && canPropose && editing.active");
-    expect(panel).toContain("only Owner/Admin can change the badge color of an active room type");
+    expect(panel).toContain("Only an Owner or Admin can change this color.");
   });
   it("sends the color on every write path — the full-state PATCHes must not clear it", () => {
     expect(roomTypesRoute).toContain("const badgeColorKey = z.enum(ROOM_TYPE_COLORS)");
@@ -97,14 +97,11 @@ describe("room-type badge colors", () => {
   });
 });
 
-describe("room-type catalog card hybrid", () => {
-  it("renders each type as a card with cover, rate, room count, and published state", () => {
-    expect(panel).toContain("catalog-card-media");
-    expect(panel).toContain("roomPrimary(item.photo_urls, item.name)");
-    expect(panel).toContain("{peso(item.base_rate)}");
-    expect(panel).toContain('["In service", preview.activeRooms ?? 0]');
-    expect(panel).toContain('item.active ? "Published" : "Unpublished"');
-    expect(panel).not.toContain("<table");
+describe("room-type Studio", () => {
+  it("loads pending plan status with the catalog without loading a full schedule per card", () => {
+    expect(roomTypesRoute).toContain("room_rate_plans(status)");
+    expect(roomTypesRoute).toContain('.eq("room_rate_plans.status", "pending")');
+    expect(roomTypesRoute).not.toContain("room_rate_plans!inner");
   });
   it("explains why an unpublished type is not public, mirroring the server gates", () => {
     expect(panel).toContain("Rate approval pending");
@@ -127,8 +124,8 @@ describe("room-type catalog card hybrid", () => {
 
 describe("photo manager modal", () => {
   it("marks the first photo as cover and offers explicit set-as-cover", () => {
-    expect(panel).toContain('className="photo-tile"');
-    expect(panel).toContain("photo-cover-tag");
+    expect(panel).toContain('className="rst-thumb"');
+    expect(panel).toContain('index === 0 ? <span><Star size={14}/>Cover</span>');
     expect(panel).toContain('aria-label="Set as cover"');
     expect(panel).toContain("movePhoto(index, 0)");
   });
@@ -151,7 +148,7 @@ describe("creation requires a photo", () => {
     expect(panel).toContain("createPhotos.length === 0");
     expect(panel).toContain("photoUrls: createPhotos");
     // Create is blocked while an upload is in flight (no half-attached photos).
-    expect(panel).toContain("disabled={busy || (!editing && uploading)}");
+    expect(panel).toMatch(/form="studio-listing"\s+disabled=\{busy \|\| uploading \|\|/);
     // The old passive "add photos later" note is gone.
     expect(panel).not.toContain("Add photos after creating the type");
   });
@@ -176,8 +173,8 @@ describe("guest-view preview", () => {
     expect(panel).toContain("previewRoom(preview)");
   });
   it("flags unpublished types as drafts and never offers booking from preview", () => {
-    expect(panel).toContain("DRAFT — not visible to guests");
-    expect(panel).toContain("rd-draft-banner");
+    expect(panel).toContain("Unpublished · hidden from guests");
+    expect(panel).toContain("Unpublished · rate approval pending");
     expect(panel).not.toContain("Book this room");
   });
 });

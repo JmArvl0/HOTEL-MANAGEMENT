@@ -756,65 +756,7 @@ html{scroll-padding-top:86px}
 @keyframes spin{to{transform: rotate(360deg)}}
 .muted{color: var(--muted, #5b6472); font-size: 12px}
 .form-row{display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px}
-.catalog-thumb{width: 56px; height: 42px; object-fit: cover; border-radius: 6px; display:block}
-.catalog-thumb.empty{border: 1px dashed var(--line, #d1d5db); display:flex; align-items:center; justify-content:center; color:#93a0b4}
-.photo-manager{display:flex; flex-wrap:wrap; gap:8px; margin: 8px 0}
-.photo-tile{position:relative; width:96px; height:72px; border-radius:8px; overflow:hidden; border:1px solid var(--line, #d1d5db)}
-.photo-tile img{width:100%; height:100%; object-fit:cover; display:block}
-.photo-tile-actions{position:absolute; inset:auto 0 0 0; display:flex; gap:2px; justify-content:center; padding:3px; background:linear-gradient(transparent, rgba(0,0,0,.55))}
-.photo-tile-actions .table-action{background:rgba(255,255,255,.92); color:#111827; border-radius:4px; padding:1px 5px; font-size:12px; line-height:1.4}
-.photo-tile-actions .table-action:hover{background:#fff}
-.photo-tools{display:flex; gap:8px; flex-wrap:wrap}
-.photo-drop{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; width:100%; min-height:96px; padding:14px; border:1px dashed var(--line, #d1d5db); border-radius:12px; background:transparent; color:var(--muted, #5b6472); font:inherit; cursor:pointer}
-.photo-drop span{font-size:13px; color:var(--ink, #111827)}
-.photo-drop small{font-size:12px}
-.photo-drop:hover, .photo-drop.dragover{border-color:var(--ink, #111827); background:rgba(17,24,39,.04)}
-.photo-drop:focus-visible{outline:2px solid var(--info, #3b82f6); outline-offset:2px}
-.photo-drop:disabled{cursor:default; opacity:.6}
 .checkbox-option + .form-field-wrapper{margin-top:4px}
-
-/* Room-type catalog cards — card/list hybrid replacing the CRUD table */
-.catalog-cards{display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:16px; padding:16px}
-.catalog-card{display:flex; flex-direction:column; border:1px solid var(--line, #d1d5db); border-radius:12px; overflow:hidden; background:var(--paper, #fff)}
-.catalog-card-media{position:relative; aspect-ratio:16/9; background:linear-gradient(135deg, #3b82f6, #111827)}
-.catalog-card-media img{width:100%; height:100%; object-fit:cover; display:block}
-.catalog-card-media .badge{position:absolute; z-index:3; top:12px; left:12px; display:inline-flex; align-items:center; gap:7px; padding:6px 13px; border-radius:999px; font-size:12px; font-weight:750; line-height:1.2; letter-spacing:.02em; backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); pointer-events:none; transition:transform .2s ease,box-shadow .2s ease}
-.catalog-card-media .badge::before{content:""; display:inline-block; width:7px; height:7px; border-radius:50%; flex-shrink:0}
-.catalog-card-media .badge.active{background:rgba(255,255,255,.96); color:#047857; border:1.5px solid rgba(16,185,129,.45); box-shadow:0 4px 14px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.1)}
-.catalog-card-media .badge.active::before{background:#10b981; box-shadow:0 0 0 2px rgba(16,185,129,.35); animation:havenChipPulse 2.4s ease-in-out infinite}
-.catalog-card-media .badge.inactive{background:rgba(255,255,255,.96); color:#b45309; border:1.5px solid rgba(245,158,11,.55); box-shadow:0 4px 14px rgba(0,0,0,.18),0 1px 3px rgba(0,0,0,.1)}
-.catalog-card-media .badge.inactive::before{background:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.35)}
-.app-shell .catalog-card-media .badge.active{background:rgba(15,20,27,.92); color:#6ee7b7; border-color:rgba(16,185,129,.5); box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 12px rgba(16,185,129,.15)}
-.app-shell .catalog-card-media .badge.inactive{background:rgba(15,20,27,.92); color:#fcd34d; border-color:rgba(245,158,11,.6); box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 12px rgba(245,158,11,.2)}
-.theme-light .app-shell .catalog-card-media .badge.active{background:rgba(255,255,255,.96); color:#047857; border-color:rgba(16,185,129,.5); box-shadow:0 4px 14px rgba(0,0,0,.14)}
-.theme-light .app-shell .catalog-card-media .badge.inactive{background:rgba(255,255,255,.96); color:#b45309; border-color:rgba(245,158,11,.55)}
-.catalog-card:is(:hover,:focus-within) .catalog-card-media .badge{transform:translateY(-1px) scale(1.03)}
-.catalog-card-empty{width:100%; height:100%; display:grid; place-items:center; color:rgba(255,255,255,.75)}
-.catalog-card-body{display:flex; flex-direction:column; gap:8px; padding:14px; flex:1}
-.catalog-card-body h3{margin:0; font-size:15px}
-.catalog-card-desc{margin:0; color:var(--muted, #5b6472); font-size:13px; line-height:1.5}
-.catalog-card-facts{list-style:none; display:flex; flex-wrap:wrap; gap:6px; margin:0; padding:0}
-.catalog-card-facts li{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; border:1px solid var(--line, #d1d5db); border-radius:999px; padding:4px 9px}
-.catalog-card-facts svg{color:var(--ink, #111827); flex:none}
-.catalog-card-rate{display:flex; align-items:baseline; gap:5px; flex-wrap:wrap; margin-top:2px}
-.catalog-card-rate strong{font-size:18px}
-.catalog-card-rate small{font-size:12px}
-.catalog-card-why{margin:0; padding:6px 9px; border-radius:8px; border:1px dashed var(--line, #d1d5db); background:color-mix(in srgb, var(--muted, #5b6472) 10%, transparent); font-size:12px}
-.catalog-card-actions{margin-top:auto; flex-wrap:wrap}
-.catalog-card-version{margin:2px 0 0}
-.photo-cover-tag{position:absolute; top:4px; left:4px; z-index:2; padding:2px 6px; border-radius:4px; background:rgba(17,24,39,.92); color:#fff; font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:.4px}
-/* Rate plans — dated overlays on the base rate (weekend/seasonal/holiday) */
-.rate-plan-manager{display:flex; flex-direction:column; gap:10px}
-.rate-plan-row{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:10px 12px; border:1px solid var(--line, #d1d5db); border-radius:10px; background:var(--paper, #fff)}
-.rate-plan-row .badge{flex:none; margin-left:8px; vertical-align:2px}
-.rate-plan-main{display:flex; flex-direction:column; gap:3px; min-width:0}
-.rate-plan-main p{margin:0}
-.rate-plan-form{border-top:1px solid var(--line, #d1d5db); padding-top:12px; margin-top:4px}
-@media (max-width:680px){
-  .rate-plan-row{flex-direction:column}
-  .catalog-cards{grid-template-columns:1fr; padding:10px; gap:12px}
-  .catalog-card-actions{gap:6px}
-}
 
 /* ==========================================================================
    GLOBAL ROOT STANDARD: Notification Button, Icon, and Badge Format

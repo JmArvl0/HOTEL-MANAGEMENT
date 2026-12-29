@@ -18,7 +18,7 @@ vi.mock("@/lib/supabase", () => ({ supabase: {
   from: (table: string) => {
     const query = {
       select: () => query, eq: () => query, is: () => query, lte: () => query, gte: async () => state.rules,
-      order: () => table === "room_types" ? Promise.resolve({ data: [{ id: "k", name: "King" }], error: null }) : query,
+      order: () => table === "room_types" ? Promise.resolve({ data: [{ id: "k", name: "King", active: true, base_rate: 4800, photo_urls: ["cover", "second"] }], error: null }) : query,
       range: async (from: number) => state.rules.error ? { data: null, error: state.rules.error } : { data: from ? [] : state.rules.data, error: null },
       maybeSingle: async () => ({ data: table === "reservations"
         ? { id: "res-1", guests: 2, check_in: "2026-12-28", check_out: "2026-12-30", room_type: "King" }
@@ -41,6 +41,11 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("staff stay rule routes", () => {
+  it("supplies the rate and a single cover for a staff stay preview", async () => {
+    signIn("admin");
+    const response = await GET();
+    expect((await response.json()).roomTypes).toEqual([{ id: "k", name: "King", active: true, base_rate: 4800, cover: "cover" }]);
+  });
   it.each(["guest", "front_desk", "housekeeping", "maintenance"])("refuses %s everywhere", async role => {
     signIn(role);
     for (const response of [await GET(), await propose(post(proposal)), await review(post({ decision: "approve", reason: "Agreed" }), params), await retire(post({ reason: "Not needed" }), params)]) {

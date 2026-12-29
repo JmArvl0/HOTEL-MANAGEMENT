@@ -6,7 +6,7 @@ import { promoCodeProposal, type PromoCode } from "@/lib/promo-codes";
 import { readAllRows } from "@/lib/read-all-rows";
 import { logServerError, publicJson } from "@/lib/server-errors";
 
-const columns = "id,code,discount_type,discount_value,book_from,book_to,stay_from,stay_to,room_type_ids,min_nights,min_room_amount,max_uses,max_uses_per_guest,status,reason,decision_reason,created_at";
+const columns = "id,code,discount_type,discount_value,book_from,book_to,stay_from,stay_to,room_type_ids,min_nights,min_room_amount,max_uses,max_uses_per_guest,status,reason,decision_reason,decided_at,created_at";
 
 /** Every promo code with its live use count and the discount given, newest first. */
 export async function GET() {
@@ -16,7 +16,7 @@ export async function GET() {
     const [codes, usage, roomTypes, today] = await Promise.all([
       readAllRows(() => c.client.from("promo_codes").select(columns).order("created_at", { ascending: false })),
       c.client.rpc("promo_code_usage"),
-      c.client.from("room_types").select("id,name").is("archived_at", null).order("name"),
+      c.client.from("room_types").select("id,name,active,base_rate,photo_urls").is("archived_at", null).order("name"),
       getBookingTimezone().then(hotelToday),
     ]);
     if (usage.error) throw usage.error;
@@ -25,7 +25,7 @@ export async function GET() {
     const data = (codes as unknown as PromoCode[]).map(promo => ({
       ...promo, uses: Number(used.get(promo.id)?.uses ?? 0), discount_given: Number(used.get(promo.id)?.discount_given ?? 0),
     }));
-    return publicJson({ data, roomTypes: roomTypes.data, today });
+    return publicJson({ data, roomTypes: roomTypes.data.map(({ photo_urls, ...room }) => ({ ...room, cover: photo_urls?.[0] ?? null })), today });
   } catch (error) {
     logServerError("catalog.promo-codes", error);
     return publicJson({ error: "Unable to load promo codes." }, { status: 500 });

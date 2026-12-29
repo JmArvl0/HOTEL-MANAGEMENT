@@ -18,7 +18,9 @@ export async function GET() {
     const [types, rooms] = await Promise.all([
       readAllRows(() => c.client
         .from("room_types")
-        .select(`id,name,description,max_guests,beds,size_sqm,amenities,base_rate,active,archived_at,archive_reason,version,created_at,updated_at,photo_urls,badge_color_key,room_rate_proposals(${proposalColumns})`)
+        .select(`id,name,description,max_guests,beds,size_sqm,amenities,base_rate,active,archived_at,archive_reason,version,created_at,updated_at,photo_urls,badge_color_key,room_rate_proposals(${proposalColumns}),room_rate_plans(status)`)
+        // Filter the embedded relation only. Keep types without plans, and defer plan details until opened.
+        .eq("room_rate_plans.status", "pending")
         .order("name", { ascending: true })),
       // One aggregate pass — physical-room counts per type (no per-type queries).
       readAllRows(() => c.client.from("rooms").select("type,administratively_active")),
