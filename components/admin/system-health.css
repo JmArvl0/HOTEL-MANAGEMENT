@@ -1,124 +1,100 @@
-.sys-ico--inline{display:inline-flex;align-items:center;justify-content:center;flex:none}
-/* Ledger (see system-health-ledger.tsx): detached tab nav above a separate
-   content card. Tables use fixed layout inside their own column context, so
-   the shared 560px table floor never applies here.
-
-   PADDING IS RESTATED HERE ON PURPOSE. No stylesheet gives .data-panel padding
-   (globals.css, manager-dashboard-theme.css, staff-ops-theme.css) — every other
-   panel is inset by its own .panel-heading child, which supplies 15px 16px. The
-   tabs card has no .panel-heading child, only the strip, and the content card's
-   headings are grandchildren of it, so neither ever got inset: the pills were
-   drawn ON the card border and, with the theme's overflow:hidden + radius, their
-   corners and their 2px focus-ring offset were clipped. The strip and the
-   headings are inset below at the theme's own 16px value. */
-.system-health-ledger{display:grid;gap:1rem;min-width:0}
-.system-health-ledger-tabs{margin-bottom:0;padding:12px 16px}
-/* The admin theme resets headings with a CHILD combinator
-   (manager-dashboard-theme.css:1749 `.data-panel>.panel-heading`), which cannot
-   reach these — they live inside [role=tabpanel] so each tab carries its own.
-   Unrestated, the heading sits flush on the card border at x=0 while the cells
-   below it are inset 14px by the same theme file. */
-.system-health-ledger-content .panel-heading{padding:15px 16px;margin:0;border-bottom:1px solid var(--dl)}
-.system-health-ledger-content{margin-bottom:0;min-width:0}
-/* Inset with MARGIN, never padding — the D-026 guard in system-health-view.test.tsx
-   asserts this rule carries no padding/background/border (transparent at every width). */
-.system-health-searchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 16px}
-.system-health-searchrow .haven-search-input{flex:1 1 auto;max-width:360px}
-.system-health-count{flex:none;font-size:12px;color:var(--dm);font-variant-numeric:tabular-nums}
-@media(max-width:680px){.system-health-searchrow{flex-wrap:wrap}.system-health-searchrow .haven-search-input{max-width:none;flex-basis:100%}}
-.system-health-tablewrap{max-width:100%}
-/* Column geometry lives HERE, not in the markup.
-   The tables stay at width:100% so the header band and row rules span the card,
-   which means the leftover width has to land in exactly one column, and a
-   column's width is uniform across rows. There are only two places it can go:
-     - in the LAST column (what we do). Its content is left-aligned, so the badge
-       sits flush against the Name text; the cost is that the STATUS column is
-       wide and its own header label sits mid-card with empty space to its right.
-       This is the chosen side — the STATUS column looking "too wide" is the
-       trade-off, NOT a bug. Do not "fix" it by giving .col-status a width.
-     - in the NAME column (the alternative). STATUS then shrinks to the badge,
-       but the badge lands ~600px to the right of the name text. That was tried
-       and rejected: it is the "columns are too far apart" defect.
-   Giving both a width puts the slack back between Name and Status, and
-   width:100% on a column is never the fix — a percentage column demands the
-   whole table and Chrome crushes every other column to min-content.
-   Measured, not assumed. --sys-col-* are widths, not minimums: a value longer
-   than its column wraps.
-   Sizing is measured in Inter 13px (the app font — NOT system-ui, which is
-   narrower and makes these numbers look generous) over all 87 migration names:
-   mean 145px of text, longest 234px. --sys-col-name is the one soft value: it
-   sets how far the badge sits from a short name, since a column is uniform.
-   240px keeps 84/87 names on one line for a mean 81px gap; 280px fits all 87
-   but pushes the mean gap to 121px. The 3 that wrap at 240px are the 234-262px
-   outliers (e.g. "guest to staff conversion input hardening"). Raise it back
-   toward 280 if a wrapping row bothers you more than the gap. */
-.system-health-table{
-  --sys-col-version:140px;
-  --sys-col-name:280px;
-  --sys-col-date:170px;
-  --sys-col-time:160px;
-  --sys-col-action:200px;
-  --sys-col-by:220px;
-  width:100%;max-width:100%;border-collapse:collapse;
+/* Dialog content supplies the insets for the Glide tabs, headings and search row. */
+.system-health-ledger {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-width:0;
+  container:health-ledger / inline-size; color:var(--task-fg); font-variant-numeric:tabular-nums;
 }
-/* Sizes inherit the theme's table step (13px light) — no pin, see the header. */
-.system-health-table th{font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--dm)}
-.system-health-table td{overflow-wrap:anywhere}
-.system-health-table .version-code{font-family:var(--font-mono);font-size:.85rem;font-weight:600;color:var(--dt);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-/* Widths on every column EXCEPT the last of each table — see the note above.
-   `.col-status` and `.col-entity` intentionally have no rule at all: Entity
-   values are short single tokens that sit happily in the leftover, while By
-   carries "Name (Role)" and needs its own allotment. */
+.system-health-ledger-content, .hp-filters { min-width:0 }
+.system-health-ledger-content [role=tabpanel]:not([hidden]), .hp-filters {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:14px;
+}
+.hp-ledger-summary, .system-health-searchrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0}
+.system-health-ledger .hp-ledger-summary { font-size:15px; font-weight:610; margin:0 }
+.system-health-searchrow .haven-search-input { flex:1 1 auto; max-width:380px; margin:0; min-width:0 }
+.system-health-count { color:var(--task-muted); font-size:13px }
+.system-health-ledger :is(.si-empty,.empty) { display:grid; gap:10px; justify-items:center; padding:22px 12px; text-align:center; color:var(--task-muted) }
+.system-health-ledger .empty h3 { margin:0; font-size:17px; color:var(--task-fg) }
+.system-health-tablewrap { min-width:0; max-width:100% }
+/* Leave Status and Entity flexible. By gets enough space for an actor and role. */
+.system-health-table{
+  --sys-col-version:174px;
+  --sys-col-name:230px;
+  --sys-col-date:182px;
+  --sys-col-time:176px;
+  --sys-col-action:205px;
+  --sys-col-by:220px;
+}
+.hp-ledger-modal .system-health-table, .hp-confirm .sys-pending-scroll table {
+  width:100%; min-width:0; max-width:100%; border-collapse:collapse; table-layout:fixed;
+  text-align:left; color:var(--task-fg);
+}
+.system-health-ledger .system-health-table :is(td,th), .sys-pending-scroll :is(td,th) {
+  text-align:left; border-bottom:1px solid var(--task-line); padding:12px 10px;
+  font-size:14px; font-weight:450; line-height:1.45; white-space:normal; overflow-wrap:anywhere;
+}
+.system-health-ledger .system-health-table th, .sys-pending-scroll th {
+  background:var(--task-soft); color:var(--task-muted); font-weight:590; text-transform:none; letter-spacing:normal;
+}
+.system-health-table .version-code, .sys-pending-scroll .version-code, .sys-cli-code code {
+  font-family:var(--font-mono); color:inherit; font-weight:550; font-size:14px;
+  white-space:normal; overflow-wrap:anywhere; font-variant-numeric:tabular-nums;
+}
 .system-health-table--migrations .col-version{width:var(--sys-col-version)}
 .system-health-table--migrations .col-name{width:var(--sys-col-name)}
 .system-health-table--migrations .col-date{width:var(--sys-col-date)}
 .system-health-table--audit .col-time{width:var(--sys-col-time)}
 .system-health-table--audit .col-action{width:var(--sys-col-action)}
 .system-health-table--audit .col-by{width:var(--sys-col-by)}
-/* Actor names wrap at word boundaries ("…(System" / "Administrator)"), never
-   mid-token: the shared td rule uses overflow-wrap:anywhere, which shredded
-   names into "sandtos"-style fragments in this narrow column. */
-.system-health-table--audit td:last-child{overflow-wrap:break-word;white-space:normal}
-/* Phone step. The fixed widths now total ~590px (migrations) / ~580px
-    (audit), so below this step every column releases and the tables stack
-    naturally. Must sit AFTER the width rules: these selectors tie with them
-    on specificity and the later rule wins. */
-@media(max-width:680px){
+.system-health-ledger .system-health-table--audit td:last-child{overflow-wrap:break-word;white-space:normal}
+.system-health-ledger .hp-by { display:none }
+.hp-copy {
+  background:var(--task-soft); border:1px solid var(--task-line); border-radius:8px; cursor:pointer;
+  color:var(--task-blue); padding:7px; max-width:100%; min-height:38px; user-select:text;
+}
+.hp-copy:hover { border-color:var(--task-blue) }
+.hp-copy:focus-visible { outline:2px solid var(--task-blue); outline-offset:2px }
+.sys-pending-scroll .col-version { width:172px }
+.sys-pending-file{white-space:normal;overflow-wrap:anywhere;font:14px/1.5 var(--font-mono)}
+.sys-cli-box {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  flex-wrap:wrap; margin-top:16px; padding:14px; background:var(--task-soft); border-radius:10px;
+}
+.sys-cli-code { display:flex; align-items:center; gap:8px; min-width:0; user-select:all }
+.sys-cli-code svg { flex:none }
+@container health-ledger (max-width:740px) {
   .system-health-table .col-version,
   .system-health-table .col-name,
   .system-health-table .col-date,
   .system-health-table .col-time,
   .system-health-table .col-action,
   .system-health-table .col-by{width:auto}
+  .system-health-ledger .system-health-table, .system-health-table tbody { display:block }
+  .system-health-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .system-health-table colgroup { display:none }
+  .system-health-table tbody tr {
+    display:grid; gap:6px; padding:14px 0; border-top:1px solid var(--task-line);
+    align-items:center; grid-template-columns:minmax(0,1fr);
+  }
+  .system-health-ledger .system-health-table tbody td {
+    display:block; border:0; padding:0; white-space:normal; overflow-wrap:anywhere;
+  }
+  .system-health-table--migrations tbody tr { grid-template-columns:minmax(0,1fr) auto }
+  .system-health-table--migrations td:last-child { grid-area:1/2 }
+  .system-health-table--migrations td:is(:nth-child(2),:nth-child(3)) { grid-column:1/-1 }
+  .system-health-ledger .system-health-table--audit td:nth-child(2) { font-size:15px; font-weight:600; grid-row:1 }
+  .system-health-ledger .hp-by { display:inline }
+  .system-health-ledger .hp-copy { min-height:44px }
+  .system-health-searchrow .haven-search-input { flex-basis:100%; max-width:none }
 }
-.system-health-config{display:grid;margin:0;padding:0;list-style:none}
-.system-health-config>div{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--dl)}
-.system-health-config>div:last-child{border-bottom:0}
-.system-health-config dt{color:var(--dm);font-size:12px;flex:none}
-.sys-skel{display:inline-block;min-height:12px;min-width:72px;border-radius:6px;background:var(--ds2);vertical-align:middle}
-.theme-light .app-shell .sys-skel{background:#d1d5db}
-.sys-skel-dt{width:96px}
-.sys-skel-dd{width:144px;max-width:100%}
-.system-health-config dd{margin:0;color:var(--dt);font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
-@media(max-width:680px){.system-health-config>div{flex-direction:column;align-items:stretch;gap:4px}.system-health-config dd{text-align:left}}
-/* Pending modal interior: fixed layout kills the inner x-scroll; long .sql
-   names wrap to two lines (design.mdd: wrap queue text with line-clamp-2,
-   never truncate) with the full name kept in the title tooltip. The modal
-   table deliberately does NOT use .table-scroll — that class
-   carries a global `table{min-width:560px}` floor (app/responsive.css) which is
-   wider than the 560px modal cap and clipped the Filename column. */
-.sys-pending-scroll{overflow-x:auto}
-.sys-pending-scroll table{width:100%;table-layout:fixed;border-collapse:collapse}
-.sys-pending-scroll .col-version{width:130px}
-.sys-pending-scroll .version-code{font-family:var(--font-mono);font-size:.825rem;font-weight:600;font-variant-numeric:tabular-nums}
-.sys-pending-file{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:.825rem;overflow-wrap:anywhere}
-.sys-cli-box{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:.75rem 1rem;border:1px solid var(--dl);border-radius:10px;background:var(--ds)}
-.sys-cli-code{display:flex;align-items:center;gap:.5rem;font-family:var(--font-mono);font-size:.825rem;min-width:0}
-.sys-cli-copy{flex:none}
-
-/* Easier to read inside a dialog: DESIGN.md section 6. */
-.haven-modal-portal .modal-content :is(
-  .sys-cli-code,
-  .sys-pending-file,
-  .sys-pending-scroll .version-code
-) { font-size: 15px; }
+@container health-ledger (max-width:320px) {
+  .system-health-table--migrations tbody tr { grid-template-columns:minmax(0,1fr) }
+  .system-health-table--migrations td:last-child { grid-area:auto }
+}
+@media (max-width:560px) {
+  .sys-pending-scroll table, .sys-pending-scroll tbody { display:block }
+  .sys-pending-scroll thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  .sys-pending-scroll colgroup { display:none }
+  .sys-pending-scroll tr { display:grid; grid-template-columns:minmax(0,1fr); gap:5px; padding:12px 0; border-bottom:1px solid var(--task-line) }
+  .sys-pending-scroll td { border:0; padding:0 }
+  .hp-ledger-modal .staff-task-actions { flex-wrap:wrap }
+  .hp-ledger-modal .staff-task-actions .btn { flex:auto }
+}

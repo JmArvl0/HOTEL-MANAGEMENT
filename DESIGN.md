@@ -886,10 +886,15 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   read-only role comparison. Group matching entries once. Show account details by
   default, with permissions and history on demand. Reset to Details on a new selection.
 - **Admin governance modules** share the workload strip, search-first toolbar,
-  filtered counts and clear-filters empty state. Hotel Policies shows
-  every rule on one sample stay with draggable times and refund days, plain consequences beside
-  each rule, and "Other settings on record" for the rest. Admin CSS lives in
-   the `admin-*` block of `app/staff-theme.css` (dark + `.theme-light` mirrors).
+  filtered counts and clear-filters empty state. Hotel Policies Studio groups the
+  rules into five subjects. Keep typed controls alongside draggable times and
+  refund days. Offer the guest preview on demand. Preserve edits when switching
+  subjects and review the combined changes before saving. Keep other recorded
+  settings and the link to payment setup in Other settings.
+- **Payment Diagnostics** shows the saved checkout state and setup evidence first.
+  Keep the interactive guest preview independent of real settings. Identify the
+  affected bookings and require a reason before changing checkout. Only Owner
+  gets the history dialog. Use the same layout in Admin System Health.
 
 - **Public pages (2026-12-24).** One light header on every public page carries the chosen stay. Room cards
   show the price for the whole stay, facts drawn to scale, and a two-room comparison. The guest
@@ -1205,16 +1210,23 @@ Each role chooses the composition and queues that support its work.
   headers use existing Haven photography and the staff sidebar retains
   its standard background.
 
-## 20. Haven Pulse · System Health (2Z)
+## 20. System Health and Integration Status · Command
 
-Use four interactive workload totals and a severity-ordered service directory.
-On small screens, switch to one service selector above its evidence. Show the
+Use four state filters above Guest experience and Infrastructure. Each service
+opens a focused dialog. Sort by severity and keep the selected service open
+across refreshes even when its severity changes. Show the
 recorded time, service state, staff impact and relevant action together. Keep
 unmonitored services, unavailable evidence, failed refreshes and confirmed
 outages distinct. Diagnostic copies exclude audit actors. Show pending and
 remote-only migrations together in Differences. Keep dates marked when
 approximate. Wrap identifiers and names on mobile. Confirm a reminder run or
 retry before sending and keep its returned outcome with the job.
+
+Keep Live and Test separate on Integration Status. Lead with partner status
+and messages holding up later work. Place attempt history and identifiers in
+the message dialog. Show the scope and consequence of each review action.
+On Admin Forecast Accuracy, combine the comparison with keyboard-accessible
+daily values and open the full evidence table on request.
 
 ### Haven Command and Spaces (3A–3B)
 

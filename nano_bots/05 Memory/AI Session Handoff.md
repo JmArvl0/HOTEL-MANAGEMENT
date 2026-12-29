@@ -1,5 +1,13 @@
 # AI Session Handoff
 
+## System Health, Integration Status, Policies and Payments (2026-12-29)
+
+[[2026-12-29 - Health Command Policy Studio and Payment Diagnostics]] was developed
+on `codex/health-command-policies-studio` from `640f3122`. Typecheck,
+targeted lint, 5,133 tests, build and offline Edge checks passed. Removed
+the study and screenshots, then reran 128 tests successfully. Authenticated
+verification remains. Deployment remains on hold.
+
 ## Accounts, governance, Website Content and tabs (2026-12-29)
 
 [[2026-12-29 - Accounts Roster Governance Desk and Website Studio]] was

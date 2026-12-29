@@ -1,13 +1,13 @@
 "use client";
 
+import { useCallback, useState } from "react";
+import {
+  AlertTriangle, ArrowRight, CarFront, CheckCircle2, ChevronRight, Clock3, FlaskConical, Info, Loader2,
+  Network, Package, Radio, RefreshCw, SendHorizontal, Users, Utensils, WalletCards, Wrench,
+} from "lucide-react";
 import { SlidingRail } from "@/components/ui/sliding-rail";
-import { useCallback, useRef, useState } from "react";
-import { CheckCircle2, Loader2, RefreshCw, SendHorizontal } from "lucide-react";
-import { PageHeader } from "@/components/ui";
-import { HavenEmptyState, HavenErrorAlert } from "@/components/ui/haven-data-controls";
+import { HavenEmptyState, HavenErrorAlert, HavenSearchInput } from "@/components/ui/haven-data-controls";
 import { Modal } from "@/components/ui/Modal";
-import { ModalNote } from "@/components/ui/modal-parts";
-import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
 import { ToastStack, useToasts } from "@/components/ui/toast-stack";
 import { useInitialLoad } from "@/hooks/use-initial-load";
@@ -15,43 +15,91 @@ import { fetchPublic, readResponse } from "@/lib/client-errors";
 import { userMessage } from "@/lib/errors";
 import { formatHotelDateTime } from "@/lib/format";
 import {
-  canRetryAgain, canSkipPartner, countStatus, OUTBOX_STATUSES, PARTNER_LABELS, problemText, readableName, STATUS_LABELS,
-  type OutboxOverview, type ParkedMessage, type ReviewAction,
+  countStatus, PARTNER_LABELS, problemText, readableName, STATUS_LABELS,
+  type DeliveryMode, type IntegrationPartner, type OutboxOverview, type OutboxStatus, type ParkedMessage,
 } from "@/lib/integration-outbox-rules";
-import "@/components/catalog/approval-panel.css";
+import { IntegrationMessage } from "./integration-status-message";
+import "@/components/manager/staff-inbox.css";
 import "./integration-status-panel.css";
 
 type Loaded = { canSkip: boolean; live: OutboxOverview; mock: OutboxOverview };
-const VIEWS = [["live", "Real messages"], ["mock", "Test messages"]] as const;
-const NOTES = {
-  live: "Finance is not connected yet, so its messages wait here. Nothing on this page is sent to a partner.",
-  mock: "These are test messages. They never reach a partner and are not counted with the real ones.",
-};
-/** The message changed after this screen loaded. The list reloads before anyone decides again. */
-const CHANGED = ["INTEGRATION_OUTBOX_STALE", "INTEGRATION_OUTBOX_NOT_PARKED", "INTEGRATION_OUTBOX_NOT_FOUND"];
+type Partner = OutboxOverview["partners"][number];
+const icons = { finance: WalletCards, workforce: Users, fleet: CarFront, restaurant: Utensils, inventory: Package, facilities: Wrench };
+const views = [["live", "Live", Radio], ["mock", "Test", FlaskConical]] as const;
 const LOAD_FAILED = "The integration status could not be loaded. Try again shortly.";
-const UNCONFIRMED = "We couldn't confirm this change. Try again with the same reason. It won't be done twice.";
 
-const nameOf = (message: ParkedMessage) => `${PARTNER_LABELS[message.partner]}: ${readableName(message.eventType)}`;
-const later = (count: number) => `${count} later message${count === 1 ? "" : "s"}`;
+function PartnerIcon({ partner }: { partner: IntegrationPartner }) {
+  const Icon = icons[partner];
+  return <span className="ic-icon"><Icon size={18} aria-hidden /></span>;
+}
 
-/** Admin and Owner see what waits for each partner and decide what happens to a message that stopped. */
+// A previous delivery isn't evidence that the partner is online now.
+const order: OutboxStatus[] = ["dead", "failed", "pending", "delivering", "delivered", "skipped", "superseded", "withdrawn"];
+function Summary({ item, view }: { item: Partner; view: DeliveryMode }) {
+  const { partner, counts } = item;
+  const keys = order.filter(status => counts[status]);
+  const offline = partner === "finance" && view === "live";
+  const status = offline ? undefined : keys[0];
+  const Icon = offline ? Info : status === "dead" || status === "failed" ? AlertTriangle :
+    status === "delivered" ? CheckCircle2 : status === "pending" || status === "delivering" ? Clock3 : Info;
+  return <>
+    <span className="ic-state" data-status={status}><Icon size={14} aria-hidden />
+      {offline ? "Not connected" : status ? STATUS_LABELS[status] : "No messages"}</span>
+    <span className="ic-counts">
+      <span className="ic-meter" aria-hidden>{keys.map(key =>
+        <i key={key} data-status={key} style={{ flexGrow: counts[key] }} />)}</span>
+      {keys.map(key => <span className="ic-count" key={key}>
+        <i aria-hidden data-status={key} />{STATUS_LABELS[key]}<b>{counts[key]}</b>
+      </span>)}
+    </span>
+  </>;
+}
+
+function PartnerDialog({ initial, overview, view, onClose, onReview }: {
+  initial: Partner; overview: OutboxOverview; view: DeliveryMode; onClose: () => void; onReview: (message: ParkedMessage) => void;
+}) {
+  const [selection, setSelection] = useState(initial.partner);
+  const item = overview.partners.find(row => row.partner === selection) ?? initial;
+  const { partner, last } = item;
+  // The overview lists only the oldest 100. Never send a reviewer to a different partner.
+  const first = overview.parked.find(message => message.partner === partner);
+  return <Modal isOpen title="Partner messages" onClose={onClose} confirmDiscard={false} className="ic-dialog"
+    footer={<><button className="btn btn-soft" onClick={onClose}>Done</button>
+      {first && <button className="btn btn-accent" onClick={() => onReview(first)}>Review message <ArrowRight size={17} aria-hidden /></button>}</>}>
+    <div className="ic-stack">
+      <label className="modal-field">Partner<select value={partner} onChange={e => setSelection(e.target.value as IntegrationPartner)}>
+        {overview.partners.map(row => <option key={row.partner} value={row.partner}>{PARTNER_LABELS[row.partner]}</option>)}
+      </select></label>
+      <div className="ic-line"><strong>{view === "live" ? "Live" : "Test"} messages</strong><PartnerIcon partner={partner} /></div>
+      <Summary item={item} view={view} />
+      {partner === "finance" && view === "live" && <p>Finance is not connected yet. Its messages wait here.</p>}
+      {!first && !!item.counts.dead && <p>This partner’s messages are outside the current review list.</p>}
+      <div className="ic-latest"><strong>Latest message</strong><p>{readableName(last.eventType)}</p>
+        <p className="ic-muted">{STATUS_LABELS[last.status]} · {formatHotelDateTime(last.createdAt)}</p></div>
+    </div>
+  </Modal>;
+}
+
 export default function IntegrationStatusPanel() {
   const toasts = useToasts();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState("");
   const [changed, setChanged] = useState("");
   const [loading, setLoading] = useState(false);
-  const [view, setView] = useState<"live" | "mock">("live");
-  const [review, setReview] = useState<{ message: ParkedMessage; action: ReviewAction } | null>(null);
+  const [checked, setChecked] = useState("");
+  const [view, setView] = useState<DeliveryMode>("live");
+  const [partner, setPartner] = useState<Partner>();
+  const [selected, setSelected] = useState<ParkedMessage>();
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async (signal?: AbortSignal) => {
     try {
       const response = await fetchPublic("/api/admin/integration-outbox", { cache: "no-store", signal });
       const body = await readResponse(response);
       if (signal?.aborted) return;
-      if (!response.ok) { setError(userMessage(body.error, LOAD_FAILED)); return; }
+      if (!response.ok || !body.data?.live || !body.data?.mock) { setError(userMessage(body.error, LOAD_FAILED)); return; }
       setLoaded(body.data as Loaded);
+      setChecked(formatHotelDateTime(new Date()));
       setError("");
     } catch { if (!signal?.aborted) setError(LOAD_FAILED); }
   }, []);
@@ -60,151 +108,86 @@ export default function IntegrationStatusPanel() {
 
   const overview = loaded?.[view];
   const parkedTotal = overview ? countStatus(overview, "dead") : 0;
-  const page = useTablePagination(overview?.parked ?? []);
+  const term = query.trim().toLowerCase();
+  const matches = overview?.parked.filter(m => !term || [PARTNER_LABELS[m.partner], readableName(m.eventType),
+    m.eventType, m.source.id, m.eventId, problemText(m.lastError)].some(value => value.toLowerCase().includes(term))) ?? [];
+  const page = useTablePagination(matches, 5);
+  function search(text: string) {
+    setQuery(text);
+    page.setPage(1);
+  }
+  function review(message: ParkedMessage) {
+    setChanged("");
+    setPartner(undefined);
+    setSelected(message);
+  }
+  function close(reload: boolean) {
+    setSelected(undefined);
+    if (reload) void refresh();
+  }
 
-  return <div className="workspace-body-inner approval-workspace integration-status">
-    <PageHeader variant="band" eyebrow="System settings" title="Integration status"
-      subtitle="Messages waiting for Finance and other partner systems, and the ones that need your decision."
-      actions={<button type="button" className="btn btn-soft" onClick={() => void refresh()} disabled={loading || !loaded}>
-        <RefreshCw size={15} aria-hidden="true" className={loading ? "spin" : ""} /><span>Refresh</span></button>} />
+  return <section className="si-workspace ic" aria-label="Integration status">
+    <h1 className="sr-only">Integration status</h1>
     {error && loaded && <HavenErrorAlert title="This list may be out of date" body={error} />}
     {changed && <HavenErrorAlert title="This message needs another look" body={changed} dismissible onDismiss={() => setChanged("")} />}
     {!loaded && error ? <HavenErrorAlert title="Integration status unavailable" body={error}
-      action={<button type="button" className="btn btn-soft" onClick={() => void refresh()} disabled={loading}>Try again</button>} />
-    : !loaded || !overview ? <div className="empty" role="status"><Loader2 className="spin" aria-hidden="true" /><h3>Loading integration status…</h3></div>
+      action={<button type="button" className="si-button" onClick={() => void refresh()} disabled={loading}>Try again</button>} />
+    : !loaded || !overview ? <div className="si-box si-empty" role="status"><Loader2 className="spin" aria-hidden /><h2>Loading integration status…</h2></div>
     : <>
-      <SlidingRail active={view} className="integration-filters" role="group" aria-label="Message type">
-        {VIEWS.map(([id, label]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => { setView(id); page.setPage(1); }}>{label}</button>)}
-      </SlidingRail>
-      <p className="integration-status-note">{NOTES[view]}</p>
+      <div className="ic-line">
+        <SlidingRail active={view} role="group" aria-label="Message type" scrollControls>
+          {views.map(([id, label, Icon]) => <button key={id} type="button" aria-label={label + " messages"}
+            aria-pressed={view === id} onClick={() => { if (view !== id) { setView(id); setChanged(""); search(""); } }}>
+            <Icon size={16} aria-hidden />{label}</button>)}
+        </SlidingRail>
+        <div className="si-options">
+          <span className="ic-muted">{error ? "Last checked" : "Checked"} {checked}</span>
+          {!!overview.partners.length && <button className="si-button" type="button" onClick={() => setPartner(overview.partners[0])} disabled={loading}>
+            <Network size={16} aria-hidden />All partners</button>}
+          <button className="si-button" type="button" onClick={() => void refresh()} disabled={loading} aria-label="Refresh" title="Refresh">
+            <RefreshCw size={16} aria-hidden className={loading ? "spin" : ""} /></button>
+        </div>
+      </div>
+      {view === "mock" && <p className="ic-note"><FlaskConical size={17} aria-hidden />Test messages stay separate and never reach a partner.</p>}
+      {!overview.partners.length
+        ? <div className="si-box"><HavenEmptyState icon={<SendHorizontal />} title={view === "live" ? "No messages yet" : "No test messages"}
+          body="Messages appear here when Haven prepares one." /></div>
+        : <section className="ic-board" aria-label="Partner delivery">
+          {overview.partners.map(item => <button key={item.partner} type="button" className="si-box ic-tile" onClick={() => setPartner(item)}
+            disabled={loading} aria-haspopup="dialog">
+            <span className="ic-line"><PartnerIcon partner={item.partner} /><strong>{PARTNER_LABELS[item.partner]}</strong><ChevronRight size={17} aria-hidden /></span>
+            <Summary item={item} view={view} />
+          </button>)}
+        </section>}
 
-      <section className="data-panel" aria-labelledby="integration-status-review">
-        <div className="panel-heading"><div><h3 id="integration-status-review">Needs review</h3>
-          <p>{parkedTotal > overview.parked.length ? `Showing the oldest ${overview.parked.length} of ${parkedTotal}.` : "Delivery stopped for these messages. Oldest first."}</p></div>
-          <StatusBadge status={parkedTotal ? "pending" : "healthy"} label={String(parkedTotal)} /></div>
-        {!overview.parked.length
-          ? <HavenEmptyState icon={<CheckCircle2 />} title="Nothing needs review" body="A message appears here when it can't be delivered." />
-          : <><ul className="approval-list">{page.rows.map(message => <ParkedRow key={message.id} message={message} canSkip={loaded.canSkip}
-              onReview={action => { setChanged(""); setReview({ message, action }); }} />)}</ul>
-            <TablePagination {...page} onPageChange={page.setPage} noun="messages" /></>}
+      <section className="si-box" aria-labelledby="integration-status-review">
+        <div className="si-heading"><div><h2 id="integration-status-review">Needs review</h2>
+          {parkedTotal > overview.parked.length && <small>Showing the oldest {overview.parked.length} of {parkedTotal}. Search covers this list.</small>}</div>
+          {(overview.parked.length > 0 || query) && <HavenSearchInput label="Search messages" value={query} onValueChange={search}
+            placeholder="Find a message" debounceMs={0} />}</div>
+        {!matches.length
+          ? term ? <div className="si-empty"><h3>No matching messages</h3><button className="si-button" onClick={() => search("")}>Clear search</button></div>
+            : <HavenEmptyState icon={<CheckCircle2 />} title="Nothing needs review" body="A message appears here when delivery stops." />
+          : <>
+            <ul className="ic-register">{page.rows.map(m => <li key={m.id}>
+              <button type="button" className="ic-entry" aria-haspopup="dialog" disabled={loading} onClick={() => review(m)}
+                aria-label={`Review ${PARTNER_LABELS[m.partner]}: ${readableName(m.eventType)}, ${formatHotelDateTime(m.parkedAt)}`}
+                aria-describedby={`ic-problem-${m.id}${m.heldBack ? " ic-waiting-" + m.id : ""}`}>
+                <span className="ic-row-id"><PartnerIcon partner={m.partner} /><span><b>{readableName(m.eventType)}</b>
+                  <span className="ic-muted">{PARTNER_LABELS[m.partner]} · {formatHotelDateTime(m.parkedAt)}</span></span></span>
+                <span id={"ic-problem-" + m.id} className="ic-muted">{problemText(m.lastError)}</span>
+                {m.heldBack > 0 ? <span id={"ic-waiting-" + m.id} className="ic-state" data-status="dead"><AlertTriangle size={14} aria-hidden />{m.heldBack} waiting</span> : <span />}
+                <span className="ic-open">Review <ArrowRight size={16} aria-hidden /></span>
+              </button>
+            </li>)}</ul>
+            {page.pageCount > 1 && <TablePagination {...page} onPageChange={page.setPage} noun="messages" />}
+          </>}
       </section>
-
-      <section className="data-panel" aria-labelledby="integration-status-partners">
-        <div className="panel-heading"><div><h3 id="integration-status-partners">All messages by partner</h3></div></div>
-        {!overview.partners.length
-          ? <HavenEmptyState icon={<SendHorizontal />} title={view === "live" ? "No messages yet" : "No test messages"} body="Messages appear here when Haven prepares one." />
-          : <ul className="approval-list">{overview.partners.map(({ partner, counts, last }) => <li key={partner} className="integration-status-partner">
-              <div className="approval-row-main">
-                <h4>{PARTNER_LABELS[partner]} {view === "live" && partner === "finance" && <StatusBadge status="not_configured" label="Not connected" size="sm" />}</h4>
-                <p>Last message: {readableName(last.eventType)}, {STATUS_LABELS[last.status].toLowerCase()}, {formatHotelDateTime(last.createdAt)}</p>
-              </div>
-              <dl className="integration-status-counts">{OUTBOX_STATUSES.filter(status => counts[status]).map(status =>
-                <div key={status}><dt>{STATUS_LABELS[status]}</dt><dd>{counts[status]}</dd></div>)}</dl>
-            </li>)}</ul>}
-      </section>
+      {partner && <PartnerDialog initial={partner} view={view} overview={overview} onClose={() => setPartner(undefined)} onReview={review} />}
+      {selected && <IntegrationMessage message={selected} view={view} canSkip={loaded.canSkip} stale={!!error} onClose={close}
+        onDone={title => { toasts.push({ title, tone: "success" }); close(true); }}
+        onChanged={message => { setChanged(message); close(true); }} />}
     </>}
-    {review && <ReviewDialog {...review} onClose={unconfirmed => { setReview(null); if (unconfirmed) void load(); }}
-      onDone={title => { setReview(null); toasts.push({ title, tone: "success" }); void load(); }}
-      onChanged={message => { setReview(null); setChanged(message); void load(); }} />}
     <ToastStack controller={toasts} />
-  </div>;
-}
-
-function ParkedRow({ message, canSkip, onReview }: { message: ParkedMessage; canSkip: boolean; onReview: (action: ReviewAction) => void }) {
-  const name = nameOf(message);
-  const canRetry = canRetryAgain(message.attempts);
-  const skipBlocked = !canSkipPartner(message.partner) ? "Finance messages can't be skipped." : !canSkip ? "Only the Owner can skip a message." : "";
-  return <li className="approval-row">
-    <div className="approval-row-main">
-      <h4>{name}</h4>
-      <p>{problemText(message.lastError)}</p>
-      {message.heldBack > 0 && <p><strong>{later(message.heldBack)}</strong> {message.heldBack === 1 ? "waits" : "wait"} for this one.</p>}
-      <details className="integration-status-details"><summary>Details<span className="sr-only"> for {name}</span></summary>
-        <p>From {readableName(message.source.table)}, record <code>{message.source.id}</code></p>
-        <p>Message ID <code>{message.eventId}</code></p>
-        {message.history.length > 0 && <>
-          <p>{message.attempts > message.history.length ? message.history.length === 1 ? "Latest try" : `Latest ${message.history.length} tries` : "Every try"}</p>
-          <ol>{message.history.map(entry => <li key={entry.attempt}>Try {entry.attempt}, {formatHotelDateTime(entry.finishedAt)}: {problemText(entry.errorCode)}</li>)}</ol></>}
-      </details>
-    </div>
-    <dl className="approval-row-usage">
-      <div><dt>Tries</dt><dd>{message.attempts} of {message.maxAttempts}</dd></div>
-      <div><dt>Stopped</dt><dd>{formatHotelDateTime(message.parkedAt)}</dd></div>
-    </dl>
-    <div className="approval-row-actions">
-      {canRetry && <button type="button" className="table-action view-action" onClick={() => onReview("retry")}>Try again<span className="sr-only"> {name}</span></button>}
-      {!skipBlocked && <button type="button" className="table-action" onClick={() => onReview("skip")}>Skip<span className="sr-only"> {name}</span></button>}
-      {!canRetry && <p className="muted">This message reached 100 tries and can&apos;t be tried again.</p>}
-      {skipBlocked && <p className="muted">{skipBlocked}</p>}
-    </div>
-  </li>;
-}
-
-function ReviewDialog({ message, action, onClose, onDone, onChanged }: {
-  message: ParkedMessage; action: ReviewAction; onClose: (unconfirmed: boolean) => void; onDone: (title: string) => void; onChanged: (message: string) => void;
-}) {
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [waiting, setWaiting] = useState<{ id: string; eventType: string; sourceId: string }[]>([]);
-  // Without the names, the count from the list still says how many wait.
-  useInitialLoad(useCallback(async (signal?: AbortSignal) => {
-    if (!message.heldBack) return;
-    const response = await fetchPublic(`/api/admin/integration-outbox/${message.id}`, { cache: "no-store", signal }).catch(() => null);
-    const body = response?.ok ? await readResponse(response).catch(() => null) : null;
-    if (!signal?.aborted && Array.isArray(body?.data)) setWaiting(body.data);
-  }, [message]));
-  const input = useRef<HTMLTextAreaElement>(null);
-  const busy = useRef(false);
-  // The same reason repeats the same request, so an unconfirmed change is never made twice.
-  const attempt = useRef({ reason: "", key: "" });
-  // The change may have been saved: closing the window then loads the latest list.
-  const unconfirmed = useRef(false);
-  const close = () => { if (!busy.current) onClose(unconfirmed.current); };
-  const skip = action === "skip", held = message.heldBack;
-
-  async function save() {
-    if (busy.current) return;
-    const text = reason.trim();
-    if (text.length < 3) { setError("Enter a reason (at least 3 characters)."); input.current?.focus(); return; }
-    if (attempt.current.reason !== text) attempt.current = { reason: text, key: crypto.randomUUID() };
-    busy.current = true; setSaving(true); setError("");
-    try {
-      const response = await fetchPublic(`/api/admin/integration-outbox/${message.id}`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, reason: text, expectedAttempts: message.attempts, idempotencyKey: attempt.current.key }),
-      });
-      const body = await readResponse(response);
-      if (response.ok) { onDone(skip ? "Message skipped." : "Message is waiting to be sent again."); return; }
-      const failure = userMessage(body.error, UNCONFIRMED);
-      if (CHANGED.includes(String(body.code))) { onChanged(failure); return; }
-      if (body.outcome === "unknown") unconfirmed.current = true;
-      setError(body.outcome === "unknown" ? UNCONFIRMED : failure);
-    } catch { unconfirmed.current = true; setError(UNCONFIRMED); }
-    finally { busy.current = false; setSaving(false); }
-  }
-
-  return <Modal isOpen onClose={close} title={skip ? "Skip this message?" : "Try this message again?"} className="integration-status-dialog"
-    description={skip ? "You can’t undo this. HAVEN keeps the record." : "It goes back in line. Nothing is sent right now."}
-    initialFocusRef={input} closeOnEscape={!saving} closeOnOverlayClick={!saving} showCloseButton={!saving}
-    footer={<>
-      <button type="button" className="btn btn-soft" onClick={close} disabled={saving}>Cancel</button>
-      <button type="button" className={`btn ${skip ? "btn-accent danger-action" : "btn-accent"}`} onClick={() => void save()} disabled={saving}>
-        {saving && <Loader2 className="spin" size={16} aria-hidden="true" />} {saving ? "Saving" : !skip ? "Try again" : held ? `Skip and release ${held} message${held === 1 ? "" : "s"}` : "Skip message"}</button>
-    </>}>
-    <div className="modal-stack">
-      <ol className="modal-queue" aria-label="Messages in line">
-        <li data-out={skip || undefined}><b>1</b><div>{nameOf(message)}<small>{message.source.id}</small></div><span>{skip ? "Never sent" : "Tries again"}</span></li>
-        {waiting.map((next, index) => <li key={next.id}><b>{index + 2}</b><div>{readableName(next.eventType)}<small>{next.sourceId}</small></div>
-          <span>{!skip ? "Waits" : index ? "Then this" : "Goes next"}</span></li>)}
-      </ol>
-      {held > waiting.length && <p>{waiting.length ? `${held - waiting.length} more` : later(held)} {held - waiting.length === 1 ? "waits" : "wait"} behind {waiting.length ? "these" : "this one"}.</p>}
-      {!held && <p>No other message waits for this one.</p>}
-      <label className="modal-field">{skip ? "Why skip it?" : "Reason"} (required)
-        <textarea ref={input} rows={3} maxLength={500} required value={reason} disabled={saving}
-          onChange={event => { setReason(event.target.value); setError(""); }} aria-invalid={Boolean(error)} aria-describedby={error ? "integration-status-error" : undefined} />
-      </label>
-      {error && <ModalNote id="integration-status-error" tone="bad" role="alert">{error}</ModalNote>}
-    </div>
-  </Modal>;
+  </section>;
 }

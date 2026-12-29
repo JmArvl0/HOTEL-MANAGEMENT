@@ -1,194 +1,104 @@
 "use client";
 
+import { useState } from "react";
+import { Activity, FileClock, Layers, ShieldAlert } from "lucide-react";
 import { SlidingRail } from "@/components/ui/sliding-rail";
-import { useRef, useState } from "react";
-import { CreditCard, FileText, Layers, ShieldAlert } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 import { HavenSearchInput, HavenSkeletonCard } from "@/components/ui/haven-data-controls";
 import { PendingMigrationsModal } from "./pending-migrations-modal";
 import { formatHotelDateTime } from "@/lib/format";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { TablePagination, useTablePagination } from "@/components/ui/table-pagination";
-import { DepositMethodSwitch } from "@/components/ui/deposit-method-switch";
+import PaymentSettingsPanel from "@/components/owner/payment-settings-panel";
 import type { SystemHealth } from "@/lib/system-health";
 
 const label = (value: unknown) => String(value ?? "—").replaceAll("_", " ");
+type Notify = (message: string, tone?: "info" | "success" | "warning" | "error") => void;
+type Ledger = "migrations" | "audit" | "";
+const filters = ["Applied", "Pending", "Differences", "Unknown dates"];
 
-const tabs = [
-  { key: "migrations", label: "Applied Migrations", Icon: Layers },
-  { key: "payment", label: "Payment Configuration", Icon: CreditCard },
-  { key: "audit", label: "Audit Trail", Icon: FileText },
-] as const;
-
-type TabKey = (typeof tabs)[number]["key"];
-
-export function PaymentHealthPanel({ payments, gateway, notify, onRefresh }: { payments: SystemHealth["payments"]; gateway?: SystemHealth["gateway"]; notify?: (message: string, tone?: "info" | "success" | "warning" | "error") => void; onRefresh?: () => void }) {
-  if (!payments)
-    return (
-      <HavenSkeletonCard hasHeader />
-    );
-  return (
-    <>
-      <div className="panel-heading">
-        <div>
-          <h3>Payment configuration</h3>
-          <p>Owner and Admin can switch online checkout for new reservations.</p>
-        </div>
-        <StatusBadge status={payments.status === "Active" ? "paid" : "expired"} label={payments.status} />
-      </div>
-      <dl className="system-health-config">
-        <div><dt>Xendit sandbox</dt><dd>{gateway?.xenditConfigured ? "Configured · Test mode only" : "Not configured"} · /api/webhooks/xendit</dd></div>
-        <div>
-          <dt>Configured by</dt>
-          <dd>{payments.configuredBy ?? "Unknown"}</dd>
-        </div>
-        <div>
-          <dt>Last updated</dt>
-          <dd>
-            {payments.lastUpdated
-              ? new Date(payments.lastUpdated).toLocaleString("en-PH", {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })
-              : "Unknown"}
-          </dd>
-        </div>
-        <DepositMethodSwitch
-          key={payments.version}
-          current={payments.depositMethod}
-          version={payments.version}
-          xenditOn={gateway?.xenditConfigured}
-          notify={notify}
-          onRefresh={onRefresh}
-        />
-      </dl>
-    </>
-  );
+export function PaymentHealthPanel({ payments, gateway, notify, onRefresh }: {
+  payments: SystemHealth["payments"]; gateway?: SystemHealth["gateway"]; notify?: Notify; onRefresh?: () => void;
+}) {
+  if (!payments) return <HavenSkeletonCard hasHeader />;
+  return <PaymentSettingsPanel role="admin" payments={payments} gateway={gateway} notify={notify} onRefresh={onRefresh}/>;
 }
 
-export function SystemHealthLedger({
-  data,
-  checked, stale,
-  onProbe,
-  notify,
-}: {
+export function SystemHealthLedger({ data, checked, stale, onProbe, notify, tab, onTab, openActivity }: {
   data: SystemHealth;
   checked: string; stale?: boolean;
-  onProbe?: () => void;
-  notify?: (message: string, tone?: "info" | "success" | "warning" | "error") => void;
+  onProbe: () => void;
+  notify?: Notify;
+  tab: Ledger;
+  onTab: (tab: Ledger) => void;
+  openActivity: () => void;
 }) {
   const [view, setView] = useState("Applied");
   const [pendingOpen, setPendingOpen] = useState(false);
+  const [search, setSearch] = useState("");
   const { applied, appliedCount, status, pending = [], remoteOnly = [] } = data.migrations;
   const gap = (view === "Differences" || view === "Pending") && status === "unknown";
   const rows = view === "Applied" ? applied : view === "Pending" ? pending : view === "Unknown dates"
     ? applied.filter(row => !row.appliedAt) : [...pending, ...remoteOnly];
   const stamp = (at: string) => formatHotelDateTime(at, data.zone);
-  const activity = data?.activity ?? {};
-  const probes = data?.recentProbes ?? [];
-  const [tab, setTab] = useState<TabKey>("migrations");
-  const [search, setSearch] = useState("");
-  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const onTabKeys = (event: React.KeyboardEvent) => {
-    const order = tabs.map((t) => t.key);
-    const at = order.indexOf(tab);
-    if (event.key === "ArrowRight") setTab(order[(at + 1) % order.length]);
-    else if (event.key === "ArrowLeft") setTab(order[(at - 1 + order.length) % order.length]);
-    else if (event.key === "Home") setTab(order[0]);
-    else if (event.key === "End") setTab(order[order.length - 1]);
-    else return;
-    event.preventDefault();
-    const next = order[(at + (event.key === "ArrowLeft" ? -1 : 1) + order.length) % order.length];
-    tabRefs.current[event.key === "Home" ? order[0] : event.key === "End" ? order[order.length - 1] : next]?.focus();
-  };
-  const filtered = rows.filter((row) =>
-    `${row.version} ${row.name}`.toLowerCase().includes(search.toLowerCase()),
-  );
+  const activity = data.activity;
+  const probes = data.recentProbes ?? [];
+  const query = search.replaceAll("_", " ").trim().toLowerCase();
+  const filtered = tab === "migrations" ? rows.filter(row => `${row.version} ${label(row.name)}`.toLowerCase().includes(query)) : [];
   const page = useTablePagination(filtered);
-  const clearSearch = () => setSearch("");
+  const updateSearch = (next: string) => { setSearch(next); page.setPage(1); };
+  const clearSearch = () => updateSearch("");
+  const canReview = tab === "migrations" && pending.length > 0 && status !== "unknown" && !stale;
+  if (pendingOpen && !canReview) setPendingOpen(false);
+  if (!tab) return null;
+  if (pendingOpen && canReview) return <PendingMigrationsModal open onClose={() => setPendingOpen(false)}
+    pending={pending} onCopied={() => notify?.("Command copied.", "success")}/>;
 
-  return (
+  return <Modal isOpen size="xl" title={tab === "migrations" ? "Migration ledger" : "Audit trail"}
+    description={(stale ? "Previous results" : "Last checked") + " · " + checked}
+    className="staff-task-dialog hp-ledger-modal" onClose={() => onTab("")}
+    footer={<div className="staff-task-actions">
+      {canReview && <button className="btn btn-soft" onClick={() => setPendingOpen(true)}>View pending files</button>}
+      {tab === "audit" && <button className="btn btn-soft" onClick={openActivity}><Activity size={16}/>Open activity</button>}
+      <button className="btn btn-primary" onClick={() => onTab("")}>Done</button>
+    </div>}>
     <section className="system-health-ledger" aria-label="System health ledger">
-      <div className="data-panel system-health-ledger-tabs">
-        <SlidingRail active={tab} className="system-health-tablist"
-          role="tablist"
-          aria-label="System health ledgers"
-          onKeyDown={onTabKeys}
-        >
-          {tabs.map(({ key, label: tabLabel, Icon }) => (
-            <button
-              key={key}
-              ref={(element) => {
-                tabRefs.current[key] = element;
-              }}
-              type="button"
-              role="tab"
-              id={`sys-tab-${key}`}
-              aria-selected={tab === key}
-              aria-controls={`sys-panel-${key}`}
-              tabIndex={tab === key ? 0 : -1}
-              className={tab === key ? "active" : ""}
-              onClick={() => setTab(key)}
-            >
-              <span className="sys-ico--inline" aria-hidden="true">
-                <Icon size={14} />
-              </span>
-              {tabLabel}
-            </button>
-          ))}
-        </SlidingRail>
-      </div>
-      <div className="data-panel system-health-ledger-content">
-        <div
-          role="tabpanel"
-          id="sys-panel-migrations"
-          aria-labelledby="sys-tab-migrations"
-          hidden={tab !== "migrations"}
-        >
-          <div className="panel-heading">
-            <div>
-              <h3>Migration ledger</h3>
-              <p>{appliedCount == null ? "Applied count unavailable" : appliedCount + " applied"} · {data.migrations.localCount ?? "Unknown"} local</p>
-            </div>
-            <StatusBadge
-              status={status === "in_sync" ? "healthy" : status !== "unknown" ? "pending" : ""}
-              label={status === "in_sync" ? "In sync" : status === "unknown" ? "Unknown" : "Versions differ"}
-            />
+      <SlidingRail active={tab} className="system-health-tablist" role="tablist" aria-label="System health ledgers" scrollControls>
+        {([["migrations", "Migrations", Layers], ["audit", "Audit trail", FileClock]] as const).map(([key, name, Icon]) =>
+          <button type="button" key={key} id={"sys-tab-" + key} role="tab" aria-selected={tab === key}
+            tabIndex={tab === key ? 0 : -1} aria-controls={"sys-panel-" + key} onClick={() => onTab(key)}>
+            <Icon size={16} aria-hidden="true"/>{name}
+          </button>)}
+      </SlidingRail>
+      <div className="system-health-ledger-content">
+        <div role="tabpanel" id="sys-panel-migrations" aria-labelledby="sys-tab-migrations" hidden={tab !== "migrations"}>
+          <div className="hp-ledger-summary">
+            <span>{appliedCount == null ? "Applied count unavailable" : appliedCount + " applied"} · {data.migrations.localCount ?? "Unknown"} local</span>
+            <StatusBadge status={status === "in_sync" ? "healthy" : status !== "unknown" ? "pending" : ""}
+              label={status === "in_sync" ? "In sync" : status === "unknown" ? "Unknown" : "Versions differ"}/>
           </div>
-          <div className="hp-filters" role="group" aria-label="Migration comparison">
-            {["Applied","Pending","Differences","Unknown dates"].map(option =>
-              <button key={option} aria-pressed={view === option} className="si-button" onClick={() => setView(option)}>{option}</button>)}
-            {pending.length > 0 && status !== "unknown" && !stale && <button className="si-button" onClick={() => setPendingOpen(true)}>View pending files</button>}
+          <div className="hp-filters">
+            <SlidingRail role="group" active={view} aria-label="Migration comparison" scrollControls>
+              {filters.map(option => <button type="button" key={option} aria-pressed={view === option}
+                onClick={() => { setView(option); page.setPage(1); }}>{option}</button>)}
+            </SlidingRail>
+            {!gap && appliedCount != null && <div className="system-health-searchrow">
+              <HavenSearchInput value={search} onValueChange={updateSearch} label="Search migrations" placeholder="Version or name"/>
+              <span className="system-health-count" aria-live="polite">{filtered.length} of {rows.length} shown</span>
+            </div>}
           </div>
-          <PendingMigrationsModal open={pendingOpen && !stale && !!pending.length} onClose={() => setPendingOpen(false)} pending={pending} onCopied={() => notify?.("Command copied.", "success")} />
-          {!gap && appliedCount != null && <div className="system-health-searchrow">
-            <HavenSearchInput
-              value={search}
-              onValueChange={setSearch}
-              label="Search migrations"
-              placeholder="Search version or name..."
-            />
-            <span className="system-health-count" aria-live="polite">
-              {filtered.length} of {rows.length} shown
-            </span>
-          </div>}
           {gap || appliedCount == null ? <div className="si-empty">Comparison unavailable. Run checks to refresh the ledger.</div> : !rows.length ? <div className="si-empty">{view === "Applied" ? "No migrations recorded." : view === "Pending" ? "No pending migrations." : view === "Unknown dates" ? "All applied versions have a recorded date." : "No version differences."}</div> : filtered.length === 0 ? (
             <div className="empty">
               <ShieldAlert size={21} aria-hidden="true" />
               <h3>No migrations match this search</h3>
-              <p>Try clearing the search to see every applied migration.</p>
-              <button className="table-action" onClick={clearSearch}>
+              <p>Clear the search to see this list.</p>
+              <button className="btn btn-soft" onClick={clearSearch}>
                 Clear search
               </button>
             </div>
           ) : (
             <div className="system-health-tablewrap">
               <table className="system-health-table system-health-table--migrations" aria-label={view === "Differences" ? "Migration differences" : view === "Unknown dates" ? "Unknown migration dates" : view + " migrations"}>
-                {/* Column minimums live in system-health.css as --sys-col-*. The
-                    LAST column (Status) deliberately carries no width: it is the
-                    only unconstrained one, so the browser hands it the leftover
-                    width and the other columns stay content-width and adjacent.
-                    Give it a width and the slack moves back between columns —
-                    see the note in system-health.css. */}
                 <colgroup>
                   <col className="col-version" />
                   <col className="col-name" />
@@ -238,38 +148,13 @@ export function SystemHealthLedger({
             {...page}
             onPageChange={page.setPage}
             noun={view === "Applied" ? "applied migrations" : "versions"}
-            note={`Last checked ${checked} · auto-refresh every minute`}
           />}
         </div>
-        <div
-          role="tabpanel"
-          id="sys-panel-payment"
-          aria-labelledby="sys-tab-payment"
-          hidden={tab !== "payment"}
-        >
-          {!data.payments || stale ? <p className="si-empty">Refresh checks to verify payment configuration.</p> : <PaymentHealthPanel payments={data.payments} gateway={data.gateway} notify={notify} onRefresh={onProbe} />}
-        </div>
-        <div
-          role="tabpanel"
-          id="sys-panel-audit"
-          aria-labelledby="sys-tab-audit"
-          hidden={tab !== "audit"}
-        >
-          <div className="panel-heading">
-            <div>
-              <h3>Audit trail</h3>
-              <p>
-                Recent hotel events · {activity.auditEvents24h ?? "Count unavailable"} in the last 24 hours
-              </p>
-            </div>
-          </div>
+        <div role="tabpanel" id="sys-panel-audit" aria-labelledby="sys-tab-audit" hidden={tab !== "audit"}>
+          <p className="hp-ledger-summary">Recent hotel events · {activity.auditEvents24h ?? "Count unavailable"} in the last 24 hours</p>
           {probes.length > 0 ? (
             <div className="system-health-tablewrap">
               <table className="system-health-table system-health-table--audit" aria-label="System audit trail">
-                {/* Column minimums live in system-health.css as --sys-col-*.
-                    Entity is the one unconstrained column: short single tokens
-                    absorb the leftover, while By keeps its own allotment so
-                    actor names never shred mid-word. */}
                 <colgroup>
                   <col className="col-time" />
                   <col className="col-action" />
@@ -300,11 +185,11 @@ export function SystemHealthLedger({
             <div className="empty">
               <ShieldAlert size={21} aria-hidden="true" />
               <h3>{data.recentProbes == null ? "Audit history unavailable" : "No audit events yet"}</h3>
-              {onProbe ? <button className="si-button" onClick={onProbe}>Run checks again</button> : null}
+              <button className="btn btn-soft" onClick={onProbe}>Run checks again</button>
             </div>
           )}
         </div>
       </div>
     </section>
-  );
+  </Modal>;
 }

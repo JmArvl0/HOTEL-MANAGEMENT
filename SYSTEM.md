@@ -1437,8 +1437,11 @@ The base Xendit checkout is deployed and has hosted sandbox verification. These 
 repairs and their six migrations remain local pending rollout. See
 `docs/integrations/XENDIT_SANDBOX.md` for setup and verification limits.
 
-**Payment Settings (2026-12-24).** The Owner page (`components/owner/payment-settings-panel.tsx`) keeps the
-same settings, RPCs and version checks, with past changes listed beside them.
+**Payment Diagnostics (2026-12-29).** Owner Payment Settings and Admin System Health
+share `components/owner/payment-settings-panel.tsx`. Admin uses the System Health snapshot.
+Owner loads the settings with change history. Setup details, gateway checks and the
+guest preview are separate from the versioned switch. Previewing either state cannot
+change checkout, open a payment or create a booking.
 
 **Checkout configuration.** Owner Payment Settings and Admin System Health offer
 `xendit` and `off` for new online payments. Both use `PATCH /api/admin/deposit-method`
@@ -1787,7 +1790,10 @@ result. It runs from `POST /api/admin/integration-outbox` (Admin/Owner) only whe
 audit, no run). No scheduler calls it.
 
 **Reviewing parked messages (plan Task 34, migration `20261221040000`; needs `20261221030000` first).** Admin and Owner have an Integration Status page
-(`components/admin/integration-status-panel.tsx`), under Governance for the Owner and a tab in System Health for Admin. `GET /api/admin/integration-outbox`
+(`components/admin/integration-status-panel.tsx`), under Governance for the Owner and a tab in System Health for Admin.
+Command separates Live and Test, with a partner overview, a searchable register and
+Queue, History and Details for each parked message. A failed refresh blocks decisions
+on stale results. `GET /api/admin/integration-outbox`
 returns `integration_outbox_overview` for `live` and for `mock` as two separate results: counts per
 status and the last message per partner, plus the oldest 100 parked messages with their problem, latest
 20 attempts and how many later messages of the same partner, mode and ordering key they hold back. It
@@ -2791,8 +2797,10 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   Role links open a scoped account list. Admin report links open the selected
   profile only after the roster matches the account ID in a fresh result.
   Other listings describe catalogue differences, not explicit permission denials. **Hotel Policies**
-  (2026-12-24, `components/policies/hotel-policies.tsx`, shared by Admin and Owner) shows every rule on one
-  sample stay: times and refund days are dragged or typed. Rules and values that this page does not
+  (2026-12-29, `components/policies/hotel-policies.tsx`, shared by Admin and Owner) uses Studio
+  with five groups, a sample stay per group and a shared review of all edits. Times and refund
+  days can be dragged or typed. Owner can inspect policy history. Both roles can navigate to
+  their payment setup through the unsaved-changes guard. Rules and values that this page does not
   edit stay under "Other settings on record", so no setting is hidden (`lib/policy-rules.ts`). The
   operational policy and the guest checks are separate records, and each is sent only when it changed; **Admin Reports**
   opens **Haven Governance (3G)**. `GET /api/admin/data?section=reports` reads every account and
@@ -2828,17 +2836,16 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   so local versions can be compared with the remote ledger. Only a verified
   empty ledger counts as zero. Compare in both directions, including equal-length
   lists. Missing files or unavailable remote versions yield Unknown.
-  **Haven Pulse (2Z)** shares a visibility-aware, one-minute check with Admin
+  **System Health Command** shares a visibility-aware, one-minute check with Admin
   Overview. A failed refresh preserves the last Pulse snapshot with a warning.
   Dashboard review counts use only confirmed signals. Eight technical services
   contribute to four state filters. Pending approvals are separate workload
-  evidence. The service explorer links to settings, version comparison and
-  activity. A diagnostic copy excludes actor history. The ledger tabs stay
-  mounted for keyboard navigation. The shell's nested tab panels require
-  explicit padding in system-health.css matching the
-  theme's own 16px. Do not delete them as duplicates; without them the headings sit
-  flush on the card border and the pills' focus ring is clipped by the theme's
-  `overflow:hidden`. The ledger tables are at `width:100%` (so the header band and
+  evidence. Guest experience and Infrastructure open per-service detail dialogs.
+  The service actions link to settings, version comparison and activity. Diagnostic
+  copies exclude actor history. Both ledger panels stay mounted while the dialog is
+  open. Pending files open a separate review with a route back to the ledger.
+  On narrow screens each row stacks and identifiers wrap. The desktop ledger
+  tables are at `width:100%` (so the header band and
   row rules span the card) and the module gives a width to **every column except the
   last one of each table** — Status in migrations, Entity in the audit trail. That
   unconstrained last column is what carries the leftover width, and it is a

@@ -33,7 +33,10 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const patches = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "PATCH").map(([url, init]) => [url, JSON.parse(String(init!.body))]);
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-async function show(role: "admin" | "owner" = "admin") { render(<HotelPolicies role={role} notify={notify} />); await screen.findByText("A sample stay"); }
+async function show(role: "admin" | "owner" = "admin", onPaymentSettings?: () => void) {
+  render(<HotelPolicies role={role} notify={notify} onPaymentSettings={onPaymentSettings} />);
+  await screen.findByRole("navigation", { name: "Policy library" });
+}
 async function saveWith(reason: string) {
   click("Review");
   const dialog = within(await screen.findByRole("dialog"));
@@ -68,6 +71,7 @@ describe("Hotel policies", () => {
     refuse["/api/admin/occupant-policy"] = { status: 503, error: "down" };
     await show();
     click("Free cancellation days: more");
+    click("Guest requirements");
     fireEvent.change(screen.getByLabelText("Check the main guest’s age, start date"), { target: { value: shiftDate(today, 10) } });
     const dialog = await saveWith("Summer rules");
     expect((await dialog.findByRole("alert")).textContent).toMatch(/confirm the update/);
@@ -81,15 +85,20 @@ describe("Hotel policies", () => {
   it("keeps the edit and shows fresh values when someone else saved first", async () => {
     refuse["/api/admin/policy"] = { status: 409, error: "The policy changed since you opened it. Refresh and try again." };
     await show();
+    click("Partial refund days: more");
+    click("Partial refund days: less");
     click("Free cancellation days: more");
-    row = { ...row, version: 13, cancellation_full_refund_days: 20 } as RecordItem;
+    row = { ...row, version: 13, cancellation_full_refund_days: 20, cancellation_partial_refund_days: 9 } as RecordItem;
     const dialog = await saveWith("Longer notice");
     expect((await dialog.findByRole("alert")).textContent).toContain("Someone else changed the policies");
     expect(dialog.getByRole("row", { name: /Free cancellation until/ }).textContent).toContain("20 days before arrival15 days before arrival");
+    expect(dialog.queryByRole("row", { name: /Partial refund until/ })).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("Partial refund days").value).toBe("9");
   });
 
   it("gives staff seven days of notice and never clears a guest check", async () => {
     await show();
+    click("Guest requirements");
     fireEvent.change(screen.getByLabelText("Name every guest, start date"), { target: { value: "" } });
     expect(screen.getByRole("alert").textContent).toContain("cannot be cleared");
     expect((screen.getByRole("button", { name: "Review" }) as HTMLButtonElement).disabled).toBe(true);
@@ -99,16 +108,65 @@ describe("Hotel policies", () => {
   it("still opens when the guest checks cannot be read, and never sends them", async () => {
     guestRow = null;
     await show();
+    click("Guest requirements");
     expect(screen.getByText(/These dates could not be loaded/)).toBeTruthy();
     expect(screen.queryByLabelText("Name every guest, start date")).toBeNull();
   });
 
   it("shows the Owner who changed what, and only the values that moved", async () => {
     await show("owner");
-    const past = within(screen.getByRole("region", { name: "Past changes" })).getAllByRole("listitem");
+    click("History");
+    const past = within(screen.getByRole("dialog", { name: "Policy history" })).getAllByRole("listitem");
     expect(past[0].textContent).toContain("Later check-inCheck-in time: 15:00. Changed by Elena Ramos");
     expect(past[0].textContent).not.toContain("VAT");
     expect(past[1].textContent).toContain("Policy saved by Marco Dizon");
+  });
+
+  it.each(["admin", "owner"] as const)("opens all other settings and the guarded payment link for %s", async role => {
+    const payments = vi.fn();
+    await show(role, payments);
+    expect(!!screen.queryByRole("button", { name: "History" })).toBe(role === "owner");
+    click("Other settings");
+    const dialog = within(screen.getByRole("dialog", { name: "Other settings on record" }));
+    expect(dialog.getByText("Future flag")).toBeTruthy();
+    click("Payment settings");
+    expect(payments).toHaveBeenCalledOnce();
+    expect(patches()).toEqual([]);
+  });
+
+  it("keeps the draft between rule groups and discards only after confirmation", async () => {
+    await show();
+    click("Free cancellation days: more");
+    click("Tax & service");
+    click("VAT percent: more");
+    fireEvent.change(screen.getByLabelText("Select policy"), { target: { value: "refund" } });
+    expect(screen.getByLabelText<HTMLInputElement>("Free cancellation days").value).toBe("15");
+    click("Discard");
+    click("Keep editing");
+    expect(screen.getByText("2 changes")).toBeTruthy();
+    click("Discard");
+    click("Discard changes");
+    expect(screen.getByLabelText<HTMLInputElement>("Free cancellation days").value).toBe("14");
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    expect(patches()).toEqual([]);
+  });
+
+  it("previews different dates without editing rules and accepts keyboard rail edits", async () => {
+    await show();
+    const preview = screen.getByText("Preview a guest’s stay");
+    fireEvent.click(preview);
+    expect(screen.getByRole("status").textContent).toContain("2,500");
+    fireEvent.change(screen.getByRole("slider", { name: "Cancellation day to test" }), { target: { value: "21" } });
+    expect(screen.getByRole("status").textContent).toContain("Nothing back");
+    expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
+    fireEvent.keyDown(screen.getByRole("slider", { name: "Free cancellation, days before arrival" }), { key: "ArrowLeft" });
+    expect(screen.getByLabelText<HTMLInputElement>("Free cancellation days").value).toBe("15");
+    click("Arrival & checkout");
+    expect(screen.getByText("Preview a guest’s stay").closest("details")?.open).toBe(false);
+    fireEvent.change(screen.getByLabelText("Hotel time zone"), { target: { value: "not-a-zone" } });
+    click("Booking changes");
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Review" }).disabled).toBe(true);
+    expect(screen.getByText("Check Arrival & checkout")).toBeTruthy();
   });
 });
 

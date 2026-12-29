@@ -42,34 +42,36 @@ export function Automations({ data, refresh, stale, viewAccuracy }: { viewAccura
     setTask(undefined);
     refresh();
   }
-  return <section className="si-box hp-jobs" aria-label="Automations">
-    <h2><CalendarClock size={18} />Automations</h2>
+  return <section className="si-box hp-jobs" aria-label="Scheduled jobs">
+    <h2><CalendarClock size={18} />Scheduled jobs</h2>
     {!data.automations?.length && <p>Schedule unavailable.</p>}
     {stale && <p role="status">Run checks again before starting a job.</p>}
-    <div className="hp-pair">{data.automations?.map(job => {
+    {data.automations?.map(job => {
       const guest = job.name === "Guest reminders";
       const result = results[job.name];
       const Icon = guest ? BellRing : ChartNoAxesCombined;
       const blocked = busy || stale || !!job.cooldownUntil;
       return <article className="sys-job" key={job.name}>
+        <div>
         <h3><Icon size={17} />{job.name}</h3>
-        <p>{job.localSchedule ? "Daily " + job.localSchedule : job.schedule}</p>
         <div className="hp-last">
+          <span>{job.localSchedule ? "Daily " + job.localSchedule : job.schedule} ·</span>
           <span>{job.unavailable ? "History unavailable" : job.lastRun ? job.lastRunLabel + " · " + formatHotelDateTime(job.lastRun, data.zone) : guest ? "No delivery attempts recorded" : "No runs recorded"}</span>
           {job.lastRun && <strong data-tone={job.lastStatus === "failed" ? "critical" : job.lastStatus === "succeeded" ? "healthy" : "unknown"}>
             {job.lastStatus === "succeeded" ? guest ? "Sent" : "Succeeded" : job.lastStatus === "failed" ? "Failed" : "Unconfirmed"}</strong>}
         </div>
         {job.cooldownUntil && <p>Next run available {formatHotelDateTime(job.cooldownUntil, data.zone)}</p>}
         {result && <p className="hp-result" role="status" data-tone={result.warning ? "attention" : "neutral"}>Manual run · {result.text}</p>}
-        {!guest && <p>Manual generation is available to Managers.</p>}
+        {!guest && <p>Managers can generate forecasts manually.</p>}
+        {guest && job.unavailable && <p>Retry requires access to recorded delivery failures.</p>}
+        </div>
         <div className="si-actions">
+          {guest && <button className="si-button" disabled={blocked || job.unavailable} onClick={() => setTask({ job, retry: true })}><RotateCw size={14} />Retry failed reminders</button>}
           {!guest ? <button className="si-button" onClick={viewAccuracy}>View forecast accuracy</button> :
             <button className="si-button" disabled={blocked} onClick={() => setTask({ job, retry: false })} aria-label={"Run " + job.name + " now"}>Run now</button>}
-          {guest && <button className="si-button" disabled={blocked || job.unavailable} onClick={() => setTask({ job, retry: true })}><RotateCw size={14} />Retry failed reminders</button>}
         </div>
-        {guest && job.unavailable && <p>Retry requires access to recorded delivery failures.</p>}
       </article>;
-    })}</div>
+    })}
     {task && <Modal isOpen title={task.retry ? "Retry failed reminders?" : "Run " + task.job.name.toLowerCase() + "?"}
       className="staff-task-dialog hp-confirm" onClose={() => { if (!busy) setTask(undefined); }}
       showCloseButton={!busy} closeOnOverlayClick={false} footer={<div className="staff-task-actions">
