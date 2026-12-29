@@ -6,9 +6,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { normalizeRoleCapabilities, RolesView, RoomsView } from "./admin-dashboard-client";
-import { SecurityConfigView, PolicyReview } from "@/components/security/haven-security";
+import { SecurityConfigView } from "@/components/security/haven-security";
+import { PolicyReview } from "@/components/security/security-studio";
 import { PasswordResetAuditView } from "@/components/security/reset-inbox";
 import type { RecordItem } from "@/lib/types";
+import {
+  ABSOLUTE_SESSION_OPTIONS, IDLE_TIMEOUT_OPTIONS, OTP_TTL_OPTIONS, OTP_COOLDOWN_OPTIONS, OTP_ATTEMPTS_OPTIONS,
+} from "@/lib/security-policy";
 
 // The dashboard module imports panels that read layout/motion APIs jsdom lacks.
 class ResizeObserverStub { observe() {} unobserve() {} disconnect() {} }
@@ -24,13 +28,18 @@ if (!window.matchMedia) {
   });
 }
 
-const rooms: RecordItem[] = [
+const rooms = [
   { id: "r1", number: "101", floor: 1, type: "Deluxe King", wing: "north", administrative_designation: null, administratively_active: true, status: "occupied", housekeeping: "clean" },
   { id: "r2", number: "102", floor: 1, type: "Deluxe Twin", wing: "north", administrative_designation: "Corner room", administratively_active: false, status: "available", housekeeping: "inspection" },
   { id: "r3", number: "201", floor: 2, type: "Premier Suite", wing: "south", administrative_designation: null, administratively_active: true, status: "dirty", housekeeping: "cleaning" },
-];
+].map(room=>({...room,commitments:0,configuration_version:1,amenity_additions:[],amenity_exclusions:[],deactivated_at:null,deactivation_reason:null}));
+const roomCards = () => Array.from(document.querySelectorAll<HTMLElement>(".rm-dir .rm-row-open"));
 
-const roomCards = () => Array.from(document.querySelectorAll<HTMLElement>("article.hs-room"));
+function showRoomDirectory() {
+  render(<RoomsView rows={rooms} types={[]} configure={()=>{}} badge={room=>room.type} adminLine={()=>"Inactive"}/>);
+  fireEvent.click(triggerFor("Directory"));
+  fireEvent.click(triggerFor("Filters"));
+}
 // HavenSelect is a button + listbox (not a native select): open the trigger,
 // then click the option by its visible label.
 const triggerFor = (name: string) => screen.getByRole("button", { name });
@@ -46,15 +55,34 @@ const chooseHaven = async (name: string, option: string | RegExp) => {
 afterEach(cleanup);
 
 describe("RoomsView", () => {
-  it("renders summary cards from the loaded rows and drives the status filter", () => {
-    render(<RoomsView rows={rooms} configure={() => {}} />);
+  it("keeps the search across views and opens the right room from the amenity comparison", async () => {
+    const configure = vi.fn();
+    const suite = { ...rooms[2], amenity_additions: ["Coffee maker"] };
+    render(<RoomsView rows={[rooms[0], suite]} types={[]} configure={configure} badge={room => room.type} adminLine={() => "Inactive"} />);
+    expect(triggerFor("Floor Studio").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(triggerFor("Floor 2"));
+    expect(within(screen.getByRole("complementary", { name: "Selected room" })).getByText("Room 201")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Search rooms"), { target: { value: "Coffee maker" } });
+    fireEvent.click(triggerFor("Directory"));
+    await waitFor(() => expect(roomCards()).toHaveLength(1));
+    fireEvent.click(triggerFor("Workshop"));
+    expect(screen.getByText("Coffee maker")).toBeTruthy();
+    expect(screen.queryByText("101")).toBeNull();
+    fireEvent.click(triggerFor("Room 201 details"));
+    const dialog = screen.getByRole("dialog", { name: "Room details" });
+    expect(dialog.querySelector<HTMLElement>(".modal-body")?.tabIndex).toBe(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Configure room" }));
+    expect(configure).toHaveBeenCalledWith(suite);
+  });
+
+  it("renders filter totals from the loaded rows and drives the status filter", () => {
+    showRoomDirectory();
     const summary = screen.getByRole("group", { name: "Room configuration summary" });
     expect(within(summary).getByText("Rooms on record").tagName).toBe("SPAN");
     const inactiveCard = within(summary).getByRole("button", { name: /Administratively inactive/ });
     expect(inactiveCard.querySelector("b")?.textContent).toBe("1");
     expect(within(summary).getByText("Room types").nextElementSibling?.textContent).toBe("3");
     expect(within(summary).getByText("Floors").nextElementSibling?.textContent).toBe("2");
-    // Card == filter: clicking the inactive card narrows the directory to room 102.
     fireEvent.click(inactiveCard);
     expect(inactiveCard.getAttribute("aria-pressed")).toBe("true");
     expect(roomCards()).toHaveLength(1);
@@ -62,11 +90,10 @@ describe("RoomsView", () => {
     expect(screen.getByText("Showing 1 of 3 rooms")).toBeTruthy();
   });
 
-  it("filters by type and wing, searches, and shows badges for every state column", async () => {
-    render(<RoomsView rows={rooms} configure={() => {}} />);
+  it("filters by type and wing, searches, and shows read-only room and housekeeping status", async () => {
+    showRoomDirectory();
     expect(screen.getByText("Showing 3 of 3 rooms")).toBeTruthy();
     expect(screen.getByText("Corner room")).toBeTruthy();
-    // Operational and housekeeping state render as badges (read-only display).
     expect(screen.getByText("occupied")).toBeTruthy();
     expect(screen.getByText("inspection")).toBeTruthy();
     await chooseHaven("Filter by room type", "Deluxe King");
@@ -85,9 +112,9 @@ describe("RoomsView", () => {
   });
 
   it("places search first in the toolbar, ahead of the filter selects", () => {
-    render(<RoomsView rows={rooms} configure={() => {}} />);
+    showRoomDirectory();
     const search = screen.getByLabelText("Search rooms");
-    const firstSelect = document.querySelector(".hs-tools .haven-select-trigger")!;
+    const firstSelect = document.querySelector(".rm-filters .haven-select-trigger")!;
     expect(search.compareDocumentPosition(firstSelect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
@@ -103,70 +130,173 @@ describe("SecurityConfigView", () => {
     },
   } as unknown as RecordItem;
 
-  // EmailDeliveryPanel fetches live SMTP state; jsdom has no relative-URL
-  // fetch, so stub it — the panel renders its checking state instead.
-  beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => null }))); });
+  const mail = {
+    configured: true, codesConfigured: true, sender: "Haven",
+    checks: [{ kind: "connection", result: "failed", at: "2026-09-20T04:00:00Z" },
+      { kind: "send", result: "passed", at: "2026-09-19T04:00:00Z" }],
+  };
+  function setup(item: RecordItem = security) {
+    const refresh = vi.fn(), onRecovery = vi.fn(), notify = vi.fn();
+    render(<SecurityConfigView refresh={refresh} onRecovery={onRecovery} item={item} notify={notify} />);
+    return { refresh, onRecovery, notify };
+  }
+  beforeEach(() => { vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: mail }))); });
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it("renders sectional cards with per-card actions and no global save", () => {
-    const onRecovery = vi.fn();
-    render(<SecurityConfigView refresh={vi.fn()} onRecovery={onRecovery} item={security} saveSession={() => {}} saveOtp={() => {}} notify={() => {}} />);
-    fireEvent.click(screen.getByRole("button", { name: "Password reset audit" }));
+  function choices(name: string) {
+    return Array.from((screen.getByLabelText(name) as HTMLSelectElement).options, option => Number(option.value));
+  }
+
+  it("offers one OTP switch and the allowed code settings even with routine codes off", () => {
+    setup();
+    fireEvent.click(triggerFor("Edit OTP"));
+    const controls = screen.getByRole("group", { name: "Code at every sign-in" });
+    expect(within(controls).getAllByRole("button")).toHaveLength(2);
+    fireEvent.click(within(controls).getByRole("button", { name: "Off" }));
+    expect(screen.getByText(/Unverified guests.*Password resets still use codes/)).toBeTruthy();
+    expect(choices("Code lifetime")).toEqual(OTP_TTL_OPTIONS);
+    expect(choices("Resend delay")).toEqual(OTP_COOLDOWN_OPTIONS);
+    expect(choices("Wrong attempts")).toEqual(OTP_ATTEMPTS_OPTIONS);
+  });
+
+  it("pauses session limits without resetting saved timeouts or offering a second persistence switch", async () => {
+    const { refresh } = setup({ ...security, cookie_enabled: true, persistent_session_enabled: true });
+    fireEvent.click(triggerFor("Next"));
+    fireEvent.click(triggerFor("Edit sessions"));
+    expect(choices("Idle sign-out")).toEqual(IDLE_TIMEOUT_OPTIONS);
+    expect(choices("Maximum session")).toEqual(ABSOLUTE_SESSION_OPTIONS);
+    const controls = screen.getByRole("group", { name: "Sign-in time limits" });
+    expect(screen.getAllByRole("button", { name: "Off" })).toHaveLength(1);
+    fireEvent.click(within(controls).getByRole("button", { name: "Off" }));
+    fireEvent.change(screen.getByLabelText("Reason for change"), { target: { value: "Browser-only sessions" } });
+    fireEvent.click(triggerFor("Review changes"));
+    fireEvent.click(triggerFor("Confirm update"));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    const write = vi.mocked(fetch).mock.calls.find(([, init]) => init?.method === "PATCH");
+    expect(JSON.parse(String(write?.[1]?.body))).toMatchObject({
+      cookieEnabled: false, persistentSessionEnabled: true, idleTimeoutMinutes: 30, absoluteSessionMinutes: 480,
+    });
+  });
+
+  it("keeps the audit and review history one click away from the sign-in journey", async () => {
+    const { onRecovery } = setup({ ...security, recoveryCount: 0 });
+    expect(screen.getByText("0 in 24 h")).toBeTruthy();
+    fireEvent.click(triggerFor("Password reset audit"));
     expect(onRecovery).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("button", { name: /save security configuration/i })).toBeNull();
-    expect(screen.getByRole("button", { name: /configure session settings/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /manage otp policy/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /test connection/i })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /send test email/i })).toBeTruthy();
-    // Summary strip uses the shared ModuleSummaryCards (.mod-kpis).
-    const summary = screen.getByRole("group", { name: "Security summary" });
-    expect(summary.classList.contains("mod-kpis")).toBe(true);
-    expect(summary.querySelectorAll("button.mod-kpi").length).toBe(4);
-    // No Tailwind utilities: the repo ships hand-written CSS only.
-    expect(document.body.innerHTML).not.toMatch(/grid-cols-/);
+    const stages = screen.getByRole("group", { name: "Sign-in stages" });
+    expect(within(stages).getAllByRole("button")).toHaveLength(4);
+    await screen.findByRole("heading", { name: "Email connection failed" });
     fireEvent.click(screen.getByRole("button", { name: /protected access/i }));
     expect(screen.getByText("Enforced")).toBeTruthy();
     expect(screen.getByText("Lax")).toBeTruthy();
-    // Audit ledger table with timestamp, admin, setting, from/to.
+    expect(screen.queryByText("Edit OTP")).toBeNull();
+    fireEvent.click(triggerFor("Policy history"));
     const ledger = screen.getByRole("table", { name: "Security configuration audit log" });
     expect(within(ledger).getByText("Inactivity timeout")).toBeTruthy();
     expect(screen.getByText(/Ada \(System Administrator\)/)).toBeTruthy();
-    // Zero emojis anywhere in the rendered tree.
+    expect(document.body.innerHTML).not.toMatch(/grid-cols-/);
     expect(document.body.innerHTML.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}]/u)).toBeNull();
   });
 
-  it("derives the disabled OTP state from persisted policy, keeping stored values", () => {
-    cleanup();
-    render(<SecurityConfigView refresh={vi.fn()} onRecovery={vi.fn()} item={{ ...security, login_otp_enabled: false } as RecordItem} saveSession={() => {}} saveOtp={() => {}} notify={() => {}} />);
-    const summary = screen.getByRole("group", { name: "Security summary" });
-    expect(within(summary).getByText("Disabled")).toBeTruthy();
-    expect(within(summary).getByText("Unverified guests")).toBeTruthy();
+  it("previews staff separately when OTP is off and retains guest verification and stored limits", async () => {
+    setup({ ...security, login_otp_enabled: false });
+    await screen.findByRole("heading", { name: "Email connection failed" });
+    expect(screen.getByText("Disabled")).toBeTruthy();
     expect(screen.getByText(/still need a code/)).toBeTruthy();
     expect(screen.queryByText("Password only")).toBeNull();
-    // Card shows Disabled but the stored tuning values survive.
     expect(screen.getByText("5 min")).toBeTruthy();
     expect(screen.getByText("60 sec")).toBeTruthy();
     expect(screen.getByText("5 attempts")).toBeTruthy();
+    fireEvent.keyDown(triggerFor("New guest"), { key: "ArrowRight" });
+    expect(screen.getByText("No sign-in code")).toBeTruthy();
+    expect(triggerFor("Staff").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(triggerFor("New guest"));
+    expect(screen.getByText("Codes may be delayed")).toBeTruthy();
   });
 
-  it("never shows Expired for disabled boolean security policies", () => {
-    cleanup();
-    render(<SecurityConfigView refresh={vi.fn()} onRecovery={vi.fn()} item={{ ...security, persistent_session_enabled: false, cookie_enabled: false, login_otp_enabled: false } as RecordItem} saveSession={() => {}} saveOtp={() => {}} notify={() => {}} />);
-    expect(screen.getAllByText("Disabled").length).toBeGreaterThanOrEqual(2);
-    fireEvent.click(screen.getByRole("button", { name: /Idle limit/ }));
+  it("shows browser-only sessions as paused, keeping saved limits visible", () => {
+    setup({ ...security, cookie_enabled: false });
+    fireEvent.click(screen.getByRole("button", { name: /Session Paused/ }));
     expect(screen.getByText("Hidden")).toBeTruthy();
     expect(screen.getByText(/stored but paused/)).toBeTruthy();
     expect(screen.queryByText("Expired")).toBeNull();
-    expect(screen.getByText("Paused")).toBeTruthy();
+    expect(screen.getByText("8 h")).toBeTruthy();
   });
 
-  it("shows the enabled policy and the real session limits", () => {
-    render(<SecurityConfigView refresh={vi.fn()} onRecovery={vi.fn()} item={{ ...security, cookie_enabled: true }} saveSession={vi.fn()} saveOtp={vi.fn()} notify={vi.fn()} />);
-    expect(screen.getAllByText("Enabled")).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: /Idle limit/ }));
+  it("validates session limits, previews the draft and preserves it when returning from review", () => {
+    setup({ ...security, cookie_enabled: true });
+    fireEvent.click(triggerFor("Next"));
     expect(screen.getByText("Available")).toBeTruthy();
-    expect(screen.getByText("8 h")).toBeTruthy();
-    expect(screen.queryByText("Expired")).toBeNull();
+    fireEvent.click(triggerFor("Edit sessions"));
+    fireEvent.change(screen.getByLabelText("Maximum session"), { target: { value: "15" } });
+    fireEvent.click(triggerFor("Review changes"));
+    expect(screen.getByRole("alert").textContent).toContain("idle limit");
+    fireEvent.change(screen.getByLabelText("Maximum session"), { target: { value: "120" } });
+    expect(screen.getByText("Maximum session of 2 h.")).toBeTruthy();
+    fireEvent.click(triggerFor("Review changes"));
+    expect(screen.getByRole("alert").textContent).toContain("3 to 500");
+    fireEvent.change(screen.getByLabelText("Reason for change"), { target: { value: "Shorter shifts" } });
+    fireEvent.click(triggerFor("Review changes"));
+    expect(screen.getByRole("table", { name: "Proposed security changes" }).textContent).toContain("2 h");
+    fireEvent.click(triggerFor("Back to edit"));
+    expect(screen.getByDisplayValue("Shorter shifts")).toBeTruthy();
+    expect((screen.getByLabelText("Maximum session") as HTMLSelectElement).value).toBe("120");
+    fireEvent.click(triggerFor("Cancel"));
+    expect(screen.getByText(/Keep editing/i)).toBeTruthy();
+  });
+
+  it("only writes after review and sends all stored fields with the reviewed version", async () => {
+    const refresh = setup({ ...security, cookie_enabled: true, persistent_session_enabled: true }).refresh;
+    const calls = vi.mocked(fetch).mock.calls;
+    fireEvent.click(triggerFor("Edit OTP"));
+    fireEvent.click(triggerFor("Off"));
+    fireEvent.change(screen.getByLabelText("Code lifetime"), { target: { value: "600" } });
+    fireEvent.change(screen.getByLabelText("Reason for change"), { target: { value: "  Login update  " } });
+    fireEvent.click(triggerFor("Review changes"));
+    expect(calls.some(([, init]) => init?.method === "PATCH")).toBe(false);
+    fireEvent.click(triggerFor("Confirm update"));
+    await waitFor(() => expect(refresh).toHaveBeenCalledOnce());
+    const writes = calls.filter(([, init]) => init?.method === "PATCH");
+    expect(writes).toHaveLength(1);
+    expect(writes[0][0]).toBe("/api/admin/security-policy");
+    expect(JSON.parse(String(writes[0][1]?.body))).toEqual({
+      loginOtpEnabled: false, otpTtlSeconds: 600, otpResendCooldownSeconds: 60, otpMaxAttempts: 5,
+      persistentSessionEnabled: true, cookieEnabled: true, idleTimeoutMinutes: 30, absoluteSessionMinutes: 480,
+      reason: "Login update", version: 2,
+    });
+  });
+
+  it("distinguishes a dated SMTP handshake, an explicit email and an inbox receipt", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: {
+      ...mail, checks: [{ ...mail.checks[0], result: "passed", at: new Date(Date.now() - 86401000).toISOString() }, mail.checks[1]],
+    } })));
+    setup();
+    await screen.findByRole("heading", { name: "Connection check expired" });
+    const writes = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST");
+    fireEvent.click(triggerFor("Test connection"));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(JSON.parse(String(writes()[0][1]?.body))).toEqual({ action: "verify" });
+    fireEvent.click(triggerFor("Email delivery"));
+    await screen.findByText("Submitted");
+    expect(screen.queryByText("Delivered")).toBeNull();
+    fireEvent.click(triggerFor("Send test email"));
+    expect(writes()).toHaveLength(1);
+    expect(screen.getByText(/signed-in administrator address/)).toBeTruthy();
+    fireEvent.click(triggerFor("Send test"));
+    await waitFor(() => expect(writes()).toHaveLength(2));
+    expect(JSON.parse(String(writes()[1][1]?.body))).toEqual({ action: "send" });
+    expect(vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method !== "POST").length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows missing mail evidence separately from a failed test and enables recovery", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({}, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ data: { ...mail, checks: [] } })));
+    setup();
+    await screen.findByRole("heading", { name: "Email status unavailable" });
+    fireEvent.click(triggerFor("Retry"));
+    await screen.findByRole("heading", { name: "Check the mail connection" });
+    fireEvent.click(triggerFor("Email delivery"));
+    expect(screen.getByText("No checks recorded.")).toBeTruthy();
   });
 
   it("refreshes mail evidence after a rejected OTP activation", async () => {

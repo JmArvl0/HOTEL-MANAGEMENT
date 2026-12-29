@@ -872,8 +872,9 @@ hint, 13–14px padding — dense enough to read as a snapshot above a table.
   Keep the event list in the current period even when comparing earlier counts.
   Keep before and after values together. Distinguish failed attempts from verified
   attribution, missing evidence from unchanged fields and unavailable reads from zero.
-- **Haven Security (2Y)** pairs the selectable sign-in steps with dated mail
-  checks. Show the next action when delivery needs attention. Use the same
+- **Haven Security (2Y)** lets Admin compare the sign-in journey for a new
+  guest and staff. Pair selectable steps with dated email diagnostics.
+  Preview the effect of OTP and session edits before review. Use the same
   before/after table for reviewing a policy and reading its history. Recovery
   uses the Activity date picker, status totals and the same Desk and Timeline
   controls. Show request, verification and completion separately. Inspect a
@@ -1234,8 +1235,11 @@ Keep urgent evidence and its source action together on the Admin dashboard.
 Use the existing Pulse service vocabulary. Show the audit timeline and latest
 events for the same period. Keep unknown checks separate from confirmed alerts.
 
-For room configuration, group by floor and show occupancy and housekeeping
-apart from inventory status. Explain restricted edits before confirmation.
+Room Configuration opens Floor Studio. Group by floor and wing, label the
+diagram and keep selected room details beside it or in a dialog on mobile.
+Directory is for finding a room and Workshop compares amenity exceptions
+against type defaults. Preserve filters across views. Show occupancy and
+housekeeping apart from inventory status. Explain restricted edits before confirmation.
 Show changed fields only in the review. Keep catalog publication, rate review
 and archived states explicit and label illustrative cover photography.
 
@@ -1292,7 +1296,10 @@ Managers and Owners use the same hierarchy with role-specific controls.
 
 ### Haven Money (3O) and HAVEN AI (3P)
 
-Haven Money groups open amounts by who holds them, so the Owner sees what is theirs to do.
+Haven Money opens with a closed-day trend and the next action. Let the Owner
+switch measures, pick a day with the keyboard and see gaps where figures are
+unavailable. Group open amounts by who holds them. Records opens the ledger
+and related bills. Keep fee rules and approval limits distinct.
 HAVEN AI groups figures by when they matter. Live figures never depend on AI, forecasts use a blue
 outline, and a figure that could not be read uses a dashed tile with words, never 0.
 

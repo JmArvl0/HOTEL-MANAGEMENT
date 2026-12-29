@@ -108,7 +108,7 @@ describe("fleetops surfaces: staff portals", () => {
 describe("fleetops surfaces: owner + admin", () => {
   const FILES = [
     "components/admin/system-health.css",
-    "components/admin/security-config.css",
+    "components/security/security.css",
   ];
 
   it("admin stylesheets carry no legacy coastal/teal hexes", () => {
@@ -119,11 +119,10 @@ describe("fleetops surfaces: owner + admin", () => {
   });
 
   it("admin stylesheets anchor on FleetOps semantics (neutrals arrive via vars)", () => {
-    // Stage 3a: chip tonality (success/danger/info hexes) is single-homed in
-    // haven-data-controls.css; security-config keeps its scoped toggle palette.
-    const sec = readFileSync(join(process.cwd(), "components/admin/security-config.css"), "utf8");
-    expect(sec).toContain("#10b981");
-    expect(sec).toContain("#ef4444");
+    // Security checks use the shared, theme-aware colors in the task dialog.
+    const sec = readFileSync(join(process.cwd(), "components/security/security.css"), "utf8");
+    expect(sec).toContain("var(--modal-ok)");
+    expect(sec).toContain("var(--modal-bad)");
     const sys = readFileSync(join(process.cwd(), "components/admin/system-health.css"), "utf8")
       .replace(/\/\*[\s\S]*?\*\//g, "");
     expect(sys).not.toMatch(/#10b981|#ef4444|#3b82f6|#f59e0b/);

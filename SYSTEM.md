@@ -2145,7 +2145,9 @@ are shared. The selected stay and permitted actions come from the current role.
 `components/owner-money/haven-money.tsx` with Now, Records and Rules tabs. It reads
 `GET /api/owner/money` (Owner only, read only, 503 if any part fails), which reuses `loadFolioDesk`
 and `loadCashReview`.
-- Now groups open items by who holds them: You, Finance, Day-close Manager and Guests, then closed days.
+- Now pairs the next action with a 7- or 14-day closed-day chart. Received, room revenue and
+  refunds use the saved figures. Missing days break the line. Select a date to open its records.
+  The flow below groups open items by who holds them (You, Finance, Day-close Manager and Guests).
   Guests who have not arrived are not counted as owing. Short and over are never netted.
 - A closed-day figure that was not saved reads "Not available", never zero.
 - The Owner records Finance's answer. HAVEN sends no money; Paid posts the refund to the folio. A
@@ -2736,9 +2738,10 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
    (`admin_create_staff` — a taken email raises speakable `EMAIL_TAKEN`, email stays unique,
    status changes, role changes, metadata), **secure account recovery** tokens,
    room/room-type/policy editing, plus **Haven Security (2Y)** in Governance.
-   Security Configuration (GET/PATCH /api/admin/security-policy) shows the sign-in
-   flow, session limits, OTP rules, a 24-hour reset count and the five most recent
-   policy revisions. Admin reviews the field differences, impact and required
+   Security Configuration (GET/PATCH /api/admin/security-policy) previews the sign-in
+   journey for a new guest or staff member. It shows session limits, OTP rules, a
+   24-hour reset count and the five most recent policy revisions. The preview uses
+   the saved policy and sends no code. Admin reviews the field differences, impact and required
    reason before the version-checked, audited update. Switching login OTP from
    off to on requires email and code configuration and a fresh, recorded SMTP
    connection check. Other edits and disabling OTP do not require mail availability.
@@ -2785,9 +2788,11 @@ Remember stops persisting the layout. Mobile keeps labelled navigation.
   field differences and screened reasons. IP addresses are Owner-only. Actor labels
   use the current directory, with guests anonymized. No raw snapshots reach this view.
   The overview summaries remain separate from this paginated read.
-  **Haven Spaces (3B)** groups physical rooms by floor. Admin uses the same guarded
-  catalog roster and versioned editor as Manager and Owner. Search and filters cover
-  floor, type, wing and administrative status. Operational state remains read-only.
+  **Haven Spaces (3B)** opens Floor Studio for Admin, Manager and Owner with the same
+  guarded catalog roster and versioned editor. Directory and Workshop share the search
+  and filters for floor, type, wing, inventory, protected rooms and amenities.
+  GET /api/catalog/rooms includes room-type beds and one cover in the existing read.
+  The floor and wing diagrams are schematic. Operational state remains read-only.
   Stay and hold indicators restrict edits without treating overlapping assignment
   and reservation records as distinct bookings. Review the changed fields and reason
   before saving. The room-type gallery filters publication, pending rates and

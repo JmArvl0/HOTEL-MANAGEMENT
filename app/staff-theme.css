@@ -668,7 +668,6 @@ html:not(.theme-light) .tt-rays{opacity:1;transform:none}
 @media(max-width:680px){.room-detail-row-side{flex-direction:row;align-items:center;flex-wrap:wrap}}
 .reservation-filters .btn.btn-accent{border-radius:4px;font-size:12px;font-weight:700}
 .app-shell .reservation-filters .btn.btn-accent{border-radius:4px;font-size:12px;font-weight:700}
-.room-roster-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;width:100%}
 .room-roster-fixed{margin:0;padding:9px 11px;border:1px dashed var(--cp-line);border-radius:6px;background:var(--cp-panel-2);color:var(--cp-text);font:700 12px var(--font-sans)}
 .room-roster-ops-note{margin:0;padding:9px 11px;border:1px dashed var(--cp-line);border-radius:6px;background:var(--cp-panel-2);color:var(--cp-muted);font-size:12px;line-height:1.6}
 /* .mod-kpis/.mod-kpi moved to app/ui-primitives.css 2026-10-19 (Stage 2 C1).

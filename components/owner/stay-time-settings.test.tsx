@@ -23,6 +23,7 @@ describe("StayTimeRules", () => {
   it("starts blank and saves limits apart from the fee rule", async () => {
     serve();
     const late = await open("Late checkout");
+    fireEvent.click(late.getByRole("tab", { name: "Approval limits" }));
     const form = within(late.getByRole("form", { name: "Approval limits" }));
     const desk = form.getByLabelText(/Front Desk can approve/) as HTMLInputElement;
     expect(desk.value).toBe("");
@@ -31,6 +32,28 @@ describe("StayTimeRules", () => {
     fireEvent.change(form.getByLabelText("Reason for change"), { target: { value: "Owner decision" } });
     fireEvent.click(form.getByRole("button", { name: "Save approval limits" }));
     await waitFor(() => expect(puts[0]).toEqual({ section: "limits", kind: "late_checkout", expectedVersion: 1, reason: "Owner decision", frontDeskMinutes: 60, managerMinutes: null, managerWaiver: null }));
+  });
+
+  it("keeps each draft when switching by keyboard and asks before dropping an inactive draft", async () => {
+    serve();
+    const late = await open("Late checkout");
+    const fee = late.getByRole("tab", { name: "Fee rule" });
+    const limits = late.getByRole("tab", { name: "Approval limits" });
+    const field = late.getByLabelText(/Free time/) as HTMLInputElement;
+    field.focus();
+    fireEvent.input(field, { target: { value: "15" } });
+    fireEvent.keyDown(fee, { key: "ArrowRight" });
+    expect(limits.getAttribute("aria-selected")).toBe("true");
+    expect(late.queryByRole("form", { name: "Fee rule" })).toBeNull();
+    fireEvent.click(late.getByRole("button", { name: "Close" }));
+    fireEvent.click(late.getByRole("button", { name: "Keep editing" }));
+    fireEvent.keyDown(limits, { key: "Home" });
+    expect((late.getByLabelText(/Free time/) as HTMLInputElement).value).toBe("15");
+    expect(late.getByText("Until 12:15 PM")).toBeTruthy();
+    fireEvent.click(late.getByRole("button", { name: "Close" }));
+    fireEvent.click(late.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(puts).toEqual([]);
   });
 
   it("needs a catalog fee before it saves a price, and leaves bill posting off", async () => {

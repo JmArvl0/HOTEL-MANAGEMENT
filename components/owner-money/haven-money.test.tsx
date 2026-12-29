@@ -80,10 +80,53 @@ it("refreshes stale drawer records in place before the owner can review", async 
 
 it("leads with the refund that waited longest and leaves out guests who have not arrived", async () => {
   await open();
-  expect(screen.getByText("Tomas Vega's ₱4,500 refund has waited the longest")).toBeTruthy();
+  const first = within(screen.getByRole("region", { name: "Look at this first" }));
+  expect(first.getByRole("heading", { name: "Tomas Vega" })).toBeTruthy();
+  expect(first.getByText("₱4,500")).toBeTruthy();
+  expect(first.getByText("3 days waiting")).toBeTruthy();
+  expect(first.getByRole("button", { name: "Record Finance's answer" })).toBeTruthy();
   expect(screen.getByText("₱8,750 to collect")).toBeTruthy();
   expect(screen.queryByText("Kai Ocampo")).toBeNull();
 });
+it("shows the selected handoff queue and excludes upcoming balances from guest collections", async () => {
+  await open();
+  const map = within(screen.getByRole("group", { name: "Handoff by responsibility" }));
+  expect(screen.getByRole("region", { name: "You" }).textContent).toContain("Paolo Rivera");
+  fireEvent.click(map.getByRole("button", { name: /^Finance/ }));
+  expect(screen.getByRole("region", { name: "Finance" }).textContent).toContain("Tomas Vega");
+  expect(screen.queryByRole("region", { name: "You" })).toBeNull();
+  fireEvent.click(map.getByRole("button", { name: /^Guests/ }));
+  const guests = screen.getByRole("region", { name: "Guests" });
+  expect(guests.textContent).toContain("Ivy Chua");
+  expect(guests.textContent).not.toContain("Kai Ocampo");
+});
+
+it("compares only consecutive closed dates and keeps missing values distinct from zero", async () => {
+  const sample = full.days[0];
+  money = { ...full, days: [
+    { ...sample, date: "2026-12-23", received: 300 },
+    { ...sample, date: "2026-12-22", received: 200 },
+    { ...sample, date: "2026-12-20", received: 100 },
+    { ...sample, date: "2026-12-12", received: 50 },
+  ] };
+  await open();
+  const chart = within(screen.getByRole("region", { name: "Closed days" }));
+  expect(chart.getByText("+50% vs prior day")).toBeTruthy();
+  press("Previous day");
+  expect(chart.queryByText(/vs prior day/)).toBeNull();
+  expect(chart.queryByRole("button", { name: /Dec 12 · Received/ })).toBeNull();
+  press("14 days");
+  const point = chart.getByRole("button", { name: /Dec 22 · Received/ });
+  fireEvent.keyDown(point, { key: "Home" });
+  expect(document.activeElement).toBe(chart.getByRole("button", { name: /Dec 12 · Received/ }));
+  press("Room revenue");
+  expect(chart.getByRole("button", { name: /Dec 12 · Room revenue · Not available/ })).toBeTruthy();
+  press("Refunded");
+  expect(chart.getByRole("button", { name: /Dec 12 · Refunded · ₱0/ })).toBeTruthy();
+  press("7 days");
+  expect(chart.getByRole("button", { name: "View Dec 23" })).toBeTruthy();
+});
+
 it("saves Finance's payment with its reference", async () => {
   await open(); press("Record Finance's answer");
   press("Save answer"); expect(screen.getByRole("alert").textContent).toBe("Choose what Finance said."); expect(sent).toHaveLength(0);
